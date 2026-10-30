@@ -1,0 +1,2114 @@
+{
+  "status": "passed",
+  "source_revision": "2d304fab8a7915f3b093618b7868e34a757e9795",
+  "core_tools_built_from": "2d304fab8a7915f3b093618b7868e34a757e9795",
+  "working_changes": [],
+  "scope": "Normal Surface CLI/API/context/provider qualification; finite evidence only.",
+  "public_admission": true,
+  "commands": [
+    {
+      "label": "base-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "base-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-replacement/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"378f0f035b5bdf488ef79d769093586ebbc3d781\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 675, \"mappings\": 276}, \"shared\": {\"core_lines\": 675, \"mappings\": 276}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 125, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-replacement/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-replacement/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-replacement/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/explicit-replacement/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-replacement/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/explicit-replacement/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-replacement/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/explicit-replacement/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-replacement/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"378f0f035b5bdf488ef79d769093586ebbc3d781\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-replacement/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"378f0f035b5bdf488ef79d769093586ebbc3d781\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replacement-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-replacement/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"378f0f035b5bdf488ef79d769093586ebbc3d781\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-preservation/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"e80988f307c0f042e3d0a55bde1e13ff48213e4c\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"e80988f307c0f042e3d0a55bde1e13ff48213e4c\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"e80988f307c0f042e3d0a55bde1e13ff48213e4c\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 665, \"mappings\": 266}, \"shared\": {\"core_lines\": 665, \"mappings\": 266}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 115, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-preservation/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-preservation/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-preservation/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/explicit-preservation/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-preservation/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/explicit-preservation/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-preservation/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/explicit-preservation/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-preservation/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"e80988f307c0f042e3d0a55bde1e13ff48213e4c\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-preservation/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"e80988f307c0f042e3d0a55bde1e13ff48213e4c\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-preservation-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-preservation/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"e80988f307c0f042e3d0a55bde1e13ff48213e4c\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"cd746fc9e8d33d628a31b857c50465417696a288\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"cd746fc9e8d33d628a31b857c50465417696a288\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"cd746fc9e8d33d628a31b857c50465417696a288\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 690, \"mappings\": 282}, \"shared\": {\"core_lines\": 690, \"mappings\": 282}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/authored-temporary-name/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/authored-temporary-name/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/authored-temporary-name/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/authored-temporary-name/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"cd746fc9e8d33d628a31b857c50465417696a288\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"cd746fc9e8d33d628a31b857c50465417696a288\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "authored-temporary-name-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/authored-temporary-name/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"cd746fc9e8d33d628a31b857c50465417696a288\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  __vive_scope_0:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(__vive_scope_0));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"ccdb01c308b6398afeac53e65e191df8dfcb03d2\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"ccdb01c308b6398afeac53e65e191df8dfcb03d2\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"ccdb01c308b6398afeac53e65e191df8dfcb03d2\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 680, \"mappings\": 278}, \"shared\": {\"core_lines\": 680, \"mappings\": 278}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 127, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-replace/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-replace/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/explicit-return-replace/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/explicit-return-replace/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"ccdb01c308b6398afeac53e65e191df8dfcb03d2\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"ccdb01c308b6398afeac53e65e191df8dfcb03d2\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-replace-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-return-replace/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"ccdb01c308b6398afeac53e65e191df8dfcb03d2\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"3219e61d3879a49a67b20813820794b3b03941c7\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"3219e61d3879a49a67b20813820794b3b03941c7\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"3219e61d3879a49a67b20813820794b3b03941c7\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 670, \"mappings\": 268}, \"shared\": {\"core_lines\": 670, \"mappings\": 268}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 117, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-keep/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/explicit-return-keep/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/explicit-return-keep/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/explicit-return-keep/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"3219e61d3879a49a67b20813820794b3b03941c7\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"3219e61d3879a49a67b20813820794b3b03941c7\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-return-keep-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/explicit-return-keep/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"3219e61d3879a49a67b20813820794b3b03941c7\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { return Err(e); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 705, \"mappings\": 288}, \"shared\": {\"core_lines\": 705, \"mappings\": 288}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 135, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/contextual-policy-identifiers/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/contextual-policy-identifiers/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/contextual-policy-identifiers/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/contextual-policy-identifiers/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "contextual-policy-identifiers-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/contextual-policy-identifiers/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"a2e2170355e8d323f5cfdb3b9cec88467ace78d5\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  keep:Done := 0;\\n  replace:Done := 0;\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right)+Total(keep)+Total(replace));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"519c374837bb77bd0d9f368a062d94e9fd02eb9b\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"519c374837bb77bd0d9f368a062d94e9fd02eb9b\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"519c374837bb77bd0d9f368a062d94e9fd02eb9b\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 685, \"mappings\": 280}, \"shared\": {\"core_lines\": 685, \"mappings\": 280}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 129, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-replace/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-replace/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/scalar-shadow-replace/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/scalar-shadow-replace/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"519c374837bb77bd0d9f368a062d94e9fd02eb9b\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"519c374837bb77bd0d9f368a062d94e9fd02eb9b\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-replace-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/scalar-shadow-replace/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"519c374837bb77bd0d9f368a062d94e9fd02eb9b\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-loader",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "qualify",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"experimental-loader-qualified\", \"api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"contexts\": {\"structured\": {\"profile\": \"scalar-0\", \"revision\": \"d70d6da55536e14af1f61d0993ebf0a922988394\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Done\": [0, 0], \"Flow\": [0, 3], \"Tiny\": [0, 0], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"sums\": {}, \"resources\": {\"HeldChoice\": {\"trap_finalizer\": \"close_choice\"}}, \"functions\": {\"close_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Done,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"fail_work\": {\"parameters\": [[\"code\", \"Code\"]], \"result\": \"Result[Code,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"make_choice\": {\"parameters\": [[\"arm\", \"Arm\"], [\"tag\", \"Value\"], [\"cleanup\", \"Code\"]], \"result\": \"Result[HeldChoice,Code]\", \"public\": false, \"body\": \"Core binding\"}, \"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": \"Result[Total,Code]\", \"public\": true, \"body\": \"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\", \"calls\": [\"close_choice\", \"fail_work\", \"make_choice\", \"take_choice\"]}, \"take_choice\": {\"parameters\": [[\"owner\", \"HeldChoice\", \"take\"]], \"result\": \"Result[Value,Code]\", \"public\": false, \"body\": \"Core binding\"}}, \"callers\": [], \"omitted_functions\": 0, \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"experimental\": false, \"public_admission\": true}, \"source\": {\"profile\": \"scalar-0\", \"revision\": \"d70d6da55536e14af1f61d0993ebf0a922988394\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}, \"auto\": {\"profile\": \"scalar-0\", \"revision\": \"d70d6da55536e14af1f61d0993ebf0a922988394\", \"validation\": \"surface-check-passed\", \"module\": \"failure_scope_candidate\", \"entry\": \"run\", \"boundaries\": {\"signatures\": \"not behavior summaries\", \"custody\": \"no flow-sensitive obligation map\", \"core_admission\": \"not-run\", \"revision\": \"source bytes only; compiler and libraries unbound\"}, \"format\": \"source\", \"files\": {\"client.vive\": \"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"}, \"experimental\": false, \"public_admission\": true}}, \"emitted\": {\"inline\": {\"core_lines\": 675, \"mappings\": 270}, \"shared\": {\"core_lines\": 675, \"mappings\": 270}}, \"report\": {\"experimental\": false, \"public_admission\": true, \"marked_owners\": 2, \"failure_sites\": 4, \"expanded_syntax_nodes\": 119, \"ordinary_custody_rechecked\": true}, \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-inline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-keep/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-shared-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/scalar-shadow-keep/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 20 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-normal-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-normal-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-normal-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/scalar-shadow-keep/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-normal-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/scalar-shadow-keep/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-context-structured",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "structured"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"d70d6da55536e14af1f61d0993ebf0a922988394\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-context-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "source"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"d70d6da55536e14af1f61d0993ebf0a922988394\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "scalar-shadow-keep-context-auto",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/scalar-shadow-keep/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--lake",
+        "$LAKE",
+        "--format",
+        "auto"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"d70d6da55536e14af1f61d0993ebf0a922988394\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"format\":\"source\",\"files\":{\"client.vive\":\"module failure_scope_candidate;\\ndomain Arm = 0..1;\\ndomain Value = 0..255;\\ndomain Total = 0..65790;\\ndomain Flow = 0..3;\\ndomain Tiny = 0..0;\\ndomain Code = 0..4;\\ndomain Done = 0..0;\\nresource HeldChoice using close_choice;\\nmake_choice(arm:Arm, tag:Value, cleanup:Code) -> Result[HeldChoice,Code];\\ntake_choice(take owner:HeldChoice) -> Result[Value,Code];\\nclose_choice(take owner:HeldChoice) -> Result[Done,Code];\\nfail_work(code:Code) -> Result[Code,Code];\\npub run(a:Arm, b:Arm, x:Value, y:Value, flow:Flow) -> Result[Total,Code] {\\n  using keep first := make_choice(a,x,3);\\n  using keep second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    match fail_work(code) {\\n      Err(e) => { first:Code := e; return Err(first); }\\n      Ok(work) => {\\n        second_done := close_choice(second)?;\\n        first_done := close_choice(first)?;\\n        return Ok(Total(work));\\n      }\\n    }\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\\n\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "imported-marker-body",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/imported-marker-body/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes require standalone private resource bindings\", \"line\": 15, \"column\": 3, \"source\": \"worker.vive\"}}\n"
+    },
+    {
+      "label": "root-marker-with-import",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/root-marker-with-import/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes require standalone private resource bindings\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "public-resource-marker",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/public-resource-marker/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes require standalone private resource bindings\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "mixed-private-operation",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/mixed-private-operation/client.vive",
+        "--core-library",
+        "$RUNS/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"failure scopes cannot mix with private operation units\", \"line\": 15, \"column\": 3, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "source-boundaries",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loader.py",
+        "$RUNS/boundaries/client.vive",
+        "--provider",
+        "$RUNS/provider.vive",
+        "--interface",
+        "$RUNS/provider.json",
+        "--action",
+        "boundaries",
+        "--normal"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"boundaries-checked\", \"stale\": {\"code\": \"S_STALE\", \"message\": \"source changed during checking\", \"line\": 30, \"column\": 1, \"source\": \"client.vive\"}, \"override_api\": {\"profile\": \"scalar-0\", \"module\": \"failure_scope_candidate\", \"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\"}, \"editor_refusal\": \"E_STALE\", \"source_unchanged\": true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-context",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/snapshot/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"378f0f035b5bdf488ef79d769093586ebbc3d781\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/snapshot/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-consuming-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/snapshot/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-retaining-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "snapshot-retaining-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "snapshot-retaining-context",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/snapshot/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\":\"rejected\",\"diagnostic\":{\"code\":\"S_LIBRARY\",\"message\":\"close_choice: owner occupancy does not match take\",\"line\":12,\"column\":1,\"source\":\"client.vive\"}}\n"
+    },
+    {
+      "label": "snapshot-retaining-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/snapshot/inline.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "snapshot-retaining-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/snapshot/shared.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"close_choice: owner occupancy does not match take\", \"line\": 12, \"column\": 1, \"source\": \"client.vive\"}}\n"
+    },
+    {
+      "label": "snapshot-restored-core-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "checked 19 typed procedures\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/snapshot/provider.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"fail_work\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"result\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"make_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"arm\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"cleanup\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"take_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldChoice\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"done\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"left_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"right_choice\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"item\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":true,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[\"L\",\"R\"],\"orderParams\":[],\"name\":\"choose\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Choice\",\"kind\":\"nominal\",\"arguments\":[{\"name\":\"L\",\"kind\":\"parameter\"},{\"name\":\"R\",\"kind\":\"parameter\"}]},\"ok\":false,\"name\":\"choice\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"L\",\"kind\":\"parameter\"},\"ok\":true,\"name\":\"first\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"name\":\"R\",\"kind\":\"parameter\"},\"ok\":false,\"name\":\"second\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"hold_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_file\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"HeldFile\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"file\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"use_pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"SocketPair\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"pair\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"HeldChoice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[\"L\",\"R\"],\"name\":\"Choice\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"HeldFile\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null},{\"resource\":true,\"params\":[],\"name\":\"SocketPair\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-check",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 5, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"domains\": {\"Arm\": [0, 1], \"Code\": [0, 4], \"Flow\": [0, 3], \"Total\": [0, 65790], \"Value\": [0, 255]}, \"fingerprint\": \"af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90\", \"functions\": {\"run\": {\"parameters\": [[\"a\", \"Arm\"], [\"b\", \"Arm\"], [\"x\", \"Value\"], [\"y\", \"Value\"], [\"flow\", \"Flow\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"failure_scope_candidate\", \"profile\": \"scalar-0\"}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-context",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tools/context.py",
+        "$RUNS/snapshot/client.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--lake",
+        "$LAKE"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"profile\":\"scalar-0\",\"revision\":\"378f0f035b5bdf488ef79d769093586ebbc3d781\",\"validation\":\"surface-check-passed\",\"module\":\"failure_scope_candidate\",\"entry\":\"run\",\"domains\":{\"Arm\":[0,1],\"Code\":[0,4],\"Done\":[0,0],\"Flow\":[0,3],\"Tiny\":[0,0],\"Total\":[0,65790],\"Value\":[0,255]},\"sums\":{},\"resources\":{\"HeldChoice\":{\"trap_finalizer\":\"close_choice\"}},\"functions\":{\"close_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Done,Code]\",\"public\":false,\"body\":\"Core binding\"},\"fail_work\":{\"parameters\":[[\"code\",\"Code\"]],\"result\":\"Result[Code,Code]\",\"public\":false,\"body\":\"Core binding\"},\"make_choice\":{\"parameters\":[[\"arm\",\"Arm\"],[\"tag\",\"Value\"],[\"cleanup\",\"Code\"]],\"result\":\"Result[HeldChoice,Code]\",\"public\":false,\"body\":\"Core binding\"},\"run\":{\"parameters\":[[\"a\",\"Arm\"],[\"b\",\"Arm\"],[\"x\",\"Value\"],[\"y\",\"Value\"],[\"flow\",\"Flow\"]],\"result\":\"Result[Total,Code]\",\"public\":true,\"body\":\"{\\n  using replace first := make_choice(a,x,3);\\n  using replace second := make_choice(b,y,4);\\n  if flow == 1 || flow == 3 {\\n    code:Code := 2;\\n    if flow == 3 { code = 0; }\\n    work := fail_work(code)?;\\n    second_done := close_choice(second)?;\\n    first_done := close_choice(first)?;\\n    return Ok(Total(work));\\n  }\\n  if flow == 2 { guard := Tiny(x); }\\n  right := take_choice(second)?;\\n  left := take_choice(first)?;\\n  return Ok(Total(left)*257+Total(right));\\n}\",\"calls\":[\"close_choice\",\"fail_work\",\"make_choice\",\"take_choice\"]},\"take_choice\":{\"parameters\":[[\"owner\",\"HeldChoice\",\"take\"]],\"result\":\"Result[Value,Code]\",\"public\":false,\"body\":\"Core binding\"}},\"callers\":[],\"omitted_functions\":0,\"boundaries\":{\"signatures\":\"not behavior summaries\",\"custody\":\"no flow-sensitive obligation map\",\"core_admission\":\"not-run\",\"revision\":\"source bytes only; compiler and libraries unbound\"},\"experimental\":false,\"public_admission\":true}\n",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-inline",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/snapshot/inline.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "snapshot-restored-shared",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/snapshot/client.vive",
+        "--core-library",
+        "$RUNS/snapshot/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/snapshot/shared.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "positive": [
+    {
+      "id": "explicit-replacement",
+      "receipt": "explicit-replacement-loader"
+    },
+    {
+      "id": "explicit-preservation",
+      "receipt": "explicit-preservation-loader"
+    },
+    {
+      "id": "authored-temporary-name",
+      "receipt": "authored-temporary-name-loader"
+    },
+    {
+      "id": "explicit-return-replace",
+      "receipt": "explicit-return-replace-loader"
+    },
+    {
+      "id": "explicit-return-keep",
+      "receipt": "explicit-return-keep-loader"
+    },
+    {
+      "id": "contextual-policy-identifiers",
+      "receipt": "contextual-policy-identifiers-loader"
+    },
+    {
+      "id": "scalar-shadow-replace",
+      "receipt": "scalar-shadow-replace-loader"
+    },
+    {
+      "id": "scalar-shadow-keep",
+      "receipt": "scalar-shadow-keep-loader"
+    }
+  ],
+  "negative": [
+    {
+      "id": "imported-marker-body",
+      "receipt": "imported-marker-body"
+    },
+    {
+      "id": "root-marker-with-import",
+      "receipt": "root-marker-with-import"
+    },
+    {
+      "id": "public-resource-marker",
+      "receipt": "public-resource-marker"
+    },
+    {
+      "id": "mixed-private-operation",
+      "receipt": "mixed-private-operation"
+    }
+  ],
+  "snapshots": [
+    {
+      "state": "consuming",
+      "action": "check",
+      "receipt": "snapshot-consuming-check"
+    },
+    {
+      "state": "consuming",
+      "action": "api",
+      "receipt": "snapshot-consuming-api"
+    },
+    {
+      "state": "consuming",
+      "action": "context",
+      "receipt": "snapshot-consuming-context"
+    },
+    {
+      "state": "consuming",
+      "action": "inline",
+      "receipt": "snapshot-consuming-inline"
+    },
+    {
+      "state": "consuming",
+      "action": "shared",
+      "receipt": "snapshot-consuming-shared"
+    },
+    {
+      "state": "retaining",
+      "action": "check",
+      "receipt": "snapshot-retaining-check"
+    },
+    {
+      "state": "retaining",
+      "action": "api",
+      "receipt": "snapshot-retaining-api"
+    },
+    {
+      "state": "retaining",
+      "action": "context",
+      "receipt": "snapshot-retaining-context"
+    },
+    {
+      "state": "retaining",
+      "action": "inline",
+      "receipt": "snapshot-retaining-inline"
+    },
+    {
+      "state": "retaining",
+      "action": "shared",
+      "receipt": "snapshot-retaining-shared"
+    },
+    {
+      "state": "restored",
+      "action": "check",
+      "receipt": "snapshot-restored-check"
+    },
+    {
+      "state": "restored",
+      "action": "api",
+      "receipt": "snapshot-restored-api"
+    },
+    {
+      "state": "restored",
+      "action": "context",
+      "receipt": "snapshot-restored-context"
+    },
+    {
+      "state": "restored",
+      "action": "inline",
+      "receipt": "snapshot-restored-inline"
+    },
+    {
+      "state": "restored",
+      "action": "shared",
+      "receipt": "snapshot-restored-shared"
+    }
+  ],
+  "boundaries": {
+    "status": "boundaries-checked",
+    "stale": {
+      "code": "S_STALE",
+      "message": "source changed during checking",
+      "line": 30,
+      "column": 1,
+      "source": "client.vive"
+    },
+    "override_api": {
+      "profile": "scalar-0",
+      "module": "failure_scope_candidate",
+      "domains": {
+        "Arm": [
+          0,
+          1
+        ],
+        "Code": [
+          0,
+          4
+        ],
+        "Flow": [
+          0,
+          3
+        ],
+        "Total": [
+          0,
+          65790
+        ],
+        "Value": [
+          0,
+          255
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "a",
+              "Arm"
+            ],
+            [
+              "b",
+              "Arm"
+            ],
+            [
+              "x",
+              "Value"
+            ],
+            [
+              "y",
+              "Value"
+            ],
+            [
+              "flow",
+              "Flow"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Total",
+              "Code"
+            ]
+          }
+        }
+      },
+      "fingerprint": "af74664760a659891bedb70fdebddf5ed6845e271c5e38f8e48ea35acaf9fe90"
+    },
+    "editor_refusal": "E_STALE",
+    "source_unchanged": true
+  },
+  "positive_source_forms": 8,
+  "source_refusals": 4,
+  "core_emissions_admitted": 16,
+  "provider_snapshot_commands": 15,
+  "source_boundaries_checked": true
+}

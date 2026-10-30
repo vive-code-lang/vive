@@ -7,6 +7,7 @@ import unittest
 
 evidence = importlib.import_module('surface.tests.resources.failure-scope.evidence')
 replay = importlib.import_module('surface.tests.resources.stored-choice.lossless.replay_evidence')
+joins = importlib.import_module('surface.tests.resources.failure-scope.join_evidence')
 ROOT = Path(__file__).resolve().parents[2]
 REPORT = ROOT / 'docs/research/results/failure-scope-experiment.json'
 
@@ -68,10 +69,31 @@ class FailureScopeEvidence(unittest.TestCase):
                 evidence.validate(data)
 
     def test_unmarked_manual_clients_preserve_original_receipts(self):
-        runs = replay.materialize(json.loads(
-            (ROOT / 'docs/research/results/failure-scope-unmarked-replay.json').read_text()))
-        self.assertEqual(runs['native']['native_observations'], 279)
-        self.assertEqual(runs['reference']['reference_observations'], 93)
+        for name in ('failure-scope-unmarked-replay.json','failure-scope-legacy-reconciled.json'):
+            with self.subTest(report=name):
+                runs = replay.materialize(json.loads((ROOT/'docs/research/results'/name).read_text()))
+                self.assertEqual(runs['native']['native_observations'], 279)
+                self.assertEqual(runs['reference']['reference_observations'], 93)
+
+    def test_shared_joins_preserve_the_entire_runtime_matrix(self):
+        for name in ('failure-scope-shared-joins.json','failure-scope-core-reconciled.json'):
+            with self.subTest(report=name):
+                result = joins.materialize(json.loads((ROOT/'docs/research/results'/name).read_text()))
+                self.assertEqual(len(result['commands']), 691)
+                self.assertEqual(len(result['runs']), 191)
+
+    def test_shared_join_replay_cannot_rewrite_authority_or_outcome_receipts(self):
+        for defect in ('authority','outcome','pin'):
+            data = json.loads((ROOT / 'docs/research/results/failure-scope-shared-joins.json').read_text())
+            if defect == 'authority':
+                label = next(k for k in data['command_changes'] if k.endswith('-emit'))
+                data['command_changes'][label]['argv'] = ['pretend']
+            elif defect == 'outcome':
+                data['command_changes']['explicit-replacement-inline-original-O2-run'] = {'stdout':'1 0 0\n'}
+            else:
+                data['baseline_source_and_tools'] = '0'*40
+            with self.subTest(defect=defect), self.assertRaises((AssertionError, KeyError)):
+                joins.materialize(data)
 
 
 if __name__ == '__main__':

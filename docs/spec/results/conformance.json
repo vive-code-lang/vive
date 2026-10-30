@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.65",
-  "contract_revision": 67,
+  "edition": "0.1-draft.70",
+  "contract_revision": 72,
   "passed": true,
-  "git_base": "98a04476287ca891ca391e04e3dfe12ce68b2ea8",
-  "reviewed_core_revision": "d9cffebdd188b865b1db621ca1100e8023288f41",
+  "git_base": "2d304fab8a7915f3b093618b7868e34a757e9795",
+  "reviewed_core_revision": "b69890b9c212fb784ec9e9aca221b25a079d8784",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -144,12 +144,22 @@
     "core/spec/examples/storage-copy-from-slice.vive",
     "core/spec/examples/storage-copy-from-alias.vive",
     "core/spec/examples/storage-mutable-child-swap.vive",
+    "core/spec/examples/storage-mutable-child-view.vive",
+    "core/bench/slice-bound-sort/rejected/live-view.vive",
+    "core/spec/examples/storage-live-sibling-view.vive",
+    "core/bench/slice-bound-sort/rejected/escape-view.vive",
+    "core/spec/examples/storage-nested-split.vive",
+    "core/spec/examples/storage-nested-live-view.vive",
+    "core/bench/typed-slice-loans/lexical/nested_alias.vive",
     "core/bench/typed-slice-loans/lexical/shared_swap.vive",
     "core/spec/examples/storage-reverse-range.vive",
     "core/spec/examples/storage-reverse-shared.vive",
     "core/bench/typed-slice-loans/lexical/borrowed_reverse.vive",
     "core/spec/examples/recursive-stored-record.vive",
-    "core/spec/examples/recursive-expanding-record.vive"
+    "core/spec/examples/recursive-expanding-record.vive",
+    "core/spec/examples/static-order-policy.vive",
+    "core/spec/examples/static-missing-policy.vive",
+    "core/spec/examples/ordering-private.vive"
   ],
   "fixtures": [
     {
@@ -981,6 +991,48 @@
       "expected": "positive"
     },
     {
+      "id": "mutable-child-view",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "mutable-child-view-live",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "mutable-child-view-sibling",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "mutable-child-view-return",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "nested-child-split",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "nested-child-split-live-view",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "nested-child-split-repeated",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
       "id": "shared-child-swap",
       "profile": "storage",
       "outcome": "passed",
@@ -1012,6 +1064,24 @@
     },
     {
       "id": "recursive-expanding-record",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "static-order-policy",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "static-missing-policy",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "ordering-private",
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
@@ -1061,8 +1131,11 @@
     "storage-scalar-copy",
     "storage-copy-from-slice",
     "storage-mutable-child-swap",
+    "storage-mutable-child-view",
+    "storage-nested-split",
     "storage-reverse-range",
-    "recursive-stored-record"
+    "recursive-stored-record",
+    "static-order-policy"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -1072,8 +1145,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
-    "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)"
+    "c": "cc (GCC) 14.2.1 20240910",
+    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "271 borrowed Rust frames\n271 reference frames\n2 full-width Rust and 3 native C counter frames",

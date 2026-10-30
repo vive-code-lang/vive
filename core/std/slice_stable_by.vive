@@ -1,0 +1,515 @@
+import slice_child_order.vive
+import stable_sort.vive
+
+# Binary-search a sorted run relative to one pivot in the original child.
+# An upper bound retains earlier equal residents on the left of the merge.
+private proc stable_bound<P,T> in child:mutslice<T> policy:ref<P> val first:word val end:word val pivot:word val upper:word cut?:word ok = cut err =
+  locals lo:word hi:word half:word mid:word order:word
+  set lo first
+  set hi end
+next:
+  lt lo hi else done
+  sub half hi lo
+  shr half half 1
+  add mid lo half
+  call slice_order_code_at<P,T> child policy mid pivot order ?
+  eq order 0 -> after tie
+tie:
+  eq order 1 -> equal before
+equal:
+  eq upper 1 -> after before
+after:
+  drop order
+  add lo mid 1
+  jump next
+before:
+  drop order
+  set hi mid
+  jump next
+done:
+  set cut lo
+  return ok
+end
+
+private proc stable_reverse_run<T> in child:mutslice<T> val first:word val end:word ok = err =
+  locals lo:word hi:word
+  set lo first
+  set hi end
+next:
+  lt lo hi else done
+  sub hi hi 1
+  lt lo hi else done
+  slice.swap child lo hi ?
+  add lo lo 1
+  jump next
+done:
+  return ok
+end
+
+# Rotating two adjacent blocks preserves the order of members within either block.
+private proc stable_rotate_runs<T> in child:mutslice<T> val first:word val middle:word val end:word ok = err =
+  eq first middle -> done right
+right:
+  eq middle end -> done rotate
+rotate:
+  call stable_reverse_run<T> child first middle ?
+  call stable_reverse_run<T> child middle end ?
+  call stable_reverse_run<T> child first end ?
+done:
+  return ok
+end
+
+private proc stable_merge_runs<P,T> in child:mutslice<T> policy:ref<P> val first:word val middle:word val end:word ok = err =
+  locals left:word right:word prior:word last:word order:word cut_left:word cut_right:word count:word boundary:word
+  eq first middle -> done check_right
+check_right:
+  eq middle end -> done check_edge
+check_edge:
+  sub prior middle 1
+  call slice_order_code_at<P,T> child policy prior middle order ?
+  eq order 2 -> inverted done
+inverted:
+  drop order
+  sub left middle first
+  sub right end middle
+  eq left 1 -> left_single check_extremes
+left_single:
+  eq right 1 -> exchange check_extremes
+exchange:
+  slice.swap child first middle ?
+  return ok
+check_extremes:
+  sub last end 1
+  call slice_order_code_at<P,T> child policy last first order ?
+  eq order 0 -> all_before divide
+all_before:
+  call stable_rotate_runs<T> child first middle end ?
+  return ok
+divide:
+  drop order
+  lt right left -> cut_first cut_second
+cut_first:
+  shr count left 1
+  add cut_left first count
+  call stable_bound<P,T> child policy middle end cut_left 0 cut_right ?
+  jump rotate
+cut_second:
+  shr count right 1
+  add cut_right middle count
+  call stable_bound<P,T> child policy first middle cut_right 1 cut_left ?
+rotate:
+  call stable_rotate_runs<T> child cut_left middle cut_right ?
+  sub count cut_right middle
+  add boundary cut_left count
+  call stable_merge_runs<P,T> child policy first cut_left boundary ?
+  call stable_merge_runs<P,T> child policy boundary cut_right end ?
+done:
+  return ok
+end
+
+private proc stable_in_place<P,T> in child:mutslice<T> policy:ref<P> val n:word ok = err =
+  locals width:word first:word middle:word end:word room:word take:word
+  set width 1
+pass:
+  set first 0
+next:
+  sub room n first
+  le room width -> grow pair
+pair:
+  add middle first width
+  sub room n middle
+  select.lt take room width room width
+  add end middle take
+  call stable_merge_runs<P,T> child policy first middle end ?
+  set first end
+  jump next
+grow:
+  sub room n width
+  le room width -> done twice
+twice:
+  add width width width
+  jump pass
+done:
+  return ok
+end
+
+# Find one natural run. Descending runs are strict so reversing one never
+# exchanges two equal residents.
+private proc stable_run_end<P,T> in data:slice<T> policy:ref<P> val first:word val end:word stop?:word backward?:word ok = stop backward err =
+  locals i:word prior:word order:word
+  add i first 1
+  le end i -> single compare
+compare:
+  call slice_view_order_code_at<P,T> data policy first i order ?
+  eq order 2 -> begin_backward begin_forward
+begin_forward:
+  drop order
+forward:
+  add i i 1
+  lt i end else ascending
+  sub prior i 1
+  call slice_view_order_code_at<P,T> data policy prior i order ?
+  eq order 2 -> ascending next_forward
+next_forward:
+  drop order
+  jump forward
+begin_backward:
+  drop order
+reverse:
+  add i i 1
+  lt i end else descending
+  sub prior i 1
+  call slice_view_order_code_at<P,T> data policy prior i order ?
+  eq order 2 -> next_backward descending
+next_backward:
+  drop order
+  jump reverse
+ascending:
+  set stop i
+  set backward 0
+  return ok
+descending:
+  set stop i
+  set backward 1
+  return ok
+single:
+  set stop end
+  set backward 0
+  return ok
+end
+
+# Merge original positions through one shared view; equal keys take the
+# left input first. No element moves while comparison can still refuse.
+private proc stable_merge_indices<P,T> in data:slice<T> policy:ref<P> src:owner dst:owner val first:word val middle:word val end:word ok = err =
+  locals i:word j:word out:word left:word right:word order:word
+  set i first
+  set j middle
+  set out first
+next:
+  lt i middle -> has_left right_tail
+has_left:
+  lt j end -> compare left_tail
+compare:
+  owner.load left src i ?
+  owner.load right src j ?
+  call slice_view_order_code_at<P,T> data policy left right order ?
+  eq order 2 -> pick_right pick_left
+pick_left:
+  drop order
+  jump write_left
+pick_right:
+  drop order
+  jump write_right
+left_tail:
+  owner.load left src i ?
+write_left:
+  owner.store dst out left ?
+  add out out 1
+  add i i 1
+  jump next
+right_tail:
+  lt j end else done
+  owner.load right src j ?
+write_right:
+  owner.store dst out right ?
+  add out out 1
+  add j j 1
+  jump next
+done:
+  return ok
+end
+
+private proc stable_run_indices in p:owner val first:word val end:word val backward:word ok = err =
+  locals i:word other:word source:word
+  set i first
+  sub other end 1
+next:
+  lt i end else done
+  select.eq source backward 1 other i
+  owner.store p i source ?
+  add i i 1
+  sub other other 1
+  jump next
+done:
+  return ok
+end
+
+private proc stable_index_plan<P,T> in data:slice<T> policy:ref<P> p:owner q:owner val n:word ok = err =
+  locals i:word width:word first:word middle:word end:word room:word temp:owner
+  set i 0
+indices:
+  lt i n else begin
+  owner.store p i i ?
+  add i i 1
+  jump indices
+begin:
+  set width 1
+pass:
+  set first 0
+pair:
+  lt first n else rotate
+  sub room n first
+  select.lt middle width room width room
+  add middle first middle
+  sub room n middle
+  select.lt end width room width room
+  add end middle end
+  call stable_merge_indices<P,T> data policy p q first middle end ?
+  set first end
+  jump pair
+rotate:
+  move p temp
+  move q p
+  move temp q
+  sub room n width
+  le room width -> done twice
+twice:
+  add width width width
+  jump pass
+done:
+  return ok
+end
+
+# The plan maps destination to source. A cycle of k owners takes k-1 swaps.
+private proc stable_apply<T> in child:mutslice<T> p:owner val n:word ok = err =
+  locals first:word at:word source:word
+  set first 0
+next:
+  lt first n else done
+  set at first
+cycle:
+  owner.load source p at ?
+  eq source first -> close exchange
+exchange:
+  slice.swap child at source ?
+  owner.store p at at ?
+  set at source
+  jump cycle
+close:
+  owner.store p at at ?
+  add first first 1
+  jump next
+done:
+  return ok
+end
+
+# Stable sort with a no-allocation fallback. The common case of two natural
+# runs needs one comparison merge regardless of their lengths.
+proc slice_sort_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word cut:word stop:word left_back:word right_back:word p:owner q:owner tmp:owner
+  slice.len n child
+  slice.view data child ?
+  call stable_run_end<P,T> data policy 0 n cut left_back else bad_view
+  eq cut n -> one second
+one:
+  drop data
+  eq left_back 0 -> done reverse
+reverse:
+  slice.reverse child ?
+  return ok
+second:
+  call stable_run_end<P,T> data policy cut n stop right_back else bad_view
+  le n 16 -> fallback allocate
+allocate:
+  owner.new p n else fallback
+  owner.new q n else release_p
+  eq stop n -> two general
+two:
+  call stable_run_indices p 0 cut left_back else bad_plan
+  call stable_run_indices p cut n right_back else bad_plan
+  call stable_merge_indices<P,T> data policy p q 0 cut n else bad_plan
+  move p tmp
+  move q p
+  move tmp q
+  jump apply
+general:
+  call stable_index_plan<P,T> data policy p q n else bad_plan
+apply:
+  drop q
+  drop data
+  call stable_apply<T> child p n else bad_apply
+  drop p
+done:
+  return ok
+release_p:
+  drop p
+fallback:
+  drop data
+  eq stop n -> rotate_left in_place
+rotate_left:
+  eq left_back 0 -> rotate_right turn_left
+turn_left:
+  call stable_reverse_run<T> child 0 cut ?
+rotate_right:
+  eq right_back 0 -> join turn_right
+turn_right:
+  call stable_reverse_run<T> child cut n ?
+join:
+  call stable_merge_runs<P,T> child policy 0 cut n ?
+  return ok
+in_place:
+  call stable_in_place<P,T> child policy n ?
+  return ok
+bad_plan:
+  drop p
+  drop q
+bad_view:
+  drop data
+  return err
+bad_apply:
+  drop p
+  return err
+end
+
+private record CacheUnit
+private record CachedPlan direction:word permutation:owner
+
+# Compute each key at most once. Callers with a mandatory key can supply a
+# settlement method that consumes it on either ordinary exit.
+method cache_key<P,T,K:ord> in policy:ref<P> item:ref<T> key?:K ok = key err =
+method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
+
+# A projection refusal leaves the collected prefix in keys. A refused insert
+# also returns the single new pair that was never placed in the buffer.
+private proc cache_project_all<P,T,K:ord> in data:slice<T> policy:ref<P> keys:Vector<KeyValue<K,CacheUnit>> val n:word complete?:word pending?:KeyValue<K,CacheUnit> ok = complete err = pending
+  locals i:word item:ref<T> key:K unit:CacheUnit
+  set i 0
+project:
+  lt i n else done
+  slice.get item data i else refused
+  call cache_key policy item key else failed_item
+  drop item
+  pack unit
+  pack pending key unit
+  buffer.put keys pending else unplaced
+  add i i 1
+  jump project
+done:
+  set complete 1
+  return ok
+failed_item:
+  drop item
+refused:
+  set complete 0
+  return ok
+unplaced:
+  return err
+end
+
+# Only mixed keys need an index array. An empty owner encodes a monotone run
+# and carries no backing allocation.
+private proc cached_order_plan<K:ord> in keys:Vector<KeyValue<K,CacheUnit>> plan?:CachedPlan ok = plan err =
+  locals direction:word indices:owner
+  call vector_key_run_direction<K,CacheUnit> keys direction ?
+  eq direction 2 -> mixed monotone
+mixed:
+  call vector_key_permutation<K,CacheUnit> keys indices ?
+  jump ready
+monotone:
+  owner.new indices 0 ?
+ready:
+  pack plan direction indices
+  return ok
+end
+
+private proc apply_cached_plan<T> in child:mutslice<T> plan:CachedPlan ok child err child
+  locals direction:word indices:owner n:word
+  unpack plan direction indices
+  eq direction 2 -> permute monotone
+monotone:
+  drop indices
+  eq direction 0 -> done reverse
+reverse:
+  slice.reverse child ?
+  return ok
+permute:
+  slice.len n child
+  call stable_apply<T> child indices n else release
+  drop indices
+done:
+  return ok
+release:
+  drop indices
+  return err
+end
+
+proc slice_sort_by_cached_key<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word complete:word pending:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> plan:CachedPlan
+  slice.len n child
+  le n 1 -> done open
+open:
+  slice.view data child ?
+  buffer.init keys n else close_view
+  call cache_project_all<P,T,K> data policy keys n complete pending else unplaced
+  drop data
+  eq complete 1 else release_keys
+  call cached_order_plan<K> keys plan else release_keys
+  drop keys
+  call apply_cached_plan<T> child plan ?
+done:
+  return ok
+unplaced:
+  drop pending
+  drop keys
+close_view:
+  drop data
+  return err
+release_keys:
+  drop keys
+  return err
+end
+
+# Settle all acquired keys even if one settlement declines. Empty-only release
+# certifies that the buffer contains no outstanding resource.
+private proc settle_cache<P,K:ord> in keys:Vector<KeyValue<K,CacheUnit>> policy:ref<P> ok policy err policy
+  locals pair:KeyValue<K,CacheUnit> key:K unit:CacheUnit accepted:word
+  set accepted 1
+next:
+  buffer.take keys pair else empty
+  unpack pair key unit
+  drop unit
+  call settle_cached_key policy key -> next declined
+declined:
+  set accepted 0
+  jump next
+empty:
+  buffer.release_empty keys else next
+  eq accepted 1 -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+# Projection, scratch or settlement refusal preserves the complete original
+# child. All keys settle before the first resident moves.
+proc slice_sort_by_cached_key_with_settlement<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word complete:word pending:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> key:K unit:CacheUnit plan:CachedPlan
+  slice.len n child
+  le n 1 -> done open
+open:
+  slice.view data child ?
+  buffer.init keys n else close_view
+  call cache_project_all<P,T,K> data policy keys n complete pending else unplaced
+  drop data
+  eq complete 1 else refused_keys
+  call cached_order_plan<K> keys plan else refused_keys
+  call settle_cache<P,K> keys policy else failed_plan
+  call apply_cached_plan<T> child plan ?
+done:
+  return ok
+unplaced:
+  drop data
+  unpack pending key unit
+  drop unit
+  call settle_cached_key policy key -> refused_keys refused_keys
+refused_keys:
+  call settle_cache<P,K> keys policy -> refused refused
+close_view:
+  drop data
+refused:
+  return err
+failed_plan:
+  drop plan
+  return err
+end

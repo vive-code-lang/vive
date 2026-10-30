@@ -48,6 +48,8 @@ Ordered maps and sets use a degree-five B-tree. Insertion preserves both incomin
 
 [Vector range algorithms](rearrange.vive) reverse `[first,end)` or rotate it around `middle` without allocation. They accept move-only elements, including resources that require explicit settlement. Invalid bounds leave the original order intact. Both operations take O(n) time and constant auxiliary space.
 
+[Checked comparator ordering](slice_order_by.vive) lets a nominal policy compare adjacent borrowed elements. Implement `compare_by<P,T>` in the policy’s module and return an [Ordering](ordering.vive). The library supplies structural comparison, word comparison and the three named constructors. A refused comparison propagates without changing the slice.
+
 [Stable sorting by key](stable_sort.vive) sorts a `Vector<KeyValue<K,V>>` using only `K:key`. Equal keys retain their original payload order. Payloads can own data or carry unsettled resources. An already sorted vector takes one scan and no scratch allocation. Other inputs use O(n log n) comparisons and two O(n) index arrays. If either allocation fails, the original vector and its order remain intact. [Resource and refusal checks](../bench/algorithms/check_stable.py)
 
 In-place unstable sorting and nth-element selection work over vectors of structural keys, including owning records. Selection returns a partition around the requested rank, and an invalid rank leaves the vector unchanged. Both algorithms use bounded fallbacks and allocate no scratch storage. [Selection, sorting and checks](../bench/order-statistics/README.md)

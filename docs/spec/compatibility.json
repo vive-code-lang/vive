@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.65",
+  "edition": "0.1-draft.70",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 67,
-  "core_reviewed_commit": "d9cffebdd188b865b1db621ca1100e8023288f41",
+  "contract_revision": 72,
+  "core_reviewed_commit": "b69890b9c212fb784ec9e9aca221b25a079d8784",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -54,7 +54,15 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-003",
       "core": "core/spec/SPEC.md#vc-003",
-      "evidence": "docs/spec/results/surface-public-outcomes.json"
+      "evidence": "docs/spec/results/surface-public-outcomes.json",
+      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+      "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+      "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-004",
@@ -107,13 +115,21 @@
       "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
-      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
+      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+      "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+      "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "private-incoming-view-duty-and-operation-continuations",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Dispatch requires disjoint lists of whole mobile slots and excludes borrowed captures. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access.",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; private one-field scoped wrappers require a direct projection of the exact declared field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Dispatch requires disjoint lists of whole mobile slots and excludes borrowed captures. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing.",
       "connector_status": "private-typed-unit-only",
       "profiles": [
         "system",
@@ -166,7 +182,9 @@
       "mutable_position_admission": "core/bench/mutable-records/check_safety.py",
       "mutable_position_bounds": "core/bench/mutable-records/Bounds.lean",
       "reversal_example": "core/spec/examples/storage-reverse-range.vive",
-      "reversal_custody": "core/bench/typed-slice-loans/lexical/check_ranges.py"
+      "reversal_custody": "core/bench/typed-slice-loans/lexical/check_ranges.py",
+      "scoped_child_view_example": "core/spec/examples/storage-mutable-child-view.vive",
+      "nested_split_example": "core/spec/examples/storage-nested-split.vive"
     },
     {
       "id": "VC-006",
@@ -184,7 +202,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts. An exclusive word, f32 or f64 buffer can copy an overlapping range from its original contents. Invalid extents preserve all residents. A private record may anchor its fields to an immutable bytes descriptor and retain that dependency on either ordinary exit. An exclusive sparse backing can move an occupied run, including overlapping ranges, into vacant newly covered cells without duplicating or releasing a resident. An exclusive word, f32 or f64 buffer can append original elements into its reserved tail without allocating. Invalid bounds or insufficient capacity preserve the buffer. An exclusive word, f32 or f64 buffer can replace an initialized interval from a disjoint shared slice of the same length. A mutable child can exchange two residents without duplicating their duties. A visible word field may supply a scalar snapshot before an ordinary call transfers its inputs. Direct field arguments require a read-only formal on both ordinary exits. In a scalar read, a local record and a byte layout with the same name make the qualified extent ambiguous. A checked buffer reversal validates the complete interval before moving its elements. A record may own descendants through fixed-size storage and generic wrappers when the reachable specializations are finite. A transferred child retains its own duties. Native disposal traverses recursive stores without allocation or stack growth proportional to the live depth.",
+      "core_status": "generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts. An exclusive word, f32 or f64 buffer can copy an overlapping range from its original contents. Invalid extents preserve all residents. A private record may anchor its fields to an immutable bytes descriptor and retain that dependency on either ordinary exit. An exclusive sparse backing can move an occupied run, including overlapping ranges, into vacant newly covered cells without duplicating or releasing a resident. An exclusive word, f32 or f64 buffer can append original elements into its reserved tail without allocating. Invalid bounds or insufficient capacity preserve the buffer. An exclusive word, f32 or f64 buffer can replace an initialized interval from a disjoint shared slice of the same length. A mutable child can exchange two residents without duplicating their duties. A visible word field may supply a scalar snapshot before an ordinary call transfers its inputs. Direct field arguments require a read-only formal on both ordinary exits. In a scalar read, a local record and a byte layout with the same name make the qualified extent ambiguous. A checked buffer reversal validates the complete interval before moving its elements. A record may own descendants through fixed-size storage and generic wrappers when the reachable specializations are finite. A transferred child retains its own duties. Native disposal traverses recursive stores without allocation or stack growth proportional to the live depth. A nominal policy can bind a generic method to one checked concrete procedure per type tuple. Calls infer ordinary type arguments and specialize directly. The slice comparator returns a private nominal Ordering with three library constructors. Scoped mutable children can lend their exact range to ordinary shared-slice helpers. A nested callback restores its parent on both ordinary exits and preserves completed edits and outstanding disposal duties. Ordinary cached-key slice sorting requires only K:ord, projects at most once per resident and finishes disposal or explicit settlement of every acquired key before moving residents. Projection, scratch-allocation and settlement refusal preserve the original child order.",
       "connector_status": "pending",
       "profiles": [
         "storage",
@@ -295,7 +313,15 @@
       "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
-      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
+      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+      "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+      "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-012",
@@ -347,7 +373,15 @@
       "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
-      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
+      "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
+      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+      "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+      "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-013",
@@ -432,7 +466,15 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-015",
       "core": "core/spec/SPEC.md#vc-015",
-      "evidence": "docs/spec/results/surface-scalar.json"
+      "evidence": "docs/spec/results/surface-scalar.json",
+      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+      "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+      "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-016",
@@ -478,7 +520,15 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-018",
       "core": "core/spec/SPEC.md#vc-018",
-      "evidence": "docs/spec/results/surface-scalar.json"
+      "evidence": "docs/spec/results/surface-scalar.json",
+      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+      "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+      "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-019",
@@ -492,7 +542,15 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-019",
       "core": "core/spec/SPEC.md#vc-019",
-      "evidence": "docs/spec/results/surface-scalar.json"
+      "evidence": "docs/spec/results/surface-scalar.json",
+      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+      "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+      "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+      "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+      "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+      "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
     },
     {
       "id": "VC-020",
@@ -2440,6 +2498,92 @@
       "expected_result": 9
     },
     {
+      "id": "mutable-child-view",
+      "path": "core/spec/examples/storage-mutable-child-view.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 24
+    },
+    {
+      "id": "mutable-child-view-live",
+      "path": "core/bench/slice-bound-sort/rejected/live-view.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "has a live read span or reference",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "mutable-child-view-sibling",
+      "path": "core/spec/examples/storage-live-sibling-view.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "has a live read span or reference",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "mutable-child-view-return",
+      "path": "core/bench/slice-bound-sort/rejected/escape-view.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "unknown borrow source 'child'",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "nested-child-split",
+      "path": "core/spec/examples/storage-nested-split.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 84
+    },
+    {
+      "id": "nested-child-split-live-view",
+      "path": "core/spec/examples/storage-nested-live-view.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "has a live read span or reference",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "nested-child-split-repeated",
+      "path": "core/bench/typed-slice-loans/lexical/nested_alias.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "cannot lend the same exclusive child",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
       "id": "shared-child-swap",
       "path": "core/bench/typed-slice-loans/lexical/shared_swap.vive",
       "profile": "storage",
@@ -2511,6 +2655,43 @@
       "contracts": [
         "VC-007"
       ]
+    },
+    {
+      "id": "static-order-policy",
+      "path": "core/spec/examples/static-order-policy.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-007"
+      ],
+      "run": true,
+      "expected_result": 2
+    },
+    {
+      "id": "static-missing-policy",
+      "path": "core/spec/examples/static-missing-policy.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "no implementation for 'mix<Unbound>'",
+      "contracts": [
+        "VC-007"
+      ]
+    },
+    {
+      "id": "ordering-private",
+      "path": "core/spec/examples/ordering-private.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ],
+      "diagnostic": "record 'Ordering' is private to its module"
     }
   ],
   "surface_development_profile": {
@@ -2518,7 +2699,7 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit; public opaque resource modules with defining-module-only explicit Core bindings, public retained-owner Surface helpers and unchanged closed host transport; private typed units with one exact incoming word-slice view and one opaque dependent take duty, consumed by a checked terminal on both ordinary exits; no synthetic pending finalizer",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit; public opaque resource modules with defining-module-only explicit Core bindings, public retained-owner Surface helpers and unchanged closed host transport; private typed units with one exact incoming word-slice view and one opaque dependent take duty, consumed by a checked terminal on both ordinary exits; no synthetic pending finalizer; bounded standalone synchronous failure bindings under S-OWNER-012 with explicit keep/replace precedence",
     "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-bearing standalone entries; resource-bearing host entries, public scalar-only Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
@@ -2641,6 +2822,14 @@
     "lexical_operation_qualification": "Normal public source and matching Core tools at bb7619c0:54 tool receipts;320 Reference/960 native observations per spelling;280/840 provider edits plus2 refusals. Fresh462e9907 reconciliation preserves all observations and23 Cfiles.",
     "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
     "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
-    "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json"
+    "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
+    "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+    "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
+    "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
+    "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
+    "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
+    "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
+    "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
+    "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
   }
 }

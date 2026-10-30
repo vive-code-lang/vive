@@ -1,5 +1,41 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 72
+
+Surface S-OWNER-012 admits standalone `using keep` and `using replace` bindings
+through ordinary check, API, context and callable emission. Ordinary failures
+settle at most two marked synchronous owners in reverse acquisition order, with
+explicit error precedence and full ordinary custody rechecking. Success remains
+explicit. Imported markers, pending duties, loops and retained-owner finalizer
+refusals remain excluded. Existing explicit programs need no migration; the
+policy-free candidate spelling remains unsupported by this development profile.
+
+The Core companion documents the existing occupancy and Surface-domain
+obligations. No Core source, instruction or ABI changes. The reviewed b69890b9
+source lock and all 409 entries remain unchanged, including nested child views,
+Native.Operands and cached-key notes. Historical experiment/internal-loader
+records retain their actual source pins; normal CLI qualification is separate.
+
+## 0.1-draft.69 - contract revision 71
+
+Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)
+
+### Core cached-key slice sorting
+
+The ordinary Core library adds cached-key sorting and a separate entry for explicit key settlement before any resident moves. Projection, scratch-allocation and settlement refusal retain the original child order. These helpers use the existing static method, borrow and outcome rules; Core language admission, ABI and Surface grammar stay unchanged. Existing programs need no migration. [Core methods](../../core/spec/SPEC.md#static-procedure-bindings) · [Finite Rust and ownership checks](../../core/bench/slice-bound-sort/README.md)
+
+## 0.1-draft.68 - contract revision 70
+
+A Core storage callback can lend one mutable child’s initialized range to an ordinary shared-slice helper with `slice.view dst child`. The loan belongs to the backing buffer. End the view and its derived references before writing to either child. Existing callers keep their source and ABI. The Surface scalar connector keeps its current grammar. [Core storage rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Positive example](../../core/spec/examples/storage-mutable-child-view.vive)
+
+## 0.1-draft.67 - contract revision 69
+
+The optional Core slice comparator now returns the library-owned `Ordering` type. An external module can construct less, equal or greater through the library. Migrate a `compare_by` implementation by changing its output from `word` to `Ordering` and replacing `set order 0`, `1` or `2` with the corresponding constructor. `order_words` and `order_refs` compare two words or borrowed ordered values directly. The binding still uses ordinary type inference, and a refused comparator still leaves the result vacant. A Surface provider may keep Ordering inside its implementation. [Core rule](../../core/spec/SPEC.md#static-procedure-bindings) · [Ordering](../../core/std/ordering.vive)
+
+## 0.1-draft.66 - contract revision 68
+
+Core adds compile-time procedure binding for nominal policy types. A typed-storage library can express one algorithm that calls different checked, privately implemented procedures. The language checks types, custody, both exits and returned loans, then emits a direct call for each concrete instantiation. The optional `methodBindings` member of the declaration query lists the available tuples. The slice library uses this for fallible comparison of borrowed values. Existing programs and Surface provider interfaces need no migration. [Core rules](../../core/spec/SPEC.md#static-procedure-bindings) · [Slice example](../../core/std/slice_order_by.vive)
+
 ## 0.1-draft.65 - contract revision 67
 
 Core records can own same-type children through fixed-size storage descriptors. Generic wrappers can use the same rule without a new annotation. Native recursive disposal preserves the order of field and element destruction. Its traversal allocates no memory and its stack depth is independent of the number of live descendants. Inline size cycles and unbounded specialization remain compile-time errors. Existing programs need no migration. The Surface provider interface and lowering are unchanged. [Core VC-007](../../core/spec/SPEC.md#vc-007) · [Executable child transfer](../../core/spec/examples/recursive-stored-record.vive)
@@ -1280,3 +1316,18 @@ Interface review at `b4e1498bf68b078f86b6c7c0fdf539b2a0c5f4d6`: Reviewed exclusi
 Interface review at `9da3b95117291c8ffb73cc11ca5e2218d8f47dbb`: Reviewed VC-007 finite inline layout, finite generic specialization, recursive child transfer and closed structural disposal.
 
 Interface review at `d9cffebdd188b865b1db621ca1100e8023288f41`: Reviewed the finite ownership graph, bounded-stack native disposal, original host addresses and the checked iterative program on the corrected source.
+
+Interface review at `0473353f693749db00d5016f54981a09fd0615f9`: Reviewed concrete method selection, the retained-formal proof, nominal ownership of bindings, private declarations, returned loans, worker effects and the generic slice consumer.
+
+Interface review at `2f342e31daba3517105e5716a06c772a11ed2f4b`: Reviewed the private Ordering result, structural and word constructors, external module boundary and migration of the slice comparator on the issued Core compiler.
+
+Interface review at `7f1edb362f24fc654aa6bbd1a6e4de3dcc3df68d`: Reviewed the scoped child read-view lowering, root-backed loan lifetime, callback boundary and unchanged Surface scalar profile on the joined compiler and library source.
+
+Interface review at `0b390b71d89507b954f26fabd3c015162931a733`: Reviewed the literal relocation of eight key kinds, derived instances and both RefRelation cases into Keys.Kind. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime validation and timing remain the original 16c0/0ecd observations.
+
+Interface review at `035a6eb2de633a6a071b53da3ed9d535c45a66c0`: Reviewed child-relative split lowering and its bounds proof alongside the published key-kind definitions. The existing root-backed view and the typed Surface boundary are preserved.
+
+Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the literal move of procName, Emitter.place/arg and Instructions.label/go into Native.Operands and the three importer changes. Core and Surface syntax, admission, custody and ABI are unchanged. Runtime and timing remain original a2a/ca8 observations.
+
+
+Interface review at `b69890b9c212fb784ec9e9aca221b25a079d8784`: Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions.

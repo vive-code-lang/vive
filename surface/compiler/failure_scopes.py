@@ -1,4 +1,4 @@
-"""Isolated failure-scope experiment; the normal loader never calls this module.
+"""Bounded failure-scope expansion, admitted through the module loader.
 
 Markers first become ordinary acquisition matches. A private typed phase and
 the existing custody walk identify failure edges by actual Binding identity.
@@ -158,18 +158,19 @@ class _Expand:
         return self.node(kind, token, value=value, children=children)
 
     def cleanup(self, live, carry, token):
-        if not live:
-            return [self.returned_error(token, self.name(carry))]
-        owner = live[-1]
-        policy, terminal = self.marked[owner]
-        caught = self.fresh(token)
-        call = self.node('call', replace(token, text=terminal.text), value=terminal.text,
-                         children=[self.name(replace(token, text=self.renamed[owner].text))])
-        good = self.node('arm', replace(token, text='Ok'), value=[replace(token, text='_')],
-                         children=self.cleanup(live[:-1], carry, token))
-        bad = self.node('arm', replace(token, text='Err'), value=[caught],
-                        children=self.cleanup(live[:-1], caught if policy == 'replace' else carry, token))
-        return [self.node('match', token, value=[good, bad], children=[call])]
+        output = []
+        for owner in reversed(live):
+            policy, terminal = self.marked[owner]
+            caught = self.fresh(token)
+            call = self.node('call', replace(token, text=terminal.text), value=terminal.text,
+                             children=[self.name(replace(token, text=self.renamed[owner].text))])
+            good = self.node('arm', replace(token, text='Ok'), value=[replace(token, text='_')])
+            replacement = ([self.node('assign', replace(token, text=carry.text), children=[self.name(caught)])]
+                           if policy == 'replace' else [])
+            bad = self.node('arm', replace(token, text='Err'), value=[caught], children=replacement)
+            output.append(self.node('match', token, value=[good, bad], children=[call]))
+        output.append(self.returned_error(token, self.name(carry)))
+        return output
 
     def statements(self, nodes):
         output = []
@@ -201,7 +202,7 @@ class _Expand:
 
 
 def probe(source, library=None, *, source_name=None):
-    """Return only a fully rechecked ordinary program; grant no normal syntax."""
+    """Return a fully rechecked ordinary program; the caller enforces module admission."""
     parser = _Parser(source, source_name=source_name)
     module, domains, functions = parser.parse()
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):

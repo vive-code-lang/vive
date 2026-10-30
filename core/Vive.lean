@@ -13,6 +13,7 @@ import Vive.Flow
 import Vive.IndexGrants
 import Vive.IndexJob
 import Vive.LinearProbe
+import Vive.Memory.Examples
 import Vive.Infer
 import Vive.Interface
 import Vive.Io
@@ -29,7 +30,10 @@ import Vive.Transfer
 import Vive.Types
 import Vive.ComputabilityLimit
 import Vive.Deadlock.Effects
+import Vive.Values.FiniteWorker.Captures
 import Vive.Values.Reference.FiniteWorker
+import Vive.Values.Reference.WordDrain
+import Vive.Values.Reference.WorkerCaptures
 import Vive.Executable
 import Vive.Frame
 import Vive.HostC

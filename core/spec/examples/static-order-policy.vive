@@ -1,0 +1,16 @@
+import ../../bench/static-methods/order.vive
+
+proc main in result?:word ok result err -
+  locals count:word a:word b:word c:word pivot:word reject:word ascending:word descending:word
+  set count 3
+  set a 1
+  set b 2
+  set c 3
+  set pivot 0
+  set reject 77
+  call scan_ascending count a b c pivot reject ascending ?
+  call scan_descending count a b c pivot reject descending ?
+  mul result ascending 2
+  add result result descending
+  return ok
+end

@@ -1,7 +1,6 @@
 import Vive.Values.Check.CallAccess
 import Vive.Values.Parallel
-import Vive.Values.Native.Emitter
-import Vive.Values.Native.Statement
+import Vive.Values.Native.Operands
 import Vive.Values.Native.Target
 import Vive.Values.Native.FixedTripCalls
 import Vive.Values.CByteIO
@@ -11,6 +10,7 @@ import Vive.Values.WordNarrow
 import Vive.Values.Optimize.LiteralBranches
 import Vive.Values.Optimize.WordProducts
 import Vive.Values.Optimize.MaskedRotate
+import Vive.Values.Optimize.RelativeIndices
 import Vive.Values.Optimize.Compaction.Close
 
 /-! Render individual checked instructions as C statements. -/
@@ -23,8 +23,6 @@ def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
   let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
   return proc
 
-def procName (namePrefix : String) (names : List String) (name : String) := namePrefix ++ "p_" ++ toString (names.idxOf name)
-
 def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :=
   match index with
   | .lit i => e.fixedBytes.admits pc view (i.toNat+width)
@@ -34,13 +32,6 @@ def Emitter.byteFits (e : Emitter) (pc view : Nat) (index : Arg) (width : Nat) :
 def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
   return s.ty
-
-def Emitter.place (e : Emitter) (i : Nat) : String :=
-  if e.valueInputs.contains i then "a" ++ toString i
-  else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
-  else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
-    "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
-  else "s" ++ toString i
 
 /-- A C string has static storage duration. Three octal digits per byte
     keep arbitrary data independent of source encoding and adjacent digits. -/
@@ -53,18 +44,12 @@ def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : St
   "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
     ", " ++ toString literal.data.size ++ " };"
 
-def Emitter.arg (e : Emitter) : Arg → String
-  | .lit w => "UINT64_C(" ++ toString w ++ ")"
-  | .reg i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
-
 def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
   if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"
   return e.place i
 
-def Instructions.label (pc : Nat) := "L" ++ toString pc
 open Instructions
 
-def Instructions.go (pc : Nat) := Statement.jump (label pc)
 private def cond (test : String) (yes no : Nat) :=
   "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
 
@@ -415,8 +400,14 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)
     let x := cell (a left); let y := cell (a right)
-    return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
-      (← e.layout.exchange p t x y)
+    let len := r i ++ ".len"
+    let absolute := s!"{a left} < {len} && {a right} < {len}"
+    let test := match RelativeIndices.span? e.proc e.valueInputs pc left right with
+      | none => absolute
+      | some (base,count) =>
+        let first := a base; let size := a count
+        s!"({first} <= {len} && {size} <= {len} - {first} && {a left} - {first} < {size} && {a right} - {first} < {size}) || ({absolute})"
+    return guarded test (← e.layout.exchange p t x y)
   | .reverseRange i first count =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)

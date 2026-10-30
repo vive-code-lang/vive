@@ -1,0 +1,56 @@
+import storage
+
+# The caller owns both replacements on entry and recovers the two displaced
+# values on success. An invalid remainder position preserves the first edit.
+private proc exchange_end<T> in one:mutslice<T> rest:mutslice<T> at:word first:T second:T status:word ok = err =
+  slice.exchange one 0 first else invalid_end
+  slice.exchange rest at second else invalid_rest
+  set status 0
+  return ok
+invalid_end:
+  set status 2
+  return err
+invalid_rest:
+  set status 3
+  return err
+end
+
+private proc exchange_last<T> in rest:mutslice<T> one:mutslice<T> at:word first:T second:T status:word ok = err =
+  call exchange_end<T> one rest at first second status ?
+  return ok
+end
+
+private proc edit_end<T> in child:mutslice<T> at:word first:T second:T last:word status:word ok = err =
+  locals n:word cut:word
+  set status 2
+  eq last 0 -> front back
+front:
+  split.call exchange_end<T> child 1 at first second status ?
+  return ok
+back:
+  slice.len n child
+  eq n 0 -> empty nonempty
+nonempty:
+  sub cut n 1
+  split.call exchange_last<T> child cut at first second status ?
+  return ok
+empty:
+  return err
+end
+
+private proc choose_end<T> in left:mutslice<T> right:mutslice<T> side:word at:word first:T second:T last:word status:word ok = err =
+  eq side 0 -> front back
+front:
+  call edit_end<T> left at first second last status ?
+  return ok
+back:
+  call edit_end<T> right at first second last status ?
+  return ok
+end
+
+proc edit_child_end<T> in root:buffer<T> outer:word side:word at:word first:T second:T last:word status?:word ok = status err =
+  set status 1
+  split.call choose_end<T> root outer side at first second last status -> restored restored
+restored:
+  return ok
+end

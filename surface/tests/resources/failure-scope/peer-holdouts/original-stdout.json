@@ -1,0 +1,974 @@
+[
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 2,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:ok,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 1,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:2,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "outer",
+    "flow": 3,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,primary:0,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "keep",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "inline",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "shared",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "clang-18",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "gcc",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 2 8 16 3 3 231 2 2 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 1,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:ok"
+  },
+  {
+    "policy": "replace",
+    "strategy": "manual",
+    "receiver": "reference",
+    "variant": "take",
+    "flow": 0,
+    "mask": 3,
+    "stdout": "0 18446744073709551615 18446744073709551615 2 0 open:1:ok,open:2:ok,release:2:11:refused,release:1:7:refused"
+  }
+]

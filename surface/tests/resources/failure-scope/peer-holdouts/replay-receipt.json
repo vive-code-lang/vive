@@ -1,0 +1,6 @@
+{
+  "original": 108,
+  "replayed": 108,
+  "comparison": "same full stdout for each named compiler/Reference, input, policy and strategy",
+  "queries": 132
+}

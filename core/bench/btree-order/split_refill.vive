@@ -1,0 +1,51 @@
+import ../../std/btree.vive
+
+# Reserve spare room in the original map. Refill either returned half independently.
+proc split_refill in n:word q:word lower:word higher:word result?:word ok = result err =
+  locals tree:BTreeMap<word,word> upper:BTreeMap<word,word> query:ref<word> cap:word i:word k:word v:word lo:word hi:word
+  add cap n 8
+  call btree_init<word,word> tree cap ?
+  set i 0
+fill:
+  lt i n else pivot
+  mul k i 2
+  add k k 1
+  set v k
+  call btree_try_insert<word,word> tree k v else drop_tree
+  add i i 1
+  jump fill
+pivot:
+  ref.local query q
+  call btree_split_off<word,word> tree query upper else refused
+  drop query
+  eq lower 0 -> refill_high refill_low
+refill_low:
+  mul k n 2
+  add k k 3
+  set v k
+  call btree_try_insert<word,word> tree k v else drop_both
+refill_high:
+  eq higher 0 -> lengths insert_high
+insert_high:
+  mul k n 2
+  add k k 5
+  set v k
+  call btree_try_insert<word,word> upper k v else drop_both
+lengths:
+  call btree_len<word,word> tree lo else drop_both
+  call btree_len<word,word> upper hi else drop_both
+  call btree_drop<word,word> upper else drop_tree
+  call btree_drop<word,word> tree ?
+  mul result lo 65536
+  add result result hi
+  return ok
+refused:
+  drop query
+  jump drop_tree
+drop_both:
+  call btree_drop<word,word> upper -> drop_tree drop_tree
+drop_tree:
+  call btree_drop<word,word> tree -> failed failed
+failed:
+  return err
+end

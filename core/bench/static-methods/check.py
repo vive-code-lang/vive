@@ -20,6 +20,9 @@ CASES = {
         ((3, 1, 2, 3, 0, 77), 0), ((3, 1, 2, 3, 3, 77), 1),
         ((0, 5, 5, 5, 0, 5), 1)],
     ("table", "calc"): [((0,), 1), ((3,), 4), ((4,), 5), ((MAX_WORD,), 0)],
+    ("ordering", "compare_pair"): [
+        ((1, 9, 2, 3), 0), ((1, 9, 1, 9), 1), ((1, 9, 1, 3), 2)],
+    ("ordering", "constant_order"): [((0,), 0), ((1,), 1), ((2,), 2)],
     ("effects", "worker_sum"): [((0, 35), 42), ((1, MAX_WORD), 6)],
 }
 
@@ -71,6 +74,12 @@ def main():
             source.write_text(effects.replace(before, after))
             result = subprocess.run([tools / "vive", "check", source], text=True, capture_output=True)
             assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
+        source = temp / "outside.vive"
+        ordering = os.path.relpath(CORE / "std/ordering.vive", temp)
+        source.write_text(f"import {ordering}\nproc fabricate in tag:word out?:Ordering ok out err tag\n"
+                          "  pack out tag\n  return ok\nend\n")
+        result = subprocess.run([tools / "vive", "check", source], text=True, capture_output=True)
+        assert result.returncode == 1 and "private to its module" in result.stderr, result.stderr
     print("Static sorting, table evaluation, worker selection and resource custody passed.")
 
 

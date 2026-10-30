@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d9cffebdd188b865b1db621ca1100e8023288f41",
+  "reviewed_commit": "b69890b9c212fb784ec9e9aca221b25a079d8784",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -160,6 +160,9 @@
       "path": "core/Vive/Values/KeyProcedures.lean"
     },
     {
+      "path": "core/Vive/Values/Keys/Kind.lean"
+    },
+    {
       "path": "core/std/structural_keys.vive"
     },
     {
@@ -206,6 +209,9 @@
     },
     {
       "path": "core/std/stable_sort.vive"
+    },
+    {
+      "path": "core/std/slice_stable_by.vive"
     },
     {
       "path": "core/std/binary_heap.vive"
@@ -1009,6 +1015,9 @@
       "path": "core/Vive/Values/Native/Instructions.lean"
     },
     {
+      "path": "core/Vive/Values/Native/Operands.lean"
+    },
+    {
       "path": "core/Vive/Values/Native/WorkerEmission.lean"
     },
     {
@@ -1163,7 +1172,64 @@
     },
     {
       "path": "core/bench/owned-vector/recursive_driver.c"
+    },
+    {
+      "path": "core/Vive/Values/Methods.lean"
+    },
+    {
+      "path": "core/Vive/Values/CallEffects.lean"
+    },
+    {
+      "path": "core/std/slice_order_by.vive"
+    },
+    {
+      "path": "core/bench/static-methods/order.vive"
+    },
+    {
+      "path": "core/bench/static-methods/effects.vive"
+    },
+    {
+      "path": "core/bench/static-methods/table.vive"
+    },
+    {
+      "path": "core/std/ordering.vive"
+    },
+    {
+      "path": "core/bench/static-methods/ordering.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-mutable-child-view.vive"
+    },
+    {
+      "path": "core/bench/slice-bound-sort/rejected/live-view.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-live-sibling-view.vive"
+    },
+    {
+      "path": "core/bench/slice-bound-sort/rejected/escape-view.vive"
+    },
+    {
+      "path": "core/std/slice_child_order.vive"
+    },
+    {
+      "path": "core/Vive/Values/ScalarInputs/Preservation.lean"
+    },
+    {
+      "path": "core/spec/examples/storage-nested-split.vive"
+    },
+    {
+      "path": "core/spec/examples/storage-nested-live-view.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/nested_alias.vive"
+    },
+    {
+      "path": "core/std/slice_rotate.vive"
+    },
+    {
+      "path": "core/bench/typed-slice-loans/lexical/end_exchanges.vive"
     }
   ],
-  "review_reason": "Reviewed the finite ownership graph, bounded-stack native disposal, original host addresses and the checked iterative program on the corrected source."
+  "review_reason": "Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions."
 }

@@ -1,0 +1,2984 @@
+{
+  "status": "fixed-qualified",
+  "expectation": "fixed",
+  "lazy_locals": true,
+  "source_revision": "11bdac21b8a6ffd50438cacf419f456265acde77",
+  "core_tools_built_from": "d49f9eaaa8693a45780e51fd7eb07c30697195b6",
+  "oracle_freeze": "9997d2ba",
+  "provider_rejections": {
+    "consumed.vive": {
+      "code": "S_LIBRARY",
+      "message": "acquire: each input word must remain present on both exits"
+    }
+  },
+  "commands": [
+    {
+      "label": "provider-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"acquire\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"name\":\"Item\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_it\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Item\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"Item\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/31.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/provider-31-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-inline-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-31-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-31-inline-normal-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-normal/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-normal/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-normal/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-normal/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-normal/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-31-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 37820
+    },
+    {
+      "label": "provider-31-inline-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-inline-normal/generated.c",
+        "$RUNS/provider-31-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-31-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-inline-normal-O0-run",
+      "argv": [
+        "$RUNS/provider-31-inline-normal/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-inline-normal/generated.c",
+        "$RUNS/provider-31-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-31-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-inline-normal-O2-run",
+      "argv": [
+        "$RUNS/provider-31-inline-normal/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-inline-normal/generated.c",
+        "$RUNS/provider-31-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-31-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-inline-normal-sanitized-run",
+      "argv": [
+        "$RUNS/provider-31-inline-normal/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-31-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-temporary/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-temporary/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-temporary/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-temporary/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-inline-temporary/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-31-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27345
+    },
+    {
+      "label": "provider-31-inline-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-inline-temporary/generated.c",
+        "$RUNS/provider-31-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-31-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-inline-temporary-O0-run",
+      "argv": [
+        "$RUNS/provider-31-inline-temporary/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-inline-temporary/generated.c",
+        "$RUNS/provider-31-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-31-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-inline-temporary-O2-run",
+      "argv": [
+        "$RUNS/provider-31-inline-temporary/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-inline-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-inline-temporary/generated.c",
+        "$RUNS/provider-31-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-31-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-inline-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/provider-31-inline-temporary/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/31.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/provider-31-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-shared-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-31-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-31-shared-normal-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-normal/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-normal/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-normal/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-normal/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-normal/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-31-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 37820
+    },
+    {
+      "label": "provider-31-shared-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-shared-normal/generated.c",
+        "$RUNS/provider-31-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-31-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-shared-normal-O0-run",
+      "argv": [
+        "$RUNS/provider-31-shared-normal/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-shared-normal/generated.c",
+        "$RUNS/provider-31-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-31-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-shared-normal-O2-run",
+      "argv": [
+        "$RUNS/provider-31-shared-normal/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-shared-normal/generated.c",
+        "$RUNS/provider-31-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-31-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-shared-normal-sanitized-run",
+      "argv": [
+        "$RUNS/provider-31-shared-normal/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-31-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-temporary/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-temporary/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-temporary/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-temporary/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-31-shared-temporary/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-31-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 27345
+    },
+    {
+      "label": "provider-31-shared-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-shared-temporary/generated.c",
+        "$RUNS/provider-31-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-31-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-shared-temporary-O0-run",
+      "argv": [
+        "$RUNS/provider-31-shared-temporary/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-shared-temporary/generated.c",
+        "$RUNS/provider-31-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-31-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-shared-temporary-O2-run",
+      "argv": [
+        "$RUNS/provider-31-shared-temporary/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-31-shared-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-31-shared-temporary/generated.c",
+        "$RUNS/provider-31-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-31-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-31-shared-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/provider-31-shared-temporary/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/32.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/provider-32-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-inline-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-32-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-32-inline-normal-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-normal/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-normal/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-normal/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-normal/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-normal/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-32-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39082
+    },
+    {
+      "label": "provider-32-inline-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-inline-normal/generated.c",
+        "$RUNS/provider-32-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-32-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-inline-normal-O0-run",
+      "argv": [
+        "$RUNS/provider-32-inline-normal/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-inline-normal/generated.c",
+        "$RUNS/provider-32-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-32-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-inline-normal-O2-run",
+      "argv": [
+        "$RUNS/provider-32-inline-normal/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-inline-normal/generated.c",
+        "$RUNS/provider-32-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-32-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-inline-normal-sanitized-run",
+      "argv": [
+        "$RUNS/provider-32-inline-normal/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-32-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-temporary/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-temporary/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-temporary/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-temporary/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-inline-temporary/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-32-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 28204
+    },
+    {
+      "label": "provider-32-inline-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-inline-temporary/generated.c",
+        "$RUNS/provider-32-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-32-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-inline-temporary-O0-run",
+      "argv": [
+        "$RUNS/provider-32-inline-temporary/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-inline-temporary/generated.c",
+        "$RUNS/provider-32-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-32-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-inline-temporary-O2-run",
+      "argv": [
+        "$RUNS/provider-32-inline-temporary/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-inline-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-inline-temporary/generated.c",
+        "$RUNS/provider-32-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-32-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-inline-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/provider-32-inline-temporary/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/32.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/provider-32-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-shared-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-32-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-32-shared-normal-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-normal/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-normal/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-normal/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-normal/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-normal/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-32-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 39082
+    },
+    {
+      "label": "provider-32-shared-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-shared-normal/generated.c",
+        "$RUNS/provider-32-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-32-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-shared-normal-O0-run",
+      "argv": [
+        "$RUNS/provider-32-shared-normal/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-shared-normal/generated.c",
+        "$RUNS/provider-32-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-32-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-shared-normal-O2-run",
+      "argv": [
+        "$RUNS/provider-32-shared-normal/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-shared-normal/generated.c",
+        "$RUNS/provider-32-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-32-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-shared-normal-sanitized-run",
+      "argv": [
+        "$RUNS/provider-32-shared-normal/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-32-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-temporary/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-temporary/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-temporary/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-temporary/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-32-shared-temporary/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-32-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 28204
+    },
+    {
+      "label": "provider-32-shared-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-shared-temporary/generated.c",
+        "$RUNS/provider-32-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-32-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-shared-temporary-O0-run",
+      "argv": [
+        "$RUNS/provider-32-shared-temporary/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-shared-temporary/generated.c",
+        "$RUNS/provider-32-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-32-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-shared-temporary-O2-run",
+      "argv": [
+        "$RUNS/provider-32-shared-temporary/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-32-shared-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-32-shared-temporary/generated.c",
+        "$RUNS/provider-32-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-32-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-32-shared-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/provider-32-shared-temporary/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/36.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/provider-36-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-inline-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-36-inline-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-36-inline-normal-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-normal/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-normal/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-normal/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-normal/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-normal/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-36-inline-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 44265
+    },
+    {
+      "label": "provider-36-inline-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-inline-normal/generated.c",
+        "$RUNS/provider-36-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-36-inline-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-inline-normal-O0-run",
+      "argv": [
+        "$RUNS/provider-36-inline-normal/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-inline-normal/generated.c",
+        "$RUNS/provider-36-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-36-inline-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-inline-normal-O2-run",
+      "argv": [
+        "$RUNS/provider-36-inline-normal/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-inline-normal/generated.c",
+        "$RUNS/provider-36-inline-normal/host.c",
+        "-o",
+        "$RUNS/provider-36-inline-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-inline-normal-sanitized-run",
+      "argv": [
+        "$RUNS/provider-36-inline-normal/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-36-inline-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-temporary/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-temporary/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-temporary/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-temporary/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-inline-temporary/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-36-inline-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 31661
+    },
+    {
+      "label": "provider-36-inline-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-inline-temporary/generated.c",
+        "$RUNS/provider-36-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-36-inline-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-inline-temporary-O0-run",
+      "argv": [
+        "$RUNS/provider-36-inline-temporary/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-inline-temporary/generated.c",
+        "$RUNS/provider-36-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-36-inline-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-inline-temporary-O2-run",
+      "argv": [
+        "$RUNS/provider-36-inline-temporary/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-inline-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-inline-temporary/generated.c",
+        "$RUNS/provider-36-inline-temporary/host.c",
+        "-o",
+        "$RUNS/provider-36-inline-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-inline-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/provider-36-inline-temporary/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/36.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/provider-36-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-shared-normal-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-36-shared-normal/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-36-shared-normal-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-normal/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-normal/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-normal/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-normal/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-normal/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-36-shared-normal/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 44265
+    },
+    {
+      "label": "provider-36-shared-normal-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-shared-normal/generated.c",
+        "$RUNS/provider-36-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-36-shared-normal/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-shared-normal-O0-run",
+      "argv": [
+        "$RUNS/provider-36-shared-normal/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-shared-normal/generated.c",
+        "$RUNS/provider-36-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-36-shared-normal/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-shared-normal-O2-run",
+      "argv": [
+        "$RUNS/provider-36-shared-normal/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-normal-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-shared-normal/generated.c",
+        "$RUNS/provider-36-shared-normal/host.c",
+        "-o",
+        "$RUNS/provider-36-shared-normal/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-shared-normal-sanitized-run",
+      "argv": [
+        "$RUNS/provider-36-shared-normal/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/provider-36-shared-temporary/emitted.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-reference-0",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-temporary/emitted.vive",
+        "surface_export",
+        "0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-reference-1",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-temporary/emitted.vive",
+        "surface_export",
+        "1"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-reference-4",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-temporary/emitted.vive",
+        "surface_export",
+        "4"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"ok\",\"result\":0}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-reference-5",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-temporary/emitted.vive",
+        "surface_export",
+        "5"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-reference-6",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "reference",
+        "$RUNS/provider-36-shared-temporary/emitted.vive",
+        "surface_export",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\":\"err\",\"result\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/provider-36-shared-temporary/emitted.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 31661
+    },
+    {
+      "label": "provider-36-shared-temporary-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-shared-temporary/generated.c",
+        "$RUNS/provider-36-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-36-shared-temporary/O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-shared-temporary-O0-run",
+      "argv": [
+        "$RUNS/provider-36-shared-temporary/O0",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-shared-temporary/generated.c",
+        "$RUNS/provider-36-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-36-shared-temporary/O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-shared-temporary-O2-run",
+      "argv": [
+        "$RUNS/provider-36-shared-temporary/O2",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-36-shared-temporary-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/provider-36-shared-temporary/generated.c",
+        "$RUNS/provider-36-shared-temporary/host.c",
+        "-o",
+        "$RUNS/provider-36-shared-temporary/sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "provider-36-shared-temporary-sanitized-run",
+      "argv": [
+        "$RUNS/provider-36-shared-temporary/sanitized",
+        "0",
+        "1",
+        "4",
+        "5",
+        "6"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[1],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[4],\"ok\":true,\"words\":[0],\"fault\":null}\n{\"inputs\":[5],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[6],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "provider-37-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/37.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/provider-37-inline-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIMIT\", \"message\": \"generated slot budget exceeded\", \"line\": 1, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "provider-37-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/37.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/provider-37-shared-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIMIT\", \"message\": \"generated slot budget exceeded\", \"line\": 1, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"acquire\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"tag\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"name\":\"Item\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_it\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Item\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"owner\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"code\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"Item\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n"
+    },
+    {
+      "label": "consumed-31-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/31.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/consumed-31-inline-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-31-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/31.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/consumed-31-shared-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-32-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/32.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/consumed-32-inline-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-32-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/32.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/consumed-32-shared-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-36-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/36.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/consumed-36-inline-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-36-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/36.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/consumed-36-shared-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-37-inline-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/37.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/consumed-37-inline-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    },
+    {
+      "label": "consumed-37-shared-normal-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/37.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/temporary-words/slot-budget/consumed.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$RUNS/consumed-37-shared-normal/emitted.vive"
+      ],
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_LIBRARY\", \"message\": \"acquire: each input word must remain present on both exits\", \"line\": 6, \"column\": 1}}\n",
+      "stdout": ""
+    }
+  ],
+  "emissions": [
+    {
+      "provider": "provider.vive",
+      "sites": 31,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 218
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 31,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 218
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 31,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 218
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 31,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 218
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 32,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 225
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 32,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 225
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 32,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 225
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 32,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 225
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 36,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 253
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 36,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 253
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 36,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": true,
+      "locals": 253
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 36,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": true,
+      "locals": 253
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 37,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 37,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 37,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "provider": "provider.vive",
+      "sites": 37,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIMIT",
+        "message": "generated slot budget exceeded",
+        "line": 1,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 31,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 31,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 31,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 31,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 32,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 32,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 32,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 32,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 36,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 36,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 36,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 36,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 37,
+      "strategy": "inline",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 37,
+      "strategy": "inline",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 37,
+      "strategy": "shared",
+      "mode": "normal",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    },
+    {
+      "provider": "consumed.vive",
+      "sites": 37,
+      "strategy": "shared",
+      "mode": "temporary",
+      "admitted": false,
+      "diagnostic": {
+        "code": "S_LIBRARY",
+        "message": "acquire: each input word must remain present on both exits",
+        "line": 6,
+        "column": 1
+      }
+    }
+  ],
+  "reference_observations": 60,
+  "native_observations": 180
+}

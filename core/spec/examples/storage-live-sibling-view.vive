@@ -1,0 +1,12 @@
+import storage
+
+proc write_sibling<T> in left:mutslice<T> right:mutslice<T> pos:word ok = err =
+  locals view:slice<T>
+  slice.view view left ?
+  slice.swap right pos pos else close
+  drop view
+  return ok
+close:
+  drop view
+  return err
+end

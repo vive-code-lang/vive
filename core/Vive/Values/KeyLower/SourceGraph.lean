@@ -1,5 +1,5 @@
 import Vive.Values.Instantiation
-import Vive.Values.KeyProcedures
+import Vive.Values.Keys.Kind
 
 /-! Discover concrete instances and determine when their checked source bodies can be reused. -/
 namespace Vive.Values.KeyLower

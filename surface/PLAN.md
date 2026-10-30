@@ -20,6 +20,53 @@ the minimum 2x whole-agent gate; no new backend or mandatory runtime is selected
 | Next bounded proof step | Validate one lowering rule against its intended statement and both ownership exits | Translation evidence identifies its assumptions; proof-only changes preserve the selected native artifact; no proof runtime in deployment |
 | Later | Broader resources, richer layouts and optional pure fork/join trials | Independent RP-family and protocol tests; refusal/partial-effect/alias behavior preserved; full deployment, skew and fallback costs justify expansion |
 
+The normal standalone gate is now qualified in draft.70 / contract72 at
+`2d304fab`: 108 public tool commands, 945 native/315 Reference observations for
+the original histories and 651/217 for the additional source forms. Both public
+emission strategies and the separate provider snapshots pass. The
+[normal receipts](../docs/spec/results/failure-scopes/tools.json) preserve scope
+and source provenance. Imported markers, general async cleanup and resource-aware
+editing remain outside this connector.
+
+The [complete cost inventory](tests/resources/failure-scope/COSTS.md) gives about
+2.09–2.18x comment-free client compression, but only about 9–10% fewer tokens
+when all common fixture source is charged. Actual agent retrieval/edit cost and
+compiler phase timing remain unmeasured; the whole-agent minimum is open.
+
+Next attack those total costs with matched closed-interface retrieval and one
+small interval-fact translation pilot. Preserve foreign/output guards and use
+bounds only after validation; freeze overflow, mutation and resource-trap controls
+before guard sharing. The current O2 Surface fixture still has 160 more text
+bytes than its manual Core counterpart. This is an investigation target, not an
+implemented optimization or a production deployment comparison.
+
+Core's incoming draft.66 adds static procedure bindings and declaration-query
+`methodBindings`. Evaluate them as a library reuse tool for the repeated
+provider/adapter part of Surface authoring, with no mandatory dynamic dispatch.
+This is a follow-up investigation: a method's word signature supplies neither
+Surface numeric domains nor a cleanup error policy. Preserve both custody exits,
+selected binding dependencies and provider guards in any closed summary/cache;
+qualify the resulting Surface connector before advertising new source features.
+
+The output-placement experiment now has an independently reviewed repair for
+ignored-payload slot-budget regressions. It remains opt-in; see the
+[boundary and cleanup evidence](tests/temporary-words/slot-budget/README.md).
+The [actual-Core word-custody lemmas](tests/temporary-words/PROOF.md) establish
+one bounded primitive relationship under explicit slot assumptions; they do
+not prove Python lowering or native refinement. Lazy-local timings were mixed,
+so shorter intermediate output is not the promotion criterion.
+
+The [complete public provider-query command screen](bench/README.md) extends the
+earlier declaration-query study to scalar/owner clients and native object stages,
+including Lake refresh, source checking, emission and the native object stages.
+Both existing engines return identical declarations/Core/C without caching
+provider facts. Preserve the existing interpreted default and explicit compiled
+option: the earlier study's first-build and disk costs still apply. Further
+engine proposals must distinguish warm reuse from first compilation and reject
+failed refreshes.
+The separate terminal-drop screen and broader closed-interface authoring work
+remain open; neither timing nor fixture compression closes the whole-agent gate.
+
 The additional finalizer matrix crosses `keep`/`replace`, primary `Err(0)`/`Err(2)`
 and older cleanup success/refusal. A consuming inner finalizer returning `Err(5)`
 outside Code 0..4 must trap after consuming once, then settle the older owner

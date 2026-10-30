@@ -1,0 +1,108 @@
+{
+  "rows": [
+    {
+      "policy": "replacement",
+      "artifacts": {
+        "before": {
+          "core_bytes": 8464,
+          "c_bytes": 26412,
+          "file_bytes": 21680,
+          "text_bytes": 4505,
+          "size_stdout": "$BEFORE/native/explicit-replacement-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4505    4416\n.fini                   13    8924\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13057\n\n\n",
+          "size_argv": [
+            "size",
+            "-A",
+            "$BEFORE/native/explicit-replacement-inline-original/O2"
+          ]
+        },
+        "after": {
+          "core_bytes": 7084,
+          "c_bytes": 24144,
+          "file_bytes": 21680,
+          "text_bytes": 4505,
+          "size_stdout": "$AFTER/native/explicit-replacement-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4505    4416\n.fini                   13    8924\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13057\n\n\n",
+          "size_argv": [
+            "size",
+            "-A",
+            "$AFTER/native/explicit-replacement-inline-original/O2"
+          ]
+        },
+        "historical_terminal": {
+          "core_bytes": 7084,
+          "c_bytes": 24144,
+          "file_bytes": 21680,
+          "text_bytes": 4505,
+          "size_stdout": "$HISTORICAL_TERMINAL/native/explicit-replacement-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4505    4416\n.fini                   13    8924\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13057\n\n\n",
+          "size_argv": [
+            "size",
+            "-A",
+            "$HISTORICAL_TERMINAL/native/explicit-replacement-inline-original/O2"
+          ]
+        }
+      },
+      "same_as_historical_terminal_c": true
+    },
+    {
+      "policy": "preservation",
+      "artifacts": {
+        "before": {
+          "core_bytes": 8299,
+          "c_bytes": 26012,
+          "file_bytes": 21680,
+          "text_bytes": 4537,
+          "size_stdout": "$BEFORE/native/explicit-preservation-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4537    4416\n.fini                   13    8956\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13089\n\n\n",
+          "size_argv": [
+            "size",
+            "-A",
+            "$BEFORE/native/explicit-preservation-inline-original/O2"
+          ]
+        },
+        "after": {
+          "core_bytes": 6919,
+          "c_bytes": 23744,
+          "file_bytes": 21680,
+          "text_bytes": 4537,
+          "size_stdout": "$AFTER/native/explicit-preservation-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4537    4416\n.fini                   13    8956\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13089\n\n\n",
+          "size_argv": [
+            "size",
+            "-A",
+            "$AFTER/native/explicit-preservation-inline-original/O2"
+          ]
+        },
+        "historical_terminal": {
+          "core_bytes": 6919,
+          "c_bytes": 23744,
+          "file_bytes": 21680,
+          "text_bytes": 4537,
+          "size_stdout": "$HISTORICAL_TERMINAL/native/explicit-preservation-inline-original/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4537    4416\n.fini                   13    8956\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13089\n\n\n",
+          "size_argv": [
+            "size",
+            "-A",
+            "$HISTORICAL_TERMINAL/native/explicit-preservation-inline-original/O2"
+          ]
+        }
+      },
+      "same_as_historical_terminal_c": true
+    }
+  ],
+  "format": "terminal-scalar-size-v1",
+  "source_revision": "c8cd2ceeeea8e135238586f5fe043b2fc2a594df",
+  "scope": "Matched instrumented O2 fixture bytes; no full deployment or new timing claim.",
+  "qualified_artifacts": {
+    "before": {
+      "source_revision": "11bdac21b8a6ffd50438cacf419f456265acde77",
+      "core_tools_built_from": "11bdac21b8a6ffd50438cacf419f456265acde77",
+      "qualification_route": "temporary-words-v1"
+    },
+    "after": {
+      "source_revision": "33c16de9bc9e6cf59baefa7cc3d403d719dc80b7",
+      "core_tools_built_from": "33c16de9bc9e6cf59baefa7cc3d403d719dc80b7",
+      "qualification_route": "terminal-scalar-v1"
+    },
+    "historical_terminal": {
+      "source_revision": "d49f9eaaa8693a45780e51fd7eb07c30697195b6",
+      "core_tools_built_from": "d49f9eaaa8693a45780e51fd7eb07c30697195b6",
+      "qualification_route": "terminal-scalar-v1"
+    }
+  }
+}

@@ -479,6 +479,19 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
+/-- Taking the last live item transfers it unchanged, shortens the buffer
+    by one and preserves memory accounting. The empty case takes the refusal
+    edge even when the buffer has spare capacity. -/
+theorem take_buffer (held : liveAt slots buf = .ok (.buffer cap cells)) :
+    runOp policy slots mem (.take buf elem) =
+      match cells.back? with
+      | some v => .ok ⟨true, (slots.set! buf (some (.buffer cap cells.pop))).set! elem (some v), mem⟩
+      | none => .ok ⟨false, slots, mem⟩ := by
+  have read : readBuffer slots buf = .ok (cap, cells) := by
+    simp [readBuffer, held, bind, Except.bind, pure, Except.pure]
+  cases last : cells.back? <;>
+    simp [runOp, read, last, bind, Except.bind, pure, Except.pure]
+
 /-- The source is copied between the original prefix and suffix. Any invalid
     extent returns the original slots and neither outcome changes memory. -/
 theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))

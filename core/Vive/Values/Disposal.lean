@@ -61,26 +61,44 @@ theorem close_fixed [DecidableEq α] {step : α → Result α} {fuel : Nat}
 
 end Disposal
 
+private structure DemandSite where
+  pc : Nat
+  instruction : Instr
+  transferred : Option (List Nat)
+  calleeBindings : Option (List (String × Ty)) := none
+
+private def demandSite? (p : Checked) (faulty : CallRestrictions) (ins : Instr) (pc : Nat) :
+    Option DemandSite :=
+  let transferred := ins.faultArgsWith faulty.contains
+  match ins with
+  | .step (.call name args ..) .. =>
+    let bindings := (p.findProc? name).map fun q => q.decl.params.zip args
+    some ⟨pc, ins, transferred, bindings⟩
+  | _ =>
+    if transferred.isSome || (ins matches .step (.drop _) ..) then
+      some {pc, instruction := ins, transferred}
+    else none
+
 /-- Determine which type parameters a procedure can dispose, directly or in
     a callee. Keep this permission separate from moving a generic value. -/
-private def demands (p : Checked) (faulty : CallRestrictions) (known : Requirements)
-    (proc : CheckedProc) (code : List (Instr × Nat)) : Result (List String) := do
+private def demands (records : List Record) (known : Requirements)
+    (proc : CheckedProc) (code : List DemandSite) : Result (List String) := do
   let mut sites := #[]
-  for (ins, pc) in code do
+  for site in code do
     let slotType := fun i => proc.decl.slots[i]!.ty
-    let mut types := match ins with
+    let mut types := match site.instruction with
       | .step (.drop i) .. => [slotType i]
       | _ => []
-    if let some passed := ins.faultArgsWith faulty.contains then
-      types := types ++ ((proc.unwind[pc]!).filter (fun i => !passed.contains i)).map slotType
-    if let .step (.call name args _ _) .. := ins then
-      let some callee := p.findProc? name | throw s!"unknown procedure '{name}'"
+    if let some passed := site.transferred then
+      types := types ++ ((proc.unwind[site.pc]!).filter (fun i => !passed.contains i)).map slotType
+    if let .step (.call name ..) .. := site.instruction then
+      let some bindings := site.calleeBindings | throw s!"unknown procedure '{name}'"
       let required := (known.lookup name).getD []
-      types := types ++ (callee.decl.params.zip args).filterMap fun (n,t) =>
+      types := types ++ bindings.filterMap fun (n,t) =>
         if required.contains n then some t else none
     for t in types do
-      sites := sites.push (proc.decl.body[pc]!.location, t)
-  let needed ← Disposal.requirements p.records sites.toList
+      sites := sites.push (proc.decl.body[site.pc]!.location, t)
+  let needed ← Disposal.requirements records sites.toList
   return proc.decl.params.filter needed.contains
 
 /-- Each pass can only add formal parameters to the finite set of requirements.
@@ -88,10 +106,10 @@ private def demands (p : Checked) (faulty : CallRestrictions) (known : Requireme
 def checkDisposal (p : Checked) (instances : List ProcInstance := []) : Result Unit := do
   unless p.records.any (fun r => r.isResource || r.isHostOwned) do return ()
   let faulty ← p.callRestrictions instances false
-  let bodies ← p.procs.mapM fun proc => do return (proc, ← proc.reachable)
+  let bodies ← p.procs.mapM fun proc => do return (proc, ← proc.filterMapReachable (demandSite? p faulty))
   let step := fun (known : Requirements) =>
     bodies.mapM fun (proc,code) => do
-      return (proc.decl.name, ← demands p faulty known proc code)
+      return (proc.decl.name, ← demands p.records known proc code)
   let size := p.procs.foldl (fun n proc => n + proc.decl.params.length) 1
   discard <| Disposal.close step size (p.procs.map fun proc => (proc.decl.name, []))
 

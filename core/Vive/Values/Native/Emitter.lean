@@ -1,5 +1,5 @@
-import Vive.Values.CLayout
-import Vive.Values.RemainingPlan
+import Vive.Values.CLayout.Types
+import Vive.Values.Remaining.Certificate
 import Vive.Values.FixedBytePlan
 import Vive.Values.Optimize.FixedGroups.Preflight
 import Vive.Values.StoredWordPlan
@@ -9,7 +9,7 @@ import Vive.Values.ConservedBounds
 import Vive.Values.CursorBounds
 import Vive.Values.Optimize.Compaction.Vacancy
 import Vive.Values.Optimize.BoundedCopy
-import Vive.Values.Optimize.StructuredLoop
+import Vive.Values.Optimize.StructuredLoop.Plan
 import Vive.Std.WordBlocks
 import Vive.Values.Native.RecordFields.Transfer
 import Vive.Values.Native.Inputs

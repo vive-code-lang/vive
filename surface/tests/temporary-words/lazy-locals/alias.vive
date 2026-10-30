@@ -1,0 +1,9 @@
+module result_alias_control;
+domain N=0..7;
+identity(value:Result[N,N])->Result[N,N] { return value; }
+pub reuse(n:N, refused:Bool)->Result[N,N] {
+  value:Result[N,N] := Ok(n);
+  if refused { value = Err(n); }
+  value = identity(value);
+  return value;
+}

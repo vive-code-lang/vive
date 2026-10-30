@@ -1,0 +1,249 @@
+{
+  "status": "passed",
+  "source_revision": "4bbdcf56a1dc770a19d2bccd33ad7bf9540d77c6",
+  "core_tools_built_from": "4bbdcf56a1dc770a19d2bccd33ad7bf9540d77c6",
+  "prior_source": "ceb812f2",
+  "scope": "Actual Core re-admission and C export after structured-loop extraction; emitted C bytes unchanged. Original runtime provenance stays on its retained revision.",
+  "exports": [
+    {
+      "suite": "resources",
+      "label": "explicit-replacement-inline-original-export",
+      "c_bytes": 26412,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-replacement-inline-second-finalizer-error-5-export",
+      "c_bytes": 26509,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-replacement-shared-original-export",
+      "c_bytes": 26412,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-replacement-shared-second-finalizer-error-5-export",
+      "c_bytes": 26509,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-preservation-inline-original-export",
+      "c_bytes": 26012,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-preservation-inline-second-finalizer-error-5-export",
+      "c_bytes": 26109,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-preservation-shared-original-export",
+      "c_bytes": 26012,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-preservation-shared-second-finalizer-error-5-export",
+      "c_bytes": 26109,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "authored-temporary-name-inline-original-export",
+      "c_bytes": 26890,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "authored-temporary-name-inline-second-finalizer-error-5-export",
+      "c_bytes": 26987,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "authored-temporary-name-shared-original-export",
+      "c_bytes": 26890,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "authored-temporary-name-shared-second-finalizer-error-5-export",
+      "c_bytes": 26987,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-replace-inline-original-export",
+      "c_bytes": 26580,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-replace-inline-second-finalizer-error-5-export",
+      "c_bytes": 26677,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-replace-shared-original-export",
+      "c_bytes": 26580,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-replace-shared-second-finalizer-error-5-export",
+      "c_bytes": 26677,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-keep-inline-original-export",
+      "c_bytes": 26180,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-keep-inline-second-finalizer-error-5-export",
+      "c_bytes": 26277,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-keep-shared-original-export",
+      "c_bytes": 26180,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "explicit-return-keep-shared-second-finalizer-error-5-export",
+      "c_bytes": 26277,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "manual-replace-core-original-export",
+      "c_bytes": 12625,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "manual-replace-core-second-finalizer-error-5-export",
+      "c_bytes": 12722,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "manual-keep-core-original-export",
+      "c_bytes": 12701,
+      "byte_identical": true
+    },
+    {
+      "suite": "resources",
+      "label": "manual-keep-core-second-finalizer-error-5-export",
+      "c_bytes": 12798,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "contextual-policy-identifiers-inline-original-export",
+      "c_bytes": 27374,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "contextual-policy-identifiers-inline-second-finalizer-error-5-export",
+      "c_bytes": 27471,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "contextual-policy-identifiers-shared-original-export",
+      "c_bytes": 27374,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "contextual-policy-identifiers-shared-second-finalizer-error-5-export",
+      "c_bytes": 27471,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-replace-inline-original-export",
+      "c_bytes": 26748,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-replace-inline-second-finalizer-error-5-export",
+      "c_bytes": 26845,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-replace-shared-original-export",
+      "c_bytes": 26748,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-replace-shared-second-finalizer-error-5-export",
+      "c_bytes": 26845,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-keep-inline-original-export",
+      "c_bytes": 26348,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-keep-inline-second-finalizer-error-5-export",
+      "c_bytes": 26445,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-keep-shared-original-export",
+      "c_bytes": 26348,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "scalar-shadow-keep-shared-second-finalizer-error-5-export",
+      "c_bytes": 26445,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "manual-replace-core-original-export",
+      "c_bytes": 12625,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "manual-replace-core-second-finalizer-error-5-export",
+      "c_bytes": 12722,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "manual-keep-core-original-export",
+      "c_bytes": 12701,
+      "byte_identical": true
+    },
+    {
+      "suite": "neighbors",
+      "label": "manual-keep-core-second-finalizer-error-5-export",
+      "c_bytes": 12798,
+      "byte_identical": true
+    }
+  ]
+}

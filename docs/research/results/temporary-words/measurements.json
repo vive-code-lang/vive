@@ -1,0 +1,88 @@
+{
+  "format": "temporary-word-fixture-sizes-v1",
+  "scope": "Sections and symbols in retained Clang18 O2 fixture artifacts; not execution timing or complete deployment size.",
+  "before_revision": "11389f23",
+  "after_revision": "ceb812f2",
+  "artifacts": [
+    {
+      "stage": "before",
+      "subject": "explicit-replacement",
+      "strategy": "inline",
+      "source_revision": "11389f2371b9551956cd28e723e75594d049bced",
+      "file_bytes": 21680,
+      "c_bytes": 28442,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "entry_symbol": "0000000000001240 000000000000033c T vive_observe"
+    },
+    {
+      "stage": "after",
+      "subject": "explicit-replacement",
+      "strategy": "inline",
+      "source_revision": "ceb812f2f6eacc41721d0e1a69d0571bf23818ad",
+      "file_bytes": 21680,
+      "c_bytes": 26412,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4505    4416\n.fini                   13    8924\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13057\n\n\n",
+      "entry_symbol": "0000000000001240 0000000000000310 T vive_observe"
+    },
+    {
+      "stage": "before",
+      "subject": "explicit-replacement",
+      "strategy": "shared",
+      "source_revision": "11389f2371b9551956cd28e723e75594d049bced",
+      "file_bytes": 21680,
+      "c_bytes": 28442,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4553    4416\n.fini                   13    8972\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13105\n\n\n",
+      "entry_symbol": "0000000000001240 000000000000033c T vive_observe"
+    },
+    {
+      "stage": "after",
+      "subject": "explicit-replacement",
+      "strategy": "shared",
+      "source_revision": "ceb812f2f6eacc41721d0e1a69d0571bf23818ad",
+      "file_bytes": 21680,
+      "c_bytes": 26412,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4505    4416\n.fini                   13    8924\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13057\n\n\n",
+      "entry_symbol": "0000000000001240 0000000000000310 T vive_observe"
+    },
+    {
+      "stage": "before",
+      "subject": "explicit-preservation",
+      "strategy": "inline",
+      "source_revision": "11389f2371b9551956cd28e723e75594d049bced",
+      "file_bytes": 21680,
+      "c_bytes": 28042,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4569    4416\n.fini                   13    8988\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13121\n\n\n",
+      "entry_symbol": "0000000000001240 000000000000034d T vive_observe"
+    },
+    {
+      "stage": "after",
+      "subject": "explicit-preservation",
+      "strategy": "inline",
+      "source_revision": "ceb812f2f6eacc41721d0e1a69d0571bf23818ad",
+      "file_bytes": 21680,
+      "c_bytes": 26012,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4537    4416\n.fini                   13    8956\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13089\n\n\n",
+      "entry_symbol": "0000000000001240 0000000000000321 T vive_observe"
+    },
+    {
+      "stage": "before",
+      "subject": "explicit-preservation",
+      "strategy": "shared",
+      "source_revision": "11389f2371b9551956cd28e723e75594d049bced",
+      "file_bytes": 21680,
+      "c_bytes": 28042,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4569    4416\n.fini                   13    8988\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13121\n\n\n",
+      "entry_symbol": "0000000000001240 000000000000034d T vive_observe"
+    },
+    {
+      "stage": "after",
+      "subject": "explicit-preservation",
+      "strategy": "shared",
+      "source_revision": "ceb812f2f6eacc41721d0e1a69d0571bf23818ad",
+      "file_bytes": 21680,
+      "c_bytes": 26012,
+      "size_stdout": "$ARTIFACT/O2  :\nsection               size    addr\n.interp                 28     792\n.note.gnu.property      32     824\n.note.gnu.build-id      36     856\n.note.ABI-tag           32     892\n.gnu.hash               28     928\n.dynsym                576     960\n.dynstr                315    1536\n.gnu.version            48    1852\n.gnu.version_r          96    1904\n.rela.dyn              216    2000\n.rela.plt              408    2216\n.init                   27    4096\n.plt                   288    4128\n.text                 4537    4416\n.fini                   13    8956\n.rodata                178   12288\n.eh_frame_hdr          188   12468\n.eh_frame             1008   12656\n.init_array              8   19912\n.fini_array              8   19920\n.dynamic               480   19928\n.got                    48   20408\n.got.plt               160   20456\n.data                   16   20616\n.bss                  4240   20640\n.comment                75       0\nTotal                13089\n\n\n",
+      "entry_symbol": "0000000000001240 0000000000000321 T vive_observe"
+    }
+  ]
+}

@@ -29,8 +29,9 @@ def revision(data):
                                    input=data, cwd=ROOT).decode().strip()
 
 
-def source_graph(path, data, *, experimental_lexical=False):
-    graph = Graph(path, source=data.decode('utf-8'), experimental_lexical=experimental_lexical)
+def source_graph(path, data, *, experimental_lexical=False, experimental_failure_scopes=False):
+    graph = Graph(path, source=data.decode('utf-8'), experimental_lexical=experimental_lexical,
+                  experimental_failure_scopes=experimental_failure_scopes)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
     if graph.files[graph.entry][1] != data or not graph.unchanged():
         raise EditError('E_STALE', 'source changed while capturing the module graph')
@@ -61,8 +62,11 @@ def read_source(path):
     return data, info
 
 
-def body_span(source, entry):
-    parser = Parser(source, allow_imports=True)
+def body_span(source, entry, *, experimental_failure_scopes=False):
+    parser_type = Parser
+    if experimental_failure_scopes:
+        from surface.compiler.failure_scopes import _Parser as parser_type
+    parser = parser_type(source, allow_imports=True)
     _, _, functions = parser.parse()
     fn = functions.get(entry)
     if fn is None:
@@ -77,10 +81,16 @@ def body_span(source, entry):
         depth += (text == '{') - (text == '}')
         if depth == 0:
             break
+    return span_offsets(source, (parser.tokens[opening], parser.tokens[closing]))
+
+
+def span_offsets(source, span):
+    """Convert accepted parse tokens to authored offsets without a second parse."""
+    opening, closing = span
     lines = [0, *[i+1 for i, char in enumerate(source) if char == '\n']]
     def offset(token):
         return lines[token.line-1] + token.column-1
-    return offset(parser.tokens[opening]), offset(parser.tokens[closing])+1
+    return offset(opening), offset(closing)+1
 
 
 def inspect(path, entry):

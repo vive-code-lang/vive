@@ -1,0 +1,9 @@
+cc	flags	channel_type	object_text	linked_text	stripped_file	same_stripped_image
+gcc	-O2	protocol	1327	2411	14384	0
+gcc	-O2	element	1345	2427	14384	0
+gcc	-Os	protocol	1451	2382	14312	0
+gcc	-Os	element	1313	2244	14312	0
+clang-18	-O2	protocol	1370	2301	14480	1
+clang-18	-O2	element	1370	2301	14480	1
+clang-18	-Os	protocol	1052	1927	14480	1
+clang-18	-Os	element	1052	1927	14480	1

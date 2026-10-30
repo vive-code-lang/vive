@@ -1,0 +1,22 @@
+{
+  "schema_version":1,
+  "status":"Frozen literal helper and assignment histories before lazy-local lowering",
+  "dimensions":{"assign":[3,1],"short":[2,1],"branch":[2,2],"overwrite":[1,1]},
+  "cases":[
+    {"entry":"assign","inputs":[7,0,1],"ok":true,"words":[7],"fault":false},
+    {"entry":"assign","inputs":[0,3,1],"ok":true,"words":[3],"fault":false},
+    {"entry":"assign","inputs":[4,3,1],"ok":true,"words":[7],"fault":false},
+    {"entry":"assign","inputs":[5,3,1],"ok":false,"words":[],"fault":false},
+    {"entry":"assign","inputs":[7,3,0],"ok":true,"words":[7],"fault":false},
+    {"entry":"assign","inputs":[0,0,2],"ok":false,"words":[],"fault":false},
+    {"entry":"short","inputs":[7,0],"ok":true,"words":[0],"fault":false},
+    {"entry":"short","inputs":[7,1],"ok":false,"words":[],"fault":false},
+    {"entry":"short","inputs":[0,1],"ok":true,"words":[1],"fault":false},
+    {"entry":"short","inputs":[1,1],"ok":true,"words":[0],"fault":false},
+    {"entry":"branch","inputs":[7,0],"ok":true,"words":[1,7],"fault":false},
+    {"entry":"branch","inputs":[7,1],"ok":false,"words":[],"fault":false},
+    {"entry":"branch","inputs":[0,1],"ok":true,"words":[0,1],"fault":false},
+    {"entry":"overwrite","inputs":[0],"ok":true,"words":[1],"fault":false},
+    {"entry":"overwrite","inputs":[7],"ok":false,"words":[],"fault":false}
+  ]
+}

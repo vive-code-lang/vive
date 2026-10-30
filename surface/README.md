@@ -79,6 +79,12 @@ The experimental `--core-library FILE` bridge binds private bodyless `Result` de
 
 The first [opaque-owner slice](tests/resources/owned/README.md) binds an existing Core resource, matches acquisition, and checks explicit `edit`/`take` calls. Ordinary finalization and error policy stay in source; modeled Surface traps run the selected finalizer once. It is tested through Core/reference/native execution. Anchored loans, Core/native faults, cancellation and general resource scopes remain outside this connector.
 
+The [isolated failure-scope experiment](tests/resources/failure-scope/README.md)
+qualifies explicit keep/replace failure cleanup through actual Core/native and
+scripted Reference execution. It remains closed in the normal CLI; see the
+[admission review](tests/resources/failure-scope/ADMISSION.md) and
+[complete cost limits](tests/resources/failure-scope/COSTS.md).
+
 Private Surface helpers may accept one explicit `edit` owner, retaining it on
 ordinary and modeled-trap exits while the caller selects finalization. See the
 [helper guide](tests/resources/helpers/README.md) for the bounded contract and

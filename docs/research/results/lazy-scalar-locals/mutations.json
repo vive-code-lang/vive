@@ -1,0 +1,432 @@
+{
+  "format": "lazy-local-mutations-v1",
+  "status": "passed",
+  "source_revision": "f7ac836314bcb84c4ca6cb34aecfcbcacdd0628b",
+  "core_tools_built_from": "9fba9211c5543414fc453be49459d75c580d7b1f",
+  "oracle_freeze": "2a430402",
+  "commands": [
+    {
+      "label": "declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/temporary-words/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"rewrite\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"n\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"flag\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"out\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"pair\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":false,\"name\":\"left\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"right\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"out\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"ask\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"n\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"out\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"branch\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"n\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"out\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"bool_word\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"n\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"out\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"host\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"n\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"out\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[]}\n"
+    },
+    {
+      "label": "alias-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/temporary-words/emit.py",
+        "$VIVE_ROOT/surface/tests/temporary-words/lazy-locals/alias.vive",
+        "--provider",
+        "$VIVE_ROOT/surface/tests/temporary-words/provider.vive",
+        "--interface",
+        "$RUNS/interface.json",
+        "--output",
+        "$RUNS/alias.vive",
+        "--entry",
+        "reuse",
+        "--calls",
+        "shared",
+        "--lazy-locals"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\": \"experimental-emission\", \"source_admission\": \"normal\", \"temporary_outputs\": true, \"lazy_locals\": true, \"entry\": \"reuse\", \"calls\": \"shared\", \"mappings\": 24}\n"
+    },
+    {
+      "label": "alias-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/alias.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "assign-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/temporary-words/emit.py",
+        "$VIVE_ROOT/surface/tests/temporary-words/lazy-locals/program.vive",
+        "--provider",
+        "$VIVE_ROOT/surface/tests/temporary-words/provider.vive",
+        "--interface",
+        "$RUNS/interface.json",
+        "--output",
+        "$RUNS/assign.vive",
+        "--entry",
+        "assign",
+        "--calls",
+        "shared",
+        "--lazy-locals"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\": \"experimental-emission\", \"source_admission\": \"normal\", \"temporary_outputs\": true, \"lazy_locals\": true, \"entry\": \"assign\", \"calls\": \"shared\", \"mappings\": 34}\n"
+    },
+    {
+      "label": "assign-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/assign.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "missing-helper-output-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/missing-helper-output.vive"
+      ],
+      "exit_code": 1,
+      "stderr": "$RUNS/missing-helper-output.vive:32: 'v10' is not definitely live (possibly moved, dropped, or uninitialized)\n",
+      "stdout": ""
+    },
+    {
+      "label": "missing-first-definition-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/missing-first-definition.vive"
+      ],
+      "exit_code": 1,
+      "stderr": "$RUNS/missing-first-definition.vive:7: 'v4' is not definitely live (possibly moved, dropped, or uninitialized)\n",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/baseline.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/baseline.vive",
+        "surface_export",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[1,5],\"ok\":true,\"inputs\":[5,1],\"fault\":null}\n{\"words\":[1,0],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,7],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[8,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[0,2],\"fault\":null}\n"
+    },
+    {
+      "label": "baseline-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/baseline.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2019
+    },
+    {
+      "label": "baseline-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/baseline.c",
+        "$RUNS/baseline-host.c",
+        "-o",
+        "$RUNS/baseline-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-O0-run",
+      "argv": [
+        "$RUNS/baseline-O0",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[5,1],\"ok\":true,\"words\":[1,5],\"fault\":null}\n{\"inputs\":[0,1],\"ok\":true,\"words\":[1,0],\"fault\":null}\n{\"inputs\":[7,0],\"ok\":true,\"words\":[0,7],\"fault\":null}\n{\"inputs\":[8,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[0,2],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "baseline-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/baseline.c",
+        "$RUNS/baseline-host.c",
+        "-o",
+        "$RUNS/baseline-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-O2-run",
+      "argv": [
+        "$RUNS/baseline-O2",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[5,1],\"ok\":true,\"words\":[1,5],\"fault\":null}\n{\"inputs\":[0,1],\"ok\":true,\"words\":[1,0],\"fault\":null}\n{\"inputs\":[7,0],\"ok\":true,\"words\":[0,7],\"fault\":null}\n{\"inputs\":[8,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[0,2],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "baseline-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/baseline.c",
+        "$RUNS/baseline-host.c",
+        "-o",
+        "$RUNS/baseline-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "baseline-sanitized-run",
+      "argv": [
+        "$RUNS/baseline-sanitized",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[5,1],\"ok\":true,\"words\":[1,5],\"fault\":null}\n{\"inputs\":[0,1],\"ok\":true,\"words\":[1,0],\"fault\":null}\n{\"inputs\":[7,0],\"ok\":true,\"words\":[0,7],\"fault\":null}\n{\"inputs\":[8,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[0,2],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "early-output-zero-admit",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/early-output-zero.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "early-output-zero-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/early-output-zero.vive",
+        "surface_export",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"words\":[0,0],\"ok\":true,\"inputs\":[0,0],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[5,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[0,1],\"fault\":null}\n{\"words\":[0,0],\"ok\":true,\"inputs\":[7,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[8,0],\"fault\":null}\n{\"words\":[],\"ok\":false,\"inputs\":[0,2],\"fault\":null}\n"
+    },
+    {
+      "label": "early-output-zero-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/early-output-zero.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2019
+    },
+    {
+      "label": "early-output-zero-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/early-output-zero.c",
+        "$RUNS/early-output-zero-host.c",
+        "-o",
+        "$RUNS/early-output-zero-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "early-output-zero-O0-run",
+      "argv": [
+        "$RUNS/early-output-zero-O0",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[5,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[0,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[7,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[8,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[0,2],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "early-output-zero-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/early-output-zero.c",
+        "$RUNS/early-output-zero-host.c",
+        "-o",
+        "$RUNS/early-output-zero-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "early-output-zero-O2-run",
+      "argv": [
+        "$RUNS/early-output-zero-O2",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[5,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[0,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[7,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[8,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[0,2],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    },
+    {
+      "label": "early-output-zero-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/early-output-zero.c",
+        "$RUNS/early-output-zero-host.c",
+        "-o",
+        "$RUNS/early-output-zero-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "early-output-zero-sanitized-run",
+      "argv": [
+        "$RUNS/early-output-zero-sanitized",
+        "0,0",
+        "5,1",
+        "0,1",
+        "7,0",
+        "8,0",
+        "0,2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"inputs\":[0,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[5,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[0,1],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[7,0],\"ok\":true,\"words\":[0,0],\"fault\":null}\n{\"inputs\":[8,0],\"ok\":false,\"words\":[],\"fault\":null}\n{\"inputs\":[0,2],\"ok\":false,\"words\":[],\"fault\":null}\n"
+    }
+  ],
+  "controls": [
+    {
+      "mutation": "missing-helper-output",
+      "admitted": false,
+      "detected": true
+    },
+    {
+      "mutation": "missing-first-definition",
+      "admitted": false,
+      "detected": true
+    },
+    {
+      "mutation": "baseline",
+      "admitted": true,
+      "detected": false,
+      "different_inputs": []
+    },
+    {
+      "mutation": "early-output-zero",
+      "admitted": true,
+      "detected": true,
+      "different_inputs": [
+        [
+          5,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          7,
+          0
+        ]
+      ]
+    }
+  ]
+}

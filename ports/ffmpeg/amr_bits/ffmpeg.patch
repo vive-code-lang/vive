@@ -1,0 +1,172 @@
+--- a/configure
++++ b/configure
+@@ -297,4 +297,5 @@
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-amr-bits enable checked AMR decoder bit reordering [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+@@ -2100,4 +2101,5 @@
+     libv4l2
+     libvmaf
++    libvive_amr_bits
+     libvorbis
+     libvpx
+@@ -7393,4 +7395,6 @@
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_amr_bits && { require libvive_amr_bits vive_amr_bits.h vive_amr_unpack -lvive_amr_bits;
++    avcodec_extralibs="$avcodec_extralibs libvive_amr_bits_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+--- a/libavcodec/amrnbdata.h
++++ b/libavcodec/amrnbdata.h
+@@ -343,14 +343,24 @@
+  * the AMRNBFrame
+  */
++#include "config.h"
++#if CONFIG_LIBVIVE_AMR_BITS
++#include <amr_bits_map.h>
++static const ViveAMRBitMap amr_unpacking_bitmaps_per_mode[N_MODES] = {
++#else
++#define VIVE_AMR_ORDER_TABLE(entries) (entries)
+ static const uint8_t * const amr_unpacking_bitmaps_per_mode[N_MODES] = {
+-    order_MODE_4k75,
+-    order_MODE_5k15,
+-    order_MODE_5k9,
+-    order_MODE_6k7,
+-    order_MODE_7k4,
+-    order_MODE_7k95,
+-    order_MODE_10k2,
+-    order_MODE_12k2,
+-};
++#endif
++    VIVE_AMR_ORDER_TABLE(order_MODE_4k75),
++    VIVE_AMR_ORDER_TABLE(order_MODE_5k15),
++    VIVE_AMR_ORDER_TABLE(order_MODE_5k9),
++    VIVE_AMR_ORDER_TABLE(order_MODE_6k7),
++    VIVE_AMR_ORDER_TABLE(order_MODE_7k4),
++    VIVE_AMR_ORDER_TABLE(order_MODE_7k95),
++    VIVE_AMR_ORDER_TABLE(order_MODE_10k2),
++    VIVE_AMR_ORDER_TABLE(order_MODE_12k2),
++};
++#if !CONFIG_LIBVIVE_AMR_BITS
++#undef VIVE_AMR_ORDER_TABLE
++#endif
+ 
+ /** number of bytes for each mode */
+--- a/libavcodec/amrnbdec.c
++++ b/libavcodec/amrnbdec.c
+@@ -59,4 +59,7 @@
+ 
+ #include "amrnbdata.h"
++#if CONFIG_LIBVIVE_AMR_BITS
++#include <amr_bits_adapter.h>
++#endif
+ 
+ #define AMR_BLOCK_SIZE              160   ///< samples per frame
+@@ -227,7 +230,14 @@
+     }
+ 
++#if CONFIG_LIBVIVE_AMR_BITS
++    if (mode < MODE_DTX &&
++        !ff_vive_amr_unpack(&p->frame, sizeof(p->frame), buf + 1, frame_sizes_nb[mode],
++                            amr_unpacking_bitmaps_per_mode[mode]))
++        return NO_DATA;
++#else
+     if (mode < MODE_DTX)
+         ff_amr_bit_reorder((uint16_t *) &p->frame, sizeof(AMRNBFrame), buf + 1,
+                            amr_unpacking_bitmaps_per_mode[mode]);
++#endif
+ 
+     return mode;
+--- a/libavcodec/amrwbdata.h
++++ b/libavcodec/amrwbdata.h
+@@ -674,15 +674,25 @@
+ 
+ /** Reordering array addresses for each mode */
++#include "config.h"
++#if CONFIG_LIBVIVE_AMR_BITS
++#include <amr_bits_map.h>
++static const ViveAMRBitMap amr_bit_orderings_by_mode[] = {
++#else
++#define VIVE_AMR_ORDER_TABLE(entries) (entries)
+ static const uint16_t * const amr_bit_orderings_by_mode[] = {
+-    order_MODE_6k60,
+-    order_MODE_8k85,
+-    order_MODE_12k65,
+-    order_MODE_14k25,
+-    order_MODE_15k85,
+-    order_MODE_18k25,
+-    order_MODE_19k85,
+-    order_MODE_23k05,
+-    order_MODE_23k85
+-};
++#endif
++    VIVE_AMR_ORDER_TABLE(order_MODE_6k60),
++    VIVE_AMR_ORDER_TABLE(order_MODE_8k85),
++    VIVE_AMR_ORDER_TABLE(order_MODE_12k65),
++    VIVE_AMR_ORDER_TABLE(order_MODE_14k25),
++    VIVE_AMR_ORDER_TABLE(order_MODE_15k85),
++    VIVE_AMR_ORDER_TABLE(order_MODE_18k25),
++    VIVE_AMR_ORDER_TABLE(order_MODE_19k85),
++    VIVE_AMR_ORDER_TABLE(order_MODE_23k05),
++    VIVE_AMR_ORDER_TABLE(order_MODE_23k85)
++};
++#if !CONFIG_LIBVIVE_AMR_BITS
++#undef VIVE_AMR_ORDER_TABLE
++#endif
+ 
+ // Extracted from 3GPP TS 26.173 V9.0.0 (qpisf_2s.tab)
+--- a/libavcodec/amrwbdec.c
++++ b/libavcodec/amrwbdec.c
+@@ -46,4 +46,7 @@
+ 
+ #include "amrwbdata.h"
++#if CONFIG_LIBVIVE_AMR_BITS
++#include <amr_bits_adapter.h>
++#endif
+ #if ARCH_MIPS
+ #include "mips/amrwbdec_mips.h"
+@@ -258,4 +261,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_AMR_BITS
+ /**
+  * Decode an adaptive codebook index into pitch lag (except 6k60, 8k85 modes).
+@@ -323,4 +327,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Find the pitch vector by interpolating the past excitation at the
+@@ -340,4 +346,8 @@
+     enum Mode mode = ctx->fr_cur_mode;
+ 
++#if CONFIG_LIBVIVE_AMR_BITS
++    ff_vive_amrwb_pitch(&pitch_lag_int, &pitch_lag_frac, &ctx->base_pitch_lag,
++                        mode, subframe, amr_subframe->adap);
++#else
+     if (mode <= MODE_8k85) {
+         decode_pitch_lag_low(&pitch_lag_int, &pitch_lag_frac, amr_subframe->adap,
+@@ -346,4 +356,5 @@
+         decode_pitch_lag_high(&pitch_lag_int, &pitch_lag_frac, amr_subframe->adap,
+                               &ctx->base_pitch_lag, subframe);
++#endif
+ 
+     ctx->pitch_lag_int = pitch_lag_int;
+@@ -1170,6 +1181,13 @@
+         }
+ 
++#if CONFIG_LIBVIVE_AMR_BITS
++        if (!ff_vive_amr_unpack(&ctx->frame, sizeof(ctx->frame), buf + header_size,
++                                expected_fr_size - header_size,
++                                amr_bit_orderings_by_mode[ctx->fr_cur_mode]))
++            return AVERROR_INVALIDDATA;
++#else
+         ff_amr_bit_reorder((uint16_t *) &ctx->frame, sizeof(AMRWBFrame),
+                            buf + header_size, amr_bit_orderings_by_mode[ctx->fr_cur_mode]);
++#endif
+ 
+         /* Decode the quantized ISF vector */

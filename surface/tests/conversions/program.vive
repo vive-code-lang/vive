@@ -1,0 +1,19 @@
+module conversion_controls;
+domain Small = 0..255;
+domain Positive = 1..255;
+domain Wide = 0..65535;
+domain Word = 0..4294967295;
+
+pub widen(x:Small)->Wide { return Wide(x); }
+pub widen_positive(x:Positive)->Wide { return Wide(x); }
+pub narrow(x:Wide)->Positive { return Positive(x); }
+pub intermediate(x:Small)->Wide { return Wide(x+1); }
+pub product(x:Small)->Wide { return Wide(x*2); }
+pub mutated(x:Small)->Wide { value := x; value = value+1; return Wide(value); }
+pub reassigned(x:Small,y:Wide)->Small {
+  value:Wide := Wide(x);
+  value = y;
+  return Small(value);
+}
+pub nested(x:Wide)->Wide { return Wide(Small(x)); }
+pub word_add(x:Word)->Word { return Word(x+1); }

@@ -36,7 +36,7 @@ A frontend can call `Vive.Values.FiniteWorker.infer` on a specialized, checked V
 
 Lean proves that each successful ordinary step of the original Values reference machine extends the checked path, with arbitrary slots, memory, allocation policy and suspended callers. A committed provider call advances to its declared success continuation. Every such history is shorter than the accepted budget, and an actual machine stop has exactly the inferred word and successful return. The provider relation supplies its own result slots and memory. Liveness of a blocked provider, general machine totality and native scheduling need separate arguments. [Machine history and return proofs](../../../Vive/Values/Reference/FiniteWorker.lean)
 
-The two-queue example reads the actual checked dispatch, the two preceding standard opens and each worker's captured slots. Each example worker has one sender and one receiver. The channel identities come from those opens. This is a fixture-specific binding of local interactions to the finite network. [Wire projection](WireTrace.lean)
+The two-queue example reads the checked dispatch and the two preceding standard opens. It binds each worker's first two occupied formals to its actual sender and receiver. It then inspects every other occupied formal for routes to another endpoint. This profile accepts word-payload protocols, ordinary record fields, and owning stores of inspectable data. For the standard sealed `SessionMessage` it inspects the declared payload fields. Other sealed resources, host values, views and an exhausted budget leave the result inconclusive. A vacant formal carries no incoming value. The checker inspects at most 128 type nodes per extra formal. [Wire projection](WireTrace.lean) · [Capture rule and proof](../../../Vive/Values/FiniteWorker/Captures.lean)
 
 | Ordinary checked source | Inferred result | Native observation on Linux |
 | --- | --- | --- |
@@ -46,9 +46,18 @@ The two-queue example reads the actual checked dispatch, the two preceding stand
 | A receive helper spins on zero | Both workers are inconclusive. | Zero on either side reached an unconditional jump back to the same native instruction. Nonzero inputs returned under both GCC builds. |
 | Server changes its read order on zero | The requester has one word. The server is inconclusive. | The server executed `RRSS` on zero and `RSRS` on nonzero. All six GCC and Clang runs returned. |
 
+An earlier version certified a third queue as if it were one of the two preceding opens. The server received on an additional receiver, then put its unused original receiver back in that formal. Both workers had the expected local words. The requester actually waited to send on a full queue while the server waited on an empty one. Putting the third receiver inside a record had the same effect. The corrected analysis checks the fields of the instantiated record. A record with only a `word` field still passes even when its phantom type parameter names a receiver. An empty store whose elements could hold receivers is conservatively outside the profile and can still execute normally. [Checked source cases](captures.py) · [Observation of the two native waits](capture_wait.c)
+
+From `core/`, exercise the inference and the actual Linux workers.
+
+```sh
+lake build nativeC vive Vive.Deadlock.Effects Vive.Values.FiniteWorker.Captures
+python3 bench/concurrency/network-effects/captures.py /tmp/vive-network-captures --cc gcc --cc clang
+```
+
 For the two complete local words the smallest accepted budget was 64 instructions. The bound counts actual ordinary steps and committed provider events. It excludes time spent waiting. The probe below also emits the native C for the two wiring variants and the two data-dependent workers.
 
 ```sh
-lake build nativeC vive Vive.Values.Reference.FiniteWorker Vive.Deadlock.Effects
+lake build nativeC vive Vive.Values.Reference.FiniteWorker Vive.Deadlock.Effects Vive.Values.FiniteWorker.Captures
 python3 bench/concurrency/network-effects/workers.py /tmp/vive-worker-words
 ```

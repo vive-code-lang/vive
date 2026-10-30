@@ -7,7 +7,7 @@ namespace Vive.Values.ScalarInputs
 /-- Storage constructors and shared reads write only their destination.
     A derived comparator receives both references and its result. -/
 def written (ok : Bool) : Op → Option (List Nat)
-  | .init dst _ | .sinit dst _ | .readRef dst _ | .borrowField dst .. => some [dst]
+  | .init dst _ | .sinit dst _ | .readRef dst _ | .borrowField dst .. | .openSlice dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op
 

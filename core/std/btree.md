@@ -77,6 +77,14 @@ For maps, `btree_replace_or_vacant` replaces an equal key in its existing entry 
 
 `btree_read_try_clone` forks a directional shared cursor at its exact position. The copy borrows the same map view. An active copy keeps its traversal direction, including after a bounded seek. It allocates one O(height) traversal stack for a nonempty remainder and leaves the original usable on refusal. Exhaustion needs no new allocation. [Forward, reverse and bounded clone checks](../bench/btree-bounds/clone_check.py)
 
+## Mutable iteration
+
+`btree_iter_mut` and `btree_values_mut` take the map and return an exact-size iterator. For a bounded scan, use `btree_range_mut`, `btree_range_mut_from` or `btree_range_mut_to`. A zero strictness flag includes its endpoint. Bounds borrow the same key type as the map. Opening reserves two traversal stacks and returns the original map on refusal.
+
+Advance with `btree_iter_mut_next` or `btree_iter_mut_next_back`. Both ends consume one shared interval. A visit yields the original value and a ticket that owns its key and the iterator. An entry visit lends its key through `btree_iter_mut_key`. A value-only ticket keeps the key private. Return the original or a replacement value with `btree_iter_mut_put` before the next visit. `btree_iter_mut_close` recovers the map at any position. Advancing, putting and closing an open iterator allocate no storage.
+
+Rust permits several disjoint mutable value references to remain live across later visits. Vive's checked iterator permits one outstanding value. [Mixed-end traversal, early close and allocation refusal](../bench/btree-mut/README.md)
+
 ## Storage and costs
 
 Each node holds up to nine entry indices and ten child indices. A non-root node holds at least four entries. Insertion splits a full node before descending. Removal borrows from a sibling or merges children before descent, then contracts an empty root. All leaves have the same depth. Keys and payloads occupy typed slots. Balancing moves indices, and arena growth can relocate the backing allocation while preserving the elements. Separate free lists recycle removed nodes and vacant entry slots.

@@ -48,6 +48,11 @@ from revision metadata. Their three emitted C files are byte-identical to the
 fresh pre-experiment `ca73fe1b` run.
 [Preservation record](../../../../docs/research/results/failure-scope-unmarked-replay.json).
 
+The shared cleanup-join follow-up at `a3b9f571` repeats the entire matrix with
+unchanged normalized runtime observations and authority. It reduces expansion
+and generated C, while O2 fixture text is unchanged.
+[Translation record](TRANSLATION.md) · [complete source/context/artifact costs](COSTS.md).
+
 ## Reproduce
 
 Build `vive`, `nativeC` and `declarations` using Core's pinned Lake at the same
@@ -80,3 +85,7 @@ universal resource guarantee, performance win or whole-agent token result follow
 from these observations. Measure complete source/provider/context costs, then
 coordinate paired specs and compatibility mappings with Core before considering
 normal admission. Preserve the frozen oracles when extending the matrix.
+
+The [bounded admission review](ADMISSION.md) maps the proposed rule to the paired
+VC contracts, records Core's independent review and separates six later
+unit-only source neighbors from the qualified runtime corpus.

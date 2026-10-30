@@ -12,6 +12,18 @@ theorem split_spans (root : Nat) {cut size : UInt64} (valid : cut ≤ size) :
   have within := UInt64.le_iff_toNat_le.mp valid
   simp [Span.split?,within,UInt64.toNat_sub_of_le size cut valid]
 
+/-- Splitting a live child uses a cut relative to its own start. Even the
+    boundary of an empty suffix is an exact word address within the root. -/
+theorem split_child_spans (root : Nat) {first count cut size : UInt64}
+    (parent : first.toNat + count.toNat ≤ size.toNat) (valid : cut ≤ count) :
+    (⟨root,first.toNat,count.toNat⟩ : Span).split? cut.toNat =
+      some (⟨root,first.toNat,cut.toNat⟩,⟨root,(first+cut).toNat,(count-cut).toNat⟩) := by
+  have inside := UInt64.le_iff_toNat_le.mp valid
+  have bounded := UInt64.toNat_lt size
+  have boundary : (first+cut).toNat = first.toNat+cut.toNat := by
+    rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)]
+  simp [Span.split?, inside, boundary, UInt64.toNat_sub_of_le count cut valid]
+
 /-- The scalar addition in a child exchange computes its backing index
     exactly, even when the backing length is the largest word. -/
 theorem translated_index {first count i size : UInt64}
@@ -21,6 +33,15 @@ theorem translated_index {first count i size : UInt64}
   have bounded := UInt64.toNat_lt size
   rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)]
   omega
+
+/-- A word inside a validated relative span is a valid absolute index, even
+    when the subtraction used to test membership wraps. -/
+theorem relative_index_lt {first count index size : UInt64} (start : first ≤ size)
+    (fits : count ≤ size-first) (member : index-first < count) : index < size := by
+  have span := (Vive.Values.Span.guard_agrees first count size).mp ⟨start,fits⟩
+  have bound := (translated_index span member).2
+  rw [UInt64.add_comm first (index-first), UInt64.sub_add_cancel] at bound
+  exact UInt64.lt_iff_toNat_lt.mpr bound
 
 /-- Either ordering of accepted sibling indices names distinct resident cells. -/
 theorem sibling_indices {cut size i j : UInt64} (valid : cut ≤ size)
