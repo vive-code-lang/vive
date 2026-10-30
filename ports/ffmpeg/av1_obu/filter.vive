@@ -1,31 +1,23 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ./header.vive
 
-# Temporal delimiters, redundant frame headers, tile lists and padding have kind bits 2, 7, 8 and 15.
-private proc filtered_unit in input:bytes width:word excluded:word ok = err =
-  locals width_new?:word start?:word payload?:word kind?:word temporal?:word spatial?:word
-  call av1_obu_header input width_new start payload kind temporal spatial ?
-  set width width_new
-  shr excluded 0x8184 kind
-  and excluded excluded 1
-  return ok
-end
-
 # Skip excluded units and return the end and start of the next retained unit.
 # Equal positions mean the entire remaining input can be skipped.
 proc av1_obu_filter_next in input:bytes total?:word start?:word ok = total start err =
-  locals n:word pos:word remaining:word width:word excluded:word
+  locals n:word pos:word remaining:word width?:word kind?:word excluded:word
   bytes.len n input
   set pos 0
-  set width 0
-  set excluded 0
 scan: eq pos n -> empty header
 header:
   sub remaining n pos
-  call filtered_unit input[pos,remaining] width excluded ?
+  call av1_obu_header input[pos,remaining] width _ _ kind _ _ ?
+  shr excluded 0x8184 kind
+  and excluded excluded 1
   eq excluded 0 -> retained advance
 advance:
   add pos pos width
+  drop width
+  drop kind
   jump scan
 retained:
   set start pos
