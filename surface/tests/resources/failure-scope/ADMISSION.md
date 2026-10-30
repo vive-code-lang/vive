@@ -4,6 +4,7 @@ Normal standalone admission is implemented in paired draft.70 / contract72,
 under [S-OWNER-012](../../../spec/SPEC.md#s-owner-012). The new public route is
 qualified separately with `loader_check.py --normal` and `check.py --normal`
 (for both `--source-suite original` and `--source-suite admission-neighbors`).
+The [normal source contract](normal-cases.json) is frozen independently.
 The clean-source runs are pending at this implementation checkpoint. The
 proposal and pre-admission records below retain their historical scope.
 

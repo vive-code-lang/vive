@@ -1053,7 +1053,7 @@ that domain. `Err(0)` remains an ordinary error, distinct from success and trap.
 `keep` preserves the primary error through cleanup refusals. `replace` replaces
 it at each cleanup refusal; the last failing finalizer in that reverse order
 supplies the returned error. Successful cleanup leaves the current error intact.
-A literal `return Err(value);` and postfix propagation occupying a complete
+An explicit `return Err(value);` and postfix propagation occupying a complete
 binding or assignment operand select these failure paths. A dynamic Result
 return with live owners, expression-nested propagation, mixed policies or an
 unmarked live owner that would need implicit settlement rejects. Success still
@@ -1067,8 +1067,7 @@ no new guarantee. No resource-aware editing command is introduced. Context
 retrieval retains authored bodies and source revisions; API fingerprints still
 describe contracts rather than bodies or provider contents.
 
-See the [normal admission contract](../tests/resources/failure-scope/normal-cases.json)
-and [qualification guide](../tests/resources/failure-scope/ADMISSION.md).
+See the [normal admission contract and qualification guide](../tests/resources/failure-scope/ADMISSION.md).
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing

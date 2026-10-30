@@ -867,7 +867,7 @@ that domain. <code>Err(0)</code> remains an ordinary error, distinct from succes
 <p><code>keep</code> preserves the primary error through cleanup refusals. <code>replace</code> replaces
 it at each cleanup refusal; the last failing finalizer in that reverse order
 supplies the returned error. Successful cleanup leaves the current error intact.
-A literal <code>return Err(value);</code> and postfix propagation occupying a complete
+An explicit <code>return Err(value);</code> and postfix propagation occupying a complete
 binding or assignment operand select these failure paths. A dynamic Result
 return with live owners, expression-nested propagation, mixed policies or an
 unmarked live owner that would need implicit settlement rejects. Success still
@@ -879,8 +879,7 @@ separate cleanup behavior; Core/native faults and asynchronous cancellation gain
 no new guarantee. No resource-aware editing command is introduced. Context
 retrieval retains authored bodies and source revisions; API fingerprints still
 describe contracts rather than bodies or provider contents.</p>
-<p>See the <a href="../tests/resources/failure-scope/normal-cases.json">normal admission contract</a>
-and <a href="../tests/resources/failure-scope/ADMISSION.md">qualification guide</a>.</p>
+<p>See the <a href="../tests/resources/failure-scope/ADMISSION.md">normal admission contract and qualification guide</a>.</p>
 <p><a id="vc-005"></a></p>
 <h3 id="vc-005-loans-refer-to-actual-backing"><a class="rule-id" href="#vc-005">VC-005</a>Loans refer to actual backing</h3>
 <p>A loan identifies its root, footprint, access mode and lifetime. Compatible reads may coexist. An exclusive edit cannot overlap another active read or edit of the same backing. Distinct pointer values, mapping addresses, descriptors or close tokens do not establish disjoint backing. Foreign adapters must declare the real alias and dependency relationships they rely on.</p>
