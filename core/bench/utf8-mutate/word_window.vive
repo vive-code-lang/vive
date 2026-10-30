@@ -1,4 +1,5 @@
 import ../../std/word_byte_window.vive
+import window_fixture.vive
 
 private proc read_subwindow in words:slice<word> val logical:word val first:word val size:word val child:word val child_size:word val index:word val width:word out?:word ok = out err =
   locals parent:WordByteWindow@words view:WordByteWindow@words value:word
@@ -28,19 +29,8 @@ held_view:
 end
 
 proc projected in raw:bytes logical:word first:word size:word child:word child_size:word index:word width:word out?:word ok = out err =
-  locals data:buffer<word> words:slice<word> bytes:word n:word cap:word at:word value:word
-  bytes.len bytes raw
-  shr n bytes 3
-  add cap n 2
-  buffer.init data cap ?
-  set at 0
-fill:
-  lt at bytes else open
-  bytes.read value raw at u64be else held_data
-  buffer.put data value else held_data
-  add at at 8
-  jump fill
-open:
+  locals data:buffer<word> words:slice<word> n:word
+  call initialized_words raw data n ?
   slice.open words data 0 n else held_data
   call read_subwindow words logical first size child child_size index width out -> done held_words
 done:

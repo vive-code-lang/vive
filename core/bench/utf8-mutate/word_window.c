@@ -3,10 +3,10 @@
 
 int main(void) {
     uint64_t logical, first, size, child, child_size, index, width;
-    char hex[513];
-    while (scanf("%" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %512s",
+    char hex[2049];
+    while (scanf("%" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %" SCNu64 " %2048s",
                  &logical,&first,&size,&child,&child_size,&index,&width,hex)==8) {
-        uint8_t raw[256];
+        uint8_t raw[1024];
         size_t raw_len=hex[0]=='-' ? 0 : strlen(hex)/2;
         for (size_t i=0;i<raw_len;++i) {
             unsigned octet; assert(sscanf(hex+2*i,"%2x",&octet)==1); raw[i]=(uint8_t)octet;
