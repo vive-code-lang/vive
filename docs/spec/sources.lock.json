@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6c9fedd890a4bd4d760cf23f06c0409a90db02d9",
+  "reviewed_commit": "54408fcf21d5a2da7fc6a7efb5124b5107301a77",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1918,5 +1918,5 @@
       "path": "core/spec/examples/projected-owned-value.vive"
     }
   ],
-  "review_reason": "Review the shared Lake DeclarationAPI dependency for compiled and interpreted declaration queries; one module job graph, unchanged query behavior and nativeC configuration. No language, ownership or ABI admission change."
+  "review_reason": "Review text iterators, collection clearing and positions on the same immutable owner while retaining the canonical provider editor, Surface evidence and native package graph."
 }
