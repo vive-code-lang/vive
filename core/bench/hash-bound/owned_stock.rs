@@ -20,13 +20,14 @@ impl<const C:bool> Hasher for State<C> {
 }
 fn fold(h:u64,x:u64)->u64 {h.wrapping_mul(33).wrapping_add(x)}
 fn case<const C:bool>(seed:u64,mode:u64,accept:bool)->u64 {
+    let residents = if mode == 2 { 16 } else { 6 };
     let b=Builder::<C>(Box::new([seed,0x100000001b3]));let salt=b.0.as_ptr();
     let mut map=HashMap::with_hasher(b);let mut original=Vec::new();
-    for i in 0..6 {
+    for i in 0..residents {
         let k=Key::new(i);let value=Box::new([100+i,(100+i)^90]);
         original.push((k.0.as_ptr(),value.as_ptr()));assert!(map.insert(k,value).is_none());
     }
-    let k=if mode==1 {3}else{6};let key=Key::new(k);let v=700+k;
+    let k=if mode==1 {3}else{residents};let key=Key::new(k);let v=700+k;
     let value=Box::new([v,v^90]);let kp=key.0.as_ptr();let vp=value.as_ptr();
     let mut h=7;
     if accept {
@@ -46,10 +47,11 @@ fn case<const C:bool>(seed:u64,mode:u64,accept:bool)->u64 {
     assert_eq!(map.hasher().0.as_ptr(),salt);fold(h,u64::from(accept))
 }
 fn set_case<const C:bool>(seed:u64,mode:u64,accept:bool)->u64 {
+    let residents = if mode == 2 { 16 } else { 6 };
     let b=Builder::<C>(Box::new([seed,0x100000001b3]));let salt=b.0.as_ptr();
     let mut set=HashSet::with_hasher(b);let mut ids=Vec::new();
-    for i in 0..6 {let k=Key::new(i);ids.push(k.0.as_ptr());assert!(set.insert(k));}
-    let k=if mode==1 {3}else{6};let key=Key::new(k);let ptr=key.0.as_ptr();let mut h=7;
+    for i in 0..residents {let k=Key::new(i);ids.push(k.0.as_ptr());assert!(set.insert(k));}
+    let k=if mode==1 {3}else{residents};let key=Key::new(k);let ptr=key.0.as_ptr();let mut h=7;
     if accept {assert!(set.insert(key));ids.push(ptr);}
     else if mode==1 {assert!(!set.insert(key));}
     else {assert!(set.try_reserve(usize::MAX).is_err());h=key.0[0];}
