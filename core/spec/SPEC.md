@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `70e77192c5908ecabad4104f9b44b9437f1d183e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3de03e3fc358f81571e2cdc8897330ffb8d64f7c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2059,4 +2059,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/WordNarrow/Shift.lean](../Vive/Values/WordNarrow/Shift.lean) |
 | [core/Vive/Values/Disposal/Specialization.lean](../Vive/Values/Disposal/Specialization.lean) |
 | [core/Vive/Values/Disposal/CallHistory.lean](../Vive/Values/Disposal/CallHistory.lean) |
+| [core/Vive/Values/Foreign/SlotEffects.lean](../Vive/Values/Foreign/SlotEffects.lean) |
+| [core/Vive/Values/Foreign/Parameters.lean](../Vive/Values/Foreign/Parameters.lean) |
 <!-- sources:end -->

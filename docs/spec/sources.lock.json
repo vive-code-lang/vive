@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "70e77192c5908ecabad4104f9b44b9437f1d183e",
+  "reviewed_commit": "3de03e3fc358f81571e2cdc8897330ffb8d64f7c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1931,7 +1931,13 @@
     },
     {
       "path": "core/Vive/Values/Disposal/CallHistory.lean"
+    },
+    {
+      "path": "core/Vive/Values/Foreign/SlotEffects.lean"
+    },
+    {
+      "path": "core/Vive/Values/Foreign/Parameters.lean"
     }
   ],
-  "review_reason": "Connect the production generic-call disposal fixed point to concrete specialization. Only actually owned parameters can introduce a resource into the instantiated argument."
+  "review_reason": "Separate unchanged foreign output-slot effects and parameter shapes into declaration-only modules. Public names, custody/admission, renderer bodies and ABI remain unchanged; both C78 specifications and the Surface companion stay compatible."
 }
