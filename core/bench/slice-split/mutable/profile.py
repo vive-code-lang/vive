@@ -26,6 +26,7 @@ def profile(core, out, groups):
               (7,2,0,MAX), (7,2,1,MAX), (MAX,0,0,MAX), (7,3,0,1), (7,4,0,7)]
     if groups:
         shapes = [(mask, 5, alternate, MAX) for mask in (0, 7, 127, MAX) for alternate in (0, 1)]
+        shapes += [(mask, kind, interior, MAX) for mask in (0, 7, MAX) for kind in (6, 7) for interior in (0, 1)]
     rows = []
     for n in (4096,65536):
         for mask,kind,alternate,limit in shapes:

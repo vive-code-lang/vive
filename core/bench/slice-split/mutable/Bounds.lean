@@ -20,3 +20,21 @@ theorem split_ranges (lo at_ hi : Nat) (back inclusive : Bool)
   cases back <;> cases inclusive <;> simp_all <;> omega
 
 end Vive.Std.MutablePredicateSplit
+
+namespace Vive.Std.MutableAdjacentGroups
+
+/-- A yielded nonempty group shares one boundary with the unread range.
+    Both remain inside the original child, including when visiting from the back. -/
+theorem group_ranges (lo hi count : Nat) (back : Bool)
+    (positive : 0 < count) (fits : lo + count ≤ hi) :
+    let cut := if back then hi - count else lo + count
+    let emitted := if back then (cut, hi) else (lo, cut)
+    let unread := if back then (lo, cut) else (cut, hi)
+    lo ≤ emitted.1 ∧ emitted.1 < emitted.2 ∧ emitted.2 ≤ hi ∧
+    lo ≤ unread.1 ∧ unread.1 ≤ unread.2 ∧ unread.2 ≤ hi ∧
+    (if back then unread.2 = emitted.1 else emitted.2 = unread.1) ∧
+    emitted.2 - emitted.1 = count ∧
+    unread.2 - unread.1 + count = hi - lo ∧ unread.2 - unread.1 < hi - lo := by
+  cases back <;> simp <;> omega
+
+end Vive.Std.MutableAdjacentGroups

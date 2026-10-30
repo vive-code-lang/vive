@@ -45,6 +45,18 @@ fn main() {
                 probes += 1;
                 left + 1 == *right && left & mask != 0
             }), alternate != 0),
+            6 | 7 => {
+                let edge = if alternate == 0 { 0 } else { n as usize / 4 };
+                let iter = data[edge..n as usize-edge].chunk_by_mut(|left, right| {
+                    probes += 1;
+                    left + 1 == *right && left & mask != 0
+                });
+                if kind == 6 {
+                    bounded(iter)
+                } else {
+                    bounded(iter.rev())
+                }
+            }
             _ => unreachable!(),
         };
         black_box(&*data);
