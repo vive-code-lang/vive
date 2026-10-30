@@ -45,5 +45,5 @@ theorem packed_live_split (start live count capacity : Nat)
   · have inside : start + count ≤ live := by omega
     simp [Nat.min_eq_right overwrite, Nat.max_eq_left inside, *]
   · have shorter : live - start ≤ count := by omega
-    have extends : live ≤ start + count := by omega
-    simp [Nat.min_eq_left shorter, Nat.max_eq_right extends] <;> omega
+    have past : live ≤ start + count := by omega
+    simp [Nat.min_eq_left shorter, Nat.max_eq_right past] <;> omega
