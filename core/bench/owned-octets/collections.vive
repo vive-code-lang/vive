@@ -1,0 +1,106 @@
+import ../../std/owned_hash_map.vive
+import ../../std/btree.vive
+
+private proc hash_value in map:ref<HashMap<u8,word>> query:ref<u8> value?:word ok = value err =
+  locals found:ref<word>
+  call map_get<u8,word> map query found -> present absent
+present:
+  ref.word value found
+  drop found
+  return ok
+absent:
+  set value 0xffffffffffffffff
+  return ok
+end
+
+private proc tree_value in tree:ref<BTreeMap<u8,word>> query:ref<u8> value?:word ok = value err =
+  locals found:ref<word>
+  call btree_get<u8,word> tree query found -> present absent
+present:
+  ref.word value found
+  drop found
+  return ok
+absent:
+  set value 0xffffffffffffffff
+  return ok
+end
+
+# Record both insertion outcomes and both ordinary borrowed lookups. The
+# final sequence disposes the ordered map through its public pop_first.
+proc collections in keys:bytes queries:bytes out:mutbytes written?:word ok = written err =
+  locals map:HashMap<u8,word> tree:BTreeMap<u8,word> hashed:ref<HashMap<u8,word>> sorted:ref<BTreeMap<u8,word>> key:u8 query:ref<u8> raw:word count:word i:word offset:word value:word inserted:word ordered:word pair:KeyValue<u8,word>
+  bytes.len count keys
+  call map_init<u8,word> map count ?
+  call btree_init<u8,word> tree count else held_map
+  set i 0
+  set offset 0
+insert:
+  lt i count else query_setup
+  bytes.load raw keys i else held
+  u8.from_word key raw else held
+  set value i
+  call map_insert<u8,word> map key value inserted else held
+  u8.from_word key raw else held
+  set value i
+  call btree_try_insert<u8,word> tree key value -> new duplicate
+new:
+  set ordered 1
+  jump record
+duplicate:
+  set ordered 0
+record:
+  bytes.store out offset inserted else held
+  add offset offset 1
+  bytes.store out offset ordered else held
+  add offset offset 1
+  add i i 1
+  jump insert
+query_setup:
+  ref.local hashed map
+  ref.local sorted tree
+  bytes.len count queries
+  set i 0
+lookup:
+  lt i count else sorted_scan
+  bytes.load raw queries i else held_roots
+  u8.from_word key raw else held_roots
+  ref.local query key
+  call hash_value hashed query value else held_query
+  bytes.write out offset u64le value else held_query
+  add offset offset 8
+  drop value
+  call tree_value sorted query value else held_query
+  drop query
+  bytes.write out offset u64le value else held_roots
+  add offset offset 8
+  add i i 1
+  jump lookup
+sorted_scan:
+  drop hashed
+  drop sorted
+next:
+  call btree_pop_first<u8,word> tree pair -> emit done
+emit:
+  unpack pair key value
+  u8.to_word raw key
+  bytes.store out offset raw else held
+  add offset offset 1
+  bytes.write out offset u64le value else held
+  add offset offset 8
+  jump next
+done:
+  set written offset
+  drop tree
+  drop map
+  return ok
+held_query:
+  drop query
+held_roots:
+  drop sorted
+  drop hashed
+held:
+  drop tree
+held_map:
+  drop map
+  return err
+end
