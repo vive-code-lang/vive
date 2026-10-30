@@ -1446,3 +1446,5 @@ Interface review at `6efd9ef6e846d5383c60a1569cf987d69cdcf69f`: Integrate the se
 Interface review at `457a9bf0dd0327a9c06229b1f9d1c1bd2ba1238f`: Review seven borrowed split iterators on the published declaration phase, preserving its 500 sources, the word-span rules, earlier fixtures and all independent review documents.
 
 Interface review at `d8009a0a90c2dab926a754fd26eb6d442472f312`: Preserve the public checked byte-scan planner and all seven checked literal split entries.
+
+Interface review at `942f91fd0584dc645354d8a25c9cd680e0d032eb`: Preserve both published compiler entries and all seven checked split methods in the paired register.

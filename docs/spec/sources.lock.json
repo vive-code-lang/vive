@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1d68298dc94935fe03d89de6dacb3adde2bc3190",
+  "reviewed_commit": "942f91fd0584dc645354d8a25c9cd680e0d032eb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1531,5 +1531,5 @@
       "path": "core/bench/utf8-mutate/split-limit-live-pattern.vive"
     }
   ],
-  "review_reason": "Reviewed the unchanged exclusive-slice line matcher and operand declarations in a separate module on current checked Rust byte scans. Worker construction, source order and generated program behavior retain original 840/6bf qualification. All 501 predecessor source rows, 20 contracts and 180 fixtures remain compatible; the new line module makes 502 sources. Surface behavior is unchanged."
+  "review_reason": "Preserve both published compiler entries and all seven checked split methods in the paired register."
 }
