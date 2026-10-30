@@ -17,7 +17,7 @@ def main():
     p.add_argument('--artifacts',required=True,type=Path)
     p.add_argument('--lake',required=True,type=Path)
     p.add_argument('--core-tools-built-from',required=True)
-    p.add_argument('--emitter',choices=('baseline','temporary'),default='baseline')
+    p.add_argument('--emitter',choices=('baseline','temporary','lazy'),default='baseline')
     p.add_argument('--suite',choices=('loops','consumed-ok','consumed-err','consumed-both','singletons','lazy-locals'),default='loops')
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -72,7 +72,8 @@ def main():
                         '--calls',strategy,'--output',source,'--core-library',provider,'--core-query','compiled','--lake',lake])
                 else:
                     run(label+'-emit',[sys.executable,HERE/'emit.py',source_program,'--entry',entry,'--calls',strategy,
-                        '--output',source,'--provider',provider,'--interface',interface])
+                        '--output',source,'--provider',provider,'--interface',interface,
+                        *(['--lazy-locals'] if args.emitter=='lazy' else [])])
                 run(label+'-admit',[tools/'vive','check',source])
                 inputs=[','.join(map(str,c['inputs'])) for c in selected]
                 rows=[json.loads(line) for line in run(label+'-reference',[lake,'env','lean','--run',HERE.parent/'results/Reference.lean',source,'surface_export',*inputs]).splitlines()]

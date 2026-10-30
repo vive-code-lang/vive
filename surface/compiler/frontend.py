@@ -1143,12 +1143,15 @@ class Checked:
 
 
 class Emitter:
-    def __init__(self, checked, *, temporary_outputs=False):
+    def __init__(self, checked, *, temporary_outputs=False, lazy_locals=False):
         if getattr(checked, '_ownership_validated', True) is False:
             raise ValueError('incomplete typed preparation cannot be emitted')
         self.checked = checked
         self.slots, self.lines, self.maps = [], [], []
         self.slot_types, self.owner_traps = {}, {}
+        if lazy_locals and not temporary_outputs:
+            raise ValueError('lazy scalar locals require normalized call outputs')
+        self.lazy_locals = lazy_locals
         self.temporary_outputs = temporary_outputs
         self.temporary_words = set()
         self.labels, self.expansions = 0, 0
@@ -1632,12 +1635,12 @@ class Emitter:
         self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
-            if self.persistent_word(slot):
+            if not self.lazy_locals and self.persistent_word(slot):
                 self.emit(f'drop {slot}')
         self.emit('return ok')
         self.mark(self.trap)
         for slot in scratch:
-            if self.persistent_word(slot):
+            if not self.lazy_locals and self.persistent_word(slot):
                 self.emit(f'drop {slot}')
         for slot in outputs:
             self.emit(f'drop {slot}')
@@ -1650,7 +1653,8 @@ class Emitter:
                   f'proc {target} in {inputs} ok {success} err {failure}']
         if scratch:
             prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
-        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)]
+        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)
+                   and (not self.lazy_locals or slot in outputs)]
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         source = '\n'.join(prefix + body + ['end', ''])
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],

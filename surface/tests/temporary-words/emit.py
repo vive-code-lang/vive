@@ -20,14 +20,15 @@ def main():
     p.add_argument('--output',required=True,type=Path)
     p.add_argument('--entry',required=True)
     p.add_argument('--calls',choices=('inline','shared'),default='inline')
+    p.add_argument('--lazy-locals',action='store_true')
     args=p.parse_args()
     library=CoreLibrary(args.provider,json.loads(args.interface.read_text()),args.output.parent)
     checked=load(args.source,library)
-    text,mapping=(Emitter(checked,temporary_outputs=True).program_export(args.entry) if args.calls=='inline'
-                  else emit_shared(checked,args.entry,temporary_outputs=True))
+    text,mapping=(Emitter(checked,temporary_outputs=True,lazy_locals=args.lazy_locals).program_export(args.entry) if args.calls=='inline'
+                  else emit_shared(checked,args.entry,temporary_outputs=True,lazy_locals=args.lazy_locals))
     args.output.write_text(text)
     args.output.with_suffix('.map.json').write_text(json.dumps(dict(source=args.source.name,mappings=mapping),indent=2)+'\n')
-    print(json.dumps(dict(status='experimental-emission',source_admission='normal',temporary_outputs=True,
+    print(json.dumps(dict(status='experimental-emission',source_admission='normal',temporary_outputs=True,lazy_locals=args.lazy_locals,
                          entry=args.entry,calls=args.calls,mappings=len(mapping))))
 
 
