@@ -51,3 +51,14 @@ Before considering public resource-edit admission, exercise an accepted edit
 through actual Core Reference and native output with independent expectations,
 then retain refusal cases and review both spec boundaries. This contract alone
 does not enable the normal editor or establish the whole-agent token target.
+
+[`edit-cases.json`](edit-cases.json) fixes the subsequent finite execution
+expectations before its receiver. The initial client returns each valid seed.
+Replacing `choose` returns 3. Replacing `run` then returns ordinary `Err(4)` for
+seed 4, traps during a zero-domain conversion for seed 5, and returns 3 otherwise.
+Both failure paths have an acquired owner; explicit success consumes it. Ingress
+10 and the maximum word trap before acquisition. Null expected outputs denote
+the modeled trap; native output pointers must retain sentinels 111 and 222.
+These are declared development controls, not unseen oracles or physical resource
+release measurements. Both emission strategies and three native profiles are
+required; no skipped stage counts as success.
