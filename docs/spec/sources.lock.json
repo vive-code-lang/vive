@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b975ca3210583eb4bd374e3d5321185e549ca709",
+  "reviewed_commit": "b13473051925ad5d81d90db2159247f0a9ddfebd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1357,5 +1357,5 @@
       "path": "core/std/fixed_rows.vive"
     }
   ],
-  "review_reason": "Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface."
+  "review_reason": "Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing."
 }

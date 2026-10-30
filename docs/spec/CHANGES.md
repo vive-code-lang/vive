@@ -1377,3 +1377,5 @@ Interface review at `c9b09ee00c275b90c4168db21409efa1f9c732eb`: Review positive 
 Interface review at `8c23a4997415b62211aed0913bbb2ad9fd9a47e2`: Reviewed the checked sibling origins, whole-owner and same-child exclusions, specialization and exterior-cell proof at the recorded source. VC-007 now admits a read of one split child across bounded work on the other. The two formerly refused examples are positive. The companion Surface language uses its existing custody rules and has no new surface form or connector.
 
 Interface review at `b975ca3210583eb4bd374e3d5321185e549ca709`: Review the integrated library's mutable deque, slice, splice and policy methods with checked sibling reads, the reachable nonzero literal division successor and the native modular map renderer. The reviewed Core operations implement these library APIs on the existing custody and Surface interface.
+
+Interface review at `b13473051925ad5d81d90db2159247f0a9ddfebd`: Review checked two-range loans with the integrated sibling and arithmetic compiler, the indexed-row API, and the transfer of a typed row vector backing.
