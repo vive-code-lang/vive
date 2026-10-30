@@ -132,36 +132,48 @@ done:
   return ok
 end
 
-# Ascending accepts equals. Reversing a strictly descending run is stable.
-private proc stable_direction<P,T> in data:slice<T> policy:ref<P> val n:word direction?:word ok = direction err =
-  locals i:word previous:word order:word dir:word
-  le n 1 -> ascending first
-first:
-  call slice_view_order_code_at<P,T> data policy 0 1 order ?
-  select.eq dir order 2 1 0
+# Find one natural run. Descending runs are strict so reversing one never
+# exchanges two equal residents.
+private proc stable_run_end<P,T> in data:slice<T> policy:ref<P> val first:word val end:word stop?:word backward?:word ok = stop backward err =
+  locals i:word prior:word order:word
+  add i first 1
+  le end i -> single compare
+compare:
+  call slice_view_order_code_at<P,T> data policy first i order ?
+  eq order 2 -> begin_backward begin_forward
+begin_forward:
   drop order
-  set i 2
-scan:
-  lt i n else done
-  sub previous i 1
-  call slice_view_order_code_at<P,T> data policy previous i order ?
-  eq dir 1 -> descending increasing
-descending:
-  eq order 2 -> step mixed
-increasing:
-  eq order 2 -> mixed step
-step:
-  drop order
+forward:
   add i i 1
-  jump scan
+  lt i end else ascending
+  sub prior i 1
+  call slice_view_order_code_at<P,T> data policy prior i order ?
+  eq order 2 -> ascending next_forward
+next_forward:
+  drop order
+  jump forward
+begin_backward:
+  drop order
+reverse:
+  add i i 1
+  lt i end else descending
+  sub prior i 1
+  call slice_view_order_code_at<P,T> data policy prior i order ?
+  eq order 2 -> next_backward descending
+next_backward:
+  drop order
+  jump reverse
 ascending:
-  set direction 0
+  set stop i
+  set backward 0
   return ok
-done:
-  set direction dir
+descending:
+  set stop i
+  set backward 1
   return ok
-mixed:
-  set direction 2
+single:
+  set stop end
+  set backward 0
   return ok
 end
 
@@ -201,6 +213,21 @@ write_right:
   owner.store dst out right ?
   add out out 1
   add j j 1
+  jump next
+done:
+  return ok
+end
+
+private proc stable_run_indices in p:owner val first:word val end:word val backward:word ok = err =
+  locals i:word other:word source:word
+  set i first
+  sub other end 1
+next:
+  lt i end else done
+  select.eq source backward 1 other i
+  owner.store p i source ?
+  add i i 1
+  sub other other 1
   jump next
 done:
   return ok
@@ -265,39 +292,62 @@ done:
   return ok
 end
 
-# Stable sort with a no-allocation fallback. Original residents remain in
-# their child even when scratch or the comparison refuses.
+# Stable sort with a no-allocation fallback. The common case of two natural
+# runs needs one comparison merge regardless of their lengths.
 proc slice_sort_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word direction:word p:owner q:owner
+  locals data:slice<T> n:word cut:word stop:word left_back:word right_back:word p:owner q:owner tmp:owner
   slice.len n child
   slice.view data child ?
-  call stable_direction<P,T> data policy n direction else bad_view
-  eq direction 0 -> ordered check_reverse
-check_reverse:
-  eq direction 1 -> reverse choose
-reverse:
+  call stable_run_end<P,T> data policy 0 n cut left_back else bad_view
+  eq cut n -> one second
+one:
   drop data
+  eq left_back 0 -> done reverse
+reverse:
   slice.reverse child ?
   return ok
-choose:
+second:
+  call stable_run_end<P,T> data policy cut n stop right_back else bad_view
   le n 16 -> fallback allocate
 allocate:
   owner.new p n else fallback
   owner.new q n else release_p
+  eq stop n -> two general
+two:
+  call stable_run_indices p 0 cut left_back else bad_plan
+  call stable_run_indices p cut n right_back else bad_plan
+  call stable_merge_indices<P,T> data policy p q 0 cut n else bad_plan
+  move p tmp
+  move q p
+  move tmp q
+  jump apply
+general:
   call stable_index_plan<P,T> data policy p q n else bad_plan
+apply:
   drop q
   drop data
   call stable_apply<T> child p n else bad_apply
   drop p
+done:
   return ok
 release_p:
   drop p
 fallback:
   drop data
-  call stable_in_place<P,T> child policy n ?
+  eq stop n -> rotate_left in_place
+rotate_left:
+  eq left_back 0 -> rotate_right turn_left
+turn_left:
+  call stable_reverse_run<T> child 0 cut ?
+rotate_right:
+  eq right_back 0 -> join turn_right
+turn_right:
+  call stable_reverse_run<T> child cut n ?
+join:
+  call stable_merge_runs<P,T> child policy 0 cut n ?
   return ok
-ordered:
-  drop data
+in_place:
+  call stable_in_place<P,T> child policy n ?
   return ok
 bad_plan:
   drop p
