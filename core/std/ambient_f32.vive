@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+private foreign trusted nounwind proc from_u32 c vv_ambient_f32_from_u32 in x:word result?:word ok = result err =
+private foreign trusted nounwind proc multiply c vv_ambient_f32_mul in x:word y:word result?:word ok = result err =
+private foreign trusted nounwind proc truncate c vv_ambient_f32_trunc_i32 in x:word result?:word ok = result err =
+
+# These operations observe rounding and exception flags on the calling thread.
+proc ambient_f32_from_u32 in x:word result?:f32 ok = result err =
+  locals encoded?:word
+  le x 0xffffffff ?
+  call from_u32 x encoded ?
+  fp.from_bits result encoded ?
+  return ok
+end
+
+proc ambient_f32_mul in x:f32 y:f32 result?:f32 ok = result err =
+  locals left:word right:word encoded?:word
+  fp.bits left x
+  fp.bits right y
+  call multiply left right encoded ?
+  fp.from_bits result encoded ?
+  return ok
+end
+
+# Return a sign-extended i32. Reject non-finite and out-of-range operands
+# before the host conversion.
+proc ambient_f32_trunc_i32 in x:f32 result?:word ok = result err =
+  locals bits:word
+  fp.bits bits x
+  lt bits 0x80000000 -> positive negative
+positive: lt bits 0x4f000000 ?
+  jump convert
+negative: le bits 0xcf000000 ?
+convert: call truncate bits result ?
+  return ok
+end
+
+# For a fraction in [0,1], including negative zero, each rounded product
+# stays at most the largest binary32 below 2^31, so truncation fits i32.
+proc ambient_f32_unit_scale in factor:word fraction:f32 result?:word ok = result err =
+  locals bits:word scale?:word product?:word
+  le factor 2147483520 ?
+  fp.bits bits fraction
+  eq bits 0x80000000 -> convert nonnegative
+nonnegative: le bits 0x3f800000 ?
+convert: call from_u32 factor scale ?
+  call multiply scale bits product ?
+  call truncate product result ?
+  return ok
+end
+
