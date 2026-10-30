@@ -466,3 +466,27 @@ refused:
 invalid:
   return err
 end
+
+# Put the suffix in its own exactly sized string. The original keeps its
+# allocation and changes length only after the complete suffix is ready.
+proc utf8_string_split_off in text:Utf8String val at:word tail?:Utf8String ok = tail err =
+  locals source:ref<Utf8String> boundary:word size:word count:word
+  ref.local source text
+  call utf8_string_is_char_boundary source at boundary else held
+  eq boundary 1 else held
+  call utf8_string_len source size else held
+  sub count size at
+  call utf8_string_with_capacity count tail else held
+  call utf8_string_append_range tail source at size else release
+  drop source
+  call shorten_string text at else drop_tail
+  return ok
+release:
+  drop tail
+held:
+  drop source
+  return err
+drop_tail:
+  drop tail
+  return err
+end
