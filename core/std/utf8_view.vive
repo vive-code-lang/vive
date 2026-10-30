@@ -115,6 +115,75 @@ refused:
   return err
 end
 
+# Find the next scalar boundary in the requested direction. A valid lead
+# determines its own width. From an interior byte, skip continuation bytes.
+proc utf8_str_step_boundary in text:ref<Utf8String> view:Utf8Str@text val index:word val reverse:word next?:word ok = next err =
+  locals first:word stop:word size:word pos:word byte:word tag:word code:word tails:word
+  unpack view first stop
+  sub size stop first
+  le index size else refused
+  add pos first index
+  eq reverse 0 -> forward backward
+forward:
+  lt pos stop else refused
+  call utf8_string_byte text pos byte else refused
+  and tag byte 192
+  eq tag 128 -> scan_right lead
+lead:
+  call utf8_lead byte code tails else refused
+  add pos pos 1
+  add pos pos tails
+  jump found
+scan_right:
+  drop byte
+  add pos pos 1
+  eq pos stop -> found right_byte
+right_byte:
+  call utf8_string_byte text pos byte else refused
+  and tag byte 192
+  eq tag 128 -> scan_right found
+backward:
+  lt first pos else refused
+left:
+  sub pos pos 1
+  eq pos first -> found left_byte
+left_byte:
+  call utf8_string_byte text pos byte else refused
+  and tag byte 192
+  eq tag 128 -> again found
+again:
+  drop byte
+  jump left
+found:
+  sub next pos first
+  pack view first stop
+  return ok
+refused:
+  pack view first stop
+  return err
+end
+
+# A one-byte pattern is often the next byte in a dense traversal. Check
+# that edge once before invoking the word-based search on the whole view.
+proc utf8_str_find_edge_byte in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word at?:word ok = at err =
+  locals size:word index:word value:word
+  call utf8_str_len text view size ?
+  eq size 0 -> missing edge
+edge:
+  sub index size 1
+  select.eq index reverse 0 0 index
+  call utf8_str_byte text view index value ?
+  eq value wanted -> found scan
+found:
+  set at index
+  return ok
+scan:
+  call utf8_str_find_byte text view wanted reverse at ?
+  return ok
+missing:
+  return err
+end
+
 # Checked half-open range. Absolute endpoints are calculated only after both
 # relative bounds fit. Refusal leaves the original view available to the caller.
 proc utf8_str_get in text:ref<Utf8String> view:Utf8Str@text lo:word hi:word part?:Utf8Str@text ok = part err =
@@ -146,6 +215,25 @@ build:
 refused:
   pack view first stop
   return err
+end
+
+# Consume a checked separator from the current view. The returned segment
+# may include the separator; both results retain the original string loan.
+proc utf8_str_take_split in text:ref<Utf8String> view:Utf8Str@text val lo:word val hi:word val reverse:word val kind:word item?:Utf8Str@text ok = item err =
+  locals first:word stop:word start:word end:word limit:word
+  call utf8_str_get text view lo hi item ?
+  unpack item start end
+  unpack view first stop
+  eq reverse 0 -> front back
+front:
+  select.eq limit kind 2 end start
+  pack item first limit
+  pack view end stop
+  return ok
+back:
+  pack item end stop
+  pack view first start
+  return ok
 end
 
 # Return a checked range and advance the original view past it in the

@@ -1,12 +1,11 @@
 import utf8_search.vive
 
-# The boundary marks the start (or reverse end) of the remaining segment.
-# An empty separator searches from a separate scalar boundary, so matching
-# at an endpoint can still leave one final empty segment.
-private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str size:word width:word single:word boundary:word scan:word reverse:word kind:word limited:word remaining:word skip_tail:word state:word
+# Hay is the unconsumed view. A fresh empty separator matches its edge;
+# later empty separators advance by one scalar. State 2 is fused.
+private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word single:word reverse:word kind:word remaining:word state:word
 
-private proc open_split in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val backward:word val policy:word val bounded:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word boundary:word scan:word reverse:word kind:word limited:word remaining:word skip_tail:word state:word
+private proc open_split in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val backward:word val policy:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
+  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word reverse:word kind:word remaining:word state:word
   call utf8_str_len text view size ?
   call utf8_str_len pat needle width ?
   eq width 1 -> octet other
@@ -18,175 +17,122 @@ other:
 open:
   call utf8_str_get text view 0 size hay ?
   call utf8_str_get pat needle 0 width pattern else held
-  select.eq boundary backward 0 0 size
-  set scan boundary
   set reverse backward
   set kind policy
-  set limited bounded
   set remaining limit
-  select.eq skip_tail policy 1 backward 0
   set state 0
-  pack iter hay pattern size width single boundary scan reverse kind limited remaining skip_tail state
+  pack iter hay pattern width single reverse kind remaining state
   return ok
 held:
   drop hay
   return err
 end
 
+# A string has at most 2^63 - 1 bytes, so even splitting on an empty
+# separator has fewer results than the maximum word limit.
 proc utf8_str_split in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Split@text&pat ok = iter err =
-  call open_split text view pat needle 0 0 0 0 iter ?
+  call open_split text view pat needle 0 0 18446744073709551615 iter ?
   return ok
 end
 
 proc utf8_str_rsplit in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Split@text&pat ok = iter err =
-  call open_split text view pat needle 1 0 0 0 iter ?
+  call open_split text view pat needle 1 0 18446744073709551615 iter ?
   return ok
 end
 
 proc utf8_str_splitn in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val limit:word iter?:Utf8Split@text&pat ok = iter err =
-  call open_split text view pat needle 0 0 1 limit iter ?
+  call open_split text view pat needle 0 0 limit iter ?
   return ok
 end
 
 proc utf8_str_rsplitn in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val limit:word iter?:Utf8Split@text&pat ok = iter err =
-  call open_split text view pat needle 1 0 1 limit iter ?
+  call open_split text view pat needle 1 0 limit iter ?
   return ok
 end
 
 proc utf8_str_split_terminator in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Split@text&pat ok = iter err =
-  call open_split text view pat needle 0 1 0 0 iter ?
+  call open_split text view pat needle 0 1 18446744073709551615 iter ?
   return ok
 end
 
 proc utf8_str_rsplit_terminator in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Split@text&pat ok = iter err =
-  call open_split text view pat needle 1 1 0 0 iter ?
+  call open_split text view pat needle 1 1 18446744073709551615 iter ?
   return ok
 end
 
 proc utf8_str_split_inclusive in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat iter?:Utf8Split@text&pat ok = iter err =
-  call open_split text view pat needle 0 2 0 0 iter ?
+  call open_split text view pat needle 0 2 18446744073709551615 iter ?
   return ok
 end
 
-private proc next_separator in text:ref<Utf8String> hay:Utf8Str@text pat:ref<Utf8String> pattern:Utf8Str@pat val size:word val width:word val single:word val boundary:word val reverse:word scan:word state:word at?:word ok = at err =
-  locals lo:word hi:word rest:Utf8Str@text index:word valid:word value:word
-  eq width 0 -> empty nonempty
-nonempty:
-  select.eq lo reverse 0 boundary 0
-  select.eq hi reverse 0 size boundary
-  eq width 1 -> byte_edge literal
-byte_edge:
-  lt lo hi else missing
-  sub index hi 1
-  select.eq index reverse 0 lo index
-  call utf8_str_byte text hay index value ?
-  eq value single -> edge_hit seek
-edge_hit:
-  set at index
-  return ok
-seek:
-  drop index
-  call utf8_str_get text hay lo hi rest ?
-  call utf8_str_find_byte text rest single reverse index -> found absent
-literal:
-  call utf8_str_get text hay lo hi rest ?
-  eq reverse 0 -> forward backward
-forward:
-  call utf8_str_find text rest pat pattern index -> found absent
-backward:
-  call utf8_str_rfind text rest pat pattern index -> found absent
-found:
-  add at lo index
-  drop rest
-  return ok
-absent:
-  drop rest
-missing:
-  return err
-empty:
-  set index scan
-  eq reverse 0 -> step_forward step_backward
-step_forward:
-  eq scan size -> last ahead
-ahead:
-  add scan scan 1
-  call utf8_str_is_char_boundary text hay scan valid ?
-  eq valid 1 -> position another
-another:
-  drop valid
-  jump ahead
-step_backward:
-  eq scan 0 -> last behind
-behind:
-  sub scan scan 1
-  call utf8_str_is_char_boundary text hay scan valid ?
-  eq valid 1 -> position previous
-previous:
-  drop valid
-  jump behind
-last:
-  set state 1
-position:
-  set at index
-  return ok
-end
-
-# State 0 searches, state 1 has only the remainder, and state 2 is fused.
 proc utf8_split_next in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Split@text&pat item?:Utf8Str@text ok = item err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word single:word boundary:word scan:word reverse:word kind:word limited:word remaining:word skip_tail:word state:word at:word after:word first:word stop:word
-  unpack iter hay pattern size width single boundary scan reverse kind limited remaining skip_tail state
+  locals hay:Utf8Str@text pattern:Utf8Str@pat width:word single:word reverse:word kind:word remaining:word state:word size:word at:word after:word edge:word
+  unpack iter hay pattern width single reverse kind remaining state
 next:
   eq state 2 -> exhausted limit
 limit:
-  eq limited 0 -> search bounded
-bounded:
-  eq remaining 0 -> exhausted final_test
-final_test:
+  eq remaining 0 -> exhausted measure
+measure:
+  call utf8_str_len text hay size else exhausted
   eq remaining 1 -> tail search
 search:
-  eq state 1 -> tail locate
-locate:
-  call next_separator text hay pat pattern size width single boundary reverse scan state at -> matched tail
+  eq width 0 -> empty nonempty
+empty:
+  select.eq edge reverse 0 0 size
+  eq state 0 -> first step
+first:
+  set at edge
+  jump matched
+step:
+  call utf8_str_step_boundary text hay edge reverse at -> matched tail
+nonempty:
+  eq width 1 -> octet literal
+octet:
+  call utf8_str_find_edge_byte text hay single reverse at -> matched tail
+literal:
+  eq reverse 0 -> forward backward
+forward:
+  call utf8_str_find text hay pat pattern at -> matched tail
+backward:
+  call utf8_str_rfind text hay pat pattern at -> matched tail
 matched:
   add after at width
-  eq reverse 0 -> front back
-front:
-  set first boundary
-  select.eq stop kind 2 after at
-  set boundary after
-  jump emit
-back:
-  set first after
-  set stop boundary
-  set boundary at
-  eq skip_tail 0 -> emit first_back
+  call utf8_str_take_split text hay at after reverse kind item else exhausted
+  eq reverse 0 -> emit reverse_match
+reverse_match:
+  eq kind 1 -> reverse_terminator emit
+reverse_terminator:
+  eq state 0 -> first_back emit
 first_back:
-  set skip_tail 0
-  eq first stop -> skip emit
+  eq after size -> skip emit
 skip:
+  drop item
   drop at
+  drop size
+  set state 1
   jump next
+emit:
+  set state 1
+  sub remaining remaining 1
+  jump ready
 tail:
-  set state 2
-  select.eq first reverse 0 boundary 0
-  select.eq stop reverse 0 size boundary
-  eq first stop -> empty_tail emit
+  eq size 0 -> empty_tail final
 empty_tail:
   eq reverse 0 -> forward_tail reverse_tail
 forward_tail:
-  eq kind 0 -> emit exhausted
+  eq kind 0 -> final exhausted
 reverse_tail:
-  eq skip_tail 0 -> emit exhausted
-emit:
-  call utf8_str_get text hay first stop item else exhausted
-  eq limited 0 -> ready counted
-counted:
-  sub remaining remaining 1
+  eq kind 1 -> reverse_term final
+reverse_term:
+  eq state 0 -> exhausted final
+final:
+  call utf8_str_get text hay 0 size item else exhausted
+  set state 2
 ready:
-  pack iter hay pattern size width single boundary scan reverse kind limited remaining skip_tail state
+  pack iter hay pattern width single reverse kind remaining state
   return ok
 exhausted:
   set state 2
-  pack iter hay pattern size width single boundary scan reverse kind limited remaining skip_tail state
+  pack iter hay pattern width single reverse kind remaining state
   return err
 end
