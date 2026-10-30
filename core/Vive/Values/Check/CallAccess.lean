@@ -17,7 +17,7 @@ def Ty.acceptsCallArg (formal actual : Ty) : Bool := match formal with
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool
-  | .bytes | .word | .fp _ => false
+  | .bytes | .word | .octet | .fp _ => false
   | _ => true
 
 -- Generate the equations here so importing proofs can reuse this module's matcher.

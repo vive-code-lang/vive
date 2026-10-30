@@ -27,6 +27,7 @@ structure ByteView where
 
 inductive Value where
   | word (n : UInt64)
+  | octet (n : UInt8)
   /-- Model-only identity: no production arena and no interpretation of T bytes. -/
   | opaque (typeIdentity : String) (token : Nat)
   | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
@@ -153,7 +154,7 @@ private theorem compactMemberSize (cap : Nat) (c : Compaction Value) (h : x ∈ 
 /-- Release stored fields in reverse declaration or index order. Views borrow their contents. -/
 def release (v : Value) (mem : Memory) : Memory :=
   match v with
-  | .word _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
+  | .word _ | .octet _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
   | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr (fun v m => release v m) mem
@@ -204,6 +205,15 @@ private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (I
   throw s!"reference: expected {p.spelling} at slot {i}"
 
 def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
+  | .octetOfWord a => do
+    let w ← readArg slots a
+    return if w.toNat < 256 then some (.octet w.toUInt8) else none
+  | .wordOfOctet i => do
+    let .octet b ← liveAt slots i | throw "reference: expected u8"
+    return some (.word b.toUInt64)
+  | .readOctet i => do
+    let .reference (.octet b) ← liveAt slots i | throw "reference: expected a borrowed u8"
+    return some (.octet b)
   | .fromBits p a => do
     let n ← readArg slots a
     if n.toNat < 2^p.width then return some (.fp p (BitVec.ofNat p.width n.toNat))

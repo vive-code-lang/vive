@@ -214,6 +214,9 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     let src ← i b
     let (index, ty) ← FieldProjection.field p.records d.origin (← refElem d src) field
     return .borrowField (← localRef d a ty) src index
+  | ["u8.from_word", a, b] => return .scalar (← typedSlot d a .octet) (.octetOfWord (← w b))
+  | ["u8.to_word", a, b] => return .scalar (← dst a) (.wordOfOctet (← typedSlot d b .octet))
+  | ["ref.u8", a, b] => return .scalar (← typedSlot d a .octet) (.readOctet (← typedSlot d b (.ref .octet)))
   | ["ref.word", a, b] => return .readRef (← dst a) (← typedSlot d b (.ref .word))
   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)

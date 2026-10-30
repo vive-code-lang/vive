@@ -62,7 +62,7 @@ def nameArg (source : String) : Result (String × List String) := do
 
 private def builtinAtom : String → Option Ty
   | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)
-  | "word" => some .word | "owner" => some .owner | "span" => some .span
+  | "word" => some .word | "u8" => some .octet | "owner" => some .owner | "span" => some .span
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes | _ => none
 
 def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
