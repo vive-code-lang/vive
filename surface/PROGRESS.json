@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "output-slot-budget-repair-qualification",
-    "summary": "Integrated wildcard-storage fallback11bdac21 preserves frozen acquisition budgets and guards. Both repaired output-only/lazy matrices pass60 Reference/180 native each. Output-only full replay passes266 scalar Reference/798 native and532 failure-scope resource Reference/1596 native. Actual-Core word-custody lemmas are retained; default CLI remains unchanged pending independent integrated-pin review and retained-owner replay.",
+    "status": "reviewed-output-repair-and-cost-followup",
+    "summary": "Independent Core review closed the opt-in repair at public d2feda4b. Local full scalar, failure-scope, retained-owner and peer holdouts all pass with exact budgets/guards; normal emitter remains unchanged. New warm object-pipeline timing confirms the earlier declaration-query tradeoff on scalar/owner clients; retain the existing interpreted default and explicit compiled option, including the prior cold-build evidence. Resume the separate terminal-drop screen and broader authoring work.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -309,13 +309,13 @@
       "surface/tests/temporary-words"
     ],
     "next": [
-      "Publish the focused repaired pin for independent Core replay; continue fresh retained-owner and transition-budget receivers",
-      "Preserve pre-repair and later experiment receipts with their actual provenance",
-      "Resume the parked terminal-drop screen after the output-only admission regression is independently closed"
+      "Retain the current owner/peer receipts and the object-pipeline timing as an extension of the earlier query study, not a new discovery or default change",
+      "Resume terminal word-drop screen after reviewing the repaired wildcard path; keep normal emitter off until any public-route qualification",
+      "Continue closed-interface authoring/resource work and preserve the minimum whole-agent gate"
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "dcf52c67c97152990b6d5538b247565e85a05a5f",
+    "published_checkpoint": "d2feda4bc212bf142763601b2333eb480ddaa71c",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1185,7 +1185,7 @@
       },
       "consumed_acquisition_input": "S_LIBRARY unchanged",
       "normal_cli_changed": false,
-      "independent_review": "original candidate found a source budget regression; integrated repair awaiting replay",
+      "independent_review": "Core independently replayed public d2feda4b and closed the opt-in output-lifetime/owner review; peer reports are separate from local receipts",
       "full_scalar": {
         "source_and_tools": "11bdac21",
         "reference": 266,
@@ -1199,8 +1199,38 @@
       "receipts": "docs/research/results/output-slot-budget/",
       "word_custody_proof": "surface/tests/temporary-words/PROOF.md",
       "unit_tests_before_replay": 719,
-      "evidence_tests": 5,
-      "paired_static_check": "D70/C72;20 contracts,42 features,24 resource profiles,409 reviewed sources"
+      "evidence_tests": 7,
+      "paired_static_check": "D70/C72;20 contracts,42 features,24 resource profiles,409 reviewed sources",
+      "retained_owners": {
+        "source": "d2feda4b",
+        "reference": 100,
+        "native": 300
+      },
+      "independent_peer_holdouts": {
+        "source": "4b1b6cd5",
+        "reference": 300,
+        "native": 900,
+        "modes": [
+          "normal",
+          "temporary",
+          "lazy"
+        ],
+        "local_receipts": "docs/research/results/output-slot-budget/peer.json"
+      },
+      "full_unit_tests": 728
+    },
+    "provider_query_object_timing": {
+      "source": "1f86e7db",
+      "core_tools_built_from": "11bdac21",
+      "samples": 132,
+      "preflight": 12,
+      "report": "docs/research/results/provider-query-object-timing.json",
+      "compiled_pipeline_speed_factors": [
+        1.98,
+        1.96
+      ],
+      "default_unchanged": true,
+      "prior_cold_evidence": "surface/authoring/declaration-query/README.md"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

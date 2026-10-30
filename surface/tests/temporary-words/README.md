@@ -13,9 +13,12 @@ At `11bdac21`, both repaired combinations pass 60 Reference/180 native budget
 observations each; the output-only replay also passes all 266/798 scalar and
 532/1,596 failure-scope resource observations. See the
 [repair receipts](../../../docs/research/results/output-slot-budget/).
-Keep the candidate opt-in pending independent replay of the integrated repair
-and fresh retained-owner checks. Earlier results below retain their original
-source revisions. The [actual-Core word-custody lemmas](PROOF.md) cover scalar
+Fresh retained-owner checks add 100/300 observations at `d2feda4b`. Independent
+transition/older-owner holdouts add 300/900 across normal, output-only and lazy
+modes at `4b1b6cd5`; the Core reviewer separately closed the opt-in review on
+public `d2feda4b`. The candidate remains opt-in: normal CLI admission/emission
+has not switched. Earlier results below retain their original source revisions.
+The [actual-Core word-custody lemmas](PROOF.md) cover scalar
 copy/drop placement under explicit assumptions, not the full compiler.
 
 The implementation is `876e0878`; literal loop/branch cases were frozen at
