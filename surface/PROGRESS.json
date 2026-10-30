@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-scope-loader-unit-qualified",
-    "summary": "The additional bodies pass 651/217 and the original matrix 945/315 at 0e946b28. An internal standalone loader path now preserves accepted source spans, closed APIs, context formats, imported-marker refusal and staleness. All 699 tests pass; actual declaration-backed helper commands and provider-mask snapshot checks are next. Normal admission stays closed.",
+    "status": "internal-scope-loader-integration-qualified",
+    "summary": "The additional bodies pass 651/217; original 945/315 repeats. Actual declaration-backed internal loader qualification at 74e942a6 passes eight source/API/context forms, 16 Core admissions, four source refusals and 15 consuming/retaining/restored finalizer snapshot commands. Normal syntax is still closed; next land bounded paired documentation and the normal switch against the latest public child-view edition.",
     "paths": [
       "surface/tests/resources/stored-choice",
       "surface/compiler/ownership.py",
@@ -1046,6 +1046,17 @@
       "evidence": "docs/research/results/failure-scope-admission-neighbors.json",
       "native_observations": 651,
       "reference_observations": 217
+    },
+    "scope_loader": {
+      "status": "internal-qualified-normal-closed",
+      "source_and_tools": "74e942a65bf64375e8c227a65ac4d3f398541c9c",
+      "evidence": "docs/research/results/failure-scope-loader.json",
+      "positive_source_forms": 8,
+      "core_admissions": 16,
+      "source_refusals": 4,
+      "provider_snapshot_commands": 15,
+      "source_span_reparse": false,
+      "public_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

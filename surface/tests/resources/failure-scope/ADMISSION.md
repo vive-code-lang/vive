@@ -117,3 +117,7 @@ the original independent full stdout. These finite local executions are not a
 public-admission approval. The shared-join candidate has its separate matching
 `a3b9f571` local matrix. Complete costs, normal API/context admission, affected
 paired documentation and broader resource guarantees remain separate gates.
+
+## Internal loader qualification
+
+The internal candidate at `74e942a6` passes eight actual declaration-backed source/API/context forms, 16 Core admissions, four source refusals and 15 same-path finalizer snapshot commands. The snapshot consumes on success and refusal, then returns the owner on refusal, then restores the original body; all check/API/context/export paths reject the retaining state at `close_choice`. Imported markers refuse at their authored source. Accepted function-body spans serve every context format without a second parse. Stale graphs refuse, prospective overrides leave disk unchanged, and the resource editor remains closed. [Receipts](../../../../docs/research/results/failure-scope-loader.json). Normal admission still needs the coordinated paired change.
