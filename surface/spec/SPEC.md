@@ -1164,6 +1164,8 @@ Core ordered map and set iterators borrow one tree across reads from either end 
 
 A Core line iterator can be cloned and read from either end. Each yielded line retains the original string independently of both iterators. A Surface provider exposing a line must preserve that owner. [Core line example](../../core/spec/examples/utf8-lines.vive)
 
+Core binary heap iterators retain the original heap independently of their positions. A provider exposing a yielded item must retain that same heap after the iterator closes. [Core heap item](../../core/spec/examples/shared-heap-resident.vive)
+
 Core ASCII whitespace iterators and trims return views tied to the original string. A Surface provider that exposes either operation must carry that owner through every returned substring. [Checked Core traversal](../../core/spec/examples/utf8-ascii-whitespace.vive)
 
 Core providers can own contiguous octets and borrow a typed slice from that owner. Converting a word into an octet can refuse; widening an octet preserves its value. Ordinary hash and ordered maps accept octet keys. The Surface scalar spelling and general Surface lowering remain open. [Core octet example](../../core/spec/examples/owned-octet-cell.vive)

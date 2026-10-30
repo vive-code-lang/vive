@@ -1781,6 +1781,24 @@
     },
     {
       "path": "core/spec/examples/utf8-lines.vive"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator.rs"
+    },
+    {
+      "path": "core/bench/heap-storage/check_iterator.py"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator-owner.vive"
+    },
+    {
+      "path": "core/bench/heap-storage/profile_iterator.py"
+    },
+    {
+      "path": "core/bench/heap-storage/iterator_cost.c"
+    },
+    {
+      "path": "core/spec/examples/shared-heap-resident.vive"
     }
   ],
   "review_reason": "Review checked original-byte storage and bounded octet search while retaining the published ordered iterator, host value and principal joined-reader records."
