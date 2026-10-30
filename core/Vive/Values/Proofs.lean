@@ -46,6 +46,7 @@ import Vive.Values.Disposal.Unwind
 import Vive.Values.Disposal.ResourcePath
 import Vive.Values.Disposal.CallHistory
 import Vive.Values.Disposal.Admission
+import Vive.Values.Disposal.SourceAdmission
 import Vive.Values.Reference.ReleaseProof
 import Vive.Values.Reference.ReturnInventory
 import Vive.Values.Reference.WorkerExecution

@@ -1,5 +1,6 @@
 import Vive.Values.Disposal.CallHistory
 import Vive.Values.Disposal.Admission
+import Vive.Values.Disposal.SourceAdmission
 
 /-! Instantiate the generic field classifier on the recursive Core declarations
     used by the node client. The ticket path below visits Node<Ticket> twice. -/
@@ -104,3 +105,8 @@ end Vive.Values.Disposal.Concrete
 #print axioms Vive.Values.Disposal.prepared_exact_target
 #print axioms Vive.Values.Disposal.prepared_exact_local_no_owned_resource
 #print axioms Vive.Values.Disposal.prepared_default_local_no_owned_resource
+
+#print axioms Vive.Values.Disposal.checked_safety_image
+#print axioms Vive.Values.Disposal.checked_prepared_image
+#print axioms Vive.Values.Disposal.checked_source_disposal
+#print axioms Vive.Values.Disposal.checked_exact_method_target
