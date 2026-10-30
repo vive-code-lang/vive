@@ -6,11 +6,14 @@ from pathlib import Path
 import subprocess
 import re
 
+from fixture import render
+
 here=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('issuer',type=Path)
 parser.add_argument('out',type=Path)
 parser.add_argument('--instructions',action='store_true')
+parser.add_argument('--borrowed',action='store_true')
 options=parser.parse_args()
 issuer,out=options.issuer,options.out
 out.mkdir()
@@ -44,13 +47,11 @@ clocks='''private foreign trusted nounwind proc begin_time c clone_clock_start i
 private foreign trusted nounwind proc end_time c clone_clock_stop in kind:word ok = err ='''
 objects=[]
 for kind in ('word','held'):
-    s=(here/'owners.vive').read_text()
-    lib=os.path.relpath(here.parents[1]/'std/slice_clone.vive',out)
-    item='word_item.vive' if kind=='word' else os.path.relpath(here.parent/'slice-fill/item.vive',out)
-    s=s.replace('import ../../std/slice_clone.vive','import storage\nimport '+lib)
-    s=s.replace('import ../slice-fill/item.vive','import '+item+'\n\n'+clocks)
-    if kind=='word':s=s.replace('FillItem','word')
-    s=s.replace('  call slice_clone_from<','  call begin_time mode else mismatch\n  call slice_clone_from<',1)
+    s=render(out,borrowed=options.borrowed,word=kind=='word',clocks=clocks)
+    if options.borrowed:
+        s=s.replace('  buffer.len n dest','  call begin_time mode else mismatch\n  buffer.len n dest',1)
+    else:
+        s=s.replace('  call slice_clone_from<','  call begin_time mode else mismatch\n  call slice_clone_from<',1)
     s=s.replace('done:\n  return ok\nend','done:\n  call end_time mode -> timed timed\ntimed:\n  return ok\nend',1)
     src=out/(kind+'.vive');src.write_text(s)
     run([issuer/'.lake/build/bin/vive','check',src])
@@ -110,5 +111,5 @@ config=dict(candidate='vive',baselines=['rust','cpp'],layouts=['clock-first','cl
             case_args=list(cases.values()),seed=71902,min_pilot_service_ns=30000000,
             stage='range-clone-clock',samples='range-clone-samples',region='Clone every element of a preexisting equal-length range, including any replacements. Source/destination construction, complete return digest and destruction are outside.')
 for name,data in [('subjects',subjects),('bindings',bindings),('controls',controls),('digests',gold),('clock-config',config)]:write(name,data)
-write('profile',dict(source=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),cc=run([cc,'--version']).splitlines()[0],rust=run([rust,'--version']).strip()))
+write('profile',dict(borrowed=options.borrowed,source=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),cc=run([cc,'--version']).splitlines()[0],rust=run([rust,'--version']).strip()))
 print(len(controls),'complete equal-length clone controls')

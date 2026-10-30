@@ -1,16 +1,25 @@
 """Compare actual Rust clone_from_slice against complete Vive contents and owner lifetimes."""
+import argparse
 import json
 import os
 from itertools import product
 from pathlib import Path
 import subprocess
-import sys
+from fixture import render
 
 here=Path(__file__).resolve().parent
-issuer,out=map(Path,sys.argv[1:])
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('issuer',type=Path)
+parser.add_argument('out',type=Path)
+parser.add_argument('--borrowed',action='store_true')
+options=parser.parse_args()
+issuer,out=options.issuer,options.out
 out.mkdir()
 bins=issuer/'.lake/build/bin'
 src=here/'owners.vive'
+if options.borrowed:
+    src=out/'owners-borrowed.vive'
+    src.write_text(render(out,borrowed=True))
 forever=2**64-1
 
 def run(argv,inp=None):
@@ -94,7 +103,7 @@ for name,(reason,body) in negatives.items():
         p=subprocess.run(argv,capture_output=True,text=True)
         assert p.returncode==1 and reason in p.stderr,(name,check,p.stderr)
         errors[name+'/'+check]=p.stderr.strip()
-report=dict(source=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
+report=dict(borrowed=options.borrowed,source=run(['git','-C',here,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
             checked=checked,rust=rust,normal=len(normal),physical_denials=len(denied),totals=summary,reference=reference,refusals=errors)
 (out/'qualification.json').write_text(json.dumps(report,indent=2)+'\n')
 print(len(normal),len(denied),summary,reference)
