@@ -1,4 +1,4 @@
-import Vive.Values.Parallel
+import Vive.Values.Parallel.Site
 
 namespace Vive.Values
 
