@@ -1692,47 +1692,55 @@ proc btree_range_next_back<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>
 end
 
 # A full traversal knows its exact length without walking an arbitrary range.
-private record BTreeIter<K,V> anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
+private record BTreeIter<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word left:word
 
 proc btree_iter<K,V> in tree:ref<BTreeMap<K,V>> iter?:BTreeIter<K,V>@tree ok = iter err =
-  locals range:BTreeRange<K,V>@tree count:word
+  locals range:BTreeRange<K,V>@tree count:word front:TreeSide back:TreeSide first:word last:word
   call btree_read_len<K,V> tree count ?
   call btree_range_all<K,V> tree range ?
-  pack iter range count
+  unpack range front back first last
+  pack iter front back first last count
   return ok
 end
 
 proc btree_iter_len<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree n?:word ok = n err =
-  locals range:BTreeRange<K,V>@tree left:word
-  unpack iter range left
+  locals front:TreeSide back:TreeSide first:word last:word left:word
+  unpack iter front back first last left
   set n left
-  pack iter range left
+  pack iter front back first last left
   return ok
 end
 
 proc btree_iter_try_clone<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree copy?:BTreeIter<K,V>@tree ok = copy err =
-  locals range:BTreeRange<K,V>@tree other:BTreeRange<K,V>@tree left:word n:word
-  unpack iter range left
+  locals range:BTreeRange<K,V>@tree other:BTreeRange<K,V>@tree front:TreeSide back:TreeSide first:word last:word left:word n:word
+  unpack iter front back first last left
+  pack range front back first last
   call btree_range_try_clone<K,V> tree range other else refused
   set n left
-  pack copy other n
-  pack iter range left
+  unpack other front back first last
+  pack copy front back first last n
+  unpack range front back first last
+  pack iter front back first last left
   return ok
 refused:
-  pack iter range left
+  unpack range front back first last
+  pack iter front back first last left
   return err
 end
 
 private proc tree_iter_step<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree val reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals range:BTreeRange<K,V>@tree left:word direction:word
-  unpack iter range left
+  locals range:BTreeRange<K,V>@tree front:TreeSide back:TreeSide first:word last:word left:word direction:word
+  unpack iter front back first last left
+  pack range front back first last
   set direction reverse
   call tree_range_step<K,V> tree range direction pair else absent
   sub left left 1
-  pack iter range left
+  unpack range front back first last
+  pack iter front back first last left
   return ok
 absent:
-  pack iter range left
+  unpack range front back first last
+  pack iter front back first last left
   return err
 end
 

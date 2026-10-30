@@ -376,7 +376,7 @@ refused:
   return err
 end
 
-private record BTreeSetIter<K> anchored BTreeSet<K> inner:BTreeIter<K,word>
+private record BTreeSetIter<K> anchored BTreeSet<K> via map inner:BTreeIter<K,word>
 
 proc btree_set_iter<K> in set:ref<BTreeSet<K>> iter?:BTreeSetIter<K>@set ok = iter err =
   locals map:ref<BTreeMap<K,word>> inner:BTreeIter<K,word>@map
