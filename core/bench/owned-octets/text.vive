@@ -171,3 +171,54 @@ proc convert in val value:word result?:word ok = result err =
   u8.to_word result byte
   return ok
 end
+
+proc octet_text_prefix in val capacity:word val count:word text?:OctetText ok = text err =
+  locals data:buffer<u8> cap:word i:word byte:u8
+  select.lt cap capacity count count capacity
+  buffer.init data cap ?
+  set i 0
+fill:
+  lt i count else done
+  u8.from_word byte 65 else held
+  buffer.put data byte else held
+  add i i 1
+  jump fill
+done:
+  pack text data
+  return ok
+held:
+  drop data
+  return err
+end
+
+proc octet_text_len in text:ref<OctetText> size?:word ok = size err =
+  locals data:ref<buffer<u8>>
+  ref.field data text data
+  buffer.len size data
+  drop data
+  return ok
+end
+
+proc octet_text_capacity in text:ref<OctetText> cap?:word ok = cap err =
+  locals data:ref<buffer<u8>>
+  ref.field data text data
+  buffer.capacity cap data
+  drop data
+  return ok
+end
+
+proc octet_text_write in text:ref<OctetText> out:mutbytes ok = err =
+  locals part:slice<u8> data:ref<buffer<u8>> n:word written:word
+  ref.field data text data
+  buffer.len n data
+  slice.open part data 0 n else held
+  call copy_out part out written else held_part
+  drop part
+  drop data
+  return ok
+held_part:
+  drop part
+held:
+  drop data
+  return err
+end
