@@ -83,7 +83,7 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
   let window := [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word, slot n.cut .word]
   let args := window ++ extra
   let resident : ResidentCall := {
-    target := d.name, root := 0, first := 1, count := 2, index := 3
+    target := sourceName, root := 0, first := 1, count := 2, index := 3
     stateArgs := List.range' window.length extra.length }
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
@@ -240,7 +240,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
 
 /-- Only freshly generated workers may link across their source modules.
     The caller receives the ordinary source scope separately. -/
-def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope × List (String × ResidentCall)) := do
+def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope × List (Proc × ResidentCall)) := do
   unless p.procs.any (fun d => d.args.any (fun a => (element? a.ty).isSome)) do return (p,[],none,[])
   let scope ← ProcedureScope.bind p.procs
   let words := p.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
@@ -255,7 +255,6 @@ def lower (p : Program) : Result (Program × List Proc × Option ProcedureScope 
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope,
-    editWorkers.map fun (worker, resident) => (worker.name, resident))
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some scope, editWorkers)
 
 end Vive.Values.ExclusiveSlices
