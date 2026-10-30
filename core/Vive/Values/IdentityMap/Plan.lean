@@ -51,15 +51,15 @@ structure Body where
 
 inductive Action where
   | copyByte
-  | swapPair
+  | swapWord
   deriving DecidableEq
 
 private def actionFor (spec : MapSpec) : Option Action :=
-  match spec.input, spec.output with
-  | .u8, .u8 => some .copyByte
-  | .u16le, .u16be | .u16be, .u16le =>
-    if spec.inPlace || spec.capture.isSome then none else some .swapPair
-  | _, _ => none
+  if spec.input == .u8 && spec.output == .u8 then some .copyByte
+  else if !spec.inPlace && spec.capture.isNone && [2,4,8].contains spec.input.bytes &&
+      spec.input.bytes == spec.output.bytes && spec.input.bigEndian != spec.output.bigEndian then
+    some .swapWord
+  else none
 
 def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := do
   guard (spec.capture != some .bytes)
@@ -80,7 +80,8 @@ def matchBody (p : CheckedProc) (spec : MapSpec) (head : Nat) : Option Body := d
     locals := arg :: locals
     pure [.capture arg context,.call spec.mapper [sample,arg]]
   else pure [.call spec.mapper [sample]]
-  let after := Element.fits sample spec.output.maxValue :: (List.range spec.output.bytes).flatMap fun j =>
+  let fits := if spec.output.bytes == 8 then [] else [Element.fits sample spec.output.maxValue]
+  let after := fits ++ (List.range spec.output.bytes).flatMap fun j =>
     [.shr byte sample (spec.output.shiftAt j).toUInt64, .mask byte, .store dst written byte, .bump written]
   let ops := before ++ invoke ++ after
   guard (out+1 == p.decl.args.length && locals.Nodup &&

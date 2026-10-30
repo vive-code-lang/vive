@@ -8,9 +8,11 @@ private def changedBodies (p : Checked) (proc : CheckedProc) : IO Unit := do
   let .step _ body finish := proc.code[plan.head]! | throw (IO.userError "missing map header")
   let .step (.byteLoad dst src _ layout) yes no := proc.code[body+1]! | throw (IO.userError "missing read")
   let .step (.bin .shl byte arg _) more bad := proc.code[body+2]! | throw (IO.userError "missing shift")
-  let back := body+19
-  let .jump head := proc.code[back]! | throw (IO.userError "missing backedge")
-  unless head == plan.head do throw (IO.userError "wrong backedge")
+  let isBack (pc : Nat) : Bool :=
+    match (proc.code[pc]? : Option Instr) with
+    | some (Instr.jump target) => pc ≥ body && target == plan.head
+    | _ => false
+  let some back := (List.range proc.code.size).find? isBack | throw (IO.userError "missing backedge")
   for code in [proc.code.set! (body+1) (.step (.byteLoad dst src (.lit 0) layout) yes no),
                proc.code.set! (body+2) (.step (.bin .shl byte arg (.lit 7)) more bad),
                proc.code.set! back (.jump finish)] do
@@ -20,9 +22,10 @@ private def changedBodies (p : Checked) (proc : CheckedProc) : IO Unit := do
 def main (args : List String) : IO Unit := do
   let [file, directory] := args | throw (IO.userError "expected map source and output directory")
   let p ← IO.ofExcept (check (← readProgram file))
-  for name in ["forward_pair","backward_pair","fallible_pair"] do
+  for name in ["forward_pair","backward_pair","forward32","backward32",
+      "forward64","backward64","fallible_pair"] do
     let some proc := p.procs.find? (·.decl.name == name) | throw (IO.userError name)
-    let plan := (IdentityMap.analyze p proc).any (fun map => map.action == .swapPair)
+    let plan := (IdentityMap.analyze p proc).any (fun map => map.action == .swapWord)
     unless plan == (name != "fallible_pair") do throw (IO.userError s!"unexpected selection in {name}")
     if plan then changedBodies p proc
   let mut cases := 0

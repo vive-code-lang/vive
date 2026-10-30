@@ -203,28 +203,26 @@ private def Emitter.overlapGuard (e : Emitter) (src dst : Nat) (read written : S
   if e.separateArgs src dst then [] else
     [s!"!vv_byte_ranges_overlap({e.place src}.data, {read}, {e.place dst}.data, {written})"]
 
-/-- Leave the final pair to the checked CFG so the private scalar temporaries,
-    both cursors and the result assignment reach their real continuation. -/
-private def Emitter.swapPairPrefix (e : Emitter) (b : IdentityMap.Body) (scalar : Statement) : Statement :=
+/-- Leave the final word to the checked CFG so its private temporaries and both
+    cursors reach their original continuation. -/
+private def Emitter.swapWordPrefix (e : Emitter) (spec : MapSpec) (b : IdentityMap.Body)
+    (scalar : Statement) : Statement :=
   let src := e.place b.source
   let dst := e.place b.dest
   let read := e.place b.read
   let written := e.place b.written
   let length := e.place b.length
-  let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > 2", s!"{length} % 2 == 0",
+  let width := spec.input.bytes
+  let tests := [s!"{read} == 0", s!"{written} == 0", s!"{length} > {width}", s!"{length} % {width} == 0",
     s!"{length} == {src}.len", s!"{length} <= {dst}.len"] ++ e.overlapGuard b.source b.dest length length
-  let steps := [s!"const size_t stop = (size_t){length} - 2;",
+  let steps := [s!"const size_t stop = (size_t){length} - {width};",
     s!"const uint8_t *restrict from = {src}.data;", s!"uint8_t *restrict to = {dst}.data;",
-    "for (size_t pos = 0; pos < stop; pos += 2) {",
-    "  uint16_t word;", "  (memcpy)(&word, from + pos, sizeof word);",
-    "  word = (uint16_t)((word << 8) | (word >> 8));",
-    "  (memcpy)(to + pos, &word, sizeof word);", "}",
-    s!"{read} = stop;", s!"{written} = stop;"]
+    s!"for (size_t pos = 0; pos < stop; pos += {width}) " ++ "{"] ++
+    readElement spec.input "from + pos" ++ writeElement spec.output "to + pos" ++
+    ["}", s!"{read} = stop;", s!"{written} = stop;"]
   Statement.text ("if (" ++ String.intercalate " && " tests ++ ") {\n" ++
     String.intercalate "\n" steps ++ "\n} ") ++ scalar
 
-/-- The selector is constant across the map, but can change between calls. The
-    original final element restores all private temporaries before the continuation. -/
 private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout : ByteLayout)
     (scalar : Statement) : Statement :=
   let src := e.place b.source
@@ -418,7 +416,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       | some map => Id.run do
         let b := map.body
         if map.head != i then return stmt
-        if map.action == .swapPair then return e.swapPairPrefix b stmt
+        if map.action == .swapWord then return e.swapWordPrefix map.spec b stmt
         let src := e.place b.source
         let dst := e.place b.dest
         let index := e.place b.read
