@@ -1,4 +1,4 @@
-import Vive.Values.Parallel
+import Vive.Values.Parallel.Site
 import Vive.Values.Native.Emitter
 import Vive.Values.Native.RecordFields
 import Vive.Values.RemainingPlan
