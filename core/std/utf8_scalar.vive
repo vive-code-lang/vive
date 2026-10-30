@@ -70,3 +70,41 @@ lead:
   or wire wire byte
   return ok
 end
+
+# Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
+# nonbreaking spaces. The narrower ASCII predicate has a different set.
+proc utf8_scalar_is_whitespace in scalar:Utf8Scalar yes?:word ok = yes err =
+  locals code:word distance:word
+  call utf8_scalar_value scalar code ?
+  lt code 128 -> ascii extended
+ascii:
+  eq code 32 -> space control
+control:
+  sub distance code 9
+  select.lt yes distance 5 1 0
+  return ok
+extended:
+  lt code 0x2000 -> lower run
+lower:
+  eq code 0x85 -> space nbsp
+nbsp:
+  eq code 0xa0 -> space ogham
+ogham:
+  select.eq yes code 0x1680 1 0
+  return ok
+run:
+  le code 0x200a -> space separators
+separators:
+  sub distance code 0x2028
+  lt distance 2 -> space narrow
+narrow:
+  eq code 0x202f -> space medium
+medium:
+  eq code 0x205f -> space ideographic
+ideographic:
+  select.eq yes code 0x3000 1 0
+  return ok
+space:
+  set yes 1
+  return ok
+end

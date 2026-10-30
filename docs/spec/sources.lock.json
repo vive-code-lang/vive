@@ -1814,6 +1814,27 @@
     },
     {
       "path": "core/bench/host-results/host.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.vive"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_space.rs"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_space.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/check_unicode_domain.py"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode_domain.c"
+    },
+    {
+      "path": "core/bench/utf8-mutate/unicode-space-wrong-owner.vive"
+    },
+    {
+      "path": "core/spec/examples/unicode-whitespace.vive"
     }
   ],
   "review_reason": "Review generated Rust bindings for checked C value results: call-scoped byte/word slices, fresh word outputs, unsafe reachable-provider calls and required module grants. Preserve octet declaration projections, shared line/heap traversal, existing pointer exports and Surface scalar lowering."
