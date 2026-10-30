@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 73,
-  "core_reviewed_commit": "ca6bcb3332a262cea9065c899b49c2e40b8e6338",
+  "core_reviewed_commit": "1d6f8ec380f377d62ae7027fb1f7ef8f805ec242",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -753,6 +753,51 @@
     }
   ],
   "fixtures": [
+    {
+      "id": "packed-word-byte-window",
+      "path": "core/spec/examples/packed-word-window.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 116,
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "packed-word-window-wrong-view",
+      "path": "core/bench/utf8-mutate/window-wrong-view.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "packed-word-window-live-root",
+      "path": "core/bench/utf8-mutate/window-live-root.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "'words' has a live read span or reference",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "string-search-result-wrong-owner",
+      "path": "core/bench/utf8-mutate/search-wrong-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "scoped record belongs to a different view",
+      "contracts": [
+        "VC-005"
+      ]
+    },
     {
       "id": "shared-word-slice-equality",
       "path": "core/bench/utf8-mutate/word_equal.vive",

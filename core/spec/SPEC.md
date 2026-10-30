@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ca6bcb3332a262cea9065c899b49c2e40b8e6338`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 73.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1d6f8ec380f377d62ae7027fb1f7ef8f805ec242`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -561,6 +561,11 @@ On success the length, capacity and backing stay the same. Each destination elem
 #### Comparing two shared word slices
 
 `slice.eq_words out left right` reads two `slice<word>` descriptors and writes one word to a vacant output. It returns 1 if their lengths and every corresponding word agree, otherwise 0. Two empty slices compare equal. The views may overlap or refer to the same buffer. The operation preserves both input loans, their backing storage and allocator state. Subsequent mutation of either borrowed owner still requires its loan to end. The native renderer compares only initialized words and skips the memory read for an empty comparison. [Nested shared and independent views](../bench/utf8-mutate/word_equal.vive)
+
+<a id="packed-word-byte-windows"></a>
+#### Reading logical bytes of initialized words
+
+The `WordByteWindow` library record is anchored to an exact shared `slice<word>`. Construction checks the logical byte length against its initialized words, then checks the requested start and count against that logical length. A child window narrows the range and retains the same source, including when empty. A read beyond the child takes the ordinary failure exit even if neighboring bytes are initialized. The first byte of a word occupies its most significant bits. Only complete words wholly inside the window can be lent as a typed slice. Prefix, byte and eight-byte reads, and forward or reverse byte search use the existing typed storage and anchored-record rules. [Runnable nested window](examples/packed-word-window.vive) · [Rust and Reference checks](../bench/utf8-mutate/README.md)
 
 <a id="scalar-buffer-slice-append"></a>
 #### Appending a borrowed scalar slice
@@ -1838,4 +1843,18 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/concurrency/joined-bytes/fill.vive](../bench/concurrency/joined-bytes/fill.vive) |
 | [core/bench/optimizer/byte-equality/cases.vive](../bench/optimizer/byte-equality/cases.vive) |
 | [core/Vive/ControlFlow/LoopEntry.lean](../Vive/ControlFlow/LoopEntry.lean) |
+| [core/std/word_byte_window.vive](../std/word_byte_window.vive) |
+| [core/std/word_byte_search.vive](../std/word_byte_search.vive) |
+| [core/std/utf8_search.vive](../std/utf8_search.vive) |
+| [core/spec/examples/packed-word-window.vive](examples/packed-word-window.vive) |
+| [core/bench/utf8-mutate/WordWindow.lean](../bench/utf8-mutate/WordWindow.lean) |
+| [core/bench/utf8-mutate/LiteralSearch.lean](../bench/utf8-mutate/LiteralSearch.lean) |
+| [core/bench/utf8-mutate/window-wrong-view.vive](../bench/utf8-mutate/window-wrong-view.vive) |
+| [core/bench/utf8-mutate/window-live-root.vive](../bench/utf8-mutate/window-live-root.vive) |
+| [core/bench/utf8-mutate/search-wrong-owner.vive](../bench/utf8-mutate/search-wrong-owner.vive) |
+| [core/bench/utf8-mutate/word_window.vive](../bench/utf8-mutate/word_window.vive) |
+| [core/bench/utf8-mutate/word_find.vive](../bench/utf8-mutate/word_find.vive) |
+| [core/bench/utf8-mutate/search_case.vive](../bench/utf8-mutate/search_case.vive) |
+| [core/bench/utf8-mutate/view_fixture.vive](../bench/utf8-mutate/view_fixture.vive) |
+| [core/bench/utf8-mutate/window_fixture.vive](../bench/utf8-mutate/window_fixture.vive) |
 <!-- sources:end -->

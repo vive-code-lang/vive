@@ -2,6 +2,8 @@
 
 ## 0.1-draft.70 - contract revision 73
 
+The library can lend a logical byte window from an initialized shared word slice. Nested windows retain their original source and permit reads only inside their own extent. Borrowed UTF-8 strings use these rules for literal searches in either direction and for split results anchored to the haystack. The Core and Surface grammars are unchanged. [Library rule](../../core/spec/SPEC.md#packed-word-byte-windows) · [Search and projection checks](../../core/bench/utf8-mutate/README.md)
+
 Typed storage now distinguishes a direct callee with no ordinary refusal from a call that can fail byte-window preflight. A scoped worker can borrow a compatible incoming byte view until the join. Whole mobile captures and Surface’s independent task syntax retain their existing rules. Vive records the original cursor and terminal observations used by borrowed Rust record scans and the operand bounds used for narrower stored minima.
 
 Core compares two initialized shared word slices without consuming either loan. The UTF-8 library uses this operation for aligned, complete words in literal prefix and suffix comparisons. Leading and trailing bytes remain bounded by the original string views. The Surface scalar connector is unchanged. [Core rule](../../core/spec/SPEC.md#shared-word-slice-equality) · [Checked word comparison](../../core/bench/utf8-mutate/word_equal.vive)
@@ -1407,6 +1409,10 @@ Interface review at `1046e9e7845b4bb8222ce5a81076ceee05cf9578`: Review nativeC p
 
 Interface review at `2666e185ff73583bdf90098a5c7dfcc8c2cc2b3c`: Reviewed direct closed-callee custody, fault versus ordinary or preflight refusal, joined incoming byte reborrows, bounded stored minima, final-record observations and the preserved parser/operand interfaces. Surface retains its existing source grammar and connector scope.
 
+Interface review at `00080fe0656f652f347be2c4a211a4fa802b4aa7`: Review nested typed packed-word byte windows, complete-word origin and byte bounds, scalar mask and reverse search, literal substring methods and their checked fixtures.
+
 Interface review at `cddd12e5153a226f1e844c3586784954c73dcfbc`: Reviewed quoted u8 table expansion, width and entry limits, and native FFmpeg format selection against both upstream releases.
 
 Interface review at `ca6bcb3332a262cea9065c899b49c2e40b8e6338`: Reviewed the merged checked storage and quoted-u8 table parser. The Core and Surface records retain joined incoming byte loans, closed-call refusal, word-slice equality, record lowering, public table listings and quoted byte expansion. Existing independent compiler and adapter qualifications remain at their source revisions.
+
+Interface review at `1d6f8ec380f377d62ae7027fb1f7ef8f805ec242`: Reviewed logical byte windows anchored to initialized word slices, their narrow and nested bounds, literal string search and owning splits together with the existing quoted u8 table, closed-call and joined-byte rules. The original compiler, library and native evidence remain pinned at their respective sources.
