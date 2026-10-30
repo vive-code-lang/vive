@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `198e36c6ae86d6083e4bd65b2d3548c3024758e7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 72.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c9b09ee00c275b90c4168db21409efa1f9c732eb`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -464,7 +464,7 @@ The ordinary library helper [`i64_to_f64`](../std/int_float.vive) interprets all
 
 These operations run in the ordinary typed procedure graph with the existing custody, loan, call and refusal rules. `ScalarStep.frame` preserves memory and non-destination slots, and `ScalarStep.bitOnly` relates a bit-only step to the ordinary reference machine. These are model results, not a proof of emitted C, hardware arithmetic or floating-environment refinement. Native admission is described in VC-013.
 
-`divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
+`divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. For a nonzero literal divisor, slot checking follows only the success edge. The refusal spelling is still required, and a named target must resolve. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
 
 `sext dst value width` interprets the low `width` bits as a two's-complement integer and sign-extends it to a 64-bit word. `sar dst value count width` shifts that signed value right by `count % width`, rounding toward negative infinity, and returns its 64-bit encoding. The width must be the literal `8`, `16`, `32` or `64`; values and counts may be word registers or literals. Operands are read before an aliased destination is assigned. These operations belong to typed storage and do not change the ordinary System word operations or choose a Surface numeric default.
 
@@ -1765,4 +1765,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/slice-chunks/mutable/pair-binding.vive](../bench/slice-chunks/mutable/pair-binding.vive) |
 | [core/Vive/Values/Check/SparseOps.lean](../Vive/Values/Check/SparseOps.lean) |
 | [core/spec/examples/storage-chunk-resident-edit.vive](examples/storage-chunk-resident-edit.vive) |
+| [core/Vive/Values/KeyLower/Clone.lean](../Vive/Values/KeyLower/Clone.lean) |
+| [core/Vive/Values/Native/CountedMap.lean](../Vive/Values/Native/CountedMap.lean) |
+| [core/bench/word-division/divide.vive](../bench/word-division/divide.vive) |
+| [core/bench/word-division/check.py](../bench/word-division/check.py) |
 <!-- sources:end -->
