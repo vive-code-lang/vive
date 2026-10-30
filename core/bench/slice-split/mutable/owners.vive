@@ -1,4 +1,5 @@
 import ../../../std/slice_split_mut.vive
+import ../../../std/slice_chunk_by_mut.vive
 
 resource SplitTicket box:owner
 resource SplitSwap spare:SplitTicket entries:word halt:word
@@ -24,26 +25,49 @@ refused:
 end
 bind visit_mut_chunk<SplitSwap,SplitTicket> swap_first
 
-private proc mark_ticket in state:SplitGate item:ref<SplitTicket> yes?:word ok = yes err =
-  locals gate:owner calls:word fail:word box:ref<owner> tag:word
+private proc count_probe in state:SplitGate ok = err =
+  locals gate:owner calls:word fail:word
   unpack state gate calls fail
   add calls calls 1
   owner.store gate 0 calls else refused
-  eq calls fail -> refused inspect
-inspect:
-  ref.field box item box
-  ref.load tag box 0 else release
-  drop box
-  and yes tag 1
+  eq calls fail -> refused ready
+ready:
   pack state gate calls fail
   return ok
-release:
-  drop box
 refused:
   pack state gate calls fail
   return err
 end
+
+private proc ticket_tag in item:ref<SplitTicket> tag?:word ok = tag err =
+  locals box:ref<owner>
+  ref.field box item box
+  ref.load tag box 0 else release
+  drop box
+  return ok
+release:
+  drop box
+  return err
+end
+
+private proc mark_ticket in state:SplitGate item:ref<SplitTicket> yes?:word ok = yes err =
+  locals tag:word
+  call count_probe state ?
+  call ticket_tag item tag ?
+  and yes tag 1
+  return ok
+end
 bind split_mut_separator<SplitGate,SplitTicket> mark_ticket
+
+private proc group_ticket in state:SplitGate left:ref<SplitTicket> right:ref<SplitTicket> yes?:word ok = yes err =
+  locals lhs:word rhs:word
+  call count_probe state ?
+  call ticket_tag left lhs ?
+  call ticket_tag right rhs ?
+  select.lt yes rhs lhs 0 1
+  return ok
+end
+bind chunk_mut_together<SplitGate,SplitTicket> group_ticket
 
 private proc visit_ends in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap kind:word back:word code:word ok = err =
   locals iter:SliceSplitMut<SplitGate,SplitTicket,MutableSplitEnds> i:word dir:word
@@ -76,6 +100,33 @@ advance:
   jump loop
 close:
   call slice_split_mut_close iter data pred else close
+  return ok
+failed:
+  return err
+end
+
+private proc visit_groups in data:buffer<SplitTicket> pred:SplitGate visitor:SplitSwap back:word code:word ok = err =
+  locals iter:SliceChunkByMut<SplitGate,SplitTicket> i:word dir:word
+  call slice_chunk_by_mut data pred iter else failed
+  set i 0
+  set dir back
+loop:
+  eq i 2 -> close visit
+visit:
+  shl code code 1
+  eq dir 0 -> next prev
+next:
+  call slice_chunk_by_mut_next iter visitor -> accepted advance
+prev:
+  call slice_chunk_by_mut_next_back iter visitor -> accepted advance
+accepted:
+  add code code 1
+advance:
+  xor dir dir 1
+  add i i 1
+  jump loop
+close:
+  call slice_chunk_by_mut_close iter data pred else close
   return ok
 failed:
   return err
@@ -145,6 +196,10 @@ spare:
   set vf visit_fail
   pack visitor item entries vf
   set code 0
+  eq kind 5 -> groups split
+groups:
+  call visit_groups data pred visitor back code -> finish finish
+split:
   lt kind 3 -> both some
 both:
   call visit_ends data pred visitor kind back code -> finish finish

@@ -68,6 +68,12 @@ fn compare(args: &[u64]) -> (u64, u64, u64, Vec<(u64,u64)>) {
             2 => double!(words.split_inclusive_mut(pred)),
             3 => bounded!(words.splitn_mut(limit as usize, pred)),
             4 => bounded!(words.rsplitn_mut(limit as usize, pred)),
+            5 => double!(words.chunk_by_mut(|left, right| {
+                calls += 1;
+                *gate.tag = calls;
+                if calls == pf { panic!("predicate refused"); }
+                left.tag <= right.tag
+            })),
             _ => unreachable!(),
         }
         drop(spare);

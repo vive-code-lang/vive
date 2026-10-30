@@ -18,10 +18,10 @@ def check(core, out):
     for name, flags in [('release', ['-O3']), ('fatal', ['-O2', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
         run([os.environ['CC'], *flags, '-std=c11', '-I', out, '-I', core/'runtime', HERE/'owners.c', '-o', out/name])
     cases = set()
-    for n, kind, pf, vf in product((0, 1, 2, 5, 9, 16), range(5), (1, 2, MAX), (1, 2, MAX)):
-        for back, limit in (product((0,1), (MAX,)) if kind < 3 else product((0,), (0,1,2,MAX))):
+    for n, kind, pf, vf in product((0, 1, 2, 5, 9, 16), range(6), (1, 2, MAX), (1, 2, MAX)):
+        for back, limit in (product((0,1), (MAX,)) if kind < 3 or kind == 5 else product((0,), (0,1,2,MAX))):
             cases.add((n, kind, back, limit, pf, vf, MAX))
-    for n, kind in product((0, 4, 9), range(5)):
+    for n, kind in product((0, 4, 9), range(6)):
         for denial in range(n+3):
             cases.add((n, kind, 1, 2, 2, 1, denial))
     cases = sorted(cases)
