@@ -14,7 +14,7 @@ def Check.findRecord (p : Program) (name : String) : Result Record :=
 open Check
 
 partial def Check.validTy (p : Program) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
-  | .word | .fp _ | .owner => pure ()
+  | .word | .octet | .fp _ | .owner => pure ()
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
   | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
@@ -32,7 +32,7 @@ partial def Check.validTy (p : Program) (params : List String) (scopedSlot : Boo
     shared ordering alone, leaving the other fields outside the comparison. -/
 private partial def eligible (p : Program) (bounded : List String) (ordering : Bool) : Ty → Bool
   | .word | .owner => true
-  | .fp _ | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
+  | .octet | .fp _ | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with

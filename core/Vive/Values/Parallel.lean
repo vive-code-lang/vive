@@ -55,7 +55,7 @@ def site (q : CheckedProc) (pc : Nat) : Result Site := do
     field blocks transit; marker-only phantom arguments carry no runtime value to move. -/
 def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
-    | .word | .fp _ | .owner => some (.done [])
+    | .word | .octet | .fp _ | .owner => some (.done [])
     | .var name => some (.done [name])
     | .buf t | .slots t => some (.element t)
     | .named name args => do

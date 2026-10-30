@@ -121,6 +121,9 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
     "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
   let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
   match op with
+  | .octetOfWord a => return "(uint8_t)(" ++ e.arg a ++ ")"
+  | .wordOfOctet i => return "(uint64_t)" ++ e.place i
+  | .readOctet i => return "*" ++ e.place i
   | .fromBits _ a => return e.arg a
   | .ofWord p a => return bits p (cast p (e.arg a))
   | .bits _ i => return r i
@@ -222,6 +225,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   match op with
   | .scalar i instr =>
     let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
+    if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
     return success assign
   | .set i x =>

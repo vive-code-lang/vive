@@ -36,6 +36,9 @@ inductive RefRelation where
 /-- An FP instruction fixes the precision and the arity of each register read.
     Only word inputs accept integer literals. -/
 inductive ScalarInstr where
+  | octetOfWord (a : Arg)
+  | wordOfOctet (a : Nat)
+  | readOctet (ref : Nat)
   | fromBits (p : IEEE.Precision) (a : Arg)
   | bits (p : IEEE.Precision) (a : Nat)
   | ofWord (p : IEEE.Precision) (a : Arg)
@@ -47,14 +50,14 @@ inductive ScalarInstr where
   deriving Repr, Inhabited
 
 def ScalarInstr.inputs : ScalarInstr → List Nat
-  | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
-  | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
-  | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
+  | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
+  | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
+  | .wordOfOctet i | .readOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
 def ScalarInstr.arithmetic : ScalarInstr → Bool
-  | .fromBits .. | .bits .. | .neg .. => false
+  | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
 inductive Op where
@@ -120,7 +123,7 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
-  | .scalar _ (.fromBits .binary32 _) => true
+  | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
   | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
