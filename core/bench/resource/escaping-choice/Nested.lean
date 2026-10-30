@@ -1,4 +1,4 @@
-import Vive.Values.Disposal.ResourcePath
+import Vive.Values.Disposal.Specialization
 
 /-! Instantiate the generic field classifier on the recursive Core declarations
     used by the node client. The ticket path below visits Node<Ticket> twice. -/
@@ -23,23 +23,23 @@ private theorem node_fields (t : Ty) :
 private theorem ticket_here : OwnsResource records ticket :=
   .here (decl := ticketDecl) rfl rfl
 
-private theorem item_edge : OwnedEdge records (child ticket) ticket := by
-  apply OwnedEdge.field (decl := nodeDecl) (f := field "item" ticket) rfl rfl rfl
+private theorem item_edge (t : Ty) : OwnedEdge records (child t) t := by
+  apply OwnedEdge.field (decl := nodeDecl) (f := field "item" t) rfl rfl rfl
   simp [node_fields]
 
-private theorem children_edge : OwnedEdge records (child ticket) (.slots (child ticket)) := by
-  apply OwnedEdge.field (decl := nodeDecl) (f := field "children" (.slots (child ticket))) rfl rfl rfl
+private theorem children_edge (t : Ty) : OwnedEdge records (child t) (.slots (child t)) := by
+  apply OwnedEdge.field (decl := nodeDecl) (f := field "children" (.slots (child t))) rfl rfl rfl
   simp [node_fields]
 
 /-- Following the recursive child and then the owned item prevents a silent drop. -/
 theorem recursive_ticket_no_disposer : (child ticket).dropParams records = none :=
-  owned_resource_no_disposer (.next children_edge (.next .slots (.next item_edge ticket_here)))
+  owned_resource_no_disposer (.next (children_edge ticket) (.next .slots (.next (item_edge ticket) ticket_here)))
 
 /-- An unused parameter does not store a ticket in this declaration. -/
 theorem phantom_fields (t : Ty) : phantomDecl.fieldsAt [t] = [field "marker" .word] := by
   simp [Record.fieldsAt,phantomDecl,field,Ty.subst]
 
-theorem phantom_ticket_disposer : (.named "Phantom" [ticket] : Ty).dropParams records = some [] := by
+private theorem phantom_disposer (t : Ty) : (.named "Phantom" [t] : Ty).dropParams records = some [] := by
   have found : records.find? (·.name == "Phantom") = some phantomDecl := rfl
   have ordinary : phantomDecl.isResource = false := rfl
   have visible : phantomDecl.isHostOwned = false := rfl
@@ -48,6 +48,20 @@ theorem phantom_ticket_disposer : (.named "Phantom" [ticket] : Ty).dropParams re
     Bind.bind,Option.bind,Pure.pure]
   rw [Ty.collectParams.eq_1]
   rfl
+
+theorem phantom_ticket_disposer : (.named "Phantom" [ticket] : Ty).dropParams records = some [] :=
+  phantom_disposer ticket
+
+/-- The repeated recursive field still requires the caller's actual parameter. -/
+theorem recursive_parameter_required (ok : (child (.var "U")).dropParams records = some deps) :
+    "U" ∈ deps :=
+  owned_parameter_in_summary
+    (.next (children_edge (.var "U")) (.next .slots (.next (item_edge _) .here))) ok
+
+/-- Even binding a phantom parameter to a resource imposes no requirement on it. -/
+theorem specialized_phantom_has_no_owned_resource (env : List (String × Ty)) :
+    ¬ OwnsResource records ((.named "Phantom" [.var "U"] : Ty).subst env) :=
+  specialized_disposer_excludes_resource (phantom_disposer (.var "U")) (by simp)
 
 /-- Inserting the caller's U for callee T does not rename it to the callee's U. -/
 private def forwarding : List (String × Ty) := [("T",.var "U"),("U",.word)]
@@ -73,3 +87,9 @@ end Vive.Values.Disposal.Concrete
 #print axioms Vive.Values.Disposal.checked_call_no_owned_resource
 #print axioms Vive.Values.Disposal.Concrete.forwarded_recursive_ticket
 #print axioms Vive.Values.Disposal.Concrete.forwarded_phantom_ticket
+#print axioms Vive.Values.Disposal.owned_parameter_in_summary
+#print axioms Vive.Values.Disposal.subst_resource_origin
+#print axioms Vive.Values.Disposal.specialized_disposer_excludes_resource
+#print axioms Vive.Values.Disposal.checked_call_specialization
+#print axioms Vive.Values.Disposal.Concrete.recursive_parameter_required
+#print axioms Vive.Values.Disposal.Concrete.specialized_phantom_has_no_owned_resource
