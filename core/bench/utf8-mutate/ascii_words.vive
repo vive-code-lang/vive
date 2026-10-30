@@ -21,7 +21,7 @@ yielded:
   eq rank count -> selected advance
 selected:
   drop n
-  call edge_emit_view text item out n else held_item
+  call edge_emit_view text item out n else write_failed
   set tag 0
 advance:
   drop item
@@ -35,6 +35,10 @@ done:
   drop iter
   return ok
 held_item:
+  drop n
+write_failed:
+  drop tag
+  drop count
   drop item
   drop iter
   return err
