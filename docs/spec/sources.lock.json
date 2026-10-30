@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a8c404ae46c116f86facdfef6f1d09a213e5d60d",
+  "reviewed_commit": "7c3b36174b1abed2b14de82fe65d42b5063fb08c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1610,7 +1610,10 @@
     },
     {
       "path": "core/bench/host-results/host.c"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/Unwind.lean"
     }
   ],
-  "review_reason": "Joined inference accepts precisely when the recorded calls have a satisfying assignment of mobility and sharing requirements. Lean proves that the returned requirements are least and the actual iteration bound suffices. Core and Surface interfaces stay the same."
+  "review_reason": "Verify that the enabled disposal checker admits an implicit disposer for recorded direct drops and retained caller unwind slots. The verification module shares the actual site and inference definitions while preserving the language, native entry and host contracts."
 }
