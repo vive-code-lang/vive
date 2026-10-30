@@ -14,6 +14,12 @@ MAX = 2**64 - 1
 
 
 def histories():
+    for n, trim, limit, vary, vf in product((0, 1, 4, 7), (0, 1, 16, 17, 35), (0, 1, 2, 4, MAX), (0, 1), (MAX, 1, 3)):
+        for actions in ((0, 1, 2, 3, 4), (4, 3, 1, 2, 0), (2, 0, 2), (1, 1, 0)):
+            tape = sum(op << (3*i) for i, op in enumerate(actions))
+            yield n, trim, 8, limit, tape, len(actions), MAX, vf, vary, MAX
+    for deny in range(4):
+        yield 4, 17, 8, 1, 0, 4, MAX, 1, 0, deny
     for n, kind, mask, stateful in product((0, 1, 4, 9), (6, 7), (0, 0x55, 0xff), (0, 1)):
         for first, end in {(0, n), (n, n), (n//3, n-n//3)}:
             for pf, vf in ((MAX, MAX), (1, MAX), (3, MAX), (MAX, 1), (MAX, 2)):

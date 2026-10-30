@@ -56,6 +56,7 @@ fn run(args: &[u64]) -> (u64, u64, usize, Vec<u64>) {
             walk(steps, &mut frame[3..], |_| iter.next().is_some_and(&mut edit));
         }};
     }
+    let mut edge_bounds = 0u64;
     match kind {
         0 => double!(words.split_mut(pred)),
         1 => double!(words.rsplit_mut(pred)),
@@ -90,6 +91,33 @@ fn run(args: &[u64]) -> (u64, u64, usize, Vec<u64>) {
                 })).unwrap_or(false));
             }
         }
+        8 => {
+            let first = (mask & 15) as usize;
+            let end = n.wrapping_sub(((mask >> 4) & 15) as usize);
+            if let Some(window) = words.get_mut(first..end) {
+                let mut rest = window;
+                let mut lo = first;
+                for (step, event) in frame[3..3+steps].iter_mut().enumerate() {
+                    let op = (pattern >> (3*step)) & 7;
+                    let at = limit.wrapping_add(if stateful == 0 { 0 } else { step as u64 }) as usize;
+                    let taken = match op {
+                        0 => rest.split_off_mut(..at),
+                        1 => rest.split_off_mut(..=at),
+                        2 => rest.split_off_mut(at..),
+                        3 => rest.split_off_first_mut().map(std::slice::from_mut),
+                        _ => rest.split_off_last_mut().map(std::slice::from_mut),
+                    };
+                    let accepted = taken.is_some_and(|group| {
+                        if matches!(op, 0 | 1 | 3) { lo += group.len(); }
+                        edit(group)
+                    });
+                    *event = ((rest.len() as u64) << 1) | u64::from(accepted);
+                }
+                edge_bounds = ((lo as u64) << 32) | (lo + rest.len()) as u64;
+            } else {
+                edge_bounds = u64::MAX;
+            }
+        }
         _ => unreachable!(),
     }
     frame[0] = probes.len() as u64;
@@ -101,7 +129,7 @@ fn run(args: &[u64]) -> (u64, u64, usize, Vec<u64>) {
     frame[seen..seen+probes.len()].copy_from_slice(&probes);
     let visited = seen + pred_cap;
     frame[visited..visited+marks.len()].copy_from_slice(&marks);
-    (1, entries + probes.len() as u64, allocations, frame)
+    (1, (entries + probes.len() as u64).wrapping_add(edge_bounds), allocations, frame)
 }
 
 fn main() {

@@ -1,5 +1,6 @@
 import ../../../std/slice_split_mut.vive
 import borrowed_groups.vive
+import ../../../std/slice_take_mut.vive
 
 record PredicateTrace history:buffer<word> calls:word mask:word fail:word stateful:word
 record VisitTrace history:buffer<word> calls:word fail:word
@@ -99,6 +100,97 @@ private proc event in out:mutbytes i:word status:word ok = err =
   return ok
 end
 
+
+private proc edit_taken_word in state:VisitTrace item:word ok = err =
+  locals tape:buffer<word> calls:word fail:word saved:word
+  unpack state tape calls fail
+  add calls calls 1
+  set saved 1
+  buffer.put tape saved else refused
+  set saved item
+  buffer.put tape saved else refused
+  add item item calls
+  eq calls fail -> refused ready
+ready:
+  pack state tape calls fail
+  return ok
+refused:
+  pack state tape calls fail
+  return err
+end
+bind edit_mut_item<VisitTrace,word> edit_taken_word
+
+private proc take_edge_steps in out:mutbytes data:buffer<word> visitor:VisitTrace trim:word limit:word commands:word steps:word vary:word result:word ok = err =
+  locals cursor:SliceTakeMut<word> range:SliceOneSided n:word first:word end:word tail:word i:word op:word at:word len:word status:word
+  buffer.len n data
+  and first trim 15
+  shr tail trim 4
+  and tail tail 15
+  sub end n tail
+  call slice_take_mut_range data first end cursor else invalid
+  set i 0
+loop:
+  lt i steps else close
+  and op commands 7
+  shr commands commands 3
+  set at limit
+  eq vary 0 -> choose offset
+offset:
+  add at at i
+choose:
+  eq op 0 -> before check_through
+check_through:
+  eq op 1 -> through check_from
+check_from:
+  eq op 2 -> from check_front
+check_front:
+  eq op 3 -> front back
+before:
+  call slice_range_to at range else release
+  jump range_take
+through:
+  call slice_range_to_inclusive at range else release
+  jump range_take
+from:
+  call slice_range_from at range else release
+range_take:
+  call slice_split_off_mut cursor range visitor -> yes no
+front:
+  call slice_split_off_first_mut cursor visitor -> yes no
+back:
+  call slice_split_off_last_mut cursor visitor -> yes no
+yes:
+  set status 1
+  jump observed
+no:
+  set status 0
+observed:
+  call slice_take_mut_len cursor len else release
+  shl len len 1
+  or status status len
+  call event out i status else release
+  drop status
+  drop len
+  add i i 1
+  jump loop
+close:
+  drop first
+  drop end
+close_retry:
+  call slice_take_mut_close cursor data first end else close_retry
+  shl result first 32
+  or result result end
+  return ok
+release:
+  drop first
+  drop end
+release_cursor:
+  call slice_take_mut_close cursor data first end else release_cursor
+  return err
+invalid:
+  set result 18446744073709551615
+  return ok
+end
 
 private proc grouped in out:mutbytes data:buffer<word> policy:PredicateTrace visitor:VisitTrace pattern:word steps:word ok = err =
   locals iter:SliceChunkByMut<PredicateTrace,word> i:word bit:word hint:word low:word high:word
@@ -233,7 +325,7 @@ failed:
 end
 
 proc split_history in out:mutbytes n:word mask:word kind:word limit:word pattern:word steps:word pred_fail:word visit_fail:word stateful:word result?:word ok = result err =
-  locals data:buffer<word> probes:buffer<word> visits:buffer<word> pred:PredicateTrace visitor:VisitTrace i:word value:word pred_cap:word visit_cap:word calls:word m:word f:word toggle:word entries:word trigger:word base:word count:word
+  locals data:buffer<word> probes:buffer<word> visits:buffer<word> pred:PredicateTrace visitor:VisitTrace i:word value:word pred_cap:word visit_cap:word calls:word m:word f:word toggle:word entries:word trigger:word base:word count:word edge_bounds:word
   buffer.init data n ?
   add pred_cap steps 1
   mul pred_cap pred_cap n
@@ -257,6 +349,11 @@ start:
   set entries 0
   set trigger visit_fail
   pack visitor visits entries trigger
+  set edge_bounds 0
+  eq kind 8 -> take other_method
+take:
+  call take_edge_steps out data visitor mask limit pattern steps stateful edge_bounds -> finish finish
+other_method:
   lt kind 6 -> cursor borrowed
 borrowed:
   call borrowed_groups out data pred visitor limit pattern kind -> finish finish
@@ -284,6 +381,7 @@ finish:
   add base base pred_cap
   call emit_buffer out visits base else failed
   add result entries calls
+  add result result edge_bounds
   return ok
 buffers:
   drop visits
