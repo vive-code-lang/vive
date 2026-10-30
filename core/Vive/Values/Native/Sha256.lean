@@ -1,4 +1,5 @@
-import Vive.Values.Native.Instructions
+import Vive.Values.Native.Operands
+import Vive.Values.Native.Target
 
 /-! Render the hardware entry and complete-block consumer for an accepted word circuit. -/
 namespace Vive.Values.Native
