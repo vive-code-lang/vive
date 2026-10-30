@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 73,
-  "core_reviewed_commit": "8c23a4997415b62211aed0913bbb2ad9fd9a47e2",
+  "core_reviewed_commit": "4d83e9475cbd3e96e8b65e49fdc7192ddcf78a75",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -534,7 +534,7 @@
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
       "surface_status": "scalar-0-subset",
-      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal.",
+      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler\u2019s own declaration checks in parallel remains a scalability goal.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",

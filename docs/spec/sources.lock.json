@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8c23a4997415b62211aed0913bbb2ad9fd9a47e2",
+  "reviewed_commit": "4d83e9475cbd3e96e8b65e49fdc7192ddcf78a75",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1312,5 +1312,5 @@
       "path": "core/bench/slice-disjoint/Bounds.lean"
     }
   ],
-  "review_reason": "Reviewed the checked sibling origins, whole-owner and same-child exclusions, specialization and exterior-cell proof at the recorded source. VC-007 now admits a read of one split child across bounded work on the other. The two formerly refused examples are positive. The companion Surface language uses its existing custody rules and has no new surface form or connector."
+  "review_reason": "Review VC-005 and VC-007 for two checked mutable windows, refusal, preserved edits, and the live sibling boundary."
 }
