@@ -120,17 +120,25 @@ private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
           workers := worker :: workers
   return (ids,workers)
 
-private def nestedSplitTargets (scope : ProcedureScope) (procs : List Proc) : Result (List String) := do
-  let mut targets := []
+private structure PairTargets where
+  nestedSplits : List String := []
+  ranges : List String := []
+
+private def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets := do
+  let mut targets : PairTargets := {}
   for d in procs do
     let cs := children d
-    unless cs.isEmpty do
-      for line in d.body do
-        if let "split.call" :: target :: parent :: _ := line.words then
-          if cs.any (·.name == parent) then
-            let (name,_) ← nameArg target
-            let callee ← scope.resolve d.origin name
-            if !targets.contains callee.name then targets := callee.name :: targets
+    for line in d.body do
+      if let command :: target :: parent :: _ := line.words then
+        let nested := command == "split.call" && cs.any (·.name == parent)
+        if nested || command == "ranges.call" then
+          let (name,_) ← nameArg target
+          let callee ← scope.resolve d.origin name
+          if nested then
+            if !targets.nestedSplits.contains callee.name then
+              targets := {targets with nestedSplits := callee.name :: targets.nestedSplits}
+          else if !targets.ranges.contains callee.name then
+            targets := {targets with ranges := callee.name :: targets.ranges}
   return targets
 
 private def lowerLine (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
@@ -163,11 +171,11 @@ private def lowerLine (scope : ProcedureScope) (ids edits : List (String × Stri
       return {line with words := ["set",dst,c.count] ++ edge}
     return line
   | command :: target :: args =>
-    if command != "call" && command != "split.call" then return line
+    if command != "call" && command != "split.call" && command != "ranges.call" then return line
     let (name,_) ← nameArg target
     let callee ← scope.resolve d.origin name
     let some internal := ids.lookup callee.name | do
-      if command == "split.call" then throw s!"'{name}' must take two exclusive children"
+      if command != "call" then throw s!"'{name}' must take two exclusive children"
       return line
     match command, children callee, args with
     | "call", [_], actual :: tail =>
@@ -183,11 +191,55 @@ private def lowerLine (scope : ProcedureScope) (ids edits : List (String × Stri
         return {line with words := ["call",calleeName target (internal++"_split_child"),
           n.root,c.first,c.count,cut] ++ tail}
       return {line with words := ["call",calleeName target (internal++"_split"),root,cut] ++ tail}
+    | "ranges.call", [_,_], root :: a :: b :: c :: e :: tail =>
+      let bounds := [a,b,c,e]
+      if let some parent := spans.find? (·.name == root) then
+        return {line with words := ["call",calleeName target (internal++"_ranges_child"),
+          n.root,parent.first,parent.count] ++ bounds ++ tail}
+      return {line with words := ["call",calleeName target (internal++"_ranges"),root] ++ bounds ++ tail}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
   | _ => return line
 
+-- Endpoints belong to the current parent. Only a successful bounds and separation
+-- check can call the worker with the two new child windows, in the caller's order.
+private def rangeWrappers (d template : Proc) (n : Names) (name : String) (root : Slot)
+    (ordinary : List Slot) (outputs : List Slot → List String → List String) : List Proc := Id.run do
+  let a := n.first++"_a"
+  let b := n.first++"_b"
+  let c := n.first++"_c"
+  let e := n.first++"_e"
+  let leftWidth := n.cut++"_width"
+  let rightWidth := n.right++"_width"
+  let endpoints := [a,b,c,e].map fun key => slot key .word
+  let parent := [root,slot n.first .word,slot n.count .word] ++ endpoints
+  let outer := root :: endpoints
+  let pass := n.first++"_pass"
+  let other := n.first++"_other"
+  let tail := ordinary.map (·.name) ++ ["else",n.refusal]
+  let invoke := fun (target : String) (args : List String) =>
+    {loc d (["call",target] ++ args ++ tail) with resolvedCall := some (d.params.map Ty.var)}
+  let bounds := #[loc d ["le",a,b,"else",n.refusal], loc d ["le",c,e,"else",n.refusal],
+    loc d ["le",b,n.count,"else",n.refusal], loc d ["le",e,n.count,"else",n.refusal],
+    loc d ["le",b,c,"->",pass,other]]
+  let separation := #[loc d ["le",e,a,"else",n.refusal]]
+  let body := bounds ++ separation ++ #[loc d ["add",n.cut,n.first,a],loc d ["sub",leftWidth,b,a],
+    loc d ["add",n.right,n.first,c],loc d ["sub",rightWidth,e,c],
+    invoke name [n.root,n.cut,leftWidth,n.right,rightWidth],loc d ["return","ok"],loc d ["return","err"]]
+  let inside := {template with
+    name := name++"_ranges_child", args := parent++ordinary
+    locals := [n.cut,leftWidth,n.right,rightWidth].map fun key => {name := key, ty := .word}
+    yes := outputs parent d.yes, no := outputs parent d.no, childWindows := [⟨1,2⟩]
+    labels := [(other,bounds.size),(pass,bounds.size+separation.size),(n.refusal,body.size-1)], body}
+  let direct := {template with
+    name := name++"_ranges", args := outer++ordinary
+    locals := [{name := n.size, ty := .word}]
+    yes := outputs outer d.yes, no := outputs outer d.no, labels := [(n.refusal,3)]
+    body := #[loc d ["buffer.len",n.size,n.root],invoke inside.name [n.root,"0",n.size,a,b,c,e],
+      loc d ["return","ok"],loc d ["return","err"]]}
+  return [direct,inside]
+
 private def lowerProc (scope : ProcedureScope) (ids edits : List (String × String)) (n : Names)
-    (nested bound : List String) (d : Proc) :
+    (pairs : PairTargets) (bound : List String) (d : Proc) :
     Result (List Proc) := do
   let cs := children d
   let ordinary := d.args.drop cs.length
@@ -235,7 +287,9 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
     labels := [(n.refusal,5)], valueInputs := [], tabulate := none, byteMap := none
     body := #[loc d ["buffer.len",n.size,n.root],loc d ["le",n.cut,n.size,"else",n.refusal],
       loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
-  unless nested.contains linked.name do return [worker,wrapper]
+  let ranges := if pairs.ranges.contains linked.name then
+    rangeWrappers d wrapper n name root ordinary outputs else []
+  if !pairs.nestedSplits.contains linked.name then return [worker,wrapper] ++ ranges
   let rangeHead := [root,slot n.first .word,slot n.count .word,slot n.cut .word]
   let boundary := n.first++"_end"
   let tail := ordinary.map (·.name) ++ ["else",n.refusal]
@@ -247,7 +301,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
     yes := outputs rangeHead d.yes, no := outputs rangeHead d.no
     body := #[loc d ["le",n.cut,n.count,"else",n.refusal],loc d ["add",boundary,n.first,n.cut],
       loc d ["sub",n.right,n.count,n.cut],invoke,loc d ["return","ok"],loc d ["return","err"]]}
-  return [worker,wrapper,reborrow]
+  return [worker,wrapper,reborrow] ++ ranges
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do
     their targets acquire the final name of an ordinary procedure or child worker. -/
@@ -274,13 +328,13 @@ def lower (p : Program) : Result (Program × List Proc × Option Authored × Lis
   let n := names stem
   let ids := scope.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
-  let nested ← nestedSplitTargets scope p.procs
+  let pairs ← pairTargets scope p.procs
   let (edits, editWorkers) ← editTargets scope n stem p.procs
   let bound ← p.bindings.flatMapM fun b => do
     let generic ← scope.resolve b.origin b.method "procedure"
     if (children generic).isEmpty then return []
     return [generic.name, (← scope.resolve b.origin b.target).name]
-  let ps ← p.procs.mapM fun d => (lowerProc scope ids edits n nested bound d).mapError fun e => s!"{d.location}: {e}"
+  let ps ← p.procs.mapM fun d => (lowerProc scope ids edits n pairs bound d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
