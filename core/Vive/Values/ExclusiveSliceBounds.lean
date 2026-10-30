@@ -22,6 +22,15 @@ theorem translated_index {first count i size : UInt64}
   rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by omega)]
   omega
 
+/-- A word inside a validated relative span is a valid absolute index, even
+    when the subtraction used to test membership wraps. -/
+theorem relative_index_lt {first count index size : UInt64} (start : first ≤ size)
+    (fits : count ≤ size-first) (member : index-first < count) : index < size := by
+  have span := (Vive.Values.Span.guard_agrees first count size).mp ⟨start,fits⟩
+  have bound := (translated_index span member).2
+  rw [UInt64.add_comm first (index-first), UInt64.sub_add_cancel] at bound
+  exact UInt64.lt_iff_toNat_lt.mpr bound
+
 /-- Either ordering of accepted sibling indices names distinct resident cells. -/
 theorem sibling_indices {cut size i j : UInt64} (valid : cut ≤ size)
     (left : i < cut) (right : j < size-cut) :
