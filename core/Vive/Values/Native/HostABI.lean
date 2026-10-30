@@ -92,6 +92,14 @@ structure Wrapper where
   code : String
   header : Option String := none
 
+private def resultTypeStart (symbol : String) : String :=
+  let guard := "VV_RESULT_TYPE_" ++ symbol
+  String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, "struct " ++ symbol ++ "_result {", "  bool ok;", ""]
+
+private def resultIncludes := "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
+
+def resultHeaderStart (symbol : String) : String := resultIncludes ++ resultTypeStart symbol
+
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
     (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) (protectCancellation embedded byValue : Bool) : Result Wrapper := do
@@ -118,9 +126,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
   let ret := if byValue then "struct " ++ symbol ++ "_result" else "bool"
   let signature := ret ++ " " ++ symbol ++ "(" ++ cParameters (inputs ++ pointers.map ("uint64_t *" ++ ·)) ++ ")"
   let typeDecl := if byValue then
-    let guard := "VV_RESULT_TYPE_" ++ symbol
-    String.intercalate "\n" (["#ifndef " ++ guard, "#define " ++ guard, ret ++ " {", "  bool ok;"] ++
-      fields.map (fun f => "  uint64_t " ++ f ++ ";") ++ ["};", "#endif", ""])
+    resultTypeStart symbol ++ String.intercalate "\n" (fields.map (fun f => "  uint64_t " ++ f ++ ";") ++ ["};", "#endif", ""])
     else ""
   let failure := if byValue then "(" ++ ret ++ "){0}" else "false"
   let success := if byValue then
@@ -137,7 +143,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
     guardHostRanges views pointers fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) failure
   let code := typeDecl ++ (if embedded then "static inline " else "") ++ signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ descriptors ++ locals) ++ "\n" ++ finish
-  let header := if byValue && !embedded then some ("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n" ++
+  let header := if byValue && !embedded then some (resultIncludes ++
       typeDecl ++ signature ++ ";\n") else none
   return { code, header }
 

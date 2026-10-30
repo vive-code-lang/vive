@@ -36,7 +36,8 @@ procedure/symbol pairs in the same source group. The designated symbol takes
 only the live inputs. For example, `nativeC export-many results.vive out three
 vive_three --value-root vive_three` emits `out/vive_three.c` and a C11 header
 `out/vive_three.h`. An embedded `export-local` includes the same type in its
-generated code. Other symbols in the group retain their pointer signatures.
+generated code. Regenerating a symbol in pointer mode removes its generated
+value header. Other symbols in the group retain their pointer signatures.
 
 The type `struct vive_three_result` contains `bool ok` followed by one
 `uint64_t` per vacant formal in declaration order. The members are `out_a`,

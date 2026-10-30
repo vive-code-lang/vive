@@ -33,6 +33,15 @@ private def withExports (path : String) (symbols flags : List String)
     return 0
   catch e => IO.eprintln (toString e); return 1
 
+private def writeExportHeader (path : System.FilePath) (unit : Values.RenderedExport) : IO Unit := do
+  if let some header := unit.header then
+    IO.FS.writeFile path header
+  else if ← path.pathExists then
+    if (← path.metadata).type == .file then
+      let start := (Values.Native.HostABI.resultHeaderStart unit.symbol).toUTF8
+      let bytes ← IO.FS.withFile path .read fun handle => handle.read start.size.toUSize
+      if bytes.data == start.data then IO.FS.removeFile path
+
 private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
   let (entries, flags) := args.span (!·.startsWith "--")
   let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
@@ -48,7 +57,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
     IO.FS.createDirAll out
     for (file, unit) in units do
       IO.FS.writeFile file (unit.code ++ "\n")
-      if let some header := unit.header then IO.FS.writeFile (file.withExtension "h") header
+      writeExportHeader (file.withExtension "h") unit
 
 def main : List String → IO UInt32
   | "export-local" :: args => Values.CLI.exportLocal args

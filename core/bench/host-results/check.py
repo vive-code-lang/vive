@@ -36,6 +36,17 @@ def main():
         subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime", "-I", temp,
                         *units, HERE / "host.c", "-o", host], check=True)
         subprocess.run([host], check=True)
+        reused = temp / "vive_three_value.h"
+        pointer = [native, "export-many", fixture, temp, "three", "vive_three_value"]
+        subprocess.run(pointer, check=True)
+        assert not reused.exists()
+        authored = ("#include <stdbool.h>\n#include <stdint.h>\n"
+                    "bool vive_three_value(uint64_t, uint64_t *, uint64_t *, uint64_t *);\n")
+        reused.write_text(authored)
+        subprocess.run(pointer, check=True)
+        assert reused.read_text() == authored
+        subprocess.run([os.environ.get("CC", "cc"), *flags, "-I", CORE / "runtime", "-include", reused, "-c", temp / "vive_three_value.c",
+                        "-o", temp / "pointer.o"], check=True)
         missing = subprocess.run([native, "export", fixture, "missing", "vive_missing"], text=True, capture_output=True)
         assert missing.returncode and "'right' must be live on success" in missing.stderr, missing
         cli = subprocess.run([vive, "run", fixture, "three", "7"], text=True, capture_output=True)
