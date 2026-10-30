@@ -7,11 +7,12 @@ private proc change_word in state:HostEdit item:word ok = err =
   unpack state visits stop
   add visits visits 1
   add item item visits
-  pack state visits stop
   eq visits stop -> refused accepted
 accepted:
+  pack state visits stop
   return ok
 refused:
+  pack state visits stop
   return err
 end
 bind edit_mut_item<HostEdit,word> change_word
