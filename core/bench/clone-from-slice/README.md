@@ -37,3 +37,14 @@ Source `24cfc718` produced the same nine complete case, result and Reference tap
 | 65,536 words | 57,544 | 45,213 | 524,288 |
 | Reuse 4,096 boxes | 110,632 | 77,865 | 18,463 |
 | Replace 4,096 boxes | 717,827 | 652,294 | 676,004 |
+
+The matched clock ran the cursor, mutable child and Rust programs built from `24cfc718` through `8cb65a78` on a Xeon Platinum 8573C. It admitted eight balanced pairs for each of 16 cells, across two link layouts. Of 153 attempts, 128 passed. The minimum admitted child CPU/wall ratio was 0.9952 and every admitted child saw zero busy ticks on the parked sibling. Times cover the clone call, including allocation when the provider replaces an item. [All paired medians and quartiles](results/borrowed-elapsed.tsv)
+
+| Case | Mutable child / cursor, paired median | Mutable child / Rust, paired median |
+| --- | ---: | ---: |
+| 65,536 words | 0.977–1.024 | 1.289–1.294 |
+| Reuse 4,096 boxes | 0.557–0.559 | 1.222–1.236 |
+| Replace 4,096 boxes | 0.934–0.946 | 0.857–0.881 |
+| Reuse 2,048 interior boxes | 0.598–0.600 | 1.221–1.241 |
+
+The mutable-child provider reduced whole-box reuse to about 5.2 µs, from about 9.4 µs with the cursor. The Rust comparison took about 4.2 µs. Raw instruction counts also fell for whole-word copying, but its elapsed result changed direction across layouts.
