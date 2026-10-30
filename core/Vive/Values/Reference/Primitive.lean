@@ -2,7 +2,7 @@ import Vive.IEEE
 import Vive.Values.ByteLayout
 import Vive.Values.Span
 import Vive.Values.Compaction.Cursor
-import Vive.Values.IndexedBuffer
+import Vive.Values.IndexedBuffer.Operations
 
 /-! Primitive reference instructions on slots and memory, with their frame-size proofs. -/
 namespace Vive.Values

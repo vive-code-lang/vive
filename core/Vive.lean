@@ -31,6 +31,7 @@ import Vive.Types
 import Vive.ComputabilityLimit
 import Vive.Deadlock.Effects
 import Vive.Values.FiniteWorker.Captures
+import Vive.Values.IndexedBuffer
 import Vive.Values.Reference.FiniteWorker
 import Vive.Values.Reference.WordDrain
 import Vive.Values.Reference.WorkerCaptures
