@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "normal-module-candidate-qualified-paired-handoff-pending",
-    "summary": "UNPUBLISHED normal a812456f candidate passes817 units; actual normal70cee17c runtime147/441, real root edits78b3d993 8/24, normal wrong-policye1d5cf0a4/12, normal tools76723d1d72 and valid retaining-provider5c61b60587. Publisheda6db remains internal-only. Core supports internal design; exact peer relay packet awaits readable transport. Paired composition/conformance and publication pending.",
+    "summary": "UNPUBLISHED normal a812456f candidate passes818 units; normal runtime147/441, root edits8/24, wrong policies4/12, normal tools72 and retaining-provider87. Core reviewed design; exact peer relay now locally matches both8-case native streams and both source refusals. Core40b31152/contract77/641 reviewed sources preserved; fresh144 admissions/16 exact retained C exports pass. Qualified history76976476 handed to Core; paired composition/publication pending.",
     "paths": [
       "surface/compiler/modules.py",
       "surface/compiler/failure_scopes.py",
@@ -308,10 +308,10 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Hand exact qualified authored history and Surface compatibility paragraph to Core for paired composition; no normal-route push before paired notes.",
-      "Retrieve/read/replay the exact independent aliased relay packet through normal admission; keep peer-reported and local evidence separate.",
-      "Run affected paired conformance and reader/static checks after preserving the composed shared files, then publish and immediately retain the board receipt.",
-      "Continue complete library/task cost investigation without claiming minimum2x, async cleanup, general native proof or production parity."
+      "Preserve Core paired composition and all original authored history/live files, run affected conformance/readers, then publish and retain the board receipt.",
+      "Retain the locally replayed exact independent relay packet and separate Core import/stdlib reconciliation evidence at actual pins.",
+      "Continue the frozen retained-owner loop proposal only behind a separate internal experiment after module admission; do not relax the public loop gate.",
+      "Measure complete library/task cost without a paid cohort restart, minimum2x claim, async cleanup or general native proof."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -325,11 +325,12 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 378,
-      "atlas_local_links": 66355,
+      "atlas_html_pages": 381,
+      "atlas_local_links": 66885,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
-      "focused_chromium_layouts": 24
+      "focused_chromium_layouts": 24,
+      "module_candidate_layouts": 32
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -3001,14 +3002,14 @@
     "mutation_reference_observations": 4,
     "mutation_native_observations": 12,
     "normal_admission": false,
-    "full_units": 817,
+    "full_units": 818,
     "later_passing_holdout": "2edfc612",
     "core_contract": "Existing checked calls, custody and callable word ABI unchanged; paired admission review pending",
     "opus_review": "Timed out after240s without output; no review evidence",
     "whole_agent_gate": false,
     "full_unit_source": "3910c057",
     "focused_module_tests": 9,
-    "atlas_pages": 378,
+    "atlas_pages": 381,
     "atlas_links": 66355,
     "focused_chromium_layouts": 24,
     "local_normal_candidate": "Qualified locally; unpublished pending paired composition/conformance",
@@ -3031,6 +3032,29 @@
     "normal_providers": "docs/research/results/module-failure-scopes/normal-provider-snapshots.json",
     "normal_provider_source": "5c61b605",
     "normal_provider_results": 87,
-    "peer_review": "Core supports internal design; independent relay/branch/physical observations peer-reported; local replay pending exact packet transport"
+    "peer_review": "Core supports bounded design; original relay packet retained; local normal replay matches16 physical observations and2 source refusals",
+    "peer_record": "docs/research/results/module-failure-scopes/peer-relay.json",
+    "peer_local_source": "f1170551",
+    "peer_core_tools": "941e81a7",
+    "core_reconciliation": "docs/research/results/module-failure-scopes/core-reconciliation.json",
+    "reconciled_admissions": 144,
+    "reconciled_exact_c": 16,
+    "current_core_integration": "40b31152",
+    "current_reviewed_sources": 641,
+    "history_handoff": "76976476a1b365c5e7bb4b0c8a6bfd2fe949680a",
+    "atlas_local_links": 66885
+  },
+  "failure_scope_loop_proposal": {
+    "status": "frozen-not-implemented",
+    "freeze": "170ad41e",
+    "proposal": "surface/tests/resources/failure-scope/loops/PROPOSAL.md",
+    "baseline": "surface/tests/resources/loops/cases.json",
+    "histories": 20,
+    "policies": [
+      "keep",
+      "replace"
+    ],
+    "public_loop_gate": "unchanged-refused",
+    "limits": "Future internal composition of existing loop custody and failure expansion; no new admission/execution or async/token/native proof claim."
   }
 }

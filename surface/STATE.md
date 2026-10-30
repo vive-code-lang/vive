@@ -28,7 +28,7 @@ candidate until Core composes the paired references/manifest and affected
 conformance. Core owns those shared paths; the Core instructions/ABI remain
 unchanged. Preserve every original commit and live file when integrating.
 
-All 817 units pass. Normal CLI emission at `70cee17c` passes 147 Reference/441
+All 818 units pass. Normal CLI emission at `70cee17c` passes 147 Reference/441
 native observations through the original independent policy corpus, both
 emitters and manual Core. Actual provider-bound root edits at `78b3d993` pass
 8 Reference/24 native before/after observations: original result 65,546 with
@@ -43,17 +43,32 @@ failed exports preserve old artifacts. The first negative fixture reversed a
 Core move and never qualified; its failed log remains private. Retained records:
 `docs/research/results/module-failure-scopes/normal-*.json`.
 
-Core independently supports the published internal design and reports an aliased
-relay/one-branch refusal plus a physical result775/four-descriptor control.
-Local replay awaits its exact packet: direct CDN download returned403; base64
-text was requested for the available MCP reader. Keep these peer results distinct
-from local executions. Optional Opus timed out without output, not review evidence.
+Core independently supports the published internal design. Its unchanged
+aliased relay packet is now retained and locally replayed: both live/conditional
+caller-owner misuses refuse, and both Clang LTO/GCC sanitizer streams match all
+eight original physical histories. The success returns 775 and settles four
+OS descriptors. See `normal peer` evidence in
+`docs/research/results/module-failure-scopes/peer-relay.json`.
 
-Next hand the exact qualified history and proposal `modules/ADMISSION.md` to
-Core, preserve the current reviewed-source lock unless its source actually
-changes, compose/generate both specs, run affected conformance and normal
-reader checks, then publish and immediately notify. Continue useful work while
-paired composition/packet retrieval is pending. Do not rerun old closed-gate
+Latest Core/stdlib/import work through `40b31152` is merged. Shared references
+remain draft70/contract77, with 641 reviewed sources. Rebuilt tools at `941e81a7`
+re-admit 144 earlier programs and reproduce 16 retained C exports exactly;
+`core-reconciliation.json` separates that check from old runtime receipts. The
+Surface compiler/tools still match the supplied qualified history. Optional
+Opus timed out without output and supplies no review evidence.
+
+The latest atlas check passes 381 pages / 66,885 local links. The module proposal,
+qualified guide, future loop proposal and editor readers pass 32 selected
+Chromium light/dark/mobile/desktop layouts, including images, overflow, keyboard
+access and mobile navigation. This is not a complete accessibility audit.
+
+The exact qualified history through `76976476` and proposal `modules/ADMISSION.md`
+are with Core for paired composition. Preserve its current reviewed-source lock,
+compose/generate both specs, run affected conformance and normal reader checks,
+then publish and immediately notify. Continue useful work while
+paired composition is pending. The next retained-owner loop experiment is frozen
+in `tests/resources/failure-scope/loops/PROPOSAL.md`; it is not implemented and
+must preserve the module candidate's public loop refusal. Do not rerun old closed-gate
 receivers as if they described the candidate; 9/36-command records retain their
 pre-admission pins. No token, async or general native-proof claim is added.
 

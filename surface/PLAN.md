@@ -55,11 +55,23 @@ now qualifies both policies and emitters plus a manual Core control: 147 Referen
 Canonical linking precedes existing scope expansion and ordinary custody recheck.
 Private finalizers, nominal contracts, all-source hygiene, caller custody,
 source maps, budgets and stale/retarget refusals remain checked. Normal imported
-markers stay closed. Next freeze normal API/context/editor/CLI expectations,
-request independent source review and coordinate paired admission before changing
-that gate. Complete reusable-library/task costs remain unmeasured. This extends
-S2 coverage; it is not a new Core instruction or a token claim. Broader resource,
-concurrency and host profiles remain separate.
+markers stay closed in published `a6db753b`. The local normal candidate is now
+qualified: the actual normal CLI preserves 147/441 observations, provider-bound
+root edits pass 8/24, and the tool/provider matrices pass 72/87 results. Core's
+independent aliased-relay packet also passes locally without changing its
+sources or raw physical histories. See [the checkpoint](STATE.md) for exact pins.
+Core is composing the paired admission notes; preserve its current source lock
+and complete affected conformance before publishing the candidate. Complete
+reusable-library/task costs remain unmeasured. This extends S2 coverage; it is
+not a new Core instruction or a token claim. Broader resource, concurrency and
+host profiles remain separate.
+
+The next [retained-owner loop experiment](tests/resources/failure-scope/loops/PROPOSAL.md)
+has twenty independent reader histories frozen before implementation. Prepare
+explicit cleanup controls while paired module composition finishes. Only then
+test the composition behind a separate internal entry; normal marked-function
+loops remain refused. Reuse the existing loop custody checker and ordinary
+recheck rather than inventing another loop syntax or weakening owner obligations.
 
 Next attack those total costs with matched closed-interface retrieval and one
 small interval-fact translation pilot. Preserve foreign/output guards and use
