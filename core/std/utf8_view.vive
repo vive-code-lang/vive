@@ -263,6 +263,53 @@ refused:
   return err
 end
 
+# A matched ASCII byte is a complete scalar in a validated UTF-8 view.
+# Both endpoints are therefore boundaries of this exact owner. Mode zero
+# yields the match; split modes yield the segment on the selected side.
+private proc take_ascii in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word val mode:word at?:word item?:Utf8Str@text ok = at item err =
+  locals first:word stop:word pos:word start:word end:word lo:word hi:word
+  lt wanted 128 else missing
+  call utf8_str_find_edge_byte text view wanted reverse pos ?
+  unpack view first stop
+  add start first pos
+  add end start 1
+  eq mode 0 -> matched segment
+matched:
+  set lo start
+  set hi end
+  jump advance
+segment:
+  eq reverse 0 -> prefix suffix
+prefix:
+  set lo first
+  select.eq hi mode 2 end start
+  jump advance
+suffix:
+  set lo end
+  set hi stop
+advance:
+  select.eq first reverse 0 end first
+  select.eq stop reverse 0 stop start
+  pack item lo hi
+  pack view first stop
+  set at pos
+  return ok
+missing:
+  return err
+end
+
+proc utf8_str_take_ascii_match in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word at?:word item?:Utf8Str@text ok = at item err =
+  call take_ascii text view wanted reverse 0 at item ?
+  return ok
+end
+
+proc utf8_str_take_ascii_segment in text:ref<Utf8String> view:Utf8Str@text val wanted:word val reverse:word val kind:word at?:word item?:Utf8Str@text ok = at item err =
+  locals mode:word
+  select.eq mode kind 2 2 1
+  call take_ascii text view wanted reverse mode at item ?
+  return ok
+end
+
 # Consume a checked separator from the current view. The returned segment
 # may include the separator; both results retain the original string loan.
 proc utf8_str_take_split in text:ref<Utf8String> view:Utf8Str@text val lo:word val hi:word val reverse:word val kind:word item?:Utf8Str@text ok = item err =

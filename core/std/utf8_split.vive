@@ -7,7 +7,14 @@ private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:wo
 private proc open_split in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val backward:word val policy:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
   locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word key:word reverse:word kind:word remaining:word state:word
   call utf8_str_len text view size ?
+  le limit 1 -> unsplit compile
+unsplit:
+  call utf8_str_len pat needle width ?
+  set key 0
+  jump borrow
+compile:
   call utf8_str_pattern_key pat needle width key ?
+borrow:
   call utf8_str_get text view 0 size hay ?
   call utf8_str_get pat needle 0 width pattern else held
   set reverse backward
@@ -81,7 +88,10 @@ step:
 nonempty:
   eq width 1 -> octet short
 octet:
-  call utf8_str_find_edge_byte text hay key reverse at -> matched tail
+  call utf8_str_take_ascii_segment text hay key reverse kind at item -> ascii tail
+ascii:
+  add after at 1
+  jump placed
 short:
   lt width 3 -> literal bounded
 bounded:
@@ -97,6 +107,7 @@ backward:
 matched:
   add after at width
   call utf8_str_take_split text hay at after reverse kind item else exhausted
+placed:
   eq reverse 0 -> emit reverse_match
 reverse_match:
   eq kind 1 -> reverse_terminator emit

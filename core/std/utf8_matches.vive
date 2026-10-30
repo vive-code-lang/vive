@@ -50,7 +50,7 @@ active:
 window:
   eq width 1 -> byte_edge short
 byte_edge:
-  call utf8_str_find_edge_byte text hay key direction relative -> matched exhausted
+  call utf8_str_take_ascii_match text hay key direction relative item -> position exhausted
 short:
   lt width 3 -> literal bounded
 bounded:
@@ -66,6 +66,7 @@ backward:
 matched:
   add stop relative width
   call utf8_str_take_range text hay relative stop direction item else exhausted
+position:
   select.eq base direction 0 pos 0
   add start base relative
   add base start width
