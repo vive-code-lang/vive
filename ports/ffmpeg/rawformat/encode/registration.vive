@@ -148,3 +148,324 @@ end
 table vc1 u32
   0 70 0 0x80 0x0c
 end
+
+# All strings are literal u8 tables. The numeric table name supplies the public muxer name.
+table ac3_title u8
+  "raw AC-3"
+end
+
+table ac3_extensions u8
+  "ac3"
+end
+
+table ac3_mime u8
+  "audio/x-ac3"
+end
+
+table adx_title u8
+  "CRI ADX"
+end
+
+table adx_extensions u8
+  "adx"
+end
+
+table aptx_title u8
+  "raw aptX (Audio Processing Technology for Bluetooth)"
+end
+
+table aptx_extensions u8
+  "aptx"
+end
+
+table aptx_hd_title u8
+  "raw aptX HD (Audio Processing Technology for Bluetooth)"
+end
+
+table aptx_hd_extensions u8
+  "aptxhd"
+end
+
+table avs2_title u8
+  "raw AVS2-P2/IEEE1857.4 video"
+end
+
+table avs2_extensions u8
+  "avs,avs2"
+end
+
+table avs3_title u8
+  "AVS3-P2/IEEE1857.10"
+end
+
+table avs3_extensions u8
+  "avs3"
+end
+
+table cavsvideo_title u8
+  "raw Chinese AVS (Audio Video Standard) video"
+end
+
+table cavsvideo_extensions u8
+  "cavs"
+end
+
+table codec2raw_title u8
+  "raw codec2 muxer"
+end
+
+table data_title u8
+  "raw data"
+end
+
+table dfpwm_title u8
+  "raw DFPWM1a"
+end
+
+table dfpwm_extensions u8
+  "dfpwm"
+end
+
+table dirac_title u8
+  "raw Dirac"
+end
+
+table dirac_extensions u8
+  "drc,vc2"
+end
+
+table dnxhd_title u8
+  "raw DNxHD (SMPTE VC-3)"
+end
+
+table dnxhd_extensions u8
+  "dnxhd,dnxhr"
+end
+
+table dts_title u8
+  "raw DTS"
+end
+
+table dts_extensions u8
+  "dts"
+end
+
+table dts_mime u8
+  "audio/x-dca"
+end
+
+table eac3_title u8
+  "raw E-AC-3"
+end
+
+table eac3_extensions u8
+  "eac3,ec3"
+end
+
+table eac3_mime u8
+  "audio/x-eac3"
+end
+
+table g722_title u8
+  "raw G.722"
+end
+
+table g722_extensions u8
+  "g722"
+end
+
+table g722_mime u8
+  "audio/G722"
+end
+
+table g723_1_title u8
+  "raw G.723.1"
+end
+
+table g723_1_extensions u8
+  "tco,rco"
+end
+
+table g723_1_mime u8
+  "audio/g723"
+end
+
+table g726_title u8
+  "raw big-endian G.726 (\"left-justified\")"
+end
+
+table g726le_title u8
+  "raw little-endian G.726 (\"right-justified\")"
+end
+
+table gsm_title u8
+  "raw GSM"
+end
+
+table gsm_extensions u8
+  "gsm"
+end
+
+table gsm_mime u8
+  "audio/x-gsm"
+end
+
+table h261_title u8
+  "raw H.261"
+end
+
+table h261_extensions u8
+  "h261"
+end
+
+table h261_mime u8
+  "video/x-h261"
+end
+
+table h263_title u8
+  "raw H.263"
+end
+
+table h263_extensions u8
+  "h263"
+end
+
+table h263_mime u8
+  "video/x-h263"
+end
+
+table h264_title u8
+  "raw H.264 video"
+end
+
+table h264_extensions u8
+  "h264,264"
+end
+
+table vvc_title u8
+  "raw H.266/VVC video"
+end
+
+table vvc_extensions u8
+  "vvc,h266,266"
+end
+
+table hevc_title u8
+  "raw HEVC video"
+end
+
+table hevc_extensions u8
+  "hevc,h265,265"
+end
+
+table evc_title u8
+  "raw EVC video"
+end
+
+table evc_extensions u8
+  "evc"
+end
+
+table m4v_title u8
+  "raw MPEG-4 video"
+end
+
+table m4v_extensions u8
+  "m4v"
+end
+
+table mjpeg_title u8
+  "raw MJPEG video"
+end
+
+table mjpeg_extensions u8
+  "mjpg,mjpeg"
+end
+
+table mjpeg_mime u8
+  "video/x-mjpeg"
+end
+
+table mlp_title u8
+  "raw MLP"
+end
+
+table mlp_extensions u8
+  "mlp"
+end
+
+table mp2_title u8
+  "MP2 (MPEG audio layer 2)"
+end
+
+table mp2_extensions u8
+  "mp2,m2a,mpa"
+end
+
+table mp2_mime u8
+  "audio/mpeg"
+end
+
+table mpeg1video_title u8
+  "raw MPEG-1 video"
+end
+
+table mpeg1video_extensions u8
+  "mpg,mpeg,m1v"
+end
+
+table mpeg1video_mime u8
+  "video/mpeg"
+end
+
+table mpeg2video_title u8
+  "raw MPEG-2 video"
+end
+
+table mpeg2video_extensions u8
+  "m2v"
+end
+
+table obu_title u8
+  "AV1 low overhead OBU"
+end
+
+table obu_extensions u8
+  "obu"
+end
+
+table rawvideo_title u8
+  "raw video"
+end
+
+table rawvideo_extensions u8
+  "yuv,rgb"
+end
+
+table sbc_title u8
+  "raw SBC"
+end
+
+table sbc_extensions u8
+  "sbc,msbc"
+end
+
+table sbc_mime u8
+  "audio/x-sbc"
+end
+
+table truehd_title u8
+  "raw TrueHD"
+end
+
+table truehd_extensions u8
+  "thd"
+end
+
+table vc1_title u8
+  "raw VC-1 video"
+end
+
+table vc1_extensions u8
+  "vc1"
+end

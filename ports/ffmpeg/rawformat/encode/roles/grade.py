@@ -21,7 +21,7 @@ def public_args(case):
     return [*(['-f',case['demux']] if case['demux'] else []),*opts,'-i',case['path']]
 
 
-def grade(name, case, build, out, decoder, limit=8, default_codec=None):
+def grade(name, case, build, out, decoder, limit=8, default_codec=None, extension_build=None):
     trace={};out.mkdir(exist_ok=True,parents=True)
     def api(arm,mode,direct=1,fail=0):
         opts=':'.join(k+'='+v for k,v in case['options'].items())
@@ -73,6 +73,16 @@ def grade(name, case, build, out, decoder, limit=8, default_codec=None):
             alternate = encode(default_codec / 'vive/ffmpeg')
             assert alternate == encode(ff['stock'], '-c:v', 'ffv1', fmt='rawvideo') != original
             commands['changed-default-ffv1'] = {'bytes': len(alternate)}
+    if name == 'rawvideo' and extension_build:
+        target = out / 'guessed.viveraw'
+        options = ['-nostdin', '-v', 'error', '-y', *public_args(case), '-map', '0:v:0',
+                   '-frames:v', str(limit), '-threads:v', '1', target]
+        refused = execute([ff['stock'], *options])
+        assert refused.returncode != 0
+        selected = execute([extension_build / 'vive/ffmpeg', *options])
+        require(selected, options)
+        assert target.read_bytes() == original
+        commands['unforced-extension'] = {'bytes': len(original), 'stock_status': refused.returncode}
     if name=='dfpwm':
         for arm,exe in ff.items():
             args=[exe,'-nostdin','-v','error','-copyts',*public_args(case),'-map','0:a:0','-c','copy','-f',name,'pipe:1']
@@ -102,6 +112,7 @@ if __name__=='__main__':
     for opt in ('cases','build','work','codec2_decoder'):p.add_argument('--'+opt.replace('_','-'),dest=opt,type=Path,required=True)
     p.add_argument('--names',nargs='*')
     p.add_argument('--default-codec-build', type=Path)
+    p.add_argument('--rawvideo-extension-build', type=Path)
     p.add_argument('--h261-default-build', type=Path)
     p.add_argument('--mjpeg-default-build', type=Path)
     a=p.parse_args();cases=json.loads(a.cases.read_text());errs={}
@@ -110,7 +121,8 @@ if __name__=='__main__':
     for name,c in cases.items():
         if a.names and name not in a.names:continue
         try:
-            r=grade(name,c,a.build.resolve(),a.work/name,a.codec2_decoder,default_codec=controls.get(name))
+            r=grade(name,c,a.build.resolve(),a.work/name,a.codec2_decoder,default_codec=controls.get(name),
+                    extension_build=a.rawvideo_extension_build)
             print(name,r['packets'],r['payload_bytes'],r['decoded']['status'],r['decoded']['bytes'],flush=True)
         except Exception as e:
             errs[name]=str(e);print('FAIL',name,str(e)[:500],flush=True)
