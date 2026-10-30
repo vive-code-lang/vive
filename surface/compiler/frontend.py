@@ -1166,11 +1166,15 @@ class Emitter:
         self.slot_types[name] = getattr(self.checked, 'resource_core_names', {}).get(kind, kind)
         return name
 
-    def output_word(self, token):
+    def output_word(self, token, *, call_local=True):
         slot = self.slot()
-        if self.temporary_outputs:
+        if self.temporary_outputs and call_local:
             self.temporary_words.add(slot)
         else:
+            # Lazy locals have no entry initialization. An ignored payload
+            # still uses ordinary storage, including on repeated calls.
+            if self.lazy_locals:
+                self.emit(f'set {slot} 0', token)
             self.emit(f'drop {slot}', token)
         return slot
 
@@ -1181,7 +1185,8 @@ class Emitter:
         # Snapshot a selected output before ending its call-local lifetime.
         # Do this before any guard can branch to a common trap continuation.
         if value in self.temporary_words:
-            destination = destination if destination is not None else self.slot()
+            if destination is None:
+                raise ValueError('temporary payload needs an existing destination')
             self.emit(f'set {destination} {value}', token)
             value = destination
         for name, occupancy in zip(plan.formals, plan.occupancy):
@@ -1321,6 +1326,9 @@ class Emitter:
         call = node.children[0]
         fn = self.checked.functions[call.value]; plan = self.checked.externals[fn.name]
         ok_arm = next(a for a in node.value if a.token.text == 'Ok')
+        err_arm = next(a for a in node.value if a.token.text == 'Err')
+        # Keep a discarded payload in its existing word through the domain guard.
+        ignored = plan.error if err_arm.binding[0] is None else None
         owner = env[ok_arm.binding[0]]
         actuals = {plan.owner: owner}
         for name, child in zip(plan.inputs, call.children):
@@ -1330,7 +1338,7 @@ class Emitter:
             actuals[name] = snapshot
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0] and name != plan.owner:
-                actuals[name] = self.output_word(node.token)
+                actuals[name] = self.output_word(node.token, call_local=name != ignored)
         labels = {'Ok': self.label(), 'Err': self.label()}
         outer, cleanup, done = self.trap, self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)
@@ -1389,9 +1397,11 @@ class Emitter:
                     b.type.root().name in self.checked.resources) for arm in node.value}
         owner = env[bindings['Ok']]
         actuals[plan.output_owner] = owner
+        ignored = {plan.success if arm.token.text == 'Ok' else plan.error
+                   for arm in node.value if None in arm.binding}
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0] and name != plan.output_owner:
-                actuals[name] = self.output_word(node.token)
+                actuals[name] = self.output_word(node.token, call_local=name not in ignored)
         labels = {'Ok': self.label(), 'Err': self.label()}
         cleanup, done = self.label(), self.label()
         self.owner_traps[owner] = (cleanup, outer)

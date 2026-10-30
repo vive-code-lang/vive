@@ -22,6 +22,7 @@ def main():
     p.add_argument('--lake',type=Path,required=True)
     p.add_argument('--core-tools-built-from',required=True)
     p.add_argument('--expect',choices=('regression','fixed'),default='fixed')
+    p.add_argument('--lazy-locals',action='store_true',help='check the separate lazy-local experiment with the same source budget')
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     lake=args.lake.absolute();tools=ROOT/'core/.lake/build/bin'
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
@@ -30,7 +31,7 @@ def main():
     assert not subprocess.check_output(['git','status','--porcelain','--','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     corpus=json.loads((HERE/'cases.json').read_text());template=(HERE/'program.vive.in').read_text()
     assert template.count('@MATCHES@')==1
-    report=dict(status='running',expectation=args.expect,source_revision=pin,core_tools_built_from=built,
+    report=dict(status='running',expectation=args.expect,lazy_locals=args.lazy_locals,source_revision=pin,core_tools_built_from=built,
                 oracle_freeze='9997d2ba',provider_rejections=corpus['provider_rejections'],commands=[],emissions=[],reference_observations=0,native_observations=0)
     def save():(out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def norm(s):return s.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
@@ -63,8 +64,8 @@ def main():
                         else:
                             try:
                                 checked=load(source,CoreLibrary(provider,interface,directory))
-                                text,mapping=(Emitter(checked,temporary_outputs=True).program_export('run') if strategy=='inline'
-                                    else emit_shared(checked,'run',temporary_outputs=True))
+                                text,mapping=(Emitter(checked,temporary_outputs=True,lazy_locals=args.lazy_locals).program_export('run') if strategy=='inline'
+                                    else emit_shared(checked,'run',temporary_outputs=True,lazy_locals=args.lazy_locals))
                                 target.write_text(text);target.with_suffix('.map.json').write_text(json.dumps(mapping))
                             except Diagnostic as error:diagnostic=error.record()
                         row=dict(provider=provider_name,sites=sites,strategy=strategy,mode=mode,admitted=diagnostic is None)

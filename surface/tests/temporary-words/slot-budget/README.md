@@ -25,8 +25,17 @@ Keep output sentinels unchanged on traps. Retain the original resource/owner
 histories and Core's independent older-owner case separately; this pure fixture
 is not a physical cleanup or general resource proof.
 
-Jeff is investigating the no-extra-slot repair; Shahzad owns this regression
-receiver. Coordinate before editing `surface/compiler/frontend.py` so the
-candidate under independent review remains identifiable. Any change to the
-internal vacancy invariant must be written down; Core permits an unused scalar
-local to remain live at return, but input and owner obligations still apply.
+Jeff supplied the no-extra-slot fallback; Shahzad integrated it after review.
+Ignored payloads keep their ordinary output word, while named payloads copy into
+an existing destination before the temporary is cleared. A missing destination
+now fails an internal invariant instead of silently allocating another slot.
+The separate lazy-local experiment explicitly initializes wildcard storage
+before dropping it for the call. Both remain opt-in pending the repaired replay
+and independent review; the normal CLI stays unchanged.
+
+Use `check.py --expect fixed --lake PATH --core-tools-built-from REV --artifacts DIR`
+for the candidate, adding `--lazy-locals` for the separate combination. The
+corrected pre-repair run at `ea6d26e3` reproduces the regression with 40 Reference
+and 120 native observations. The paired D70/C72 grammar, custody, ABI and source
+budget contracts are unchanged; this repair restores their experimental
+lowering rather than introducing a new language rule.

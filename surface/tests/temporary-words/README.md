@@ -5,6 +5,14 @@ entry. A selected payload is copied before the temporary is dropped; existing
 payload guards, consumed-input restoration and owner custody remain intact.
 The normal CLI emitter is unchanged. Read the [lifetime contract](CONTRACT.md).
 
+Independent Core review subsequently found an accepted-source slot-budget
+regression at `5dcdcdfe`: ignored payload snapshots add one scratch per acquisition.
+The [boundary receiver](slot-budget/README.md) reproduces it. The repair retains
+ordinary storage for ignored guarded payloads without allocating another slot.
+Keep this candidate opt-in until the repair passes source-budget and behavior
+qualification plus independent review; the finite
+results below are historical qualification, not a pass for that missing boundary.
+
 The implementation is `876e0878`; literal loop/branch cases were frozen at
 `e80a1b94`. Normal source admission still runs through `load` and the checked
 provider declaration. `emit.py` selects the experiment without adding a public
