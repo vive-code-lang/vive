@@ -9,9 +9,14 @@ Independent Core review subsequently found an accepted-source slot-budget
 regression at `5dcdcdfe`: ignored payload snapshots add one scratch per acquisition.
 The [boundary receiver](slot-budget/README.md) reproduces it. The repair retains
 ordinary storage for ignored guarded payloads without allocating another slot.
-Keep this candidate opt-in until the repair passes source-budget and behavior
-qualification plus independent review; the finite
-results below are historical qualification, not a pass for that missing boundary.
+At `11bdac21`, both repaired combinations pass 60 Reference/180 native budget
+observations each; the output-only replay also passes all 266/798 scalar and
+532/1,596 failure-scope resource observations. See the
+[repair receipts](../../../docs/research/results/output-slot-budget/).
+Keep the candidate opt-in pending independent replay of the integrated repair
+and fresh retained-owner checks. Earlier results below retain their original
+source revisions. The [actual-Core word-custody lemmas](PROOF.md) cover scalar
+copy/drop placement under explicit assumptions, not the full compiler.
 
 The implementation is `876e0878`; literal loop/branch cases were frozen at
 `e80a1b94`. Normal source admission still runs through `load` and the checked

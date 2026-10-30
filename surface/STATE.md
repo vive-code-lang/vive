@@ -20,6 +20,39 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Immediate priority: qualify the output slot-budget repair
+
+Core independently found an admission regression in the opt-in candidate at
+`5dcdcdfe`: 32 sequential acquisition/close matches fit the normal 225-local
+budget but both temporary strategies fail `S_LIMIT`. The corrected frozen
+receiver reproduces this at `ea6d26e3` with 40 Reference/120 native observations.
+Its initial consumed-input acquisition expectation was a harness error: that
+provider remains an `S_LIBRARY` refusal; literal runtime expectations did not
+change.
+
+Jeff handed back a reviewed ordinary-storage fallback. It is integrated at
+`11bdac21`: ignored guarded payloads reuse their existing output word; named
+payloads require an existing destination. Lazy locals explicitly initialize
+wildcard storage before its pre-call drop. Both repaired combinations pass
+60 Reference/180 native observations each at 31/32/36/37 acquisition sites,
+including malformed ignored payloads. The 256-slot limit is unchanged.
+
+**Normal CLI emission stays unchanged.** Repaired full replay at `11bdac21`
+passes 266 scalar Reference/798 native and 532 failure-scope resource
+Reference/1,596 native observations. Receipts are in
+`docs/research/results/output-slot-budget/`; five evidence tests pass. Independent
+review of the integrated pin and fresh retained-owner replay remain pending. Keep the literal
+boundary receiver in `tests/temporary-words/slot-budget/`; retained-transition
+limits and physical older-owner cleanup remain separate obligations. Jeff's
+actual-Core word-copy/drop lemma checked locally with `propext` and `Quot.sound`;
+its assumptions and narrower proof scope are retained in
+`tests/temporary-words/PROOF.md`. It does not certify Surface emission or native
+behavior.
+
+Lazy locals remain experimental with mixed timings. The terminal-drop screen
+is parked with local successful behavior/timing data; preserve it for later
+review. Continue development after publishing this checkpoint.
+
 ## Current continuation
 
 Normal standalone failure bindings are implemented in draft.70 / contract72.
