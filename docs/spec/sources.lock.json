@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "60afcc69e83c9885f64617d9da52322a0b643c38",
+  "reviewed_commit": "a044141e27c6591a79a7ae0ff59e070e9c672bcc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1541,7 +1541,13 @@
     },
     {
       "path": "core/Vive/Values/Native/CallOperands.lean"
+    },
+    {
+      "path": "core/bench/concurrency/mobile-buffer/admission.py"
+    },
+    {
+      "path": "core/bench/concurrency/mobile-buffer/Axioms.lean"
     }
   ],
-  "review_reason": "Review the exact native call-operand extraction on current main. Ordinary and joined argument spelling retain source order, fixed-window guards and scalar restrict temporaries. This is an internal renderer refactor; both language interfaces, all 20 contract objects and all 183 fixtures remain literal, including scalar inputs, borrowed text and ambient floating operations."
+  "review_reason": "Review the exact inferred scalar-element requirements for generic joined readers and the represented-call fixed-point theorem, retaining its explicit binding/final-demand hypotheses. Only required element bindings are constrained to word/f32/f64; mobility and scalar borrowing remain separate. Preserve all 513 predecessor sources, 183 fixtures, text splits, native call operands and ambient floating-library boundaries. VC-005/008 add only Core status text; the Surface provider remains pending. Owner post-quarantine compiler and 768 scalar/48 Ticket histories retain their original issuers."
 }
