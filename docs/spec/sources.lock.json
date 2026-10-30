@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8f579a5bfa87684662c201562ae4bb2b1ae81c71",
+  "reviewed_commit": "64e6d915e6cf5e9b91f5492f476d358fafca9e15",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1867,5 +1867,5 @@
       "path": "core/bench/utf8-owned-bytes/meter.c"
     }
   ],
-  "review_reason": "Prove that selected drop and fault-unwind slots have no finite owned path to a declared resource. Check actual type substitution on recursive and phantom resource arguments."
+  "review_reason": "Review list clearing and shared collection emptiness while preserving all public resource-path and Rust-binding records."
 }
