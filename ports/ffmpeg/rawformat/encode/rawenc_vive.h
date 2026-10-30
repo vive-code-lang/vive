@@ -57,10 +57,10 @@ static av_cold int force_one_stream(AVFormatContext *s)
 #endif
 
 #if CONFIG_H264_MUXER || CONFIG_HEVC_MUXER || CONFIG_VVC_MUXER || CONFIG_OBU_MUXER
-static int rawenc_bitstream(AVStream *st, const AVPacket *pkt, bool obu, const char *filter, const char *opts)
+static int rawenc_bitstream(AVStream *st, const AVPacket *pkt, bool always, const char *filter, const char *opts)
 {
     uint64_t install;
-    if (!vive_rawenc_filter(pkt->data, pkt->size, obu, &install))
+    if (!vive_rawenc_filter(pkt->data, pkt->size, always, &install))
         return AVERROR_INVALIDDATA;
     return install ? ff_stream_add_bitstream_filter(st, filter, opts) : 1;
 }

@@ -447,7 +447,7 @@
                                  const AVPacket *pkt)
  {
 +#if CONFIG_LIBVIVE_RAWENC
-+    return rawenc_bitstream(st, pkt, false, "h264_mp4toannexb", NULL);
++    return rawenc_bitstream(st, pkt, VIVE_RAW_FILTER_h264);
 +#else
      if (pkt->size >= 5 && AV_RB32(pkt->data) != 0x0000001 &&
                            AV_RB24(pkt->data) != 0x000001)
@@ -476,7 +476,7 @@
                                  const AVPacket *pkt)
  {
 +#if CONFIG_LIBVIVE_RAWENC
-+    return rawenc_bitstream(st, pkt, false, "vvc_mp4toannexb", NULL);
++    return rawenc_bitstream(st, pkt, VIVE_RAW_FILTER_vvc);
 +#else
      if (pkt->size >= 5 && AV_RB32(pkt->data) != 0x0000001 &&
                            AV_RB24(pkt->data) != 0x000001)
@@ -505,7 +505,7 @@
                                  const AVPacket *pkt)
  {
 +#if CONFIG_LIBVIVE_RAWENC
-+    return rawenc_bitstream(st, pkt, false, "hevc_mp4toannexb", NULL);
++    return rawenc_bitstream(st, pkt, VIVE_RAW_FILTER_hevc);
 +#else
      if (pkt->size >= 5 && AV_RB32(pkt->data) != 0x0000001 &&
                            AV_RB24(pkt->data) != 0x000001)
@@ -663,7 +663,7 @@
                                 const AVPacket *pkt)
  {
 +#if CONFIG_LIBVIVE_RAWENC
-+    return rawenc_bitstream(st, pkt, true, "av1_metadata", "td=insert");
++    return rawenc_bitstream(st, pkt, VIVE_RAW_FILTER_obu);
 +#else
      return ff_stream_add_bitstream_filter(st, "av1_metadata", "td=insert");
 +#endif
