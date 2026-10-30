@@ -41,9 +41,12 @@ private proc shared_rows<T> in data:slice<T> val width:word val reverse:word row
   locals n:word first:word at:word remainder:word shape:ChunkRowShape
   slice.len n data
   call partition_rows n width reverse shape first at remainder ?
-  slice.open rest data at remainder ?
+  slice.open rest data at remainder else refused
   pack rows first shape
   return ok
+refused:
+  drop shape
+  return err
 end
 
 proc slice_as_chunks<T> in data:slice<T> val width:word rows?:SliceChunkRows<T>@data rest?:slice<T>@data ok = rows rest err =
@@ -98,16 +101,24 @@ proc slice_as_chunks_mut<P,T> in child:mutslice<T> val width:word state:P ok = e
   locals n:word first:word at:word remainder:word shape:ChunkRowShape
   slice.len n child
   call partition_rows n width 0 shape first at remainder ?
-  split.call visit_mut_chunk_rows<P,T> child at shape state ?
+  split.call visit_mut_chunk_rows<P,T> child at shape state else refused
+  drop shape
   return ok
+refused:
+  drop shape
+  return err
 end
 
 proc slice_as_rchunks_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
   locals n:word first:word at:word remainder:word shape:ChunkRowShape
   slice.len n child
   call partition_rows n width 1 shape first at remainder ?
-  split.call reverse_mut_rows<P,T> child remainder shape state ?
+  split.call reverse_mut_rows<P,T> child remainder shape state else refused
+  drop shape
   return ok
+refused:
+  drop shape
+  return err
 end
 
 proc slice_mut_chunk_row<P,T> in rows:mutslice<T> shape:ref<ChunkRowShape> val index:word state:P ok = err =
