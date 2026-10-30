@@ -2,10 +2,10 @@ import utf8_search.vive
 
 # Hay is the unconsumed view. A fresh empty separator matches its edge;
 # later empty separators advance by one scalar. State 2 is fused.
-private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word reverse:word kind:word remaining:word state:word
+private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word reverse:word kind:word remaining:word state:word pending:word
 
 private proc open_split in text:ref<Utf8String> view:Utf8Str@text pat:ref<Utf8String> needle:Utf8Str@pat val backward:word val policy:word val limit:word iter?:Utf8Split@text&pat ok = iter err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word key:word reverse:word kind:word remaining:word state:word
+  locals hay:Utf8Str@text pattern:Utf8Str@pat size:word width:word key:word reverse:word kind:word remaining:word state:word pending:word
   call utf8_str_len text view size ?
   le limit 1 -> unsplit compile
 unsplit:
@@ -21,7 +21,8 @@ borrow:
   set kind policy
   set remaining limit
   set state 0
-  pack iter hay pattern width key reverse kind remaining state
+  set pending 0
+  pack iter hay pattern width key reverse kind remaining state pending
   return ok
 held:
   drop hay
@@ -65,9 +66,36 @@ proc utf8_str_split_inclusive in text:ref<Utf8String> view:Utf8Str@text pat:ref<
   return ok
 end
 
+# A high bit identifies a separator in this exact eight-byte window. After
+# yielding it, shift the remaining hits to the beginning of the next view.
+private proc front_ascii_hits in text:ref<Utf8String> hay:Utf8Str@text val key:word val pending:word at?:word rest?:word ok = at rest err =
+  locals octets:slice<u8>@text value:word repeated:word mask:word shift:word
+  eq pending 0 -> refill cached
+cached:
+  set mask pending
+  jump hit
+refill:
+  call utf8_str_as_bytes text hay octets ?
+  slice.read value octets 0 u64be else short
+  drop octets
+  mul repeated key 0x0101010101010101
+  call word_byte_equal_lanes value repeated mask ?
+  eq mask 0 -> absent hit
+hit:
+  clz shift mask
+  shr at shift 3
+  shl mask mask shift
+  shl rest mask 8
+  return ok
+short:
+  drop octets
+absent:
+  return err
+end
+
 proc utf8_split_next in text:ref<Utf8String> pat:ref<Utf8String> iter:Utf8Split@text&pat item?:Utf8Str@text ok = item err =
-  locals hay:Utf8Str@text pattern:Utf8Str@pat width:word key:word reverse:word kind:word remaining:word state:word size:word at:word after:word edge:word
-  unpack iter hay pattern width key reverse kind remaining state
+  locals hay:Utf8Str@text pattern:Utf8Str@pat width:word key:word reverse:word kind:word remaining:word state:word pending:word size:word at:word after:word edge:word rest:word
+  unpack iter hay pattern width key reverse kind remaining state pending
 next:
   eq state 2 -> exhausted limit
 limit:
@@ -89,6 +117,16 @@ step:
 nonempty:
   eq width 1 -> octet short
 octet:
+  eq reverse 0 -> front_octet one_octet
+front_octet:
+  call front_ascii_hits text hay key pending at rest -> buffered one_octet
+buffered:
+  set pending rest
+  drop rest
+  add after at 1
+  call utf8_str_take_split text hay at after reverse kind item -> placed exhausted
+one_octet:
+  set pending 0
   call utf8_str_take_ascii_segment text hay key reverse kind at item -> placed tail
 short:
   lt width 3 -> literal short_word
@@ -142,10 +180,10 @@ final:
   call utf8_str_get text hay 0 size item else exhausted
   set state 2
 ready:
-  pack iter hay pattern width key reverse kind remaining state
+  pack iter hay pattern width key reverse kind remaining state pending
   return ok
 exhausted:
   set state 2
-  pack iter hay pattern width key reverse kind remaining state
+  pack iter hay pattern width key reverse kind remaining state pending
   return err
 end
