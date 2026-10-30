@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "source-only-recheck-experiment-core-query-repair-pending",
-    "summary": "Complete provider edit costs qualified at e3607870 with9a912b54 tools: Ticket2.422s/file2.390s medians, real tokens/context retained. Current Core main merged at3df39c64; fresh native tools build but declaration projection misses Ty.octet. Core owner notified. Opt-in source-only final recheck implemented35c214e0;32 focused tests and764 full units pass; real loader-only query passes. Ordinary editor/default full recheck remain unchanged.",
+    "status": "source-only-recheck-qualified-full-check-default-retained",
+    "summary": "Both recheck modes pass frozen source/transaction/peer/native controls at f6d33b76. Matched44-sample cost run finds about2% lower elapsed medians and no token savings; full checked default retained. Core octet query repair and canonical review7470562f merged preserving original Mogball commit; executable-source trees match testedf6. Next coordinate snapshot/source envelope support on existing optional compiled query route and measure complete costs before selection.",
     "paths": [
       "surface/tools/provider_snapshot.py",
       "surface/tools/provider_snapshot.lean",
@@ -307,14 +307,14 @@
       "surface/authoring/provider-edits/"
     ],
     "next": [
-      "Receive Core declaration octet projection repair, rebuild fresh query tools and replay the real-loader source-only controls.",
-      "Run both recheck modes through frozen transaction/inspection/native resource histories on matching tools.",
-      "Run matched complete edit-to-object timing with all four loader captures and real payload/context accounting; select only after correctness and actual benefit.",
-      "Publish small tested commits and retained evidence; continue broader authoring work after checkpoint."
+      "Publish the qualification receipts/decision and continue after checkpoint.",
+      "Coordinate --snapshot/--sources envelopes with Core on its existing declaration tools; preserve exact source identity, query statuses, refresh and both engines.",
+      "Prepare bounded Surface transport/negative controls, then compare complete workflows on one matching source/tool base without another compiled binary or hidden first-build/disk cost.",
+      "Return to larger useful clients and complete context/repair costs; minimum whole-agent and deployment gates remain open."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "9a912b54e07d6d6bf7a95bc5b4f95947c59ba884",
+    "published_checkpoint": "3e21f8caf486e4d5d3e743c4c9c64f465ef6a085",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1353,6 +1353,31 @@
         "file": 2389956267
       },
       "whole_agent_gate": false
+    },
+    "source_recheck_qualification": {
+      "source_and_tools": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+      "records": "docs/research/results/provider-bound-edits/rechecks/",
+      "source_only_controls": 8,
+      "per_mode": {
+        "transactions": 9,
+        "peer_cases": 6,
+        "pure_reference": 48,
+        "pure_native": 144,
+        "physical_reference": 72,
+        "physical_native": 216,
+        "physical_opens": 144,
+        "physical_closes": 144
+      },
+      "timed_samples": 44,
+      "median_elapsed_ns": {
+        "ticket-checked": 2297259965,
+        "ticket-sources": 2249553793,
+        "file-checked": 2297248796,
+        "file-sources": 2250041891
+      },
+      "source_only_selected_default": false,
+      "opus_consultation": "Timed out without output; no review evidence",
+      "canonical_core_repair": "7470562f382f6a048a9538ba6585659201fe0122"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

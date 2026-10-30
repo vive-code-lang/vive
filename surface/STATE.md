@@ -20,26 +20,36 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Active source-only recheck qualification
+## Active query-cost follow-up
 
-Complete edit-to-object costs are qualified at `e3607870` with `9a912b54` tools:
-11 rounds per fixture, 2.422 s Ticket / 2.390 s file medians. All Core/maps/C/object
-bytes match across rounds. Read [the cost record](authoring/provider-edits/README.md).
-Real serialized tool messages and full disclosed source/observer contexts are
-charged; no whole-agent efficiency gate is claimed.
+The [source-only final recheck experiment](authoring/provider-edits/README.md#qualified-source-only-recheck-modest-benefit)
+is qualified at `f6d33b76` with matching Core tools. Both modes pass nine real
+transaction controls, six exact peer cases, 48 Reference/144 native pure-owner
+observations and 72 Reference/216 native physical-file observations, with 144
+real opens/closes per mode. Eight extra loader controls pass. Retained reports
+are under `docs/research/results/provider-bound-edits/rechecks/`.
 
-Current Core is merged at `3df39c64` (through public `a4ee85ad`). Paired D70/C74
-static checks and all 764 Surface units pass. Fresh `vive`/`nativeC` build, but
-`declarations` fails in `Vive/Values/Declarations/Projection.lean:14` because its
-type projection lacks `Ty.octet`. Core owner notified; do not use stale metadata.
+The 44-sample matched run preserves all Core/map/C/object bytes, actual replies
+and disclosed context. Complete medians are 2,297→2,250 ms in both small tasks:
+about 2%, with slower candidate samples too. No token saving. Keep the full
+checked default; source-only remains an internal control. Recompute claims with
+`authoring/provider-edits/validate.py`. The earlier absolute baseline retains
+its `e3607870` source / `9a912b54` tool pins and is not a cross-revision comparison.
 
-The opt-in [source-only recheck candidate](authoring/provider-edits/RECHECK.md)
-is implemented at `35c214e0`. Its actual Core loader query passes; 32 focused
-transport/editor tests pass. It reloads Core's complete source closure and reuses
-checked facts only after exact identity comparison. Default remains `checked`.
-Frozen receiver extensions are at `f5f1cecd` / `4f11911e`; real transaction/native
-qualification and matched timing await the query repair. Continue useful Surface
-work while Core owns that repair; after publication continue the next slice.
+Mogball's exact octet query repair was applied at `f6d33b76`; the original commit
+and canonical review `7470562f` are now merged at `b6a6adc0`. Executable sources
+match the tested tree. Both real query engines retain `u8` and `slice<u8>`;
+Surface word bindings reject both. Paired D70/C74 static checks pass. The last
+full suite passed 768 units before the final two evidence/octet tests, which
+pass separately. The optional Opus consultation timed out and supplies no advice.
+
+Next coordinate `--snapshot` and `--sources` envelopes on Core's existing
+optional declaration executable/script. No second binary or Python import parser
+is selected. Core owns those paths; prepare the Surface receiver boundary while
+awaiting its response. Preserve refresh, exact loaded closure identity, source
+rejection versus tool failure and prior cold-build/disk evidence. No persistent
+cache, public resource editor admission or ABI change is implied. Continue after
+publication and keep broader client/context and whole-agent gates open.
 
 ## Active provider-bound edit experiment
 
