@@ -18,6 +18,12 @@ mkdir -p "$WORK/ffmpeg"
     --extra-cflags="-I$WORK/link" --extra-ldflags="-L$WORK/link" && make ffmpeg)
 ```
 
+## Bitstream filters and ADX trailers
+
+The H.264, HEVC and VVC muxers ask Vive whether the first packet needs conversion to Annex B. A packet shorter than five bytes or beginning with a three- or four-byte start code passes through. The AV1 OBU muxer always requests temporal-delimiter insertion. FFmpeg installs the selected filter and owns its packet state.
+
+The ADX trailer computes the sample count in Vive. A seekable output with a representable count patches four bytes at offset 12 and restores the original output position. Pipes keep the encoded header. FFmpeg owns buffered writes and reports any latched AVIO error.
+
 ## Compare the registered writers
 
 The comparison uses a stock FFmpeg 8.1.1 build with the output formats enabled, its unmodified demuxers, official FATE samples, and an FFmpeg executable built with libcodec2. The AVS3 elementary parser does not provide display dimensions. The fixture helper wraps its original access units in Matroska with the PartyScene reference dimensions. [AVS2 input](https://github.com/pkuvcl/avs2stream/blob/96065ae3d3f940ebad5a0b84251b3cf27ecf201c/ES/BasketballPass_416x240_50_ra/test.avs2) · [AVS3 input](https://github.com/uavs3/avs3stream/blob/e9fcc4eac77061213c8fb07c87a8a1106fb66fe8/ES/PartyScene_832x480_50_ra/test.avs3)
