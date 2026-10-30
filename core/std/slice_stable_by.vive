@@ -361,56 +361,95 @@ bad_apply:
   return err
 end
 
-# Compute each key at most once. An allocation or projection refusal occurs
-# before any original resident moves. Successful cached keys are consumed here.
 private record CacheUnit
+private record CachedPlan direction:word permutation:owner
 
+# Compute each key at most once. Callers with a mandatory key can supply a
+# settlement method that consumes it on either ordinary exit.
 method cache_key<P,T,K:ord> in policy:ref<P> item:ref<T> key?:K ok = key err =
+method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
+
+# A projection refusal leaves the collected prefix in keys. A refused insert
+# also returns the single new pair that was never placed in the buffer.
+private proc cache_project_all<P,T,K:ord> in data:slice<T> policy:ref<P> keys:Vector<KeyValue<K,CacheUnit>> val n:word complete?:word pending?:KeyValue<K,CacheUnit> ok = complete err = pending
+  locals i:word item:ref<T> key:K unit:CacheUnit
+  set i 0
+project:
+  lt i n else done
+  slice.get item data i else refused
+  call cache_key policy item key else failed_item
+  drop item
+  pack unit
+  pack pending key unit
+  buffer.put keys pending else unplaced
+  add i i 1
+  jump project
+done:
+  set complete 1
+  return ok
+failed_item:
+  drop item
+refused:
+  set complete 0
+  return ok
+unplaced:
+  return err
+end
+
+# Only mixed keys need an index array. An empty owner encodes a monotone run
+# and carries no backing allocation.
+private proc cached_order_plan<K:ord> in keys:Vector<KeyValue<K,CacheUnit>> plan?:CachedPlan ok = plan err =
+  locals direction:word indices:owner
+  call vector_key_run_direction<K,CacheUnit> keys direction ?
+  eq direction 2 -> mixed monotone
+mixed:
+  call vector_key_permutation<K,CacheUnit> keys indices ?
+  jump ready
+monotone:
+  owner.new indices 0 ?
+ready:
+  pack plan direction indices
+  return ok
+end
+
+private proc apply_cached_plan<T> in child:mutslice<T> plan:CachedPlan ok child err child
+  locals direction:word indices:owner n:word
+  unpack plan direction indices
+  eq direction 2 -> permute monotone
+monotone:
+  drop indices
+  eq direction 0 -> done reverse
+reverse:
+  slice.reverse child ?
+  return ok
+permute:
+  slice.len n child
+  call stable_apply<T> child indices n else release
+  drop indices
+done:
+  return ok
+release:
+  drop indices
+  return err
+end
 
 proc slice_sort_by_cached_key<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word i:word direction:word item:ref<T> key:K unit:CacheUnit pair:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> p:owner
+  locals data:slice<T> n:word complete:word pending:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> plan:CachedPlan
   slice.len n child
   le n 1 -> done open
 open:
   slice.view data child ?
   buffer.init keys n else close_view
-  set i 0
-project:
-  lt i n else order
-  slice.get item data i else failed_keys
-  call cache_key policy item key else failed_item
-  drop item
-  pack unit
-  pack pair key unit
-  buffer.put keys pair else failed_pair
-  add i i 1
-  jump project
-order:
+  call cache_project_all<P,T,K> data policy keys n complete pending else unplaced
   drop data
-  call vector_key_run_direction<K,CacheUnit> keys direction else release_keys
-  eq direction 0 -> ordered check_reverse
-ordered:
+  eq complete 1 else release_keys
+  call cached_order_plan<K> keys plan else release_keys
   drop keys
-  return ok
-check_reverse:
-  eq direction 1 -> reverse plan
-reverse:
-  drop keys
-  slice.reverse child ?
-  return ok
-plan:
-  call vector_key_permutation<K,CacheUnit> keys p else release_keys
-  drop keys
-  call stable_apply<T> child p n else failed_apply
-  drop p
+  call apply_cached_plan<T> child plan ?
 done:
   return ok
-failed_pair:
-  drop pair
-  jump failed_keys
-failed_item:
-  drop item
-failed_keys:
+unplaced:
+  drop pending
   drop keys
 close_view:
   drop data
@@ -418,7 +457,59 @@ close_view:
 release_keys:
   drop keys
   return err
-failed_apply:
-  drop p
+end
+
+# Settle all acquired keys even if one settlement declines. Empty-only release
+# certifies that the buffer contains no outstanding resource.
+private proc settle_cache<P,K:ord> in keys:Vector<KeyValue<K,CacheUnit>> policy:ref<P> ok policy err policy
+  locals pair:KeyValue<K,CacheUnit> key:K unit:CacheUnit accepted:word
+  set accepted 1
+next:
+  buffer.take keys pair else empty
+  unpack pair key unit
+  drop unit
+  call settle_cached_key policy key -> next declined
+declined:
+  set accepted 0
+  jump next
+empty:
+  buffer.release_empty keys else next
+  eq accepted 1 -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+# Projection, scratch or settlement refusal preserves the complete original
+# child. All keys settle before the first resident moves.
+proc slice_sort_by_cached_key_with_settlement<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
+  locals data:slice<T> n:word complete:word pending:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> key:K unit:CacheUnit plan:CachedPlan
+  slice.len n child
+  le n 1 -> done open
+open:
+  slice.view data child ?
+  buffer.init keys n else close_view
+  call cache_project_all<P,T,K> data policy keys n complete pending else unplaced
+  drop data
+  eq complete 1 else refused_keys
+  call cached_order_plan<K> keys plan else refused_keys
+  call settle_cache<P,K> keys policy else failed_plan
+  call apply_cached_plan<T> child plan ?
+done:
+  return ok
+unplaced:
+  drop data
+  unpack pending key unit
+  drop unit
+  call settle_cached_key policy key -> refused_keys refused_keys
+refused_keys:
+  call settle_cache<P,K> keys policy -> refused refused
+close_view:
+  drop data
+refused:
+  return err
+failed_plan:
+  drop plan
   return err
 end

@@ -1,9 +1,9 @@
 #define VIVE_OWNER_TRACE_CAPACITY 2048
 #include "../owned-vector/owner_trace.h"
 
-enum { ticket_tag = 4096 };
+enum { ticket_tag = 4096, settlement_tag = 8192 };
 static unsigned phase, begin, end, denied_offset, original[trace_capacity];
-static unsigned projected[trace_capacity], calls;
+static unsigned projected[trace_capacity], calls, settled[trace_capacity], settlements;
 
 static void drop_traced(void *p) {
     if (p && live[index_of(p)].client) {
@@ -21,13 +21,17 @@ static void drop_traced(void *p) {
 #include "unit.c"
 
 bool sort_owner_phase(uint64_t point) {
-    if (point >= ticket_tag) {
+    if (point >= settlement_tag) {
+        assert(phase == 1 && settlements < trace_capacity);
+        settled[settlements++] = (unsigned)(point - settlement_tag);
+    } else if (point >= ticket_tag) {
         assert(phase == 1 && calls < trace_capacity);
         projected[calls++] = (unsigned)(point - ticket_tag);
     } else if (point == 1) {
         phase = 1;
         begin = attempts;
         calls = 0;
+        settlements = 0;
         if (denied_offset != UINT32_MAX) deny = begin + denied_offset;
         for (unsigned i = 0; i < count; ++i) if (live[i].client) {
             unsigned id = ((uint64_t *)live[i].ptr)[0];
@@ -61,6 +65,8 @@ int main(void) {
         printf(" |");
         for (unsigned i = 0; i < n_events; ++i) if (events[i].head >= ticket_tag)
             printf(" %u:%" PRIu64, events[i].attempt, events[i].head - ticket_tag);
+        printf(" |");
+        for (unsigned i = 0; i < settlements; ++i) printf(" %u", settled[i]);
         putchar('\n');
     }
 }
