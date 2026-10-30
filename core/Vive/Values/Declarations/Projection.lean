@@ -168,15 +168,31 @@ def fromFile (path : System.FilePath) : IO Interface := do
 def withinFile (path : System.FilePath) : IO Interface := do
   IO.ofExcept (← queryFile path true)
 
+/-- Return the texts loaded by Core. A checked snapshot derives its public
+    interface from precisely those texts. -/
+private def sourceEnvelope (path : System.FilePath) (withInterface : Bool) : IO (Result String) := do
+  let origin ← IO.FS.realPath path
+  let input ← readInput origin
+  let fields := [("version", encode (1 : Nat)), ("entry", encode origin.toString), ("sources", encode input.texts)]
+  return do
+    let fields ← if withInterface then do
+      let interface ← ofSource input.texts
+      pure (("interface", encode interface) :: fields)
+    else pure fields
+    return (object fields).compress
+
 /-- The native tool and the interpreted script share the refresh-independent query and diagnostics. -/
 def command (render : Interface → String) (args : List String) : IO UInt32 := do
-  let query : IO (Result Interface) ← match args with
-    | [path] => pure (queryFile path false)
-    | ["--within", path] => pure (queryFile path true)
-    | _ => IO.eprintln "usage: declarations [--within] FILE"; return 2
+  let checked := fun path within => do return (← queryFile path within).map render
+  let query : IO (Result String) ← match args with
+    | [path] => pure (checked path false)
+    | ["--within", path] => pure (checked path true)
+    | ["--snapshot", path] => pure (sourceEnvelope path true)
+    | ["--sources", path] => pure (sourceEnvelope path false)
+    | _ => IO.eprintln "usage: declarations [--within | --snapshot | --sources] FILE"; return 2
   try
     match ← query with
-    | .ok interface => IO.println (render interface); return (0 : UInt32)
+    | .ok output => IO.println output; return (0 : UInt32)
     | .error diagnostic => IO.eprintln diagnostic; return 65
   catch e =>
     IO.eprintln e.toString
