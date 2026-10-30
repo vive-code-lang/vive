@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a044141e27c6591a79a7ae0ff59e070e9c672bcc",
+  "reviewed_commit": "d18eba8db8d3bd4ebbc8c3600b91824d820b7f77",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1547,7 +1547,10 @@
     },
     {
       "path": "core/bench/concurrency/mobile-buffer/Axioms.lean"
+    },
+    {
+      "path": "core/bench/utf8-mutate/ShortPattern.lean"
     }
   ],
-  "review_reason": "Review the exact inferred scalar-element requirements for generic joined readers and the represented-call fixed-point theorem, retaining its explicit binding/final-demand hypotheses. Only required element bindings are constrained to word/f32/f64; mobility and scalar borrowing remain separate. Preserve all 513 predecessor sources, 183 fixtures, text splits, native call operands and ambient floating-library boundaries. VC-005/008 add only Core status text; the Surface provider remains pending. Owner post-quarantine compiler and 768 scalar/48 Ticket histories retain their original issuers."
+  "review_reason": "Review cached literal traversal, checked ASCII boundaries and the adjacent packed-word lemmas. Preserve all 515 prior source rows, 183 fixtures and all 20 contract objects, including inferred generic scalar requirements, incoming loans and ambient floating operations. Add only ShortPattern.lean; Rust text coverage remains 51/117. Original bb4a/6f7 histories and a445/0d0e 93 marked operation/scalar-result frames retain their issuers; construction, complete-byte verification and destruction remain outside the instruction marker. No Surface provider or compiler/runtime/host ABI change."
 }
