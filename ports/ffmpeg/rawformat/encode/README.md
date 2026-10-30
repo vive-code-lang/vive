@@ -20,6 +20,8 @@ mkdir -p "$WORK/ffmpeg"
 
 ## Bitstream filters and ADX trailers
 
+The checked registration catalog supplies the filter name, match rule, and optional arguments. For example, OBU declares the `always` rule, the `av1_metadata` filter and `td=insert`. The three NAL muxers declare `non_annex_b`.
+
 The H.264, HEVC and VVC muxers ask Vive whether the first packet needs conversion to Annex B. A packet shorter than five bytes or beginning with a three- or four-byte start code passes through. The AV1 OBU muxer always requests temporal-delimiter insertion. FFmpeg installs the selected filter and owns its packet state.
 
 The ADX trailer computes the sample count in Vive. A seekable output with a representable count patches four bytes at offset 12 and restores the original output position. Pipes keep the encoded header. FFmpeg owns buffered writes and reports any latched AVIO error.

@@ -19,6 +19,7 @@ def text_fields(stem, *, title, name=None, extensions=None, mime=None):
             'p.mime_type': c_string(mime) if mime is not None else 'NULL'}
 
 
+FILTER_RULES = {b'non_annex_b': 'false', b'always': 'true'}
 ERROR_CODES = {b'invalid_argument': 'AVERROR(EINVAL)', b'invalid_data': 'AVERROR_INVALIDDATA'}
 LOG_LEVELS = {name.encode(): 'AV_LOG_' + name.upper() for name in
               ('quiet', 'panic', 'fatal', 'error', 'warning', 'info', 'verbose', 'debug', 'trace')}
@@ -39,9 +40,15 @@ def write_fields(output, native, source):
     definitions = [f"#define VIVE_RAW_DATA_ERROR {ERROR_CODES[data.pop('error')]}\n",
                    f"#define VIVE_RAW_DATA_LEVEL {LOG_LEVELS[data.pop('level')]}\n",
                    f"#define VIVE_RAW_DATA_MESSAGE {c_string(data.pop('message'))}\n"]
-    for name, fields in numbers.items():
-        strings = text_fields(name, **text.pop(name))
-        definitions.extend((define('VIVE_RAW_', name, fields), define('VIVE_RAW_TEXT_', name, strings)))
+    for name, numeric in numbers.items():
+        fields = text.pop(name)
+        if 'filter' in fields:
+            mode = FILTER_RULES[fields.pop('match')]
+            bsf = c_string(fields.pop('filter'))
+            options = c_string(fields.pop('options')) if 'options' in fields else 'NULL'
+            definitions.append(f'#define VIVE_RAW_FILTER_{name} {mode}, {bsf}, {options}\n')
+        strings = text_fields(name, **fields)
+        definitions.extend((define('VIVE_RAW_', name, numeric), define('VIVE_RAW_TEXT_', name, strings)))
     if text:
         raise ValueError(f"{source}: text for undeclared muxers {', '.join(text)}")
     output.write_text(''.join(definitions))

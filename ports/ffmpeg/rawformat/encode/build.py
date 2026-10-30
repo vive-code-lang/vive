@@ -14,6 +14,9 @@ from rawformat.encode.fields import write_fields
 
 
 REGISTRATION_CONTROLS = {
+    "h264-filter": ("h264_filter u8", '"h264_mp4toannexb"', '"null"'),
+    "hevc-match": ("hevc_match u8", '"non_annex_b"', '"always"'),
+    "obu-options": ("obu_options u8", '"td=insert"', '"td=remove"'),
     "default-codec": ("rawvideo u32", "0 13 ", "0 33 "),
     "h261-default": ("h261 u32", "0 3 ", "0 33 "),
     "mjpeg-default": ("mjpeg u32", "0 7 ", "0 33 "),

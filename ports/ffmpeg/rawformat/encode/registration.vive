@@ -482,3 +482,32 @@ end
 table data_message u8
   "This muxer supports only one stream.\n"
 end
+
+# Raw video muxers select the registered FFmpeg filter from these fields.
+table h264_match u8
+  "non_annex_b"
+end
+table h264_filter u8
+  "h264_mp4toannexb"
+end
+table hevc_match u8
+  "non_annex_b"
+end
+table hevc_filter u8
+  "hevc_mp4toannexb"
+end
+table vvc_match u8
+  "non_annex_b"
+end
+table vvc_filter u8
+  "vvc_mp4toannexb"
+end
+table obu_match u8
+  "always"
+end
+table obu_filter u8
+  "av1_metadata"
+end
+table obu_options u8
+  "td=insert"
+end

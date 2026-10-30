@@ -35,9 +35,9 @@ end
 
 # AV1 requests a temporal delimiter on every stream. H.26x only asks for
 # MP4-to-Annex-B when a first packet of at least five bytes lacks a start code.
-proc rawenc_filter in packet:bytes obu:word install?:word ok = install err =
+proc rawenc_filter in packet:bytes always:word install?:word ok = install err =
   locals n:word code:word
-  eq obu 0 else filter
+  eq always 0 else filter
   bytes.len n packet
   lt n 5 -> passthrough prefix
 prefix:
