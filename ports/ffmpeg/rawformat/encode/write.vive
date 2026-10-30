@@ -27,3 +27,8 @@ proc rawenc_packet in pkt:bytes io:word written?:word ok = written err =
   call rawenc_write_range pkt io offset n written ?
   return ok
 end
+
+proc rawenc_data_streams in count:word accepted?:word ok = accepted err =
+  select.eq accepted count 1 1 0
+  return ok
+end

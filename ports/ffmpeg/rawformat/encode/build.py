@@ -17,6 +17,8 @@ REGISTRATION_CONTROLS = {
     "default-codec": ("rawvideo u32", "0 13 ", "0 33 "),
     "h261-default": ("h261 u32", "0 3 ", "0 33 "),
     "mjpeg-default": ("mjpeg u32", "0 7 ", "0 33 "),
+    "data-error": ("data_error u8", '"invalid_argument"', '"invalid_data"'),
+    "data-level": ("data_level u8", '"error"', '"warning"'),
     "rawvideo-extension": ("rawvideo_extensions u8", '"yuv,rgb"', '"viveraw,rgb"'),
     "h261-mime": ("h261_mime u8", '"video/x-h261"', '"video/x-vive-h261"'),
 }
@@ -27,7 +29,7 @@ def library(out, core, cc, source=None, registration=None):
     for name in ("vive_rawenc.h", "rawenc_vive.h"):
         shutil.copyfile(HERE / name, out / name)
     module = (source or HERE / "write.vive").resolve()
-    names = ("rawenc_packet", "rawenc_write_range")
+    names = ("rawenc_packet", "rawenc_write_range", "rawenc_data_streams")
     exports = [arg for name in names for arg in (name, "vive_" + name)]
     native = core / ".lake/build/bin/nativeC"
     write_fields(out / "vive_raw_fields.h", native, registration or HERE / "registration.vive")

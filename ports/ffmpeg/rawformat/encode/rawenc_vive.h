@@ -20,3 +20,15 @@ int ff_raw_write_packet(AVFormatContext *s, AVPacket *pkt)
     uint64_t written;
     return vive_rawenc_packet(pkt->data, pkt->size, (uintptr_t)&io, &written) ? 0 : AVERROR_INVALIDDATA;
 }
+
+#if CONFIG_DATA_MUXER
+static av_cold int force_one_stream(AVFormatContext *s)
+{
+    uint64_t accepted;
+    if (!vive_rawenc_data_streams(s->nb_streams, &accepted) || !accepted) {
+        av_log(s, VIVE_RAW_DATA_LEVEL, "%s", VIVE_RAW_DATA_MESSAGE);
+        return VIVE_RAW_DATA_ERROR;
+    }
+    return 0;
+}
+#endif

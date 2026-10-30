@@ -469,3 +469,16 @@ end
 table vc1_extensions u8
   "vc1"
 end
+
+# The DATA initializer's failed stream count selects a host-mapped error and diagnostic.
+table data_error u8
+  "invalid_argument"
+end
+
+table data_level u8
+  "error"
+end
+
+table data_message u8
+  "This muxer supports only one stream.\n"
+end
