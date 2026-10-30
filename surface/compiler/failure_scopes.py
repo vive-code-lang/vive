@@ -203,14 +203,18 @@ class _Expand:
         return output
 
 
-def probe(source, library=None, *, source_name=None):
+def probe(source, library=None, *, source_name=None, experimental_loops=False):
     """Return a fully rechecked ordinary program; the caller enforces module admission."""
     parser = _Parser(source, source_name=source_name)
     module, domains, functions = parser.parse()
-    return check_parsed(source, library, _Parsed(parser, module, domains, functions), tokens=parser.tokens)
+    if experimental_loops and not parser.public.isdisjoint(parser.resources):
+        name = next(name for name in parser.resources if name in parser.public)
+        fail('S_SCOPE', 'loop failure scopes require private resources', parser.declaration_tokens[name])
+    return check_parsed(source, library, _Parsed(parser, module, domains, functions),
+                        tokens=parser.tokens, experimental_loops=experimental_loops)
 
 
-def check_parsed(source, library, parsed, *, tokens):
+def check_parsed(source, library, parsed, *, tokens, experimental_loops=False):
     """Expand already linked declarations, then repeat ordinary typing/custody."""
     module, domains, functions = parsed.parse()
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
@@ -223,11 +227,16 @@ def check_parsed(source, library, parsed, *, tokens):
             policies = {n.value[0].text for n in markers}
             if len(policies) != 1:
                 fail('S_SCOPE', 'mixed failure policies require a separate profile', markers[0].token)
+            if experimental_loops and any(n.kind == 'while' for n in walk(fn.body)) and len(markers) != 1:
+                fail('S_SCOPE', 'loop failure experiment admits one marked acquisition per function', markers[0].token)
             roots = {id(n.children[0]) for n in walk(fn.body)
                      if n.kind in ('bind', 'assign') and n.children[0].kind == 'propagate'}
             for node in walk(fn.body):
                 if node.kind == 'while':
-                    fail('S_SCOPE', 'loops are outside the failure-scope experiment', node.token)
+                    if not experimental_loops:
+                        fail('S_SCOPE', 'loops are outside the failure-scope experiment', node.token)
+                    if any(n.kind == 'failure_scope' for n in walk(node.children[1])):
+                        fail('S_SCOPE', 'marked acquisition inside a loop requires a separate profile', node.token)
                 if node.kind == 'propagate' and id(node) not in roots:
                     fail('S_SCOPE', 'failure-scope propagation requires a complete statement operand', node.token)
         skeletons[name] = replace(fn, body=None, bindings=[], parameter_types=[])
@@ -245,4 +254,6 @@ def check_parsed(source, library, parsed, *, tokens):
     result.failure_scope_report = dict(experimental=True, public_admission=False,
         marked_owners=len(expanded.marked), failure_sites=len(expanded.failures),
         expanded_syntax_nodes=expanded.count, ordinary_custody_rechecked=True)
+    if experimental_loops:
+        result.failure_scope_report['loop_scope'] = True
     return result

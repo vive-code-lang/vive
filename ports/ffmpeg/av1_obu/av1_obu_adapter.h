@@ -7,6 +7,7 @@
 #else
 #include "av1_obu_vive.h"
 #include "value-results/vive_av1_obu_header_value.h"
+#include "value-results/vive_av1_sized_obu_header.h"
 #include "value-results/vive_av1_obu_payload_bits.h"
 #include "value-results/vive_av1_obu_filter_next.h"
 #include "value-results/vive_av1_obu_filter_plan.h"

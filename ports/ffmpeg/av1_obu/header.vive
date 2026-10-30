@@ -3,7 +3,7 @@ import storage
 
 # The AV1 size field contains at most eight seven-bit groups. The eighth
 # contributes its payload bits even when its continuation bit is set.
-private proc obu_payload_size in input:bytes at:word value?:word next?:word ok = value next err =
+proc av1_obu_payload_size in input:bytes at:word value?:word next?:word ok = value next err =
   locals pos:word shift:word octet?:word digit:word acc:word
   bytes.load octet input at ?
   add pos at 1
@@ -57,7 +57,7 @@ remainder:
   set total n
   jump fields
 sized:
-  call obu_payload_size input pos size after ?
+  call av1_obu_payload_size input pos size after ?
   sub room n after
   le size room ?
   set start after
@@ -72,3 +72,28 @@ fields:
   return ok
 end
 
+
+# A raw packet or probe may contain only the header. Its declared span
+# includes the payload even when that payload has yet to arrive.
+proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
+  locals header?:word flags:word pos:word start?:word size?:word total:word
+  bytes.load header input 0 ?
+  and flags header 0x82
+  eq flags 2 ?
+  and flags header 4
+  eq flags 0 -> ordinary extended
+ordinary:
+  set pos 1
+  jump length
+extended:
+  set pos 2
+length:
+  call av1_obu_payload_size input pos size start ?
+  add total start size
+  le total 0x7fffffff ?
+  set span total
+  set payload size
+  shr kind header 3
+  and kind kind 15
+  return ok
+end

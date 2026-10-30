@@ -20,6 +20,41 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Current: internal loop cleanup qualified; investigate native code size
+
+Implementation `709dc9ed` and matching receiver/Core tools `5a33470d` pass all
+80 Reference/240 physical native original histories. The malformed-error suite
+adds 16/48 separately. Actual normal/module loading still rejects marked loops;
+the probe permits one marked acquisition outside loops per loop-bearing function.
+It returns only fully ordinary rechecked custody nodes. Both policies/emitters,
+read/close order, error zero, invalid payloads, early return, loop exits and trap
+sentinels match the preimplementation literal expectations.
+
+The admitted wrong-break holdout at `d037196f` is detected in 4 Reference/12 native
+observations: it returns 5 instead of 2 with the same physical custody. All raw
+fields are retained losslessly in `docs/research/results/module-failure-loops/`.
+Core updates through `dadec057` are preserved at `06c87849`, including foreign
+slot/parameter source splits, signed-field implementation and the reviewed
+645-source lock at `1469b92c`. Fresh tools and reconciliation at that merge pass
+116 admissions, 116 identical declaration snapshots and 16 byte-identical retained
+C exports. Earlier disposal-proof reconciliation `e837ac2d` remains separate.
+Neither receiver relabels or reexecutes the old runtime observations. The last
+full suite passes 833 units; the latest seven evidence groups and paired C78 /
+645-source checks also pass.
+
+The matched source/ELF inventory is retained in
+`docs/research/results/module-failure-loops/size-before.json` at `2a431dbf`: the four main loop entries gain 16–32 O2 text bytes against explicit
+Surface cleanup, while the shared early entries save 32 and full ELF length is
+unchanged. This is a source/size screen against **Surface** controls, not Core,
+whole-agent savings or a deployment result. Preserve complete outcomes and every
+guard/finalizer while reducing emitted code; do not promote public loops yet.
+Both paired readers pass 16 Chromium theme/viewport cases plus keyboard, motion
+and offline flows; the affected docs pass 40 selected layouts at `a883e238`.
+The atlas passes 383 pages / 67,247 links. Publish this qualified internal
+checkpoint and retain the board receipt. Then implement the opt-in terminal-sharing plan frozen at
+`a07b9a09`, preserving binding identity, nested-loop control, narrowing order
+and both origins. Continue through its actual execution and size gates.
+
 ## Private-module admission published; continue with bounded loop cleanup
 
 Normal module admission `a812456f` is published in paired `5616ea4a`, draft70 /
@@ -29,7 +64,7 @@ only the eight intended paired paths change. Core instructions, ABI and the
 checks pass; fresh conformance at `52e30419` passes 212 fixtures, 23 bounded
 oracle inputs, 43 native storage programs and four Rust-host inputs.
 
-All 821 units pass. Normal CLI emission at `70cee17c` passes 147 Reference/441
+At the module checkpoint, all 821 units pass. Normal CLI emission at `70cee17c` passes 147 Reference/441
 native observations through the original independent policy corpus, both
 emitters and manual Core. Actual provider-bound root edits at `78b3d993` pass
 8 Reference/24 native before/after observations: original result 65,546 with
@@ -51,8 +86,8 @@ eight original physical histories. The success returns 775 and settles four
 OS descriptors. See `normal peer` evidence in
 `docs/research/results/module-failure-scopes/peer-relay.json`.
 
-Latest Core/stdlib/import work through `40b31152` is merged. Shared references
-are draft70/contract78, with 641 reviewed sources. Rebuilt tools at `941e81a7`
+Before the later disposal-proof integration, Core/stdlib/import work through
+`40b31152` retained draft70/contract78 and 641 reviewed sources. Rebuilt tools at `941e81a7`
 re-admit 144 earlier programs and reproduce 16 retained C exports exactly;
 `core-reconciliation.json` separates that check from old runtime receipts. The
 Surface compiler/tools still match the supplied qualified history. Optional
@@ -64,13 +99,16 @@ Chromium light/dark/mobile/desktop layouts, including images, overflow, keyboard
 access and mobile navigation. This is not a complete accessibility audit.
 
 Both paired readers pass 16 Chromium theme/viewport cases plus motion, offline
-and keyboard flows at `6c4b8879`. Publish the supplemental checkpoint and
-immediately notify. Then continue the retained-owner loop
+and keyboard flows at `6c4b8879`. Supplemental checkpoint `99cec276` is pushed
+and notified. Continue the retained-owner loop
 experiment in `tests/resources/failure-scope/loops/PROPOSAL.md`. Its explicit
 ordinary controls already pass 80 Reference/240 native observations at
 `506bcb17`; four malformed-error holdouts separately pass 16/48 at `05acd334`.
 Both use tools built at `941e81a7`. They qualify controls, not loop expansion.
-Implement only behind a separate internal entry and preserve public loop refusal.
+The internal standalone probe is now implemented with eight focused source
+checks and 829 passing units at that implementation step. The current loop
+qualification is above; the earlier 80/240 and 16/48 runs below retain their
+separate explicit-control source pins. Public/module marked loops still refuse.
 Do not rerun old closed-gate receivers as current behavior; their 9/36-command
 records retain pre-admission pins. No token, async or native-proof claim is added.
 

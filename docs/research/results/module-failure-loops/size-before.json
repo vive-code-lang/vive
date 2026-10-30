@@ -1,0 +1,810 @@
+{
+  "status": "passed",
+  "source_revision": "2a431dbfd4a089cc535f2f96096cc3f8580d14dc",
+  "comparator": "Explicit Surface cleanup; not a handwritten Core control",
+  "commands": [
+    {
+      "label": "explicit-keep-inline-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/keep-inline-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2369    4320\n.fini                  13    6692\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5998\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-inline-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/keep-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000016a0 00000000000000c0 T vloop_close\n0000000000001420 000000000000013b T vloop_open\n0000000000001560 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 000000000000023a T vive_loop\n0000000000001760 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-inline-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a24\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-inline-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/keep-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/keep-inline-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2401    4320\n.fini                  13    6724\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                6030\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-inline-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/keep-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000016c0 00000000000000c0 T vloop_close\n0000000000001440 000000000000013b T vloop_open\n0000000000001580 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 0000000000000259 T vive_loop\n0000000000001780 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-inline-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/keep-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a44\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-inline-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/keep-inline-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2081    4320\n.fini                  13    6404\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5694\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-inline-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/keep-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001580 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000119 T vive_loop\n0000000000001300 000000000000013b T vloop_open\n0000000000001440 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001640 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-inline-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1904\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-inline-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/keep-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/keep-inline-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2081    4320\n.fini                  13    6404\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5694\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-inline-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/keep-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001580 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000119 T vive_loop\n0000000000001300 000000000000013b T vloop_open\n0000000000001440 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001640 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-inline-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/keep-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1904\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-shared-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/keep-shared-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2385    4320\n.fini                  13    6708\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                6014\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-shared-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/keep-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000016b0 00000000000000c0 T vloop_close\n0000000000001430 000000000000013b T vloop_open\n0000000000001570 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 0000000000000246 T vive_loop\n0000000000001770 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-shared-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a34\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-shared-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/keep-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/keep-shared-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2401    4320\n.fini                  13    6724\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                6030\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-shared-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/keep-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000016c0 00000000000000c0 T vloop_close\n0000000000001440 000000000000013b T vloop_open\n0000000000001580 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 0000000000000259 T vive_loop\n0000000000001780 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-shared-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/keep-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a44\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-shared-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/keep-shared-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2113    4320\n.fini                  13    6436\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5726\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-shared-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/keep-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000015a0 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000138 T vive_loop\n0000000000001320 000000000000013b T vloop_open\n0000000000001460 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001660 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-keep-shared-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/keep-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1924\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-shared-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/keep-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/keep-shared-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2081    4320\n.fini                  13    6404\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5694\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-shared-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/keep-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001580 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000119 T vive_loop\n0000000000001300 000000000000013b T vloop_open\n0000000000001440 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001640 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-keep-shared-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/keep-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1904\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-inline-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/replace-inline-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2353    4320\n.fini                  13    6676\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5982\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-inline-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/replace-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001690 00000000000000c0 T vloop_close\n0000000000001410 000000000000013b T vloop_open\n0000000000001550 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 0000000000000223 T vive_loop\n0000000000001750 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-inline-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a14\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-inline-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/replace-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/replace-inline-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2369    4320\n.fini                  13    6692\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5998\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-inline-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/replace-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000016a0 00000000000000c0 T vloop_close\n0000000000001420 000000000000013b T vloop_open\n0000000000001560 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 000000000000023a T vive_loop\n0000000000001760 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-inline-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/replace-inline-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a24\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-inline-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/replace-inline-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2081    4320\n.fini                  13    6404\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5694\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-inline-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/replace-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001580 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000119 T vive_loop\n0000000000001300 000000000000013b T vloop_open\n0000000000001440 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001640 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-inline-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1904\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-inline-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/replace-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/replace-inline-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2081    4320\n.fini                  13    6404\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5694\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-inline-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/replace-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001580 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000119 T vive_loop\n0000000000001300 000000000000013b T vloop_open\n0000000000001440 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001640 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-inline-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/replace-inline-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1904\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-shared-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/replace-shared-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2353    4320\n.fini                  13    6676\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5982\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-shared-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/replace-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001690 00000000000000c0 T vloop_close\n0000000000001410 000000000000013b T vloop_open\n0000000000001550 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 0000000000000225 T vive_loop\n0000000000001750 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-shared-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a14\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-shared-run-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/replace-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/replace-shared-run/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2369    4320\n.fini                  13    6692\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             380    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5998\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-shared-run-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/replace-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000016a0 00000000000000c0 T vloop_close\n0000000000001420 000000000000013b T vloop_open\n0000000000001560 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n00000000000011e0 000000000000023a T vive_loop\n0000000000001760 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-shared-run-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/replace-shared-run/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1a24\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-shared-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$EXPLICIT_RUNS/native/replace-shared-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2113    4320\n.fini                  13    6436\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5726\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-shared-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$EXPLICIT_RUNS/native/replace-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n00000000000015a0 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000138 T vive_loop\n0000000000001320 000000000000013b T vloop_open\n0000000000001460 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001660 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "explicit-replace-shared-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$EXPLICIT_RUNS/native/replace-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1924\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-shared-early-sections",
+      "argv": [
+        "size",
+        "-A",
+        "-d",
+        "$SCOPE_RUNS/native/replace-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "$SCOPE_RUNS/native/replace-shared-early/O2  :\nsection              size    addr\n.interp                28     792\n.note.gnu.property     32     824\n.note.gnu.build-id     36     856\n.note.ABI-tag          32     892\n.gnu.hash              28     928\n.dynsym               408     960\n.dynstr               228    1368\n.gnu.version           34    1596\n.gnu.version_r         64    1632\n.rela.dyn             192    1696\n.rela.plt             264    1888\n.init                  27    4096\n.plt                  192    4128\n.text                2081    4320\n.fini                  13    6404\n.rodata               224    8192\n.eh_frame_hdr          68    8416\n.eh_frame             364    8488\n.init_array             8   15824\n.fini_array             8   15832\n.dynamic              480   15840\n.got                   40   16320\n.got.plt              112   16360\n.data                  16   16472\n.bss                  640   16496\n.comment               75       0\nTotal                5694\n\n\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-shared-early-symbols",
+      "argv": [
+        "nm",
+        "-S",
+        "--size-sort",
+        "$SCOPE_RUNS/native/replace-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "00000000000040e4 0000000000000004 b closes\n00000000000040e8 0000000000000004 b event_count\n0000000000002000 0000000000000004 R _IO_stdin_used\n00000000000040e0 0000000000000004 b reads\n0000000000004080 0000000000000008 b reader\n00000000000010e0 0000000000000026 T _start\n0000000000004090 0000000000000050 b controls\n0000000000001580 00000000000000c0 T vloop_close\n00000000000011e0 0000000000000119 T vive_loop\n0000000000001300 000000000000013b T vloop_open\n0000000000001440 000000000000013f T vloop_read\n00000000000040f0 0000000000000200 b events\n0000000000001640 00000000000002c1 T main\n",
+      "stderr": ""
+    },
+    {
+      "label": "scope-replace-shared-early-dependencies",
+      "argv": [
+        "readelf",
+        "-d",
+        "$SCOPE_RUNS/native/replace-shared-early/O2"
+      ],
+      "exit_code": 0,
+      "stdout": "\nDynamic section at offset 0x2de0 contains 26 entries:\n  Tag        Type                         Name/Value\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]\n 0x000000000000000c (INIT)               0x1000\n 0x000000000000000d (FINI)               0x1904\n 0x0000000000000019 (INIT_ARRAY)         0x3dd0\n 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)\n 0x000000000000001a (FINI_ARRAY)         0x3dd8\n 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x3a0\n 0x0000000000000005 (STRTAB)             0x558\n 0x0000000000000006 (SYMTAB)             0x3c0\n 0x000000000000000a (STRSZ)              228 (bytes)\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000015 (DEBUG)              0x0\n 0x0000000000000003 (PLTGOT)             0x3fe8\n 0x0000000000000002 (PLTRELSZ)           264 (bytes)\n 0x0000000000000014 (PLTREL)             RELA\n 0x0000000000000017 (JMPREL)             0x760\n 0x0000000000000007 (RELA)               0x6a0\n 0x0000000000000008 (RELASZ)             192 (bytes)\n 0x0000000000000009 (RELAENT)            24 (bytes)\n 0x000000006ffffffb (FLAGS_1)            Flags: PIE\n 0x000000006ffffffe (VERNEED)            0x660\n 0x000000006fffffff (VERNEEDNUM)         1\n 0x000000006ffffff0 (VERSYM)             0x63c\n 0x000000006ffffff9 (RELACOUNT)          3\n 0x0000000000000000 (NULL)               0x0\n",
+      "stderr": ""
+    }
+  ],
+  "artifact_sources": {
+    "explicit": {
+      "source": "506bcb172d2f00245704248aa13b19424df3ed34",
+      "core_tools": "941e81a7402f40aef16502a198b37cf2921ea579"
+    },
+    "scope": {
+      "source": "5a33470dcaf755634e13533773a1a90b8f4e90ca",
+      "core_tools": "5a33470dcaf755634e13533773a1a90b8f4e90ca"
+    }
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0"
+  },
+  "source_tokens": [
+    {
+      "policy": "keep",
+      "encoding": "o200k_base",
+      "scope": 343,
+      "explicit": 513,
+      "common_fixture": 1102,
+      "scope_with_fixture": 1445,
+      "explicit_with_fixture": 1615
+    },
+    {
+      "policy": "keep",
+      "encoding": "cl100k_base",
+      "scope": 342,
+      "explicit": 512,
+      "common_fixture": 1099,
+      "scope_with_fixture": 1441,
+      "explicit_with_fixture": 1611
+    },
+    {
+      "policy": "replace",
+      "encoding": "o200k_base",
+      "scope": 343,
+      "explicit": 489,
+      "common_fixture": 1102,
+      "scope_with_fixture": 1445,
+      "explicit_with_fixture": 1591
+    },
+    {
+      "policy": "replace",
+      "encoding": "cl100k_base",
+      "scope": 342,
+      "explicit": 488,
+      "common_fixture": 1099,
+      "scope_with_fixture": 1441,
+      "explicit_with_fixture": 1587
+    }
+  ],
+  "native": [
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "entry": "run",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 15456,
+        "text_bytes": 2369,
+        "export_bytes": 570,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 15063,
+        "text_bytes": 2401,
+        "export_bytes": 601,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    },
+    {
+      "policy": "keep",
+      "strategy": "inline",
+      "entry": "early",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 9514,
+        "text_bytes": 2081,
+        "export_bytes": 281,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 6774,
+        "text_bytes": 2081,
+        "export_bytes": 281,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "entry": "run",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 16203,
+        "text_bytes": 2385,
+        "export_bytes": 582,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 15244,
+        "text_bytes": 2401,
+        "export_bytes": 601,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    },
+    {
+      "policy": "keep",
+      "strategy": "shared",
+      "entry": "early",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 8764,
+        "text_bytes": 2113,
+        "export_bytes": 312,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 6774,
+        "text_bytes": 2081,
+        "export_bytes": 281,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "entry": "run",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 15150,
+        "text_bytes": 2353,
+        "export_bytes": 547,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 15144,
+        "text_bytes": 2369,
+        "export_bytes": 570,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    },
+    {
+      "policy": "replace",
+      "strategy": "inline",
+      "entry": "early",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 8903,
+        "text_bytes": 2081,
+        "export_bytes": 281,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 6774,
+        "text_bytes": 2081,
+        "export_bytes": 281,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "entry": "run",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 15919,
+        "text_bytes": 2353,
+        "export_bytes": 549,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 15325,
+        "text_bytes": 2369,
+        "export_bytes": 570,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    },
+    {
+      "policy": "replace",
+      "strategy": "shared",
+      "entry": "early",
+      "explicit": {
+        "elf_bytes": 16336,
+        "c_bytes": 8480,
+        "text_bytes": 2113,
+        "export_bytes": 312,
+        "needed": [
+          "libc.so.6"
+        ]
+      },
+      "scope": {
+        "elf_bytes": 16336,
+        "c_bytes": 6774,
+        "text_bytes": 2081,
+        "export_bytes": 281,
+        "needed": [
+          "libc.so.6"
+        ]
+      }
+    }
+  ],
+  "scope": "Historical qualified O2 artifacts under the same recorded compiler/flags. Source inventory includes whole clients and a separately charged common fixture. No new execution, timing, complete deployment or whole-agent/Core token claim.",
+  "common_fixture_paths": [
+    "surface/tests/resources/loops/provider.vive",
+    "surface/tests/resources/failure-scope/loops/observer.c"
+  ]
+}
