@@ -540,42 +540,76 @@ private proc slice_word in view:slice<word> val i:word value?:word ok = value er
   return ok
 end
 
-# Stop at the first unequal group. Within each group the independent
-# comparisons contribute to one difference word.
+# Each lane reads its two adjacent source words independently. Bounds come
+# from the input views, so the native optimizer can combine adjacent lanes.
+private proc shifted_group in left:slice<word> right:slice<word> val count:word val shift:word val inverse:word equal?:word ok = equal err =
+  locals i:word next:word bits:word actual:word high:word low:word term:word part:word
+  set i 0
+  set bits 0
+next_lane:
+  lt i count else done
+  call slice_word left i actual ?
+  call slice_word right i high ?
+  add next i 1
+  call slice_word right next low ?
+  shl term high shift
+  shr part low inverse
+  or term term part
+  xor term term actual
+  or bits bits term
+  drop actual
+  drop high
+  drop low
+  set i next
+  jump next_lane
+done:
+  select.eq equal bits 0 1 0
+  return ok
+end
+
+# Full groups have the same two checked extents on every iteration. The
+# final group opens just the initialized words that the remaining bytes need.
 private proc equal_shifted in left:slice<word> right:slice<word> val words:word val offset:word equal?:word ok = equal err =
-  locals i:word stop:word bits:word x:word y:word term:word carry:word shift:word inverse:word part:word read:word
+  locals a:slice<word> b:slice<word> i:word remaining:word extra:word shift:word inverse:word same:word
   shl shift offset 3
   sub inverse 64 shift
-  call slice_word right 0 carry ?
   set i 0
 group:
-  eq i words -> same begin
-begin:
-  add stop i 16
-  select.lt stop stop words stop words
-  set bits 0
-compare:
-  call slice_word left i x ?
-  add read i 1
-  call slice_word right read y ?
-  shl term carry shift
-  shr part y inverse
-  or term term part
-  xor term term x
-  set carry y
-  or bits bits term
-  drop x
-  drop y
-  add i i 1
-  lt i stop -> compare inspect
-inspect:
-  eq bits 0 -> group different
-same:
+  sub remaining words i
+  lt remaining 64 -> tail full
+full:
+  slice.open a left i 64 ?
+  slice.open b right i 65 else held_a
+  call shifted_group a b 64 shift inverse same else held_both
+  drop b
+  drop a
+  eq same 0 -> different advance
+advance:
+  drop same
+  add i i 64
+  jump group
+tail:
+  eq remaining 0 -> finished last
+last:
+  add extra remaining 1
+  slice.open a left i remaining ?
+  slice.open b right i extra else held_a
+  call shifted_group a b remaining shift inverse equal -> last_done held_both
+last_done:
+  drop b
+  drop a
+  return ok
+finished:
   set equal 1
   return ok
 different:
   set equal 0
   return ok
+held_both:
+  drop b
+held_a:
+  drop a
+  return err
 end
 
 private proc equal_middle in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val words:word equal?:word ok = equal err =
