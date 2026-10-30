@@ -1422,3 +1422,5 @@ Interface review at `edb56259b1359e4718ef54014b678c5aa67f927f`: The native expor
 Interface review at `9ec87d7dd8e99e93768309dd0179b0dc7e55f71e`: The proof of window_equal_lane now derives byte independence from carry-free word addition. Lean 4.19 checks the original statement with propext, Classical.choice and Quot.sound. The byte mask, source program, runner, and Surface lowering are unchanged.
 
 Interface review at `b59974c6392592d3868943af4e39ca088f76ae72`: Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs.
+
+Interface review at `36dbfc808beb82f078e38b864656a35b10c0e8e9`: VC-008 admits incoming read-only word spans through the joined borrow rule. Readers may overlap. A writable byte range stays disjoint from other access, and native guards compare word spans in bytes. The caller retains its backing through the join. The current text library, its byte-window proofs and the Surface scalar connector retain their separate evidence.

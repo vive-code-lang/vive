@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 73,
-  "core_reviewed_commit": "b59974c6392592d3868943af4e39ca088f76ae72",
+  "core_reviewed_commit": "36dbfc808beb82f078e38b864656a35b10c0e8e9",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -224,7 +224,7 @@
       "id": "VC-008",
       "title": "Scopes own child work",
       "surface_status": "specified-candidate",
-      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and byte descriptors. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming byte views until the join. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.",
+      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and word or byte views. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming read-only word spans or byte views until the join. Overlapping reads are allowed and writable byte ranges must be disjoint from other accesses. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.",
       "connector_status": "pending",
       "profiles": [
         "system",

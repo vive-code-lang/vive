@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b59974c6392592d3868943af4e39ca088f76ae72",
+  "reviewed_commit": "36dbfc808beb82f078e38b864656a35b10c0e8e9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1477,5 +1477,5 @@
       "path": "core/bench/utf8-mutate/window_fixture.vive"
     }
   ],
-  "review_reason": "Review adjacent byte searches, overlapping immutable word spans, matched instruction counts and kernel-checked library proofs."
+  "review_reason": "VC-008 admits incoming read-only word spans through the joined borrow rule. Readers may overlap. A writable byte range stays disjoint from other access, and native guards compare word spans in bytes. The caller retains its backing through the join. The current text library, its byte-window proofs and the Surface scalar connector retain their separate evidence."
 }
