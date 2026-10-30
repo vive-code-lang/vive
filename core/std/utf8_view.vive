@@ -851,6 +851,7 @@ front:
 forward_scan:
   eq rest 0 -> missing distant_right
 distant_right:
+  drop lane
   add base start width
   call utf8_string_find_byte text base rest 10 0 lane ?
   add offset width lane
