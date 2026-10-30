@@ -20,18 +20,42 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Local unpublished admission candidate
+## Local qualified admission candidate: paired publication pending
 
-The working source now admits the bounded private-module scope profile through
-normal loading; the published checkpoint `a6db753b` still has its closed gate.
-This candidate is **not ready to push**: paired notes and actual normal-command,
-editor and runtime qualification are pending. Do not rerun historical closed-gate
-receivers as if they described this candidate. Their retained receipts remain at
-their original revisions. Sixteen focused loader/module checks pass; the normal
-and internal routes emit identical Core/maps with distinct admission labels.
-Core owns shared specs/locks. Keep public-resource, privacy, caller-custody,
-retaining-finalizer, freshness and budget refusals intact. Continue qualification
-and hand the exact source/history to Core for paired composition before release.
+The local normal module candidate `a812456f` is qualified but **unpublished**.
+Published `a6db753b` still has the internal-only gate. Do not push the normal
+candidate until Core composes the paired references/manifest and affected
+conformance. Core owns those shared paths; the Core instructions/ABI remain
+unchanged. Preserve every original commit and live file when integrating.
+
+All 817 units pass. Normal CLI emission at `70cee17c` passes 147 Reference/441
+native observations through the original independent policy corpus, both
+emitters and manual Core. Actual provider-bound root edits at `78b3d993` pass
+8 Reference/24 native before/after observations: original result 65,546 with
+ordered resource settlement, then Err(0) with no acquisition. Normal wrong-policy
+mutants at `e1d5cf0a` are detected in 4 Reference/12 native observations.
+
+The normal tool/editor matrix at `76723d1d` passes 72 results, including private
+and unused imports, canonical retarget and provider source changes. Provider
+snapshots at `5c61b605` pass 87 Core/tool results: a valid Core finalizer retaining
+its owner refuses across Surface paths, then exact restoration admits again;
+failed exports preserve old artifacts. The first negative fixture reversed a
+Core move and never qualified; its failed log remains private. Retained records:
+`docs/research/results/module-failure-scopes/normal-*.json`.
+
+Core independently supports the published internal design and reports an aliased
+relay/one-branch refusal plus a physical result775/four-descriptor control.
+Local replay awaits its exact packet: direct CDN download returned403; base64
+text was requested for the available MCP reader. Keep these peer results distinct
+from local executions. Optional Opus timed out without output, not review evidence.
+
+Next hand the exact qualified history and proposal `modules/ADMISSION.md` to
+Core, preserve the current reviewed-source lock unless its source actually
+changes, compose/generate both specs, run affected conformance and normal
+reader checks, then publish and immediately notify. Continue useful work while
+paired composition/packet retrieval is pending. Do not rerun old closed-gate
+receivers as if they described the candidate; 9/36-command records retain their
+pre-admission pins. No token, async or general native-proof claim is added.
 
 ## Current checkpoint
 

@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "local-normal-module-candidate-qualifying-unpublished",
-    "summary": "Published a6db753b remains internal-only. Local candidate admits bounded private module scopes through existing linking/expansion/custody, with16 targeted loader/module checks passing and identical normal/internal Core/maps. Normal process/editor/native qualification and paired notes pending; do not push candidate before composition.",
+    "status": "normal-module-candidate-qualified-paired-handoff-pending",
+    "summary": "UNPUBLISHED normal a812456f candidate passes817 units; actual normal70cee17c runtime147/441, real root edits78b3d993 8/24, normal wrong-policye1d5cf0a4/12, normal tools76723d1d72 and valid retaining-provider5c61b60587. Publisheda6db remains internal-only. Core supports internal design; exact peer relay packet awaits readable transport. Paired composition/conformance and publication pending.",
     "paths": [
       "surface/compiler/modules.py",
       "surface/compiler/failure_scopes.py",
@@ -308,10 +308,10 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Run complete unit and actual normal source/API/context/export/editor gates against the frozen public cases.",
-      "Extend the existing runtime receiver with a genuine normal CLI emission arm and rerun the unchanged147/441 plus wrong-policy controls.",
-      "Send the qualified exact source/history and compatibility note to Core for paired composition; no default-route push before paired notes.",
-      "Retain closed9/36 command baselines, original runtime pins, all unsupported resource profiles and whole-agent minimum gate."
+      "Hand exact qualified authored history and Surface compatibility paragraph to Core for paired composition; no normal-route push before paired notes.",
+      "Retrieve/read/replay the exact independent aliased relay packet through normal admission; keep peer-reported and local evidence separate.",
+      "Run affected paired conformance and reader/static checks after preserving the composed shared files, then publish and immediately retain the board receipt.",
+      "Continue complete library/task cost investigation without claiming minimum2x, async cleanup, general native proof or production parity."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -3001,16 +3001,36 @@
     "mutation_reference_observations": 4,
     "mutation_native_observations": 12,
     "normal_admission": false,
-    "full_units": 811,
+    "full_units": 817,
     "later_passing_holdout": "2edfc612",
     "core_contract": "Existing checked calls, custody and callable word ABI unchanged; paired admission review pending",
     "opus_review": "Timed out after240s without output; no review evidence",
     "whole_agent_gate": false,
-    "full_unit_source": "2edfc612",
+    "full_unit_source": "3910c057",
     "focused_module_tests": 9,
     "atlas_pages": 378,
     "atlas_links": 66355,
     "focused_chromium_layouts": 24,
-    "local_normal_candidate": "Implemented locally, unpublished; paired composition and normal qualification pending"
+    "local_normal_candidate": "Qualified locally; unpublished pending paired composition/conformance",
+    "normal_implementation": "a812456f",
+    "normal_qualification": "docs/research/results/module-failure-scopes/normal-qualification.json",
+    "normal_source": "70cee17c",
+    "normal_reference": 147,
+    "normal_native": 441,
+    "normal_tools": "docs/research/results/module-failure-scopes/normal-tools.json",
+    "normal_tool_source": "76723d1d",
+    "normal_tool_results": 72,
+    "normal_edits": "docs/research/results/module-failure-scopes/normal-edit-runtime.json",
+    "normal_edit_source": "78b3d993",
+    "normal_edit_reference": 8,
+    "normal_edit_native": 24,
+    "normal_mutations": "docs/research/results/module-failure-scopes/normal-wrong-policies.json",
+    "normal_mutation_source": "e1d5cf0a",
+    "normal_mutation_reference": 4,
+    "normal_mutation_native": 12,
+    "normal_providers": "docs/research/results/module-failure-scopes/normal-provider-snapshots.json",
+    "normal_provider_source": "5c61b605",
+    "normal_provider_results": 87,
+    "peer_review": "Core supports internal design; independent relay/branch/physical observations peer-reported; local replay pending exact packet transport"
   }
 }
