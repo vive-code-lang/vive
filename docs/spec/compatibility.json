@@ -3,7 +3,7 @@
   "edition": "0.1-draft.70",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 77,
+  "contract_revision": 78,
   "core_reviewed_commit": "575a47b22ca935dcd3fe61fa55f94dc5f8bb9323",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -55,14 +55,19 @@
       "surface": "surface/spec/SPEC.md#vc-003",
       "core": "core/spec/SPEC.md#vc-003",
       "evidence": "docs/spec/results/surface-public-outcomes.json",
-      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
       "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+      "module_failure_scope_corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "module_failure_scope_evidence": [
+        "docs/research/results/module-failure-scopes/normal-qualification.json",
+        "docs/research/results/module-failure-scopes/normal-wrong-policies.json"
+      ]
     },
     {
       "id": "VC-004",
@@ -116,14 +121,19 @@
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
       "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
-      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
       "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+      "module_failure_scope_corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "module_failure_scope_evidence": [
+        "docs/research/results/module-failure-scopes/normal-qualification.json",
+        "docs/research/results/module-failure-scopes/normal-provider-snapshots.json"
+      ]
     },
     {
       "id": "VC-005",
@@ -314,14 +324,19 @@
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
       "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
-      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
       "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+      "module_failure_scope_corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "module_failure_scope_evidence": [
+        "docs/research/results/module-failure-scopes/normal-provider-snapshots.json",
+        "docs/research/results/module-failure-scopes/normal-wrong-policies.json"
+      ]
     },
     {
       "id": "VC-012",
@@ -374,14 +389,18 @@
       "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
       "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
       "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
-      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
       "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+      "module_failure_scope_corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "module_failure_scope_evidence": [
+        "docs/research/results/module-failure-scopes/normal-qualification.json"
+      ]
     },
     {
       "id": "VC-013",
@@ -467,14 +486,19 @@
       "surface": "surface/spec/SPEC.md#vc-015",
       "core": "core/spec/SPEC.md#vc-015",
       "evidence": "docs/spec/results/surface-scalar.json",
-      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
       "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+      "module_failure_scope_corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "module_failure_scope_evidence": [
+        "docs/research/results/module-failure-scopes/normal-qualification.json",
+        "docs/research/results/module-failure-scopes/normal-edit-runtime.json"
+      ]
     },
     {
       "id": "VC-016",
@@ -521,14 +545,20 @@
       "surface": "surface/spec/SPEC.md#vc-018",
       "core": "core/spec/SPEC.md#vc-018",
       "evidence": "docs/spec/results/surface-scalar.json",
-      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
       "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+      "module_failure_scope_corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "module_failure_scope_evidence": [
+        "docs/research/results/module-failure-scopes/normal-tools.json",
+        "docs/research/results/module-failure-scopes/normal-provider-snapshots.json",
+        "docs/research/results/module-failure-scopes/normal-edit-runtime.json"
+      ]
     },
     {
       "id": "VC-019",
@@ -543,14 +573,19 @@
       "surface": "surface/spec/SPEC.md#vc-019",
       "core": "core/spec/SPEC.md#vc-019",
       "evidence": "docs/spec/results/surface-scalar.json",
-      "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+      "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
       "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
       "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
       "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
       "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
       "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
       "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+      "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+      "module_failure_scope_corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "module_failure_scope_evidence": [
+        "docs/research/results/module-failure-scopes/normal-tools.json",
+        "docs/research/results/module-failure-scopes/normal-qualification.json"
+      ]
     },
     {
       "id": "VC-020",
@@ -3372,7 +3407,7 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit; public opaque resource modules with defining-module-only explicit Core bindings, public retained-owner Surface helpers and unchanged closed host transport; private typed units with one exact incoming word-slice view and one opaque dependent take duty, consumed by a checked terminal on both ordinary exits; no synthetic pending finalizer; bounded standalone synchronous failure bindings under S-OWNER-012 with explicit keep/replace precedence",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; explicit public copyable outcome inputs with complete API closure and canonical tag/active-domain/inactive-padding entry guards; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations; bounded domain/scalar/copyable-outcome module graphs with canonical nominal identity, qualified public access, private resource/provider bindings through one explicit checked Core library and dependency-aware source tools; bounded static imported public-contract forwarding with named scalar literal bindings, unchanged nominal signatures and existing Core admission, including private resource implementations with one explicit checked provider and unchanged acquisition/custody restrictions; private explicit public-Core word instances with finalizer-derived buffer/opaque ordinary owner types, distinct Surface identities and scalar snapshots that may be consumed on either exit; public opaque resource modules with defining-module-only explicit Core bindings, public retained-owner Surface helpers and unchanged closed host transport; private typed units with one exact incoming word-slice view and one opaque dependent take duty, consumed by a checked terminal on both ordinary exits; no synthetic pending finalizer; bounded synchronous failure bindings in private root and imported resource modules under S-OWNER-012 with explicit keep/replace precedence",
     "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-bearing standalone entries; resource-bearing host entries, public scalar-only Core prototypes, imported owner-transition sums, generic imports and multiple Core providers, general re-exports and cyclic module graphs",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
@@ -3496,13 +3531,28 @@
     "lexical_operation_source_evidence": "docs/spec/results/lexical-public/tools.json",
     "lexical_operation_runtime_evidence": "docs/spec/results/lexical-public/runtime.json",
     "lexical_operation_reconciled_evidence": "docs/spec/results/lexical-public/reconciled.json",
-    "failure_scope_scope": "S-OWNER-012: standalone private synchronous failure bindings; explicit keep/replace, at most two live owners, LIFO failure settlement and full custody recheck; no imports, pending duty, loop, incoming owner, owning host ABI or async guarantee",
+    "failure_scope_scope": "S-OWNER-012 permits bounded synchronous failure bindings in root and imported private resource modules. Lexical linking selects each terminal before expansion. One keep/replace policy per function, up to two live owners, reverse-order settlement and ordinary custody rechecking apply to closed copyable wrappers.",
     "failure_scope_corpus": "surface/tests/resources/failure-scope/normal-cases.json",
     "failure_scope_source_receiver": "surface/tests/resources/failure-scope/loader_check.py",
     "failure_scope_runtime_receiver": "surface/tests/resources/failure-scope/check.py",
     "failure_scope_qualification": "Normal public CLI at matching 2d304fab source/tools:108 tool commands;original945 native/315 Reference and neighbor651/217 observations. Finite independent histories; no general native proof or whole-agent cost claim.",
     "failure_scope_tools_evidence": "docs/spec/results/failure-scopes/tools.json",
     "failure_scope_runtime_evidence": "docs/spec/results/failure-scopes/original.json",
-    "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json"
+    "failure_scope_neighbors_evidence": "docs/spec/results/failure-scopes/neighbors.json",
+    "module_failure_scope": {
+      "proposal": "surface/tests/resources/failure-scope/modules/ADMISSION.md",
+      "corpus": "surface/tests/resources/failure-scope/modules/public-cases.json",
+      "source_receiver": "surface/tests/resources/failure-scope/modules/normal_check.py",
+      "runtime_receiver": "surface/tests/resources/failure-scope/modules/check.py",
+      "edited_program_receiver": "surface/tests/resources/failure-scope/modules/edit_runtime.py",
+      "provider_receiver": "surface/tests/resources/failure-scope/modules/provider_check.py",
+      "wrong_policy_receiver": "surface/tests/resources/failure-scope/modules/controls.py",
+      "runtime": "docs/research/results/module-failure-scopes/normal-qualification.json",
+      "edits": "docs/research/results/module-failure-scopes/normal-edit-runtime.json",
+      "controls": "docs/research/results/module-failure-scopes/normal-wrong-policies.json",
+      "tools": "docs/research/results/module-failure-scopes/normal-tools.json",
+      "provider": "docs/research/results/module-failure-scopes/normal-provider-snapshots.json",
+      "qualification": "The normal CLI ran 147 reference and 441 native observations. An actual root-body edit has 8 reference and 24 native observations. Deliberately swapped policies differ in 4 reference and 12 native observations. Each source and tool revision is recorded in its own receipt."
+    }
   }
 }

@@ -1,5 +1,20 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 78
+
+Surface now admits bounded failure bindings in imported modules with private
+resources. Linking resolves the terminal in its declaring module before the
+expanded program goes through the ordinary custody checker. Root wrappers
+expose closed copyable results. The callable ABI and Core source review stay
+at their recorded versions. Existing standalone programs retain their cleanup
+order and error policy.
+
+The affected mappings are VC-003, VC-004, VC-011, VC-012, VC-015, VC-018 and
+VC-019. The [normal receiver](../../surface/tests/resources/failure-scope/modules/normal_check.py)
+checks both query engines. The [edited-program receipt](../research/results/module-failure-scopes/normal-edit-runtime.json)
+records the root edit and both execution grades. The profile covers synchronous
+ordinary failures. General asynchronous cleanup and whole-agent costs remain open.
+
 ## 0.1-draft.70 - contract revision 73
 
 The library can lend a logical byte window from an initialized shared word slice. Nested windows retain their original source and permit reads only inside their own extent. Borrowed UTF-8 strings use these rules for literal searches in either direction and for split results anchored to the haystack. The Core and Surface grammars are unchanged. [Library rule](../../core/spec/SPEC.md#packed-word-byte-windows) · [Search and projection checks](../../core/bench/utf8-mutate/README.md)

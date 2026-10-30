@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 77.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 78.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `575a47b22ca935dcd3fe61fa55f94dc5f8bb9323`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -38,7 +38,7 @@ The bounded Result extension admits `Result[A,B]` results when both payloads are
 
 The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 adds bounded standalone failure bindings with explicit error precedence. S-LIBRARY-002
+Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, general resource/concurrency constructs, host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicitly retained owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
 adds explicit private word instances with finalizer-derived buffer or opaque
 nominal storage; general Surface generics remain unsupported. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
@@ -1022,8 +1022,9 @@ or evidence of the whole-agent token-efficiency target.
 ## Access, dependencies and validity
 
 <a id="s-owner-012"></a>
-**S-OWNER-012 - Bounded failure bindings.** A standalone module with private
-synchronous resource declarations may bind an acquisition with:
+**S-OWNER-012 - Bounded failure bindings.** A private synchronous resource may
+be acquired with an explicit failure policy in the root module or an imported
+module. A `keep` binding has this form.
 
 ```vive
 using keep handle := acquire(args);
@@ -1037,10 +1038,13 @@ marked owners. `keep` and `replace` remain ordinary identifiers elsewhere.
 
 A marked function MUST return a scalar `Result` and select one policy for all
 its markers. At most two owners may be live, under S-OWNER-006. It MUST have no
-incoming owner. Imports, public resource declarations, private operation units,
-pending duties and loops in a marked function are outside this profile. An
-unused marked body in a resolved imported module still rejects; reachability
-cannot bypass module admission.
+incoming owner or loop. Every resource declaration in a graph with a marked
+body MUST be private. The loader resolves each type, call and finalizer in its
+defining module before expansion. A public wrapper exposes a closed copyable
+signature. All loaded bodies are checked, including unused imported helpers.
+A caller with a live owner cannot call a helper that acquires another owner,
+including through an import alias. Pending duties and private operation units
+remain outside this profile.
 
 On a supported ordinary failure, remaining marked owners are finalized once in
 reverse acquisition order. A consuming call removes its owner on both ordinary
@@ -1064,12 +1068,14 @@ requires explicit consumption or transfer; the marker is not success cleanup.
 Expansion produces ordinary calls, matches and returns, then repeats full type
 and custody checking. Both callable strategies still require Core admission and
 retain the existing scalar Result export ABI. Modeled traps retain S-OWNER-001's
-separate cleanup behavior; Core/native faults and asynchronous cancellation gain
-no new guarantee. No resource-aware editing command is introduced. Context
-retrieval retains authored bodies and source revisions; API fingerprints still
-describe contracts rather than bodies or provider contents.
+separate cleanup behavior. This rule covers synchronous ordinary exits.
+Context retrieval retains authored bodies and their source revisions. A
+provider-bound edit selects one root body and binds the full Surface import
+graph and the loaded provider sources. A changed private helper or provider
+invalidates the old edit revision.
 
-See the [normal admission contract and qualification guide](../tests/resources/failure-scope/ADMISSION.md).
+[Standalone qualification](../tests/resources/failure-scope/ADMISSION.md) ·
+[Private-module execution results](../../docs/research/results/module-failure-scopes/normal-qualification.json)
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing
