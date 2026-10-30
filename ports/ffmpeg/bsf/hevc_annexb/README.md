@@ -17,6 +17,10 @@ The maintained caller-local FFmpeg build and stock build matched all 212 registe
 The multi-stsd MOV changes configuration on packet three. All implementations produced four packets of 2,192, 31, 1,999 and 35 bytes. The retained third packet still carried 109 bytes of new configuration after filter destruction. The checked raw muxer selected the checked converter, yielding 4,257 bytes. Disabling IRAP insertion in Vive and native C produced the same 4,089-byte stream. Stock and Vive both decoded two 128×128 and two 128×256 frames from the container. The elementary stream has four 128×128 frames in both implementations. On the damaged two_first_slice input, each filter emitted 34 packets and rejected packet 35 with AVERROR_INVALIDDATA. The strict decoder returned exit 183 with the same 93,312,000 picture bytes in two independent stock runs and both checked programs.
 
 
+## Original Clang timing
+
+The F89 FFmpeg port team measured converter source `791357c5` against upstream FFmpeg n8.1.1 (`239f2c73`) with Clang 18.1.3. The external build used Core `c76fe193`, and the caller-local build used Core `4b93b7f5`. The team recorded this run in `400441ff`. [Original builds and measurements](results.json)
+
 | Measurement | Four-frame multi-stsd | 100-frame Dolby Vision |
 | --- | ---: | ---: |
 | Caller-local public filter, CPU relative to stock | 1.021× | 0.992× |
