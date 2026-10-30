@@ -44,9 +44,9 @@ also emits `out/vive_three.rs`. Link the generated C and include the Rust file
 to call `vive_three::call(seed)`. Its `Output` has the same `ok` and named word
 fields as the C result. A `bytes`, `mutbytes` or `span` input becomes a
 call-scoped `&[u8]`, `&mut [u8]` or `&[u64]`. The wrapper supplies each
-pointer and length. The compiled provider must honor any granted foreign
-declarations. Regenerating the symbol without its Rust binding removes the
-generated Rust file.
+pointer and length. An entry with foreign providers exposes an `unsafe` call
+because the caller must uphold their additional preconditions. Regenerating
+the symbol without its Rust binding removes the generated Rust file.
 
 The type `struct vive_three_result` contains `bool ok` followed by one
 `uint64_t` per vacant formal in declaration order. The members are `out_a`,

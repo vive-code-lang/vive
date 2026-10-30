@@ -24,15 +24,18 @@ private def argument : Input → Argument
 
 /-- The private FFI receives the pointer and extent of each Rust borrow. Only
     fresh words leave this call, including when the checked worker refuses. -/
-def render (symbol : String) (shape : ValueSignature) : String :=
+def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) : String :=
   let args := shape.inputs.map argument
   let joined := String.intercalate ", "
+  let safety := if foreignProviders then
+    ["    /// # Safety", "    /// Uphold the preconditions of the linked foreign providers."] else []
   opening symbol ++ String.intercalate "\n" (
     ["#[allow(non_snake_case)]", "pub mod " ++ symbol ++ " {", "    #[repr(C)]", "    pub struct Output {", "        pub ok: bool,"] ++
     shape.fields.map (fun field => s!"        pub {field}: u64,") ++
     ["    }", "    unsafe extern \"C\" {", s!"        #[link_name = \"{symbol}\"]",
-     "        fn entry(" ++ joined (args.flatMap (·.foreign)) ++ ") -> Output;",
-     "    }", "    #[inline]", "    pub fn call(" ++ joined (args.map (·.parameter)) ++ ") -> Output {",
+     "        fn entry(" ++ joined (args.flatMap (·.foreign)) ++ ") -> Output;", "    }"] ++ safety ++
+    ["    #[inline]", "    pub " ++ (if foreignProviders then "unsafe " else "") ++
+     "fn call(" ++ joined (args.map (·.parameter)) ++ ") -> Output {",
      "        unsafe { entry(" ++ joined (args.flatMap (·.actual)) ++ ") }", "    }", "}", ""])
 
 end Vive.Values.Native.RustBindings

@@ -59,7 +59,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
     for (file, unit) in units do
       IO.FS.writeFile file (unit.code ++ "\n")
       writeCompanion (file.withExtension "h") (Values.Native.HostABI.resultHeaderStart unit.symbol) unit.header
-      let binding := if rust then unit.valueSignature.map (Values.Native.RustBindings.render unit.symbol) else none
+      let binding := if rust then unit.valueSignature.map (Values.Native.RustBindings.render unit.symbol (!unit.providers.isEmpty)) else none
       writeCompanion (file.withExtension "rs") (Values.Native.RustBindings.opening unit.symbol) binding
 
 def main : List String → IO UInt32
