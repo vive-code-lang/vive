@@ -1,0 +1,32 @@
+import ../../std/byte_vector.vive
+
+proc seek in input:bytes val start:word val skip:word val count:word val target:word val reverse:word result?:word ok = result err =
+  locals vec:ByteVector root:ref<ByteVector> suffix:slice<u8> part:slice<u8> length:word remaining:word needle:u8
+  u8.from_word needle target ?
+  call byte_vector_from_bytes input vec ?
+  ref.local root vec
+  call byte_vector_len root length else held
+  le start length else held
+  sub remaining length start
+  call byte_vector_slice root start remaining suffix else held
+  slice.open part suffix skip count else held_suffix
+  eq reverse 0 -> front back
+front:
+  slice.find_byte result part needle -> found held_part
+back:
+  slice.rfind_byte result part needle -> found held_part
+found:
+  drop part
+  drop suffix
+  drop root
+  drop vec
+  return ok
+held_part:
+  drop part
+held_suffix:
+  drop suffix
+held:
+  drop root
+  drop vec
+  return err
+end
