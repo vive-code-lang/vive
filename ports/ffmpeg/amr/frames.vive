@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's AMR storage sizes from libavformat/amr.c and libavcodec/amr_parser.c.
+# Copyright (c) 2001 FFmpeg project and (c) 2021 Paul B Mahol.
+import storage
+
+table amr_frame_bytes u8
+  13 14 16 18 20 21 27 32 6 1 1 1 1 1 1 1
+  18 24 33 37 41 47 51 59 61 6 1 1 1 1 1 1
+end
