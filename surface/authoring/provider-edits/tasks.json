@@ -1,0 +1,17 @@
+{
+  "ticket": {
+    "directory": "surface/tests/editing/provider-snapshot/fixtures",
+    "files": {"client.vive": "client.vive", "provider.vive": "provider.vive", "number.vive": "number.vive", "unused.vive": "unused.vive"},
+    "entry": "choose", "old": "return seed;", "new": "return Seed(3);",
+    "trusted_foreign": false,
+    "evidence": "docs/research/results/provider-bound-edits/edits.json"
+  },
+  "file": {
+    "directory": "surface/tests/editing/physical-files",
+    "files": {"helper.vive": "client.vive", "file-provider.vive": "provider.vive"},
+    "entry": "choose", "old": "return Err(0);", "new": "return Err(3);",
+    "trusted_foreign": true,
+    "additional_context": "surface/tests/editing/physical-files/file-observer.c",
+    "evidence": "docs/research/results/provider-bound-edits/physical-files.json"
+  }
+}
