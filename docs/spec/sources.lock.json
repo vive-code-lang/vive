@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1046e9e7845b4bb8222ce5a81076ceee05cf9578",
+  "reviewed_commit": "cddd12e5153a226f1e844c3586784954c73dcfbc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1378,5 +1378,5 @@
       "path": "core/bench/utf8-mutate/PackedCopy.lean"
     }
   ],
-  "review_reason": "Review nativeC public literal and computed table listings, existing private-table visibility, unsigned widths and whole-output initializer refusal. Surface scalar-0 lowering and existing ABI remain compatible."
+  "review_reason": "Reviewed quoted u8 table expansion, width and entry limits, and native FFmpeg format selection against both upstream releases."
 }

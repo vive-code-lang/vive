@@ -1398,3 +1398,5 @@ Interface review at `60c75510fa5b59c96da9db4201f73821d02bd9f0`: Review the owned
 Interface review at `afdf101e059afcedc7ff604d3640c41683e862cd`: Review the initialized word prefix, fallible capacity growth, and typed aligned or shifted copies of owned byte ranges.
 
 Interface review at `1046e9e7845b4bb8222ce5a81076ceee05cf9578`: Review nativeC public literal and computed table listings, existing private-table visibility, unsigned widths and whole-output initializer refusal. Surface scalar-0 lowering and existing ABI remain compatible.
+
+Interface review at `cddd12e5153a226f1e844c3586784954c73dcfbc`: Reviewed quoted u8 table expansion, width and entry limits, and native FFmpeg format selection against both upstream releases.
