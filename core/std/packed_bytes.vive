@@ -193,10 +193,50 @@ refused:
   return err
 end
 
+# Load the next one to eight bytes, left-aligned in a big-endian word.
+# Ignore every byte after the caller's logical limit, including spare space.
+proc packed_prefix_word in key:ref<PackedBytes> index:word limit:word window?:word ok = window err =
+  locals capacity:word data:ref<owner> slot:word skip:word shift:word value:word next:word room:word part:word
+  call packed_len key capacity ?
+  lt index limit else refused
+  le limit capacity else refused
+  ref.field data key data
+  shr slot index 3
+  ref.load value data slot else invalid
+  sub room limit index
+  and skip index 7
+  eq skip 0 -> mask shifted
+shifted:
+  shl shift skip 3
+  shl value value shift
+  sub part 8 skip
+  le room part -> mask second
+second:
+  add slot slot 1
+  ref.load next data slot else invalid
+  sub shift 64 shift
+  shr next next shift
+  or value value next
+mask:
+  lt room 8 else done
+  sub shift 8 room
+  shl shift shift 3
+  shr value value shift
+  shl value value shift
+done:
+  drop data
+  set window value
+  return ok
+invalid:
+  drop data
+refused:
+  return err
+end
+
 # Scan high bits a packed word at a time. At most the caller's logical
 # prefix is counted when its last word also contains unused capacity.
 proc packed_ascii_end in key:ref<PackedBytes> start:word limit:word next?:word ok = next err =
-  locals capacity:word data:ref<owner> at:word slot:word skip:word shift:word value:word room:word step:word
+  locals capacity:word data:ref<owner> at:word slot:word skip:word shift:word value:word room:word step:word lane:word lanes:word other:word
   call packed_len key capacity ?
   le start limit else refused
   le limit capacity else refused
@@ -206,11 +246,31 @@ scan:
   lt at limit else done
   shr slot at 3
   and skip at 7
-  shl shift skip 3
+  sub room limit at
+  eq skip 0 -> aligned single
+aligned:
+  le 32 room else single
   ref.load value data slot else invalid
+  add lane slot 1
+  ref.load lanes data lane else invalid
+  add lane lane 1
+  ref.load other data lane else invalid
+  or lanes lanes other
+  add lane lane 1
+  ref.load other data lane else invalid
+  or lanes lanes other
+  or lanes lanes value
+  and lanes lanes 0x8080808080808080
+  eq lanes 0 -> wide inspect
+wide:
+  add at at 32
+  jump scan
+single:
+  ref.load value data slot else invalid
+inspect:
+  shl shift skip 3
   shl value value shift
   and value value 0x8080808080808080
-  sub room limit at
   eq value 0 -> advance hit
 advance:
   sub step 8 skip

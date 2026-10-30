@@ -48,6 +48,19 @@ absent:
   return err
 end
 
+proc byte_vector_prefix_word in vec:ref<ByteVector> index:word window?:word ok = window err =
+  locals size:word storage:ref<PackedBytes>
+  call byte_vector_len vec size ?
+  ref.field storage vec storage
+  call packed_prefix_word storage index size window -> done failed
+done:
+  drop storage
+  return ok
+failed:
+  drop storage
+  return err
+end
+
 proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
   locals size:word storage:ref<PackedBytes>
   call byte_vector_len vec size ?
