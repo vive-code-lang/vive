@@ -113,4 +113,16 @@ def checkDisposal (p : Checked) (instances : List ProcInstance := []) : Result U
   let size := p.procs.foldl (fun n proc => n + proc.decl.params.length) 1
   discard <| Disposal.close step size (p.procs.map fun proc => (proc.decl.name, []))
 
+namespace Disposal.Analysis
+
+/-- Compile-time access to the checked disposal sites and their actual inference step. -/
+noncomputable abbrev Site := DemandSite
+noncomputable abbrev pc (s : Site) := s.pc
+noncomputable abbrev instruction (s : Site) := s.instruction
+noncomputable abbrev transferred (s : Site) := s.transferred
+noncomputable abbrev select := demandSite?
+noncomputable abbrev infer := demands
+
+end Disposal.Analysis
+
 end Vive.Values

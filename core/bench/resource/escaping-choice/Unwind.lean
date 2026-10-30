@@ -1,4 +1,4 @@
-import Vive.Values.Disposal
+import Vive.Values.Disposal.Unwind
 import Vive.Values.Reference.Machine
 
 /-! A hidden choice can cross a fault only if every possible arm has a legal
@@ -63,3 +63,6 @@ end Vive.Values.EscapingChoice.Unwind
 #print axioms Vive.Values.EscapingChoice.Unwind.admitted_iff
 #print axioms Vive.Values.EscapingChoice.Unwind.hidden_branches
 #print axioms Vive.Values.EscapingChoice.Unwind.fault_unwinds_frames
+
+#print axioms Vive.Values.Disposal.checked_drop_slot
+#print axioms Vive.Values.Disposal.checked_unwind_slot
