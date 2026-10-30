@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fb6fc864d72a3e762b003f9893b1bf7cf29c4f2f",
+  "reviewed_commit": "dd716e5fb4e6eab466c125a4918e5b41b84fc7eb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1606,5 +1606,5 @@
       "path": "core/bench/utf8-mutate/ascii-words-wrong-owner.vive"
     }
   ],
-  "review_reason": "Review four Rust ASCII whitespace methods, mixed cursor directions, exact original string ownership and the lane proof."
+  "review_reason": "The actual joined mobile and scalar inference pass reaches a fixed point or reports a reached call error within its declared iteration bound. It preserves the existing Core and Surface rules and ABI."
 }
