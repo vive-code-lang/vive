@@ -1504,3 +1504,5 @@ Interface review at `bff307525c9b20a4c7b091b840258ee69e7e0788`: Review the share
 Interface review at `7727d2dd65f40c28479b36914f092218d06445ec`: Review the shared line and heap iterator sources and fixtures with the published octet proof and CID records.
 
 Interface review at `cceffbcb2f3007041e852f33fbb501764c1a7aac`: Review cloned double-ended line cursors and heap iterators that retain their original owners. LF/CRLF clipping, exact remaining lengths, retained residents and owner-origin refusals use the existing storage contract. Preserve the original 58d98/600bb runtime and marked-cost evidence; Core native interfaces and the pending Surface connectors remain unchanged.
+
+Interface review at `4c001d097b566ca933eb919a1d0440d91e5642a9`: Review exhaustive octet declaration-type projections and the scalar/nested-slice regression. This restores u8 metadata already defined by Core while preserving Surface word-only admission, host transport, all contracts and fixtures.
