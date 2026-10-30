@@ -95,9 +95,8 @@ end
 
 # Write the entire packed key in byte order after checking the destination.
 # A partial final word contributes only its leading initialized bytes.
-proc packed_write in key:ref<PackedBytes> out:mutbytes offset:word ok = err =
-  locals data:ref<owner> size:word cap:word room:word full:word i:word pos:word tail:word value:word byte:word
-  call packed_len key size ?
+private proc write_packed_prefix in key:ref<PackedBytes> out:mutbytes offset:word size:word ok = err =
+  locals data:ref<owner> cap:word room:word full:word i:word pos:word tail:word value:word byte:word
   bytes.len cap out
   le offset cap else refused
   sub room cap offset
@@ -127,6 +126,105 @@ last:
   eq tail 0 -> done last
 done:
   drop data
+  return ok
+invalid:
+  drop data
+refused:
+  return err
+end
+
+proc packed_write in key:ref<PackedBytes> out:mutbytes offset:word ok = err =
+  locals size:word
+  call packed_len key size ?
+  call write_packed_prefix key out offset size ?
+  return ok
+end
+
+proc packed_write_prefix in key:ref<PackedBytes> out:mutbytes offset:word size:word ok = err =
+  locals limit:word
+  call packed_len key limit ?
+  le size limit else refused
+  call write_packed_prefix key out offset size ?
+  return ok
+refused:
+  return err
+end
+
+# Extend a packed byte sequence with zeros. The final partial word was
+# already zero padded; owner.grow zeroes each newly added word.
+proc packed_grow in key:PackedBytes size:word ok = err =
+  locals data:owner old:word words:word tail:word extra:word
+  unpack key data old
+  lt old size else done
+  shr words size 3
+  and tail size 7
+  select.eq extra tail 0 0 1
+  add words words extra
+  owner.grow data words else refused
+  set old size
+done:
+  pack key data old
+  return ok
+refused:
+  pack key data old
+  return err
+end
+
+proc packed_set in key:PackedBytes index:word byte:word ok = err =
+  locals data:owner size:word slot:word shift:word value:word bits:word mask:word
+  unpack key data size
+  lt index size else refused
+  le byte 255 else refused
+  shr slot index 3
+  owner.load value data slot else refused
+  and shift index 7
+  sub shift 7 shift
+  shl shift shift 3
+  shl mask 255 shift
+  xor mask mask 18446744073709551615
+  and value value mask
+  shl bits byte shift
+  or value value bits
+  owner.store data slot value else refused
+  pack key data size
+  return ok
+refused:
+  pack key data size
+  return err
+end
+
+# Scan high bits a packed word at a time. At most the caller's logical
+# prefix is counted when its last word also contains unused capacity.
+proc packed_ascii_end in key:ref<PackedBytes> start:word limit:word next?:word ok = next err =
+  locals capacity:word data:ref<owner> at:word slot:word skip:word shift:word value:word room:word step:word
+  call packed_len key capacity ?
+  le start limit else refused
+  le limit capacity else refused
+  ref.field data key data
+  set at start
+scan:
+  lt at limit else done
+  shr slot at 3
+  and skip at 7
+  shl shift skip 3
+  ref.load value data slot else invalid
+  shl value value shift
+  and value value 0x8080808080808080
+  sub room limit at
+  eq value 0 -> advance hit
+advance:
+  sub step 8 skip
+  select.lt step room step room step
+  add at at step
+  jump scan
+hit:
+  clz step value
+  shr step step 3
+  select.lt step room step room step
+  add at at step
+done:
+  drop data
+  set next at
   return ok
 invalid:
   drop data
