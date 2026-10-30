@@ -11,12 +11,13 @@ MODES=('O0','O2','sanitized')
 def corpus(suite):
     if suite=='loops':path=HERE/'cases.json'
     elif suite=='lazy-locals':path=HERE/'lazy-locals/cases.json'
+    elif suite=='result-alias':path=HERE/'lazy-locals/alias-cases.json'
     elif suite=='singletons':path=HERE.parent/'libraries/singletons/cases.json'
     else:
         assert suite in ('consumed-ok','consumed-err','consumed-both')
         path=HERE.parent/'libraries/writeback/cases.json'
     data=json.loads(path.read_text())
-    if suite not in ('loops','lazy-locals'):
+    if suite not in ('loops','lazy-locals','result-alias'):
         data['cases']=[dict(entry=c['entry'],inputs=c['inputs'],ok=c['expected']['status']=='returned',
             words=c['expected'].get('words',[]),fault=False) for c in data['cases']]
     if suite=='singletons':data['dimensions']={entry:(1,2) for entry in ('none','finish','success_only','repeat')}
@@ -34,7 +35,7 @@ def validate_scalar(data):
     assert data['status']=='passed' and data['working_changes']==[]
     assert re.fullmatch('[0-9a-f]{40}',data['source_revision'])
     assert data['source_revision']==data['core_tools_built_from']
-    freeze='436628b4' if suite=='lazy-locals' else 'e80a1b94' if suite=='loops' else 'retained-preimplementation-singleton-corpus' if suite=='singletons' else 'a1f42e43'
+    freeze='2a430402' if suite=='result-alias' else '436628b4' if suite=='lazy-locals' else 'e80a1b94' if suite=='loops' else 'retained-preimplementation-singleton-corpus' if suite=='singletons' else 'a1f42e43'
     assert data['oracle_freeze']==freeze
     assert data['emitter'] in ('baseline','temporary','lazy')
     assert data['reference_observations']==2*len(cases['cases'])

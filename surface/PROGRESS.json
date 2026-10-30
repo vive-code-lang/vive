@@ -294,7 +294,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "temporary-output-word-experiment",
+    "status": "lazy-scalar-scratch-experiment",
     "summary": "Normal failure bindings and containment optimization remain qualified; Core independently reviewed their behavior. The opt-in call-local scalar-output emitter passes retained loop/branch, consumed-input, singleton, resource, owner and mutation histories. Resource O2 text falls 32\u201348 bytes, but executable file sizes and scalar text remain unchanged. Default emitter and paired D70/C72 contracts are unchanged.",
     "paths": [
       "surface/tests/resources/stored-choice",
@@ -315,7 +315,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "7956a363",
+    "published_checkpoint": "5dcdcdfe72baae40fafc45b8a7c9e75056df517a",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1120,6 +1120,17 @@
       "unit_tests": 715,
       "measurement": "Resource O2 text replace 4553\u21924505, keep 4569\u21924537; both ELF files remain 21680 B. Four scalar O2 text/file sizes unchanged. Remaining text gaps 112/128 B versus manual Core.",
       "postmerge": "Tools rebuilt at4bbdcf56 after Core structured-loop extraction:40 resource Core rechecks and identical C exports; fresh50 Reference/150 native scalar loop observations pass. Historical results retain their actual revisions."
+    },
+    "lazy_scalar_locals": {
+      "status": "opt-in-scalar-qualified-resource-replay-next",
+      "implementation": "8ff9869e",
+      "contract": "surface/tests/temporary-words/lazy-locals/CONTRACT.md",
+      "freeze": "436628b4",
+      "additional_alias_holdout": "2a430402",
+      "initial_reference": 168,
+      "initial_native": 504,
+      "default_emitter": "unchanged",
+      "next": "Qualify resource and retained-owner histories, compare code/file sizes, test alias initialization ordering and definite-assignment mutations; no normal switch yet"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
