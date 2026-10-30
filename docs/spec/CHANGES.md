@@ -1335,3 +1335,5 @@ Interface review at `49c518b3e164d6d39df6b1287327f590ad218f78`: Reviewed the lit
 
 
 Interface review at `b69890b9c212fb784ec9e9aca221b25a079d8784`: Reviewed the two slice-sorting modules and their eighteen retained fixture, oracle, clock-preparation and coverage files at this merged revision. The library uses existing static methods, borrowed K:ord comparison and ordinary custody/outcome rules; Surface grammar, Core language admission and ABI remain unchanged. The original timing runs and a2a2968/4de3387 program checks retain their recorded revisions.
+
+Interface review at `5652a3f5cdaf0601d98869cb239838a3a7a02d16`: Reviewed occupied sparse rotation and in-place deque conversion on public 5dcdcdfe. Ordered bounds and continuous occupancy are checked before the first write. Both exits preserve allocator memory, and successful rotation preserves the original residents. The deque retains capacity and logical order. The existing Surface grammar and lowering are unchanged.
