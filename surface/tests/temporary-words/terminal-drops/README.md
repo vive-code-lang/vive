@@ -44,10 +44,19 @@ optimized text sections and executable sizes:
 The C output matches the earlier terminal screen byte-for-byte. Its older warm
 timing observations retain their original revision; they are not a fresh timing
 result for this repair. These are fixture artifacts, not deployed application
-sizes. Keep this experiment separate and unselected while independent review
-checks the projected-observation boundary. Focus subsequent work on complete
+sizes. Keep this experiment separate and unselected. Focus subsequent work on complete
 authoring/compile cost and useful language coverage instead of treating smaller
 intermediate text as the deployment goal.
+
+Core's independent review of public `dc33cc70` reports 176 Reference and 448
+native calls, including 64 physical file opens/closes with intact contents and
+zero live files. It reports matching formal projections in 24 pairs, all five
+proofs/eight observer controls, six preserved source-map pairs and 20 matching
+imported-fault observations. Its shared file entry stays 247 text bytes and
+16,768 ELF bytes while generated C shrinks. These are peer-reported results,
+not additions to the local receipts above; exact sources were requested for a
+later replay. The bounded review is complete without a default promotion,
+whole-frame or equal-fuel claim.
 
 Run the peer receiver with `--mode terminal`. The failure-scope receiver takes
 `--normal --omit-scratch-drops`; both require the pinned Lake, actual tool-build

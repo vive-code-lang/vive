@@ -121,6 +121,32 @@ def edit_lock():
             fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
 
+def publish(path, updated, info, verify):
+    """Publish one file after the caller's final checks, under edit_lock."""
+    fd, temporary = tempfile.mkstemp(prefix='.' + path.name + '.edit-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            os.fchmod(stream.fileno(), stat.S_IMODE(info.st_mode))
+            stream.write(updated)
+            stream.flush()
+            os.fsync(stream.fileno())
+        verify()
+        os.replace(temporary, path)
+        # Publication already happened if the following durability check fails.
+        try:
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        except OSError as error:
+            return dict(durability='unconfirmed', warning=str(error))
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return dict(durability='fsync-completed')
+
+
 def apply(path, entry, expected, body):
     # Parsing one block to EOF prevents injecting sibling declarations.
     fragment = Parser(body, allow_imports=True)
@@ -138,34 +164,14 @@ def apply(path, entry, expected, body):
         new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
         new_graph.check(new_root)
         new_revision = source_revision(new_graph, new_root)
-        fd, temporary = tempfile.mkstemp(prefix='.' + path.name + '.edit-', dir=path.parent)
-        try:
-            with os.fdopen(fd, 'wb') as stream:
-                os.fchmod(stream.fileno(), stat.S_IMODE(info.st_mode))
-                stream.write(updated)
-                stream.flush()
-                os.fsync(stream.fileno())
+        def verify():
             current, current_info = read_source(path)
             if current != data or (current_info.st_dev, current_info.st_ino, current_info.st_mtime_ns) != (
                     info.st_dev, info.st_ino, info.st_mtime_ns) or not graph.unchanged() or not new_graph.unchanged():
                 raise EditError('E_STALE', 'source changed during validation; edit not published')
-            os.replace(temporary, path)
-            # A failed directory fsync means publication happened but durability is uncertain.
-            try:
-                directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
-                try:
-                    os.fsync(directory)
-                finally:
-                    os.close(directory)
-            except OSError as error:
-                return dict(status='applied', revision=new_revision, validation='surface-check-passed',
-                            core_admission='not-run', durability='unconfirmed', warning=str(error),
-                            **revision_scope(new_root))
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
+        durability = publish(path, updated, info, verify)
         return dict(status='applied', revision=new_revision, validation='surface-check-passed',
-                    core_admission='not-run', durability='fsync-completed', **revision_scope(new_root))
+                    core_admission='not-run', **durability, **revision_scope(new_root))
 
 
 def main(argv=None):

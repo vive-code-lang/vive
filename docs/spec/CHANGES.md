@@ -16,6 +16,21 @@ source lock and all 409 entries remain unchanged, including nested child views,
 Native.Operands and cached-key notes. Historical experiment/internal-loader
 records retain their actual source pins; normal CLI qualification is separate.
 
+### Internal tooling and disposal review
+
+The [provider-bound edit experiment](../../surface/tests/editing/provider-snapshot/README.md)
+uses existing Core loading/declaration checks and Surface custody rules. It
+changes neither grammar, resource meaning, callable ABI nor normal editor
+admission; both paired references and the compatibility manifest remain valid.
+Its atomic writer publishes one source file, not a multi-file transaction or a
+claim of provider behavior preservation.
+
+Core's `f8cba68e` disposal-demand preparation preserves the existing fixed-point
+requirements, source-order diagnostics and disposal contract. The integration
+review at `2247987d` and 64 unchanged emitted C products are recorded separately
+from this edition's `b69890b9` source-review pin. No new public interface or
+contract revision follows from that internal refactor.
+
 ## 0.1-draft.69 - contract revision 71
 
 Core storage can split a checked mutable child again with the existing `split.call` form. Both descendants stay within the parent. A cut outside the parent refuses before callback entry. A live shared view still prevents a mutable call on the same backing. Surface scalar-0 retains its current grammar. [Core rule](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Owning endpoint examples](../../core/bench/typed-slice-loans/lexical/end_exchanges.vive)

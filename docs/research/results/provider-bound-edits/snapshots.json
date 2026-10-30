@@ -1,0 +1,58 @@
+{
+  "format": "provider-snapshot-v1",
+  "source_revision": "15742687c096938de56c395b711f422a909b81a7",
+  "core_tools_built_from": "33c16de9",
+  "source_dirty": false,
+  "scope": "Eight real-loader controls; transport/budget/refresh controls run separately as unit tests",
+  "cases": [
+    {
+      "id": "PS01",
+      "status": "pass",
+      "loaded_files": 3,
+      "ordinary_interface_equal": true,
+      "actual_core_result": 7
+    },
+    {
+      "id": "PS02",
+      "status": "pass",
+      "interface_equal": true,
+      "stale_rejected": true
+    },
+    {
+      "id": "PS03",
+      "status": "pass",
+      "interface_equal": true,
+      "stale_rejected": true,
+      "actual_core_result": 8
+    },
+    {
+      "id": "PS04",
+      "status": "pass",
+      "interface_equal": true,
+      "stale_rejected": true
+    },
+    {
+      "id": "PS05",
+      "status": "pass",
+      "restorations": 3
+    },
+    {
+      "id": "PS06",
+      "status": "pass",
+      "equal_target_bytes": true
+    },
+    {
+      "id": "PS07",
+      "status": "pass",
+      "stale_rejected": true
+    },
+    {
+      "id": "PS08",
+      "status": "pass",
+      "rejected_core": true,
+      "missing_dependency_failed": true
+    }
+  ],
+  "status": "pass",
+  "source_identity": "Local canonical paths plus exact UTF-8; raw paths excluded from receipt"
+}

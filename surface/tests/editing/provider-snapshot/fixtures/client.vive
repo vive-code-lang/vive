@@ -1,0 +1,17 @@
+module editing_ticket;
+domain Seed = 0..9;
+domain Code = 0..9;
+domain Done = 0..0;
+resource Ticket using close_ticket;
+acquire(seed:Seed) -> Result[Ticket,Code];
+close_ticket(take owner:Ticket) -> Result[Done,Code];
+choose(seed:Seed) -> Seed { return seed; }
+pub run(seed:Seed) -> Result[Seed,Code] {
+  match acquire(seed) {
+    Err(e) => { return Err(e); }
+    Ok(owner) => {
+      done := close_ticket(owner)?;
+      return Ok(choose(seed));
+    }
+  }
+}
