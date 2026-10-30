@@ -21,6 +21,22 @@ static inline void ff_vive_amrnb_pitch(int *lag, int *fraction, unsigned mode,
     *fraction = (int)fraction_plus_two - 2;
 }
 
+static inline int ff_vive_amrnb_sparse_low(unsigned mode, unsigned subframe,
+                                          const uint16_t *pulses, int *x, float *y)
+{
+    uint64_t shape;
+    vive_amrnb_sparse_low(mode, subframe, pulses[0], pulses[1], &shape);
+    const int count = shape & 7;
+    unsigned signs = (shape >> 3) & 15;
+    shape >>= 7;
+    /* Two positions are written when the 5.9 kbit/s pulses coincide. */
+    for (int i = 0; i < (count < 2 ? 2 : count); i++, shape >>= 6)
+        x[i] = shape & 63;
+    for (int i = 0; i < count; i++, signs >>= 1)
+        y[i] = signs & 1 ? 1.0f : -1.0f;
+    return count;
+}
+
 static inline void ff_vive_amrwb_pitch(int *lag, int *fraction, uint8_t *base,
                                        unsigned mode, unsigned subframe, unsigned index)
 {
