@@ -120,6 +120,28 @@ theorem edit_child_resident (cells : Array α) (before after : List α) (old upd
   rw [Compaction.startAt_next_split cells before after old split]
   simp [Compaction.keep, Compaction.close, Compaction.finish, Compaction.contents, List.append_assoc]
 
+/-- A live read in the other child sees the original value after an edit,
+    including when the callback reports ordinary refusal after writing. -/
+theorem read_outside_edit (cells : Array α) (before after : List α) (old updated : α)
+    (split : cells.toList = before ++ old :: after) (outside : i ≠ before.length) :
+    (do let (original, cursor) ← (Compaction.startAt cells before.length).next
+        let kept ← cursor.keep updated
+        return (original, ← kept.close)).map (fun (r : α × Array α) => r.2[i]?) = some cells[i]? := by
+  rw [edit_child_resident cells before after old updated split]
+  apply congrArg some
+  change (before ++ updated :: after).toArray[i]? = cells[i]?
+  calc
+    _ = (before ++ updated :: after)[i]? := List.getElem?_toArray
+    _ = (before ++ old :: after)[i]? := by
+      by_cases left : i < before.length
+      · simp [List.getElem?_append_left left]
+      · have right : before.length ≤ i := Nat.le_of_not_lt left
+        rw [List.getElem?_append_right right, List.getElem?_append_right right]
+        cases h : i - before.length with
+        | zero => omega
+        | succ n => rfl
+    _ = cells[i]? := by rw [← split]; exact Array.getElem?_toList
+
 /-- Reversing the exact middle child keeps both exterior lists in place. -/
 theorem reverse_child_residents (before middle after : List α) :
     IndexedBuffer.reverseRange (before ++ middle ++ after).toArray before.length middle.length =

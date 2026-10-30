@@ -1,4 +1,4 @@
-import Vive.Values.Check.Arguments
+import Vive.Values.Check.ChildLoans
 
 /-! Ownership requirements and outgoing slot states for an instruction or return. -/
 namespace Vive.Values
@@ -68,6 +68,12 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   let read := fun i => requireState d s i true
   let available := fun i => do
     if SlotState.hasLoan s i then throw s!"'{(slotAt d i).name}' has a live read span or reference"
+  let availableIn := fun (i : Nat) (windows : Option (List Nat)) => do
+    match windows with
+    | none => available i
+    | some bounds =>
+      unless ChildLoans.allows s i bounds do
+        throw s!"'{(slotAt d i).name}' has a live read span or reference"
   let need := fun i => do read i; available i
   let word := readWord d s
   let fresh := fun i => do available i; newValue d s i
@@ -144,6 +150,9 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     pure (s.set! dst (.borrowed src))
   | .openSlice dst src start count => unchanged do
     fresh dst; read src; word start; word count
+    if (slotAt d dst).loanFrom.isNone then
+      if let some first := ChildLoans.window? d src start count then
+        return s.set! dst (.child src first)
     pure (s.set! dst (← borrowState d s dst src))
   | .borrowField dst src field => unchanged do
     fresh dst; read src; pure (s.set! dst (← borrowState d s dst src (some field)))
@@ -166,8 +175,11 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .copyWithin buf first stop dest => unchanged do
     need buf; word first; word stop; word dest; pure s
-  | .extendWithin buf first stop | .reverseRange buf first stop => unchanged do
+  | .extendWithin buf first stop => unchanged do
     need buf; word first; word stop; pure s
+  | .reverseRange buf start count => unchanged do
+    read buf; availableIn buf ((ChildLoans.window? d buf start count).map List.singleton)
+    word start; word count; pure s
   | .copyFromSlice buf first stop src => unchanged do
     need buf; word first; word stop; read src; pure s
   | .appendSlice buf src => unchanged do need buf; read src; pure s
@@ -222,7 +234,9 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
           if callee.liveOnExit true formal then yes := yes.set! actual state
           if callee.liveOnExit false formal then no := no.set! actual state
       else if !formal.ty.isBorrowed then
-        available actual
+        if callee.args.head?.any (·.name == formal.name) then
+          availableIn actual (ChildLoans.callWindows? d callee args)
+        else available actual
         yes := mark yes actual (callee.liveOnExit true formal)
         no := mark no actual (callee.liveOnExit false formal)
     return (yes, no)
