@@ -1,4 +1,4 @@
-import Vive.Values.Instantiation
+import Vive.Values.Instantiation.Callees
 
 /-! Propagate unwinding and worker exclusions over ordinary calls. An unresolved
     library call considers every binding. A concrete caller follows only its own
