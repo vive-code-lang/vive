@@ -259,7 +259,28 @@
  
      return 0;
  }
-@@ -594,7 +641,15 @@
+@@ -522,10 +569,20 @@
+     }
+ 
+     if (qscale != row->last_qscale) {
++#if CONFIG_LIBVIVE_DNXHD
++        if (!vive_dnxhd_scale_weights(ctx->cid_table->luma_weight, 64,
++                                      (uint8_t *)row->luma_scale, sizeof(row->luma_scale),
++                                      qscale, HAVE_BIGENDIAN) ||
++            !vive_dnxhd_scale_weights(ctx->cid_table->chroma_weight, 64,
++                                      (uint8_t *)row->chroma_scale, sizeof(row->chroma_scale),
++                                      qscale, HAVE_BIGENDIAN))
++            return AVERROR_INVALIDDATA;
++#else
+         for (i = 0; i < 64; i++) {
+             row->luma_scale[i]   = qscale * ctx->cid_table->luma_weight[i];
+             row->chroma_scale[i] = qscale * ctx->cid_table->chroma_weight[i];
+         }
++#endif
+         row->last_qscale = qscale;
+     }
+ 
+@@ -594,7 +651,15 @@
                              int rownb, int threadnb)
  {
      const DNXHDContext *ctx = avctx->priv_data;
