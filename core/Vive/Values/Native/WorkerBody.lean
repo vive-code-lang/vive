@@ -1,3 +1,4 @@
+import Vive.Values.Native.ContextCalls
 import Vive.Values.Native.WordBlocks
 import Vive.Values.CLayout.Types
 import Vive.Values.Native.Emitter
@@ -616,6 +617,9 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
 
 def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Option String)
     (tableWords : TableWords) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do
+  let contexts := ContextCalls.plan p
+  let emitters := if contexts.isEmpty then emitters else emitters.map fun e =>
+    { e with inlineCalls := (contexts.lookup e.proc.decl.name).getD [] }
   let wordMaps := CountedMap.plan p
   let emitters := if wordMaps.isEmpty then emitters else emitters.map fun e =>
     let selection := wordMaps.find? (·.name == e.proc.decl.name)

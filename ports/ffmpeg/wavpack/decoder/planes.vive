@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+
+# FFmpeg's bit-reader and model structs are opaque here. Each host operation
+# passes the admitted frame planes to one existing numerical decoder.
+private foreign trusted nounwind proc pcm c ff_vive_wv_render_pcm in job:word coded_stereo:word code?:word ok = code err =
+private foreign trusted nounwind proc dsd_raw c ff_vive_wv_render_raw in job:word coded_stereo:word code?:word ok = code err =
+private foreign trusted nounwind proc dsd_fast c ff_vive_wv_render_fast in job:word coded_stereo:word code?:word ok = code err =
+private foreign trusted nounwind proc dsd_high c ff_vive_wv_render_high in job:word coded_stereo:word code?:word ok = code err =
+
+# The root sees both true output planes even when one coded channel is
+# duplicated. Their disjoint check precedes the first compressed sample.
+proc wv_render_planes in job:word left:mutbytes right:mutbytes dsd:word mode:word coded:word stereo:word result?:word ok = result err =
+  locals rc?:word written?:word
+  eq dsd 0 -> regular one_bit
+regular: call pcm job coded rc ?
+  jump decoded
+one_bit: eq mode 3 -> high check_fast
+high: call dsd_high job coded rc ?
+  jump decoded
+check_fast: eq mode 1 -> fast raw
+fast: call dsd_fast job coded rc ?
+  jump decoded
+raw: call dsd_raw job coded rc ?
+decoded: lt rc 0x8000000000000000 else done
+  eq coded 0 else done
+  eq stereo 0 -> done duplicate
+duplicate: call byte_copy left right written ?
+done: set result rc
+  return ok
+end

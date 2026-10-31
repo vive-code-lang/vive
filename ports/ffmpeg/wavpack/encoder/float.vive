@@ -1,0 +1,247 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import scan.vive
+import ../../../../core/std/bit_packer.vive
+
+# The WavPack representation carries a signed integer approximation in the
+# ordinary stream. This decomposition is shared with the WVX correction writer.
+private proc wv_float_value in mant:word exp:word maximum:word value?:word shift?:word ok = value shift err =
+  locals n:word count:word
+  eq exp 255 -> special finite
+special: set n 0x1000000
+  set count 0
+  jump result
+finite: eq exp 0 -> subnormal normal
+normal: le exp maximum ?
+  sub count maximum exp
+  or n mant 0x800000
+  jump reduce
+subnormal: eq maximum 0 -> tiny previous
+tiny: set count 0
+  jump fraction
+previous: sub count maximum 1
+fraction: set n mant
+reduce: lt count 25 -> right gone
+right: shr n n count
+  jump result
+gone: set n 0
+result: set value n
+  set shift count
+  return ok
+end
+
+private proc wv_float_peak in plane:bytes at:word big:word maximum:word crc:word ok = err =
+  locals bits?:word mant:word exp:word sign:word term:word
+  call read_u32_order plane at big bits ?
+  and mant bits 0x7fffff
+  shr exp bits 23
+  and exp exp 255
+  shr sign bits 31
+  mul crc crc 27
+  mul term mant 9
+  add crc crc term
+  mul term exp 3
+  add crc crc term
+  add crc crc sign
+  and crc crc 0xffffffff
+  eq exp 255 -> done peak
+peak: select.lt maximum maximum exp exp maximum
+done: return ok
+end
+
+# The shifted-out mantissa suffix can contain zeroes, ones or a mixture.
+# The format flags separately record exceptions and encoded zeroes.
+private proc wv_float_normalize in plane:mutbytes at:word big:word maximum:word seen:word marks:word magnitude:word ok = err =
+  locals bits?:word mant:word exp:word sign:word value?:word shift?:word mask:word low:word encoded:word
+  call read_u32_order plane at big bits ?
+  and mant bits 0x7fffff
+  shr exp bits 23
+  and exp exp 255
+  shr sign bits 31
+  call wv_float_value mant exp maximum value shift ?
+  eq exp 255 -> special classify
+special: or marks marks 32
+classify: eq value 0 -> zero nonzero
+zero: or low exp mant
+  eq low 0 -> signed lost
+lost: or marks marks 8
+  jump store
+signed: eq sign 0 -> store negative_zero
+negative_zero: or marks marks 24
+  jump store
+nonzero: eq shift 0 -> store suffix
+suffix: shl mask 1 shift
+  sub mask mask 1
+  and low mant mask
+  eq low 0 -> zeros full
+zeros: or seen seen 1
+  jump store
+full: eq low mask -> ones mixed
+ones: or seen seen 2
+  jump store
+mixed: or seen seen 4
+store: or magnitude magnitude value
+  sub encoded 0 value
+  select.eq encoded sign 0 value encoded
+  and encoded encoded 0xffffffff
+  call write_u32_order plane at big encoded ?
+  return ok
+end
+
+proc wv_scan_float in left:mutbytes right:mutbytes samples:word flags:word big:word header?:word checksum?:word fields?:word extra?:word ok = header checksum fields extra err =
+  locals size:word len:word mono:word at:word maximum:word crc:word marks:word seen:word mag:word shift:word n:word term:word result:word mode:word packed:word
+  le samples 0x1fffffff ?
+  shl size samples 2
+  bytes.len len left
+  le size len ?
+  and mono flags 0x40000004
+  eq mono 0 -> right_size begin
+right_size: bytes.len len right
+  le size len ?
+begin: set at 0
+  set maximum 0
+  set crc 0xffffffff
+peaks: lt at size else convert_start
+  call wv_float_peak left at big maximum crc ?
+  eq mono 0 -> peak_right peak_next
+peak_right: call wv_float_peak right at big maximum crc ?
+peak_next: add at at 4
+  jump peaks
+convert_start: set at 0
+  set marks 0
+  set seen 0
+  set mag 0
+  set shift 0
+convert: lt at size else classify
+  call wv_float_normalize left at big maximum seen marks mag ?
+  eq mono 0 -> convert_right convert_next
+convert_right: call wv_float_normalize right at big maximum seen marks mag ?
+convert_next: add at at 4
+  jump convert
+classify: and n seen 4
+  eq n 0 -> all_bits mixed
+mixed: or marks marks 4
+  jump header_bits
+all_bits: eq seen 2 -> ones one_or_zero
+ones: or marks marks 1
+  jump header_bits
+one_or_zero: eq seen 3 -> same common
+same: or marks marks 2
+  jump header_bits
+common: eq mag 0 -> header_bits low
+low: and n mag 1
+  eq n 0 -> common_shift header_bits
+common_shift: ctz shift mag
+  shr mag mag shift
+  call wv_shift_plane left size shift big ?
+  eq mono 0 -> common_right header_bits
+common_right: call wv_shift_plane right size shift big ?
+header_bits: and result flags 0xff83ffff
+  clz n mag
+  sub n 64 n
+  shl n n 18
+  or result result n
+  and mode marks 0x2e
+  shl term maximum 16
+  shl packed shift 8
+  or packed packed term
+  or packed packed marks
+  set header result
+  set checksum crc
+  set fields packed
+  set extra mode
+  return ok
+end
+
+# Count the variable-length correction before writing when the packet cannot
+# hold the worst-case 33 bits per sample. A short packet keeps every byte.
+private proc wv_float_field in dst:mutbytes writer:LEBitWriter measure:word width:word value:word total:word ok = err =
+  add total total width
+  eq measure 0 -> append done
+append: call bits_le_append dst writer width value ?
+done: return ok
+end
+
+private proc wv_float_bits in src:bytes at:word big:word mode:word maximum:word dst:mutbytes writer:LEBitWriter measure:word total:word ok = err =
+  locals bits?:word mant:word exp:word sign:word value?:word shift?:word n:word
+  call read_u32_order src at big bits ?
+  and mant bits 0x7fffff
+  shr exp bits 23
+  and exp exp 255
+  shr sign bits 31
+  call wv_float_value mant exp maximum value shift ?
+  eq exp 255 -> exceptional finite
+exceptional: eq mant 0 -> infinity payload
+infinity: call wv_float_field dst writer measure 1 0 total ?
+  return ok
+payload: call wv_float_field dst writer measure 1 1 total ?
+  call wv_float_field dst writer measure 23 mant total ?
+  return ok
+finite: eq value 0 -> zero nonzero
+zero: and n mode 8
+  eq n 0 -> done lost_or_zero
+lost_or_zero: or n exp mant
+  eq n 0 -> signed_zero lost
+signed_zero: call wv_float_field dst writer measure 1 0 total ?
+  and n mode 16
+  eq n 0 -> done sign_field
+lost: call wv_float_field dst writer measure 1 1 total ?
+  call wv_float_field dst writer measure 23 mant total ?
+  le 25 maximum -> exponent sign_field
+exponent: call wv_float_field dst writer measure 8 exp total ?
+sign_field: call wv_float_field dst writer measure 1 sign total ?
+  return ok
+nonzero: eq shift 0 -> done suffix
+suffix: and n mode 4
+  eq n 0 -> repeated full
+full: call wv_float_field dst writer measure shift mant total ?
+  return ok
+repeated: and n mode 2
+  eq n 0 -> done one
+one: call wv_float_field dst writer measure 1 mant total ?
+done: return ok
+end
+
+private proc wv_float_bit_rows in left:bytes right:bytes size:word mono:word big:word mode:word maximum:word dst:mutbytes writer:LEBitWriter measure:word total:word ok = err =
+  locals at:word
+  set at 0
+next: lt at size else done
+  call wv_float_bits left at big mode maximum dst writer measure total ?
+  eq mono 0 -> other advance
+other: call wv_float_bits right at big mode maximum dst writer measure total ?
+advance: add at at 4
+  jump next
+done: return ok
+end
+
+proc wv_pack_extra_float in left:bytes right:bytes dst:mutbytes samples:word flags:word mode:word maximum:word big:word written?:word ok = written err =
+  locals size:word len:word mono:word channels:word worst:word total:word writer:LEBitWriter extent?:word
+  le samples 0x1fffffff ?
+  le maximum 254 ?
+  shl size samples 2
+  bytes.len len left
+  le size len ?
+  and mono flags 0x40000004
+  select.eq channels mono 0 2 1
+  eq mono 0 -> right_size capacity
+right_size: bytes.len len right
+  le size len ?
+capacity: bytes.len len dst
+  mul worst samples channels
+  mul worst worst 33
+  add worst worst 7
+  shr worst worst 3
+  set total 0
+  call bits_le_begin 0 writer ?
+  le worst len -> write measure
+measure: call wv_float_bit_rows left right size mono big mode maximum dst writer 1 total else cancel
+  add total total 7
+  shr total total 3
+  le total len else cancel
+  set total 0
+write: call wv_float_bit_rows left right size mono big mode maximum dst writer 0 total else cancel
+  call bits_le_finish dst writer extent else cancel
+  set written extent
+  return ok
+cancel: call bits_le_cancel writer -> refused refused
+refused: return err
+end

@@ -35,6 +35,7 @@ structure Emitter where
   argumentCount : Nat := proc.decl.args.length
   valueInputs : List Nat := []
   inputsByName : InputPlan := {}
+  inlineCalls : List Nat := []
   finiteCaller : Option FiniteFma.Caller := none
   finiteRow : Option FiniteFma.Row := none
   narrowWords : List Nat := []

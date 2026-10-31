@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Raw WavPack output from FFmpeg n8.1.1 libavformat/wvenc.c.
+# Copyright (c) 2013 Konstantin Shishkov, 2012 Paul B Mahol.
+import ../format/header.vive
+
+private foreign trusted nounwind proc set_count c ff_vive_wvm_count in context:word total:word ok = err =
+private foreign trusted nounwind proc write c ff_vive_wvm_write in context:word packet:word ok = err =
+private foreign trusted nounwind proc patch_bytes c ff_vive_wvm_patch in context:word a:word b:word c0:word d:word ok = err =
+private foreign trusted nounwind proc tell c ff_vive_wvm_tell in context:word position?:word ok = position err =
+private foreign trusted nounwind proc seek c ff_vive_wvm_seek in context:word position:word ok = err =
+private foreign trusted nounwind proc tags c ff_vive_wvm_tags in context:word ok = err =
+
+proc wv_mux_samples in data:bytes declared:word count?:word ok = count err =
+  locals size:word payload?:word version?:word total?:word pts?:word samples?:word flags?:word
+  bytes.len size data
+  eq declared size ?
+  call wv_file_block data payload version total pts samples flags ?
+  set count samples
+  return ok
+end
+
+# The packet remains borrowed for this synchronous AVIO write. Like FFmpeg,
+# the muxer accepts the first valid header and copies every supplied byte.
+proc wv_mux_packet in context:word packet:word data:bytes declared:word running:word invalid:word status?:word ok = status err =
+  locals samples?:word next:word
+  call wv_mux_samples data declared samples else refuse
+  add next running samples
+  call set_count context next ?
+  call write context packet ?
+  set status 0
+  return ok
+refuse: set status invalid
+  return ok
+end
+
+# AVIO records a failed write or seek in its own context. The original muxer
+# still attempts the little-endian patch, restoration and APEv2 trailer.
+proc wv_mux_trailer in context:word seekable:word samples:word prefix:mutbytes ok = err =
+  locals pos?:word signed:word encoded:word a:word b:word c0:word d:word
+  eq seekable 0 -> finish count
+count: eq samples 0 -> finish fits
+fits: shr signed samples 63
+  eq signed 1 -> patch unsigned
+unsigned: lt samples 0xffffffff -> patch finish
+patch: and encoded samples 0xffffffff
+  bytes.write prefix 0 u32le encoded ?
+  call tell context pos ?
+  call seek context 12 ?
+  bytes.read a prefix 0 u8 ?
+  bytes.read b prefix 1 u8 ?
+  bytes.read c0 prefix 2 u8 ?
+  bytes.read d prefix 3 u8 ?
+  call patch_bytes context a b c0 d ?
+  call seek context pos ?
+finish: call tags context ?
+  return ok
+end

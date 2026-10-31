@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import block.vive
+import lifetime.vive
+
+resource WvBlockLayout job:word
+
+private foreign trusted nounwind proc default_layout c ff_vive_wv_default_layout in job:word count:word ok = err =
+private foreign trusted nounwind proc mask_layout c ff_vive_wv_mask_layout in job:word mask:word count?:word ok = count err =
+private foreign trusted nounwind proc clear_layout c ff_vive_wv_clear_layout in job:word ok = err =
+private foreign trusted nounwind proc previous c ff_vive_wv_previous_layout in job:word channels?:word rate?:word different?:word had_dsd?:word ok = channels rate different had_dsd err =
+private foreign trusted nounwind proc install c ff_vive_wv_install_layout in job:word rate:word format:word precision:word result?:word ok = result err =
+private foreign trusted nounwind proc output c ff_vive_wv_frame_buffer in job:word samples:word result?:word ok = result err =
+private foreign trusted nounwind proc has_pool c ff_vive_wv_has_pool in context:word present?:word dsd?:word ok = present dsd err =
+private foreign trusted nounwind proc diagnose c ff_vive_wv_setup_log in job:word issue:word ok = err =
+
+private proc drop_layout in layout:WvBlockLayout ok - err -
+  locals job:word
+  unpack layout job
+  call clear_layout job ?
+  return ok
+end
+
+private proc commit_layout in layout:WvBlockLayout hz:word mode:word depth:word code?:word ok hz mode depth code err hz mode depth
+  locals job:word rc?:word
+  unpack layout job
+  call install job hz mode depth rc else refused
+  call clear_layout job ?
+  set code rc
+  return ok
+refused: call clear_layout job -> failed failed
+failed: return err
+end
+
+# A mask and a declared count must agree. Default layouts remain FFmpeg's
+# channel-layout operation, including its handling of unassigned speakers.
+private proc choose_layout in job:word multi:word stereo:word channels:word mask:word layout?:WvBlockLayout selected?:word invalid:word result?:word ok = layout selected result err =
+  locals n?:word count:word raw:word
+  eq multi 0 -> single multiple
+single: add count stereo 1
+  jump unspecified
+multiple: eq mask 0 -> declared masked
+declared: set count channels
+unspecified: call default_layout job count ?
+  jump ready
+masked: call mask_layout job mask n ?
+  set count n
+  eq channels 0 -> ready check
+check: eq count channels -> ready mismatch
+mismatch: call diagnose job 1 ?
+  set result invalid
+  jump deliver
+ready: set result 0
+deliver: set raw job
+  pack layout raw
+  set selected count
+  return ok
+end
+
+# Only the first coded block receives an AVFrame. The output layout is
+# released on every exit, and the prior DSD history is reset before the
+# layout and sample rate are published to the AVCodecContext.
+proc wv_setup_frame in job:word context:word offset:word flags:word custom:word factor:word multi:word stereo:word channels:word mask:word dsd:word mode:word depth:word samples:word max_channels:word stride:word invalid:word nomem:word earlier:word made?:word result?:word ok = made result err =
+  locals rate?:word why?:word layout?:WvBlockLayout selected?:word rc?:word prior?:word old_rate?:word different?:word history?:word target:word reset?:word pool?:word actual_dsd?:word epoch?:word state?:word status:word
+  eq offset 0 -> first later
+later: set made earlier
+  set result 0
+  return ok
+first: call wv_block_rate flags custom factor rate why ?
+  eq why 0 else bad_rate
+  call choose_layout job multi stereo channels mask layout selected invalid rc ?
+  eq rc 0 else bad_layout
+  drop rc
+  call previous job prior old_rate different history else lost
+  eq dsd 0 -> regular one_bit
+regular: eq history 0 -> publish clear
+clear: set target 0
+  jump resize
+one_bit: eq selected prior else initialize
+  eq different 0 else initialize
+  eq rate old_rate -> publish initialize
+initialize: set target selected
+resize: call wv_reset_refs context target max_channels stride invalid nomem reset else lost
+  eq reset 0 else bad_history
+publish: call commit_layout layout rate mode depth rc ?
+  eq rc 0 else copied_error
+  drop rc
+  call output job samples rc ?
+  eq rc 0 else copied_error
+  drop rc
+  call has_pool context pool actual_dsd ?
+  call wv_finish_thread context pool actual_dsd nomem epoch state ?
+  or made earlier epoch
+  set result state
+  return ok
+bad_rate: eq why 1 -> missing_rate refuse_rate
+missing_rate: call diagnose job 0 ?
+refuse_rate: set status invalid
+  jump failure
+bad_layout: set status rc
+  jump discard
+bad_history: call diagnose job 2 else lost
+  set status reset
+discard: call drop_layout layout ?
+  jump failure
+copied_error: set status rc
+failure: set made 0
+  set result status
+  return ok
+lost: call drop_layout layout -> external external
+external: return err
+end

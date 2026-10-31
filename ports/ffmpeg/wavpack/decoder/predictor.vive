@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+# One decorrelation pass holds delta, term, two weights and two eight-sample
+# histories, all signed 32-bit values. The read cursor rotates modulo eight.
+private proc history in state:mutbytes start:word term:word pos:word prediction?:word index?:word ok = prediction index err =
+  locals at:word one:word two:word t:word
+  and t term 0x80000000
+  eq t 0 else ring
+  lt 8 term -> recent ring
+ring: shl at pos 2
+  add at at start
+  bytes.read prediction state at u32le ?
+  add index pos term
+  and index index 7
+  return ok
+recent: bytes.read one state start u32le ?
+  add at start 4
+  bytes.read two state at u32le ?
+  bytes.write state at u32le one ?
+  and t term 1
+  eq t 0 -> even odd
+odd: shl prediction one 1
+  sub prediction prediction two
+  and prediction prediction 0xffffffff
+  set index 0
+  return ok
+even: mul prediction one 3
+  sub prediction prediction two
+  sar prediction prediction 1 32
+  set index 0
+  return ok
+end
+
+private proc advance in state:mutbytes at:word delta:word prediction:word input:word narrow:word clip:word sample?:word ok = sample err =
+  locals weight:word prod:word w:word a:word sign:word out:word reconstructed:word
+  bytes.read weight state at u32le ?
+  sar w weight 0 32
+  sar a prediction 0 32
+  mul prod w a
+  add prod prod 512
+  eq narrow 0 -> wide short
+wide: sar prod prod 10 64
+  jump finish
+short: sar prod prod 10 32
+finish: add reconstructed input prod
+  and reconstructed reconstructed 0xffffffff
+  and a prediction 0xffffffff
+  eq a 0 -> done nonzero
+nonzero: and out input 0xffffffff
+  eq out 0 -> done adjust
+adjust: xor sign out a
+  and sign sign 0x80000000
+  eq sign 0 -> increase decrease
+increase: add weight weight delta
+  eq clip 0 -> store upper
+upper: sar w weight 0 32
+  shr sign w 63
+  eq sign 0 else store
+  le w 1024 else highest
+  jump store
+highest: set weight 1024
+  jump store
+decrease: sub weight weight delta
+  eq clip 0 -> store lower
+lower: sar w weight 0 32
+  shr sign w 63
+  eq sign 0 -> store negative
+negative: sub a 0 w
+  le a 1024 else lowest
+  jump store
+lowest: set weight 0xfffffc00
+store: and weight weight 0xffffffff
+  bytes.write state at u32le weight ?
+done: set sample reconstructed
+  return ok
+end
+
+private proc ordinary in state:mutbytes base:word side:word term:word delta:word pos:word narrow:word input:word sample?:word ok = sample err =
+  locals start:word off:word predictor?:word slot?:word reconstructed?:word
+  shl start side 5
+  add start start base
+  add start start 16
+  call history state start term pos predictor slot ?
+  shl off side 2
+  add off off base
+  add off off 8
+  call advance state off delta predictor input narrow 0 reconstructed ?
+  shl off slot 2
+  add off off start
+  bytes.write state off u32le reconstructed ?
+  set sample reconstructed
+  return ok
+end
+
+private proc crossed in state:mutbytes base:word term:word delta:word narrow:word left:word right:word l?:word r?:word ok = l r err =
+  locals a:word b:word wa:word wb:word old:word pred:word x?:word y?:word
+  add a base 16
+  add b base 48
+  add wa base 8
+  add wb base 12
+  eq term 0xffffffff -> left_first right_first
+left_first: bytes.read pred state a u32le ?
+  call advance state wa delta pred left narrow 1 x ?
+  call advance state wb delta x right narrow 1 y ?
+  bytes.write state a u32le y ?
+  set l x
+  set r y
+  return ok
+right_first: bytes.read pred state b u32le ?
+  call advance state wb delta pred right narrow 1 y ?
+  eq term 0xfffffffd -> swap current
+swap: bytes.read old state a u32le ?
+  bytes.write state a u32le y ?
+  jump finish
+current: set old y
+finish: call advance state wa delta old left narrow 1 x ?
+  bytes.write state b u32le x ?
+  set l x
+  set r y
+  return ok
+end
+
+private proc absolute32 in value:word result?:word ok = result err =
+  locals sign:word
+  sar result value 0 32
+  shr sign result 63
+  eq sign 0 -> done negative
+negative: sub result 0 result
+done: return ok
+end
+
+proc wv_predict in state:mutbytes terms:word pos:word stereo:word narrow:word joint:word left:word right:word checksum:word l?:word r?:word crc?:word valid?:word ok = l r crc valid err =
+  locals at:word end:word bytes:word sign:word term:word delta:word off:word next_l?:word next_r?:word a?:word b?:word sum:word half:word x:word y:word sum_crc:word accepted:word
+  le terms 16 else refuse
+  lt pos 8 else refuse
+  mul end terms 80
+  bytes.len bytes state
+  le end bytes else refuse
+  and x left 0xffffffff
+  and y right 0xffffffff
+  set at 0
+  jump passes
+passes: lt at end -> another finish
+another: bytes.read delta state at u32le ?
+  add off at 4
+  bytes.read term state off u32le ?
+  eq stereo 0 -> mono pair
+mono: call ordinary state at 0 term delta pos narrow x next_l ?
+  set x next_l
+  drop next_l
+  jump increment
+pair: sar sign term 31 32
+  eq sign 0 -> nonnegative cross
+nonnegative: eq term 0 -> cross positive
+positive: call ordinary state at 0 term delta pos narrow x next_l ?
+  call ordinary state at 1 term delta pos narrow y next_r ?
+  jump save
+cross: call crossed state at term delta narrow x y next_l next_r ?
+save: set x next_l
+  set y next_r
+  drop next_l
+  drop next_r
+increment: add at at 80
+  jump passes
+finish: eq stereo 0 -> lone validate
+lone: eq terms 0 else lone_crc
+  set x 0
+lone_crc: mul sum_crc checksum 3
+  add sum_crc sum_crc x
+  and sum_crc sum_crc 0xffffffff
+  set y 0
+  set accepted 1
+  jump publish
+validate: eq narrow 0 -> unmix bound
+bound: call absolute32 x a ?
+  call absolute32 y b ?
+  add sum a b
+  le sum 524288 else too_large
+unmix: eq joint 0 -> checksum_pair lift
+lift: sar half x 1 32
+  sub y y half
+  and y y 0xffffffff
+  add x x y
+  and x x 0xffffffff
+checksum_pair: mul sum_crc checksum 3
+  add sum_crc sum_crc x
+  mul sum_crc sum_crc 3
+  add sum_crc sum_crc y
+  and sum_crc sum_crc 0xffffffff
+  set accepted 1
+  jump publish
+too_large: set sum_crc checksum
+  set accepted 0
+  jump publish
+publish: set l x
+  set r y
+  set crc sum_crc
+  set valid accepted
+  return ok
+refuse: return err
+end

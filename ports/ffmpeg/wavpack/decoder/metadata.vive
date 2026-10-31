@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# The three integer shift encodings can coexist in a record. Later forms
+# replace the shift while retaining the mask set by the earlier forms.
+proc wv_integer_fields in data:bytes prior_extra:word prior_shift:word prior_and:word prior_or:word extra?:word shift?:word mask_and?:word mask_or?:word code?:word detail?:word ok = extra shift mask_and mask_or code detail err =
+  locals size:word bits:word v:word move:word a:word o:word why:word note:word
+  set bits prior_extra
+  set move prior_shift
+  set a prior_and
+  set o prior_or
+  bytes.len size data
+  eq size 4 else bad_size
+  bytes.read v data 0 u8 ?
+  le v 30 else bad_extra
+  set bits v
+  bytes.read v data 1 u8 ?
+  select.eq move v 0 move v
+  bytes.read v data 2 u8 ?
+  eq v 0 -> duplicate ones
+ones: set a 1
+  set o 1
+  set move v
+duplicate: bytes.read v data 3 u8 ?
+  eq v 0 -> validate duplicate_bit
+duplicate_bit: set a 1
+  set move v
+validate: le move 31 else bad_shift
+  set why 0
+  set note 0
+  jump done
+bad_size: set why 1
+  set note size
+  jump done
+bad_extra: set why 2
+  set note v
+  jump done
+bad_shift: set note move
+  set a 0
+  set o 0
+  set move 0
+  set why 3
+done: set extra bits
+  set shift move
+  set mask_and a
+  set mask_or o
+  set code why
+  set detail note
+  return ok
+end
+
+proc wv_float_fields in data:bytes prior_flags:word prior_shift:word prior_max:word prior_ready:word flags?:word shift?:word max_exp?:word ready?:word code?:word detail?:word ok = flags shift max_exp ready code detail err =
+  locals size:word f:word s:word m:word valid:word why:word note:word
+  set f prior_flags
+  set s prior_shift
+  set m prior_max
+  set valid prior_ready
+  bytes.len size data
+  eq size 4 else bad_size
+  bytes.read f data 0 u8 ?
+  bytes.read s data 1 u8 ?
+  bytes.read m data 2 u8 ?
+  le s 31 else bad_shift
+  set valid 1
+  set why 0
+  set note 0
+  jump done
+bad_size: set why 1
+  set note size
+  jump done
+bad_shift: set note s
+  set s 0
+  set why 2
+done: set flags f
+  set shift s
+  set max_exp m
+  set ready valid
+  set code why
+  set detail note
+  return ok
+end
+
+proc wv_dsd_fields in data:bytes factor?:word mode?:word code?:word ok = factor mode code err =
+  locals size:word exponent:word scale:word kind:word why:word
+  set scale 0
+  set kind 0
+  bytes.len size data
+  le 2 size else short
+  bytes.read exponent data 0 u8 ?
+  le exponent 30 else bad_rate
+  shl scale 1 exponent
+  bytes.read kind data 1 u8 ?
+  le kind 1 -> accepted high
+high: eq kind 3 else bad_mode
+accepted: set why 0
+  jump done
+short: set why 1
+  jump done
+bad_rate: set why 2
+  jump done
+bad_mode: set why 3
+done: set factor scale
+  set mode kind
+  set code why
+  return ok
+end
+
+# PCM requires its corresponding predictor, entropy and sample properties.
+# An insufficient integer correction plane can be ignored while retaining
+# the primary samples. Mixed PCM and DSD blocks invalidate the packet.
+proc wv_metadata_finish in terms:word weights:word history:word entropy:word hybrid_fields:word float_fields:word pcm:word dsd:word hybrid:word floating:word modulation:word extra:word left:word samples:word extra_width:word stereo:word kept?:word short_extra?:word code?:word ok = kept short_extra code err =
+  locals usable:word warning:word why:word want:word sign:word
+  set usable extra
+  set warning 0
+  set why 0
+  eq pcm 0 -> packed predictor
+predictor: lt 0 terms else no_terms
+  lt 0 weights else no_weights
+  lt 0 history else no_history
+  lt 0 entropy else no_entropy
+  eq hybrid 0 -> floats hybrid_mode
+hybrid_mode: lt 0 hybrid_fields else no_hybrid
+floats: eq floating 0 -> correction float_mode
+float_mode: lt 0 float_fields else no_float
+  jump packed
+correction: eq usable 0 -> packed width
+width: mul want samples extra_width
+  shl want want stereo
+  shr sign left 63
+  eq sign 0 else short
+  le want left -> packed short
+short: set usable 0
+  set warning 1
+packed: or want pcm dsd
+  lt 0 want else no_samples
+  eq pcm 0 -> dsd_mode pcm_mode
+pcm_mode: eq modulation 0 else mixed
+dsd_mode: eq dsd 0 -> done needs_dsd
+needs_dsd: eq modulation 1 -> done mixed
+no_terms: set why 1
+  jump done
+no_weights: set why 2
+  jump done
+no_history: set why 3
+  jump done
+no_entropy: set why 4
+  jump done
+no_hybrid: set why 5
+  jump done
+no_float: set why 6
+  jump done
+no_samples: set why 7
+  jump done
+mixed: set why 8
+done: set kept usable
+  set short_extra warning
+  set code why
+  return ok
+end

@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../records.vive
+
+
+# The optional channel record belongs to the initial block. FFmpeg writes
+# zero for unspecified layouts and for native masks wider than the record.
+proc wv_block_preamble in dst:mutbytes index:word samples:word flags:word crc:word order:word speakers:word channels:word hz:word used?:word ok = used err =
+  locals layout:word custom:word mask:word size:word n:word off:word tail:word
+  set layout 0
+  set mask 0
+  and n flags 2048
+  eq n 0 -> rate layout_order
+layout_order: eq order 0 -> channel native
+native: eq order 1 else rate
+  eq speakers 4 -> rate stereo
+stereo: eq speakers 3 -> rate mask_width
+mask_width: shr n speakers 32
+  select.eq mask n 0 speakers 0
+channel: set layout 1
+rate: shr n flags 23
+  and n n 15
+  select.eq custom n 15 1 0
+  shl size layout 3
+  add size size 32
+  mul n custom 6
+  add size size n
+  bytes.len n dst
+  le size n ?
+  bytes.write dst 0 u64le 0x6b707677 ?
+  bytes.write dst 8 u64le 0x410 ?
+  bytes.write dst 16 u32le index ?
+  bytes.write dst 20 u32le samples ?
+  bytes.write dst 24 u32le flags ?
+  bytes.write dst 28 u32le crc ?
+  set off 32
+  eq layout 0 -> samplerate layout_record
+layout_record: call wv_short_record dst off 13 5 ?
+  bytes.write dst 34 u8 channels ?
+  bytes.write dst 35 u32le mask ?
+  bytes.write dst 39 u8 0 ?
+  set off 40
+samplerate: eq custom 0 -> done custom_rate
+custom_rate: call wv_short_record dst off 0x27 3 ?
+  add off off 2
+  and tail hz 0xffffff
+  bytes.write dst off u32le tail ?
+done: set used size
+  return ok
+end
+
+# Integer corrections and floating-point corrections have independently
+# signalled four-byte WavPack records, following the entropy medians.
+proc wv_block_extra_info in dst:mutbytes flags:word floatflags:word shift:word exponent:word sent:word zeros:word ones:word dups:word used?:word ok = used err =
+  locals floating:word integer:word size:word n:word at:word pos:word field:word
+  shr n flags 7
+  and floating n 1
+  shr n n 1
+  and integer n 1
+  add size floating integer
+  mul size size 6
+  bytes.len n dst
+  le size n ?
+  set at 0
+  eq floating 0 -> int_check write_float
+write_float: call wv_short_record dst at 8 4 ?
+  bytes.write dst 2 u8 floatflags ?
+  bytes.write dst 3 u8 shift ?
+  bytes.write dst 4 u8 exponent ?
+  bytes.write dst 5 u8 127 ?
+  set at 6
+int_check: eq integer 0 -> done write_int
+write_int: call wv_short_record dst at 9 4 ?
+  add pos at 2
+  and field sent 255
+  and n zeros 255
+  shl n n 8
+  or field field n
+  and n ones 255
+  shl n n 16
+  or field field n
+  shl n dups 24
+  or field field n
+  bytes.write dst pos u32le field ?
+done: set used size
+  return ok
+end
