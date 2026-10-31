@@ -27,7 +27,7 @@ def expand (d : Proc) : Result Proc := do
   let d ← StagedResults.expand d
   if d.valueInputs.isEmpty then return d
   if d.foreignSymbol.isSome then throw "a value parameter requires a checked procedure body"
-  let reserved := fun (s : String) => s.startsWith "(value input " || s.startsWith "(value copy "
+  let reserved := fun (s : String) => "(value input ".isPrefixOf s || "(value copy ".isPrefixOf s
   if d.slots.any (fun s => reserved s.name) || d.body.any (fun l => l.words.any reserved) then
     throw "reserved value parameter name in procedure"
   copyInputs d d.valueInputs
