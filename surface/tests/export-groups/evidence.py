@@ -119,3 +119,30 @@ def validate_flow(data):
     assert set(commands)==wanted and data['groups']==groups and data['subjects']==subjects and data['runs']==runs
     assert all(data[k]==16 for k in ('admissions','exact_core','exact_c'))
     assert data['reference_observations']==76 and data['native_observations']==228
+
+
+def validate_refusals(data):
+    assert data['route']=='pure-export-group-refusals-v1' and data['status']=='passed' and data['source_dirty'] is False
+    assert data['mode'] in ('candidate','normal') and data['normal_group_admission']==(data['mode']=='normal')
+    assert re.fullmatch('[0-9a-f]{40}',data['source_revision'])
+    frozen=json.loads((HERE/'rejections.json').read_text())
+    cases=[(c,'$RUNS/output-'+c['id'],c['code']) for c in frozen['cases']]
+    cases.extend((dict(id='existing-'+kind,entries=['square']),'$RUNS/existing-'+kind,'S_OUTPUT_EXISTS')
+        for kind in frozen['existing_destinations'])
+    prefix=(['$VIVE_ROOT/.venv/bin/python','$VIVE_ROOT/surface/tools/export_groups.py'] if data['mode']=='candidate'
+        else ['$VIVE_ROOT/surface/vive','emit-core-exports'])
+    commands={r['label']:r for r in data['commands']}
+    assert len(commands)==len(data['commands'])==len(cases)==16
+    wanted=[]
+    for case,destination,code in cases:
+        row=commands[case['id']]
+        assert row['argv']==[*prefix,'$RUNS/input.vive','--output-dir',destination,
+            *[v for e in case['entries'] for v in ('--entry',e)],*case.get('extra',[])]
+        assert row['exit_code']==2 and not row['stdout'] and 'Traceback' not in row['stderr'] and 'outcome' not in row
+        if code=='usage':assert 'usage:' in row['stderr']
+        else:
+            result=json.loads(row['stderr'])
+            assert result['status']=='rejected-core-exports' and result['profile']=='scalar-0' and result['diagnostic']['code']==code
+        wanted.append(dict(id=case['id'],source_unchanged=True,**(
+            dict(existing_preserved=True) if case['id'].startswith('existing-') else dict(output_absent=True))))
+    assert data['cases']==wanted
