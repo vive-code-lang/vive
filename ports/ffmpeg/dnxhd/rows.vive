@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/dnxhddec.c, Copyright (c) 2007 SmartJog S.A. and Baptiste Coudurier,
+# 2011 MirriAd Ltd, 2015 Christophe Gisquet.
+import header.vive
+
+# Validate the on-wire scan table before the decoder dispatches any row.
+# The first bad row and its offset are returned for FFmpeg's diagnostic.
+proc dnxhd_decode_rows in src:bytes prefix:word width:word height:word interlaced:word capacity:word columns?:word rows?:word picture_height?:word data_at?:word reason?:word bad_row?:word bad_offset?:word ok = columns rows picture_height data_at reason bad_row bad_offset err =
+  locals count:word n:word mbh:word pixels:word fields:word start?:word room:word i:word at:word value:word failure_row:word failure_offset:word
+  bytes.len n src
+  bytes.read count src Vc3Picture.rows ?
+  set pixels height
+  add mbh height 15
+  shr mbh mbh 4
+  eq mbh count -> field_height layout
+field_height:
+  shl pixels pixels interlaced
+layout:
+  set failure_row 0
+  set failure_offset 0
+  call dnxhd_data_offset count start ?
+  le count 68 -> check_height tall
+tall:
+  call dnxhd_hr_prefix prefix -> check_height classic_height
+classic_height:
+  # A classic header refuses before establishing a new payload offset.
+  set start 0
+  jump bad_height
+check_height:
+  shl fields count interlaced
+  add mbh pixels 15
+  shr mbh mbh 4
+  le fields mbh -> check_size bad_height
+check_size:
+  le start n -> check_capacity short
+check_capacity:
+  le count capacity -> directory too_many
+directory:
+  sub room n start
+  set i 0
+  set at Vc3Picture.extent
+loop:
+  lt i count -> row done
+row:
+  bytes.read value src at u32be ?
+  le value room -> advance bad_entry
+advance:
+  add at at 4
+  add i i 1
+  jump loop
+done:
+  set reason 0
+  jump publish
+bad_height:
+  set reason 1
+  jump publish
+short:
+  set reason 2
+  jump publish
+too_many:
+  set reason 3
+  jump publish
+bad_entry:
+  set failure_row i
+  set failure_offset value
+  set reason 4
+publish:
+  add columns width 15
+  shr columns columns 4
+  set rows count
+  set picture_height pixels
+  set data_at start
+  set bad_row failure_row
+  set bad_offset failure_offset
+  return ok
+end
+
+# A row worker borrows the already validated header for its single offset.
+proc dnxhd_row_offset in header:bytes row:word offset?:word ok = offset err =
+  locals at:word
+  le row 0xffff ?
+  shl at row 2
+  add at at Vc3Picture.extent
+  bytes.read offset header at u32be ?
+  return ok
+end
