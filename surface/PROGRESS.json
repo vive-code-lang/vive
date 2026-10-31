@@ -323,8 +323,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 383,
-      "atlas_local_links": 67247,
+      "atlas_html_pages": 385,
+      "atlas_local_links": 67594,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -334,7 +334,9 @@
       "module_release_source": "6c4b8879",
       "loop_spec_layouts": 16,
       "loop_doc_layouts": 40,
-      "loop_reader_source": "a883e238"
+      "loop_reader_source": "a883e238",
+      "structured_call_reader_source": "b417a9b9",
+      "structured_call_doc_layouts": 20
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
