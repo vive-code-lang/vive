@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VC-3 scales each of the 64 quantization weights by an 11-bit macroblock value.
+import storage
+
+proc dnxhd_scale_weights in weights:bytes dst:mutbytes qscale:word big_endian:word ok = err =
+  locals size:word i:word at:word value:word
+  bytes.len size weights
+  le 64 size ?
+  bytes.len size dst
+  le 256 size ?
+  le qscale 2047 ?
+  set i 0
+  set at 0
+weight:
+  bytes.load value weights i ?
+  mul value value qscale
+  eq big_endian 0 -> write_le write_be
+write_le:
+  bytes.write dst at u32le value ?
+  jump next
+write_be:
+  bytes.write dst at u32be value ?
+next:
+  add i i 1
+  add at at 4
+  lt i 64 -> weight done
+done:
+  return ok
+end

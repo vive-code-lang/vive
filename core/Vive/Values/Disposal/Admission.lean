@@ -13,15 +13,16 @@ theorem actual_call_types (callee : String) (bindings : List (String × Ty)) (ty
   | nil => simp [actualTypes,ProcInstance.ofCall,subst_empty]
   | cons _ _ => rfl
 
-private theorem instance_eq_of_beq {a b : ProcInstance} (same : (a == b) = true) : a = b := by
-  cases a with
-  | mk n ts =>
-    cases b with
-    | mk m us =>
-      change (n == m && ts == us) = true at same
-      have both : n = m ∧ ts = us := by simpa using same
-      obtain ⟨names,types⟩ := both
-      simp [names,types]
+instance : LawfulBEq ProcInstance where
+  rfl := by
+    rintro ⟨name,types⟩
+    change (name == name && types == types) = true
+    simp
+  eq_of_beq := by
+    rintro ⟨name,types⟩ ⟨other,args⟩ equal
+    change (name == other && types == args) = true at equal
+    have both : name = other ∧ types = args := by simpa using equal
+    simp [both.1,both.2]
 
 private theorem alias_member {names : List (ProcInstance × String)} (found : names.lookup inst = some symbol) :
     (inst,symbol) ∈ names := by
@@ -31,7 +32,7 @@ private theorem alias_member {names : List (ProcInstance × String)} (found : na
     obtain ⟨key,value⟩ := pair
     cases equal : inst == key with
     | true =>
-      have same := instance_eq_of_beq equal
+      have same := eq_of_beq equal
       subst key
       have output : value = symbol := by simpa [List.lookup,equal] using found
       simp [output]

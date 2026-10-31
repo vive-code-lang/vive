@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 79.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9922b8f38f6feeb17e6e26de432733b353f948d4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 79.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c12e5418810fc42d61449f53aa5c6c5b9ccf813b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -686,7 +686,15 @@ names. Rewriting a call uses the first row for its type tuple. Looking up that
 name in the prepared program returns the specialized body with the caller’s
 argument types substituted into its slots. At a disposal site selected by the
 ordinary checker, the corresponding slot cannot silently drop an owned resource.
-This result starts with a tuple that the checker enumerated.
+For a default method reached from a monomorphic source entry, Lean derives
+that enumeration from the compiler’s own traversal. On success it visits each
+concrete instance once and returns exactly the instances reachable through
+selected callees. Paths may share a callee or return to an earlier instance.
+The selected default therefore receives its concrete slot types and disposal
+check without a separate assumption that the tuple was visited. The result
+applies when traversal succeeds.
+[Concrete source paths](../Vive/Values/Disposal/InstanceReach.lean) ·
+[Cycles and first refusal](../bench/static-methods/Reach.lean)
 [Name allocation and lookup proof](../Vive/Values/Disposal/Issued.lean) ·
 [Name collision exercise](../bench/static-methods/Aliases.lean)
 
@@ -2113,4 +2121,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/ScalarOutputs.lean](../Vive/Values/ScalarOutputs.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
+| [core/Vive/Values/Disposal/InstanceReach.lean](../Vive/Values/Disposal/InstanceReach.lean) |
+| [core/bench/static-methods/Reach.lean](../bench/static-methods/Reach.lean) |
+| [core/Vive/Values/Span/Project.lean](../Vive/Values/Span/Project.lean) |
 <!-- sources:end -->

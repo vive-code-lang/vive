@@ -48,17 +48,6 @@ theorem nameInstances_keys (p : Checked) (instances : List ProcInstance) :
       refine ⟨_,rfl,?_⟩
       simp [keys,empty]
 
-private instance : LawfulBEq ProcInstance where
-  rfl := by
-    rintro ⟨name,types⟩
-    change (name == name && types == types) = true
-    simp
-  eq_of_beq := by
-    rintro ⟨name,types⟩ ⟨other,args⟩ equal
-    change (name == other && types == args) = true at equal
-    have both : name = other ∧ types = args := by simpa using equal
-    simp [both.1,both.2]
-
 private theorem lookup_of_key {rows : List (ProcInstance × String)}
     (member : i ∈ rows.map Prod.fst) : ∃ name, rows.lookup i = some name := by
   induction rows with

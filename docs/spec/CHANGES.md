@@ -1,5 +1,16 @@
 # Specification changes
 
+## 0.1-draft.70 - concrete method traversal
+
+The ordinary method-instance visitor now carries an erased finite successful-scan
+witness. Lean derives exact enumeration from monomorphic source-entry paths,
+including shared callees and cycles, and connects a reached default method to its
+concrete checked disposal slots. The result requires successful traversal and
+the stated source/slot premises; it proves neither termination nor native cleanup.
+The unchanged span projection now lives in a dependency leaf; the public Span
+facade retains all four theorems. Surface grammar, the current synchronous callable
+ABI, all 20 C79 contracts and all 215 correctness fixtures remain unchanged.
+
 ## 0.1-draft.70 - contract revision 79
 
 Typed Core calls can discard an unused success-only scalar by writing an
@@ -1589,3 +1600,5 @@ Interface review at `537ac0a984a8488d86e85f1d23cf4baa402b0dfe`: Connect actual s
 Interface review at `7a38cb800747ef7eee7c518cfcbae1cab583570c`: Derive collision-free issued method names, actual prepared lookup and substituted slot types for enumerated default-instance tuples. Preserve tuple order/duplicates and existing alias output behavior; register the erased-proof source and collision exercise. C78 and Surface admission remain compatible; enumeration closure and native/whole-history cleanup remain separate.
 
 Interface review at `9922b8f38f6feeb17e6e26de432733b353f948d4`: Review discarded success-only scalar call outputs, ordinary type inference, source locations and their owning-result refusal.
+
+Interface review at `c12e5418810fc42d61449f53aa5c6c5b9ccf813b`: Review source-rooted concrete method traversal and unchanged span projection dependency split on C79; retain Surface grammar/ABI and existing correctness fixtures.
