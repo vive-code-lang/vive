@@ -41,7 +41,7 @@ def bind (slots : Array Slot) (data : Array UInt8) (location : String) : String 
   | none =>
     let name := s!"(byte literal {slots.size})"
     (name, slots.push { name, ty := .bytes, live := true, location := some location,
-                        byteLiteral := some { data } })
+                        byteSource := some (.literal { data }) })
 
 /-- Reassign region indices after specialization as well as on the first check.
     Only the reference host needs the pool. Native workers embed the same data. -/
@@ -58,7 +58,7 @@ def intern (p : Checked) : Checked := Id.run do
       if let some literal := slot.byteLiteral then
         let region := (data.findIdx? (· == literal.data)).getD data.size
         if region == data.size then data := data.push literal.data
-        locals := locals.push { slot with byteLiteral := some { literal with region } }
+        locals := locals.push { slot with byteSource := some (.literal { literal with region }) }
       else locals := locals.push slot
     procs := procs.push { proc with decl := { proc.decl with locals := locals.toList } }
   return { p with procs := procs.toList, byteData := data }

@@ -42,6 +42,12 @@ failed: return err
 unstarted: return err
 end
 
+proc read_shared in data:bytes a:word b:word ok = err =
+  parallel starts_with data a | starts_with data b -> done failed failed failed failed
+done: return ok
+failed: return err
+end
+
 # Each join outcome reaches the same checked record loop with its own status.
 proc joined_tail in left:bytes right:bytes data:bytes a:word b:word limit:word code?:word last?:word ok = code last err =
   locals pos:word value:word status:word
