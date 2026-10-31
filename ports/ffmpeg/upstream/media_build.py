@@ -182,12 +182,17 @@ def libraries(out, compiler, cc):
 
 def symbols(target, mode):
     found = {}
+    config = set((target / "config.h").read_text().splitlines())
+    configured = {p.caller: p.configured_roots for p in PACKAGES if p.configured_roots}
     for unit, expected in CALLERS.items():
         lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
         seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
         selected = {s for s in seen if s.startswith("vive_")}
         enabled = mode == "vive" and (unit not in ("libavcodec/h264dsp", "libavcodec/h264pred", "libavcodec/h264_slice") or sys.byteorder == "little")
         wanted = {"vive_" + x for x in expected} if enabled else set()
+        if enabled:
+            wanted.update("vive_" + root for flag, root in configured.get(unit, ())
+                          if f"#define {flag} 1" in config)
         if selected != wanted:
             raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
         found[unit] = sorted(selected)
