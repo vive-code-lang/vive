@@ -1,0 +1,39 @@
+import storage
+
+private proc score in n:word answer?:word ok = answer err =
+  lt n 9 ?
+  set answer n
+  return ok
+end
+
+private proc build<T> in tag:T val n:word score?:word extra?:word trace?:word ok = score extra trace err = trace
+  stage results
+  add n n 1
+  set score 7
+  set trace n
+  lt n 5 -> calculate refused
+calculate:
+  call score n extra else refused
+  eq n 1 -> score add_score
+score:
+  return ok
+add_score:
+  add extra extra score
+  return ok
+refused:
+  return err
+end
+
+proc root in n:word value?:word ok = value err =
+  locals tag:word first?:word second?:word trace?:word
+  set tag 0
+  call build<word> tag n first second trace -> got failed
+got:
+  add value first second
+  add value value n
+  add value value trace
+  return ok
+failed:
+  add value trace n
+  return ok
+end
