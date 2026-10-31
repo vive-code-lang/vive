@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_order.vive
+import ../bootstrap_typed_fields/utf8.vive
 
 # Ignore GraphQL separators, the UTF-8 byte order mark and line comments.
 proc sdl_skip in text:bytes at:word next?:word ok = next err =
@@ -120,9 +122,10 @@ boolean:
 end
 
 # Scalar and root collection names in the original schema registry, and its
-# aggregate fields. The high bit marks a field entry. Zero ends the table.
+# aggregate fields. Bit 7 marks an aggregate field, bit 6 a reserved type
+# which Go does not accept as a database field kind. Zero ends the table.
 private table sdl_predefined u8
-  0x03 0x41 0x6e 0x79  # Any
+  0x43 0x41 0x6e 0x79  # Any
   0x04 0x42 0x6c 0x6f 0x62  # Blob
   0x07 0x42 0x6f 0x6f 0x6c 0x65 0x61 0x6e  # Boolean
   0x08 0x44 0x61 0x74 0x65 0x54 0x69 0x6d 0x65  # DateTime
@@ -133,9 +136,9 @@ private table sdl_predefined u8
   0x03 0x49 0x6e 0x74  # Int
   0x04 0x4a 0x53 0x4f 0x4e  # JSON
   0x06 0x53 0x74 0x72 0x69 0x6e 0x67  # String
-  0x05 0x51 0x75 0x65 0x72 0x79  # Query
-  0x08 0x4d 0x75 0x74 0x61 0x74 0x69 0x6f 0x6e  # Mutation
-  0x0c 0x53 0x75 0x62 0x73 0x63 0x72 0x69 0x70 0x74 0x69 0x6f 0x6e  # Subscription
+  0x45 0x51 0x75 0x65 0x72 0x79  # Query
+  0x48 0x4d 0x75 0x74 0x61 0x74 0x69 0x6f 0x6e  # Mutation
+  0x4c 0x53 0x75 0x62 0x73 0x63 0x72 0x69 0x70 0x74 0x69 0x6f 0x6e  # Subscription
   0x83 0x41 0x56 0x47  # AVG
   0x85 0x43 0x4f 0x55 0x4e 0x54  # COUNT
   0x85 0x47 0x52 0x4f 0x55 0x50  # GROUP
@@ -146,7 +149,7 @@ private table sdl_predefined u8
   0
 end
 
-proc sdl_available in name:bytes group:word ok = err =
+private proc sdl_not_listed in name:bytes mask:word group:word ok = err =
   locals width:word at:word header:word class:word length:word i:word index:word expected:word ch:word
   bytes.len width name
   set at 0
@@ -155,8 +158,8 @@ entry:
   call sdl_predefined header ?
   eq header 0 -> allowed select
 select:
-  and class header 128
-  and length header 127
+  and class header mask
+  and length header 63
   add at at 1
   eq class group else skip
   eq width length else skip
@@ -177,4 +180,90 @@ allowed:
   return ok
 reserved:
   return err
+end
+
+proc sdl_available in name:bytes group:word ok = err =
+  call sdl_not_listed name 128 group ?
+  return ok
+end
+
+# The two original databases accept ten bare scalar field kinds. Other
+# identifiers need collection resolution, even when reserved in type position.
+proc sdl_unresolved_kind in name:bytes ok = err =
+  call sdl_not_listed name 192 0 ?
+  return ok
+end
+
+# Read the common type keyword, available collection name and opening brace.
+proc sdl_collection_header in text:bytes at:word name_at?:word name_len?:word next?:word ok = name_at name_len next err =
+  locals keyword:word width:word key:word pos:word name:word length:word body:word
+  call sdl_name text at keyword width ?
+  eq width 4 ?
+  bytes.read key text keyword u32be ?
+  eq key 0x74797065 ?
+  add pos keyword width
+  call sdl_name text pos name length ?
+  call sdl_available text[name,length] 0 ?
+  add pos name length
+  call sdl_punct text pos 123 body ?
+  set name_at name
+  set name_len length
+  set next body
+  return ok
+end
+
+# Read field and kind names without resolving the kind in a collection registry.
+proc sdl_field_tokens in text:bytes at:word field_at?:word field_len?:word kind_at?:word kind_len?:word ok = field_at field_len kind_at kind_len err =
+  locals pos:word colon:word name:word length:word kind:word width:word
+  call sdl_name text at name length ?
+  call sdl_available text[name,length] 128 ?
+  add pos name length
+  call sdl_punct text pos 58 colon ?
+  call sdl_name text colon kind width ?
+  set field_at name
+  set field_len length
+  set kind_at kind
+  set kind_len width
+  return ok
+end
+
+# The end of the input marks an absent second field. Retaining field starts
+# lets the error renderer inspect a single slot after validating the declaration.
+proc sdl_declaration_layout in text:bytes at:word next?:word name_at?:word name_len?:word first?:word second?:word ok = next name_at name_len first second err =
+  locals size:word pos:word fa:word fw:word ka:word kw:word after:word ch:word fb:word bw:word kb:word tw:word same:word closing:word width:word name:word length:word second_field:word stop:word
+  bytes.len size text
+  le size 4096 ?
+  call sdl_collection_header text at name length pos ?
+  call sdl_field_tokens text pos fa fw ka kw ?
+  add pos ka kw
+  call sdl_skip text pos after ?
+  bytes.load ch text after ?
+  eq ch 125 -> single pair
+single:
+  set second_field size
+  add closing after 1
+  jump trailing
+pair:
+  call sdl_field_tokens text after fb bw kb tw ?
+  call byte_equal text[fa,fw] text[fb,bw] same ?
+  eq same 0 ?
+  set second_field fb
+  add pos kb tw
+  call sdl_punct text pos 125 closing ?
+trailing:
+  call sdl_skip text closing stop ?
+  sub width stop at
+  call valid_utf8 text[at,width] ?
+  set next stop
+  set name_at name
+  set name_len length
+  set first fa
+  set second second_field
+  return ok
+end
+
+proc natural_sdl_declaration in text:bytes start:word next?:word name_at?:word name_len?:word ok = next name_at name_len err =
+  locals first:word second:word
+  call sdl_declaration_layout text start next name_at name_len first second ?
+  return ok
 end

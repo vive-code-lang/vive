@@ -60,12 +60,12 @@ struct collection *registry_find(struct registry *registry, const uint8_t *name,
     return NULL;
 }
 
-static bool load_collection(struct registry *registry, const char *name, const char *client,
-                            registry_check_store check_store) {
+static bool load_collection(struct registry *registry, const char *parent, int parent_fd,
+                            const char *name, const char *client, registry_check_store check_store) {
     struct stat subdir;
-    if (fstatat(registry->fd, name, &subdir, AT_SYMLINK_NOFOLLOW) < 0 || !S_ISDIR(subdir.st_mode))
-        return false;
-    char *dir = path_join(registry->path, name);
+    if (fstatat(parent_fd, name, &subdir, AT_SYMLINK_NOFOLLOW) < 0 || !S_ISDIR(subdir.st_mode) ||
+        registry_find(registry, (const uint8_t *)name, strlen(name))) return false;
+    char *dir = path_join(parent, name);
     if (!dir) return false;
     char *sdl = path_join(dir, "schema.graphql");
     struct collection *entry = new_collection(dir);
@@ -98,27 +98,42 @@ void registry_close(struct registry *registry) {
     registry->fd = -1;
 }
 
+static bool load_directory(struct registry *registry, const char *path, int fd, const char *group,
+                           const char *client, registry_check_store check_store) {
+    DIR *dir = fdopendir(fd);
+    if (!dir) { close(fd); return false; }
+    size_t members = 0;
+    bool has_first = false, ok = true;
+    while (ok) {
+        errno = 0;
+        struct dirent *item = readdir(dir);
+        if (!item) { ok = errno == 0; break; }
+        const char *name = item->d_name;
+        if (name[0] == '.') continue;
+        if (!group && name[0] == '@') {
+            char *child = path_join(path, name);
+            int child_fd = child ? openat(fd, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW) : -1;
+            ok = child_fd >= 0 && load_directory(registry, child, child_fd, name + 1, client, check_store);
+            free(child);
+        } else {
+            ok = load_collection(registry, path, fd, name, client, check_store);
+            ++members;
+            if (group && !strcmp(name, group)) has_first = true;
+        }
+    }
+    if (closedir(dir)) ok = false;
+    return ok && (!group || (members >= 2 && has_first));
+}
+
 bool registry_open(struct registry *registry, const char *path, const char *client,
                    registry_check_store check_store) {
     registry->path = path;
     registry->fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
     if (registry->fd < 0) return false;
-    if (flock(registry->fd, LOCK_EX | LOCK_NB) < 0) goto fail;
-    int scan = fcntl(registry->fd, F_DUPFD_CLOEXEC, 0);
-    if (scan < 0) goto fail;
-    DIR *dir = fdopendir(scan);
-    if (!dir) { close(scan); goto fail; }
-    bool ok = true;
-    for (;;) {
-        errno = 0;
-        struct dirent *item = readdir(dir);
-        if (!item) { ok = errno == 0; break; }
-        if (item->d_name[0] == '.') continue;
-        if (!load_collection(registry, item->d_name, client, check_store)) { ok = false; break; }
+    if (flock(registry->fd, LOCK_EX | LOCK_NB) == 0) {
+        int scan = fcntl(registry->fd, F_DUPFD_CLOEXEC, 0);
+        if (scan >= 0 && load_directory(registry, path, scan, NULL, client, check_store)) return true;
     }
-    if (closedir(dir)) ok = false;
-    if (ok) return true;
-fail:
     registry_close(registry);
     return false;
 }
@@ -133,41 +148,106 @@ static bool write_schema(const char *path, const struct schema *schema) {
     return fclose(file) == 0 && ok;
 }
 
-bool registry_create(struct registry *registry, const struct schema *schema, const char *client,
-                     registry_check_store check_store, const uint8_t *metadata, size_t metadata_size) {
-    char *destination = path_join(registry->path, (const char *)schema->name);
-    char *stage = path_join(registry->path, ".new-XXXXXX");
-    struct collection *entry = destination ? new_collection(destination) : NULL;
-    char *sdl = NULL, *store = NULL;
-    int dir = -1;
-    bool staged = false, published = false, ok = false;
-    if (!entry || !stage || !mkdtemp(stage)) goto done;
-    staged = true;
-    sdl = path_join(stage, "schema.graphql");
-    store = path_join(stage, "documents.store");
-    dir = open(stage, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (!sdl || !store || dir < 0 || !write_schema(sdl, schema) ||
-        !check_store(client, store, schema, true) || fsync(dir) < 0 ||
-        renameat2(AT_FDCWD, stage, AT_FDCWD, destination, RENAME_NOREPLACE) < 0) goto done;
-    published = true;
-    if (fsync(registry->fd) < 0) goto done;
-    entry->schema = *schema;
-    memcpy(entry->metadata, metadata, metadata_size);
-    entry->metadata_size = metadata_size;
-    if (!insert(registry, entry)) goto done;
-    entry = NULL;
-    ok = true;
-done:
-    if (dir >= 0) close(dir);
-    if (staged && !published) {
-        if (store) unlink(store);
-        if (sdl) unlink(sdl);
-        rmdir(stage);
-    }
-    free_collection(entry);
+static bool sync_path(const char *path, int flags) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC | flags);
+    if (fd < 0) return false;
+    bool ok = fsync(fd) == 0;
+    return close(fd) == 0 && ok;
+}
+
+static bool materialize(const char *directory, const struct schema *schema, const char *client,
+                        registry_check_store check_store) {
+    char *sdl = path_join(directory, "schema.graphql");
+    char *store = path_join(directory, "documents.store");
+    bool ok = sdl && store && write_schema(sdl, schema) && check_store(client, store, schema, true) &&
+              sync_path(store, 0) && sync_path(directory, O_DIRECTORY);
     free(sdl);
     free(store);
+    return ok;
+}
+
+static void remove_staged(const char *directory, bool nested) {
+    int fd = open(directory, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd >= 0) {
+        unlinkat(fd, "schema.graphql", 0);
+        unlinkat(fd, "documents.store", 0);
+        close(fd);
+    }
+    if (nested) rmdir(directory);
+}
+
+struct staged_member {
+    struct collection *entry;
+    char *directory;
+};
+
+static bool names_available(struct registry *registry, const struct registry_member *members,
+                            size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        const struct schema *schema = members[i].schema;
+        if (registry_find(registry, schema->name, schema->name_size)) return false;
+        for (size_t j = 0; j < i; ++j)
+            if (!strcmp((const char *)schema->name, (const char *)members[j].schema->name)) return false;
+    }
+    return count != 0;
+}
+
+bool registry_create_many(struct registry *registry, const struct registry_member *members,
+                          size_t count, const char *client, registry_check_store check_store) {
+    if (!names_available(registry, members, count)) return false;
+    bool group = count > 1;
+    char leaf[1 + sizeof(members[0].schema->name)];
+    snprintf(leaf, sizeof(leaf), "%s%s", group ? "@" : "", (const char *)members[0].schema->name);
+    char *destination = path_join(registry->path, leaf);
+    char *stage = path_join(registry->path, ".new-XXXXXX");
+    struct staged_member *pending = calloc(count, sizeof(*pending));
+    bool staged = false, published = false, synced = false;
+    if (!destination || !stage || !pending || !mkdtemp(stage)) goto done;
+    staged = true;
+    for (size_t i = 0; i < count; ++i) {
+        const struct registry_member *member = &members[i];
+        const char *name = (const char *)member->schema->name;
+        char *final_dir = group ? path_join(destination, name) : strdup(destination);
+        pending[i].directory = group ? path_join(stage, name) : strdup(stage);
+        pending[i].entry = final_dir ? new_collection(final_dir) : NULL;
+        free(final_dir);
+        struct collection *entry = pending[i].entry;
+        const char *dir = pending[i].directory;
+        if (!entry || !dir || (group && mkdir(dir, 0700) < 0) ||
+            !materialize(dir, member->schema, client, check_store)) goto done;
+        entry->schema = *member->schema;
+        memcpy(entry->metadata, member->metadata, member->metadata_size);
+        entry->metadata_size = member->metadata_size;
+    }
+    if ((group && !sync_path(stage, O_DIRECTORY)) ||
+        renameat2(AT_FDCWD, stage, AT_FDCWD, destination, RENAME_NOREPLACE) < 0) goto done;
+    // All names are visible after rename, even if the root sync fails.
+    published = true;
+    synced = fsync(registry->fd) == 0;
+done:
+    if (pending) {
+        for (size_t i = 0; i < count; ++i) {
+            if (published) {
+                if (!insert(registry, pending[i].entry)) {
+                    free_collection(pending[i].entry);
+                    synced = false;
+                }
+            } else {
+                if (pending[i].directory) remove_staged(pending[i].directory, group);
+                free_collection(pending[i].entry);
+            }
+            free(pending[i].directory);
+        }
+    }
+    if (staged && !published) rmdir(stage);
+    free(pending);
     free(stage);
     free(destination);
-    return ok;
+    return synced;
+}
+
+bool registry_create(struct registry *registry, const struct schema *schema, const char *client,
+                     registry_check_store check_store, const uint8_t *metadata, size_t metadata_size) {
+    const struct registry_member member = {schema, metadata, metadata_size};
+    return registry_create_many(registry, &member, 1, client, check_store);
 }

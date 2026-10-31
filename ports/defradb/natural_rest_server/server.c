@@ -6,6 +6,7 @@
 #include "../natural_json/syntax_error.h"
 #include "../natural_json_output/document.h"
 #include "../natural_rest/reply.h"
+#include "../natural_schema/schema.h"
 #include "registry.h"
 
 #include <errno.h>
@@ -385,22 +386,131 @@ static bool lookup_collections(struct application *app, const struct natural_htt
     return true;
 }
 
-static bool register_collection(struct application *app, const uint8_t *sdl, size_t length,
-                                struct reply *reply) {
-    if (app->registry.fd < 0) return reject(REST_BAD_REQUEST, NULL, 0, reply);
-    struct schema schema = {.sdl_size = length};
-    memcpy(schema.sdl, sdl, length);
-    if (!check_schema(&schema))
-        return vive_natural_collection_invalid(reply->data, sizeof(reply->data), &reply->status, &reply->size);
-    if (registry_find(&app->registry, schema.name, schema.name_size)) {
-        uint8_t work[NATURAL_COLLECTION_METADATA_WORK];
-        return vive_natural_collection_duplicate(sdl, length, reply->data, sizeof(reply->data),
-            work, sizeof(work), &reply->status, &reply->size);
+struct declaration {
+    const uint8_t *text, *name;
+    size_t size, name_size;
+};
+
+static bool declares(const struct declaration *declarations, size_t count,
+                     const uint8_t *name, size_t size) {
+    for (size_t i = 0; i < count; ++i)
+        if (declarations[i].name_size == size && !memcmp(declarations[i].name, name, size))
+            return true;
+    return false;
+}
+
+enum { SCHEMA_ERROR_BYTES = 120 }; // Stock message with two 31-byte identifiers.
+
+static bool append_schema_error(struct reply *reply, size_t capacity, const uint8_t *entity,
+                                uint64_t size, uint64_t status) {
+    uint8_t *out = reply->large ? reply->large + RESPONSE_HEADER_ROOM : reply_buffer(reply, capacity);
+    if (!out || !vive_natural_collection_error_append(entity, size, out, capacity,
+                                                       reply->size, &reply->size)) return false;
+    if (!reply->status) reply->status = status;
+    return true;
+}
+
+static bool append_conflict(struct reply *reply, size_t capacity, const uint8_t *name, size_t size) {
+    uint8_t entity[SCHEMA_ERROR_BYTES];
+    uint64_t status, written;
+    return vive_natural_collection_name_conflict(name, size, entity, sizeof(entity), &status, &written) &&
+           append_schema_error(reply, capacity, entity, written, status);
+}
+
+static bool schema_diagnostics(struct registry *registry, const struct declaration *declarations,
+                               size_t count, struct reply *reply) {
+    // At most one name conflict per input and two missing field kinds per declaration.
+    size_t capacity = count * 3 * SCHEMA_ERROR_BYTES;
+    for (size_t i = 0; i < count; ++i) {
+        const struct declaration *d = &declarations[i];
+        if (declares(declarations, i, d->name, d->name_size) &&
+            !append_conflict(reply, capacity, d->name, d->name_size)) return false;
     }
-    if (!metadata_reply(&schema, schema.name, schema.name_size, true, reply)) return false;
+    // The registry already walks active collections in VersionID text order.
+    for (const struct collection *c = registry->first; c; c = c->next)
+        if (declares(declarations, count, c->schema.name, c->schema.name_size) &&
+            !append_conflict(reply, capacity, c->schema.name, c->schema.name_size)) return false;
+
+    for (size_t i = 0; i < count; ++i) {
+        const struct declaration *d = &declarations[i];
+        struct field_error {
+            char name[32];
+            uint8_t entity[SCHEMA_ERROR_BYTES];
+            uint64_t size, status;
+        } errors[2];
+        size_t n = 0;
+        for (size_t field = 0; field < 2; ++field) {
+            uint64_t name_at, name_size, kind_at, kind_size;
+            struct field_error *e = &errors[n];
+            if (!vive_natural_collection_unknown_type(d->text, d->size, 0, field,
+                    e->entity, sizeof(e->entity), &name_at, &name_size, &kind_at, &kind_size,
+                    &e->status, &e->size)) continue;
+            const uint8_t *kind = d->text + kind_at;
+            if (declares(declarations, count, kind, kind_size) || registry_find(registry, kind, kind_size))
+                continue;
+            memcpy(e->name, d->text + name_at, name_size);
+            e->name[name_size] = 0;
+            ++n;
+        }
+        bool reverse = n == 2 && strcmp(errors[0].name, errors[1].name) > 0;
+        for (size_t field = 0; field < n; ++field) {
+            const struct field_error *e = &errors[reverse ? n - field - 1 : field];
+            if (!append_schema_error(reply, capacity, e->entity, e->size, e->status)) return false;
+        }
+    }
+    return true;
+}
+
+static bool publish_collections(struct application *app, const struct declaration *declarations,
+                                size_t count, struct reply *reply) {
+    struct prepared { struct schema schema; struct reply metadata; };
+    struct prepared *items = calloc(count, sizeof(*items));
+    if (!items) return false;
+    struct registry_member members[count];
+    size_t capacity = 3;
+    bool ok = false;
+    for (size_t i = 0; i < count; ++i) {
+        struct schema *schema = &items[i].schema;
+        struct reply *metadata = &items[i].metadata;
+        schema->sdl_size = declarations[i].size;
+        memcpy(schema->sdl, declarations[i].text, schema->sdl_size);
+        if (!check_schema(schema)) {
+            ok = vive_natural_collection_invalid(reply->data, sizeof(reply->data), &reply->status, &reply->size);
+            goto done;
+        }
+        if (!metadata_reply(schema, schema->name, schema->name_size, true, metadata)) goto done;
+        members[i] = (struct registry_member){schema, metadata->data, metadata->size};
+        capacity += metadata->size;
+    }
+    uint8_t *out = reply_buffer(reply, capacity);
+    if (!out || !vive_natural_collection_list_start(out, capacity, &reply->size)) goto done;
+    for (size_t i = 0; i < count; ++i)
+        if (!vive_natural_collection_list_append(members[i].metadata, members[i].metadata_size,
+                                                 out, capacity, reply->size, &reply->size)) goto done;
+    reply->status = 200;
     app->active = NULL;
-    if (!close_backend(&app->child)) return false;
-    return registry_create(&app->registry, &schema, app->client, check_store, reply->data, reply->size);
+    ok = close_backend(&app->child) && registry_create_many(&app->registry, members, count, app->client, check_store);
+done:
+    free(items);
+    return ok;
+}
+
+static bool register_collections(struct application *app, const uint8_t *sdl, size_t length,
+                                 struct reply *reply) {
+    if (app->registry.fd < 0) return reject(REST_BAD_REQUEST, NULL, 0, reply);
+    // Every declaration consumes at least the bytes in "type A{x:B}".
+    struct declaration declarations[length / (sizeof("type A{x:B}") - 1) + 1];
+    size_t count = 0, at = 0;
+    do {
+        uint64_t next, name_at, name_size;
+        if (!vive_natural_sdl_declaration(sdl, length, at, &next, &name_at, &name_size))
+            return vive_natural_collection_invalid(reply->data, sizeof(reply->data), &reply->status, &reply->size);
+        declarations[count++] = (struct declaration){sdl + at, sdl + name_at, next - at, name_size};
+        at = next;
+    } while (at < length);
+    if (!schema_diagnostics(&app->registry, declarations, count, reply)) return false;
+    if (reply->size) return true;
+    return publish_collections(app, declarations, count, reply);
 }
 
 static bool dispatch(struct application *app, const struct natural_http_dynamic_request *route,
@@ -408,7 +518,7 @@ static bool dispatch(struct application *app, const struct natural_http_dynamic_
     if (route->request.method == NATURAL_HTTP_COLLECTION_LOOKUP)
         return lookup_collections(app, route, wire, reply);
     if (route->request.method == NATURAL_HTTP_COLLECTION_REGISTER)
-        return register_collection(app, wire + route->request.body_at, route->request.body_len, reply);
+        return register_collections(app, wire + route->request.body_at, route->request.body_len, reply);
     const uint8_t *name = wire + route->collection_at;
     const struct schema *schema = &app->fixed;
     if (app->registry.fd >= 0) {

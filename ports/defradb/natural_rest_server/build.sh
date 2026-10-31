@@ -9,6 +9,7 @@ mkdir "$out"
 "$port/natural_http/build.sh" "$core" "$out/http"
 export VIVE_STDLIB="$port/../../core/std"
 exporter="$core/.lake/build/bin/nativeC"
+"$exporter" export "$port/natural_schema/sdl.vive" natural_sdl_declaration vive_natural_sdl_declaration > "$out/declaration.c"
 "$exporter" export-many "$src/schema.vive" "$out" rest_schema vive_rest_schema \
     natural_schema_version_order vive_natural_schema_version_order
 "$exporter" export "$port/natural_json/document.vive" natural_json_command vive_natural_json_command > "$out/command.c"
@@ -19,7 +20,7 @@ exporter="$core/.lake/build/bin/nativeC"
 "$port/natural_rest/build.sh" "$core" "$out/policy"
 "$port/natural_collection_metadata/build.sh" "$core" "$out/collection"
 "${CC:-clang}" -std=c11 -O2 -I"$port/../../core/runtime" "$src/server.c" "$src/registry.c" \
-    "$out/vive_rest_schema.c" "$out/vive_natural_schema_version_order.c" \
+    "$out/vive_rest_schema.c" "$out/vive_natural_schema_version_order.c" "$out/declaration.c" \
     "$out/command.c" "$out/batch_members.c" "$out/field_error.c" "$out/syntax_error.c" "$out/document.c" "$out/collection/"*.c \
     "$out/policy/rest_mutation_reply.c" "$out/policy/rest_reject.c" "$out/policy/rest_scalar_error.c" \
     "$out/policy/rest_create_conflict.c" "$out/policy/rest_batch_ids.c" \
