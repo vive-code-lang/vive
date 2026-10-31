@@ -305,6 +305,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
+      "Preserve/review newly published3099cd69 private call hints and optional bit-writer/media ports; reconcile affected clients before publication,keeping all earlier pins.",
       "Freeze then execute admitted wrong-shadow/nested source transformations against the existing literal7/0 outcomes, preserving identical physical cleanup; keep C80 size/runtime pins separate from C81 rechecks.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
@@ -1474,6 +1475,12 @@
       "chromium_layouts": 24,
       "html_pages": 401,
       "local_links": 70378
+    },
+    "reader_validation_current": {
+      "chromium_spec_layouts": 16,
+      "chromium_documentation_layouts": 32,
+      "html_pages": 403,
+      "local_links": 70727
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -3344,7 +3351,7 @@
     "focused_groups": 11,
     "full_units": 916,
     "latest_replay": "docs/research/results/export-groups/composition-normal.json",
-    "latest_core_tools": "896e924d",
+    "latest_core_tools": "7d2c2708",
     "latest_reference": 76,
     "latest_native": 228,
     "public_cost_plan": "surface/tests/export-groups/COST_PLAN.md",
@@ -3391,6 +3398,7 @@
     "backend_cost_core_tools": "ebe20c9f",
     "backend_cost_library_sizes_unchanged": true,
     "bundle_c81": "docs/research/results/export-groups/bundle-c81.json",
-    "bundle_c81_refusals": "docs/research/results/export-groups/bundle-c81-refusals.json"
+    "bundle_c81_refusals": "docs/research/results/export-groups/bundle-c81-refusals.json",
+    "bundle_c81_tools": "896e924d"
   }
 }
