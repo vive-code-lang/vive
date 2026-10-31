@@ -27,6 +27,17 @@ def corpus(suite='baseline'):
     assert len(original) == len(projection) == 20
     assert [c['id'] for c in original] == [c['id'] for c in projection]
     assert len({c['id'] for c in original}) == 20
+    if suite.startswith('terminal-'):
+        form={'terminal-narrow':'narrow-after-close','terminal-shadow':'shadowed-total',
+            'terminal-nested':'nested-return'}[suite]
+        frozen=json.loads((HERE/'terminal-sharing/cases.json').read_text())
+        assert len(frozen['cases'])==5 and len({c['id'] for c in frozen['cases']})==5
+        base=next(c for c in original if c['id']=='three-reads');rows=[]
+        for case in frozen['cases']:
+            if case['form']!=form:continue
+            row=deepcopy(base);row.update(id=case['id'],inputs=case['inputs'],expected=case['expected'])
+            row['provider'].update(case['provider_changes']);rows.append(row)
+        return {policy:deepcopy(rows) for policy in ('keep','replace')}
     if suite == 'wrong-break':
         row = deepcopy(next(c for c in original if c['id'] == 'break-preserves-reader'))
         row['intended'] = deepcopy(row['expected'])
@@ -82,6 +93,9 @@ def inputs(case):
 
 def scope_source(policy, suite):
     text = (HERE / 'reader.vive.in').read_text().replace('@POLICY@', policy)
+    if suite=='terminal-narrow':text=text.replace('return Ok(total);','return Ok(Total(Small(value)));')
+    elif suite=='terminal-shadow':text=text.replace('if mode==4 && i==2 {','if mode==4 && i==2 { total:Total:=7;')
+    elif suite=='terminal-nested':text=(HERE/'terminal-sharing/nested.vive.in').read_text().replace('@POLICY@',policy)
     if suite == 'wrong-break':
         old = 'if mode==3 && i==2 { break; }'
         assert text.count(old) == 1
@@ -95,11 +109,15 @@ def main():
     p.add_argument('--core-tools-built-from', required=True)
     p.add_argument('--artifacts', type=Path, required=True)
     p.add_argument('--cc', default='clang-18')
-    p.add_argument('--source-suite', choices=('baseline', 'malformed-cleanup', 'wrong-break'), default='baseline')
+    p.add_argument('--source-suite', choices=('baseline', 'malformed-cleanup', 'wrong-break',
+        'terminal-narrow','terminal-shadow','terminal-nested'), default='baseline')
     p.add_argument('--experimental-scope', action='store_true', help='qualify the separate internal loop probe')
+    p.add_argument('--share-terminals', action='store_true')
     args = p.parse_args()
     if args.source_suite == 'wrong-break' and not args.experimental_scope:
         p.error('the later wrong-break holdout requires --experimental-scope')
+    if (args.share_terminals or args.source_suite.startswith('terminal-')) and not args.experimental_scope:
+        p.error('terminal-sharing controls require --experimental-scope')
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute()
@@ -118,9 +136,14 @@ def main():
         data['source_suite'] = args.source_suite
     if args.source_suite == 'malformed-cleanup':
         data['oracle_freezes']['malformed_cleanup'] = '6f107211'
+    if args.source_suite.startswith('terminal-'):
+        data['oracle_freezes']['terminal_sharing']='a07b9a09'
     if args.experimental_scope:
         data.update(route='internal-retained-reader-loop-scope-v1', surface=[],
             scope='Internal standalone scope expansion through a separate process, actual Core admission, scripted Reference and real-file native execution. Normal marked loops still refuse; no public loop, OS-fault cleanup, async or token claim.')
+    if args.share_terminals:
+        data['route']='internal-shared-reader-loop-scope-v1'
+        data['terminal_sharing']=True
     def norm(s):
         return str(s).replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
     def save():
@@ -151,7 +174,7 @@ def main():
             interface.write_text(run(label + '-declarations', [CORE / '.lake/build/bin/declarations', provider]))
             reply = json.loads(run(label + '-emit', [sys.executable, HERE / 'emit.py', source,
                 '--provider', provider, '--interface', interface,
-                '--calls', strategy, '--entry', entry, '--output', program]))
+                '--calls', strategy, '--entry', entry,*(['--share-terminals'] if args.share_terminals else []),'--output', program]))
             assert reply['status'] == 'experimental-loop-emission'
             assert reply['report']['loop_scope'] and not reply['report']['public_admission']
             assert reply['report']['ordinary_custody_rechecked']

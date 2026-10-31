@@ -49,16 +49,22 @@ def archive(data):
 def validate(data):
     data = expand(data)
     assert data['status'] == 'passed' and data['source_dirty'] is False
-    assert data['route'] in ('ordinary-explicit-reader-policy-controls-v1', 'internal-retained-reader-loop-scope-v1')
-    internal = data['route'] == 'internal-retained-reader-loop-scope-v1'
+    assert data['route'] in ('ordinary-explicit-reader-policy-controls-v1', 'internal-retained-reader-loop-scope-v1',
+        'internal-shared-reader-loop-scope-v1')
+    internal = data['route'] != 'ordinary-explicit-reader-policy-controls-v1'
+    sharing=data['route']=='internal-shared-reader-loop-scope-v1'
+    assert data.get('terminal_sharing',False) is sharing
     for name in ('source_revision', 'core_tools_built_from'):
         assert re.fullmatch('[0-9a-f]{40}', data[name])
     suite = data.get('source_suite', 'baseline')
     freezes = dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6')
     if suite != 'baseline':
-        assert suite in ('malformed-cleanup', 'wrong-break')
+        assert suite in ('malformed-cleanup', 'wrong-break','terminal-narrow','terminal-shadow','terminal-nested')
         if suite == 'malformed-cleanup':
             freezes['malformed_cleanup'] = '6f107211'
+        if suite.startswith('terminal-'):
+            assert internal
+            freezes['terminal_sharing']='a07b9a09'
     assert data['oracle_freezes'] == freezes
     commands = {c['label']: c for c in data['commands']}
     assert len(commands) == len(data['commands'])
@@ -110,6 +116,7 @@ def validate(data):
                                           emission[emission.index('--provider')+1]]
             interface = json.loads(declaration['stdout'])
             assert {p['name'] for p in interface['procedures']} >= {'open_reader', 'read_reader', 'close_reader'}
+            assert ('--share-terminals' in emission) is sharing
         else:
             assert emission[:3] == ['$VIVE_ROOT/surface/vive', 'emit-core-export',
                 '$VIVE_ROOT/surface/tests/resources/failure-scope/loops/manual-' + policy + '.vive']
@@ -172,8 +179,28 @@ def validate(data):
             report = row['report']
             assert report['experimental'] is True and report['public_admission'] is False
             assert report['ordinary_custody_rechecked'] is True and report['loop_scope'] is True
-            assert report['marked_owners'] == 2 and report['failure_sites'] >= 1
+            assert report['marked_owners'] == (1 if suite=='terminal-nested' else 2)
+            assert report['failure_sites']>= (0 if suite=='terminal-nested' else 1)
             assert 0 < report['expanded_syntax_nodes'] <= 8192
+            if sharing:
+                shared=report['terminal_sharing'];count=0 if suite in ('terminal-shadow','terminal-nested') else 1
+                assert shared['experimental'] is True and shared['rewrites']==len(shared['origins'])==count
+                for origin in shared['origins']:
+                    assert origin['replacement']=='break'
+                    tails=[]
+                    for key in ('original_tail','shared_tail'):
+                        assert len(origin[key])==2
+                        excerpts=[]
+                        for span in origin[key]:
+                            assert span['source']=='marked-'+policy+'.surface.vive'
+                            start,end=span['start'],span['end'];assert start['line']==end['line']
+                            excerpt=source.splitlines()[start['line']-1][start['column']-1:end['column']-1]
+                            excerpts.append(excerpt)
+                        tails.append(excerpts)
+                    assert tails[0]==tails[1] and tails[0][0]=='done:=close_reader(h)?;'
+                    assert tails[0][1]==('return Ok(Total(Small(value)));' if suite=='terminal-narrow' else 'return Ok(total);')
+                    assert origin['original_tail']!=origin['shared_tail']
+            else:assert 'terminal_sharing' not in report
             assert row['mappings']
             lines = source.splitlines()
             for mapping in row['mappings']:
