@@ -6,6 +6,7 @@ import ../gif_wire/fields.vive
 # octets are placed in the word; absent bytes are zero as in avio_rl16.
 private foreign trusted nounwind proc read c ff_vive_gifd_read in job:word count:word value?:word got?:word ok = value got err =
 private foreign trusted nounwind proc app_id c ff_vive_gifd_app_id in job:word recognized?:word got?:word ok = recognized got err =
+private foreign trusted nounwind proc block_window c ff_vive_gifd_block_window in job:word pending?:word ended?:word ok = pending ended err =
 private foreign trusted nounwind proc next c ff_vive_gifd_next in job:word value?:word ok = value err =
 private foreign trusted nounwind proc seekback c ff_vive_gifd_seekback in job:word count:word ok = err =
 private foreign trusted nounwind proc position c ff_vive_gifd_tell in job:word pos?:word ok = pos err =
@@ -48,16 +49,20 @@ done:
 end
 
 private proc blocks in job:word ok = err =
-  locals n?:word reached?:word
+  locals pending?:word ended?:word reached?:word
 again:
-  call read job 1 n _ ?
-  eq n 0 -> done contents
-contents:
-  call skip job n reached ?
-  eq reached 0 -> done more
-more:
+  call block_window job pending ended ?
+  eq ended 1 -> done boundary
+boundary:
+  drop ended
+  eq pending 0 -> next_window straddles
+straddles:
+  call skip job pending reached ?
+  eq reached 0 -> done skipped
+skipped:
   drop reached
-  drop n
+next_window:
+  drop pending
   jump again
 done:
   return ok

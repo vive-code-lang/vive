@@ -7,11 +7,13 @@
 
 bool vive_gif_demux_probe(const uint8_t *, size_t);
 bool vive_gif_demux_application_id(const uint8_t *, size_t);
+bool vive_gif_demux_block_window(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
 bool vive_gif_demux_header(uint64_t, uint64_t, uint64_t);
 bool vive_gif_demux_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 
 bool ff_vive_gifd_read(uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool ff_vive_gifd_app_id(uint64_t, uint64_t *, uint64_t *);
+bool ff_vive_gifd_block_window(uint64_t, uint64_t *, uint64_t *);
 bool ff_vive_gifd_next(uint64_t, uint64_t *);
 bool ff_vive_gifd_seekback(uint64_t, uint64_t);
 bool ff_vive_gifd_tell(uint64_t, uint64_t *);

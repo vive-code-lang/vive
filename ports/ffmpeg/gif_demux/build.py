@@ -10,7 +10,7 @@ def library(out, native, cc, runtime):
     for name in (header, 'gif_demux_avio.h'):
         copyfile(HERE / name, out / name)
     probe, scan, packet = (HERE / (name + '.vive') for name in ('probe', 'input', 'packet'))
-    groups = [(probe, ('gif_demux_probe', 'gif_demux_application_id'), ()), (scan, ('gif_demux_header',), (scan,)),
+    groups = [(probe, ('gif_demux_probe', 'gif_demux_application_id', 'gif_demux_block_window'), ()), (scan, ('gif_demux_header',), (scan,)),
               (packet, ('gif_demux_packet',), (packet,))]
     return archive_exports(out, native, runtime, cc, header, 'libvive_gif_demux.a', groups,
                            flags=('-O3',))

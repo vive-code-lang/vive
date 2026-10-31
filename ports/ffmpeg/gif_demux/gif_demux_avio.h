@@ -44,6 +44,21 @@ bool ff_vive_gifd_app_id(uint64_t job, uint64_t *recognized, uint64_t *got)
     *recognized = vive_gif_demux_application_id(identifier, *got);
     return true;
 }
+bool ff_vive_gifd_block_window(uint64_t job, uint64_t *pending, uint64_t *ended)
+{
+    AVIOContext *pb = gif_io(job);
+    uint64_t used;
+    if (pb->buf_ptr == pb->buf_end) {
+        /* avio_r8 also supplies the upstream zero terminator on EOF. */
+        uint8_t length = avio_r8(pb);
+        return vive_gif_demux_block_window(&length, 1, &used, pending, ended);
+    }
+    if (!vive_gif_demux_block_window(pb->buf_ptr, pb->buf_end - pb->buf_ptr,
+                                     &used, pending, ended))
+        return false;
+    pb->buf_ptr += used;
+    return true;
+}
 bool ff_vive_gifd_next(uint64_t job, uint64_t *value)
 {
     AVIOContext *pb = gif_io(job);
