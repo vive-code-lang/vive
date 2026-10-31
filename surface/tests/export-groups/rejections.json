@@ -1,0 +1,18 @@
+{
+  "schema":"independent-export-group-refusals-v1",
+  "cases":[
+    {"id":"empty","entries":[],"code":"usage"},
+    {"id":"duplicate","entries":["square","square"],"code":"S_EXPORT_GROUP"},
+    {"id":"unknown-last","entries":["square","missing"],"code":"S_ENTRY"},
+    {"id":"private-last","entries":["square","hidden"],"code":"S_ENTRY"},
+    {"id":"escape-entry","entries":["../square"],"code":"S_EXPORT_GROUP"},
+    {"id":"empty-entry","entries":[""],"code":"S_EXPORT_GROUP"},
+    {"id":"nine-entries","entries":["square","small","doubled","classify","hidden","missing","a","b","c"],"code":"S_EXPORT_GROUP"},
+    {"id":"bad-strategy","entries":["square"],"extra":["--calls","unknown"],"code":"usage"},
+    {"id":"provider-option","entries":["square"],"extra":["--core-library","unavailable.vive"],"code":"usage"},
+    {"id":"invalid-source","entries":["main"],"source":"module m;pub main( -> broken;","code":"S_SYNTAX"},
+    {"id":"unbound-provider","entries":["main"],"source":"module m;domain N=0..1;raw(x:N)->N;pub main(x:N)->N{return raw(x);}","code":"S_LIBRARY"},
+    {"id":"byte-view","entries":["main"],"source":"module m;domain N=0..1;pub main(view input:Bytes)->N{return 0;}","code":"S_RESOURCE"}
+  ],
+  "existing_destinations":["file","empty-directory","occupied-directory","symlink"]
+}
