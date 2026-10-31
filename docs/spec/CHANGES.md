@@ -1,5 +1,15 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 80
+
+Typed Core producers may begin their bodies with `stage results`. Fresh
+success-only scalar results remain private until a successful return. Other
+slots follow their existing mutation and ownership rules. The executable
+example calls the same generic producer on both outcomes. Its refusal returns
+a trace while the success-only words stay vacant. The second example catches
+an owner moved too early for the declared refusal.
+[Executable producer](../../core/spec/examples/staged-scalar-results.vive)
+
 ## 0.1-draft.70 - concrete method traversal
 
 The ordinary method-instance visitor now carries an erased finite successful-scan
@@ -1602,3 +1612,5 @@ Interface review at `7a38cb800747ef7eee7c518cfcbae1cab583570c`: Derive collision
 Interface review at `9922b8f38f6feeb17e6e26de432733b353f948d4`: Review discarded success-only scalar call outputs, ordinary type inference, source locations and their owning-result refusal.
 
 Interface review at `c12e5418810fc42d61449f53aa5c6c5b9ccf813b`: Review source-rooted concrete method traversal and unchanged span projection dependency split on C79; retain Surface grammar/ABI and existing correctness fixtures.
+
+Interface review at `0e0cd65a20563e1b38ab8ea32d94e31fef302336`: Review staged scalar destinations, private result bindings, ordinary return moves, and ownership on refusal.
