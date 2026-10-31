@@ -17,7 +17,7 @@ class ProviderSnapshots(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'provider.vive'
+        self.path = Path(directory.name).resolve() / 'provider.vive'
         self.path.write_text('exact source\r\n')
         self.envelope = dict(version=1, entry=str(self.path),
             sources=[[str(self.path), 'exact source\r\n']],
@@ -110,7 +110,7 @@ class ProviderSnapshots(unittest.TestCase):
 
     def test_source_only_transport_refreshes_loader_dependency(self):
         envelope = deepcopy(self.envelope); del envelope['interface']
-        with patch.object(snapshot, '_run_query', return_value=envelope) as run:
+        with patch.object(snapshot, 'read_projection', return_value=envelope) as run:
             self.assertEqual(snapshot.capture_sources(self.path, lake='pinned').revision, self.decode().revision)
             run.assert_called_once_with(self.path.absolute(), lake='pinned', script=snapshot.SOURCE_SCRIPT,
                                         dependency='Vive.Values.Syntax')
@@ -144,7 +144,7 @@ class ProviderSnapshots(unittest.TestCase):
 
     def test_compiled_shapes_decode_the_same_complete_envelopes(self):
         for function, shape in ((snapshot.capture, 'snapshot'), (snapshot.capture_sources, 'sources')):
-            with self.subTest(shape=shape), patch.object(snapshot, '_run_query', return_value=self.envelope) as run:
+            with self.subTest(shape=shape), patch.object(snapshot, 'read_projection', return_value=self.envelope) as run:
                 result = function(self.path, lake='pinned', engine='compiled')
                 self.assertEqual(result.revision, self.decode().revision)
                 run.assert_called_once_with(self.path.absolute(), lake='pinned', engine='compiled', projection=shape)
@@ -153,11 +153,11 @@ class ProviderSnapshots(unittest.TestCase):
     def test_compiled_missing_or_old_envelopes_never_fall_back(self):
         replies = [{}, {'procedures': [], 'nominals': []}, {**self.envelope, 'version': 0}]
         for reply in replies:
-            with self.subTest(reply=reply), patch.object(snapshot, '_run_query', return_value=reply) as run:
+            with self.subTest(reply=reply), patch.object(snapshot, 'read_projection', return_value=reply) as run:
                 with self.assertRaises(ValueError): snapshot.capture(self.path, engine='compiled')
                 self.assertEqual(run.call_count, 1)
         for function in (snapshot.capture, snapshot.capture_sources):
-            with patch.object(snapshot, '_run_query') as run:
+            with patch.object(snapshot, 'read_projection') as run:
                 with self.assertRaises(ValueError): function(self.path, engine='fallback')
                 run.assert_not_called()
 

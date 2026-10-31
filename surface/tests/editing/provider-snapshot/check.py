@@ -84,12 +84,12 @@ def run(args):
     records.append(dict(id='PS06', status='pass', equal_target_bytes=True))
     number.unlink(); number.write_bytes(original[number])
 
-    execute = snapshot._run_query
+    execute = snapshot.read_projection
     def mutate_after_query(*positional, **kwargs):
         reply = execute(*positional, **kwargs)
         number.write_bytes(original[number] + b'\n# changed after read\n')
         return reply
-    with patch.object(snapshot, '_run_query', side_effect=mutate_after_query):
+    with patch.object(snapshot, 'read_projection', side_effect=mutate_after_query):
         try:
             capture()
         except EditError as error:

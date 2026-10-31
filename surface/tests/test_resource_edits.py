@@ -32,7 +32,7 @@ def interface():
 class ResourceEdits(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(); self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()
         for source in HERE.glob('*.vive'):
             shutil.copyfile(source, self.root/source.name)
         self.path, self.provider = self.root/'client.vive', self.root/'provider.vive'

@@ -88,12 +88,12 @@ def main():
         leaf.unlink(); leaf.write_bytes(saved)
         passed('equal-byte-import-retarget', old_canonical_bytes_intact=True)
 
-        query = snapshot._run_query
+        query = snapshot.read_projection
         def changed_after_read(*a, **kw):
             result = query(*a, **kw)
             leaf.write_bytes(saved+b'\n# post-read change\n')
             return result
-        with patch.object(snapshot, '_run_query', changed_after_read):
+        with patch.object(snapshot, 'read_projection', changed_after_read):
             try: snapshot.capture_sources(provider, lake=lake, engine=args.core_query)
             except EditError as error: assert error.code == 'E_STALE'
             else: raise AssertionError('post-read mutation accepted')

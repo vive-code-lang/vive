@@ -10,7 +10,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from compiler.core_interface import query, _run_query
+from compiler.core_interface import query, read_projection
 
 
 class CheckedQueryBoundary(unittest.TestCase):
@@ -23,10 +23,10 @@ class CheckedQueryBoundary(unittest.TestCase):
                     reply = subprocess.CompletedProcess([], 0, json.dumps(envelope), '')
                     with self.subTest(engine=engine, shape=shape), \
                          patch('compiler.core_interface.subprocess.run', side_effect=[reply, reply]) as run:
-                        self.assertEqual(_run_query(source, lake=sys.executable, engine=engine, projection=shape), envelope)
+                        self.assertEqual(read_projection(source, lake=sys.executable, engine=engine, projection=shape), envelope)
                         refresh, execute = [c.args[0] for c in run.call_args_list]
                         self.assertEqual(refresh[1:], ['build', 'declarations' if engine == 'compiled' else 'Vive.Values.Declarations'])
-                        self.assertEqual(execute[-2:], ['--'+shape, str(source)])
+                        self.assertEqual(execute[-2:], ['--'+shape, str(source.resolve())])
                         self.assertEqual('--' in execute, engine == 'interpreted')
 
     def test_invalid_source_shapes_refuse_before_any_process(self):
@@ -36,7 +36,7 @@ class CheckedQueryBoundary(unittest.TestCase):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
                 source = Path(directory)/'provider.vive'; source.write_text('')
                 with patch('compiler.core_interface.subprocess.run') as run:
-                    with self.assertRaises(ValueError): _run_query(source, lake=sys.executable, **options)
+                    with self.assertRaises(ValueError): read_projection(source, lake=sys.executable, **options)
                     run.assert_not_called()
 
     def test_concurrent_queries_do_not_overlap_build_or_read(self):
@@ -168,7 +168,7 @@ else:
                     commands = [call.args[0] for call in run.call_args_list]
                     self.assertEqual(commands[0][1:], ['build', 'declarations'])
                     self.assertTrue(commands[1][0].endswith('/.lake/build/bin/declarations'))
-                    self.assertEqual(commands[1][1:], ['--within', str(source)] if within else [str(source)])
+                    self.assertEqual(commands[1][1:], ['--within', str(source.resolve())] if within else [str(source.resolve())])
 
     def test_compiled_build_failure_cannot_run_a_stale_executable(self):
         with tempfile.TemporaryDirectory() as directory:
