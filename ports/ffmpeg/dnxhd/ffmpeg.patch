@@ -162,3 +162,116 @@
  
      if (avctx->mb_decision == FF_MB_DECISION_RD)
          ret = dnxhd_encode_rdo(avctx, ctx);
+--- a/libavcodec/dnxhddec.c
++++ b/libavcodec/dnxhddec.c
+@@ -51,6 +51,8 @@
+     int format;
+ } RowContext;
+ 
++enum { DNXHD_MAX_SCAN_ROWS = 512 };
++
+ typedef struct DNXHDContext {
+     AVCodecContext *avctx;
+     RowContext *rows;
+@@ -61,7 +63,11 @@
+     unsigned int width, height;
+     enum AVPixelFormat pix_fmt;
+     unsigned int mb_width, mb_height;
+-    uint32_t mb_scan_index[512];
++#if CONFIG_LIBVIVE_DNXHD
++    const uint8_t *mb_scan_header;
++#else
++    uint32_t mb_scan_index[DNXHD_MAX_SCAN_ROWS];
++#endif
+     int data_offset;                    // End of mb_scan_index, where macroblocks start
+     int cur_field;                      ///< current interlaced field
+     VLC ac_vlc, dc_vlc, run_vlc;
+@@ -179,7 +185,7 @@
+                                const uint8_t *buf, int buf_size,
+                                int first_field)
+ {
+-    int i, cid, ret;
++    int cid, ret;
+     int old_bit_depth = ctx->bit_depth, bitdepth;
+     uint64_t header_prefix;
+     if (buf_size < 0x280) {
+@@ -298,6 +304,46 @@
+         return AVERROR_INVALIDDATA;
+     }
+ 
++#if CONFIG_LIBVIVE_DNXHD
++    struct vive_dnxhd_decode_rows_result layout = vive_dnxhd_decode_rows(
++        buf, buf_size, header_prefix, ctx->width, ctx->height,
++        !!(frame->flags & AV_FRAME_FLAG_INTERLACED), DNXHD_MAX_SCAN_ROWS);
++    if (!layout.ok)
++        return AVERROR_INVALIDDATA;
++    ctx->mb_width = layout.out_columns;
++    ctx->mb_height = layout.out_rows;
++    ctx->height = layout.out_picture_height;
++    if (layout.out_data_at)
++        ctx->data_offset = layout.out_data_at;
++
++    av_log(ctx->avctx, AV_LOG_VERBOSE, "%dx%d, 4:%s %d bits, MBAFF=%d ACT=%d\n",
++           ctx->width, ctx->height, ctx->is_444 ? "4:4" : "2:2",
++           ctx->bit_depth, ctx->mbaff, ctx->act);
++
++    switch (layout.out_reason) {
++    case 1:
++        av_log(ctx->avctx, AV_LOG_ERROR, "mb height too big: %d\n", ctx->mb_height);
++        return AVERROR_INVALIDDATA;
++    case 2:
++        av_log(ctx->avctx, AV_LOG_ERROR, "buffer too small (%d < %d).\n", buf_size, ctx->data_offset);
++        return AVERROR_INVALIDDATA;
++    case 3:
++        av_log(ctx->avctx, AV_LOG_ERROR, "mb_height too big (%d > %zu).\n",
++               ctx->mb_height, (size_t)DNXHD_MAX_SCAN_ROWS);
++        return AVERROR_INVALIDDATA;
++    }
++#ifdef DEBUG
++    for (int i = 0; i < ctx->mb_height && (layout.out_reason == 0 || i <= layout.out_bad_row); i++)
++        ff_dlog(ctx->avctx, "mb scan index %d, pos %d: %"PRIu32"\n",
++                i, 0x170 + (i << 2), AV_RB32(buf + 0x170 + (i << 2)));
++#endif
++    if (layout.out_reason == 4) {
++        av_log(ctx->avctx, AV_LOG_ERROR, "invalid mb scan index (%"PRIu32" vs %u).\n",
++               (uint32_t)layout.out_bad_offset, buf_size - ctx->data_offset);
++        return AVERROR_INVALIDDATA;
++    }
++    ctx->mb_scan_header = buf;
++#else
+     ctx->mb_width  = (ctx->width + 15)>> 4;
+     ctx->mb_height = AV_RB16(buf + 0x16c);
+ 
+@@ -337,7 +383,7 @@
+         return AVERROR_INVALIDDATA;
+     }
+ 
+-    for (i = 0; i < ctx->mb_height; i++) {
++    for (int i = 0; i < ctx->mb_height; i++) {
+         ctx->mb_scan_index[i] = AV_RB32(buf + 0x170 + (i << 2));
+         ff_dlog(ctx->avctx, "mb scan index %d, pos %d: %"PRIu32"\n",
+                 i, 0x170 + (i << 2), ctx->mb_scan_index[i]);
+@@ -348,6 +394,7 @@
+             return AVERROR_INVALIDDATA;
+         }
+     }
++#endif
+ 
+     return 0;
+ }
+@@ -594,7 +641,15 @@
+                             int rownb, int threadnb)
+ {
+     const DNXHDContext *ctx = avctx->priv_data;
++#if CONFIG_LIBVIVE_DNXHD
++    struct vive_dnxhd_row_offset_result scan =
++        vive_dnxhd_row_offset(ctx->mb_scan_header, ctx->data_offset, rownb);
++    if (!scan.ok)
++        return AVERROR_INVALIDDATA;
++    uint32_t offset = scan.out_offset;
++#else
+     uint32_t offset = ctx->mb_scan_index[rownb];
++#endif
+     RowContext *row = ctx->rows + threadnb;
+     int x, ret;
+ 
