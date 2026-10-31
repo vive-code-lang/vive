@@ -36,5 +36,12 @@ def export_sources(native, out, groups, *, procedures=None, value_roots=(), gran
                     (staging / (symbol + ".h")).replace(header)
                 else:
                     header.unlink(missing_ok=True)
+                provider = staging / (symbol + ".providers.h")
+                public = out / "provider-headers" / (symbol + ".h")
+                if provider.exists():
+                    public.parent.mkdir(exist_ok=True)
+                    provider.replace(public)
+                else:
+                    public.unlink(missing_ok=True)
                 generated.append(path)
     return generated
