@@ -47,13 +47,19 @@ def observe(text, result_type):
 
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0] == 'emit-core-exports':
+        # The standalone launcher exposes compiler/, while tools use the
+        # repository's canonical surface package, just like edit dispatch.
+        sys.path.insert(0, str(ROOT))
+        from surface.tools.export_groups import main as export_main
+        return export_main(arguments[1:])
     if arguments and arguments[0] == 'edit':
         # The command owns its diagnostics and canonical Surface module types.
         sys.path.insert(0, str(ROOT))
         from surface.tools.edit_command import main as edit_main
         return edit_main(arguments[1:])
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend',
-                                     epilog="For body edits, use 'edit inspect' or 'edit apply'.")
+                                     epilog="For grouped pure exports, use 'emit-core-exports --help'. For body edits, use 'edit inspect' or 'edit apply'.")
     parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', help='public function, or private typed-unit body; defaults to main for execution, all exports for api')

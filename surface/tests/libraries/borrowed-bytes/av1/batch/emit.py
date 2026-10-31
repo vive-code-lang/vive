@@ -9,7 +9,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[6]
 sys.path.insert(0,str(ROOT))
 from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked,Emitter
+from surface.compiler.frontend import Checked,Diagnostic,Emitter
 from surface.compiler.shared import emit_shared
 
 MAX_ENTRIES=8
@@ -79,4 +79,12 @@ def main():
     print(json.dumps(publish(destination,planned)))
 
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    try:main()
+    except Diagnostic as error:
+        print(json.dumps(dict(status='rejected-export-batch',normal_admission=False,diagnostic=error.record())),file=sys.stderr)
+        raise SystemExit(2)
+    except (ValueError,OSError) as error:
+        print(json.dumps(dict(status='rejected-export-batch',normal_admission=False,
+            diagnostic=dict(code='S_BATCH',message=str(error)))),file=sys.stderr)
+        raise SystemExit(2)

@@ -20,15 +20,63 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: packet receiver qualified; evaluate costs and admission limits
+## Current: public export groups qualified; measure public compiler costs
+
+The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
+`ffc635ff`, observers `31e45bce`. Existing normal single-export baseline
+`2f2a8d55` passes 76 Reference / 228 native observations and 16 Core admissions
+against literal scalar/Bool/Result/trap cases, modules and changed root/private
+dependency bodies. Two evidence groups pass. Candidate `58829ddd` qualifies
+before normal admission `83ed00f1`; actual launcher repair `c142b239` then passes
+eight groups / 16 identical original Core/C/API/map products, 76 Reference /
+228 native observations and 16 real CLI refusals. All 900 units pass, including
+11 source/publication/retarget/crash/launcher groups. The initial failed launcher
+receipts remain private failed runs; only the repaired runs are retained as passes.
+Read the [public tool guide](tests/export-groups/README.md).
+
+Scope is pure scalar/copyable/module exports, with no Core providers, owners,
+operations or bytes. Core C80 and its input-plan split are preserved at
+`dc155782`; rebuilt tools retain all 66 old clients exactly. Fresh conformance
+passes 217 fixtures, 23 oracle inputs, 45 native storage programs and four
+Rust-host inputs; paired checks review 668 sources. Earlier timings keep their
+original pins. Next measure actual public compiler commands, including their
+manifest/revision costs, before optimizing startup or claiming a user-workflow
+speedup. Later provider support needs immutable dependency binding across phases.
+
+The newer scalar-call lookup and independent media ports are preserved at
+`85e454af`. Rebuilt tools reproduce all 66 legacy clients exactly, and actually
+repeat the normal export-group 76 Reference / 228 native observations with all
+16 original products unchanged. Local C80 conformance remains 217/23/45/4.
+Both spec readers pass 16 theme/viewport cases plus motion/offline/keyboard;
+the public tool/plan/checkpoint readers pass 20 Chromium layouts. Static atlas
+checks pass 395 HTML pages and 69,346 local links. Old timing pins are unchanged.
+
+Latest composition `7d2c2708` preserves the descriptor/callee split and B-tree
+fixes. Its rebuilt tools again retain all 66 old clients and actually repeat
+the normal group 76/228 flow with 16 exact original products. C80 conformance
+passes 217/23/45/4 with 669 reviewed sources. The public timing protocol is
+frozen at `62fbb837`, receiver `561c97e1`; run it after publication without
+concurrent compilation/browser checks, then investigate duplicate imports.
+
+Export-group receiver `bf8bcb81`, tools `0a7cc588`, is now qualified: all 30
+clients preserve the separately emitted and earlier qualified Source/APIs/maps,
+rebased Core and exact C. Actual Core admits every client. Selected independent
+native headers pass 78,858 observations at O0/O2/fatal ASan/UBSan; the earlier
+full runtime pins remain unchanged. Two evidence groups pass. Full pipeline
+comparison `2807319b` is validated and retained: 36 alternating groups / 864
+commands, 24.6–28.1% lower summed command time across all six forms, unchanged
+C and paired artifact byte counts. Both sides query once per group. Another two
+evidence groups and all 883 units pass. Freeze different-source/module/provider
+and crash/publication cases before normal tooling admission. Packet/cost
+checkpoint `3f0df9cf` is pushed and notified.
 
 The internal [bounded export group](tests/libraries/borrowed-bytes/av1/batch/PLAN.md)
 is implemented at `3929b94e` after freeze `d89d1579`. Three focused groups and
 all 879 units pass: one checked source, fresh per-entry emitters, unchanged
 maps/APIs, bounded selections and no publication for invalid groups. Existing
-destinations survive refusal. This is not yet fresh Core/native integration or
-a faster full-command result. Qualify that seam and measure the frozen comparison
-next. No persistent cache or normal byte admission was added. After a crash,
+destinations survive refusal. The later real Core/native qualification is above;
+the full-command comparison is retained above. No persistent cache or
+normal byte admission was added. After a crash,
 an output directory without its completed manifest is not a successful group.
 
 Packet checkpoint `e943e5de` is pushed and its board delivery is confirmed.

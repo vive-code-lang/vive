@@ -33,9 +33,25 @@ incidental import path leaves 150, a ratio of 0.527. Charging the common parser
 leaves about 8–9% fewer source tokens. Neither that result nor overlapping runtime
 samples meets the whole-agent/source acceptance gates.
 
-Next investigate repeated Python startup and provider-query/setup duplication;
-retain invalidation, admission, domain guards and publication behavior, then
-measure complete commands after an actual change. Compare raw-value/FFmpeg
+The internal [bounded export group](tests/libraries/borrowed-bytes/av1/batch/README.md)
+now qualifies all 30 original clients and 78,858 fresh native header observations.
+Its complete five-export comparison retains 36 groups / 864 commands: summed
+command medians improve 24.6–28.1%, with one fresh provider query on both sides
+and unchanged generated C and artifact sizes. No persistent cache is introduced.
+This is a bounded internal improvement, not a public-byte or whole-agent result.
+
+The [public pure export tool](tests/export-groups/README.md) is now admitted
+through the existing checker: 16 unchanged original products, 76 Reference /
+228 native observations, 16 actual refusal commands and 900 full units. It
+supports scalar/copyable values and bounded modules; providers, owners,
+operations and bytes remain excluded. The repaired real launcher also works
+outside the repository with spaced paths.
+
+Next measure actual public commands with their manifest/source-revision costs,
+then improve repeated startup without weakening any check. The internal timing
+result is not a public-command measurement. Later provider support must bind
+dependency snapshots across all phases; a fresh query alone does not prevent a
+later change. Compare raw-value/FFmpeg
 bridges separately: the equal pointer-export study does not yet measure that
 boundary. The current Source outcome adds a tag to the raw three-word Core
 header. Core's new `_` cannot erase a Source payload guard merely because a
@@ -43,6 +59,11 @@ pattern ignores its value. Complete the other structured
 arity pairs and public-tool/module refusal gates before any normal admission;
 review both specifications and shared contracts deliberately. Then return to the
 frozen loop terminal-sharing experiment and its retained native-size regression.
+
+Core C80's new `stage results` can shorten a matched direct-Core control. Recount
+that stronger control before future token claims; preserve the earlier C79
+measurements at their original source/tool pins. Staging scalars does not roll
+back mutable-input writes or remove any Surface domain check.
 
 One later S4 representation experiment can ask whether `Span=2..INT_MAX` leaves
 an explicit physical encoding for Header.Err in a spare span value, reducing

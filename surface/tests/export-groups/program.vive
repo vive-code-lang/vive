@@ -1,0 +1,13 @@
+module export_group_cases;
+domain N=0..100;
+domain R=0..10000;
+domain Code=0..3;
+
+pub square(x:N)->R { return R(x)*R(x); }
+pub small(x:N)->Bool { return x<10; }
+pub doubled(x:N)->N { return x+x; }
+pub classify(x:N)->Result[R,Code] {
+  if x<3 { return Err(Code(x)); }
+  return Ok(R(x)*R(x));
+}
+hidden(x:N)->N { return x; }

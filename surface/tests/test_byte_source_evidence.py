@@ -80,6 +80,15 @@ class ByteSourceEvidence(unittest.TestCase):
         optimizer=json.loads(REPORT.with_name('optimizer-reconciliation.json').read_text())
         evidence.validate_reconciliation(optimizer)
         self.assertEqual(evidence.expand_reconciliation(optimizer)['core_tools_built_from'][:8],'0a7cc588')
+        staged=json.loads(REPORT.with_name('c80-reconciliation.json').read_text())
+        evidence.validate_reconciliation(staged)
+        self.assertEqual(evidence.expand_reconciliation(staged)['core_tools_built_from'][:8],'dc155782')
+        scalar=json.loads(REPORT.with_name('scalar-call-reconciliation.json').read_text())
+        evidence.validate_reconciliation(scalar)
+        self.assertEqual(evidence.expand_reconciliation(scalar)['core_tools_built_from'][:8],'85e454af')
+        composition=json.loads(REPORT.with_name('composition-reconciliation.json').read_text())
+        evidence.validate_reconciliation(composition)
+        self.assertEqual(evidence.expand_reconciliation(composition)['core_tools_built_from'][:8],'7d2c2708')
         for defect in ('base','commands'):
             changed=deepcopy(archived)
             if defect=='base':changed['base']='../anything.json'

@@ -1,0 +1,4 @@
+module export_group_modules;
+import values as v;
+pub square(x:v.N)->v.R { return v.squared(x); }
+pub next(x:v.N)->v.N { return v.stepped(x); }

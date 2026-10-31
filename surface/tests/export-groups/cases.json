@@ -1,0 +1,32 @@
+{
+  "schema": "independent-export-group-cases-v1",
+  "normal_group_admission": false,
+  "cases": [
+    {"entry":"square","input":0,"ok":true,"words":[0]},
+    {"entry":"square","input":1,"ok":true,"words":[1]},
+    {"entry":"square","input":3,"ok":true,"words":[9]},
+    {"entry":"square","input":10,"ok":true,"words":[100]},
+    {"entry":"square","input":99,"ok":true,"words":[9801]},
+    {"entry":"square","input":100,"ok":true,"words":[10000]},
+    {"entry":"square","input":101,"ok":false,"words":[]},
+    {"entry":"small","input":0,"ok":true,"words":[1]},
+    {"entry":"small","input":9,"ok":true,"words":[1]},
+    {"entry":"small","input":10,"ok":true,"words":[0]},
+    {"entry":"small","input":100,"ok":true,"words":[0]},
+    {"entry":"small","input":101,"ok":false,"words":[]},
+    {"entry":"doubled","input":0,"ok":true,"words":[0]},
+    {"entry":"doubled","input":1,"ok":true,"words":[2]},
+    {"entry":"doubled","input":49,"ok":true,"words":[98]},
+    {"entry":"doubled","input":50,"ok":true,"words":[100]},
+    {"entry":"doubled","input":51,"ok":false,"words":[]},
+    {"entry":"doubled","input":100,"ok":false,"words":[]},
+    {"entry":"doubled","input":101,"ok":false,"words":[]},
+    {"entry":"classify","input":0,"ok":true,"words":[1,0]},
+    {"entry":"classify","input":1,"ok":true,"words":[1,1]},
+    {"entry":"classify","input":2,"ok":true,"words":[1,2]},
+    {"entry":"classify","input":3,"ok":true,"words":[0,9]},
+    {"entry":"classify","input":10,"ok":true,"words":[0,100]},
+    {"entry":"classify","input":100,"ok":true,"words":[0,10000]},
+    {"entry":"classify","input":101,"ok":false,"words":[]}
+  ]
+}

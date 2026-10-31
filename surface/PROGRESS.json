@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "bounded-export-prototype-integration-next",
-    "summary": "Matched equal-contract header costs are qualified; O2 sizes match Core while compile/setup costs and whole-agent gates remain open. Internal bounded export grouping3929b94e has3 focused groups and879 full units, but fresh Core/native batch integration and complete performance comparison remain next. Normal bytes stay closed.",
+    "status": "normal-pure-export-groups-qualified-costs-next",
+    "summary": "Public emit-core-exports admitted for pure scalar/copyable/modules: repaired normal launcher c142b239 passes16 original Core/C/API/map products,76 Reference/228 native,16 real CLI refusals and900 full units. Core C80 dc155782 preserves66 legacy clients;217-fixture conformance passes with668 reviewed sources. Public command cost study, provider snapshots and normal bytes remain open.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -308,14 +308,14 @@
       "surface/tests/libraries/borrowed-bytes/av1/batch/"
     ],
     "next": [
-      "Qualify bounded export setup reuse against30 original clients and selected independent native observers, then compare full compiler commands; preserve every provider/guard/publication check.",
+      "Freeze and measure actual public single/group export pipelines including manifest/Git revision costs and stdout; investigate duplicate startup only after retaining that baseline.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "e943e5de",
+    "published_checkpoint": "3f0df9cf",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -325,8 +325,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 392,
-      "atlas_local_links": 68813,
+      "atlas_html_pages": 395,
+      "atlas_local_links": 69346,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -349,7 +349,10 @@
       "packet_reader_git_base": "497d8008",
       "header_cost_doc_layouts": 20,
       "header_cost_reader_git_base": "f501a8f7",
-      "header_cost_release_doc_layouts": 20
+      "header_cost_release_doc_layouts": 20,
+      "normal_group_spec_layouts": 16,
+      "normal_group_doc_layouts": 20,
+      "normal_group_reader_git_base": "85e454af"
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1463,9 +1466,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "0a7cc588",
-    "current_core_review": "b8007c98",
-    "current_core_sources": 663
+    "current_core_integration": "7d2c2708",
+    "current_core_review": "82f895a3",
+    "current_core_sources": 669
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3211,7 +3214,7 @@
     "next_cost_gate": "Reduce measured startup/setup costs; uninstrumented raw-value/FFmpeg bridge remains unmeasured",
     "traversal_reconciliation": "docs/research/results/borrowed-byte-calls/traversal-reconciliation.json",
     "traversal_core_tools": "497d8008",
-    "current_reviewed_sources": 663,
+    "current_reviewed_sources": 669,
     "cost_plan": "surface/tests/libraries/borrowed-bytes/av1/costs/PLAN.md",
     "cost_receiver": "d2bd3e59",
     "cost_status": "qualified-no-whole-agent-gate",
@@ -3224,7 +3227,13 @@
     "cost_runtime_samples": 126,
     "current_full_units": 879,
     "optimizer_reconciliation": "docs/research/results/borrowed-byte-calls/optimizer-reconciliation.json",
-    "optimizer_core_tools": "0a7cc588"
+    "optimizer_core_tools": "0a7cc588",
+    "c80_reconciliation": "docs/research/results/borrowed-byte-calls/c80-reconciliation.json",
+    "c80_core_tools": "dc155782",
+    "scalar_call_reconciliation": "docs/research/results/borrowed-byte-calls/scalar-call-reconciliation.json",
+    "scalar_call_core_tools": "85e454af",
+    "composition_reconciliation": "docs/research/results/borrowed-byte-calls/composition-reconciliation.json",
+    "composition_core_tools": "7d2c2708"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
@@ -3254,13 +3263,60 @@
     "reconciled_declarations": 2
   },
   "bounded_export_batch": {
-    "status": "internal-prototype-not-integration-qualified",
+    "status": "internal-integration-and-cost-qualified",
     "plan": "surface/tests/libraries/borrowed-bytes/av1/batch/PLAN.md",
     "freeze": "d89d1579",
     "implementation": "3929b94e",
     "focused_groups": 3,
-    "full_units": 879,
+    "full_units": 883,
     "public_admission": false,
-    "persistent_cache": false
+    "persistent_cache": false,
+    "diagnostic_revision": "9ef86f6b",
+    "qualification_receiver": "bf8bcb81",
+    "qualification": "docs/research/results/borrowed-byte-calls/export-batch-qualification.json",
+    "qualified_clients": 30,
+    "core_admissions": 30,
+    "exact_c": 30,
+    "native_header_observations": 78858,
+    "evidence_groups": 2,
+    "cost_receiver": "2807319b",
+    "costs": "docs/research/results/borrowed-byte-calls/export-batch-costs.json",
+    "cost_groups": 36,
+    "cost_commands": 864,
+    "cost_evidence_groups": 2
+  },
+  "public_export_groups": {
+    "status": "normal-pure-qualified-costs-next",
+    "plan": "surface/tests/export-groups/PLAN.md",
+    "freeze": "ffc635ff",
+    "observer_freeze": "31e45bce",
+    "baseline_receiver": "2f2a8d55",
+    "admitted": true,
+    "scope": "First slice pure scalar/copyable and bounded modules; exclude Core providers, owners, operations and bytes",
+    "baseline": "docs/research/results/export-groups/single-baseline.json",
+    "baseline_reference": 76,
+    "baseline_native": 228,
+    "baseline_admissions": 16,
+    "baseline_evidence_groups": 2,
+    "candidate": "58829ddd",
+    "candidate_focused_groups": 9,
+    "admission": "83ed00f1",
+    "launcher_repair": "c142b239",
+    "normal": "docs/research/results/export-groups/normal.json",
+    "normal_refusals": "docs/research/results/export-groups/normal-refusals.json",
+    "normal_source": "c142b239",
+    "core_tools": "dc155782",
+    "normal_products": 16,
+    "normal_reference": 76,
+    "normal_native": 228,
+    "normal_refusal_commands": 16,
+    "focused_groups": 11,
+    "full_units": 900,
+    "latest_replay": "docs/research/results/export-groups/composition-normal.json",
+    "latest_core_tools": "7d2c2708",
+    "latest_reference": 76,
+    "latest_native": 228,
+    "public_cost_plan": "surface/tests/export-groups/COST_PLAN.md",
+    "public_cost_receiver": "561c97e1"
   }
 }

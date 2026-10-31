@@ -1,0 +1,8 @@
+{
+  "format": "pure-export-flow-delta-v1",
+  "base": "normal.json",
+  "changes": {
+    "core_tools_built_from": "85e454afd8b5c18b64a57915176e44f8f65fb46f",
+    "source_revision": "85e454afd8b5c18b64a57915176e44f8f65fb46f"
+  }
+}

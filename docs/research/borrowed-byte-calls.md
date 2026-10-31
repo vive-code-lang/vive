@@ -14,6 +14,14 @@ raises the client ratio above 0.50. Raw runtime ranges overlap. Next improve
 startup/repeated setup without weakening source/host checks; no whole-agent or
 deployment improvement follows from this header study.
 
+The subsequent [bounded export-group study](../../surface/tests/libraries/borrowed-bytes/av1/batch/README.md)
+retains 30 exact original clients and 78,858 newly executed native header cases.
+Across 36 alternating five-export groups / 864 full commands, setup reuse lowers
+summed command time 24.6–28.1% with the same provider query frequency, generated C
+and paired artifact sizes. This is an internal fixed-source experiment. Public
+modules, provider/body invalidation and publication/crash tests remain admission
+gates; no persistent cache or whole-agent gain is implied.
+
 ## Inspected boundary
 
 Core publication `73cc91b3`, retained by `ce08afb7` and current `a255992e`, adds

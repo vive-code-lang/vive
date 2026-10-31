@@ -3,8 +3,8 @@
   "edition": "0.1-draft.70",
   "contract_revision": 80,
   "passed": true,
-  "git_base": "44d23673bcc81dc2782e4171537a7afa7927e70b",
-  "reviewed_core_revision": "450eaad2f44e2203c8f07fdffe076fe7fbbaffc7",
+  "git_base": "62fbb8377f0e666a084663360ea7b110df3c9430",
+  "reviewed_core_revision": "82f895a38ab475b6a9a671707d017f1170a72bc2",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -1608,8 +1608,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
+    "c": "cc (GCC) 14.2.1 20240910",
+    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "936 borrowed Rust frames\n936 reference frames\n665 native C record frames\n2 full-width Rust and 3 native C counter frames",
