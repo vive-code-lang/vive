@@ -1,0 +1,7 @@
+module header_cost;
+domain Span=2..2147483647;
+domain Payload=0..2147483647;
+domain Kind=0..15;
+sum Header { Err, Ok(Span,Payload,Kind) }
+av1_sized_obu_header(view input:Bytes)->Header;
+pub header(view input:Bytes)->Header { return av1_sized_obu_header(input); }

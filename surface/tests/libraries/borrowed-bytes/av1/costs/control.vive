@@ -1,0 +1,23 @@
+import ../../../../../../ports/ffmpeg/av1_obu/header.vive
+
+proc surface_export in input:bytes tag?:word span?:word payload?:word kind?:word ok = tag span payload kind err =
+  call av1_sized_obu_header input span payload kind -> valid refused
+valid:
+  le 2 span else invalid
+  le span 2147483647 else invalid
+  le payload 2147483647 else invalid
+  le kind 15 else invalid
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  set span 0
+  set payload 0
+  set kind 0
+  return ok
+invalid:
+  drop span
+  drop payload
+  drop kind
+  return err
+end
