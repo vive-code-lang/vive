@@ -20,21 +20,28 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: packet receiver qualified; evaluate costs and admission limits
+## Current: public export groups qualified; measure public compiler costs
 
 The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
 `ffc635ff`, observers `31e45bce`. Existing normal single-export baseline
 `2f2a8d55` passes 76 Reference / 228 native observations and 16 Core admissions
 against literal scalar/Bool/Result/trap cases, modules and changed root/private
-dependency bodies. Two evidence groups pass. Unregistered candidate `58829ddd`
-then passes nine focused groups, including late source changes, root/dependency
-retargets, existing destinations, late I/O failure and abrupt process exit.
-Candidate Core/native qualification and normal CLI admission remain next.
-First scope is pure scalar/copyable/module exports, with no Core providers,
-owners, operations or bytes. Reuse Graph/source-revision/retarget checks; do not
-invent a stale cache. Incoming Core C80 and its input-plan split need preservation,
-rebuilding and legacy reconciliation; earlier timings keep their original pins. Public
-`emit-core-exports` remains unavailable.
+dependency bodies. Two evidence groups pass. Candidate `58829ddd` qualifies
+before normal admission `83ed00f1`; actual launcher repair `c142b239` then passes
+eight groups / 16 identical original Core/C/API/map products, 76 Reference /
+228 native observations and 16 real CLI refusals. All 900 units pass, including
+11 source/publication/retarget/crash/launcher groups. The initial failed launcher
+receipts remain private failed runs; only the repaired runs are retained as passes.
+Read the [public tool guide](tests/export-groups/README.md).
+
+Scope is pure scalar/copyable/module exports, with no Core providers, owners,
+operations or bytes. Core C80 and its input-plan split are preserved at
+`dc155782`; rebuilt tools retain all 66 old clients exactly. Fresh conformance
+passes 217 fixtures, 23 oracle inputs, 45 native storage programs and four
+Rust-host inputs; paired checks review 668 sources. Earlier timings keep their
+original pins. Next measure actual public compiler commands, including their
+manifest/revision costs, before optimizing startup or claiming a user-workflow
+speedup. Later provider support needs immutable dependency binding across phases.
 
 Export-group receiver `bf8bcb81`, tools `0a7cc588`, is now qualified: all 30
 clients preserve the separately emitted and earlier qualified Source/APIs/maps,

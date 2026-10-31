@@ -1,0 +1,73 @@
+# Checked exports, one request
+
+`emit-core-exports` checks one complete pure Surface source graph and emits up to
+eight public scalar/copyable entries. Each entry keeps the existing callable
+Core, API and source map. Inline and shared call strategies are supported.
+
+```sh
+./surface/vive emit-core-exports surface/tests/export-groups/program.vive \
+  --entry square --entry classify --output-dir /tmp/vive-exports
+core/.lake/build/bin/vive check /tmp/vive-exports/0-square.vive
+core/.lake/build/bin/nativeC export /tmp/vive-exports/0-square.vive \
+  surface_export vive_square > /tmp/vive-square.c
+```
+
+Choose an output directory that does not exist. The Source command needs Python
+and Git; the later backend commands need the [built Core tools](../../../core/README.md).
+Core providers, owners, operation units and byte views are excluded from this
+first public slice. The internal byte experiment has its own evidence and grants.
+
+## Products and completion
+
+| Product | Meaning |
+| --- | --- |
+| `0-square.vive` | Ordinary typed Core with entry `surface_export` |
+| `0-square.map.json` | The same source locations as a single export |
+| `manifest.json` | Entry paths, closed APIs, selected strategy and opaque checked source-scope revision |
+
+The success response is concise; the manifest retains the full per-entry
+contracts. `core_admission:not-run` means exactly that: emission has checked
+Surface, and the backend must still admit and compile the generated Core.
+Source input order, domain guards, Result tags and trap nonpublication are
+unchanged. An ordinary Result Err is a successful value; a modeled trap returns
+false without publishing host output words.
+
+All selections validate before output reservation. Existing files, empty or
+occupied directories and symlinks refuse without replacement. Source bytes and
+logical import targets are checked again before the complete manifest appears.
+A crash may leave an incomplete directory; a missing completed manifest is not
+success, and a later request refuses to overwrite it. Source revisions cover
+private bodies and imported source, not just public signatures. There is no
+cross-request source/provider cache.
+
+## Qualified behavior
+
+The [frozen corpus](PLAN.md) precedes implementation. Existing single exports
+at `2f2a8d55` qualify 76 Reference / 228 native observations. Unregistered group
+receiver `aeaa987e` then preserves all 16 original Core/C/API/map products and
+passes the same literal cases. Actual normal receiver `c142b239`, tools
+`dc155782` (Core C80), repeats those checks through `./surface/vive`:
+
+- Eight groups over scalar, Bool, Result, traps, bounded modules and changed
+  root/private dependency bodies; 16 actual Core admissions.
+- 76 Reference / 228 native observations at O0/O2/fatal ASan/UBSan.
+- 16 actual normal CLI refusals with unchanged sources and preserved outputs.
+- Eleven focused source/publication tests, including late edits, root/import
+  retargets, spaced paths outside the repository and an abrupt process exit.
+
+The full Surface suite passes 900 tests at the normal-admission checkpoint.
+These are finite fixtures and exact-artifact checks, not a compiler/native
+refinement theorem. The failed first launcher runs remain private failed logs;
+the retained normal receipts come from the fixed launcher.
+
+[Single controls](../../../docs/research/results/export-groups/single-baseline.json) ·
+[Candidate flow](../../../docs/research/results/export-groups/candidate.json) ·
+[Normal flow](../../../docs/research/results/export-groups/normal.json) ·
+[Normal refusals](../../../docs/research/results/export-groups/normal-refusals.json) ·
+[S-EXPORT-002](../../spec/SPEC.md#s-export-002)
+
+Next measure the actual public command's complete compiler CPU/RSS, timings and
+artifact sizes. The earlier internal five-export speedup is its own study; it
+does not establish the public command's cost, a single-export startup gain or
+whole-agent minimum 2x savings. Provider support requires a separate immutable
+source/dependency boundary through backend admission.
