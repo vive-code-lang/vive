@@ -1,3 +1,4 @@
+import Std.Data.HashMap
 import Vive.Values.ScalarInputs.WordActual
 
 /-! Inlining at a bounded set of private call sites exposes literal arguments
@@ -63,16 +64,23 @@ def plan (p : Checked) : Plan := Id.run do
       if let some head := backedge pc caller.code[pc]! then loops := (head,pc) :: loops
     if loops.isEmpty then continue
     let sites := calls caller
-    for (head,latch) in loops.reverse do
-      let inside := sites.filter fun s => head ≤ s.pc && s.pc ≤ latch
-      for first in inside do
-        if first.callee == caller.decl.name then continue
-        let group := inside.filter fun s => s.callee == first.callee
-        unless 2 ≤ group.length && group.length ≤ 4 && group.any (differ caller first) do continue
-        let some worker := boundedWorker p first.callee 64 | continue
-        let cost := group.length * worker.code.size
-        return (caller.decl.name, group.map (·.pc)) ::
-          forwarded p caller.decl.name worker group.length (320 - cost)
+    -- Count once per callee. Five or more sites exceed the per-worker budget.
+    let mut groups : Std.HashMap String (Array Site) := {}
+    for s in sites do
+      let prior := groups[s.callee]?.getD #[]
+      if prior.size ≤ 4 then groups := groups.insert s.callee (prior.push s)
+    for first in sites do
+      let group := groups[first.callee]?.getD #[]
+      unless 2 ≤ group.size && group.size ≤ 4 && group[0]?.any (·.pc == first.pc) do continue
+      if first.callee == caller.decl.name then continue
+      let selected := group.filter fun s => group.any (differ caller s)
+      let some entry := selected[0]? | continue
+      let some last := selected.back? | continue
+      unless loops.any (fun (head,latch) => head ≤ entry.pc && last.pc ≤ latch) do continue
+      let some worker := boundedWorker p first.callee 64 | continue
+      let cost := selected.size * worker.code.size
+      return (caller.decl.name, selected.toList.map (·.pc)) ::
+        forwarded p caller.decl.name worker selected.size (320 - cost)
   return []
 
 end Vive.Values.Native.ContextCalls
