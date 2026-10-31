@@ -59,12 +59,14 @@ def validate(data):
     suite = data.get('source_suite', 'baseline')
     freezes = dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6')
     if suite != 'baseline':
-        assert suite in ('malformed-cleanup', 'wrong-break','terminal-narrow','terminal-shadow','terminal-nested')
+        assert suite in ('malformed-cleanup', 'wrong-break','terminal-narrow','terminal-shadow','terminal-nested',
+            'terminal-wrong-shadow','terminal-wrong-nested')
         if suite == 'malformed-cleanup':
             freezes['malformed_cleanup'] = '6f107211'
         if suite.startswith('terminal-'):
             assert internal
             freezes['terminal_sharing']='a07b9a09'
+        if suite.startswith('terminal-wrong-'):freezes['wrong_tail_mutations']='b8509526'
     assert data['oracle_freezes'] == freezes
     commands = {c['label']: c for c in data['commands']}
     assert len(commands) == len(data['commands'])
@@ -138,6 +140,15 @@ def validate(data):
     for row in data['controls']:
         assert row['admitted'] and row['detected']
         strategy, mode = row['strategy'], row['mode']
+        if suite.startswith('terminal-wrong-'):
+            assert internal and row['id']==suite
+            case=next(iter(cases[row['policy']].values()))
+            assert row['intended']==case['intended'] and row['observed']==case['expected']
+            assert row['intended']['value']==(7 if suite.endswith('shadow') else 0)
+            assert row['observed']['value']==(5 if suite.endswith('shadow') else 1)
+            assert {k:v for k,v in row['intended'].items() if k!='value'}=={k:v for k,v in row['observed'].items() if k!='value'}
+            key=strategy,mode,row['policy'];assert key not in controls;controls.add(key)
+            continue
         if suite == 'wrong-break':
             assert internal and row['id'] == 'include-value-after-break'
             policy = row['policy']
@@ -157,7 +168,8 @@ def validate(data):
         assert key not in controls
         controls.add(key)
     wanted_controls = ({(s, m) for s in ('inline', 'shared') for m in MODES} if suite == 'baseline'
-        else {(s, m, p) for s in ('inline', 'shared') for m in MODES for p in cases} if suite == 'wrong-break' else set())
+        else {(s, m, p) for s in ('inline', 'shared') for m in MODES for p in cases}
+        if suite=='wrong-break' or suite.startswith('terminal-wrong-') else set())
     assert controls == wanted_controls
     if internal:
         captured = set()
@@ -179,11 +191,11 @@ def validate(data):
             report = row['report']
             assert report['experimental'] is True and report['public_admission'] is False
             assert report['ordinary_custody_rechecked'] is True and report['loop_scope'] is True
-            assert report['marked_owners'] == (1 if suite=='terminal-nested' else 2)
-            assert report['failure_sites']>= (0 if suite=='terminal-nested' else 1)
+            assert report['marked_owners'] == (1 if suite.endswith('nested') else 2)
+            assert report['failure_sites']>= (0 if suite.endswith('nested') else 1)
             assert 0 < report['expanded_syntax_nodes'] <= 8192
             if sharing:
-                shared=report['terminal_sharing'];count=0 if suite in ('terminal-shadow','terminal-nested') else 1
+                shared=report['terminal_sharing'];count=0 if suite in ('terminal-shadow','terminal-nested') or suite.startswith('terminal-wrong-') else 1
                 assert shared['experimental'] is True and shared['rewrites']==len(shared['origins'])==count
                 for origin in shared['origins']:
                     assert origin['replacement']=='break'

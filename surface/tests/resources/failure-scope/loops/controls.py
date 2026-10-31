@@ -27,6 +27,17 @@ def corpus(suite='baseline'):
     assert len(original) == len(projection) == 20
     assert [c['id'] for c in original] == [c['id'] for c in projection]
     assert len({c['id'] for c in original}) == 20
+    if suite.startswith('terminal-wrong-'):
+        mutations=json.loads((HERE/'terminal-sharing/mutations.json').read_text())
+        mutation=next(m for m in mutations['mutants'] if m['suite']==suite)
+        result={}
+        for policy,rows in corpus(mutation['baseline_suite']).items():
+            row=deepcopy(next(r for r in rows if r['id']==mutation['baseline_id']))
+            row['intended']=deepcopy(row['expected'])
+            assert row['intended']['value']==mutation['intended_value']
+            row['id']=mutation['id'];row['expected']['value']=mutation['mutant_value']
+            result[policy]=[row]
+        return result
     if suite.startswith('terminal-'):
         form={'terminal-narrow':'narrow-after-close','terminal-shadow':'shadowed-total',
             'terminal-nested':'nested-return'}[suite]
@@ -92,6 +103,11 @@ def inputs(case):
 
 
 def scope_source(policy, suite):
+    if suite.startswith('terminal-wrong-'):
+        mutation=next(m for m in json.loads((HERE/'terminal-sharing/mutations.json').read_text())['mutants'] if m['suite']==suite)
+        text=scope_source(policy,mutation['baseline_suite'])
+        assert text.count(mutation['before'])==1
+        return text.replace(mutation['before'],mutation['after'])
     text = (HERE / 'reader.vive.in').read_text().replace('@POLICY@', policy)
     if suite=='terminal-narrow':text=text.replace('return Ok(total);','return Ok(Total(Small(value)));')
     elif suite=='terminal-shadow':text=text.replace('if mode==4 && i==2 {','if mode==4 && i==2 { total:Total:=7;')
@@ -110,7 +126,7 @@ def main():
     p.add_argument('--artifacts', type=Path, required=True)
     p.add_argument('--cc', default='clang-18')
     p.add_argument('--source-suite', choices=('baseline', 'malformed-cleanup', 'wrong-break',
-        'terminal-narrow','terminal-shadow','terminal-nested'), default='baseline')
+        'terminal-narrow','terminal-shadow','terminal-nested','terminal-wrong-shadow','terminal-wrong-nested'), default='baseline')
     p.add_argument('--experimental-scope', action='store_true', help='qualify the separate internal loop probe')
     p.add_argument('--share-terminals', action='store_true')
     args = p.parse_args()
@@ -138,6 +154,8 @@ def main():
         data['oracle_freezes']['malformed_cleanup'] = '6f107211'
     if args.source_suite.startswith('terminal-'):
         data['oracle_freezes']['terminal_sharing']='a07b9a09'
+    if args.source_suite.startswith('terminal-wrong-'):
+        data['oracle_freezes']['wrong_tail_mutations']='b8509526'
     if args.experimental_scope:
         data.update(route='internal-retained-reader-loop-scope-v1', surface=[],
             scope='Internal standalone scope expansion through a separate process, actual Core admission, scripted Reference and real-file native execution. Normal marked loops still refuse; no public loop, OS-fault cleanup, async or token claim.')
@@ -277,6 +295,14 @@ def main():
                 data['controls'].append(dict(id='include-value-after-break', policy=row['policy'],
                     strategy=row['strategy'], mode=row['mode'], admitted=True, detected=True,
                     intended=intended, observed=row['observed']))
+        if args.source_suite.startswith('terminal-wrong-'):
+            for row in data['runs']:
+                if row['receiver']!='native':continue
+                case=cases[row['policy']][0];intended=case['intended'];observed=row['observed']
+                assert observed['value']!=intended['value']
+                assert {k:v for k,v in observed.items() if k!='value'}=={k:v for k,v in intended.items() if k!='value'}
+                data['controls'].append(dict(id=args.source_suite,policy=row['policy'],strategy=row['strategy'],
+                    mode=row['mode'],admitted=True,detected=True,intended=intended,observed=observed))
         assert data['reference_observations'] == total and data['native_observations'] == total * 3
         data['status'] = 'passed'
         save()
