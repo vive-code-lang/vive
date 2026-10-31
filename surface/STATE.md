@@ -22,6 +22,15 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: packet receiver qualified; evaluate costs and admission limits
 
+The internal [bounded export group](tests/libraries/borrowed-bytes/av1/batch/PLAN.md)
+is implemented at `3929b94e` after freeze `d89d1579`. Three focused groups and
+all 879 units pass: one checked source, fresh per-entry emitters, unchanged
+maps/APIs, bounded selections and no publication for invalid groups. Existing
+destinations survive refusal. This is not yet fresh Core/native integration or
+a faster full-command result. Qualify that seam and measure the frozen comparison
+next. No persistent cache or normal byte admission was added. After a crash,
+an output directory without its completed manifest is not a successful group.
+
 Packet checkpoint `e943e5de` is pushed and its board delivery is confirmed.
 The [matched header cost study](tests/libraries/borrowed-bytes/av1/costs/README.md)
 at receiver `d2bd3e59` / tools `497d8008` is now qualified: 30,667 Reference /
@@ -30,7 +39,7 @@ samples. All six Surface forms match Core's O2 complete sizes; unoptimized text
 is larger. Compilation medians are 224–261 versus 147 ms. The small client is
 79 versus 160/162 tokens; path normalization leaves Core150, ratio0.527, and
 common-parser accounting leaves only 8–9% savings. Runtime ranges overlap.
-The full suite passes 876 units. Next investigate startup/setup duplication,
+At that checkpoint the full suite passes 876 units. Next investigate startup/setup duplication,
 then complete uninstrumented bridge costs and admission-tool gates. Normal bytes
 remain closed; preserve controls `4725452c` / guard holdouts `2c047996`.
 
@@ -38,7 +47,7 @@ Core's indexed-row/short-loop optimizations `7c404081` are preserved at merge
 `0a7cc588`; fresh tools retain all 66 exact Source/Core/C clients and both
 queries. Paired C79 now reviews 663 sources. This reconciliation does not relabel
 old runtime or timing receipts. The cost readers pass 20 selected Chromium
-layouts; the atlas passes 391 HTML pages / 68,645 links.
+layouts; the latest atlas passes 392 HTML pages / 68,813 links.
 Fresh local conformance also passes all 215 fixtures, 23 oracle inputs, 44 native
 storage programs and four Rust-host inputs on the integrated tools.
 

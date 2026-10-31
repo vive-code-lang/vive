@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "matched-header-costs-qualified-startup-next",
-    "summary": "Actual packet checkpoint published. Equal-contract uninstrumented header study passes30667 Reference/123032 native,21 artifacts/21 warm compile runs/126 runtime samples. O2 complete sizes match Core; warm compilation224-261ms versus147ms. Source79/Core160-162 tokens becomes ratio0.527 after import normalization; common setup leaves8-9% savings. Runtime ranges overlap. Normal/whole-agent/bridge gates remain open.",
+    "status": "bounded-export-prototype-integration-next",
+    "summary": "Matched equal-contract header costs are qualified; O2 sizes match Core while compile/setup costs and whole-agent gates remain open. Internal bounded export grouping3929b94e has3 focused groups and879 full units, but fresh Core/native batch integration and complete performance comparison remain next. Normal bytes stay closed.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -304,10 +304,11 @@
       "surface/STATE.md",
       "surface/PROGRESS.json",
       "docs/research/borrowed-byte-calls.md",
-      "surface/tests/libraries/borrowed-bytes/av1/costs/"
+      "surface/tests/libraries/borrowed-bytes/av1/costs/",
+      "surface/tests/libraries/borrowed-bytes/av1/batch/"
     ],
     "next": [
-      "Investigate repeated Python startup and provider-query/setup duplication; preserve stale-provider invalidation, admission, all domain guards and publication, and measure full commands after an actual change.",
+      "Qualify bounded export setup reuse against30 original clients and selected independent native observers, then compare full compiler commands; preserve every provider/guard/publication check.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -324,8 +325,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 391,
-      "atlas_local_links": 68645,
+      "atlas_html_pages": 392,
+      "atlas_local_links": 68813,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -347,7 +348,8 @@
       "packet_doc_layouts": 20,
       "packet_reader_git_base": "497d8008",
       "header_cost_doc_layouts": 20,
-      "header_cost_reader_git_base": "f501a8f7"
+      "header_cost_reader_git_base": "f501a8f7",
+      "header_cost_release_doc_layouts": 20
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -3220,7 +3222,7 @@
     "cost_artifacts": 21,
     "cost_compile_runs": 21,
     "cost_runtime_samples": 126,
-    "current_full_units": 876,
+    "current_full_units": 879,
     "optimizer_reconciliation": "docs/research/results/borrowed-byte-calls/optimizer-reconciliation.json",
     "optimizer_core_tools": "0a7cc588"
   },
@@ -3250,5 +3252,15 @@
     "reconciled_admissions": 61,
     "reconciled_exact_c": 61,
     "reconciled_declarations": 2
+  },
+  "bounded_export_batch": {
+    "status": "internal-prototype-not-integration-qualified",
+    "plan": "surface/tests/libraries/borrowed-bytes/av1/batch/PLAN.md",
+    "freeze": "d89d1579",
+    "implementation": "3929b94e",
+    "focused_groups": 3,
+    "full_units": 879,
+    "public_admission": false,
+    "persistent_cache": false
   }
 }
