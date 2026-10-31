@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../core/std/bit_reader.vive
+
+# FFmpeg supplies zero-filled padding after each input buffer. Extend any
+# partially present bit field in registers, using only the declared bytes.
+proc bsf_read_padded in packet:bytes pos:word width:word value?:word ok = value err =
+  locals limit:word available:word real:word gap:word raw:word cur:word
+  bytes.len limit packet
+  shl limit limit 3
+  lt pos limit -> available_bits zero
+available_bits:
+  sub available limit pos
+  select.lt real available width available width
+  set cur pos
+  call bits_read packet cur real raw ?
+  sub gap width real
+  shl value raw gap
+  jump advance
+zero: set value 0
+advance: add pos pos width
+  return ok
+end
+
+# GetBitContext reads the whole physical field before capping its next cursor.
+proc ff_read_capped in src:bytes pos:word cap:word width:word value?:word ok = value err =
+  call bsf_read_padded src pos width value ?
+  select.lt pos pos cap pos cap
+  return ok
+end
+
+# One complete word covers an interior field of at most 56 bits even
+# when its initial bit is unaligned. The padded reader owns short tails.
+proc ff_read_padded_word in src:bytes pos:word width:word value?:word ok = value err =
+  locals offset:word word:word bit:word shift:word part:word tail?:word
+  lt 0 width else padded
+  le width 56 else padded
+  shr offset pos 3
+  bytes.read word src offset u64be else padded
+  and bit pos 7
+  shl word word bit
+  sub shift 64 width
+  shr part word shift
+  add pos pos width
+  set value part
+  return ok
+padded: call bsf_read_padded src pos width tail ?
+  set value tail
+  return ok
+end

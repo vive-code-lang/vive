@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Visit retained frames in slot order. Equal timestamps keep the first frame.
+proc vp9_reorder_before in pending:word has_prior:word candidate:word prior:word ok = err =
+  lt 0 pending ?
+  eq has_prior 0 -> selected compare
+compare:
+  xor candidate candidate 0x8000000000000000
+  xor prior prior 0x8000000000000000
+  lt candidate prior ?
+selected:
+  return ok
+end
+
+proc vp9_reorder_decode_first in have_output:word have_display:word sequence:word display_sequence:word ok = err =
+  eq have_display 0 -> decode compare
+compare:
+  call vp9_reorder_before have_output 1 sequence display_sequence ?
+decode:
+  return ok
+end
+
+# The chosen frame is decoded in order, decoded for later display, or
+# displayed using its lowest live reference slot.
+proc vp9_reorder_emit in output:word display:word same:word slots:word action?:word slot?:word ok = action slot err =
+  set slot 0
+  eq output 0 -> redisplay decode
+decode:
+  eq display 0 -> early check_same
+check_same:
+  eq same 0 -> early together
+early:
+  set action 2
+  return ok
+together:
+  set action 1
+  return ok
+redisplay:
+  eq slots 0 -> unavailable show
+show:
+  ctz slot slots
+  set action 3
+  return ok
+unavailable:
+  set action 4
+  return ok
+end
+
+# Enumerating the set bits visits exactly the slots replaced by this frame.
+proc vp9_reorder_next in mask:word slot?:word remaining?:word ok = slot remaining err =
+  lt 0 mask ?
+  ctz slot mask
+  sub remaining mask 1
+  and remaining remaining mask
+  return ok
+end
+
+proc vp9_reorder_drain in slot:word pending:word references:word ok = err =
+  locals bit:word
+  lt 0 pending ?
+  shl bit 1 slot
+  eq bit references ?
+  return ok
+end
