@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+from copy import deepcopy
 
 from .baseline import MODES
 
@@ -63,7 +64,17 @@ def validate_baseline(data):
     assert data['admissions']==16 and data['reference_observations']==76 and data['native_observations']==228
 
 
+def expand_flow(archived):
+    if 'format' not in archived:return deepcopy(archived)
+    assert archived['format']=='pure-export-flow-delta-v1' and archived['base']=='normal.json'
+    assert set(archived['changes'])=={'source_revision','core_tools_built_from'}
+    base=json.loads((HERE.parents[2]/'docs/research/results/export-groups/normal.json').read_text())
+    assert 'format' not in base
+    return {**base,**archived['changes']}
+
+
 def validate_flow(data):
+    data=expand_flow(data)
     assert data['route']=='pure-export-group-flow-v1' and data['status']=='passed'
     assert data['source_dirty'] is False and data['freeze']=='ffc635ff' and data['whole_agent_gate'] is False
     assert data['mode'] in ('candidate','normal') and data['normal_group_admission']==(data['mode']=='normal')

@@ -83,6 +83,9 @@ class ByteSourceEvidence(unittest.TestCase):
         staged=json.loads(REPORT.with_name('c80-reconciliation.json').read_text())
         evidence.validate_reconciliation(staged)
         self.assertEqual(evidence.expand_reconciliation(staged)['core_tools_built_from'][:8],'dc155782')
+        scalar=json.loads(REPORT.with_name('scalar-call-reconciliation.json').read_text())
+        evidence.validate_reconciliation(scalar)
+        self.assertEqual(evidence.expand_reconciliation(scalar)['core_tools_built_from'][:8],'85e454af')
         for defect in ('base','commands'):
             changed=deepcopy(archived)
             if defect=='base':changed['base']='../anything.json'
