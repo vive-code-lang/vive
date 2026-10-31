@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ec63d39eba0c135159eff6ab6e7a684b8f03206b",
+  "reviewed_commit": "82f895a38ab475b6a9a671707d017f1170a72bc2",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2006,7 +2006,10 @@
     },
     {
       "path": "core/Vive/Values/Native/InputPlan.lean"
+    },
+    {
+      "path": "core/Vive/Values/Instantiation/Callees.lean"
     }
   ],
-  "review_reason": "Review scalar-call candidate selection before temporary slot lookup. Preserve candidate and first-diagnostic order, admission, ABI, custody and all C80 outcomes. The actual e54a/1084 nativeC receiver retains the original instruction-study pins; inherited vive is excluded. Surface syntax remains compatible."
+  "review_reason": "Reviewed Git 82f895a38ab475b6a9a671707d017f1170a72bc2: passing preserved slice descriptors by value (bb399/f434), separating direct callees (2345), and repacking B-tree indexes without recursion (3751). Read all source diffs and both spec boundaries; registered the new Callees module explicitly. Language syntax, public ABI and Surface profiles remain compatible. Removing internal call frames does not establish a global allocation guarantee. Qualification and costs retain their original source pins."
 }
