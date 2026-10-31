@@ -12,6 +12,9 @@ REPORT=Path(__file__).resolve().parents[2]/'docs/research/results/export-groups/
 class ExportGroupFlowEvidence(unittest.TestCase):
     def test_candidate_reaches_real_core_reference_and_guarded_native(self):
         evidence.validate_flow(json.loads(REPORT.read_text()))
+        normal=json.loads(REPORT.with_name('normal.json').read_text())
+        evidence.validate_flow(normal)
+        self.assertTrue(normal['normal_group_admission'])
 
     def test_missing_or_changed_artifacts_claims_revisions_and_guards_refuse(self):
         raw=json.loads(REPORT.read_text())
