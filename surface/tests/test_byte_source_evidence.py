@@ -56,5 +56,18 @@ class ByteSourceEvidence(unittest.TestCase):
             with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
                 evidence.validate_aliases(changed)
 
+    def test_fresh_core_and_byte_hooks_preserve_all_word_and_byte_clients(self):
+        data=json.loads(REPORT.with_name('issued-reconciliation.json').read_text())
+        evidence.validate_reconciliation(data)
+        for defect in ('missing','core','c','query','runtime'):
+            changed=deepcopy(data)
+            if defect=='missing':changed['commands'].pop()
+            elif defect=='core':next(c for c in changed['commands'] if c['label'].endswith('-emit'))['exact_qualified_core']=False
+            elif defect=='c':next(c for c in changed['commands'] if c['label'].endswith('-export'))['exact_qualified_c']=False
+            elif defect=='query':changed['commands'][0]['stdout']='{}'
+            else:changed['runtime_reexecuted']=True
+            with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
+                evidence.validate_reconciliation(changed)
+
 
 if __name__=='__main__':unittest.main()

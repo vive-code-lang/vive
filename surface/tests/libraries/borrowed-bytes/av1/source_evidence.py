@@ -165,3 +165,41 @@ def validate_aliases(data):
                     '$QUALIFIED/'+label+'/generated.c',PREFIX+'aliases.c','-o',binary]
                 assert commands[command]['argv']==[binary] and commands[command]['stdout']=='7\n'
     assert set(commands)==wanted_commands and set(runs)==wanted_runs and data['native_observations']==126
+
+
+def validate_reconciliation(data):
+    import importlib
+    word=importlib.import_module('surface.tests.libraries.multi-output.evidence')
+    assert data['status']=='passed' and data['source_dirty'] is False and data['runtime_reexecuted'] is False
+    assert data['route']=='word-byte-source-core-reconciliation-v1'
+    for key in ('source_revision','core_tools_built_from'):
+        assert re.fullmatch('[0-9a-f]{40}',data[key])
+    root=HERE.parents[4]
+    commands={row['label']:row for row in data['commands']}
+    assert len(commands)==len(data['commands'])
+    for row in commands.values():assert row['exit_code']==0 and not row['stderr'] and 'outcome' not in row
+    wanted,priors=set(),[]
+    for kind,path,expander,validator in [('word','structured-word-calls/qualification.json',word.expand,word.validate),
+            ('byte','borrowed-byte-calls/surface-qualification.json',expand,validate)]:
+        prior=expander(json.loads((root/'docs/research/results'/path).read_text()));validator(prior)
+        priors.append(dict(kind=kind,source=prior['source_revision'],core_tools=prior['core_tools_built_from']))
+        old={row['label']:row for row in prior['commands']}
+        command=kind+'-declarations';wanted.add(command)
+        assert commands[command]['argv']==old['declarations']['argv']
+        assert json.loads(commands[command]['stdout'])==json.loads(old['declarations']['stdout'])
+        for row in prior['surface']:
+            label=row['subject'];prefix=kind+'-'+label
+            emitted=commands[prefix+'-emit'];wanted.update(prefix+suffix for suffix in ('-emit','-check','-export'))
+            argv=old[label+'-emit']['argv'].copy()
+            argv[argv.index('--interface')+1]='$RUNS/'+kind+'-interface.json'
+            argv[argv.index('--output')+1]='$RUNS/'+prefix+'/program.vive'
+            assert emitted['argv']==argv and emitted['exact_qualified_core'] is True
+            assert json.loads(emitted['stdout'])=={k:v for k,v in row.items() if k!='subject'}
+            assert commands[prefix+'-check']['argv']==[BIN+'vive','check','$RUNS/'+prefix+'/program.vive']
+            assert commands[prefix+'-check']['stdout']==old[label+'-check']['stdout']
+            exported=commands[prefix+'-export']
+            argv=old[label+'-export']['argv'].copy();argv[2]='$RUNS/'+prefix+'/program.vive'
+            assert exported['argv']==argv and exported['exact_qualified_c'] is True
+            assert exported['stdout_bytes']==old[label+'-export']['stdout_bytes']
+    assert set(commands)==wanted and data['prior']==priors
+    assert all(data[k]==66 for k in ('emissions','admissions','exact_core','exact_c')) and data['declarations']==2

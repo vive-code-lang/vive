@@ -42,6 +42,14 @@ Core agrees with synchronous root retention, safe-alias exclusion and ordered
 bounds checks. Preserve raw header refusal, ordinary Source Err values and
 modeled source traps as distinct publication boundaries.
 
+Core's issued-method-name update `1de98fc8` is preserved at merge `1f6f8d7e`.
+Fresh tools and receiver `f557f018` regenerate all 36 word / 30 byte clients:
+66 identical Source replies/APIs/maps, 66 byte-identical Core emissions,
+66 admissions, 66 byte-identical C exports and two identical queries. The old
+runtime observations retain their original pins; this is reconciliation only.
+Paired C78 checks pass with 656 reviewed sources. The local targeted Core name
+exercise also passes 728 issued-body/original-name/visit checks.
+
 Published loop checkpoint `1d962454` is pushed and notified. Core requested a
 Surface caller for `av1_sized_obu_header`, now public in `73cc91b3`; `a255992e`
 is fast-forwarded locally. The endpoint takes one read-only byte view retained

@@ -1450,9 +1450,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "4fd3233b",
-    "current_core_review": "537ac0a9",
-    "current_core_sources": 654
+    "current_core_integration": "1f6f8d7e",
+    "current_core_review": "7a38cb80",
+    "current_core_sources": 656
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3157,7 +3157,15 @@
     "evidence_groups": 4,
     "host_publication": "docs/research/results/borrowed-byte-calls/host-publication.json",
     "host_publication_source": "bc13b91b",
-    "host_native": 126
+    "host_native": 126,
+    "reconciliation": "docs/research/results/borrowed-byte-calls/issued-reconciliation.json",
+    "reconciliation_source": "f557f018",
+    "reconciled_core_tools": "1f6f8d7e",
+    "reconciled_source_core": 66,
+    "reconciled_source_api": 66,
+    "reconciled_admissions": 66,
+    "reconciled_exact_c": 66,
+    "reconciled_queries": 2
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

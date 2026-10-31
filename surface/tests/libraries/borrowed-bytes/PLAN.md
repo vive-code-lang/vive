@@ -39,6 +39,13 @@ qualification. [Receipts](../../../../docs/research/results/borrowed-byte-calls/
 do not imply a proof of arbitrary C memory validity. Byte mutations and the packet
 adapter are next.
 
+Core publication `1de98fc8` is preserved at merge `1f6f8d7e`. Fresh tools from
+that merge and receiver `f557f018` regenerate **66** original word/byte clients
+with identical APIs/maps and byte-identical Core and C, then re-admit all 66.
+Both declaration queries are identical. This also checks that the new byte hooks
+preserve the old word path; [reconciliation receipts](../../../../docs/research/results/borrowed-byte-calls/issued-reconciliation.json)
+retain the original runtime pins and explicitly record no runtime reexecution.
+
 Candidate call-local spelling is `input[start..end]`, using S0's half-open range
 notation. Evaluate and snapshot arguments left to right. Before entering the
 callee, require `start <= end <= input extent`, then compute `end - start` and
