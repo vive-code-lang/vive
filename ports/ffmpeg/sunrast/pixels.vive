@@ -42,17 +42,18 @@ done: return ok
 end
 
 proc sun_repeats in dst:mutbytes col:word len:word expand:word n:word value:word ok = err =
-  locals room:word stop:word
+  locals room:word stop:word count:word at:word
   lt col len else done
   sub room len col
-  select.lt n n room n room
+  select.lt count n room n room
   eq expand 0 -> fill indexed
-fill: call byte_fill dst col n value ?
+fill: call byte_fill dst col count value ?
   return ok
-indexed: add stop col n
-next: eq col stop -> done one
-one: call sun_index_byte dst col value expand ?
-  add col col 1
+indexed: add stop col count
+  set at col
+next: eq at stop -> done one
+one: call sun_index_byte dst at value expand ?
+  add at at 1
   jump next
 done: return ok
 end
@@ -102,6 +103,7 @@ done: return ok
 end
 
 proc sun_token in dst:mutbytes at:word value:word run:word next?:word ok = next err =
+  locals tag:word
   stage results
   set next at
   lt 2 run -> encoded check
@@ -114,10 +116,10 @@ twice: bytes.store dst next value ?
   return ok
 encoded: bytes.store dst next 128 ?
   add next next 1
-  sub run run 1
-  bytes.store dst next run ?
+  sub tag run 1
+  bytes.store dst next tag ?
   add next next 1
-  eq run 0 -> done payload
+  eq tag 0 -> done payload
 payload: bytes.store dst next value ?
   add next next 1
 done: return ok
