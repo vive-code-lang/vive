@@ -3,25 +3,22 @@
 import ../math.vive
 import ../../../../core/std/bit_reader_le.vive
 
-# At most 33 one bits are consumed; that limit has no terminating zero.
+# The cap consumes 33 one bits without a zero. An unterminated short tail
+# consumes its remaining bits before reporting refusal.
 private proc wv_unary in data:bytes pos:word value?:word ok = value err =
-  locals size:word room:word start:word width:word bits?:word n:word num:word
+  locals size:word room:word width:word
+  call bits_ones_le data pos 32 value else capped
+  return ok
+capped:
   bytes.len size data
+  le size 0x1fffffffffffffff ?
   shl size size 3
   lt pos size ?
   sub room size pos
   select.lt width room 33 room 33
-  set start pos
-  call bits_read_le data pos width bits ?
-  xor num bits 0xffffffffffffffff
-  ctz n num
-  lt n width -> terminated full
-full: eq width 33 ?
+  add pos pos width
+  eq width 33 ?
   set value 33
-  return ok
-terminated: add pos start n
-  add pos pos 1
-  set value n
   return ok
 end
 
