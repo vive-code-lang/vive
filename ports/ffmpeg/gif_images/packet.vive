@@ -62,8 +62,24 @@ private proc gif_descriptor_write in dst:mutbytes left:word top:word width:word 
   return ok
 end
 
-proc gif_image_write in dst:mutbytes colors:bytes count:word big:word left:word top:word width:word height:word disposal:word transparent:word size?:word ok = size err =
-  locals slots:word minimum:word exponent:word packed:word bytes:word at:word n:word extent:word
+proc gif_image_write in dst:mutbytes colors:bytes count:word big:word left:word top:word width:word height:word disposal:word delta_index:word alpha:word map:bytes delta:word changed:word image:word size?:word ok = size err =
+  locals slots:word minimum:word exponent:word packed:word bytes:word at:word n:word extent:word transparent:word
+  # An independent GIF image must advertise its active palette's alpha even
+  # when it has no previous frame and uses the global color table.
+  set transparent delta_index
+  eq disposal 2 -> source_alpha delta_frame
+delta_frame:
+  eq delta 0 else table
+  or n changed image
+  eq n 0 -> table source_alpha
+source_alpha:
+  set transparent alpha
+  lt alpha 256 else table
+  bytes.len n map
+  eq n 0 -> table remap
+remap:
+  bytes.load transparent map alpha ?
+table:
   set packed 0
   set slots 0
   eq count 0 -> have local

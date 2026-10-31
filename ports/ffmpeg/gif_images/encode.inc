@@ -86,9 +86,6 @@ static int gif_checked_encode(AVCodecContext *avctx, AVPacket *pkt,
             replacement = spare.out_spare;
         }
     }
-    if (crop.out_disposal == GCE_DISPOSAL_BACKGROUND || (!honor && changed))
-        replacement = transparent < 256 && map ? map[transparent] : transparent;
-
     ff_lzw_encode_init(s->lzw, s->buf, s->buf_size, 12, FF_LZW_GIF, 1);
     for (unsigned y = 0; y < height; y++) {
         const uint8_t *row = src.base + (origin + (int64_t)y * src.pitch);
@@ -130,7 +127,8 @@ static int gif_checked_encode(AVCodecContext *avctx, AVPacket *pkt,
         at = screen.out_size;
     }
     struct vive_gif_image_write_result image = vive_gif_image_write(pkt->data + at, pkt->size - at,
-        compact, count ? sizeof(compact) : 0, count, HAVE_BIGENDIAN, left, top, width, height, crop.out_disposal, replacement);
+        compact, count ? sizeof(compact) : 0, count, HAVE_BIGENDIAN, left, top, width, height, crop.out_disposal,
+        replacement, transparent, map, tables, honor, changed, s->image);
     if (!image.ok)
         return AVERROR_INVALIDDATA;
     at += image.out_size;
