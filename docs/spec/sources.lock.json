@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "50d8b1fc2c74295713f9d5611985608be286f84e",
+  "reviewed_commit": "fb0400eadaecfda03c3067ff593f0d797baee9a1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2015,7 +2015,13 @@
     },
     {
       "path": "core/Vive/Values/SlotUse/DiscardedDivResults.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/ContextCalls.lean"
+    },
+    {
+      "path": "core/std/bit_packer.vive"
     }
   ],
-  "review_reason": "Review C81 ordinary-call joins and literal native division-selection leaf; preserve published Surface bundle mode and cost records."
+  "review_reason": "Review generic call-site hints and optional WavPack bit-writer/provider sources; existing Surface/Core signatures, C81 outcomes and grants remain compatible."
 }
