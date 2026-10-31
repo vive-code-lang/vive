@@ -29,10 +29,12 @@ def main():
     opts = parser.parse_args(); native = opts.bin_dir/'nativeC'
     with TemporaryDirectory() as name:
         tmp = Path(name); src = HERE/'native.vive'; generated = []
-        for proc in ['projected','measure','shared','captured','custody','siblings','empty_siblings','empty_whole']:
+        roots = [(src, proc) for proc in ['projected','measure','shared','captured','custody','siblings','empty_siblings','empty_whole','nested_prefix']]
+        roots.append((HERE/'borrowed.vive', 'tagged_rows'))
+        for module, proc in roots:
             unit = tmp/(proc+'.c')
             with unit.open('w') as output:
-                subprocess.run([native,'export',src,proc,'vive_'+proc],stdout=output,check=True)
+                subprocess.run([native,'export',module,proc,'vive_'+proc],stdout=output,check=True)
             generated.append(unit)
         hooks = tmp/'hooks.h'
         hooks.write_text('#include <stddef.h>\nvoid *window_malloc(size_t);\nvoid window_free(void *);\n'
