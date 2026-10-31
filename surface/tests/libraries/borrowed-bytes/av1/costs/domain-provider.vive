@@ -1,0 +1,35 @@
+import storage
+
+proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
+  locals code?:word
+  bytes.load code input 0 ?
+  eq code 4 -> refused selected
+selected:
+  set span 5
+  set payload 3
+  set kind 1
+  eq code 0 -> low high_test
+low:
+  set span 1
+  jump done
+high_test:
+  eq code 1 -> high payload_test
+high:
+  set span 2147483648
+  jump done
+payload_test:
+  eq code 2 -> payload_high kind_test
+payload_high:
+  set payload 2147483648
+  jump done
+kind_test:
+  eq code 3 -> kind_high done
+kind_high:
+  set kind 16
+done:
+  drop code
+  return ok
+refused:
+  drop code
+  return err
+end
