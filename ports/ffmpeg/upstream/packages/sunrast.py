@@ -6,5 +6,4 @@ package = Package(
     additional_callers=(('libavcodec/sunrastenc', ENCODE),),
     native_options=('--enable-decoder=sunrast', '--enable-encoder=sunrast', '--enable-demuxer=image2,image2pipe',
                     '--enable-muxer=image2pipe,rawvideo,framecrc'),
-    native_patches=('native-fixes.patch',),
 )
