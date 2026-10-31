@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory() as temporary:
         ada, = request(address, config, 'document', 'add', '--collection-name', 'People',
                        '{"nick":"Ada"}')
     with server(directory) as address:
-        assert [c['Name'] for c in request(address, config, 'collection', 'describe')] == ['People', 'Users']
+        catalog = request(address, config, 'collection', 'describe')
+        assert {collection['Name'] for collection in catalog} == {'People', 'Flags', 'Users'}
         request(address, config, 'collection', 'add', users, status=1)
         assert request(address, config, 'document', 'get', '--collection-name', 'Users', john)['age'] == 27
         assert request(address, config, 'document', 'get', '--collection-name', 'People', ada)['nick'] == 'Ada'
