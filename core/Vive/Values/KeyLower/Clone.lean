@@ -91,6 +91,7 @@ def clone (p : Checked) (named : List (ProcInstance Ã— String)) (nameAt : Nat â†
     keyParams := []
     orderParams := []
     valueInputs := []
+    stagedResults := []
     args := d.args.map concrete
     locals := locals
     labels := labels.reverse

@@ -27,7 +27,7 @@ private def bind (scope : ProcedureScope) (d : Proc) (line : Line) (spec : Strin
   for ((arg, formal), pos) in (args.zip callee.args).zipIdx do
     if arg == "_" then
       let ty := formal.ty.subst (callee.params.zip types)
-      unless ty.isScalar && !formal.live && callee.liveOnExit true formal && !callee.liveOnExit false formal do
+      unless ty.isScalar && callee.isFreshSuccessResult formal do
         throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
       let slot := s!"{slotPrefix}{pc}.{pos}"
       actuals := actuals.push slot

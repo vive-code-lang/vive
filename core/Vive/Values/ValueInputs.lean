@@ -1,4 +1,5 @@
 import Vive.Values.IR
+import Vive.Values.StagedResults
 
 namespace Vive.Values.ValueInputs
 
@@ -23,6 +24,7 @@ private def copyInputs (d : Proc) (names : List String) : Result Proc := do
     no := retain d.no }
 
 def expand (d : Proc) : Result Proc := do
+  let d ← StagedResults.expand d
   if d.valueInputs.isEmpty then return d
   if d.foreignSymbol.isSome then throw "a value parameter requires a checked procedure body"
   let reserved := fun (s : String) => s.startsWith "(value input " || s.startsWith "(value copy "
@@ -37,10 +39,15 @@ def addGenerated (d : Proc) (names : List String) : Result Proc :=
 /-- Only the body's slot lookup sees the private copies under their source names.
     Declaration projection and calls use the original public formal names. -/
 def bodyScope (d : Proc) : Proc := Id.run do
-  if d.valueInputs.isEmpty then return d
-  let formal := fun (name : String) => if d.valueInputs.contains name then incoming name else name
+  if d.valueInputs.isEmpty && d.stagedResults.isEmpty then return d
+  let formal := fun (name : String) =>
+    if d.valueInputs.contains name then incoming name
+    else if d.stagedResults.contains name then StagedResults.destination name
+    else name
   let locals := d.locals.map fun s =>
-    match d.valueInputs.find? (fun name => copySlot name == s.name) with
+    let name := (d.valueInputs.find? (fun name => copySlot name == s.name)).orElse fun _ =>
+      d.stagedResults.find? (fun name => StagedResults.workingSlot name == s.name)
+    match name with
     | some name => { s with name }
     | none => s
   return { d with
@@ -55,9 +62,12 @@ def publicScope (specialized source : Proc) : Proc :=
   { specialized with
     args := (specialized.args.zip source.args).map fun (arg, formal) => { arg with name := formal.name }
     locals := specialized.locals.map fun s =>
-      if source.valueInputs.contains s.name then { s with name := copySlot s.name } else s
+      if source.valueInputs.contains s.name then { s with name := copySlot s.name }
+      else if source.stagedResults.contains s.name then { s with name := StagedResults.workingSlot s.name }
+      else s
     yes := source.yes
     no := source.no
-    valueInputs := source.valueInputs }
+    valueInputs := source.valueInputs
+    stagedResults := source.stagedResults }
 
 end Vive.Values.ValueInputs

@@ -66,7 +66,7 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
   return ({d with
     name, args, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
       {item with live := false}], yes := args.map (·.name), no := args.map (·.name),
-    isPrivate := true, tabulate := none, byteMap := none, valueInputs := [], childWindows := [⟨1,2⟩],
+    isPrivate := true, tabulate := none, byteMap := none, valueInputs := [], stagedResults := [], childWindows := [⟨1,2⟩],
     labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
     body := #[loc d ["lt",n.cut,n.count,"else",n.refusal],
       loc d ["add",pos,n.first,n.cut], loc d ["compact.open",cur,n.root,pos,"else",n.refusal],
@@ -198,7 +198,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
     name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
     yes := outputs splitHead d.yes, no := outputs splitHead d.no
-    labels := [(n.refusal,5)], valueInputs := [], tabulate := none, byteMap := none
+    labels := [(n.refusal,5)], valueInputs := [], stagedResults := [], tabulate := none, byteMap := none
     body := #[loc d ["buffer.len",n.size,n.root],loc d ["le",n.cut,n.size,"else",n.refusal],
       loc d ["sub",n.right,n.size,n.cut],call,loc d ["return","ok"],loc d ["return","err"]]}
   let ranges := if pairs.ranges.contains linked.name then
