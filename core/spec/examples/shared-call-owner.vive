@@ -1,0 +1,14 @@
+import storage
+
+private proc consume in item:owner gate:word ok gate err item gate
+  eq gate 0 ?
+  drop item
+  return ok
+end
+
+proc root in item:owner gate:word ok gate err item gate
+  call consume item gate -> joined
+joined:
+  drop item
+  return ok
+end
