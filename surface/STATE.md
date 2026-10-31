@@ -42,7 +42,10 @@ through `3099cd69`. Rebuilt tools repeat all 66 legacy clients and the terminal
 356/268/56/22 rechecks; actual public bundles again execute 86/258. Fresh broad
 conformance remains 221/23/46/4, now against 673 reviewed sources. Earlier runtime,
 size and cost pins are unchanged. Wrong-tail transformations are frozen at
-`b8509526`; execute them next without changing the intended 7/0 outcomes.
+`b8509526` now qualify at receiver `5f0b1677`: 8 Reference / 24 native mutant
+observations detect 5/7 and 1/0 while cleanup stays identical. Next prepare a
+separate bounded normal-loop admission proposal and public accepted/rejected
+corpus before loader/spec changes. Existing normal gates remain unchanged.
 
 Checkpoint `d5fa0e3f` is pushed and notified. The matched
 [backend study](tests/export-groups/BACKEND_COSTS.md) on that published source

@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "terminal-qualified-latest-core-composed-wrong-tails-next",
-    "summary": "Private terminal sharing retains qualified C80 runtime300/900 and32-byte main text reductions with whole ELF unchanged. Reviewed/preserved C81 plus3099cd69 call hints/media ports at820a9dc8. Rebuilt tools again retain66 legacy clients,356 terminal admissions/268 declarations/56 C exports/22 refusals,and actual bundle86/258. Fresh conformance221/23/46/4; earlier pins unchanged. Next execute b8509526 admitted wrong-shadow/nested controls; option stays private/off.",
+    "status": "private-terminal-fully-qualified-normal-loop-proposal-next",
+    "summary": "Private typed terminal sharing passes runtime300/900,all8 text rows with32-byte main reductions and unchanged16336-byte ELF,latest Core compatibility and public bundle86/258. Frozen b8509526 wrong-shadow/nested mutants independently admit and diverge5/7 and1/0 across8 Reference/24 native with identical cleanup. Defaults and normal loop/byte gates remain unchanged. Next prepare a distinct bounded normal-loop admission proposal/corpus before editing the public loader. All929 Surface units pass, including wrong-tail evidence.",
     "paths": [
       "surface/compiler/failure_scopes.py",
       "surface/compiler/terminal_tails.py",
@@ -305,8 +305,8 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Execute the frozen b8509526 admitted wrong-shadow/nested source transformations against unchanged7/0 oracles; retain matching cleanup and separate observed5/1 outcomes.",
-      "Keep normal loop/byte gates closed until distinct paired admission review; preserve all C80 runtime/size pins and later compatibility-only records."
+      "Prepare a separate bounded normal-loop admission proposal and independent public CLI accepted/rejected cases before loader or paired spec changes; retain private resources,one acquisition outside loops,exact errors,custody and Source freshness.",
+      "Coordinate paired specification paths before any admission change; preserve private optimizer/default behavior and all earlier source/Core measurement pins."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -3151,7 +3151,7 @@
     "limits": "Private typed same-marked-owner/same-binding tail sharing with original/shared statement spans and full ordinary recheck. Runtime/size gates pending; no normal loop/byte admission, ABI change or proof.",
     "entry": "failure_scopes.probe(experimental_loops=True,terminal_sharing=True)",
     "focused_groups": 5,
-    "full_units": 927,
+    "full_units": 929,
     "implementation": "a4daef32",
     "qualification_receiver": "3fe8d5d9",
     "core_tools": "ebe20c9f",
@@ -3174,7 +3174,15 @@
     "c81_normal_refusals": 22,
     "call_hint_reconciliation": "docs/research/results/module-failure-loops/terminal-sharing/call-hint-reconciliation.json",
     "call_hint_tools": "820a9dc8",
-    "wrong_tail_freeze": "b8509526"
+    "wrong_tail_freeze": "b8509526",
+    "wrong_tail_source": "5f0b1677",
+    "wrong_tail_reports": [
+      "docs/research/results/module-failure-loops/terminal-sharing/wrong-shadow.json",
+      "docs/research/results/module-failure-loops/terminal-sharing/wrong-nested.json"
+    ],
+    "wrong_tail_reference": 8,
+    "wrong_tail_native": 24,
+    "wrong_tail_detections": 24
   },
   "borrowed_av1_connector": {
     "status": "internal-byte-runtime-qualified",

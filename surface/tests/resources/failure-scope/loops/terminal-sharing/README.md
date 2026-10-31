@@ -36,3 +36,19 @@ remain unmeasured.
 [Optimized histories](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/shared.json) ·
 [Fresh original control](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/original.json) ·
 [Fresh explicit control](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/explicit.json)
+
+## Admitted mistakes caught independently
+
+Freeze `b8509526` adds two wrong source transformations using the original
+five-case oracles. Receiver `5f0b1677` admits both through Core, then observes
+5 instead of the intended 7 for a shadowed binding and 1 instead of 0 for an
+inner-loop break. Both policies and emitters pass 8 Reference / 24 native mutant
+observations; all 24 native controls detect the differences with identical
+cleanup/event/live-owner traces. The intended answers remain unchanged.
+
+[Wrong shadow](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/wrong-shadow.json) ·
+[Wrong nested break](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/wrong-nested.json)
+
+This strengthens the independent gate without admitting normal loops. A separate
+bounded admission proposal and public CLI corpus come next; retain all existing
+custody/error restrictions and the private optimization's default-off boundary.
