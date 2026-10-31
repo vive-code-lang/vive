@@ -7,10 +7,11 @@ open Check Reference
 private theorem formal_at_return {j : Nat} {arg : Slot}
     (body : Body source proc states) (arity : args.size = proc.decl.args.length)
     (inputs : ∀ (i : Nat) (s : Slot), proc.decl.args[i]? = some s → args[i]?.join.isSome = s.live)
+    (byteInputs : ByteInputs proc.decl args)
     (path : History program policy proc (entrySlots proc args) pc slots)
     (site : proc.code[pc]? = some (.ret ok)) (formal : proc.decl.args[j]? = some arg) :
     slots[j]?.join.isSome = proc.decl.liveOnExit ok arg := by
-  have seen := history path body (entry proc args body.entry arity inputs body.declarations)
+  have seen := history path body (entry proc args body.entry arity inputs byteInputs body.declarations)
   have present := Check.ReturnAdmission.formal_present _ _ _ (body.ret pc ok site) formal
   have bound : j < proc.decl.args.length := (List.getElem?_eq_some_iff.mp formal).1
   have liveSize := seen.size_eq.trans path.frame_size
@@ -23,17 +24,19 @@ private theorem formal_at_return {j : Nat} {arg : Slot}
 theorem returned_formal {j : Nat} {arg : Slot}
     (body : Body source proc states) (arity : args.size = proc.decl.args.length)
     (inputs : ∀ (i : Nat) (s : Slot), proc.decl.args[i]? = some s → args[i]?.join.isSome = s.live)
+    (byteInputs : ByteInputs proc.decl args)
     (done : Machine.exec program policy fuel (Machine.frame proc args) [] mem = .ok (.returned ok slots,final))
     (formal : proc.decl.args[j]? = some arg) :
     slots[j]?.join.isSome = proc.decl.liveOnExit ok arg := by
   obtain ⟨pc,path,site⟩ := history_of_exec done
-  exact formal_at_return body arity inputs path site formal
+  exact formal_at_return body arity inputs byteInputs path site formal
 
 /-- At an actual return step, the last formal for an unprojected caller slot
     supplies its declared occupancy. Every unpassed caller slot keeps its value. -/
 theorem resumed_formal {arg : Slot} (saved : Machine.Continuation) (rest : List Machine.Continuation)
     (body : Body source proc states) (arity : args.size = proc.decl.args.length)
     (inputs : ∀ (i : Nat) (s : Slot), proc.decl.args[i]? = some s → args[i]?.join.isSome = s.live)
+    (byteInputs : ByteInputs proc.decl args)
     (path : History program policy proc (entrySlots proc args) pc slots)
     (site : proc.code[pc]? = some (.ret ok)) (actual : Nat) (front later : List Nat)
     (passed : saved.args = front ++ actual :: later) (last : actual ∉ later)
@@ -56,7 +59,7 @@ theorem resumed_formal {arg : Slot} (saved : Machine.Continuation) (rest : List 
   · simp [Machine.advance,site,out,values,pure,Except.pure]
   · change out[actual]?.join.isSome = _
     rw [restored]
-    exact formal_at_return body arity inputs path site formal
+    exact formal_at_return body arity inputs byteInputs path site formal
   · intro i unpassed
     exact Range.restore_unpassed saved.caller.slots values saved.args i unpassed
 

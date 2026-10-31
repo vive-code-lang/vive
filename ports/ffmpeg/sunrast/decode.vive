@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+resource RasterFrame read context:word
+private foreign trusted nounwind proc configure c ff_sun_configure in job:word w:word h:word mode:word reason?:word ok = err = reason
+private foreign trusted nounwind proc acquire c ff_sun_get in job:word reason?:word ok = err = reason
+private foreign trusted nounwind proc project c ff_sun_frame_plane in job:word plane:word active:word h:word ok = err =
+private foreign trusted nounwind proc writable c ff_sun_writable in job:word count:word reason?:word ok = err = reason
+private foreign trusted nounwind proc colors c ff_sun_colors in job:word count:word ok = err =
+private foreign trusted nounwind proc raw c ff_sun_raw in job:word start:word pitch:word ok = err =
+private foreign trusted nounwind proc row c ff_sun_read_row in job:word y:word at:word held:word seed:word len:word pitch:word expand:word rle:word next?:word left?:word value?:word ok = next left value err =
+private foreign trusted nounwind proc publish c ff_sun_frame_publish in job:word ok = err =
+private foreign trusted nounwind proc discard c ff_sun_frame_drop in job:word ok = err =
+
+proc sun_decode_frame in job:word src:bytes invalid:word unsupported:word code?:word ok = code err =
+  locals w?:word h?:word depth?:word mode?:word kind?:word n?:word start?:word len?:word pitch?:word size:word room:word limit:word active:word expand:word rle:word at:word y:word held:word seed:word next?:word left?:word value?:word owner:word frame:RasterFrame
+  call sun_header src invalid unsupported w h depth mode kind n start code else done
+  call configure job w h mode code else done
+  call sun_layout w depth len pitch else bad
+  bytes.len size src
+  sub room size start
+  set active len
+  set expand 0
+  eq mode 2 -> pal packed
+pal: lt depth 8 -> indices packed
+indices: set active w
+  set expand depth
+packed: select.eq rle kind 2 1 0
+  eq rle 1 -> compressed direct
+compressed: mul limit len h
+  mul limit limit 3
+  shr limit limit 8
+  le limit room else bad
+  jump get
+direct: mul limit pitch h
+  le limit room else bad
+get: call acquire job code else done
+  set owner job
+  pack frame owner
+  call project job 0 active h else cancel
+  eq mode 2 -> mapped single
+single: call writable job 1 code else drop_error
+  jump setup
+mapped: call project job 1 1024 1 else cancel
+  call writable job 2 code else drop_error
+  call colors job n else cancel
+setup: set at start
+  set held 0
+  set seed 0
+  set y 0
+  eq rle 0 -> raster rows
+raster: eq expand 0 -> blit rows
+blit: call raw job start pitch -> raw_ok rows
+raw_ok: mul at h pitch
+  add at at start
+  jump finish
+rows: call row job y at held seed len pitch expand rle next left value else cancel
+  set at next
+  set held left
+  set seed value
+  drop next
+  drop left
+  drop value
+  add y y 1
+  lt y h -> rows finish
+finish: eq held 0 else cancel
+  set code at
+  unpack frame owner
+  call publish owner -> done done
+cancel: set code invalid
+drop_error: unpack frame owner
+  call discard owner -> done done
+bad: set code invalid
+done: return ok
+end

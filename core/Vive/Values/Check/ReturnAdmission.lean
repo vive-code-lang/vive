@@ -36,7 +36,7 @@ private theorem visit {items : List α} {start stop : Nat} {body : α → Nat �
 
 private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ()) :
     (∀ (j : Nat) (arg : Slot), d.args[j]? = some arg → s[j]!.present = some (d.liveOnExit ok arg)) ∧
-    (∀ (j : Nat) (slot : Slot), d.locals[j]? = some slot → slot.ty.isScalar = false → slot.byteLiteral.isSome = false →
+    (∀ (j : Nat) (slot : Slot), d.locals[j]? = some slot → slot.ty.isScalar = false → slot.byteSource.isSome = false →
       s[d.args.length + j]!.present = some false) := by
   unfold checkReturn at accepted
   obtain ⟨base, args, rest⟩ := bind_ok accepted
@@ -60,10 +60,10 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
       split at ran
       · simp [bind, Except.bind, throw, MonadExceptOf.throw] at ran
       · simpa [bind, Except.bind, pure, Except.pure] using ran.symm)
-  have ⟨_, duties⟩ := visit (duty := fun item i => item.ty.isScalar = false → item.byteLiteral.isSome = false → s[i]!.present = some false)
+  have ⟨_, duties⟩ := visit (duty := fun item i => item.ty.isScalar = false → item.byteSource.isSome = false → s[i]!.present = some false)
       (ran := locals) (by
     intro item i next ran
-    by_cases skip : (item.ty.isScalar || item.byteLiteral.isSome) = true
+    by_cases skip : (item.ty.isScalar || item.byteSource.isSome) = true
     · simp [skip, bind, Except.bind, pure, Except.pure] at ran
       refine ⟨ran.symm, ?_⟩
       intro scalar lit
@@ -89,7 +89,7 @@ theorem formal_present {j : Nat} {arg : Slot} (d : Proc) (s : Live) (ok : Bool)
 
 /-- A non-scalar local without a byte literal must be vacant at either admitted return. -/
 theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
-    (slotAt : d.locals[j]? = some slot) (owning : slot.ty.isScalar = false) (literal : slot.byteLiteral.isSome = false) :
+    (slotAt : d.locals[j]? = some slot) (owning : slot.ty.isScalar = false) (literal : slot.byteSource.isSome = false) :
     s[d.args.length + j]! = .vacant := by
   have absent := (checked_slots d s ok accepted).2 j slot slotAt owning literal
   cases state : s[d.args.length+j]! <;> simp [state, SlotState.present] at absent ⊢

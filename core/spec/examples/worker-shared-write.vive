@@ -1,0 +1,12 @@
+import storage
+
+private proc write in data:mutbytes n:word ok = err =
+  bytes.store data 0 n ?
+  return ok
+end
+
+proc invalid in data:mutbytes ok = err =
+  parallel write data 1 | write data 2 -> yes no no no no
+yes: return ok
+no: return err
+end

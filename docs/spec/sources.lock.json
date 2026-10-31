@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b093fda76d9dfd6fd58088d97dbb17fdd30c5d7d",
+  "reviewed_commit": "6a7b7a56d0106a1ab79e573733b0815f32204149",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2023,5 +2023,5 @@
       "path": "core/std/bit_packer.vive"
     }
   ],
-  "review_reason": "Retain Core owner 17f and its independently qualified 11e/807e composition alongside the exact optional WavPack family and joined registry. C81 signatures, ownership, outcomes and Surface grants remain compatible."
+  "review_reason": "Review C82 Core and its qualified codec callers alongside peer 696cbf2f. Retain the private Surface terminal-tail flag as default-off and preserve the distinct 225-case Core and 221-case peer issuers; normal scalar admission and grants remain compatible."
 }

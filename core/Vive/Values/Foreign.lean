@@ -18,14 +18,14 @@ def isCSymbol (name : String) : Bool :=
   Identifier.valid name && !keywords.contains name
 
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
-def checkedParam (d : Proc) (s : Slot) : Result Param := do
+def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Param := do
   if s.ty.isByteView then
     unless d.foreignMode == .noescape do throw "foreign byte views require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign byte inputs must remain live on both exits"
   else if d.foreignMode == .noescape && s.ty != .word then
     throw "noescape leaves admit only words or byte views"
-  return param s
+  return param s (recordOutput? records d s)
 
 theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
     checkedParam d s = .ok .writeBytes ↔
@@ -55,7 +55,7 @@ private def transportShape (d : Proc) : Bool := Id.run do
   | _ => return false
 
 /-- Check the declaration and transfer rules for a foreign leaf. -/
-def checkDeclaration (d : Proc) (symbol : String) : Result Unit := do
+def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   let declaration := d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
     d.locals.isEmpty && d.labels.isEmpty && d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone
   if d.foreignMode == .transport then
@@ -66,7 +66,10 @@ def checkDeclaration (d : Proc) (symbol : String) : Result Unit := do
       throw "noescape leaves must be private, non-generic declarations without a body"
     for s in d.args do
       discard <| checkedParam d s
-  else unless declaration && d.params.isEmpty && d.args.all (fun s => s.ty == .word || s.ty == .buf .word) do
+  else unless declaration && d.params.isEmpty && d.args.all (fun s =>
+      s.ty == .word || s.ty == .buf .word || (recordOutput? records d s).isSome) do
+    if d.args.any (fun s => s.ty matches .named ..) then
+      throw "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
     if d.args.any (·.ty.isByteView) then throw "foreign byte views require noescape"
     throw "foreign leaves must be private, non-generic declarations of words or owned word buffers without a body"
   unless d.args.all (transfersOnSuccess d) do
@@ -100,6 +103,20 @@ theorem buffer_output_publication {d : Proc} {s : Slot} {i : Nat}
     (admitted : transfersOnSuccess d s = true) (ok : Bool) :
     (s,i) ∈ exitWrites d (vacantParams d.args.zipIdx) ok ↔ ok = true := by
   exact descriptor_output_publication atArg buffer vacant admitted ok
+
+/-- The emitter publishes a fresh staged value exactly on success. On refusal
+    the provider may have written none, some, or all of its fields. -/
+theorem record_output_publication {d : Proc} {s : Slot} {i : Nat}
+    (atArg : d.args[i]? = some s) (admitted : recordOutput? records d s = some fields) (ok : Bool) :
+    (s,i) ∈ exitWrites d (vacantParams d.args.zipIdx) ok ↔ ok = true := by
+  have fresh : d.isFreshSuccessResult s = true := by
+    cases entry : d.isFreshSuccessResult s with
+    | true => rfl
+    | false =>
+      unfold recordOutput? at admitted
+      split at admitted <;> simp_all [guard] <;> cases admitted
+  rw [mem_exitWrites]
+  cases ok <;> simp_all [Proc.isFreshSuccessResult, Proc.liveOnExit]
 
 /-- Writes form a subsequence of the declaration order, so each formal index
     occurs at most once, even when an unchecked exit repeats a name. -/

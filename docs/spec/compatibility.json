@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.70",
+  "edition": "0.1-draft.71",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 81,
-  "core_reviewed_commit": "b093fda76d9dfd6fd58088d97dbb17fdd30c5d7d",
+  "contract_revision": 82,
+  "core_reviewed_commit": "6a7b7a56d0106a1ab79e573733b0815f32204149",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -44,7 +44,7 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-copyable-outcome-subset",
-      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join.",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields.",
       "connector_status": "copyable-outcome-word-boundary",
       "profiles": [
         "system",
@@ -234,7 +234,7 @@
       "id": "VC-008",
       "title": "Scopes own child work",
       "surface_status": "specified-candidate",
-      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and borrowed views. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming word spans, byte views, and shared references or slices of word, f32, or f64 until the join. Overlapping reads are allowed and writable byte ranges must be disjoint from other accesses. Ordinary and recursive calls propagate scalar-element and custody-transfer requirements separately. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker.",
+      "core_status": "System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and borrowed views. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming word spans, byte views, and shared references or slices of word, f32, or f64 until the join. Overlapping reads are allowed and writable byte ranges must be disjoint from other accesses. Ordinary and recursive calls propagate scalar-element and custody-transfer requirements separately. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker. The same live incoming immutable bytes formal can supply several worker reads within or across arms. Each capture has its own logical slot.",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -406,7 +406,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant.",
+      "core_status": "read-only Rust-host export; typed C named words/spans/byte views, host-authorized foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may use an acyclic graph of checked helpers, and return successful word results in declaration order. A direct slice anchor stays outside standalone C, safe Rust storage and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -2037,7 +2037,7 @@
       "profile": "rust-values",
       "kind": "negative",
       "procedure": "root32",
-      "diagnostic": "word or immutable byte literal locals",
+      "diagnostic": "word or initialized immutable byte locals",
       "contracts": [
         "VC-013",
         "VC-016"
@@ -2481,7 +2481,7 @@
       "profile": "rust-values",
       "kind": "negative",
       "procedure": "raw_first",
-      "diagnostic": "borrowed Rust export needs word or immutable byte literal locals",
+      "diagnostic": "borrowed Rust export needs word or initialized immutable byte locals",
       "contracts": [
         "VC-013"
       ]
@@ -3507,6 +3507,55 @@
         "VC-003",
         "VC-005"
       ]
+    },
+    {
+      "id": "foreign-record-result",
+      "path": "core/spec/examples/foreign-record-result.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-013"
+      ],
+      "note": "Source admission exercises a nominal output. The foreign provider suite runs successful and partially written refused calls through Clang."
+    },
+    {
+      "id": "foreign-record-on-refusal",
+      "path": "core/spec/examples/foreign-record-on-refusal.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-013"
+      ],
+      "diagnostic": "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
+    },
+    {
+      "id": "worker-shared-bytes",
+      "path": "core/spec/examples/worker-shared-bytes.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ],
+      "run": true,
+      "expected_result": 2
+    },
+    {
+      "id": "worker-shared-write",
+      "path": "core/spec/examples/worker-shared-write.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ],
+      "diagnostic": "parallel workers require disjoint actual slots"
     }
   ],
   "surface_development_profile": {

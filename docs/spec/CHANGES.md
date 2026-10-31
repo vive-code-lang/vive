@@ -1,5 +1,17 @@
 # Specification changes
 
+## 0.1-draft.71 - foreign record results and shared immutable worker inputs
+
+An ordinary C provider can return a fresh word record on success. Its private
+staging storage can be partially written on refusal. Batch compilation rejects
+incompatible provider declarations and a provider name that collides with any
+public root. The example and its refused counterpart exercise the two exit
+inventories. [Core example](../../core/spec/examples/foreign-record-result.vive)
+
+Joined workers may repeat an incoming immutable bytes descriptor. The checked
+captures remain separate, and mutable captures remain exclusive.
+[Worker example](../../core/spec/examples/worker-shared-bytes.vive)
+
 ## 0.1-draft.70 - ordinary calls with a shared continuation
 
 System and typed storage accept `-> label` on an ordinary call. This names
@@ -1679,3 +1691,10 @@ Interface review at `fb0400eadaecfda03c3067ff593f0d797baee9a1`: Review generic c
 Interface review at `2859a14942669ca1154a1fe87659954a588593ab`: Reviewed the bounded private call inlining plan and native instruction hints. The C81 call and ownership semantics are unchanged.
 
 Interface review at `b093fda76d9dfd6fd58088d97dbb17fdd30c5d7d`: Retain Core owner 17f and its independently qualified 11e/807e composition alongside the exact optional WavPack family and joined registry. C81 signatures, ownership, outcomes and Surface grants remain compatible.
+
+
+Interface review at `978b49605a3c2747df3ff4eead28a1b210f99797`: Reviewed staged foreign record returns, cross-root provider names and repeated immutable byte captures in joined workers.
+
+Interface review at `3ae214c1ab5266326e75a55a4d4d1f7e6224d156`: Review the literal Core C82 provider and shared-byte edition, the bounded Sun Raster byte-extent helper, and the qualified WavPack unary edit. Surface scalar admission and declaring-module grants remain separate and compatible.
+
+Interface review at `6a7b7a56d0106a1ab79e573733b0815f32204149`: Review C82 Core and its qualified codec callers alongside peer 696cbf2f. Retain the private Surface terminal-tail flag as default-off and preserve the distinct 225-case Core and 221-case peer issuers; normal scalar admission and grants remain compatible.

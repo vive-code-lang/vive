@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "wv_file_exports.h"
+#include "provider-headers/vive_wv_file_open.h"
 
 typedef struct WvFileJob {
     AVFormatContext *format;
@@ -25,20 +26,19 @@ bool ff_vive_wvf_position(uint64_t h, uint64_t *pos, uint64_t *tag)
     return true;
 }
 
-bool ff_vive_wvf_fetch(uint64_t h, uint64_t pos, uint64_t *count, uint64_t *valid, uint64_t *version,
-                       uint64_t *seekable, uint64_t *samples_out, uint64_t *flags_out, uint64_t *channels)
+bool ff_vive_wvf_fetch(uint64_t h, uint64_t pos, struct vv_foreign_ff_vive_wvf_fetch_out2 *row)
 {
     WVContext *wc = wv_private(h);
     int n = avio_read(wv_io(h), wc->block_header, sizeof(wc->block_header));
     const struct vive_wv_file_block_result block =
         vive_wv_file_block(wc->block_header, FFMAX(n, 0));
-    *count = n;
-    *valid = block.ok;
-    *version = block.out_version;
-    *seekable = !!(wv_io(h)->seekable & AVIO_SEEKABLE_NORMAL);
-    *samples_out = block.out_samples;
-    *flags_out = block.out_flags;
-    *channels = wc->chan;
+    row->out_count = n;
+    row->out_valid = block.ok;
+    row->out_version = block.out_version;
+    row->out_seekable = !!(wv_io(h)->seekable & AVIO_SEEKABLE_NORMAL);
+    row->out_samples = block.out_samples;
+    row->out_flags = block.out_flags;
+    row->out_channels = wc->chan;
     wc->pos = pos;
     wc->header = (WvHeader){.blocksize=block.out_payload, .version=block.out_version,
                              .total_samples=block.out_total, .block_idx=block.out_pts,

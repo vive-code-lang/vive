@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+
+bytefields RasterHeader 32 magic:u32be@0 width:u32be@4 height:u32be@8 depth:u32be@12 length:u32be@16 type:u32be@20 map:u32be@24 palette:u32be@28
+
+proc sun_layout in w:word depth:word row?:word pitch?:word ok = row pitch err =
+  le w 0x7fffffff ?
+  mul row w depth
+  add row row 7
+  shr row row 3
+  and pitch row 1
+  add pitch pitch row
+  return ok
+end
+
+proc sun_header in src:bytes invalid:word unsupported:word w?:word h?:word depth?:word mode?:word kind?:word colors?:word start?:word reason?:word ok = w h depth mode kind colors start err = reason
+  locals tag:word cmap:word n:word size:word spare:word
+  stage results
+  bytes.len size src
+  set reason invalid
+  le RasterHeader.extent size else bad
+  bytes.read tag src RasterHeader.magic else bad
+  eq tag 0x59a66a95 else bad
+  bytes.read w src RasterHeader.width else bad
+  bytes.read h src RasterHeader.height else bad
+  bytes.read depth src RasterHeader.depth else bad
+  bytes.read kind src RasterHeader.type else bad
+  bytes.read cmap src RasterHeader.map else bad
+  bytes.read n src RasterHeader.palette else bad
+  eq kind 65535 -> feature code
+code: le kind 5 else bad
+  eq cmap 2 -> feature map
+map: lt cmap 2 else bad
+  lt kind 4 else feature
+  le n 768 else bad
+  add start RasterHeader.extent n
+  le start size else bad
+  set colors 0
+  lt 8 depth -> deep indexed
+indexed: divmod colors spare n 3 else bad
+  eq spare 0 else bad
+  eq depth 1 -> mono d4
+mono: select.eq mode n 0 1 2
+  jump ok
+d4: eq depth 4 -> four d8
+four: lt 0 colors else bad
+  set mode 2
+  jump ok
+d8: eq depth 8 else bad
+  select.eq mode n 0 3 2
+  jump ok
+deep: eq depth 24 -> rgb three
+rgb: select.eq mode kind 3 5 4
+  jump ok
+three: eq depth 32 else bad
+  select.eq mode kind 3 7 6
+ok: drop reason
+  return ok
+feature: set reason unsupported
+bad: return err
+end
+
+proc sun_read_palette in src:bytes dest:mutbytes colors:word big:word ok = err =
+  locals i:word g:word b:word r:word pos:word value:word
+  set i 0
+next: eq i colors -> complete entry
+entry: bytes.load r src i ?
+  add pos i colors
+  bytes.load g src pos ?
+  add pos pos colors
+  bytes.load b src pos ?
+  shl value r 16
+  shl g g 8
+  or value value g
+  or value value b
+  or value value 0xff000000
+  shl pos i 2
+  eq big 0 -> little large
+little: bytes.write dest pos u32le value ?
+  jump advance
+large: bytes.write dest pos u32be value ?
+advance: add i i 1
+  jump next
+complete: shl pos colors 2
+  sub value 1024 pos
+  call byte_fill dest pos value 0 ?
+  return ok
+end
+
+proc sun_write_header in dst:mutbytes palette:bytes w:word h:word depth:word kind:word big:word ok = err =
+  locals n:word i:word pos:word val:word byte:word colors:word map:word
+  bytes.len n palette
+  eq n 0 -> plain color
+plain: set map 0
+  set colors 0
+  jump head
+color: eq n 1024 ?
+  set map 1
+  set colors 768
+head: bytes.write dst RasterHeader.magic 0x59a66a95 ?
+  bytes.write dst RasterHeader.width w ?
+  bytes.write dst RasterHeader.height h ?
+  bytes.write dst RasterHeader.depth depth ?
+  bytes.write dst RasterHeader.type kind ?
+  bytes.write dst RasterHeader.map map ?
+  bytes.write dst RasterHeader.palette colors ?
+  eq n 0 -> done init
+init: set i 0
+next: shl pos i 2
+  eq big 0 -> little large
+little: bytes.read val palette pos u32le ?
+  jump channels
+large: bytes.read val palette pos u32be ?
+channels: add pos RasterHeader.extent i
+  shr byte val 16
+  and byte byte 255
+  bytes.store dst pos byte ?
+  add pos pos 256
+  shr byte val 8
+  and byte byte 255
+  bytes.store dst pos byte ?
+  add pos pos 256
+  and byte val 255
+  bytes.store dst pos byte ?
+  add i i 1
+  lt i 256 -> next done
+done: return ok
+end
+
+proc sun_finish in dst:mutbytes start:word end:word ok = err =
+  sub end end start
+  bytes.write dst RasterHeader.length end ?
+  return ok
+end

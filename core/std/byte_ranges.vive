@@ -1,5 +1,15 @@
 import byte_copy.vive
 
+# Calculate a byte length for positive-width elements without overflowing
+# the caller's buffer size or the limit imposed by its native API.
+proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+  locals max:word remainder:word
+  divmod max remainder limit width ?
+  le count max ?
+  mul size count width
+  return ok
+end
+
 # The parent call split the same buffer at a shared boundary. The two
 # disjoint windows can use the normal checked bulk-copy implementation.
 private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
