@@ -55,10 +55,13 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
       (out / (symbol ++ ".c"), Task.spawn (fun _ => emit proc symbol))
     let units ← jobs.mapM fun (file, task) => do
       return (file, ← IO.ofExcept task.get)
+    IO.ofExcept (Values.CLI.checkRecordProviders (units.map Prod.snd))
     IO.FS.createDirAll out
     for (file, unit) in units do
       IO.FS.writeFile file (unit.code ++ "\n")
       writeCompanion (file.withExtension "h") (Values.Native.HostABI.resultHeaderStart unit.symbol) unit.header
+      writeCompanion (file.withExtension "providers.h") (Values.Native.providerHeaderStart unit.symbol)
+        (Values.Native.providerHeader? unit.symbol unit.providers)
       let binding := if rust then unit.valueSignature.map (Values.Native.RustBindings.render unit.symbol (!unit.providers.isEmpty)) else none
       writeCompanion (file.withExtension "rs") (Values.Native.RustBindings.opening unit.symbol) binding
 

@@ -4,6 +4,10 @@ From `core/`, run `python3 bench/foreign/check.py`, optionally setting `CC`. The
 
 The cursor cases distinguish consuming and retaining close errors. The two-job client exercises cancellation before selection, selection before cancellation and cancellation after completion. It also attempts two submissions with the same request key and handles failures while a sibling is still live. The socket case holds the peer open without bytes until join. Rust owns the worker and its descriptor, and Core owns the obligation to join. [Library](../../examples/resource/pending-read.vive) · [Client](../../examples/resource/read-jobs.vive) · [Worker and schedule controls](workers.rs)
 
+## Returning a record from C
+
+A private foreign procedure can return an ordinary, non-generic record of words that its module may construct. Declare the slot vacant at entry and live only on success. Use `nativeC export-many` and include the generated `<export>.providers.h` before defining the C provider. It declares the function and names every record field. The provider must initialize all fields before returning true. On false, Vive ignores the staged record and still publishes any separate words declared live on refusal. The [checked example](writebacks.vive) and its [C provider](writebacks.c) exercise both exits.
+
 ## Code size
 
 The generated two-job client and the [hand-written C control](read-jobs-control.c) use the same three external functions, four-output address checks and output publication rules. Both passed the same ten host schedules under Clang and GCC. The table sums the machine text of the public entry and every local procedure in its object file on x86-64-v3. It excludes the shared Rust host, thread implementation and other ELF sections.

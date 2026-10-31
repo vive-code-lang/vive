@@ -17,3 +17,18 @@ refused:
   set result second
   return ok
 end
+
+private record Metrics first:word second:word
+private foreign trusted nounwind proc measure c vf_measure in mode:word row?:Metrics detail?:word ok mode row err mode detail
+
+proc recorded_outputs in mode:word result?:word ok = result err =
+  locals row?:Metrics other?:word detail?:word
+  call measure mode row detail -> accepted refused
+accepted: unpack row result other
+  add result result other
+  return ok
+refused: eq mode 0 else stop
+  set result detail
+  return ok
+stop: return err
+end
