@@ -307,7 +307,7 @@
     ],
     "next": [
       "Measure matched uninstrumented Source/Core authoring, bridge/binary and runtime costs; preserve Source domain guards and all error/trap/publication policies before normal admission.",
-      "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
+      "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
@@ -323,8 +323,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 387,
-      "atlas_local_links": 67951,
+      "atlas_html_pages": 389,
+      "atlas_local_links": 68298,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -342,7 +342,9 @@
       "byte_spec_layouts": 16,
       "byte_c79_reader_source": "6c867f8d",
       "byte_c79_doc_layouts": 20,
-      "byte_c79_spec_layouts": 16
+      "byte_c79_spec_layouts": 16,
+      "packet_doc_layouts": 20,
+      "packet_reader_git_base": "497d8008"
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1456,9 +1458,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "b9f2fff1",
-    "current_core_review": "9922b8f3",
-    "current_core_sources": 659
+    "current_core_integration": "497d8008",
+    "current_core_review": "c12e5418",
+    "current_core_sources": 662
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3201,7 +3203,10 @@
       "n8.1.1@239f2c73"
     ],
     "packet_scope": "Actual host packet loop through ordinary-inline internal Source header; no whole Source packet implementation or normal admission",
-    "next_cost_gate": "Matched uninstrumented controls; no whole-agent, binary or performance result yet"
+    "next_cost_gate": "Matched uninstrumented controls; no whole-agent, binary or performance result yet",
+    "traversal_reconciliation": "docs/research/results/borrowed-byte-calls/traversal-reconciliation.json",
+    "traversal_core_tools": "497d8008",
+    "current_reviewed_sources": 662
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
