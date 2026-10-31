@@ -76,6 +76,14 @@ pending. This does
 not change normal named-outcome prototypes, grant foreign execution, or establish
 whole-agent savings.
 
+The later [equal-contract header costs](tests/libraries/borrowed-bytes/av1/costs/README.md)
+retain O2 size equality and compile/setup losses. The
+[bounded export-group study](tests/libraries/borrowed-bytes/av1/batch/README.md)
+preserves all 30 original clients and lowers summed five-export command time
+24.6–28.1% in the internal experiment. The independent
+[public-tool corpus](tests/export-groups/PLAN.md) now precedes a pure scalar/module
+proposal; provider snapshots and normal byte admission stay separate gates.
+
 ## Nuclei: operation contracts and optional execution
 
 The owner-requested [source study](../docs/research/async-operation-contracts.md) inspects Nuclei's unreleased

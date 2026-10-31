@@ -22,13 +22,39 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: packet receiver qualified; evaluate costs and admission limits
 
+The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
+`ffc635ff`, observers `31e45bce`. Existing normal single-export baseline
+`2f2a8d55` passes 76 Reference / 228 native observations and 16 Core admissions
+against literal scalar/Bool/Result/trap cases, modules and changed root/private
+dependency bodies. Two evidence groups pass. Unregistered candidate `58829ddd`
+then passes nine focused groups, including late source changes, root/dependency
+retargets, existing destinations, late I/O failure and abrupt process exit.
+Candidate Core/native qualification and normal CLI admission remain next.
+First scope is pure scalar/copyable/module exports, with no Core providers,
+owners, operations or bytes. Reuse Graph/source-revision/retarget checks; do not
+invent a stale cache. Incoming Core C80 and its input-plan split need preservation,
+rebuilding and legacy reconciliation; earlier timings keep their original pins. Public
+`emit-core-exports` remains unavailable.
+
+Export-group receiver `bf8bcb81`, tools `0a7cc588`, is now qualified: all 30
+clients preserve the separately emitted and earlier qualified Source/APIs/maps,
+rebased Core and exact C. Actual Core admits every client. Selected independent
+native headers pass 78,858 observations at O0/O2/fatal ASan/UBSan; the earlier
+full runtime pins remain unchanged. Two evidence groups pass. Full pipeline
+comparison `2807319b` is validated and retained: 36 alternating groups / 864
+commands, 24.6–28.1% lower summed command time across all six forms, unchanged
+C and paired artifact byte counts. Both sides query once per group. Another two
+evidence groups and all 883 units pass. Freeze different-source/module/provider
+and crash/publication cases before normal tooling admission. Packet/cost
+checkpoint `3f0df9cf` is pushed and notified.
+
 The internal [bounded export group](tests/libraries/borrowed-bytes/av1/batch/PLAN.md)
 is implemented at `3929b94e` after freeze `d89d1579`. Three focused groups and
 all 879 units pass: one checked source, fresh per-entry emitters, unchanged
 maps/APIs, bounded selections and no publication for invalid groups. Existing
-destinations survive refusal. This is not yet fresh Core/native integration or
-a faster full-command result. Qualify that seam and measure the frozen comparison
-next. No persistent cache or normal byte admission was added. After a crash,
+destinations survive refusal. The later real Core/native qualification is above;
+the full-command comparison is retained above. No persistent cache or
+normal byte admission was added. After a crash,
 an output directory without its completed manifest is not a successful group.
 
 Packet checkpoint `e943e5de` is pushed and its board delivery is confirmed.

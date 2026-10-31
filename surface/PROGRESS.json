@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "bounded-export-prototype-integration-next",
-    "summary": "Matched equal-contract header costs are qualified; O2 sizes match Core while compile/setup costs and whole-agent gates remain open. Internal bounded export grouping3929b94e has3 focused groups and879 full units, but fresh Core/native batch integration and complete performance comparison remain next. Normal bytes stay closed.",
+    "status": "public-export-candidate-native-next",
+    "summary": "Internal groups are qualified and improve complete command sums24.6-28.1%. Frozen existing normal controls pass76 Reference/228 native. Unregistered pure candidate58829ddd passes9 focused source/revision/retarget/publication/crash groups; fresh candidate Core/native qualification and paired normal CLI admission remain next. Incoming Core C80 review is pending integration; prior timing pins remain unchanged.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -308,14 +308,14 @@
       "surface/tests/libraries/borrowed-bytes/av1/batch/"
     ],
     "next": [
-      "Qualify bounded export setup reuse against30 original clients and selected independent native observers, then compare full compiler commands; preserve every provider/guard/publication check.",
+      "Preserve/rebuild Core C80 and its input-plan split; reconcile legacy clients, then qualify the unregistered pure export candidate through actual Core/Reference/native and frozen rejection/source-change cases.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "e943e5de",
+    "published_checkpoint": "3f0df9cf",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3254,13 +3254,42 @@
     "reconciled_declarations": 2
   },
   "bounded_export_batch": {
-    "status": "internal-prototype-not-integration-qualified",
+    "status": "internal-integration-and-cost-qualified",
     "plan": "surface/tests/libraries/borrowed-bytes/av1/batch/PLAN.md",
     "freeze": "d89d1579",
     "implementation": "3929b94e",
     "focused_groups": 3,
-    "full_units": 879,
+    "full_units": 883,
     "public_admission": false,
-    "persistent_cache": false
+    "persistent_cache": false,
+    "diagnostic_revision": "9ef86f6b",
+    "qualification_receiver": "bf8bcb81",
+    "qualification": "docs/research/results/borrowed-byte-calls/export-batch-qualification.json",
+    "qualified_clients": 30,
+    "core_admissions": 30,
+    "exact_c": 30,
+    "native_header_observations": 78858,
+    "evidence_groups": 2,
+    "cost_receiver": "2807319b",
+    "costs": "docs/research/results/borrowed-byte-calls/export-batch-costs.json",
+    "cost_groups": 36,
+    "cost_commands": 864,
+    "cost_evidence_groups": 2
+  },
+  "public_export_groups": {
+    "status": "unregistered-candidate-native-qualification-next",
+    "plan": "surface/tests/export-groups/PLAN.md",
+    "freeze": "ffc635ff",
+    "observer_freeze": "31e45bce",
+    "baseline_receiver": "2f2a8d55",
+    "admitted": false,
+    "scope": "First slice pure scalar/copyable and bounded modules; exclude Core providers, owners, operations and bytes",
+    "baseline": "docs/research/results/export-groups/single-baseline.json",
+    "baseline_reference": 76,
+    "baseline_native": 228,
+    "baseline_admissions": 16,
+    "baseline_evidence_groups": 2,
+    "candidate": "58829ddd",
+    "candidate_focused_groups": 9
   }
 }

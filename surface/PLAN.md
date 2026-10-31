@@ -33,9 +33,18 @@ incidental import path leaves 150, a ratio of 0.527. Charging the common parser
 leaves about 8–9% fewer source tokens. Neither that result nor overlapping runtime
 samples meets the whole-agent/source acceptance gates.
 
-Next investigate repeated Python startup and provider-query/setup duplication;
-retain invalidation, admission, domain guards and publication behavior, then
-measure complete commands after an actual change. Compare raw-value/FFmpeg
+The internal [bounded export group](tests/libraries/borrowed-bytes/av1/batch/README.md)
+now qualifies all 30 original clients and 78,858 fresh native header observations.
+Its complete five-export comparison retains 36 groups / 864 commands: summed
+command medians improve 24.6–28.1%, with one fresh provider query on both sides
+and unchanged generated C and artifact sizes. No persistent cache is introduced.
+This is a bounded internal improvement, not a public-byte or whole-agent result.
+
+Next freeze independent different-source/module/provider-change and crash tests
+before proposing a public export tool for already admitted scalar profiles.
+Bind provider/dependency snapshots across all phases; a fresh query alone does
+not prevent a later change. Preserve invalidation, admission, guards and output
+publication, then remeasure real public commands after integration. Compare raw-value/FFmpeg
 bridges separately: the equal pointer-export study does not yet measure that
 boundary. The current Source outcome adds a tag to the raw three-word Core
 header. Core's new `_` cannot erase a Source payload guard merely because a
