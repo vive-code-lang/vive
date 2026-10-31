@@ -1,0 +1,10 @@
+{
+  "schema":"independent-bundle-private-helper-cases-v1",
+  "cases":[
+    {"entry":"twice","input":0,"ok":true,"words":[0]},
+    {"entry":"twice","input":7,"ok":true,"words":[14]},
+    {"entry":"twice","input":50,"ok":true,"words":[100]},
+    {"entry":"twice","input":51,"ok":false,"words":[]},
+    {"entry":"twice","input":101,"ok":false,"words":[]}
+  ]
+}

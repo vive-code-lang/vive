@@ -1,0 +1,4 @@
+module bundle_privacy;
+domain N=0..100;
+helper(x:N)->N { return x; }
+pub twice(x:N)->N { return helper(x)+helper(x); }
