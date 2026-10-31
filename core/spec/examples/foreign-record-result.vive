@@ -1,0 +1,12 @@
+import storage
+
+private record Reading count:word offset:word
+private foreign trusted nounwind proc read c vive_reading_provider in request:word row?:Reading ok = row err =
+
+proc count in request:word answer?:word ok = answer err =
+  locals row?:Reading offset?:word
+  call read request row else refused
+  unpack row answer offset
+  return ok
+refused: return err
+end
