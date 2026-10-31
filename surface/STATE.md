@@ -20,9 +20,18 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: public export groups qualified; measure public compiler costs
+## Current: public bundles and backend costs qualified
 
-Checkpoint `90874081` is pushed and notified. Public cost baseline at that source
+Checkpoint `d5fa0e3f` is pushed and notified. The matched
+[backend study](tests/export-groups/BACKEND_COSTS.md) on that published source
+retains 72 groups / 360 commands with identical Core/C/maps/APIs, one-library
+outputs and publication rules. C export improves about 42–64% by median paired
+ratios, but full workflow only 1.3–7.1%, with mixed directions. Library sizes
+stay 14,896/14,744 bytes; no binary/whole-agent win is claimed. Clang and Source
+setup dominate. Next resume the frozen internal loop-terminal sharing
+experiment; keep defaults and normal loop/byte gates unchanged.
+
+The earlier checkpoint `90874081` is pushed and notified. Public cost baseline at that source
 is retained in `docs/research/results/export-groups/public-costs.json`: 40 groups /
 560 commands, 12.2–34.3% lower grouped command sums with identical C/artifact sizes.
 Manifest/revision/stdout and extra disk costs are included; old single exports
@@ -44,9 +53,9 @@ new evidence groups. Normal `--bundle` at `14391616` now passes the actual launc
 all eighteen original Core/C products, 86/258 observations, eleven Core refusals,
 sixteen CLI refusals and admitted wrong-entry detection. All 914 Surface units pass, including the new normal-evidence groups. Paired S-EXPORT-002 review preserves Core C80
 and existing host permissions. Both readers pass sixteen theme/viewport cases and twenty focused documentation
-layouts. Next execute [matched backend costs](tests/export-groups/BACKEND_COST_PLAN.md),
-protocol `ddc5fcd5` and receiver `4542bd95`, under the same public bundle/completion
-contract and one-library goal; no bundle speed or size claim is made yet.
+layouts. The [matched backend protocol](tests/export-groups/BACKEND_COST_PLAN.md),
+`ddc5fcd5` with receiver `4542bd95`, now has the qualified cost results above.
+All 916 units pass after retaining those cost receipts.
 Fresh C80 conformance passes 217/23/45/4 against 670 reviewed sources; the
 final atlas passes 400 pages and 70,205 links.
 

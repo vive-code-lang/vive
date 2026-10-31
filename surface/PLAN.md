@@ -146,6 +146,16 @@ tests a typed same-tail-to-break rewrite with five independent holdouts. Keep it
 opt-in, preserve evaluation order/origins and repeat complete ordinary checking.
 Do not substitute smaller intermediate code for measured native improvement.
 
+Public pure export groups and optional named bundles now preserve the independent
+single-export controls. The [matched backend study](tests/export-groups/BACKEND_COSTS.md)
+uses the same Source completion contract and one-library goal: 72 groups / 360
+commands show smaller C-export cost, but only 1.3–7.1% median paired full-workflow
+reductions with mixed directions and unchanged library sizes. Source setup and
+Clang dominate. Further compilation-unit sharing is a research lead requiring
+actual public ABI and independent behavior checks; no new Core backend is
+selected. Keep the existing frozen loop-terminal experiment moving in parallel
+with these cost findings, without making a whole-agent or deployment claim.
+
 Next attack those total costs with matched closed-interface retrieval and one
 small interval-fact translation pilot. Preserve foreign/output guards and use
 bounds only after validation; freeze overflow, mutation and resource-trap controls

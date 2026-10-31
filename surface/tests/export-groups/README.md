@@ -110,4 +110,5 @@ sources and existing destinations. All 914 Surface units pass, including both ne
 
 The [matched backend cost protocol](BACKEND_COST_PLAN.md) compares separate C
 exports and `export-many` under this same Source completion contract and
-one-library goal. Its measurements are pending.
+one-library goal. The [results](BACKEND_COSTS.md) retain small, mixed full-workflow
+gains and unchanged complete library sizes.
