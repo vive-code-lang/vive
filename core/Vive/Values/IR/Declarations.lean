@@ -315,6 +315,8 @@ structure Proc where
   byteMap : Option MapSpec := none
   /-- Live words whose source bindings hold private copies. -/
   valueInputs : List String := []
+  /-- Fresh scalar formals built in private locals and committed on success. -/
+  stagedResults : List String := []
   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
       of foreign unwinding are trusted assumptions, not a checked body. -/
   foreignSymbol : Option String := none
@@ -341,6 +343,10 @@ def vacantParams (args : List (Slot × Nat)) := args.filter fun (s, _) => !s.liv
 
 def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
   (if ok then d.yes else d.no).contains s.name
+
+/-- An initially vacant formal returned on success alone. -/
+def Proc.isFreshSuccessResult (d : Proc) (s : Slot) : Bool :=
+  !s.live && d.liveOnExit true s && !d.liveOnExit false s
 
 /-- Host views are input capabilities. Each vacant word parameter is returned
     on success, in declaration order. An empty result list exposes the status alone. -/

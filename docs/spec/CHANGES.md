@@ -1,5 +1,15 @@
 # Specification changes
 
+## 0.1-draft.70 - contract revision 80
+
+Typed Core producers may begin their bodies with `stage results`. Fresh
+success-only scalar results remain private until a successful return. Other
+slots follow their existing mutation and ownership rules. The executable
+example calls the same generic producer on both outcomes. Its refusal returns
+a trace while the success-only words stay vacant. The second example catches
+an owner moved too early for the declared refusal.
+[Executable producer](../../core/spec/examples/staged-scalar-results.vive)
+
 ## 0.1-draft.70 - indexed rows and short inner trips
 
 Native row-indexed preflight and two-trip inner-loop lowering retain the scalar
@@ -1614,3 +1624,5 @@ Interface review at `9922b8f38f6feeb17e6e26de432733b353f948d4`: Review discarded
 Interface review at `c12e5418810fc42d61449f53aa5c6c5b9ccf813b`: Review source-rooted concrete method traversal and unchanged span projection dependency split on C79; retain Surface grammar/ABI and existing correctness fixtures.
 
 Interface review at `b8007c987da9255ae2e01fb22a403becc9bc2899`: Review indexed-row extent preflight and checked two-trip lowering on current C79. Preserve admission, outcomes, custody, ABI and all 20 shared contracts and 215 fixtures; Surface syntax and its experimental byte scope remain compatible. Native selector/rendering refinement remains trusted.
+
+Interface review at `450eaad2f44e2203c8f07fdffe076fe7fbbaffc7`: Review staged scalar destinations, private result bindings, ordinary return moves, and ownership on refusal.

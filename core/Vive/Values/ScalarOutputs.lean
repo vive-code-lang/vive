@@ -27,7 +27,7 @@ private def bind (scope : ProcedureScope) (d : Proc) (line : Line) (spec : Strin
   for ((arg, formal), pos) in (args.zip callee.args).zipIdx do
     if arg == "_" then
       let ty := formal.ty.subst (callee.params.zip types)
-      unless ty.isScalar && !formal.live && callee.liveOnExit true formal && !callee.liveOnExit false formal do
+      unless ty.isScalar && callee.isFreshSuccessResult formal do
         throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
       let slot := s!"{slotPrefix}{pc}.{pos}"
       actuals := actuals.push slot
@@ -44,7 +44,7 @@ def expand (scope : ProcedureScope) (d : Proc) : Result Proc := do
     | "call" :: _ :: rest => rest.contains "_"
     | _ => false) do return d
   if d.slots.any (·.name == "_") then return d
-  if d.slots.any (·.name.startsWith slotPrefix) || d.body.any (fun line => line.words.any (·.startsWith slotPrefix)) then
+  if d.slots.any (fun s => slotPrefix.isPrefixOf s.name) || d.body.any (fun line => line.words.any slotPrefix.isPrefixOf) then
     throw "reserved discarded result name in procedure"
   let mut body := #[]
   let mut locals := d.locals.toArray
