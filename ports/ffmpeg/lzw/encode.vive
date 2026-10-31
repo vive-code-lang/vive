@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg LZW encoder, Copyright (c) 2007 Bartlomiej Wolowiec.
+import ../../../core/std/byte_ranges.vive
+
+bytefields LzwWrite 24 pos:u32le@0 cache:u64le@4 held:u8@12 width:u8@13 little:u8@14 gif:u8@15 last:u16le@16 next:u16le@18 limit:u16le@20 unit:u8@22
+
+proc lzw_encode_init in state:mutbytes maxbits:word mode:word little:word unit:word ok = err =
+  locals n:word limit:word gif:word
+  le 9 maxbits ?
+  le maxbits 12 ?
+  eq unit 64 -> accepted smaller
+smaller:
+  eq unit 32 ?
+accepted:
+  bytes.len n state
+  le LzwWrite.extent n ?
+  shl limit 1 maxbits
+  sub limit limit 1
+  select.eq gif mode 0 1 0
+  bytes.write state LzwWrite.pos 0 ?
+  bytes.write state LzwWrite.cache 0 ?
+  bytes.write state LzwWrite.held 0 ?
+  bytes.write state LzwWrite.width 9 ?
+  bytes.write state LzwWrite.little little ?
+  bytes.write state LzwWrite.gif gif ?
+  bytes.write state LzwWrite.last 4096 ?
+  bytes.write state LzwWrite.next 258 ?
+  bytes.write state LzwWrite.limit limit ?
+  bytes.write state LzwWrite.unit unit ?
+  return ok
+end
+
+# Match PutBitContext's visible complete words as well as its byte count at
+# each row boundary. x86-64 uses a 64-bit word, other supported hosts 32.
+private proc lzw_emit in dst:mutbytes pos:word cache:word held:word width:word code:word little:word unit:word ok = err =
+  locals total:word left:word excess:word piece:word bits:word mask:word
+  add total held width
+  eq little 0 -> high low
+low:
+  shl piece code held
+  or bits cache piece
+  lt total unit -> keep finish_low
+finish_low:
+  sub left unit held
+  shr cache code left
+  eq unit 64 -> low64 low32
+low64:
+  bytes.write dst pos u64le bits ?
+  add pos pos 8
+  jump advance
+low32:
+  and bits bits 0xffffffff
+  bytes.write dst pos u32le bits ?
+  add pos pos 4
+  jump advance
+high:
+  lt total unit else finish_high
+  shl bits cache width
+  or bits bits code
+keep:
+  set cache bits
+  set held total
+  return ok
+finish_high:
+  sub left unit held
+  sub excess total unit
+  shl bits cache left
+  shr piece code excess
+  or bits bits piece
+  shl mask 1 excess
+  sub mask mask 1
+  and cache code mask
+  eq unit 64 -> high64 high32
+high64:
+  bytes.write dst pos u64be bits ?
+  add pos pos 8
+  jump advance
+high32:
+  and bits bits 0xffffffff
+  bytes.write dst pos u32be bits ?
+  add pos pos 4
+advance:
+  sub held total unit
+  return ok
+end
+
+# Only dictionary entries with a nonempty prefix need a slot. The code fits
+# in 12 bits and the (prefix, suffix) key in 20, leaving zero as the empty slot.
+proc lzw_encode in state:mutbytes table:mutbytes src:bytes dst:mutbytes written?:word ok = written err =
+  locals pos:word cache:word held:word width:word little:word gif:word last:word next:word limit:word unit:word prior:word n:word size:word room:word request:word i:word octet:word key:word h:word at:word entry:word wanted:word check:word threshold:word
+  bytes.len n src
+  bytes.len size dst
+  bytes.read pos state LzwWrite.pos ?
+  bytes.read cache state LzwWrite.cache ?
+  bytes.read held state LzwWrite.held ?
+  bytes.read width state LzwWrite.width ?
+  bytes.read little state LzwWrite.little ?
+  bytes.read gif state LzwWrite.gif ?
+  bytes.read last state LzwWrite.last ?
+  bytes.read next state LzwWrite.next ?
+  bytes.read limit state LzwWrite.limit ?
+  bytes.read unit state LzwWrite.unit ?
+  shr prior held 3
+  add prior prior pos
+  le prior size ?
+  sub room size prior
+  shl room room 1
+  mul request n 3
+  le request room ?
+  set i 0
+  eq last 4096 -> clear loop
+clear:
+  call lzw_emit dst pos cache held width 256 little unit ?
+  call byte_fill table 0 32768 0 ?
+  set next 258
+  set width 9
+loop:
+  lt i n else done
+  bytes.load octet src i ?
+  add i i 1
+  eq last 4096 -> first lookup
+first:
+  set last octet
+  jump loop
+lookup:
+  shl key last 8
+  or key key octet
+  shl wanted key 12
+  mul h last 4051
+  mul at octet 2039
+  xor h h at
+probe:
+  and h h 8191
+  shl at h 2
+  bytes.read entry table at u32le ?
+  eq entry 0 -> insert compare
+compare:
+  and check entry 0xfffff000
+  eq check wanted -> found collision
+collision:
+  add h h 1
+  jump probe
+found:
+  and last entry 4095
+  jump loop
+insert:
+  call lzw_emit dst pos cache held width last little unit ?
+  or entry wanted next
+  bytes.write table at u32le entry ?
+  add next next 1
+  shl threshold 1 width
+  add threshold threshold gif
+  lt next threshold else grow
+  jump remember
+grow:
+  add width width 1
+remember:
+  set last octet
+  le limit next -> clear loop
+done:
+  bytes.write state LzwWrite.pos pos ?
+  bytes.write state LzwWrite.cache cache ?
+  bytes.write state LzwWrite.held held ?
+  bytes.write state LzwWrite.width width ?
+  bytes.write state LzwWrite.last last ?
+  bytes.write state LzwWrite.next next ?
+  shr request held 3
+  add request request pos
+  sub written request prior
+  return ok
+end
+
+proc lzw_encode_flush in state:mutbytes dst:mutbytes written?:word ok = written err =
+  locals pos:word cache:word held:word width:word little:word gif:word last:word unit:word prior:word total:word size:word b:word shift:word
+  bytes.read pos state LzwWrite.pos ?
+  bytes.read cache state LzwWrite.cache ?
+  bytes.read held state LzwWrite.held ?
+  bytes.read width state LzwWrite.width ?
+  bytes.read little state LzwWrite.little ?
+  bytes.read gif state LzwWrite.gif ?
+  bytes.read last state LzwWrite.last ?
+  bytes.read unit state LzwWrite.unit ?
+  shr prior held 3
+  add prior prior pos
+  add total held width
+  add total total gif
+  eq last 4096 -> room one_more
+one_more:
+  add total total width
+room:
+  add total total 7
+  shr total total 3
+  add total total pos
+  bytes.len size dst
+  le total size ?
+  eq last 4096 -> end_code prefix
+prefix:
+  call lzw_emit dst pos cache held width last little unit ?
+end_code:
+  call lzw_emit dst pos cache held width 257 little unit ?
+  eq gif 0 else gif_pad
+  jump bytes
+gif_pad:
+  call lzw_emit dst pos cache held 1 0 little unit ?
+bytes:
+  eq held 0 -> done pick
+pick:
+  eq little 0 -> high low
+low:
+  and b cache 255
+  shr cache cache 8
+  jump store
+high:
+  le 8 held else partial
+  sub shift held 8
+  shr b cache shift
+  and b b 255
+  jump store
+partial:
+  sub shift 8 held
+  shl b cache shift
+  and b b 255
+store:
+  bytes.store dst pos b ?
+  add pos pos 1
+  le held 8 -> done again
+again:
+  sub held held 8
+  jump bytes
+done:
+  bytes.write state LzwWrite.pos pos ?
+  bytes.write state LzwWrite.cache 0 ?
+  bytes.write state LzwWrite.held 0 ?
+  bytes.write state LzwWrite.last 4096 ?
+  sub written pos prior
+  return ok
+end

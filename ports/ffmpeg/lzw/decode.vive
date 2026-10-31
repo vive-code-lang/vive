@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg LZW decoder, Copyright (c) 2003 Fabrice Bellard and 2006 Konstantin Shishkov.
+import storage
+
+bytefields LzwRead 26 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 first:u16le@18 previous:u16le@20 pending:u16le@22 finished:u8@24
+
+proc lzw_decode_init in state:mutbytes minimum:word mode:word ok = err =
+  locals limit:word clear:word width:word slot:word
+  lt 0 minimum ?
+  lt minimum 12 ?
+  bytes.len limit state
+  le LzwRead.extent limit ?
+  shl clear 1 minimum
+  add width minimum 1
+  add slot clear 2
+  bytes.write state LzwRead.pos 0 ?
+  bytes.write state LzwRead.cache 0 ?
+  bytes.write state LzwRead.bits 0 ?
+  bytes.write state LzwRead.width width ?
+  bytes.write state LzwRead.minimum minimum ?
+  bytes.write state LzwRead.mode mode ?
+  bytes.write state LzwRead.block 0 ?
+  bytes.write state LzwRead.slot slot ?
+  bytes.write state LzwRead.first 0 ?
+  bytes.write state LzwRead.previous 4096 ?
+  bytes.write state LzwRead.pending 0 ?
+  bytes.write state LzwRead.finished 0 ?
+  return ok
+end
+
+# The table stores (prefix << 8) | suffix. Expand into a reverse stack so a
+# scanline or TIFF row can finish in the middle of the current dictionary word.
+proc lzw_decode in state:mutbytes table:mutbytes stack:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
+  locals pos:word cache:word bits:word width:word minimum:word mode:word block:word slot:word first:word previous:word pending:word finished:word size:word capacity:word output:word clear:word endcode:word newcodes:word top:word mask:word octet:word input_code:word code:word index:word link:word suffix:word threshold:word
+  bytes.read finished state LzwRead.finished ?
+  bytes.len capacity dst
+  set output 0
+  eq finished 0 else done
+  lt 0 capacity else done
+  bytes.len size src
+  bytes.read pos state LzwRead.pos ?
+  bytes.read cache state LzwRead.cache ?
+  bytes.read bits state LzwRead.bits ?
+  bytes.read width state LzwRead.width ?
+  bytes.read minimum state LzwRead.minimum ?
+  bytes.read mode state LzwRead.mode ?
+  bytes.read block state LzwRead.block ?
+  bytes.read slot state LzwRead.slot ?
+  bytes.read first state LzwRead.first ?
+  bytes.read previous state LzwRead.previous ?
+  bytes.read pending state LzwRead.pending ?
+  shl clear 1 minimum
+  add endcode clear 1
+  add newcodes clear 2
+  shl top 1 width
+  sub mask top 1
+drain:
+  lt 0 pending else next
+  sub pending pending 1
+  bytes.load octet stack pending ?
+  bytes.store dst output octet ?
+  add output output 1
+  lt output capacity -> drain save
+next:
+  lt bits width else extract
+  lt pos size else stop
+refill:
+  eq mode 0 -> gif tiff
+gif:
+  eq block 0 else gif_byte
+  set block 0
+  lt pos size else gif_byte
+  bytes.load block src pos ?
+  add pos pos 1
+gif_byte:
+  set octet 0
+  lt pos size else gif_append
+  bytes.load octet src pos ?
+  add pos pos 1
+gif_append:
+  shl octet octet bits
+  or cache cache octet
+  sub block block 1
+  and block block 0xffffffff
+  jump available
+tiff:
+  set octet 0
+  lt pos size else tiff_append
+  bytes.load octet src pos ?
+  add pos pos 1
+tiff_append:
+  shl cache cache 8
+  or cache cache octet
+available:
+  add bits bits 8
+  lt bits width -> refill extract
+extract:
+  sub bits bits width
+  eq mode 0 -> low high
+low:
+  and input_code cache mask
+  shr cache cache width
+  jump classify
+high:
+  shr input_code cache bits
+  and input_code input_code mask
+classify:
+  eq input_code endcode -> stop check_clear
+check_clear:
+  eq input_code clear -> reset expand
+reset:
+  add width minimum 1
+  shl top 1 width
+  sub mask top 1
+  set slot newcodes
+  set previous 4096
+  set first 0
+  jump next
+expand:
+  set code input_code
+  lt code slot -> chain special
+special:
+  eq code slot else stop
+  lt previous 4096 else stop
+  bytes.store stack pending first ?
+  add pending pending 1
+  set code previous
+chain:
+  lt code newcodes -> literal parent
+parent:
+  shl index code 2
+  bytes.read link table index u32le ?
+  and suffix link 255
+  bytes.store stack pending suffix ?
+  add pending pending 1
+  shr code link 8
+  jump chain
+literal:
+  and first code 255
+  bytes.store stack pending first ?
+  add pending pending 1
+  lt slot top else remember
+  lt previous 4096 else remember
+  shl link previous 8
+  or link link first
+  shl index slot 2
+  bytes.write table index u32le link ?
+  add slot slot 1
+remember:
+  set previous input_code
+  sub threshold top mode
+  le threshold slot else drain
+  lt width 12 else drain
+  add width width 1
+  shl top top 1
+  sub mask top 1
+  jump drain
+stop:
+  set finished 1
+save:
+  and cache cache 0xffffffff
+  bytes.write state LzwRead.pos pos ?
+  bytes.write state LzwRead.cache cache ?
+  bytes.write state LzwRead.bits bits ?
+  bytes.write state LzwRead.width width ?
+  bytes.write state LzwRead.block block ?
+  bytes.write state LzwRead.slot slot ?
+  bytes.write state LzwRead.first first ?
+  bytes.write state LzwRead.previous previous ?
+  bytes.write state LzwRead.pending pending ?
+  bytes.write state LzwRead.finished finished ?
+done:
+  set produced output
+  return ok
+end
+
+proc lzw_decode_tail in state:mutbytes src:bytes consumed?:word ok = consumed err =
+  locals pos:word n:word block:word mode:word left:word
+  bytes.read pos state LzwRead.pos ?
+  bytes.read block state LzwRead.block ?
+  bytes.read mode state LzwRead.mode ?
+  bytes.len n src
+  eq mode 0 -> more all
+all:
+  set pos n
+  jump save
+more:
+  lt 0 block else save
+  lt block 0x80000000 else save
+  lt pos n else save
+  sub left n pos
+  lt block left else end
+  add pos pos block
+  bytes.load block src pos ?
+  add pos pos 1
+  jump more
+end:
+  set pos n
+  set block 0
+save:
+  bytes.write state LzwRead.pos pos ?
+  bytes.write state LzwRead.block block ?
+  set consumed pos
+  return ok
+end
