@@ -324,8 +324,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 389,
-      "atlas_local_links": 68298,
+      "atlas_html_pages": 391,
+      "atlas_local_links": 68645,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -345,7 +345,9 @@
       "byte_c79_doc_layouts": 20,
       "byte_c79_spec_layouts": 16,
       "packet_doc_layouts": 20,
-      "packet_reader_git_base": "497d8008"
+      "packet_reader_git_base": "497d8008",
+      "header_cost_doc_layouts": 20,
+      "header_cost_reader_git_base": "f501a8f7"
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1459,9 +1461,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "497d8008",
-    "current_core_review": "c12e5418",
-    "current_core_sources": 662
+    "current_core_integration": "0a7cc588",
+    "current_core_review": "b8007c98",
+    "current_core_sources": 663
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3207,7 +3209,7 @@
     "next_cost_gate": "Reduce measured startup/setup costs; uninstrumented raw-value/FFmpeg bridge remains unmeasured",
     "traversal_reconciliation": "docs/research/results/borrowed-byte-calls/traversal-reconciliation.json",
     "traversal_core_tools": "497d8008",
-    "current_reviewed_sources": 662,
+    "current_reviewed_sources": 663,
     "cost_plan": "surface/tests/libraries/borrowed-bytes/av1/costs/PLAN.md",
     "cost_receiver": "d2bd3e59",
     "cost_status": "qualified-no-whole-agent-gate",
@@ -3218,7 +3220,9 @@
     "cost_artifacts": 21,
     "cost_compile_runs": 21,
     "cost_runtime_samples": 126,
-    "current_full_units": 876
+    "current_full_units": 876,
+    "optimizer_reconciliation": "docs/research/results/borrowed-byte-calls/optimizer-reconciliation.json",
+    "optimizer_core_tools": "0a7cc588"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

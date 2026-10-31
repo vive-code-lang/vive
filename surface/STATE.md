@@ -34,6 +34,14 @@ The full suite passes 876 units. Next investigate startup/setup duplication,
 then complete uninstrumented bridge costs and admission-tool gates. Normal bytes
 remain closed; preserve controls `4725452c` / guard holdouts `2c047996`.
 
+Core's indexed-row/short-loop optimizations `7c404081` are preserved at merge
+`0a7cc588`; fresh tools retain all 66 exact Source/Core/C clients and both
+queries. Paired C79 now reviews 663 sources. This reconciliation does not relabel
+old runtime or timing receipts. The cost readers pass 20 selected Chromium
+layouts; the atlas passes 391 HTML pages / 68,645 links.
+Fresh local conformance also passes all 215 fixtures, 23 oracle inputs, 44 native
+storage programs and four Rust-host inputs on the integrated tools.
+
 Core's concrete-method traversal and span import split are preserved at merge
 `497d8008`, with paired C79 / 662 reviewed sources. Rebuilt tools regenerate all
 66 original word/byte clients with identical Source replies/APIs/maps and
