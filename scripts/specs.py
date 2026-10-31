@@ -594,11 +594,13 @@ fn main() {
         foreign_c.write_text(run(foreign_export + ['--trust-foreign-module', foreign_provider]))
         run([compiler, '-std=c11', '-O2', '-Iruntime', '-c', foreign_c, '-o', temporary / 'foreign.o'])
         mixed_source = core / 'bench/foreign/writebacks.vive'
-        mixed_c = temporary / 'mixed-outputs.c'
-        mixed_c.write_text(run([binaries['nativeC'], 'export', mixed_source, 'ordinary_outputs',
-                               'vive_ordinary_outputs', '--trust-foreign-module', mixed_source]))
+        output_roots = ['ordinary_outputs', 'recorded_outputs']
+        entries = [name for root in output_roots for name in (root, 'vive_' + root)]
+        run([binaries['nativeC'], 'export-many', mixed_source, temporary, *entries,
+             '--trust-foreign-module', mixed_source])
+        units = [temporary / ('vive_' + root + '.c') for root in output_roots]
         mixed_exe = temporary / 'mixed-outputs'
-        run([compiler, '-std=c11', '-O2', '-Iruntime', mixed_c,
+        run([compiler, '-std=c11', '-O2', '-Iruntime', '-I', temporary, *units,
              core / 'bench/foreign/writebacks.c', '-o', mixed_exe])
         run([mixed_exe])
         run([binaries['nativeC'], 'reference', foreign_client, 'walk_pair', 0, 2, 1, 2], 1,
