@@ -94,10 +94,18 @@ bool typed_commit_blocks(uint64_t op, uint64_t a, uint64_t b, uint64_t root,
     struct natural_batch batch = {.command = command + 1, .command_size = command[0]};
     if (op != 17) {
         batch.docid = io->docid;
-        if (op != 18) batch.previous = io->previous;
+        if (op != 18 && op != 32) batch.previous = io->previous;
         batch.field[0] = block(io->cid[0], io->field[0], a);
         batch.field[1] = block(io->cid[1], io->field[1], b);
         batch.root = block(io->cid[2], io->root, root);
+    }
+    if (op == 32) {
+        batch.command += 2; // unwrap the original 01 12 command
+        batch.command_size -= 2;
+        enum natural_decision d = natural_store_group_stage(&batch);
+        *decision = d;
+        *ordinal = 0;
+        return d != NATURAL_IO;
     }
     if (replaying || projecting) {
         // A replay is read-only. Compare the regenerated projection against
@@ -169,4 +177,19 @@ bool typed_fetch_blocks(uint64_t op, uint64_t offset, uint64_t *reason, uint64_t
     memcpy(buffer, head, 36);
     *ordinal = ticket;
     return true;
+}
+
+bool typed_group_control(uint64_t op, uint64_t count, uint64_t *reason) {
+    enum natural_decision d = NATURAL_APPEND;
+    switch (op) {
+    case 31: d = natural_store_group_begin(count); break;
+    case 33:
+        d = natural_store_group_commit();
+        if (d == NATURAL_APPEND) selected = false;
+        break;
+    case 34: natural_store_group_abort(); break;
+    case 35: natural_store_group_reject(); break;
+    }
+    *reason = d == NATURAL_APPEND ? 0 : d == NATURAL_FULL ? 19 : 21;
+    return d != NATURAL_IO;
 }

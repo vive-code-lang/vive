@@ -37,9 +37,15 @@ python3 -B ports/defradb/natural_rest_server/example.py "$work/build"
 
 ## Request scope
 
-Register one scalar collection per schema POST, with one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.
+Register one scalar collection per schema POST, with one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object or an array of objects. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.
 
-Seven measured array POSTs return HTTP 400 here. Stock Go returned 200 for `[]`, `[{}]` on a fresh collection and an array of two new objects. It returned 409 for the repeated empty document and 400 with different error bodies for three arrays containing non-object members.
+An array POST returns the document IDs in input order. The service validates every member before publishing the collection journal. If a member conflicts, the request returns HTTP 409 and none of the documents are created. An empty array returns `[]`.
+
+Run the batch example to submit a duplicate, retry with two distinct documents and read both after restarting the service.
+
+```sh
+python3 -B ports/defradb/natural_rest_server/batch_example.py "$work/build"
+```
 
 Schema creation uses the display metadata returned by Go `a19570c8`. On Go `53f0e76a`, the Flags and Items schema-add bodies instead used numeric field-kind and CRDT enums and placed the `Fields` member earlier in the response object. The older stock CLI decoded both. Its other 86 of 88 responses in the Boolean workflow matched.
 

@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <sys/xattr.h>
 #include <stdio.h>
 #include <string.h>
@@ -45,10 +46,10 @@ static bool read_at(void *data, size_t bytes, off_t offset) {
     return true;
 }
 
-static bool write_at(const void *data, size_t bytes, off_t offset) {
+static bool write_at(int fd, const void *data, size_t bytes, off_t offset) {
     const unsigned char *p = data;
     while (bytes) {
-        ssize_t n = pwrite(journal.fd, p, bytes, offset);
+        ssize_t n = pwrite(fd, p, bytes, offset);
         if (n < 0 && errno == EINTR) continue;
         if (n < 0) return io_error("write");
         if (n == 0) return records_invalid("incomplete write");
@@ -59,8 +60,8 @@ static bool write_at(const void *data, size_t bytes, off_t offset) {
     return true;
 }
 
-static bool sync_file(void) {
-    while (fdatasync(journal.fd) < 0) {
+static bool sync_file(int fd) {
+    while (fdatasync(fd) < 0) {
         if (errno != EINTR) return io_error("sync");
     }
     return true;
@@ -212,15 +213,15 @@ static void slot_name(char stage[NAME_MAX + 1], const char *name, unsigned i) {
     snprintf(stage, NAME_MAX + 1, "%s%.*s-%u", prefix, (int)(NAME_MAX - (sizeof prefix - 1) - 2), name, i);
 }
 
-static int link_journal(int dir, const char *name) {
+static int link_file(int fd, int dir, const char *name) {
     char path[40];
-    snprintf(path, sizeof path, "/proc/self/fd/%d", journal.fd);
+    snprintf(path, sizeof path, "/proc/self/fd/%d", fd);
     return linkat(AT_FDCWD, path, dir, name, AT_SYMLINK_FOLLOW);
 }
 
 static bool write_header(const char *header) {
     if (flock(journal.fd, LOCK_EX | LOCK_NB) < 0) return io_error("lock staging file");
-    return write_at(header, journal.header_size, 0) && sync_file();
+    return write_at(journal.fd, header, journal.header_size, 0) && sync_file(journal.fd);
 }
 
 static bool move_stage(int dir, const char *name, const char *stage, const struct stat *held) {
@@ -236,7 +237,7 @@ static bool move_stage(int dir, const char *name, const char *stage, const struc
     if (renameat2(dir, name, dir, stage, RENAME_NOREPLACE) < 0) return io_error("restore substituted staging name");
     // The actor may still hold the original under another name. Only its open
     // descriptor can now safely publish it. An unlinked or occupied path fails.
-    return link_journal(dir, name) == 0 || io_error("publish held journal");
+    return link_file(journal.fd, dir, name) == 0 || io_error("publish held journal");
 }
 
 // A crash before the move can leave a synced intent and its completed stage.
@@ -304,7 +305,7 @@ static bool initialize(int dir, const char *name, int flags, const char *header)
     if (pending < 0) return false;
     if (pending) return records_invalid("pending journal inode is missing");
     if (!write_header(header)) return false;
-    if (link_journal(dir, name) == 0) return true;
+    if (link_file(journal.fd, dir, name) == 0) return true;
     if (errno != EEXIST) return io_error("publish journal");
     int stage = journal.fd;
     journal.fd = -1;
@@ -374,7 +375,7 @@ enum journal_step records_read(void *record) {
             io_error("trim");
             return JOURNAL_FAILED;
         }
-        if (!sync_file()) return JOURNAL_FAILED;
+        if (!sync_file(journal.fd)) return JOURNAL_FAILED;
     }
     journal.replaying = false;
     return JOURNAL_TERMINAL;
@@ -383,7 +384,125 @@ enum journal_step records_read(void *record) {
 bool records_append(const void *record) {
     if (journal.fd < 0) return true;
     if (journal.end == journal.limit) return records_invalid("journal is full");
-    if (!write_at(record, journal.width, journal.end) || !sync_file()) return false;
+    if (!write_at(journal.fd, record, journal.width, journal.end) || !sync_file(journal.fd)) return false;
     journal.end += journal.width;
     return true;
+}
+
+// Only caller-owned labels and the regular file's POSIX access ACL may be
+// changed. Other filesystem-managed attributes must already match exactly.
+static bool portable_attribute(const char *name) {
+    return !strncmp(name, "user.", 5) || !strcmp(name, "system.posix_acl_access");
+}
+
+struct attribute_work {
+    char names[XATTR_LIST_MAX];
+    unsigned char source[XATTR_SIZE_MAX], target[XATTR_SIZE_MAX];
+};
+
+static bool match_attributes(int source, int target, struct attribute_work *w, bool apply) {
+    ssize_t n = flistxattr(target, w->names, sizeof w->names);
+    if (n < 0) return io_error("list replacement attributes");
+    for (char *key = w->names; key < w->names + n; key += strlen(key) + 1) {
+        if (fgetxattr(source, key, NULL, 0) >= 0) continue;
+        if (errno != ENODATA) return io_error("read journal attribute");
+        if (!apply || !portable_attribute(key)) return records_invalid("replacement has an extra attribute");
+        if (fremovexattr(target, key) < 0) return io_error("remove inherited journal attribute");
+    }
+    n = flistxattr(source, w->names, sizeof w->names);
+    if (n < 0) return io_error("list journal attributes");
+    for (char *key = w->names; key < w->names + n; key += strlen(key) + 1) {
+        ssize_t a = fgetxattr(source, key, w->source, sizeof w->source);
+        if (a < 0) return io_error("read journal attribute");
+        ssize_t b = fgetxattr(target, key, w->target, sizeof w->target);
+        if (b < 0 && errno != ENODATA) return io_error("read replacement attribute");
+        if (a == b && !memcmp(w->source, w->target, (size_t)a)) continue;
+        if (!apply || !portable_attribute(key)) return records_invalid("replacement attribute differs");
+        if (fsetxattr(target, key, w->source, (size_t)a, 0) < 0) return io_error("copy journal attribute");
+    }
+    return true;
+}
+
+static bool preserve_attributes(int source, int target) {
+    ssize_t a = flistxattr(source, NULL, 0);
+    if (a < 0) return io_error("list journal attributes");
+    ssize_t b = flistxattr(target, NULL, 0);
+    if (b < 0) return io_error("list replacement attributes");
+    if (!a && !b) return true;
+    struct attribute_work *w = malloc(sizeof *w);
+    if (!w) return io_error("allocate journal attribute copy");
+    bool ok = match_attributes(source, target, w, true) && match_attributes(source, target, w, false);
+    free(w);
+    return ok;
+}
+
+// Keep the old writer lock until the complete replacement is locked, named
+// and directory-synced. The caller supplies the already validated row image.
+bool records_publish(const char *path, const void *rows, size_t count) {
+    if (count > MAX_RECORDS || count <= records_position()) return records_invalid("invalid batch extent");
+    const char *name;
+    int dir = directory(path, &name);
+    if (dir < 0) return io_error("open journal directory");
+    char header[journal.header_size], stage[48];
+    int fd = -1;
+    struct stat old, replacement;
+    bool ok = false, anonymous = false, named = false;
+    uint64_t nonce;
+    if (!lock_dir(dir)) goto done;
+    if (fstat(journal.fd, &old) < 0) { io_error("stat journal"); goto done; }
+    if (!named_inode(dir, name, &old)) goto done;
+    if (old.st_nlink != 1) { records_invalid("batch requires one journal name"); goto done; }
+    if (getentropy(&nonce, sizeof nonce) < 0) { io_error("choose batch name"); goto done; }
+    snprintf(stage, sizeof stage, ".defradb-batch-%016jx", (uintmax_t)nonce);
+    fd = openat(dir, ".", O_TMPFILE | O_RDWR | O_CLOEXEC, 0600);
+    if (fd >= 0) anonymous = true;
+    else {
+        if (errno != EOPNOTSUPP && errno != EISDIR && errno != EINVAL) { io_error("open unnamed batch"); goto done; }
+        fd = openat(dir, stage, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (fd < 0) { io_error("create batch image"); goto done; }
+        named = true;
+    }
+    if (fstat(fd, &replacement) < 0 || flock(fd, LOCK_EX | LOCK_NB) < 0) { io_error("lock batch image"); goto done; }
+    if (!read_at(header, sizeof header, 0) || !write_at(fd, header, sizeof header, 0) ||
+        !write_at(fd, rows, count * journal.width, journal.header_size)) goto done;
+    if ((old.st_uid != replacement.st_uid || old.st_gid != replacement.st_gid) &&
+        fchown(fd, old.st_uid, old.st_gid) < 0) { io_error("set batch owner"); goto done; }
+    if (fchmod(fd, old.st_mode & 07777) < 0) { io_error("set batch mode"); goto done; }
+    if (!preserve_attributes(journal.fd, fd)) goto done;
+    if (fstat(fd, &replacement) < 0) { io_error("stat batch metadata"); goto done; }
+    if (old.st_mode != replacement.st_mode || old.st_uid != replacement.st_uid || old.st_gid != replacement.st_gid) {
+        records_invalid("replacement ownership or mode differs");
+        goto done;
+    }
+    int synced;
+    do { synced = fsync(fd); } while (synced < 0 && errno == EINTR);
+    if (synced < 0) { io_error("sync batch metadata and data"); goto done; }
+    if (anonymous) {
+        if (link_file(fd, dir, stage) < 0) { io_error("name batch image"); goto done; }
+        named = true;
+    }
+    if (!named_inode(dir, stage, &replacement) || !named_inode(dir, name, &old)) goto done;
+    if (renameat2(dir, stage, dir, name, RENAME_EXCHANGE) < 0) { io_error("publish batch image"); goto done; }
+    named = false; // The stage now names the displaced inode.
+    if (!named_inode(dir, name, &replacement)) goto done;
+    if (!named_inode(dir, stage, &old)) {
+        // Preserve a substituted destination rather than removing it.
+        if (renameat2(dir, stage, dir, name, RENAME_EXCHANGE) == 0) named = true;
+        goto done;
+    }
+    int previous = journal.fd;
+    journal.fd = fd; // Keep the named inode locked even if its directory sync fails.
+    fd = -1;
+    if (unlinkat(dir, stage, 0) < 0) io_error("remove previous batch image");
+    else if (sync_dir(dir)) {
+        journal.end = (off_t)journal.header_size + (off_t)(count * journal.width);
+        ok = true;
+    }
+    if (close(previous) < 0) ok = io_error("close previous journal");
+done:
+    if (named && fd >= 0 && fstat(fd, &replacement) == 0 && named_inode(dir, stage, &replacement))
+        unlinkat(dir, stage, 0);
+    if (fd >= 0) close(fd);
+    close(dir);
+    return ok;
 }

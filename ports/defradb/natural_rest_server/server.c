@@ -212,12 +212,119 @@ static bool metadata_reply(const struct schema *schema, const uint8_t *name, siz
         reply->data, sizeof(reply->data), work, sizeof(work), &reply->status, &reply->size);
 }
 
+enum { BATCH_BEGIN = 31, BATCH_STAGE = 32, BATCH_COMMIT = 33, BATCH_ABORT = 34,
+       BATCH_SPAN_BYTES = 5, JSON_OBJECT = 6, BATCH_EXPECT_OBJECT = 8 };
+
+struct staged_create {
+    uint8_t wire[180];
+};
+
+static bool finish_batch(struct backend *child, uint8_t opcode) {
+    uint8_t command[] = {2, 1, opcode};
+    struct frame ack;
+    return exchange(child, command, sizeof(command), &ack) && ack.size == 2 &&
+           ack.data[0] == 0 && ack.data[1] == 0;
+}
+
+static bool write_batch(struct backend *child, const struct staged_create *members,
+                        size_t count, struct reply *reply) {
+    uint8_t begin[] = {4, 1, BATCH_BEGIN, (uint8_t)(count >> 8), (uint8_t)count};
+    uint8_t *ids = malloc(40 * count);
+    if (!ids) return false;
+    struct frame ack;
+    bool pending = false, ok = false;
+    if (!exchange(child, begin, sizeof(begin), &ack) || ack.size != 2 || ack.data[0]) goto done;
+    if (ack.data[1]) {
+        // A full journal refuses new records while its existing documents remain readable.
+        if (ack.data[1] == 19) ok = reject(REST_INTERNAL, NULL, 0, reply);
+        goto done;
+    }
+    pending = true;
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t *wire = members[i].wire;
+        if (!exchange(child, wire, 1 + wire[0], &ack) || ack.size != 42 || ack.data[0]) goto done;
+        if (ack.data[1] == 8 || ack.data[1] == 20) {
+            ok = vive_rest_create_conflict(ack.data[1], ack.data + 2, 40, reply->data,
+                                           sizeof(reply->data), &reply->status, &reply->size);
+            goto done;
+        }
+        if (ack.data[1]) goto done;
+        memcpy(ids + 40 * i, ack.data + 2, 40);
+    }
+    size_t capacity = 2 + 43 * count;
+    uint8_t *out = reply_buffer(reply, capacity);
+    if (!out || !vive_rest_batch_ids(ids, 40 * count, out, capacity, &reply->size)) goto done;
+    if (finish_batch(child, BATCH_COMMIT)) {
+        pending = false;
+        reply->status = 200;
+        ok = true;
+    }
+done:
+    if (pending && !finish_batch(child, BATCH_ABORT)) ok = false;
+    free(ids);
+    return ok;
+}
+
+static bool document_batch(struct backend *child, const struct schema *schema, const uint8_t *body,
+                           size_t size, struct reply *reply, bool *handled) {
+    uint8_t work[NATURAL_HTTP_BODY_MAX];
+    // One-byte JSON values separated by commas give the largest member count.
+    uint8_t spans[BATCH_SPAN_BYTES * (NATURAL_HTTP_BODY_MAX / 2)];
+    uint64_t is_array, count;
+    *handled = true;
+    if (!vive_natural_json_batch_members(body, size, work, sizeof(work), spans, sizeof(spans),
+                                         &is_array, &count))
+        return document_error(schema, NATURAL_HTTP_POST, body, size, reply);
+    if (!is_array) {
+        *handled = false;
+        return true;
+    }
+    if (!count) {
+        reply->status = 200;
+        return vive_rest_batch_ids(body, 0, reply->data, sizeof(reply->data), &reply->size);
+    }
+    struct staged_create *members = malloc(count * sizeof(*members));
+    if (!members) return false;
+    bool ok;
+    for (size_t i = 0; i < count; ++i) {
+        const uint8_t *span = spans + i * BATCH_SPAN_BYTES;
+        size_t start = ((size_t)span[0] << 8) | span[1];
+        size_t length = ((size_t)span[2] << 8) | span[3];
+        if (span[4] != JSON_OBJECT) {
+            reply->status = 400;
+            ok = vive_rest_scalar_error(BATCH_EXPECT_OBJECT, span[4], body, 0, work, sizeof(work),
+                                        reply->data, sizeof(reply->data), &reply->size);
+            goto done;
+        }
+        uint8_t *wire = members[i].wire;
+        uint64_t width;
+        if (!vive_natural_json_command(schema->bind, schema->bind_size, body, 0,
+                body + start, length, work, sizeof(work), wire + 2, sizeof(members[i].wire) - 2, &width)) {
+            ok = document_error(schema, NATURAL_HTTP_POST, body + start, length, reply);
+            goto done;
+        }
+        // The stage wraps the unframed create payload from the checked decoder.
+        wire[0] = (uint8_t)(width + 1);
+        wire[1] = 1;
+        wire[2] = BATCH_STAGE;
+    }
+    ok = write_batch(child, members, count, reply);
+done:
+    free(members);
+    return ok;
+}
+
 static bool document_request(struct backend *child, const struct schema *schema,
                              const struct natural_http_dynamic_request *route,
                              const uint8_t *wire, struct reply *reply) {
     const struct natural_http_request *request = &route->request;
     const uint8_t *doc = wire + request->doc_at, *body = wire + request->body_at;
 
+    if (request->method == NATURAL_HTTP_POST) {
+        bool handled;
+        if (!document_batch(child, schema, body, request->body_len, reply, &handled)) return false;
+        if (handled) return true;
+    }
     struct frame prior = {.size = 0}, ack;
     if (request->method != NATURAL_HTTP_POST && !current_view(child, doc, true, &prior))
         return false;
