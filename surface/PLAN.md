@@ -4,7 +4,7 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-### Actual byte-library caller qualified; measure complete costs next
+### Actual byte-library caller qualified; reduce measured setup costs
 
 The opt-in [byte library profile](tests/libraries/borrowed-bytes/PLAN.md) now
 preserves one read-only root, call-local half-open windows and named scalar
@@ -23,12 +23,23 @@ records match stock byte for byte, including packet metadata. Counters verify
 Retain the original raw oracle and these exact tool/source pins; no native proof,
 new normal syntax, whole-agent minimum or deployment win follows.
 
-Next compare matched **uninstrumented** whole authoring/edit/compile/runtime and
-installed-byte costs against the strongest equivalent Core control, including
-all domain guards, error/trap distinctions and external boundaries. The current
-Source outcome adds a tag and bridge to the raw three-word Core header; measure
-that cost instead of hiding it. Core's new `_` cannot erase a Source payload
-guard merely because a pattern ignores its value. Complete the other structured
+The [matched uninstrumented header study](tests/libraries/borrowed-bytes/av1/costs/README.md)
+now qualifies 30,667 Reference / 123,032 native observations before recording
+21 artifacts, 21 complete compile runs and 126 runtime samples. All six Surface
+forms match the equally guarded Core control's O2 complete artifact sizes;
+O0 Surface text is larger. Warm compilation takes 224–261 ms versus 147 ms.
+The 79-token client compares with 160/162 Core tokens, but normalizing an
+incidental import path leaves 150, a ratio of 0.527. Charging the common parser
+leaves about 8–9% fewer source tokens. Neither that result nor overlapping runtime
+samples meets the whole-agent/source acceptance gates.
+
+Next investigate repeated Python startup and provider-query/setup duplication;
+retain invalidation, admission, domain guards and publication behavior, then
+measure complete commands after an actual change. Compare raw-value/FFmpeg
+bridges separately: the equal pointer-export study does not yet measure that
+boundary. The current Source outcome adds a tag to the raw three-word Core
+header. Core's new `_` cannot erase a Source payload guard merely because a
+pattern ignores its value. Complete the other structured
 arity pairs and public-tool/module refusal gates before any normal admission;
 review both specifications and shared contracts deliberately. Then return to the
 frozen loop terminal-sharing experiment and its retained native-size regression.

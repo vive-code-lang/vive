@@ -1,9 +1,18 @@
 # Borrowed bytes and structured library outcomes
 
 **Internal word-only and synchronous byte slices qualified; normal byte admission closed.** Core's real
-AV1 packet reader supplies the next bounded caller. This crosses source typing,
-borrow lifetime, ordinary outcomes and host publication; the endpoint alone is
-not evidence that Surface can already call it.
+AV1 packet reader supplies the bounded caller. Its actual Source header now
+executes through the host packet loop. Source typing, borrow lifetime, ordinary
+outcomes and host publication retain distinct qualification below.
+
+The [matched header cost study](../../surface/tests/libraries/borrowed-bytes/av1/costs/README.md)
+adds an equally guarded hand-Core control, independent domain holdouts and
+uninstrumented artifacts. All six Surface forms match Core's O2 complete sizes,
+but warm compilation costs more (224–261 versus 147 ms), and charging common
+parser/setup erodes the small-client token saving. Path normalization alone
+raises the client ratio above 0.50. Raw runtime ranges overlap. Next improve
+startup/repeated setup without weakening source/host checks; no whole-agent or
+deployment improvement follows from this header study.
 
 ## Inspected boundary
 

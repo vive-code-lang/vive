@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "matched-header-cost-study-running",
-    "summary": "Published actual packet qualification is preserved. Frozen equal-contract Header clients and domain holdouts now run through matched uninstrumented cost receiver d2bd3e59 with Core tools497d8008. Inspect running/failed receipts after interruption; no cost result yet. Normal bytes stay closed.",
+    "status": "matched-header-costs-qualified-startup-next",
+    "summary": "Actual packet checkpoint published. Equal-contract uninstrumented header study passes30667 Reference/123032 native,21 artifacts/21 warm compile runs/126 runtime samples. O2 complete sizes match Core; warm compilation224-261ms versus147ms. Source79/Core160-162 tokens becomes ratio0.527 after import normalization; common setup leaves8-9% savings. Runtime ranges overlap. Normal/whole-agent/bridge gates remain open.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -307,7 +307,7 @@
       "surface/tests/libraries/borrowed-bytes/av1/costs/"
     ],
     "next": [
-      "Measure matched uninstrumented Source/Core authoring, bridge/binary and runtime costs; preserve Source domain guards and all error/trap/publication policies before normal admission.",
+      "Investigate repeated Python startup and provider-query/setup duplication; preserve stale-provider invalidation, admission, all domain guards and publication, and measure full commands after an actual change.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3204,12 +3204,21 @@
       "n8.1.1@239f2c73"
     ],
     "packet_scope": "Actual host packet loop through ordinary-inline internal Source header; no whole Source packet implementation or normal admission",
-    "next_cost_gate": "Matched uninstrumented controls; no whole-agent, binary or performance result yet",
+    "next_cost_gate": "Reduce measured startup/setup costs; uninstrumented raw-value/FFmpeg bridge remains unmeasured",
     "traversal_reconciliation": "docs/research/results/borrowed-byte-calls/traversal-reconciliation.json",
     "traversal_core_tools": "497d8008",
     "current_reviewed_sources": 662,
     "cost_plan": "surface/tests/libraries/borrowed-bytes/av1/costs/PLAN.md",
-    "cost_receiver": "d2bd3e59"
+    "cost_receiver": "d2bd3e59",
+    "cost_status": "qualified-no-whole-agent-gate",
+    "cost_report": "docs/research/results/borrowed-byte-calls/header-costs.json",
+    "cost_accounting": "docs/research/results/borrowed-byte-calls/header-source-counts.json",
+    "cost_reference": 30667,
+    "cost_native": 123032,
+    "cost_artifacts": 21,
+    "cost_compile_runs": 21,
+    "cost_runtime_samples": 126,
+    "current_full_units": 876
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

@@ -23,10 +23,16 @@ recovery point, not an instruction to stop autonomous development.
 ## Current: packet receiver qualified; evaluate costs and admission limits
 
 Packet checkpoint `e943e5de` is pushed and its board delivery is confirmed.
-The [matched header cost study](tests/libraries/borrowed-bytes/av1/costs/PLAN.md)
-freezes equal-contract clients at `4725452c` and guard holdouts at `2c047996`.
-Receiver `d2bd3e59` runs with Core tools `497d8008`; a running or failed private
-receipt after interruption is not a result. The normal byte gate stays closed.
+The [matched header cost study](tests/libraries/borrowed-bytes/av1/costs/README.md)
+at receiver `d2bd3e59` / tools `497d8008` is now qualified: 30,667 Reference /
+123,032 native observations, 21 artifacts, 21 warm compiler runs and 126 runtime
+samples. All six Surface forms match Core's O2 complete sizes; unoptimized text
+is larger. Compilation medians are 224–261 versus 147 ms. The small client is
+79 versus 160/162 tokens; path normalization leaves Core150, ratio0.527, and
+common-parser accounting leaves only 8–9% savings. Runtime ranges overlap.
+The full suite passes 876 units. Next investigate startup/setup duplication,
+then complete uninstrumented bridge costs and admission-tool gates. Normal bytes
+remain closed; preserve controls `4725452c` / guard holdouts `2c047996`.
 
 Core's concrete-method traversal and span import split are preserved at merge
 `497d8008`, with paired C79 / 662 reviewed sources. Rebuilt tools regenerate all
