@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify internal bundle plans against the frozen named-export control."""
+"""Qualify candidate or normal bundles against the frozen named-export control."""
 import argparse
 import importlib
 import json
@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--baseline-artifacts',type=Path,required=True)
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--lake',type=Path,required=True)
+    parser.add_argument('--mode',choices=('candidate','normal'),default='candidate')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     old=args.baseline_artifacts.resolve();prior=json.loads((old/'report.json').read_text());evidence.validate(prior)
     previous={r['group']:r for r in prior['groups']}
@@ -31,8 +32,9 @@ def main():
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler','surface/tools',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     data=dict(status='running',route='surface-bundle-flow-v1',source_revision=pin,core_tools_built_from=built,
-        source_dirty=False,control_source=prior['source_revision'],exact_core=0,freeze='b67fae5c',privacy_freeze='57a20fc7',normal_bundle_admission=False,
+        source_dirty=False,control_source=prior['source_revision'],exact_core=0,freeze='b67fae5c',privacy_freeze='57a20fc7',normal_bundle_admission=args.mode=='normal',
         commands=[],groups=[],runs=[],refusals=[],mutation=None,reference_observations=0,native_observations=0,exact_c=0)
+    if args.mode=='normal':data['mode']='normal'
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(old),'$BASELINE').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
     def save():
         temporary=out/'report.tmp';temporary.write_text(json.dumps(data,indent=2)+'\n');temporary.replace(out/'report.json')
@@ -59,8 +61,10 @@ def main():
             for calls in ('inline','shared'):
                 label=scenario+'-'+calls;directory=out/label;control=previous[label]
                 entries=[p['entry'] for p in control['products']]
-                # Internal producer only; this is deliberately not a normal CLI flag.
-                reply=json.loads(run(label+'-emit',[sys.executable,'-c',evidence.EMIT_CODE,source,calls,directory,*entries]))
+                argv=([sys.executable,'-c',evidence.EMIT_CODE,source,calls,directory,*entries] if args.mode=='candidate' else
+                    [ROOT/'surface/vive','emit-core-exports',source,'--bundle','--calls',calls,'--output-dir',directory,
+                        *[v for e in entries for v in ('--entry',e)]])
+                reply=json.loads(run(label+'-emit',argv))
                 manifest=json.loads((directory/'manifest.json').read_text())
                 inspection=json.loads(run(label+'-inspect',[ROOT/'surface/vive','edit','inspect',source,'--entry',entries[0]]))
                 assert reply['core_module']==manifest['core_module']=='exports.vive'

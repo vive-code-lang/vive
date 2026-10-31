@@ -132,9 +132,11 @@ def validate_flow(data):
     assert data['reference_observations']==76 and data['native_observations']==228
 
 
-def validate_refusals(data):
+def validate_refusals(data,*,bundle=False):
     assert data['route']=='pure-export-group-refusals-v1' and data['status']=='passed' and data['source_dirty'] is False
     assert data['mode'] in ('candidate','normal') and data['normal_group_admission']==(data['mode']=='normal')
+    assert data.get('bundle_requested',False) is bundle
+    if bundle:assert data['mode']=='normal'
     assert re.fullmatch('[0-9a-f]{40}',data['source_revision'])
     frozen=json.loads((HERE/'rejections.json').read_text())
     cases=[(c,'$RUNS/output-'+c['id'],c['code']) for c in frozen['cases']]
@@ -147,7 +149,7 @@ def validate_refusals(data):
     wanted=[]
     for case,destination,code in cases:
         row=commands[case['id']]
-        assert row['argv']==[*prefix,'$RUNS/input.vive','--output-dir',destination,
+        assert row['argv']==[*prefix,'$RUNS/input.vive',*(('--bundle',) if bundle else ()),'--output-dir',destination,
             *[v for e in case['entries'] for v in ('--entry',e)],*case.get('extra',[])]
         assert row['exit_code']==2 and not row['stdout'] and 'Traceback' not in row['stderr'] and 'outcome' not in row
         if code=='usage':assert 'usage:' in row['stderr']

@@ -21,7 +21,9 @@ def validate_flow(data):
 
 def _validate(data,*,flow):
     assert data['route']==('surface-bundle-flow-v1' if flow else 'named-multi-entry-control-v1') and data['status']=='passed'
-    assert data['source_dirty'] is False and data['normal_bundle_admission'] is False
+    normal=flow and data.get('mode','candidate')=='normal'
+    assert data['source_dirty'] is False and data['normal_bundle_admission'] is normal
+    if flow:assert data.get('mode','candidate') in ('candidate','normal')
     assert data['freeze']=='b67fae5c' and data['privacy_freeze']=='57a20fc7'
     for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',data[key])
     baseline=json.loads((HERE.parents[2]/'docs/research/results/export-groups/single-baseline.json').read_text());validate_baseline(baseline)
@@ -50,8 +52,12 @@ def _validate(data,*,flow):
                 assert products==controls[label]['products']
                 wanted.update((label+'-emit',label+'-inspect'))
                 emit=commands[label+'-emit'];reply=group['reply'];manifest=group['manifest']
-                assert Path(emit['argv'][0]).name.startswith('python')
-                assert emit['argv'][1:]==['-c',EMIT_CODE,source,calls,directory,*[p['entry'] for p in products]]
+                if normal:
+                    assert emit['argv']==['$VIVE_ROOT/surface/vive','emit-core-exports',source,'--bundle','--calls',calls,
+                        '--output-dir',directory,*[v for p in products for v in ('--entry',p['entry'])]]
+                else:
+                    assert Path(emit['argv'][0]).name.startswith('python')
+                    assert emit['argv'][1:]==['-c',EMIT_CODE,source,calls,directory,*[p['entry'] for p in products]]
                 assert commands[label+'-inspect']['argv']==['$VIVE_ROOT/surface/vive','edit','inspect',source,'--entry',products[0]['entry']]
                 assert reply==json.loads(emit['stdout']) and reply['output_dir']==directory and reply['manifest']=='manifest.json'
                 assert reply['core_module']==manifest['core_module']=='exports.vive'
@@ -108,6 +114,9 @@ def _validate(data,*,flow):
     assert commands['wrong-root-admitted']['argv']==[BIN+'nativeC','export-many',
         '$RUNS/plain-inline/'+('exports.vive' if flow else 'module.vive'),'$RUNS/wrong-root','bundle_entry_2','vive_square']
     observed=json.loads(commands['wrong-root-observe']['stdout'])
+    assert commands['wrong-root-build']['argv']==['clang-18','-std=c11','-O2','-DOUTPUTS=1','-Dvive_export=vive_square',
+        '-I','$VIVE_ROOT/core/runtime','$RUNS/wrong-root/vive_square.c',PREFIX+'observe.c','-o','$RUNS/wrong-root/observe']
+    assert commands['wrong-root-observe']['argv']==['$RUNS/wrong-root/observe','3']
     assert data['mutation']==dict(kind='wrong-admitted-entry-binding',observed=observed,expected=dict(ok=True,words=[9]),detected=True)
     assert observed==dict(ok=True,words=[6])
     assert set(commands)==wanted and data['groups']==groups and data['runs']==runs and data['refusals']==refusals

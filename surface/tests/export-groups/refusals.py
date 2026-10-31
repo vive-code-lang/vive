@@ -14,6 +14,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artifacts',type=Path,required=True)
     parser.add_argument('--mode',choices=('candidate','normal'),default='candidate')
+    parser.add_argument('--bundle',action='store_true')
     args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     source=out/'input.vive';original=(HERE/'program.vive').read_text()
     fixture=json.loads((HERE/'rejections.json').read_text())
@@ -21,6 +22,9 @@ def main():
         normal_group_admission=args.mode=='normal',source_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git','status','--porcelain','--','surface/compiler','surface/tools',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()),
         commands=[],cases=[])
+    if args.bundle:
+        assert args.mode=='normal'
+        data['bundle_requested']=True
     assert not data['source_dirty']
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(ROOT),'$VIVE_ROOT')
     def save():
@@ -28,7 +32,8 @@ def main():
     def run(case,destination,code):
         source.write_text(case.get('source',original));before=source.read_bytes()
         prefix=([sys.executable,ROOT/'surface/tools/export_groups.py'] if args.mode=='candidate' else [ROOT/'surface/vive','emit-core-exports'])
-        argv=[*prefix,source,'--output-dir',destination,*(v for e in case['entries'] for v in ('--entry',e)),*case.get('extra',[])]
+        argv=[*prefix,source,*(('--bundle',) if args.bundle else ()),'--output-dir',destination,
+            *(v for e in case['entries'] for v in ('--entry',e)),*case.get('extra',[])]
         result=subprocess.run(list(map(str,argv)),cwd=ROOT,text=True,capture_output=True,timeout=30)
         data['commands'].append(dict(label=case['id'],argv=[norm(v) for v in argv],exit_code=result.returncode,
             stdout=norm(result.stdout),stderr=norm(result.stderr)))
