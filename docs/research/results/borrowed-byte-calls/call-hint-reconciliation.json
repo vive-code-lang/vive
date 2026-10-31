@@ -1,0 +1,8 @@
+{
+  "format": "word-byte-reconciliation-delta-v1",
+  "base": "issued-reconciliation.json",
+  "changes": {
+    "source_revision": "820a9dc892b087b241fb02c439ada65350ec5dad",
+    "core_tools_built_from": "820a9dc892b087b241fb02c439ada65350ec5dad"
+  }
+}

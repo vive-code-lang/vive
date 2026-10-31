@@ -203,19 +203,23 @@ class _Expand:
         return output
 
 
-def probe(source, library=None, *, source_name=None, experimental_loops=False):
+def probe(source, library=None, *, source_name=None, experimental_loops=False, terminal_sharing=False):
     """Return a fully rechecked ordinary program; the caller enforces module admission."""
     parser = _Parser(source, source_name=source_name)
+    if terminal_sharing and not experimental_loops:
+        fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', parser.token)
     module, domains, functions = parser.parse()
     if experimental_loops and not parser.public.isdisjoint(parser.resources):
         name = next(name for name in parser.resources if name in parser.public)
         fail('S_SCOPE', 'loop failure scopes require private resources', parser.declaration_tokens[name])
     return check_parsed(source, library, _Parsed(parser, module, domains, functions),
-                        tokens=parser.tokens, experimental_loops=experimental_loops)
+                        tokens=parser.tokens, experimental_loops=experimental_loops, terminal_sharing=terminal_sharing)
 
 
-def check_parsed(source, library, parsed, *, tokens, experimental_loops=False):
+def check_parsed(source, library, parsed, *, tokens, experimental_loops=False, terminal_sharing=False):
     """Expand already linked declarations, then repeat ordinary typing/custody."""
+    if terminal_sharing and not experimental_loops:
+        fail('S_SCOPE', 'terminal sharing requires the standalone internal loop probe', tokens[0])
     module, domains, functions = parsed.parse()
     if not any(n.kind == 'failure_scope' for f in functions.values() for n in walk(f.body)):
         return Checked(source, library, parsed=parsed)
@@ -247,6 +251,9 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False):
     prepared._prepare(source, library, parsed=parsed)
     expanded.collect(prepared)
     check_ownership(prepared, failure_site=expanded.failure_site)
+    if terminal_sharing:
+        from .terminal_tails import share
+        terminal_report=share(prepared,expanded.marked,tokens)
     expanded.count = 0
     rewritten = {name: replace(skeletons[name], body=expanded.statements(fn.body) if fn.body is not None else None)
                  for name, fn in prepared.functions.items()}
@@ -256,4 +263,6 @@ def check_parsed(source, library, parsed, *, tokens, experimental_loops=False):
         expanded_syntax_nodes=expanded.count, ordinary_custody_rechecked=True)
     if experimental_loops:
         result.failure_scope_report['loop_scope'] = True
+    if terminal_sharing:
+        result.failure_scope_report['terminal_sharing'] = terminal_report
     return result

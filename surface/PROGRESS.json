@@ -294,25 +294,23 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "bundle-costs-qualified-terminal-sharing-next",
-    "summary": "Public --bundle and matched backend costs are qualified. Frozen72 groups/360 commands retain identical qualified products and one-library sizes; C-export paired ratios0.356-0.577, but full workflow only1.3-7.1% median paired reduction with mixed directions. Next resume frozen internal loop-terminal sharing; do not broaden normal loop/byte gates or claim deployment/whole-agent wins. All916 Surface unit tests pass.",
+    "status": "private-terminal-fully-qualified-normal-loop-proposal-next",
+    "summary": "Private typed terminal sharing passes runtime300/900,all8 text rows with32-byte main reductions and unchanged16336-byte ELF,latest Core compatibility and public bundle86/258. Frozen b8509526 wrong-shadow/nested mutants independently admit and diverge5/7 and1/0 across8 Reference/24 native with identical cleanup. Defaults and normal loop/byte gates remain unchanged. Next prepare a distinct bounded normal-loop admission proposal/corpus before editing the public loader. All929 Surface units pass, including wrong-tail evidence.",
     "paths": [
-      "surface/tools/export_groups.py",
-      "surface/tests/export-groups/",
-      "surface/spec/SPEC.md",
-      "docs/spec/CHANGES.md",
+      "surface/compiler/failure_scopes.py",
+      "surface/compiler/terminal_tails.py",
+      "surface/tests/test_terminal_tail_sharing.py",
+      "surface/tests/resources/failure-scope/loops/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Implement only the frozen typed same-terminal-tail experiment after reading its five literal holdouts; keep normal/default behavior unchanged, retain binding identity/origin records, and recheck ordinary type/custody before independent runtime and size qualification.",
-      "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
-      "Keep normal admission closed until paired review and independent qualification.",
-      "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
+      "Prepare a separate bounded normal-loop admission proposal and independent public CLI accepted/rejected cases before loader or paired spec changes; retain private resources,one acquisition outside loops,exact errors,custody and Source freshness.",
+      "Coordinate paired specification paths before any admission change; preserve private optimizer/default behavior and all earlier source/Core measurement pins."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "d5fa0e3f",
+    "published_checkpoint": "e1a24cec",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1474,6 +1472,12 @@
       "chromium_layouts": 24,
       "html_pages": 401,
       "local_links": 70378
+    },
+    "reader_validation_current": {
+      "chromium_spec_layouts": 16,
+      "chromium_documentation_layouts": 32,
+      "html_pages": 403,
+      "local_links": 70727
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -3139,12 +3143,46 @@
     "latest_reviewed_paths": 645
   },
   "loop_terminal_sharing": {
-    "status": "frozen-not-implemented",
+    "status": "internal-runtime-and-text-size-qualified",
     "freeze": "a07b9a09",
     "plan": "surface/tests/resources/failure-scope/loops/terminal-sharing/PLAN.md",
     "cases": 5,
     "default": "unchanged-off",
-    "limits": "Typed same-owner/same-binding tail sharing only; no normal loop admission, guard removal, ABI change, proof or size win yet."
+    "limits": "Private typed same-marked-owner/same-binding tail sharing with original/shared statement spans and full ordinary recheck. Runtime/size gates pending; no normal loop/byte admission, ABI change or proof.",
+    "entry": "failure_scopes.probe(experimental_loops=True,terminal_sharing=True)",
+    "focused_groups": 5,
+    "full_units": 929,
+    "implementation": "a4daef32",
+    "qualification_receiver": "3fe8d5d9",
+    "core_tools": "ebe20c9f",
+    "runtime_reports": "docs/research/results/module-failure-loops/terminal-sharing/",
+    "optimized_reference": 120,
+    "optimized_native": 360,
+    "total_reference": 300,
+    "total_native": 900,
+    "size_gate": "passed-all-eight-rows",
+    "size_source": "df040f13",
+    "size_report": "docs/research/results/module-failure-loops/terminal-sharing/size.json",
+    "main_text_reduction_vs_original": 32,
+    "whole_elf_bytes": 16336,
+    "whole_elf_reduction": 0,
+    "c81_reconciliation": "docs/research/results/module-failure-loops/terminal-sharing/c81-reconciliation.json",
+    "c81_tools": "896e924d",
+    "c81_admissions": 356,
+    "c81_declarations": 268,
+    "c81_exact_c": 56,
+    "c81_normal_refusals": 22,
+    "call_hint_reconciliation": "docs/research/results/module-failure-loops/terminal-sharing/call-hint-reconciliation.json",
+    "call_hint_tools": "820a9dc8",
+    "wrong_tail_freeze": "b8509526",
+    "wrong_tail_source": "5f0b1677",
+    "wrong_tail_reports": [
+      "docs/research/results/module-failure-loops/terminal-sharing/wrong-shadow.json",
+      "docs/research/results/module-failure-loops/terminal-sharing/wrong-nested.json"
+    ],
+    "wrong_tail_reference": 8,
+    "wrong_tail_native": 24,
+    "wrong_tail_detections": 24
   },
   "borrowed_av1_connector": {
     "status": "internal-byte-runtime-qualified",
@@ -3239,7 +3277,11 @@
     "scalar_call_reconciliation": "docs/research/results/borrowed-byte-calls/scalar-call-reconciliation.json",
     "scalar_call_core_tools": "85e454af",
     "composition_reconciliation": "docs/research/results/borrowed-byte-calls/composition-reconciliation.json",
-    "composition_core_tools": "7d2c2708"
+    "composition_core_tools": "7d2c2708",
+    "c81_reconciliation": "docs/research/results/borrowed-byte-calls/c81-reconciliation.json",
+    "c81_core_tools": "896e924d",
+    "call_hint_reconciliation": "docs/research/results/borrowed-byte-calls/call-hint-reconciliation.json",
+    "call_hint_core_tools": "820a9dc8"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
@@ -3364,6 +3406,11 @@
     "backend_cost_commands": 360,
     "backend_cost_source": "d5fa0e3f",
     "backend_cost_core_tools": "ebe20c9f",
-    "backend_cost_library_sizes_unchanged": true
+    "backend_cost_library_sizes_unchanged": true,
+    "bundle_c81": "docs/research/results/export-groups/bundle-c81.json",
+    "bundle_c81_refusals": "docs/research/results/export-groups/bundle-c81-refusals.json",
+    "bundle_c81_tools": "896e924d",
+    "bundle_call_hint": "docs/research/results/export-groups/bundle-call-hint.json",
+    "bundle_call_hint_tools": "820a9dc8"
   }
 }

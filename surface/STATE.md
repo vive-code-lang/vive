@@ -20,7 +20,32 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: public bundles and backend costs qualified
+## Current: terminal candidate qualified; C81 compatibility retained
+
+Published checkpoint `e1a24cec` remains the last notified recovery point. Private
+`a4daef32` passes C80 runtime receiver `3fe8d5d9`: 300 Reference / 900 native,
+including fresh controls, five holdouts and wrong-break detection. Its matched
+eight-row size gate removes 32 text bytes from each main entry and worsens no
+row; all complete ELF files remain 16,336 bytes. The option stays private/off.
+
+Reviewed Core C81 and its unchanged extracted analysis body are preserved in
+`896e924d`. Rebuilt tools retain all 66 old word/byte clients and actually
+re-admit 356 terminal programs, compare 268 declarations and 56 C exports, and
+preserve 22 normal refusals. Those rechecks do not reexecute old runtime/size
+records. Actual public bundle replay independently repeats 86 Reference /
+258 native and sixteen CLI refusals. Broad local conformance passes 221/23/46/4
+against 671 reviewed sources. Next freeze admitted wrong-shadow/nested controls;
+normal loop/byte admission and default emission stay unchanged.
+
+Latest merge `820a9dc8` also preserves reviewed private call hints and media ports
+through `3099cd69`. Rebuilt tools repeat all 66 legacy clients and the terminal
+356/268/56/22 rechecks; actual public bundles again execute 86/258. Fresh broad
+conformance remains 221/23/46/4, now against 673 reviewed sources. Earlier runtime,
+size and cost pins are unchanged. Wrong-tail transformations are frozen at
+`b8509526` now qualify at receiver `5f0b1677`: 8 Reference / 24 native mutant
+observations detect 5/7 and 1/0 while cleanup stays identical. Next prepare a
+separate bounded normal-loop admission proposal and public accepted/rejected
+corpus before loader/spec changes. Existing normal gates remain unchanged.
 
 Checkpoint `d5fa0e3f` is pushed and notified. The matched
 [backend study](tests/export-groups/BACKEND_COSTS.md) on that published source

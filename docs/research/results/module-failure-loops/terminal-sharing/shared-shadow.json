@@ -1,0 +1,5186 @@
+{
+  "status": "passed",
+  "source_revision": "3fe8d5d9f27b24cc63eeb015f2884619001f6fcf",
+  "core_tools_built_from": "ebe20c9fa426489cc13da02d70715a91f5029ce9",
+  "source_dirty": false,
+  "route": "internal-shared-reader-loop-scope-v1",
+  "commands": [
+    {
+      "label": "compiler-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "lean-version",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 1
+    },
+    {
+      "label": "normal-closed-keep",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/marked-keep.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"loops are outside the failure-scope experiment\", \"line\": 21, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}}\n",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "normal-closed-replace",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/marked-replace.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 2,
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_SCOPE\", \"message\": \"loops are outside the failure-scope experiment\", \"line\": 21, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}}\n",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-inline-shadow-is-a-different-binding-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/reference/keep-inline-shadow-is-a-different-binding/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-inline-shadow-is-a-different-binding-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-keep.surface.vive",
+        "--provider",
+        "$RUNS/reference/keep-inline-shadow-is-a-different-binding/provider.vive",
+        "--interface",
+        "$RUNS/reference/keep-inline-shadow-is-a-different-binding/keep-inline-shadow-is-a-different-binding.interface.json",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/reference/keep-inline-shadow-is-a-different-binding/keep-inline-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-inline-shadow-is-a-different-binding-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/keep-inline-shadow-is-a-different-binding/keep-inline-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "keep-inline-shadow-is-a-different-binding-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/keep-inline-shadow-is-a-different-binding/keep-inline-shadow-is-a-different-binding.vive",
+        "surface_export",
+        "3,4,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "keep-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-inline-run-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-keep.surface.vive",
+        "--provider",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--interface",
+        "$RUNS/native/keep-inline-run/keep-inline-run.interface.json",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/native/keep-inline-run/keep-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/keep-inline-run/keep-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "keep-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/keep-inline-run/keep-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15249
+    },
+    {
+      "label": "keep-inline-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-inline-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-inline-O0-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/keep-inline-run/O0",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-inline-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-inline-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-inline-O2-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/keep-inline-run/O2",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-inline-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-inline-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-inline-sanitized-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/keep-inline-run/sanitized",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-shared-shadow-is-a-different-binding-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/reference/keep-shared-shadow-is-a-different-binding/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-shared-shadow-is-a-different-binding-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-keep.surface.vive",
+        "--provider",
+        "$RUNS/reference/keep-shared-shadow-is-a-different-binding/provider.vive",
+        "--interface",
+        "$RUNS/reference/keep-shared-shadow-is-a-different-binding/keep-shared-shadow-is-a-different-binding.interface.json",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/reference/keep-shared-shadow-is-a-different-binding/keep-shared-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 8
+    },
+    {
+      "label": "keep-shared-shadow-is-a-different-binding-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/keep-shared-shadow-is-a-different-binding/keep-shared-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 9
+    },
+    {
+      "label": "keep-shared-shadow-is-a-different-binding-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/keep-shared-shadow-is-a-different-binding/keep-shared-shadow-is-a-different-binding.vive",
+        "surface_export",
+        "3,4,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "keep-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-shared-run-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-keep.surface.vive",
+        "--provider",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--interface",
+        "$RUNS/native/keep-shared-run/keep-shared-run.interface.json",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/native/keep-shared-run/keep-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 8
+    },
+    {
+      "label": "keep-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/keep-shared-run/keep-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 9
+    },
+    {
+      "label": "keep-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/keep-shared-run/keep-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15431
+    },
+    {
+      "label": "keep-shared-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-shared-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-shared-O0-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/keep-shared-run/O0",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-shared-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-shared-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-shared-O2-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/keep-shared-run/O2",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-shared-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-shared-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-shared-sanitized-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/keep-shared-run/sanitized",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-inline-shadow-is-a-different-binding-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/reference/replace-inline-shadow-is-a-different-binding/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-inline-shadow-is-a-different-binding-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-replace.surface.vive",
+        "--provider",
+        "$RUNS/reference/replace-inline-shadow-is-a-different-binding/provider.vive",
+        "--interface",
+        "$RUNS/reference/replace-inline-shadow-is-a-different-binding/replace-inline-shadow-is-a-different-binding.interface.json",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/reference/replace-inline-shadow-is-a-different-binding/replace-inline-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 10
+    },
+    {
+      "label": "replace-inline-shadow-is-a-different-binding-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/replace-inline-shadow-is-a-different-binding/replace-inline-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "replace-inline-shadow-is-a-different-binding-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/replace-inline-shadow-is-a-different-binding/replace-inline-shadow-is-a-different-binding.vive",
+        "surface_export",
+        "3,4,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "replace-inline-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-inline-run-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-replace.surface.vive",
+        "--provider",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--interface",
+        "$RUNS/native/replace-inline-run/replace-inline-run.interface.json",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/native/replace-inline-run/replace-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 10
+    },
+    {
+      "label": "replace-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/replace-inline-run/replace-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "replace-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/replace-inline-run/replace-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15330
+    },
+    {
+      "label": "replace-inline-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-inline-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "replace-inline-O0-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/replace-inline-run/O0",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-inline-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-inline-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "replace-inline-O2-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/replace-inline-run/O2",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-inline-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-inline-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "replace-inline-sanitized-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/replace-inline-run/sanitized",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-shared-shadow-is-a-different-binding-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$RUNS/reference/replace-shared-shadow-is-a-different-binding/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-shared-shadow-is-a-different-binding-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-replace.surface.vive",
+        "--provider",
+        "$RUNS/reference/replace-shared-shadow-is-a-different-binding/provider.vive",
+        "--interface",
+        "$RUNS/reference/replace-shared-shadow-is-a-different-binding/replace-shared-shadow-is-a-different-binding.interface.json",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/reference/replace-shared-shadow-is-a-different-binding/replace-shared-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 11
+    },
+    {
+      "label": "replace-shared-shadow-is-a-different-binding-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/replace-shared-shadow-is-a-different-binding/replace-shared-shadow-is-a-different-binding.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 9
+    },
+    {
+      "label": "replace-shared-shadow-is-a-different-binding-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/replace-shared-shadow-is-a-different-binding/replace-shared-shadow-is-a-different-binding.vive",
+        "surface_export",
+        "3,4,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "replace-shared-run-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-shared-run-emit",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/emit.py",
+        "$RUNS/marked-replace.surface.vive",
+        "--provider",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--interface",
+        "$RUNS/native/replace-shared-run/replace-shared-run.interface.json",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--share-terminals",
+        "--output",
+        "$RUNS/native/replace-shared-run/replace-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 11
+    },
+    {
+      "label": "replace-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/replace-shared-run/replace-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 9
+    },
+    {
+      "label": "replace-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/replace-shared-run/replace-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 15512
+    },
+    {
+      "label": "replace-shared-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-shared-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "replace-shared-O0-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/replace-shared-run/O0",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-shared-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-shared-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "replace-shared-O2-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/replace-shared-run/O2",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-shared-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-shared-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "replace-shared-sanitized-shadow-is-a-different-binding",
+      "argv": [
+        "$RUNS/native/replace-shared-run/sanitized",
+        "3",
+        "4",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    }
+  ],
+  "runs": [
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "words": [
+          0,
+          7
+        ],
+        "ok": true,
+        "inputs": [
+          3,
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "inline",
+      "mode": "O0",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "inline",
+      "mode": "O2",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "inline",
+      "mode": "sanitized",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "words": [
+          0,
+          7
+        ],
+        "ok": true,
+        "inputs": [
+          3,
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "shared",
+      "mode": "O0",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "shared",
+      "mode": "O2",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "shared",
+      "mode": "sanitized",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "words": [
+          0,
+          7
+        ],
+        "ok": true,
+        "inputs": [
+          3,
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "inline",
+      "mode": "O0",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "inline",
+      "mode": "O2",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "inline",
+      "mode": "sanitized",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "words": [
+          0,
+          7
+        ],
+        "ok": true,
+        "inputs": [
+          3,
+          4,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "shared",
+      "mode": "O0",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "shared",
+      "mode": "O2",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "shared",
+      "mode": "sanitized",
+      "case": "shadow-is-a-different-binding",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 7,
+        "events": [
+          "open:ok",
+          "read:ok:2",
+          "read:ok:3",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    }
+  ],
+  "controls": [],
+  "reference_observations": 4,
+  "native_observations": 12,
+  "oracle_freezes": {
+    "reader": "bc8d751",
+    "scalar_policies": "170ad41e",
+    "explicit_sources": "a03c7cd6",
+    "terminal_sharing": "a07b9a09"
+  },
+  "scope": "Internal standalone scope expansion through a separate process, actual Core admission, scripted Reference and real-file native execution. Normal marked loops still refuse; no public loop, OS-fault cleanup, async or token claim.",
+  "source_suite": "terminal-shadow",
+  "surface": [
+    {
+      "label": "keep-inline-shadow-is-a-different-binding",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 0,
+      "report_receipt": 0,
+      "mappings_receipt": 0
+    },
+    {
+      "label": "keep-inline-run",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 0,
+      "report_receipt": 0,
+      "mappings_receipt": 0
+    },
+    {
+      "label": "keep-shared-shadow-is-a-different-binding",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 0,
+      "report_receipt": 0,
+      "mappings_receipt": 1
+    },
+    {
+      "label": "keep-shared-run",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 0,
+      "report_receipt": 0,
+      "mappings_receipt": 1
+    },
+    {
+      "label": "replace-inline-shadow-is-a-different-binding",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 1,
+      "report_receipt": 1,
+      "mappings_receipt": 2
+    },
+    {
+      "label": "replace-inline-run",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 1,
+      "report_receipt": 1,
+      "mappings_receipt": 2
+    },
+    {
+      "label": "replace-shared-shadow-is-a-different-binding",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 1,
+      "report_receipt": 1,
+      "mappings_receipt": 3
+    },
+    {
+      "label": "replace-shared-run",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "status": "experimental-loop-emission",
+      "source_receipt": 1,
+      "report_receipt": 1,
+      "mappings_receipt": 3
+    }
+  ],
+  "terminal_sharing": true,
+  "format": "reader-loop-scope-receipts-v1",
+  "receipt_pools": {
+    "stdout": [
+      "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)\n",
+      "",
+      "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"open_reader\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Reader\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"resource\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"read_reader\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Reader\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":true,\"name\":\"resource\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"close_reader\",\"keyParams\":[],\"formals\":[{\"ty\":{\"name\":\"Reader\",\"kind\":\"nominal\",\"arguments\":[]},\"ok\":false,\"name\":\"resource\",\"loanFrom\":null,\"err\":false,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"data\",\"loanFrom\":null,\"err\":true,\"entry\":false}]}],\"nominals\":[{\"resource\":true,\"params\":[],\"name\":\"Reader\",\"hostOwned\":false,\"fields\":[],\"constructible\":false,\"anchor\":null}]}\n",
+      "{\"status\": \"experimental-loop-emission\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 1, \"expanded_syntax_nodes\": 128, \"ordinary_custody_rechecked\": true, \"loop_scope\": true, \"terminal_sharing\": {\"experimental\": true, \"rewrites\": 0, \"origins\": []}}, \"source\": \"module reader_scope_loop;\\ndomain Count=0..3;\\ndomain Mode=0..5;\\ndomain Byte=0..63;\\ndomain Small=0..3;\\ndomain Total=0..255;\\ndomain Code=0..63;\\ndomain Done=0..0;\\nresource Reader using close_reader;\\nopen_reader()->Result[Reader,Code];\\nread_reader(edit reader:Reader)->Result[Byte,Code];\\nclose_reader(take reader:Reader)->Result[Done,Code];\\nready(value:Byte,mode:Mode)->Bool {\\n  if mode==5 { checked:=Small(value); }\\n  return true;\\n}\\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using keep h:=open_reader();\\n  i:Count:=0;\\n  total:Total:=0;\\n  while i<limit && ready(value,mode) {\\n    i=i+1;\\n    if mode==1 && i==1 { continue; }\\n    v:=read_reader(h)?;\\n    if mode==2 { checked:=Small(v); }\\n    if mode==3 && i==2 { break; }\\n    total=total+Total(v);\\n    if mode==4 && i==2 { total:Total:=7; done:=close_reader(h)?; return Ok(total); }\\n  }\\n  done:=close_reader(h)?;\\n  return Ok(total);\\n}\\npub early(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using keep h:=open_reader();\\n  while limit>0 { done:=close_reader(h)?; return Ok(0); }\\n  checked:=Small(value);\\n  done:=close_reader(h)?;\\n  return Ok(Total(checked));\\n}\\n\", \"mappings\": [{\"core_line\": 62, \"line\": 17, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 63, \"line\": 17, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 64, \"line\": 17, \"column\": 21, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 65, \"line\": 17, \"column\": 21, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 66, \"line\": 17, \"column\": 31, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 67, \"line\": 17, \"column\": 31, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 68, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 69, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 71, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 72, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 73, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 74, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 75, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 76, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 78, \"line\": 19, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 79, \"line\": 19, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 80, \"line\": 20, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 81, \"line\": 20, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 84, \"line\": 21, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 92, \"line\": 21, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 93, \"line\": 21, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 95, \"line\": 21, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 96, \"line\": 21, \"column\": 32, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 97, \"line\": 13, \"column\": 7, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 98, \"line\": 13, \"column\": 7, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 99, \"line\": 13, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 100, \"line\": 13, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 101, \"line\": 14, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 109, \"line\": 14, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 111, \"line\": 14, \"column\": 25, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 112, \"line\": 14, \"column\": 25, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 113, \"line\": 14, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 114, \"line\": 14, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 119, \"line\": 15, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 120, \"line\": 15, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 121, \"line\": 15, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 123, \"line\": 21, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 126, \"line\": 21, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 128, \"line\": 22, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 129, \"line\": 22, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 130, \"line\": 22, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 131, \"line\": 22, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 132, \"line\": 23, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 140, \"line\": 23, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 141, \"line\": 23, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 143, \"line\": 23, \"column\": 20, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 151, \"line\": 23, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 154, \"line\": 23, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 156, \"line\": 23, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 160, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 161, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 163, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 164, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 165, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 166, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 168, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 169, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 170, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 171, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 173, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 175, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 176, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 177, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 179, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 180, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 181, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 182, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 184, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 185, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 186, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 187, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 189, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 193, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 196, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 197, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 198, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 199, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 201, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 202, \"line\": 25, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 210, \"line\": 25, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 212, \"line\": 25, \"column\": 27, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 213, \"line\": 25, \"column\": 27, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 214, \"line\": 25, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 215, \"line\": 25, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 220, \"line\": 26, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 228, \"line\": 26, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 229, \"line\": 26, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 231, \"line\": 26, \"column\": 20, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 239, \"line\": 26, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 242, \"line\": 26, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 244, \"line\": 26, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 248, \"line\": 27, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 249, \"line\": 27, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 250, \"line\": 27, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 251, \"line\": 27, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 252, \"line\": 27, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 253, \"line\": 28, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 261, \"line\": 28, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 262, \"line\": 28, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 264, \"line\": 28, \"column\": 20, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 272, \"line\": 28, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 275, \"line\": 28, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 277, \"line\": 28, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 278, \"line\": 28, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 279, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 280, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 282, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 283, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 284, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 285, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 287, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 288, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 289, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 290, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 292, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 294, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 295, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 296, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 298, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 299, \"line\": 28, \"column\": 42, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 300, \"line\": 28, \"column\": 42, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 301, \"line\": 28, \"column\": 76, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 302, \"line\": 28, \"column\": 73, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 303, \"line\": 28, \"column\": 73, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 304, \"line\": 28, \"column\": 66, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 312, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 313, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 315, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 316, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 317, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 318, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 320, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 321, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 322, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 323, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 325, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 327, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 328, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 329, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 331, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 332, \"line\": 30, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 333, \"line\": 30, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 334, \"line\": 31, \"column\": 13, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 335, \"line\": 31, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 336, \"line\": 31, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 337, \"line\": 31, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 339, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 340, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 342, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 344, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}]}\n",
+      "checked 7 typed procedures\n",
+      "{\"words\":[0,7],\"ok\":true,\"inputs\":[3,4,0],\"fault\":null}\n",
+      "{\"status\":\"returned\",\"variant\":\"Ok\",\"value\":7,\"events\":[\"open:ok\",\"read:ok:2\",\"read:ok:3\",\"close:ok\"],\"finalizations\":1,\"live\":0}\n",
+      "{\"status\": \"experimental-loop-emission\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 1, \"expanded_syntax_nodes\": 128, \"ordinary_custody_rechecked\": true, \"loop_scope\": true, \"terminal_sharing\": {\"experimental\": true, \"rewrites\": 0, \"origins\": []}}, \"source\": \"module reader_scope_loop;\\ndomain Count=0..3;\\ndomain Mode=0..5;\\ndomain Byte=0..63;\\ndomain Small=0..3;\\ndomain Total=0..255;\\ndomain Code=0..63;\\ndomain Done=0..0;\\nresource Reader using close_reader;\\nopen_reader()->Result[Reader,Code];\\nread_reader(edit reader:Reader)->Result[Byte,Code];\\nclose_reader(take reader:Reader)->Result[Done,Code];\\nready(value:Byte,mode:Mode)->Bool {\\n  if mode==5 { checked:=Small(value); }\\n  return true;\\n}\\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using keep h:=open_reader();\\n  i:Count:=0;\\n  total:Total:=0;\\n  while i<limit && ready(value,mode) {\\n    i=i+1;\\n    if mode==1 && i==1 { continue; }\\n    v:=read_reader(h)?;\\n    if mode==2 { checked:=Small(v); }\\n    if mode==3 && i==2 { break; }\\n    total=total+Total(v);\\n    if mode==4 && i==2 { total:Total:=7; done:=close_reader(h)?; return Ok(total); }\\n  }\\n  done:=close_reader(h)?;\\n  return Ok(total);\\n}\\npub early(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using keep h:=open_reader();\\n  while limit>0 { done:=close_reader(h)?; return Ok(0); }\\n  checked:=Small(value);\\n  done:=close_reader(h)?;\\n  return Ok(Total(checked));\\n}\\n\", \"mappings\": [{\"core_line\": 57, \"line\": 17, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 58, \"line\": 17, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 59, \"line\": 17, \"column\": 21, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 60, \"line\": 17, \"column\": 21, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 61, \"line\": 17, \"column\": 31, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 62, \"line\": 17, \"column\": 31, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 63, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 64, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 66, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 67, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 68, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 69, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 70, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 71, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 73, \"line\": 19, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 74, \"line\": 19, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 75, \"line\": 20, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 76, \"line\": 20, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 79, \"line\": 21, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 87, \"line\": 21, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 88, \"line\": 21, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 90, \"line\": 21, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 91, \"line\": 21, \"column\": 32, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 92, \"line\": 21, \"column\": 20, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 94, \"line\": 21, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 97, \"line\": 21, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 99, \"line\": 22, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 100, \"line\": 22, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 101, \"line\": 22, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 102, \"line\": 22, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 103, \"line\": 23, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 111, \"line\": 23, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 112, \"line\": 23, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 114, \"line\": 23, \"column\": 20, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 122, \"line\": 23, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 125, \"line\": 23, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 127, \"line\": 23, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 131, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 132, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 134, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 135, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 136, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 137, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 139, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 140, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 141, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 142, \"line\": 24, \"column\": 8, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 144, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 146, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 147, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 148, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 150, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 151, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 152, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 153, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 155, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 156, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 157, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 158, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 160, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 164, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 167, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 168, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 169, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 170, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 172, \"line\": 24, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 173, \"line\": 25, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 181, \"line\": 25, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 183, \"line\": 25, \"column\": 27, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 184, \"line\": 25, \"column\": 27, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 185, \"line\": 25, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 186, \"line\": 25, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 191, \"line\": 26, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 199, \"line\": 26, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 200, \"line\": 26, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 202, \"line\": 26, \"column\": 20, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 210, \"line\": 26, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 213, \"line\": 26, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 215, \"line\": 26, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 219, \"line\": 27, \"column\": 17, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 220, \"line\": 27, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 221, \"line\": 27, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 222, \"line\": 27, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 223, \"line\": 27, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 224, \"line\": 28, \"column\": 12, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 232, \"line\": 28, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 233, \"line\": 28, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 235, \"line\": 28, \"column\": 20, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 243, \"line\": 28, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 246, \"line\": 28, \"column\": 5, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 248, \"line\": 28, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 249, \"line\": 28, \"column\": 26, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 250, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 251, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 253, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 254, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 255, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 256, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 258, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 259, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 260, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 261, \"line\": 28, \"column\": 48, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 263, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 265, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 266, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 267, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 269, \"line\": 28, \"column\": 63, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 270, \"line\": 28, \"column\": 42, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 271, \"line\": 28, \"column\": 42, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 272, \"line\": 28, \"column\": 76, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 273, \"line\": 28, \"column\": 73, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 274, \"line\": 28, \"column\": 73, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 275, \"line\": 28, \"column\": 66, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 283, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 284, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 286, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 287, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 288, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 289, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 291, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 292, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 293, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 294, \"line\": 30, \"column\": 9, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 296, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 298, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 299, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 300, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 302, \"line\": 30, \"column\": 24, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 303, \"line\": 30, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 304, \"line\": 30, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 305, \"line\": 31, \"column\": 13, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 306, \"line\": 31, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 307, \"line\": 31, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 308, \"line\": 31, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 310, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 311, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 313, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 315, \"line\": 18, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 428, \"line\": 13, \"column\": 7, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 429, \"line\": 13, \"column\": 7, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 430, \"line\": 13, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 431, \"line\": 13, \"column\": 18, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 432, \"line\": 14, \"column\": 10, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 440, \"line\": 14, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 442, \"line\": 14, \"column\": 25, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 443, \"line\": 14, \"column\": 25, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 444, \"line\": 14, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 445, \"line\": 14, \"column\": 16, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 450, \"line\": 15, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 451, \"line\": 15, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}, {\"core_line\": 452, \"line\": 15, \"column\": 3, \"source\": \"marked-keep.surface.vive\"}]}\n",
+      "checked 8 typed procedures\n",
+      "{\"status\": \"experimental-loop-emission\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 1, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true, \"loop_scope\": true, \"terminal_sharing\": {\"experimental\": true, \"rewrites\": 0, \"origins\": []}}, \"source\": \"module reader_scope_loop;\\ndomain Count=0..3;\\ndomain Mode=0..5;\\ndomain Byte=0..63;\\ndomain Small=0..3;\\ndomain Total=0..255;\\ndomain Code=0..63;\\ndomain Done=0..0;\\nresource Reader using close_reader;\\nopen_reader()->Result[Reader,Code];\\nread_reader(edit reader:Reader)->Result[Byte,Code];\\nclose_reader(take reader:Reader)->Result[Done,Code];\\nready(value:Byte,mode:Mode)->Bool {\\n  if mode==5 { checked:=Small(value); }\\n  return true;\\n}\\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using replace h:=open_reader();\\n  i:Count:=0;\\n  total:Total:=0;\\n  while i<limit && ready(value,mode) {\\n    i=i+1;\\n    if mode==1 && i==1 { continue; }\\n    v:=read_reader(h)?;\\n    if mode==2 { checked:=Small(v); }\\n    if mode==3 && i==2 { break; }\\n    total=total+Total(v);\\n    if mode==4 && i==2 { total:Total:=7; done:=close_reader(h)?; return Ok(total); }\\n  }\\n  done:=close_reader(h)?;\\n  return Ok(total);\\n}\\npub early(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using replace h:=open_reader();\\n  while limit>0 { done:=close_reader(h)?; return Ok(0); }\\n  checked:=Small(value);\\n  done:=close_reader(h)?;\\n  return Ok(Total(checked));\\n}\\n\", \"mappings\": [{\"core_line\": 62, \"line\": 17, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 63, \"line\": 17, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 64, \"line\": 17, \"column\": 21, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 65, \"line\": 17, \"column\": 21, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 66, \"line\": 17, \"column\": 31, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 67, \"line\": 17, \"column\": 31, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 68, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 69, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 71, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 72, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 73, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 74, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 75, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 76, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 78, \"line\": 19, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 79, \"line\": 19, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 80, \"line\": 20, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 81, \"line\": 20, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 84, \"line\": 21, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 92, \"line\": 21, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 93, \"line\": 21, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 95, \"line\": 21, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 96, \"line\": 21, \"column\": 32, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 97, \"line\": 13, \"column\": 7, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 98, \"line\": 13, \"column\": 7, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 99, \"line\": 13, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 100, \"line\": 13, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 101, \"line\": 14, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 109, \"line\": 14, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 111, \"line\": 14, \"column\": 25, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 112, \"line\": 14, \"column\": 25, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 113, \"line\": 14, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 114, \"line\": 14, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 119, \"line\": 15, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 120, \"line\": 15, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 121, \"line\": 15, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 123, \"line\": 21, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 126, \"line\": 21, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 128, \"line\": 22, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 129, \"line\": 22, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 130, \"line\": 22, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 131, \"line\": 22, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 132, \"line\": 23, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 140, \"line\": 23, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 141, \"line\": 23, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 143, \"line\": 23, \"column\": 20, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 151, \"line\": 23, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 154, \"line\": 23, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 156, \"line\": 23, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 160, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 161, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 163, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 164, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 165, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 166, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 168, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 169, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 170, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 171, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 173, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 175, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 176, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 177, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 179, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 180, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 181, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 182, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 184, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 185, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 186, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 187, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 189, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 193, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 194, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 195, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 198, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 199, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 200, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 201, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 203, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 204, \"line\": 25, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 212, \"line\": 25, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 214, \"line\": 25, \"column\": 27, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 215, \"line\": 25, \"column\": 27, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 216, \"line\": 25, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 217, \"line\": 25, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 222, \"line\": 26, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 230, \"line\": 26, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 231, \"line\": 26, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 233, \"line\": 26, \"column\": 20, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 241, \"line\": 26, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 244, \"line\": 26, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 246, \"line\": 26, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 250, \"line\": 27, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 251, \"line\": 27, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 252, \"line\": 27, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 253, \"line\": 27, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 254, \"line\": 27, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 255, \"line\": 28, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 263, \"line\": 28, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 264, \"line\": 28, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 266, \"line\": 28, \"column\": 20, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 274, \"line\": 28, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 277, \"line\": 28, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 279, \"line\": 28, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 280, \"line\": 28, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 281, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 282, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 284, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 285, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 286, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 287, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 289, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 290, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 291, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 292, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 294, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 296, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 297, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 298, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 300, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 301, \"line\": 28, \"column\": 42, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 302, \"line\": 28, \"column\": 42, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 303, \"line\": 28, \"column\": 76, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 304, \"line\": 28, \"column\": 73, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 305, \"line\": 28, \"column\": 73, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 306, \"line\": 28, \"column\": 66, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 314, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 315, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 317, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 318, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 319, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 320, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 322, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 323, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 324, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 325, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 327, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 329, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 330, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 331, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 333, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 334, \"line\": 30, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 335, \"line\": 30, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 336, \"line\": 31, \"column\": 13, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 337, \"line\": 31, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 338, \"line\": 31, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 339, \"line\": 31, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 341, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 342, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 344, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 346, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}]}\n",
+      "{\"status\": \"experimental-loop-emission\", \"report\": {\"experimental\": true, \"public_admission\": false, \"marked_owners\": 2, \"failure_sites\": 1, \"expanded_syntax_nodes\": 130, \"ordinary_custody_rechecked\": true, \"loop_scope\": true, \"terminal_sharing\": {\"experimental\": true, \"rewrites\": 0, \"origins\": []}}, \"source\": \"module reader_scope_loop;\\ndomain Count=0..3;\\ndomain Mode=0..5;\\ndomain Byte=0..63;\\ndomain Small=0..3;\\ndomain Total=0..255;\\ndomain Code=0..63;\\ndomain Done=0..0;\\nresource Reader using close_reader;\\nopen_reader()->Result[Reader,Code];\\nread_reader(edit reader:Reader)->Result[Byte,Code];\\nclose_reader(take reader:Reader)->Result[Done,Code];\\nready(value:Byte,mode:Mode)->Bool {\\n  if mode==5 { checked:=Small(value); }\\n  return true;\\n}\\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using replace h:=open_reader();\\n  i:Count:=0;\\n  total:Total:=0;\\n  while i<limit && ready(value,mode) {\\n    i=i+1;\\n    if mode==1 && i==1 { continue; }\\n    v:=read_reader(h)?;\\n    if mode==2 { checked:=Small(v); }\\n    if mode==3 && i==2 { break; }\\n    total=total+Total(v);\\n    if mode==4 && i==2 { total:Total:=7; done:=close_reader(h)?; return Ok(total); }\\n  }\\n  done:=close_reader(h)?;\\n  return Ok(total);\\n}\\npub early(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\\n  using replace h:=open_reader();\\n  while limit>0 { done:=close_reader(h)?; return Ok(0); }\\n  checked:=Small(value);\\n  done:=close_reader(h)?;\\n  return Ok(Total(checked));\\n}\\n\", \"mappings\": [{\"core_line\": 57, \"line\": 17, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 58, \"line\": 17, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 59, \"line\": 17, \"column\": 21, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 60, \"line\": 17, \"column\": 21, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 61, \"line\": 17, \"column\": 31, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 62, \"line\": 17, \"column\": 31, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 63, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 64, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 66, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 67, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 68, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 69, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 70, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 71, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 73, \"line\": 19, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 74, \"line\": 19, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 75, \"line\": 20, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 76, \"line\": 20, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 79, \"line\": 21, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 87, \"line\": 21, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 88, \"line\": 21, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 90, \"line\": 21, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 91, \"line\": 21, \"column\": 32, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 92, \"line\": 21, \"column\": 20, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 94, \"line\": 21, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 97, \"line\": 21, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 99, \"line\": 22, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 100, \"line\": 22, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 101, \"line\": 22, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 102, \"line\": 22, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 103, \"line\": 23, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 111, \"line\": 23, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 112, \"line\": 23, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 114, \"line\": 23, \"column\": 20, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 122, \"line\": 23, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 125, \"line\": 23, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 127, \"line\": 23, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 131, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 132, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 134, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 135, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 136, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 137, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 139, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 140, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 141, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 142, \"line\": 24, \"column\": 8, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 144, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 146, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 147, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 148, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 150, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 151, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 152, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 153, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 155, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 156, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 157, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 158, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 160, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 164, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 165, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 166, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 169, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 170, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 171, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 172, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 174, \"line\": 24, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 175, \"line\": 25, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 183, \"line\": 25, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 185, \"line\": 25, \"column\": 27, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 186, \"line\": 25, \"column\": 27, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 187, \"line\": 25, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 188, \"line\": 25, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 193, \"line\": 26, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 201, \"line\": 26, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 202, \"line\": 26, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 204, \"line\": 26, \"column\": 20, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 212, \"line\": 26, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 215, \"line\": 26, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 217, \"line\": 26, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 221, \"line\": 27, \"column\": 17, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 222, \"line\": 27, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 223, \"line\": 27, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 224, \"line\": 27, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 225, \"line\": 27, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 226, \"line\": 28, \"column\": 12, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 234, \"line\": 28, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 235, \"line\": 28, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 237, \"line\": 28, \"column\": 20, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 245, \"line\": 28, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 248, \"line\": 28, \"column\": 5, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 250, \"line\": 28, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 251, \"line\": 28, \"column\": 26, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 252, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 253, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 255, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 256, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 257, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 258, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 260, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 261, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 262, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 263, \"line\": 28, \"column\": 48, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 265, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 267, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 268, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 269, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 271, \"line\": 28, \"column\": 63, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 272, \"line\": 28, \"column\": 42, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 273, \"line\": 28, \"column\": 42, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 274, \"line\": 28, \"column\": 76, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 275, \"line\": 28, \"column\": 73, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 276, \"line\": 28, \"column\": 73, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 277, \"line\": 28, \"column\": 66, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 285, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 286, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 288, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 289, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 290, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 291, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 293, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 294, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 295, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 296, \"line\": 30, \"column\": 9, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 298, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 300, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 301, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 302, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 304, \"line\": 30, \"column\": 24, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 305, \"line\": 30, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 306, \"line\": 30, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 307, \"line\": 31, \"column\": 13, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 308, \"line\": 31, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 309, \"line\": 31, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 310, \"line\": 31, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 312, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 313, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 315, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 317, \"line\": 18, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 430, \"line\": 13, \"column\": 7, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 431, \"line\": 13, \"column\": 7, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 432, \"line\": 13, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 433, \"line\": 13, \"column\": 18, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 434, \"line\": 14, \"column\": 10, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 442, \"line\": 14, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 444, \"line\": 14, \"column\": 25, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 445, \"line\": 14, \"column\": 25, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 446, \"line\": 14, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 447, \"line\": 14, \"column\": 16, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 452, \"line\": 15, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 453, \"line\": 15, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}, {\"core_line\": 454, \"line\": 15, \"column\": 3, \"source\": \"marked-replace.surface.vive\"}]}\n"
+    ],
+    "source": [
+      "module reader_scope_loop;\ndomain Count=0..3;\ndomain Mode=0..5;\ndomain Byte=0..63;\ndomain Small=0..3;\ndomain Total=0..255;\ndomain Code=0..63;\ndomain Done=0..0;\nresource Reader using close_reader;\nopen_reader()->Result[Reader,Code];\nread_reader(edit reader:Reader)->Result[Byte,Code];\nclose_reader(take reader:Reader)->Result[Done,Code];\nready(value:Byte,mode:Mode)->Bool {\n  if mode==5 { checked:=Small(value); }\n  return true;\n}\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n  using keep h:=open_reader();\n  i:Count:=0;\n  total:Total:=0;\n  while i<limit && ready(value,mode) {\n    i=i+1;\n    if mode==1 && i==1 { continue; }\n    v:=read_reader(h)?;\n    if mode==2 { checked:=Small(v); }\n    if mode==3 && i==2 { break; }\n    total=total+Total(v);\n    if mode==4 && i==2 { total:Total:=7; done:=close_reader(h)?; return Ok(total); }\n  }\n  done:=close_reader(h)?;\n  return Ok(total);\n}\npub early(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n  using keep h:=open_reader();\n  while limit>0 { done:=close_reader(h)?; return Ok(0); }\n  checked:=Small(value);\n  done:=close_reader(h)?;\n  return Ok(Total(checked));\n}\n",
+      "module reader_scope_loop;\ndomain Count=0..3;\ndomain Mode=0..5;\ndomain Byte=0..63;\ndomain Small=0..3;\ndomain Total=0..255;\ndomain Code=0..63;\ndomain Done=0..0;\nresource Reader using close_reader;\nopen_reader()->Result[Reader,Code];\nread_reader(edit reader:Reader)->Result[Byte,Code];\nclose_reader(take reader:Reader)->Result[Done,Code];\nready(value:Byte,mode:Mode)->Bool {\n  if mode==5 { checked:=Small(value); }\n  return true;\n}\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n  using replace h:=open_reader();\n  i:Count:=0;\n  total:Total:=0;\n  while i<limit && ready(value,mode) {\n    i=i+1;\n    if mode==1 && i==1 { continue; }\n    v:=read_reader(h)?;\n    if mode==2 { checked:=Small(v); }\n    if mode==3 && i==2 { break; }\n    total=total+Total(v);\n    if mode==4 && i==2 { total:Total:=7; done:=close_reader(h)?; return Ok(total); }\n  }\n  done:=close_reader(h)?;\n  return Ok(total);\n}\npub early(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n  using replace h:=open_reader();\n  while limit>0 { done:=close_reader(h)?; return Ok(0); }\n  checked:=Small(value);\n  done:=close_reader(h)?;\n  return Ok(Total(checked));\n}\n"
+    ],
+    "report": [
+      {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 1,
+        "expanded_syntax_nodes": 128,
+        "ordinary_custody_rechecked": true,
+        "loop_scope": true,
+        "terminal_sharing": {
+          "experimental": true,
+          "rewrites": 0,
+          "origins": []
+        }
+      },
+      {
+        "experimental": true,
+        "public_admission": false,
+        "marked_owners": 2,
+        "failure_sites": 1,
+        "expanded_syntax_nodes": 130,
+        "ordinary_custody_rechecked": true,
+        "loop_scope": true,
+        "terminal_sharing": {
+          "experimental": true,
+          "rewrites": 0,
+          "origins": []
+        }
+      }
+    ],
+    "mappings": [
+      [
+        {
+          "core_line": 62,
+          "line": 17,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 63,
+          "line": 17,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 64,
+          "line": 17,
+          "column": 21,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 65,
+          "line": 17,
+          "column": 21,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 66,
+          "line": 17,
+          "column": 31,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 67,
+          "line": 17,
+          "column": 31,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 68,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 69,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 71,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 72,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 73,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 74,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 75,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 76,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 78,
+          "line": 19,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 79,
+          "line": 19,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 80,
+          "line": 20,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 81,
+          "line": 20,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 84,
+          "line": 21,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 92,
+          "line": 21,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 93,
+          "line": 21,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 95,
+          "line": 21,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 96,
+          "line": 21,
+          "column": 32,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 97,
+          "line": 13,
+          "column": 7,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 98,
+          "line": 13,
+          "column": 7,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 99,
+          "line": 13,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 100,
+          "line": 13,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 101,
+          "line": 14,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 109,
+          "line": 14,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 111,
+          "line": 14,
+          "column": 25,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 112,
+          "line": 14,
+          "column": 25,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 113,
+          "line": 14,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 114,
+          "line": 14,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 119,
+          "line": 15,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 120,
+          "line": 15,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 121,
+          "line": 15,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 123,
+          "line": 21,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 126,
+          "line": 21,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 128,
+          "line": 22,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 129,
+          "line": 22,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 130,
+          "line": 22,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 131,
+          "line": 22,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 132,
+          "line": 23,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 140,
+          "line": 23,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 141,
+          "line": 23,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 143,
+          "line": 23,
+          "column": 20,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 151,
+          "line": 23,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 154,
+          "line": 23,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 156,
+          "line": 23,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 160,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 161,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 163,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 164,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 165,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 166,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 168,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 169,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 170,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 171,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 173,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 175,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 176,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 177,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 179,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 180,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 181,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 182,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 184,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 185,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 186,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 187,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 189,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 193,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 196,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 197,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 198,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 199,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 201,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 202,
+          "line": 25,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 210,
+          "line": 25,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 212,
+          "line": 25,
+          "column": 27,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 213,
+          "line": 25,
+          "column": 27,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 214,
+          "line": 25,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 215,
+          "line": 25,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 220,
+          "line": 26,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 228,
+          "line": 26,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 229,
+          "line": 26,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 231,
+          "line": 26,
+          "column": 20,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 239,
+          "line": 26,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 242,
+          "line": 26,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 244,
+          "line": 26,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 248,
+          "line": 27,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 249,
+          "line": 27,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 250,
+          "line": 27,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 251,
+          "line": 27,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 252,
+          "line": 27,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 253,
+          "line": 28,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 261,
+          "line": 28,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 262,
+          "line": 28,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 264,
+          "line": 28,
+          "column": 20,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 272,
+          "line": 28,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 275,
+          "line": 28,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 277,
+          "line": 28,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 278,
+          "line": 28,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 279,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 280,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 282,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 283,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 284,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 285,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 287,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 288,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 289,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 290,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 292,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 294,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 295,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 296,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 298,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 299,
+          "line": 28,
+          "column": 42,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 300,
+          "line": 28,
+          "column": 42,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 301,
+          "line": 28,
+          "column": 76,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 302,
+          "line": 28,
+          "column": 73,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 303,
+          "line": 28,
+          "column": 73,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 304,
+          "line": 28,
+          "column": 66,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 312,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 313,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 315,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 316,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 317,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 318,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 320,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 321,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 322,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 323,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 325,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 327,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 328,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 329,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 331,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 332,
+          "line": 30,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 333,
+          "line": 30,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 334,
+          "line": 31,
+          "column": 13,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 335,
+          "line": 31,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 336,
+          "line": 31,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 337,
+          "line": 31,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 339,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 340,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 342,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 344,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        }
+      ],
+      [
+        {
+          "core_line": 57,
+          "line": 17,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 58,
+          "line": 17,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 59,
+          "line": 17,
+          "column": 21,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 60,
+          "line": 17,
+          "column": 21,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 61,
+          "line": 17,
+          "column": 31,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 62,
+          "line": 17,
+          "column": 31,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 63,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 64,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 66,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 67,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 68,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 69,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 70,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 71,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 73,
+          "line": 19,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 74,
+          "line": 19,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 75,
+          "line": 20,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 76,
+          "line": 20,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 79,
+          "line": 21,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 87,
+          "line": 21,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 88,
+          "line": 21,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 90,
+          "line": 21,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 91,
+          "line": 21,
+          "column": 32,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 92,
+          "line": 21,
+          "column": 20,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 94,
+          "line": 21,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 97,
+          "line": 21,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 99,
+          "line": 22,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 100,
+          "line": 22,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 101,
+          "line": 22,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 102,
+          "line": 22,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 103,
+          "line": 23,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 111,
+          "line": 23,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 112,
+          "line": 23,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 114,
+          "line": 23,
+          "column": 20,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 122,
+          "line": 23,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 125,
+          "line": 23,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 127,
+          "line": 23,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 131,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 132,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 134,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 135,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 136,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 137,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 139,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 140,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 141,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 142,
+          "line": 24,
+          "column": 8,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 144,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 146,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 147,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 148,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 150,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 151,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 152,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 153,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 155,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 156,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 157,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 158,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 160,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 164,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 167,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 168,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 169,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 170,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 172,
+          "line": 24,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 173,
+          "line": 25,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 181,
+          "line": 25,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 183,
+          "line": 25,
+          "column": 27,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 184,
+          "line": 25,
+          "column": 27,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 185,
+          "line": 25,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 186,
+          "line": 25,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 191,
+          "line": 26,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 199,
+          "line": 26,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 200,
+          "line": 26,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 202,
+          "line": 26,
+          "column": 20,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 210,
+          "line": 26,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 213,
+          "line": 26,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 215,
+          "line": 26,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 219,
+          "line": 27,
+          "column": 17,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 220,
+          "line": 27,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 221,
+          "line": 27,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 222,
+          "line": 27,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 223,
+          "line": 27,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 224,
+          "line": 28,
+          "column": 12,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 232,
+          "line": 28,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 233,
+          "line": 28,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 235,
+          "line": 28,
+          "column": 20,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 243,
+          "line": 28,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 246,
+          "line": 28,
+          "column": 5,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 248,
+          "line": 28,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 249,
+          "line": 28,
+          "column": 26,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 250,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 251,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 253,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 254,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 255,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 256,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 258,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 259,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 260,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 261,
+          "line": 28,
+          "column": 48,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 263,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 265,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 266,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 267,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 269,
+          "line": 28,
+          "column": 63,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 270,
+          "line": 28,
+          "column": 42,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 271,
+          "line": 28,
+          "column": 42,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 272,
+          "line": 28,
+          "column": 76,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 273,
+          "line": 28,
+          "column": 73,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 274,
+          "line": 28,
+          "column": 73,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 275,
+          "line": 28,
+          "column": 66,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 283,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 284,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 286,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 287,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 288,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 289,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 291,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 292,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 293,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 294,
+          "line": 30,
+          "column": 9,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 296,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 298,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 299,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 300,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 302,
+          "line": 30,
+          "column": 24,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 303,
+          "line": 30,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 304,
+          "line": 30,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 305,
+          "line": 31,
+          "column": 13,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 306,
+          "line": 31,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 307,
+          "line": 31,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 308,
+          "line": 31,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 310,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 311,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 313,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 315,
+          "line": 18,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 428,
+          "line": 13,
+          "column": 7,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 429,
+          "line": 13,
+          "column": 7,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 430,
+          "line": 13,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 431,
+          "line": 13,
+          "column": 18,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 432,
+          "line": 14,
+          "column": 10,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 440,
+          "line": 14,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 442,
+          "line": 14,
+          "column": 25,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 443,
+          "line": 14,
+          "column": 25,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 444,
+          "line": 14,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 445,
+          "line": 14,
+          "column": 16,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 450,
+          "line": 15,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 451,
+          "line": 15,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        },
+        {
+          "core_line": 452,
+          "line": 15,
+          "column": 3,
+          "source": "marked-keep.surface.vive"
+        }
+      ],
+      [
+        {
+          "core_line": 62,
+          "line": 17,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 63,
+          "line": 17,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 64,
+          "line": 17,
+          "column": 21,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 65,
+          "line": 17,
+          "column": 21,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 66,
+          "line": 17,
+          "column": 31,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 67,
+          "line": 17,
+          "column": 31,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 68,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 69,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 71,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 72,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 73,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 74,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 75,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 76,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 78,
+          "line": 19,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 79,
+          "line": 19,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 80,
+          "line": 20,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 81,
+          "line": 20,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 84,
+          "line": 21,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 92,
+          "line": 21,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 93,
+          "line": 21,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 95,
+          "line": 21,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 96,
+          "line": 21,
+          "column": 32,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 97,
+          "line": 13,
+          "column": 7,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 98,
+          "line": 13,
+          "column": 7,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 99,
+          "line": 13,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 100,
+          "line": 13,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 101,
+          "line": 14,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 109,
+          "line": 14,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 111,
+          "line": 14,
+          "column": 25,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 112,
+          "line": 14,
+          "column": 25,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 113,
+          "line": 14,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 114,
+          "line": 14,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 119,
+          "line": 15,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 120,
+          "line": 15,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 121,
+          "line": 15,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 123,
+          "line": 21,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 126,
+          "line": 21,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 128,
+          "line": 22,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 129,
+          "line": 22,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 130,
+          "line": 22,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 131,
+          "line": 22,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 132,
+          "line": 23,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 140,
+          "line": 23,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 141,
+          "line": 23,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 143,
+          "line": 23,
+          "column": 20,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 151,
+          "line": 23,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 154,
+          "line": 23,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 156,
+          "line": 23,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 160,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 161,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 163,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 164,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 165,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 166,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 168,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 169,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 170,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 171,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 173,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 175,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 176,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 177,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 179,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 180,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 181,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 182,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 184,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 185,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 186,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 187,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 189,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 193,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 194,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 195,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 198,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 199,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 200,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 201,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 203,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 204,
+          "line": 25,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 212,
+          "line": 25,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 214,
+          "line": 25,
+          "column": 27,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 215,
+          "line": 25,
+          "column": 27,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 216,
+          "line": 25,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 217,
+          "line": 25,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 222,
+          "line": 26,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 230,
+          "line": 26,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 231,
+          "line": 26,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 233,
+          "line": 26,
+          "column": 20,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 241,
+          "line": 26,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 244,
+          "line": 26,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 246,
+          "line": 26,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 250,
+          "line": 27,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 251,
+          "line": 27,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 252,
+          "line": 27,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 253,
+          "line": 27,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 254,
+          "line": 27,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 255,
+          "line": 28,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 263,
+          "line": 28,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 264,
+          "line": 28,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 266,
+          "line": 28,
+          "column": 20,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 274,
+          "line": 28,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 277,
+          "line": 28,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 279,
+          "line": 28,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 280,
+          "line": 28,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 281,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 282,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 284,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 285,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 286,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 287,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 289,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 290,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 291,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 292,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 294,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 296,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 297,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 298,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 300,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 301,
+          "line": 28,
+          "column": 42,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 302,
+          "line": 28,
+          "column": 42,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 303,
+          "line": 28,
+          "column": 76,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 304,
+          "line": 28,
+          "column": 73,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 305,
+          "line": 28,
+          "column": 73,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 306,
+          "line": 28,
+          "column": 66,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 314,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 315,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 317,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 318,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 319,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 320,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 322,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 323,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 324,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 325,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 327,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 329,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 330,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 331,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 333,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 334,
+          "line": 30,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 335,
+          "line": 30,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 336,
+          "line": 31,
+          "column": 13,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 337,
+          "line": 31,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 338,
+          "line": 31,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 339,
+          "line": 31,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 341,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 342,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 344,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 346,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        }
+      ],
+      [
+        {
+          "core_line": 57,
+          "line": 17,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 58,
+          "line": 17,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 59,
+          "line": 17,
+          "column": 21,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 60,
+          "line": 17,
+          "column": 21,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 61,
+          "line": 17,
+          "column": 31,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 62,
+          "line": 17,
+          "column": 31,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 63,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 64,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 66,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 67,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 68,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 69,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 70,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 71,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 73,
+          "line": 19,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 74,
+          "line": 19,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 75,
+          "line": 20,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 76,
+          "line": 20,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 79,
+          "line": 21,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 87,
+          "line": 21,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 88,
+          "line": 21,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 90,
+          "line": 21,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 91,
+          "line": 21,
+          "column": 32,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 92,
+          "line": 21,
+          "column": 20,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 94,
+          "line": 21,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 97,
+          "line": 21,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 99,
+          "line": 22,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 100,
+          "line": 22,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 101,
+          "line": 22,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 102,
+          "line": 22,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 103,
+          "line": 23,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 111,
+          "line": 23,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 112,
+          "line": 23,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 114,
+          "line": 23,
+          "column": 20,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 122,
+          "line": 23,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 125,
+          "line": 23,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 127,
+          "line": 23,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 131,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 132,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 134,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 135,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 136,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 137,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 139,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 140,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 141,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 142,
+          "line": 24,
+          "column": 8,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 144,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 146,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 147,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 148,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 150,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 151,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 152,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 153,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 155,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 156,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 157,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 158,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 160,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 164,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 165,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 166,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 169,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 170,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 171,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 172,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 174,
+          "line": 24,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 175,
+          "line": 25,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 183,
+          "line": 25,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 185,
+          "line": 25,
+          "column": 27,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 186,
+          "line": 25,
+          "column": 27,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 187,
+          "line": 25,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 188,
+          "line": 25,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 193,
+          "line": 26,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 201,
+          "line": 26,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 202,
+          "line": 26,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 204,
+          "line": 26,
+          "column": 20,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 212,
+          "line": 26,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 215,
+          "line": 26,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 217,
+          "line": 26,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 221,
+          "line": 27,
+          "column": 17,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 222,
+          "line": 27,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 223,
+          "line": 27,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 224,
+          "line": 27,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 225,
+          "line": 27,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 226,
+          "line": 28,
+          "column": 12,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 234,
+          "line": 28,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 235,
+          "line": 28,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 237,
+          "line": 28,
+          "column": 20,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 245,
+          "line": 28,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 248,
+          "line": 28,
+          "column": 5,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 250,
+          "line": 28,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 251,
+          "line": 28,
+          "column": 26,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 252,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 253,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 255,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 256,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 257,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 258,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 260,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 261,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 262,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 263,
+          "line": 28,
+          "column": 48,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 265,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 267,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 268,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 269,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 271,
+          "line": 28,
+          "column": 63,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 272,
+          "line": 28,
+          "column": 42,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 273,
+          "line": 28,
+          "column": 42,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 274,
+          "line": 28,
+          "column": 76,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 275,
+          "line": 28,
+          "column": 73,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 276,
+          "line": 28,
+          "column": 73,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 277,
+          "line": 28,
+          "column": 66,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 285,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 286,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 288,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 289,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 290,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 291,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 293,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 294,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 295,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 296,
+          "line": 30,
+          "column": 9,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 298,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 300,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 301,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 302,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 304,
+          "line": 30,
+          "column": 24,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 305,
+          "line": 30,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 306,
+          "line": 30,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 307,
+          "line": 31,
+          "column": 13,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 308,
+          "line": 31,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 309,
+          "line": 31,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 310,
+          "line": 31,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 312,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 313,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 315,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 317,
+          "line": 18,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 430,
+          "line": 13,
+          "column": 7,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 431,
+          "line": 13,
+          "column": 7,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 432,
+          "line": 13,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 433,
+          "line": 13,
+          "column": 18,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 434,
+          "line": 14,
+          "column": 10,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 442,
+          "line": 14,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 444,
+          "line": 14,
+          "column": 25,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 445,
+          "line": 14,
+          "column": 25,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 446,
+          "line": 14,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 447,
+          "line": 14,
+          "column": 16,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 452,
+          "line": 15,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 453,
+          "line": 15,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        },
+        {
+          "core_line": 454,
+          "line": 15,
+          "column": 3,
+          "source": "marked-replace.surface.vive"
+        }
+      ]
+    ]
+  }
+}
