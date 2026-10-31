@@ -8,6 +8,9 @@
 #include "dnxhd_vive.h"
 #include "value-results/vive_dnxhd_header_prefix.h"
 #include "value-results/vive_dnxhd_frame_end.h"
+#include "value-results/vive_dnxhd_encoder_layout.h"
+#include "value-results/vive_dnxhd_decode_rows.h"
+#include "value-results/vive_dnxhd_row_offset.h"
 #endif
 
 static av_always_inline uint64_t ff_dnxhd_check_header_prefix_hr(uint64_t prefix)
