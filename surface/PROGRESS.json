@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "named-bundle-control-qualified-producer-under-test",
-    "summary": "Named existing-export control qualifies10 modules/18 exact C products,86 Reference/258 native,11 refusals and admitted wrong-entry detection. Optional Python bundle producer is under test; no CLI bundle flag or normal admission. Default group outputs remain unchanged.",
+    "status": "internal-bundle-qualified-public-tool-review-next",
+    "summary": "Internal bundle producer e7f21ddb qualifies via8bf88378 against the earlier named-export control:10 modules,18 exact original Core/C products,86 Reference/258 native,11 visibility refusals and admitted wrong-entry detection. All909 units pass before the two new evidence groups. No public bundle flag yet; preserve unchanged default exports.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -310,7 +310,7 @@
       "surface/tests/export-groups/"
     ],
     "next": [
-      "Qualify the unregistered bundle producer against the retained named-export controls, including actual Core/reference/native and privacy/refusal paths, before paired public-tool review.",
+      "Review S-EXPORT-002 optional bundle tooling and unchanged Core VC-013 ABI; freeze/replay actual normal bundle successes and CLI refusals before publication.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3313,7 +3313,7 @@
     "normal_native": 228,
     "normal_refusal_commands": 16,
     "focused_groups": 11,
-    "full_units": 904,
+    "full_units": 909,
     "latest_replay": "docs/research/results/export-groups/composition-normal.json",
     "latest_core_tools": "7d2c2708",
     "latest_reference": 76,
@@ -3340,6 +3340,13 @@
     "bundle_control_native": 258,
     "bundle_control_refusals": 11,
     "bundle_control_mutation_detected": true,
-    "bundle_admitted": false
+    "bundle_admitted": false,
+    "bundle_candidate": "e7f21ddb",
+    "bundle_receiver": "8bf88378",
+    "bundle_candidate_report": "docs/research/results/export-groups/bundle-candidate.json",
+    "bundle_candidate_commands": 432,
+    "bundle_candidate_exact_core": 18,
+    "bundle_candidate_reference": 86,
+    "bundle_candidate_native": 258
   }
 }

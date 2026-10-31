@@ -35,11 +35,14 @@ claimed for import cleanup. All 904 units pass. Read [costs](tests/export-groups
 Named Core/export-many controls now qualify at `07e963a5`, retained at
 `f0cfeb34`: ten modules, 18 exact separate/bulk C products, 86 Reference /
 258 native observations, eleven duplicate/private-root refusals, and an
-admitted wrong-entry binding caught by the independent oracle. An optional
-Python bundle producer is under test; no CLI bundle flag is admitted. It uses
-ordinary named exports/imports and the same completion marker. Next qualify
-actual Core/reference/native behavior against that stronger existing control,
-then review public tooling. Default per-entry outputs remain unchanged.
+admitted wrong-entry binding caught by the independent oracle. Internal bundle producer `e7f21ddb` qualifies through `8bf88378`: all eighteen
+original Core/C products and APIs/maps match the stronger named-export control;
+432 commands repeat 86/258 reference/native observations, all eleven refusals
+and the admitted wrong-entry holdout. The candidate uses ordinary named
+exports/imports and the same completion marker. All 909 units pass before two
+new evidence groups. No CLI bundle flag is admitted yet. Next review the paired
+tooling rule and run actual normal successes/refusals. Default products and
+existing language/host permissions remain unchanged.
 
 The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
 `ffc635ff`, observers `31e45bce`. Existing normal single-export baseline
