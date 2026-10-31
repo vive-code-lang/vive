@@ -1381,8 +1381,18 @@ an efficiency guarantee.</p>
 source graph and emits one to eight distinct public scalar/copyable entries.
 It accepts the existing inline/shared strategies and bounded pure modules.
 Core providers, owners, operation units and byte views are excluded initially.
-Each product uses the existing callable layout and <code>surface_export</code> Core entry;
+By default each product uses the existing callable layout and <code>surface_export</code> Core entry;
 the command does not itself run Core admission or the native compiler.</p>
+<p>The optional <code>--bundle</code> flag emits the same callable layout under distinct Core
+roots <code>bundle_entry_0</code>, <code>bundle_entry_1</code>, and so on in selection order. It adds
+<code>exports.vive</code>, an ordinary Core module importing the indexed products, and the
+relative <code>core_module</code> field to the manifest and success response. Named shared
+helpers MUST remain private to their generated module under S-EXPORT-001. The
+importing module is covered by the same freshness and completion rules. A
+consumer may admit it and use existing Core <code>nativeC export-many</code> with explicit
+root/C-symbol pairs to build one public library. Emission does not perform those
+steps or grant new host capabilities. Omitting <code>--bundle</code> MUST preserve the
+earlier per-entry products and manifest shape.</p>
 <p>The destination MUST be absent, including when it is an empty directory or
 symlink. Every selection and product MUST validate before reserving output.
 Source bytes and logical import targets MUST still match the checked graph

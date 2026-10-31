@@ -105,13 +105,14 @@ def main(argv=None):
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)
     parser.add_argument('--calls',choices=('inline','shared'),default='inline')
+    parser.add_argument('--bundle',action='store_true',help='emit one importing Core module with distinct named roots')
     args=parser.parse_args(argv)
     try:
         # A missing destination is part of this command's contract. Refuse
         # before planning, then rely on exclusive mkdir to close the race.
         if args.output_dir.exists() or args.output_dir.is_symlink():
             raise ExportGroupError('S_OUTPUT_EXISTS','export output directory must not exist')
-        print(json.dumps(publish(prepare(args.source,args.entry,calls=args.calls),args.output_dir)))
+        print(json.dumps(publish(prepare(args.source,args.entry,calls=args.calls,bundle=args.bundle),args.output_dir)))
         return 0
     except Diagnostic as error:
         diagnostic=error.record()

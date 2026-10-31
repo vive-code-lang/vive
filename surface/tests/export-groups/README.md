@@ -17,6 +17,28 @@ and Git; the later backend commands need the [built Core tools](../../../core/RE
 Core providers, owners, operation units and byte views are excluded from this
 first public slice. The internal byte experiment has its own evidence and grants.
 
+## One library, several entries
+
+Add `--bundle` to generate distinct named Core roots and one importing module:
+
+```sh
+./surface/vive emit-core-exports surface/tests/export-groups/program.vive \
+  --entry square --entry classify --bundle --output-dir /tmp/vive-bundle
+core/.lake/build/bin/vive check /tmp/vive-bundle/exports.vive
+core/.lake/build/bin/nativeC export-many /tmp/vive-bundle/exports.vive \
+  /tmp/vive-bundle/c bundle_entry_0 vive_square bundle_entry_1 vive_classify
+clang -std=c11 -O2 -fPIC -shared -I core/runtime \
+  /tmp/vive-bundle/c/vive_square.c /tmp/vive-bundle/c/vive_classify.c \
+  -o /tmp/libvive-example.so
+```
+
+The manifest maps each Surface entry to its indexed Core root in selection order.
+`core_module:exports.vive` appears only with this option. The consumer chooses
+distinct C symbols; the existing Boolean status and pointer-output ABI stays the
+same. Named shared helpers remain private to their module. Core admission and
+native compilation remain explicit later steps. This is ordinary multi-entry
+packaging; it does not establish a faster compiler or smaller application.
+
 ## Products and completion
 
 | Product | Meaning |

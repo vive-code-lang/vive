@@ -1,5 +1,18 @@
 # Specification changes
 
+## 0.1-draft.70 - optional named Surface export bundles
+
+S-EXPORT-002 adds `emit-core-exports --bundle`: existing named roots, one ordinary
+importing Core module and an optional relative `core_module` manifest/response
+field. Defaults retain their earlier products and metadata shape. All entries
+retain the pure profile, ordinary callable guards/outcomes and shared-helper
+privacy. The existing absence/freshness/atomic-completion rules also cover the
+importing module. Core VC-013 needs no semantic change: its public `export-many`
+and pointer-output ABI already admit these separately rendered C units. Core
+grammar, foreign grants, all 20 C80 contracts and both source languages are
+unchanged. Both generated readers are rebuilt; this is a tooling addition, not
+a runtime/backend implementation, a proof or an application-size claim.
+
 ## 0.1-draft.70 - bounded pure Surface export groups
 
 Surface adds `emit-core-exports` for one to eight already admitted pure

@@ -82,16 +82,37 @@ class ExportGroups(unittest.TestCase):
                     self.assertEqual((destination/'exports.vive').read_text(),plan['files']['exports.vive'])
                 else:self.assertFalse(destination.exists())
 
-    def test_bundle_requires_boolean_selection_and_remains_unregistered(self):
+    def test_bundle_requires_boolean_selection_and_normal_launcher_returns_module(self):
         for value in ('true',1,None):
             with self.subTest(value=value),self.assertRaises(groups.ExportGroupError):
                 groups.prepare(HERE/'program.vive',['square'],bundle=value)
         with tempfile.TemporaryDirectory() as path:
-            destination=Path(path)/'not-published'
+            destination=Path(path)/'bundle'
             result=subprocess.run([str(HERE.parents[2]/'surface/vive'),'emit-core-exports',str(HERE/'program.vive'),
                 '--entry','square','--bundle','--output-dir',str(destination)],capture_output=True,text=True,timeout=10)
-            self.assertEqual(result.returncode,2);self.assertIn('unrecognized arguments: --bundle',result.stderr)
-            self.assertFalse(destination.exists())
+            self.assertEqual((result.returncode,result.stderr),(0,''))
+            self.assertEqual(json.loads(result.stdout)['core_module'],'exports.vive')
+            self.assertEqual(json.loads((destination/'manifest.json').read_text())['entries'][0]['core_entry'],'bundle_entry_0')
+
+    def test_bundle_crash_during_module_write_cannot_complete_or_replace(self):
+        with tempfile.TemporaryDirectory() as path:
+            directory=Path(path);source=self.source(directory);destination=directory/'interrupted'
+            script='''import os,sys
+from pathlib import Path
+from surface.tools import export_groups as g
+original=Path.open
+def abrupt(file,*args,**kwargs):
+    if file==Path(sys.argv[2])/'exports.vive':os._exit(47)
+    return original(file,*args,**kwargs)
+plan=g.prepare(sys.argv[1],['square','classify'],bundle=True)
+Path.open=abrupt
+g.publish(plan,sys.argv[2])
+'''
+            result=subprocess.run([sys.executable,'-c',script,str(source),str(destination)],
+                cwd=HERE.parents[2],capture_output=True,text=True,timeout=10)
+            self.assertEqual((result.returncode,result.stdout,result.stderr),(47,'',''))
+            self.assertTrue(destination.is_dir());self.assertFalse((destination/'manifest.json').exists())
+            with self.assertRaises(FileExistsError):groups.publish(groups.prepare(source,['square'],bundle=True),destination)
 
     def test_invalid_last_private_duplicate_and_over_budget_entries_publish_nothing(self):
         with tempfile.TemporaryDirectory() as path:

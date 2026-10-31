@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-bundle-qualified-public-tool-review-next",
-    "summary": "Internal bundle producer e7f21ddb qualifies via8bf88378 against the earlier named-export control:10 modules,18 exact original Core/C products,86 Reference/258 native,11 visibility refusals and admitted wrong-entry detection. All909 units pass before the two new evidence groups. No public bundle flag yet; preserve unchanged default exports.",
+    "status": "normal-bundle-qualification-pending",
+    "summary": "Internal bundle producer qualifies against independent named controls. Optional normal --bundle is implemented with S-EXPORT-002 paired tooling review; normal success/refusal replay is pending, so do not claim it passed. Default products and C80 ABI remain unchanged.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -3340,13 +3340,14 @@
     "bundle_control_native": 258,
     "bundle_control_refusals": 11,
     "bundle_control_mutation_detected": true,
-    "bundle_admitted": false,
+    "bundle_admitted": true,
     "bundle_candidate": "e7f21ddb",
     "bundle_receiver": "8bf88378",
     "bundle_candidate_report": "docs/research/results/export-groups/bundle-candidate.json",
     "bundle_candidate_commands": 432,
     "bundle_candidate_exact_core": 18,
     "bundle_candidate_reference": 86,
-    "bundle_candidate_native": 258
+    "bundle_candidate_native": 258,
+    "bundle_normal_status": "pending"
   }
 }
