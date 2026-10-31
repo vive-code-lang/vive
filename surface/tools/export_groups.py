@@ -1,0 +1,119 @@
+"""Candidate pure export groups; normal CLI registration awaits qualification."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT))
+from surface.compiler.frontend import Diagnostic,Emitter,PROFILE,Token
+from surface.compiler.modules import Graph
+from surface.compiler.shared import emit_shared
+from surface.tools.edit import source_revision,revision_scope
+
+MAX_ENTRIES=8
+
+
+class ExportGroupError(Exception):
+    def __init__(self,code,message):
+        self.code=code
+        super().__init__(message)
+
+
+def fresh(plan):
+    if plan['logical'].resolve()!=plan['graph'].entry or not plan['graph'].unchanged():
+        raise ExportGroupError('S_STALE','source or import target changed during export planning')
+
+
+def prepare(source,entries,*,calls='inline'):
+    if not 1<=len(entries)<=MAX_ENTRIES or any(not isinstance(e,str) or
+            not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',e) for e in entries) or len(set(entries))!=len(entries):
+        raise ExportGroupError('S_EXPORT_GROUP','select one to eight distinct public entry names')
+    if calls not in ('inline','shared'):
+        raise ExportGroupError('S_EXPORT_GROUP','unknown export call strategy')
+    logical=Path(source).absolute();graph=Graph(logical)
+    root=graph.read(graph.entry,Token('',1,1,graph.entry.name));checked=graph.check(root)
+    if checked.library or checked.resources or checked.externals or hasattr(checked,'operation_profile'):
+        raise ExportGroupError('S_EXPORT_GROUP','export groups currently require pure closed scalar/copyable values')
+    # Validate every selection before emitting a prefix. Use the normal host
+    # entry gate, including public visibility and closed callable values.
+    for entry in entries:checked.host_entry(entry)
+    files={};products=[]
+    for index,entry in enumerate(entries):
+        text,mappings=(Emitter(checked).program_export(entry) if calls=='inline' else emit_shared(checked,entry))
+        stem=str(index)+'-'+entry;core=stem+'.vive';mapping=stem+'.map.json'
+        files[core]=text
+        files[mapping]=json.dumps(dict(source=logical.name,mappings=mappings),indent=2)+'\n'
+        products.append(dict(entry=entry,core=core,source_map=mapping,core_entry='surface_export',api=checked.api(entry)))
+    manifest=dict(schema_version=1,status='emitted-core-exports',profile=PROFILE,source=logical.name,
+        revision=source_revision(graph,root),calls=calls,core_admission='not-run',entries=products,**revision_scope(root))
+    plan=dict(logical=logical,graph=graph,files=files,manifest=manifest)
+    fresh(plan)
+    return plan
+
+
+def publish(plan,destination):
+    destination=Path(destination).absolute();fresh(plan)
+    # Exclusive directory creation preserves existing files, empty directories
+    # and symlinks. All products have already passed source checking/emission.
+    destination.mkdir()
+    owned=[]
+    try:
+        for name,text in plan['files'].items():
+            path=destination/name
+            with path.open('x',encoding='utf-8') as file:
+                owned.append(path);file.write(text)
+        pending=destination/'.manifest.pending'
+        with pending.open('x',encoding='utf-8') as file:
+            owned.append(pending);file.write(json.dumps(plan['manifest'],indent=2)+'\n')
+        fresh(plan)
+        manifest=destination/'manifest.json'
+        # Atomic no-replace completion marker. It cannot expose a partly
+        # written JSON manifest or replace another process's marker.
+        os.link(pending,manifest);owned.append(manifest)
+    except BaseException:
+        for path in reversed(owned):
+            try:path.unlink(missing_ok=True)
+            except OSError:pass
+        try:destination.rmdir()
+        except OSError:pass
+        raise
+    # Completion has committed. A leftover pending hard link is harmless; do
+    # not report a completed group as failed for this cosmetic cleanup.
+    try:pending.unlink()
+    except OSError:pass
+    return dict(status='emitted-core-exports',profile=PROFILE,output_dir=str(destination),
+        manifest='manifest.json',entries=[p['entry'] for p in plan['manifest']['entries']],
+        revision=plan['manifest']['revision'],core_admission='not-run')
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description='Candidate pure Surface export groups')
+    parser.add_argument('source',type=Path)
+    parser.add_argument('--entry',action='append',required=True)
+    parser.add_argument('--output-dir',type=Path,required=True)
+    parser.add_argument('--calls',choices=('inline','shared'),default='inline')
+    args=parser.parse_args(argv)
+    try:
+        # A missing destination is part of this command's contract. Refuse
+        # before planning, then rely on exclusive mkdir to close the race.
+        if args.output_dir.exists() or args.output_dir.is_symlink():
+            raise ExportGroupError('S_OUTPUT_EXISTS','export output directory must not exist')
+        print(json.dumps(publish(prepare(args.source,args.entry,calls=args.calls),args.output_dir)))
+        return 0
+    except Diagnostic as error:
+        diagnostic=error.record()
+    except ExportGroupError as error:
+        diagnostic=dict(code=error.code,message=str(error))
+    except OSError as error:
+        diagnostic=dict(code='S_IO',message=error.strerror or str(error))
+    except subprocess.CalledProcessError:
+        diagnostic=dict(code='S_TOOL',message='could not capture checked source revision')
+    print(json.dumps(dict(status='rejected-core-exports',profile=PROFILE,diagnostic=diagnostic)),file=sys.stderr)
+    return 2
+
+
+if __name__=='__main__':raise SystemExit(main())
