@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+resource RasterPacket read context:word
+private foreign trusted nounwind proc input c ff_sun_input in job:word width:word height:word palette:word ok = err =
+private foreign trusted nounwind proc acquire c ff_sun_packet_get in job:word capacity:word reason?:word ok = err = reason
+private foreign trusted nounwind proc header c ff_sun_packet_header in job:word w:word h:word depth:word kind:word ok = err =
+private foreign trusted nounwind proc row c ff_sun_write_row in job:word y:word at:word value:word run:word rle:word next?:word saved?:word held?:word ok = next saved held err =
+private foreign trusted nounwind proc flush c ff_sun_write_token in job:word at:word value:word run:word next?:word ok = next err =
+private foreign trusted nounwind proc finish c ff_sun_packet_finish in job:word start:word end:word ok = err =
+private foreign trusted nounwind proc publish c ff_sun_packet_publish in job:word size:word ok = err =
+private foreign trusted nounwind proc discard c ff_sun_packet_drop in job:word ok = err =
+
+proc sun_encode_frame in job:word w:word h:word mode:word rle:word invalid:word code?:word ok = code err =
+  locals depth:word len?:word pitch?:word raw?:word start:word cap:word pal:word kind:word at:word y:word seed:word run:word next?:word saved?:word held?:word owner:word packet:RasterPacket
+  lt 0 w else bad
+  lt 0 h else bad
+  lt 0 mode else bad
+  le mode 4 else bad
+  select.eq depth mode 4 24 8
+  select.eq depth mode 1 1 depth
+  call sun_layout w depth len pitch else bad
+  select.eq pal mode 2 1024 0
+  call input job len h pal else bad
+  select.eq start pal 0 32 800
+  add kind rle 1
+  call byte_extent h pitch 2147483583 raw else bad
+  mul cap raw kind
+  add cap cap start
+  le cap 2147483583 else bad
+  call acquire job cap code else done
+  set owner job
+  pack packet owner
+  call header job w h depth kind else cancel
+  set at start
+  set y 0
+  set run 0
+  set seed 0
+rows: call row job y at seed run rle next saved held else cancel
+  set at next
+  set seed saved
+  set run held
+  drop next
+  drop saved
+  drop held
+  add y y 1
+  lt y h -> rows pending
+pending: eq run 0 -> complete token
+token: call flush job at seed run next else cancel
+  set at next
+  drop next
+complete: call finish job start at else cancel
+  set code 0
+  unpack packet owner
+  call publish owner at -> done done
+cancel: set code invalid
+  unpack packet owner
+  call discard owner -> done done
+bad: set code invalid
+done: return ok
+end
