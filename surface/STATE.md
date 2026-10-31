@@ -50,6 +50,14 @@ runtime observations retain their original pins; this is reconciliation only.
 Paired C78 checks pass with 656 reviewed sources. The local targeted Core name
 exercise also passes 728 issued-body/original-name/visit checks.
 
+Public C79 `93e51d5e` is preserved at merge `b9f2fff1`. Fresh tools repeat the
+same complete 66-client Source/Core/C reconciliation and two exact queries.
+Source continues checking every selected payload, including `_` patterns;
+Core's new discarded-word spelling is not permission to erase a domain guard.
+Local paired checks pass C79 / 659 reviewed sources. Fresh conformance passes
+215 positive/rejection fixtures, 23 bounded oracle inputs, 44 native storage
+programs and four native Rust-host inputs. Earlier runtime pins remain unchanged.
+
 Published loop checkpoint `1d962454` is pushed and notified. Core requested a
 Surface caller for `av1_sized_obu_header`, now public in `73cc91b3`; `a255992e`
 is fast-forwarded locally. The endpoint takes one read-only byte view retained

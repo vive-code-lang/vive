@@ -167,7 +167,18 @@ def validate_aliases(data):
     assert set(commands)==wanted_commands and set(runs)==wanted_runs and data['native_observations']==126
 
 
+def expand_reconciliation(data):
+    if 'format' not in data:return deepcopy(data)
+    assert data['format']=='word-byte-reconciliation-delta-v1'
+    assert data['base']=='issued-reconciliation.json'
+    assert set(data['changes'])=={'source_revision','core_tools_built_from'}
+    base=json.loads((HERE.parents[4]/'docs/research/results/borrowed-byte-calls'/data['base']).read_text())
+    assert 'format' not in base
+    return {**base,**data['changes']}
+
+
 def validate_reconciliation(data):
+    data=expand_reconciliation(data)
     import importlib
     word=importlib.import_module('surface.tests.libraries.multi-output.evidence')
     assert data['status']=='passed' and data['source_dirty'] is False and data['runtime_reexecuted'] is False

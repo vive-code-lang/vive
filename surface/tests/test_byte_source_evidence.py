@@ -69,5 +69,17 @@ class ByteSourceEvidence(unittest.TestCase):
             with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
                 evidence.validate_reconciliation(changed)
 
+    def test_c79_scalar_output_omission_preserves_explicit_source_guards(self):
+        archived=json.loads(REPORT.with_name('c79-reconciliation.json').read_text())
+        data=evidence.expand_reconciliation(archived)
+        evidence.validate_reconciliation(data)
+        self.assertEqual(data['core_tools_built_from'][:8],'b9f2fff1')
+        for defect in ('base','commands'):
+            changed=deepcopy(archived)
+            if defect=='base':changed['base']='../anything.json'
+            else:changed['changes']['commands']=[]
+            with self.subTest(defect=defect),self.assertRaises(AssertionError):
+                evidence.expand_reconciliation(changed)
+
 
 if __name__=='__main__':unittest.main()

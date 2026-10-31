@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "internal-byte-runtime-and-host-qualified",
-    "summary": "Internal byte execution qualifies26934 Reference/81018 native with432 guarded windows;126 native host-publication controls.860 full units plus2 added evidence groups. Fresh1f6f8d7e tools regenerate66 word/byte clients with exact Source replies/Core/C. C78/656-source and reader checks pass. Normal CLI remains closed; byte semantic mutations and packet integration next.",
+    "summary": "Internal byte execution26934 Reference/81018 native,432 guarded windows and126 host publication controls. Public C79 preserved at b9f2fff1;66 word/byte clients still emit exact Core/C and APIs. Paired659-source checks and215-fixture conformance pass. Normal bytes stay closed; byte mutants and actual packet bridge next.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -1453,9 +1453,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "1f6f8d7e",
-    "current_core_review": "7a38cb80",
-    "current_core_sources": 656
+    "current_core_integration": "b9f2fff1",
+    "current_core_review": "9922b8f3",
+    "current_core_sources": 659
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3157,7 +3157,7 @@
     "surface_reference": 26934,
     "surface_native": 81018,
     "surface_guarded_windows": 432,
-    "evidence_groups": 4,
+    "evidence_groups": 6,
     "host_publication": "docs/research/results/borrowed-byte-calls/host-publication.json",
     "host_publication_source": "bc13b91b",
     "host_native": 126,
@@ -3168,7 +3168,11 @@
     "reconciled_source_api": 66,
     "reconciled_admissions": 66,
     "reconciled_exact_c": 66,
-    "reconciled_queries": 2
+    "reconciled_queries": 2,
+    "c79_reconciliation": "docs/research/results/borrowed-byte-calls/c79-reconciliation.json",
+    "c79_core_tools": "b9f2fff1",
+    "c79_core_revision": 79,
+    "c79_reviewed_sources": 659
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

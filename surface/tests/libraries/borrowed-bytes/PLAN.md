@@ -112,8 +112,20 @@ retains the source boundary. No normal syntax freeze, new foreign grant, native
 refinement proof, whole-agent token result or deployment improvement follows
 from this proposal.
 
-Paired C78 review: normal S-LIBRARY-001 and all existing profile/host grants remain
+Paired review, C78 at qualification and C79 now: normal S-LIBRARY-001 and the byte profile/host grants remain
 unchanged. This internal option reuses Core's checked `bytes` and call-window
-rules; it adds no Core instruction, escaping view or authority. Keep both normal
-specifications and compatibility mappings unchanged until the Surface execution
-and deliberate paired admission gates are completed.
+rules; it adds no Core instruction, escaping view or authority. Do not promote
+the normal Surface byte profile or claim a complete connector before its
+deliberate paired admission gate.
+
+C79 adds Core's explicit success-only scalar-result `_`. Surface keeps capturing
+and checking every selected payload, including an ignored pattern field. Core's
+word type does not establish a narrower Surface domain. Discarding that word
+early is eligible only after proving that no required check is lost.
+
+After preserving C79 at merge `b9f2fff1`, fresh tools repeat the complete
+66-client [reconciliation](../../../../docs/research/results/borrowed-byte-calls/c79-reconciliation.json):
+same Source replies, Core, C and declaration queries. No runtime observations
+are reexecuted or relabeled by this check.
+The normalized command transcript is identical to the preceding run; its small
+record reconstructs the complete receipts losslessly with the two fresh Git pins.
