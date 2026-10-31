@@ -513,32 +513,26 @@ letter:
   return ok
 end
 
-# A URL query value from Go's form encoder consists of unreserved ASCII,
-# a plus for space, and percent-escaped octets. Decode one complete octet.
+# Decode one form-query octet. An unescaped ampersand separates parameters,
+# and Go discards a parameter containing an unescaped semicolon.
 private proc http_query_octet in text:bytes at:word next?:word value?:word ok = next value err =
-  locals ch:word lower:word digit:word pos:word high:word low:word
+  locals ch:word pos:word high:word low:word
   bytes.load ch text at ?
   eq ch 37 -> percent plus
 plus:
-  eq ch 43 -> space letter
+  eq ch 43 -> space literal
 space:
   set ch 32
   jump plain
-letter:
-  or lower ch 32
-  sub lower lower 97
-  lt lower 26 -> plain number
-number:
-  sub digit ch 48
-  lt digit 10 -> plain dash
-dash:
-  eq ch 45 -> plain dot
-dot:
-  eq ch 46 -> plain underscore
-underscore:
-  eq ch 95 -> plain tilde
-tilde:
-  eq ch 126 ?
+literal:
+  lt 32 ch ?
+  eq ch 127 -> invalid amp
+amp:
+  eq ch 38 -> invalid semicolon
+semicolon:
+  eq ch 59 -> invalid plain
+invalid:
+  return err
 plain:
   set value ch
   add next at 1
@@ -553,6 +547,197 @@ percent:
   shl high high 4
   or value high low
   add next pos 1
+  return ok
+end
+
+private table catalog_query_words u8
+  110 97 109 101  # name
+  103 101 116 95 105 110 97 99 116 105 118 101  # get_inactive
+  118 101 114 115 105 111 110 95 105 100  # version_id
+  99 111 108 108 101 99 116 105 111 110 95 105 100  # collection_id
+end
+
+private proc catalog_word in encoded:bytes start:word width:word same?:word ok = same err =
+  locals n:word i:word j:word next:word value:word expected:word
+  bytes.len n encoded
+  set i 0
+  set j 0
+again:
+  lt i n else done
+  lt j width else different
+  call http_query_octet encoded i next value ?
+  add expected start j
+  call catalog_query_words expected ?
+  eq value expected else different
+  set i next
+  add j j 1
+  drop next
+  drop value
+  jump again
+done:
+  select.eq same j width 1 0
+  return ok
+different:
+  set same 0
+  return ok
+end
+
+# strconv.ParseBool accepts six spellings for each value.
+private proc catalog_bool in text:bytes value?:word ok = value err =
+  locals size:word pos:word used:word bits:word next:word octet:word
+  bytes.len size text
+  set pos 0
+  set used 0
+  set bits 0
+scan:
+  lt pos size else parsed
+  lt used 5 ?
+  call http_query_octet text pos next octet ?
+  shl bits bits 8
+  or bits bits octet
+  add used used 1
+  set pos next
+  drop next
+  drop octet
+  jump scan
+parsed:
+  eq used 1 -> single full
+single:
+  eq bits 49 -> yes true_letter
+true_letter:
+  eq bits 48 -> no letter
+letter:
+  or bits bits 32
+  eq bits 116 -> yes false_letter
+false_letter:
+  eq bits 102 ?
+  jump no
+full:
+  eq used 4 -> four five
+four:
+  eq bits 0x74727565 -> yes title_true
+title_true:
+  eq bits 0x54727565 -> yes upper_true
+upper_true:
+  eq bits 0x54525545 ?
+  jump yes
+five:
+  eq used 5 ?
+lower_false:
+  eq bits 0x66616c7365 -> no title_false
+title_false:
+  eq bits 0x46616c7365 -> no upper_false
+upper_false:
+  eq bits 0x46414c5345 ?
+no:
+  set value 0
+  return ok
+yes:
+  set value 1
+  return ok
+end
+
+# Return the first name, version ID, collection ID and Boolean. Bad percent escapes drop their
+# parameter as in net/url.ParseQuery; unknown options have no catalog effect.
+private proc catalog_options in line:bytes start:word tail:word code?:word selector?:word count?:word inactive?:word version_at?:word version_len?:word collection_at?:word collection_len?:word ok = code selector count inactive version_at version_len collection_at collection_len err =
+  locals at:word width:word pair:word key:word value_at:word value_size:word end:word same:word flag:word have_flag:word ch:word found:word length:word include:word version:word version_size:word collection:word collection_size:word
+  bytes.load ch line start ?
+  eq ch 63 ?
+  add at start 1
+  set found 0
+  set length 0
+  set include 0
+  set have_flag 0
+  set version 0
+  set version_size 0
+  set collection 0
+  set collection_size 0
+raw:
+  lt at tail else begin
+  bytes.load ch line at ?
+  lt 32 ch ?
+  eq ch 127 -> invalid next_byte
+next_byte:
+  add at at 1
+  jump raw
+invalid:
+  return err
+begin:
+  add at start 1
+scan:
+  lt at tail else done
+  sub width tail at
+  call byte_find line[at,width] 0 38 pair ?
+  add end at pair
+  call byte_find line[at,pair] 0 61 key ?
+  add value_at at key
+  lt value_at end -> equals bare
+equals:
+  add value_at value_at 1
+bare:
+  sub value_size end value_at
+  call http_query_valid line[at,key] else skip_pair
+  call http_query_valid line[value_at,value_size] else skip_pair
+  call catalog_word line[at,key] 0 4 same ?
+  eq same 1 -> name maybe_flag
+name:
+  eq found 0 else advance
+  set found value_at
+  set length value_size
+  jump advance
+maybe_flag:
+  drop same
+  call catalog_word line[at,key] 4 12 same ?
+  eq same 1 -> boolean other
+boolean:
+  eq have_flag 0 else advance
+  call catalog_bool line[value_at,value_size] flag else bad_bool
+  set include flag
+  set have_flag 1
+  drop flag
+  jump advance
+bad_bool:
+  set code 32
+  set selector value_at
+  set count value_size
+  set inactive 0
+  set version_at 0
+  set version_len 0
+  set collection_at 0
+  set collection_len 0
+  return ok
+other:
+  drop same
+  call catalog_word line[at,key] 16 10 same ?
+  eq same 1 -> version_id collection_id
+version_id:
+  eq version 0 else advance
+  set version value_at
+  set version_size value_size
+  jump advance
+collection_id:
+  drop same
+  call catalog_word line[at,key] 26 13 same ?
+  eq same 1 else advance
+  eq collection 0 else advance
+  set collection value_at
+  set collection_size value_size
+advance:
+  drop same
+skip_pair:
+  add at end 1
+  drop pair
+  drop key
+  jump scan
+done:
+  set code 6
+  set selector found
+  set count length
+  set inactive include
+  set version_at version
+  set version_len version_size
+  set collection_at collection
+  set collection_len collection_size
   return ok
 end
 
@@ -590,7 +775,6 @@ done:
   return ok
 end
 
-# Resolve the request shape before the application looks up a named store.
 # Point document paths use the stock route and the collection in that path.
 private proc http_registry_route in line:bytes method?:word action?:word id_at?:word id_len?:word show_deleted?:word selector_at?:word selector_len?:word collection_at?:word collection_len?:word ok = method action id_at id_len show_deleted selector_at selector_len collection_at collection_len err =
   locals space:word path:word pos:word op:word v1:word same:word ch:word name:word width:word size:word tail:word version:word code:word selector:word count:word
@@ -642,23 +826,22 @@ lookup:
   set code 6
   eq pos tail -> result filtered
 filtered:
-  drop same
-  call http_word line[pos,6] 110 6 0 same ?
-  eq same 1 ?
-  add selector pos 6
-  le selector tail ?
-  sub count tail selector
-  call http_query_valid line[selector,count] ?
+  drop code
+  drop selector
+  drop count
+  call catalog_options line pos tail code selector count show_deleted id_at id_len collection_at collection_len ?
+  jump finish
 result:
-  set method op
-  set action code
+  set show_deleted 0
   set id_at 0
   set id_len 0
-  set show_deleted 0
-  set selector_at selector
-  set selector_len count
   set collection_at 0
   set collection_len 0
+finish:
+  set method op
+  set action code
+  set selector_at selector
+  set selector_len count
   return ok
 end
 

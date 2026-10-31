@@ -30,12 +30,11 @@ done:
   return ok
 end
 
-proc json_string in text:bytes out:mutbytes at:word next?:word ok = next err =
+# Append a previously validated UTF-8 slice inside an open JSON string.
+proc json_string_content in text:bytes out:mutbytes at:word next?:word ok = next err =
   locals n:word i:word pos:word ch:word short:word after:word two:word scalar:word
-  call valid_utf8 text ?
   bytes.len n text
-  bytes.store out at 34 ?
-  add pos at 1
+  set pos at
   set i 0
 again:
   lt i n else finish
@@ -89,8 +88,18 @@ copy:
   add pos pos 1
   jump again
 finish:
-  bytes.store out pos 34 ?
-  add next pos 1
+  set next pos
+  return ok
+end
+
+proc json_string in text:bytes out:mutbytes at:word next?:word ok = next err =
+  locals start:word endpos:word
+  call valid_utf8 text ?
+  bytes.store out at 34 ?
+  add start at 1
+  call json_string_content text out start endpos ?
+  bytes.store out endpos 34 ?
+  add next endpos 1
   return ok
 end
 

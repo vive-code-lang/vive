@@ -35,6 +35,15 @@ python3 -B ports/defradb/natural_rest_server/directory_example.py "$work/build" 
 python3 -B ports/defradb/natural_rest_server/example.py "$work/build"
 ```
 
+The stock `collection describe` command accepts the `CollectionID` and `VersionID` returned by schema registration. The IDs resolve after the directory reopens. An unknown collection ID returns an empty array. An unknown version ID reports that the version was not found.
+
+```sh
+# The initial Users version above has the same collection and version ID.
+users_id=bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq
+doccli collection describe --collection-id "$users_id"
+doccli collection describe --version-id "$users_id"
+```
+
 ## Request scope
 
 A schema POST accepts one or more independent scalar collection declarations. Each collection can have one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object or an array of objects. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.

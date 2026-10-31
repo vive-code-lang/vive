@@ -60,6 +60,14 @@ struct collection *registry_find(struct registry *registry, const uint8_t *name,
     return NULL;
 }
 
+bool registry_read_metadata(struct collection *entry) {
+    uint8_t work[NATURAL_COLLECTION_METADATA_WORK];
+    uint64_t status;
+    return vive_natural_collection_metadata(entry->schema.sdl, entry->schema.sdl_size,
+        NULL, 0, 0, entry->metadata, sizeof(entry->metadata), work, sizeof(work),
+        &status, &entry->metadata_size) && status == 200;
+}
+
 static bool load_collection(struct registry *registry, const char *parent, int parent_fd,
                             const char *name, const char *client, registry_check_store check_store) {
     struct stat subdir;
@@ -74,13 +82,7 @@ static bool load_collection(struct registry *registry, const char *parent, int p
               !strcmp(name, (const char *)entry->schema.name) &&
               lstat(entry->store, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 &&
               check_store(client, entry->store, &entry->schema, false);
-    if (ok) {
-        uint8_t work[NATURAL_COLLECTION_METADATA_WORK];
-        uint64_t status;
-        ok = vive_natural_collection_metadata(entry->schema.sdl, entry->schema.sdl_size,
-            NULL, 0, 0, entry->metadata, sizeof(entry->metadata), work, sizeof(work),
-            &status, &entry->metadata_size) && status == 200;
-    }
+    if (ok) ok = registry_read_metadata(entry);
     if (ok) ok = insert(registry, entry);
     if (!ok) free_collection(entry);
     free(sdl);
