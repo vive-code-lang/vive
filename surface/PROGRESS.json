@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "public-costs-qualified-bundle-control-next",
-    "summary": "Pure public groups remain qualified;904 full units pass. Actual public cost baseline and deferred replay retain40 groups/560 commands each; grouping helps these successful workflows, but import cleanup has mixed live timings. Paired snapshot72 groups/936 commands gives only0.6-1.7% median paired full-command reduction with mixed directions. Next investigate named-Core/export-many bundle controls; no new bundle admission or speed headline.",
+    "status": "named-bundle-control-qualified-producer-under-test",
+    "summary": "Named existing-export control qualifies10 modules/18 exact C products,86 Reference/258 native,11 refusals and admitted wrong-entry detection. Optional Python bundle producer is under test; no CLI bundle flag or normal admission. Default group outputs remain unchanged.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -305,10 +305,12 @@
       "surface/PROGRESS.json",
       "docs/research/borrowed-byte-calls.md",
       "surface/tests/libraries/borrowed-bytes/av1/costs/",
-      "surface/tests/libraries/borrowed-bytes/av1/batch/"
+      "surface/tests/libraries/borrowed-bytes/av1/batch/",
+      "surface/tools/export_groups.py",
+      "surface/tests/export-groups/"
     ],
     "next": [
-      "Freeze and qualify a strong existing named-export multi-entry Core/library control with original literal oracles; inspect export-many/public ABI and batching costs before adding any Surface bundle option.",
+      "Qualify the unregistered bundle producer against the retained named-export controls, including actual Core/reference/native and privacy/refusal paths, before paired public-tool review.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3329,6 +3331,15 @@
     "public_cost_deferred": "docs/research/results/export-groups/public-costs-deferred.json",
     "paired_dispatch": "docs/research/results/export-groups/dispatch-paired.json",
     "paired_groups": 72,
-    "paired_commands": 936
+    "paired_commands": 936,
+    "bundle_control": "docs/research/results/export-groups/named-bundle-control.json",
+    "bundle_control_source": "07e963a5",
+    "bundle_control_groups": 10,
+    "bundle_control_exact_c": 18,
+    "bundle_control_reference": 86,
+    "bundle_control_native": 258,
+    "bundle_control_refusals": 11,
+    "bundle_control_mutation_detected": true,
+    "bundle_admitted": false
   }
 }

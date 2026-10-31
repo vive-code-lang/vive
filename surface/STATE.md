@@ -32,9 +32,14 @@ refusals. Actual sequential cost replay is mixed; controlled paired snapshots
 at `07d72b8a` retain 72 groups / 936 commands and only 0.6–1.7% median paired
 full-command reduction with mixed directions. No reliable workflow speedup is
 claimed for import cleanup. All 904 units pass. Read [costs](tests/export-groups/COSTS.md).
-Next freeze and qualify named Core/export-many controls for one multi-entry
-library, preserving the original literal oracles and default outputs; no bundle
-option is admitted yet. Core expertise was requested on the shared board.
+Named Core/export-many controls now qualify at `07e963a5`, retained at
+`f0cfeb34`: ten modules, 18 exact separate/bulk C products, 86 Reference /
+258 native observations, eleven duplicate/private-root refusals, and an
+admitted wrong-entry binding caught by the independent oracle. An optional
+Python bundle producer is under test; no CLI bundle flag is admitted. It uses
+ordinary named exports/imports and the same completion marker. Next qualify
+actual Core/reference/native behavior against that stronger existing control,
+then review public tooling. Default per-entry outputs remain unchanged.
 
 The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
 `ffc635ff`, observers `31e45bce`. Existing normal single-export baseline

@@ -28,12 +28,14 @@ def fresh(plan):
         raise ExportGroupError('S_STALE','source or import target changed during export planning')
 
 
-def prepare(source,entries,*,calls='inline'):
+def prepare(source,entries,*,calls='inline',bundle=False):
     if not 1<=len(entries)<=MAX_ENTRIES or any(not isinstance(e,str) or
             not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',e) for e in entries) or len(set(entries))!=len(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select one to eight distinct public entry names')
     if calls not in ('inline','shared'):
         raise ExportGroupError('S_EXPORT_GROUP','unknown export call strategy')
+    if not isinstance(bundle,bool):
+        raise ExportGroupError('S_EXPORT_GROUP','bundle selection must be boolean')
     logical=Path(source).absolute();graph=Graph(logical)
     root=graph.read(graph.entry,Token('',1,1,graph.entry.name));checked=graph.check(root)
     if checked.library or checked.resources or checked.externals or hasattr(checked,'operation_profile'):
@@ -43,13 +45,19 @@ def prepare(source,entries,*,calls='inline'):
     for entry in entries:checked.host_entry(entry)
     files={};products=[]
     for index,entry in enumerate(entries):
-        text,mappings=(Emitter(checked).program_export(entry) if calls=='inline' else emit_shared(checked,entry))
+        export_name='bundle_entry_'+str(index) if bundle else None
+        text,mappings=(Emitter(checked).program_export(entry,export_name=export_name) if calls=='inline'
+            else emit_shared(checked,entry,export_name=export_name))
         stem=str(index)+'-'+entry;core=stem+'.vive';mapping=stem+'.map.json'
         files[core]=text
         files[mapping]=json.dumps(dict(source=logical.name,mappings=mappings),indent=2)+'\n'
-        products.append(dict(entry=entry,core=core,source_map=mapping,core_entry='surface_export',api=checked.api(entry)))
+        products.append(dict(entry=entry,core=core,source_map=mapping,
+            core_entry=export_name or 'surface_export',api=checked.api(entry)))
     manifest=dict(schema_version=1,status='emitted-core-exports',profile=PROFILE,source=logical.name,
         revision=source_revision(graph,root),calls=calls,core_admission='not-run',entries=products,**revision_scope(root))
+    if bundle:
+        manifest['core_module']='exports.vive'
+        files['exports.vive']='import storage\n'+''.join('import '+p['core']+'\n' for p in products)
     plan=dict(logical=logical,graph=graph,files=files,manifest=manifest)
     fresh(plan)
     return plan
@@ -87,7 +95,8 @@ def publish(plan,destination):
     except OSError:pass
     return dict(status='emitted-core-exports',profile=PROFILE,output_dir=str(destination),
         manifest='manifest.json',entries=[p['entry'] for p in plan['manifest']['entries']],
-        revision=plan['manifest']['revision'],core_admission='not-run')
+        revision=plan['manifest']['revision'],core_admission='not-run',
+        **({'core_module':plan['manifest']['core_module']} if 'core_module' in plan['manifest'] else {}))
 
 
 def main(argv=None):

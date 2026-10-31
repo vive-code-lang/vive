@@ -40,6 +40,59 @@ class ExportGroups(unittest.TestCase):
                 product=groups.prepare(source,['A','a'])
                 names=list(product['files']);self.assertEqual(len(names),len({n.casefold() for n in names}))
 
+    def test_internal_bundle_uses_existing_named_exports_and_ordered_imports(self):
+        for calls in ('inline','shared'):
+            plan=groups.prepare(HERE/'program.vive',ENTRIES,calls=calls,bundle=True)
+            default=groups.prepare(HERE/'program.vive',ENTRIES,calls=calls)
+            checked=load(HERE/'program.vive')
+            self.assertEqual(plan['files']['exports.vive'],
+                'import storage\nimport 0-square.vive\nimport 1-small.vive\nimport 2-doubled.vive\nimport 3-classify.vive\n')
+            self.assertEqual(plan['manifest']['core_module'],'exports.vive')
+            self.assertEqual(plan['manifest']['revision'],default['manifest']['revision'])
+            self.assertNotIn('core_module',default['manifest']);self.assertNotIn('exports.vive',default['files'])
+            for index,item in enumerate(plan['manifest']['entries']):
+                root='bundle_entry_'+str(index)
+                text,mapping=(Emitter(checked).program_export(item['entry'],export_name=root) if calls=='inline'
+                    else emit_shared(checked,item['entry'],export_name=root))
+                self.assertEqual(item['core_entry'],root)
+                self.assertEqual(plan['files'][item['core']],text)
+                self.assertEqual(json.loads(plan['files'][item['source_map']])['mappings'],mapping)
+                self.assertEqual(item['api'],default['manifest']['entries'][index]['api'])
+        private=groups.prepare(HERE/'bundle-privacy.vive',['twice'],calls='shared',bundle=True)
+        self.assertIn('private proc surface_fn_1 ',private['files']['0-twice.vive'])
+
+    def test_internal_bundle_completion_includes_module_and_refuses_late_failures(self):
+        for fault in ('none','source','io'):
+            with self.subTest(fault=fault),tempfile.TemporaryDirectory() as path:
+                directory=Path(path);source=self.source(directory);destination=directory/'bundle'
+                plan=groups.prepare(source,ENTRIES,bundle=True);original=Path.open
+                def open_file(file,*args,**kwargs):
+                    if file==destination/'exports.vive':
+                        if fault=='io':raise OSError('independent aggregation write failure')
+                        if fault=='source':
+                            with original(source,'a') as stream:stream.write('\n// source changed before completion\n')
+                    return original(file,*args,**kwargs)
+                with patch.object(Path,'open',open_file):
+                    if fault=='none':receipt=groups.publish(plan,destination)
+                    else:
+                        with self.assertRaises((OSError,groups.ExportGroupError)):groups.publish(plan,destination)
+                if fault=='none':
+                    self.assertEqual(receipt['core_module'],'exports.vive')
+                    self.assertEqual(json.loads((destination/'manifest.json').read_text()),plan['manifest'])
+                    self.assertEqual((destination/'exports.vive').read_text(),plan['files']['exports.vive'])
+                else:self.assertFalse(destination.exists())
+
+    def test_bundle_requires_boolean_selection_and_remains_unregistered(self):
+        for value in ('true',1,None):
+            with self.subTest(value=value),self.assertRaises(groups.ExportGroupError):
+                groups.prepare(HERE/'program.vive',['square'],bundle=value)
+        with tempfile.TemporaryDirectory() as path:
+            destination=Path(path)/'not-published'
+            result=subprocess.run([str(HERE.parents[2]/'surface/vive'),'emit-core-exports',str(HERE/'program.vive'),
+                '--entry','square','--bundle','--output-dir',str(destination)],capture_output=True,text=True,timeout=10)
+            self.assertEqual(result.returncode,2);self.assertIn('unrecognized arguments: --bundle',result.stderr)
+            self.assertFalse(destination.exists())
+
     def test_invalid_last_private_duplicate_and_over_budget_entries_publish_nothing(self):
         with tempfile.TemporaryDirectory() as path:
             directory=Path(path);source=self.source(directory)

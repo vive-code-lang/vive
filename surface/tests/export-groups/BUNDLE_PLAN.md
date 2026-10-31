@@ -35,3 +35,20 @@ or DefraDB parity. Any future optional Source bundle should preserve current
 defaults, guards, source revisions and failure/publication contracts and receive
 paired tooling review before admission. Core implementation and owner-held ports
 remain untouched.
+
+## Control checkpoint and candidate boundary
+
+Receiver `07e963a5`, retained by `f0cfeb34`, passes all ten modules, eighteen
+exact separate/bulk C products, 86 Reference / 258 native observations, eleven
+visibility/duplicate refusals and the admitted wrong-entry holdout. The raw
+[control](../../../docs/research/results/export-groups/named-bundle-control.json)
+retains every command. The CLI still has no bundle option.
+
+The next producer is internal `prepare(..., bundle=True)`. It names each root
+`bundle_entry_N`, adds an ordinary `exports.vive` importing module, and returns
+that relative `core_module` in the manifest/receipt. Default plans retain their
+current products and manifest shape. Source freshness, exclusive output creation
+and the final atomic completion marker cover the importing module too. This is
+source generation, not Core admission or a native library build. Compare its
+Core, maps, APIs and actual reference/native observations with the already
+qualified control before public registration; preserve all original oracles.
