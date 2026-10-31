@@ -325,8 +325,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 392,
-      "atlas_local_links": 68813,
+      "atlas_html_pages": 395,
+      "atlas_local_links": 69346,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -349,7 +349,10 @@
       "packet_reader_git_base": "497d8008",
       "header_cost_doc_layouts": 20,
       "header_cost_reader_git_base": "f501a8f7",
-      "header_cost_release_doc_layouts": 20
+      "header_cost_release_doc_layouts": 20,
+      "normal_group_spec_layouts": 16,
+      "normal_group_doc_layouts": 20,
+      "normal_group_reader_git_base": "85e454af"
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1463,8 +1466,8 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "dc155782",
-    "current_core_review": "1bd6b443",
+    "current_core_integration": "85e454af",
+    "current_core_review": "ec63d39e",
     "current_core_sources": 668
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -3226,7 +3229,9 @@
     "optimizer_reconciliation": "docs/research/results/borrowed-byte-calls/optimizer-reconciliation.json",
     "optimizer_core_tools": "0a7cc588",
     "c80_reconciliation": "docs/research/results/borrowed-byte-calls/c80-reconciliation.json",
-    "c80_core_tools": "dc155782"
+    "c80_core_tools": "dc155782",
+    "scalar_call_reconciliation": "docs/research/results/borrowed-byte-calls/scalar-call-reconciliation.json",
+    "scalar_call_core_tools": "85e454af"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
@@ -3304,6 +3309,10 @@
     "normal_native": 228,
     "normal_refusal_commands": 16,
     "focused_groups": 11,
-    "full_units": 900
+    "full_units": 900,
+    "latest_replay": "docs/research/results/export-groups/scalar-call-normal.json",
+    "latest_core_tools": "85e454af",
+    "latest_reference": 76,
+    "latest_native": 228
   }
 }

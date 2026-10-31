@@ -43,6 +43,14 @@ original pins. Next measure actual public compiler commands, including their
 manifest/revision costs, before optimizing startup or claiming a user-workflow
 speedup. Later provider support needs immutable dependency binding across phases.
 
+The newer scalar-call lookup and independent media ports are preserved at
+`85e454af`. Rebuilt tools reproduce all 66 legacy clients exactly, and actually
+repeat the normal export-group 76 Reference / 228 native observations with all
+16 original products unchanged. Local C80 conformance remains 217/23/45/4.
+Both spec readers pass 16 theme/viewport cases plus motion/offline/keyboard;
+the public tool/plan/checkpoint readers pass 20 Chromium layouts. Static atlas
+checks pass 395 HTML pages and 69,346 local links. Old timing pins are unchanged.
+
 Export-group receiver `bf8bcb81`, tools `0a7cc588`, is now qualified: all 30
 clients preserve the separately emitted and earlier qualified Source/APIs/maps,
 rebased Core and exact C. Actual Core admits every client. Selected independent
