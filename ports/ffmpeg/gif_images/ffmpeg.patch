@@ -82,3 +82,61 @@
  
  static av_cold int gif_encode_close(AVCodecContext *avctx)
  {
+--- a/libavcodec/gifdec.c
++++ b/libavcodec/gifdec.c
+@@ -21,6 +21,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/mem.h"
+ #include "libavutil/opt.h"
+ #include "avcodec.h"
+@@ -62,6 +63,9 @@
+      * should be used upon disposal */
+     uint8_t *stored_img;
+     int stored_img_size;
++#if CONFIG_LIBVIVE_GIF_IMAGES
++    uint8_t previous[16];
++#endif
+     int stored_bg_color;
+ 
+     GetByteContext gb;
+@@ -77,6 +81,9 @@
+     int trans_color;    /**< color value that is used instead of transparent color */
+ } GifState;
+ 
++#if CONFIG_LIBVIVE_GIF_IMAGES
++#include <vive_gif_decode.inc>
++#else
+ static void gif_read_palette(GifState *s, uint32_t *pal, int nb)
+ {
+     int i;
+@@ -452,6 +459,8 @@
+     return AVERROR_EOF;
+ }
+ 
++#endif
++
+ static av_cold int gif_decode_init(AVCodecContext *avctx)
+ {
+     GifState *s = avctx->priv_data;
+@@ -468,6 +477,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_GIF_IMAGES
++#define gif_decode_frame gif_checked_decode
++#else
+ static int gif_decode_frame(AVCodecContext *avctx, AVFrame *rframe,
+                             int *got_frame, AVPacket *avpkt)
+ {
+@@ -520,6 +532,8 @@
+ 
+     return bytestream2_tell(&s->gb);
+ }
++
++#endif
+ 
+ static av_cold int gif_decode_close(AVCodecContext *avctx)
+ {
