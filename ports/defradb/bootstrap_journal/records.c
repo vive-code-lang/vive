@@ -423,15 +423,22 @@ static bool match_attributes(int source, int target, struct attribute_work *w, b
     return true;
 }
 
-static bool preserve_attributes(int source, int target) {
+static bool preserve_access(int source, int target, mode_t mode) {
     ssize_t a = flistxattr(source, NULL, 0);
     if (a < 0) return io_error("list journal attributes");
     ssize_t b = flistxattr(target, NULL, 0);
     if (b < 0) return io_error("list replacement attributes");
-    if (!a && !b) return true;
-    struct attribute_work *w = malloc(sizeof *w);
-    if (!w) return io_error("allocate journal attribute copy");
-    bool ok = match_attributes(source, target, w, true) && match_attributes(source, target, w, false);
+    struct attribute_work *w = NULL;
+    bool ok = false;
+    if (a || b) {
+        w = malloc(sizeof *w);
+        if (!w) return io_error("allocate journal attribute copy");
+        if (!match_attributes(source, target, w, true)) goto done;
+    }
+    // Install or clear the ACL before applying its corresponding mode mask.
+    if (fchmod(target, mode & 07777) < 0) { io_error("set batch mode"); goto done; }
+    ok = !w || match_attributes(source, target, w, false);
+done:
     free(w);
     return ok;
 }
@@ -444,9 +451,9 @@ bool records_publish(const char *path, const void *rows, size_t count) {
     int dir = directory(path, &name);
     if (dir < 0) return io_error("open journal directory");
     char header[journal.header_size], stage[48];
-    int fd = -1;
-    struct stat old, replacement;
-    bool ok = false, anonymous = false, named = false;
+    int fd = -1, stage_dir = -1;
+    struct stat old, replacement, private_dir;
+    bool ok = false, anonymous = false, named = false, private_name = false;
     uint64_t nonce;
     if (!lock_dir(dir)) goto done;
     if (fstat(journal.fd, &old) < 0) { io_error("stat journal"); goto done; }
@@ -454,11 +461,20 @@ bool records_publish(const char *path, const void *rows, size_t count) {
     if (old.st_nlink != 1) { records_invalid("batch requires one journal name"); goto done; }
     if (getentropy(&nonce, sizeof nonce) < 0) { io_error("choose batch name"); goto done; }
     snprintf(stage, sizeof stage, ".defradb-batch-%016jx", (uintmax_t)nonce);
-    fd = openat(dir, ".", O_TMPFILE | O_RDWR | O_CLOEXEC, 0600);
+    // The fallback inode has a name while we write it. Even a reader allowed
+    // by the final file ACL must not be able to open that speculative image.
+    if (mkdirat(dir, stage, 0700) < 0) { io_error("create private batch directory"); goto done; }
+    stage_dir = openat(dir, stage, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (stage_dir < 0 || fstat(stage_dir, &private_dir) < 0) { io_error("open private batch directory"); goto done; }
+    if ((private_dir.st_mode & 0077) || private_dir.st_uid != geteuid()) {
+        records_invalid("batch staging directory is not private"); goto done;
+    }
+    private_name = true;
+    fd = openat(stage_dir, ".", O_TMPFILE | O_RDWR | O_CLOEXEC, 0600);
     if (fd >= 0) anonymous = true;
     else {
         if (errno != EOPNOTSUPP && errno != EISDIR && errno != EINVAL) { io_error("open unnamed batch"); goto done; }
-        fd = openat(dir, stage, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        fd = openat(stage_dir, "image", O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
         if (fd < 0) { io_error("create batch image"); goto done; }
         named = true;
     }
@@ -467,8 +483,7 @@ bool records_publish(const char *path, const void *rows, size_t count) {
         !write_at(fd, rows, count * journal.width, journal.header_size)) goto done;
     if ((old.st_uid != replacement.st_uid || old.st_gid != replacement.st_gid) &&
         fchown(fd, old.st_uid, old.st_gid) < 0) { io_error("set batch owner"); goto done; }
-    if (fchmod(fd, old.st_mode & 07777) < 0) { io_error("set batch mode"); goto done; }
-    if (!preserve_attributes(journal.fd, fd)) goto done;
+    if (!preserve_access(journal.fd, fd, old.st_mode)) goto done;
     if (fstat(fd, &replacement) < 0) { io_error("stat batch metadata"); goto done; }
     if (old.st_mode != replacement.st_mode || old.st_uid != replacement.st_uid || old.st_gid != replacement.st_gid) {
         records_invalid("replacement ownership or mode differs");
@@ -478,31 +493,40 @@ bool records_publish(const char *path, const void *rows, size_t count) {
     do { synced = fsync(fd); } while (synced < 0 && errno == EINTR);
     if (synced < 0) { io_error("sync batch metadata and data"); goto done; }
     if (anonymous) {
-        if (link_file(fd, dir, stage) < 0) { io_error("name batch image"); goto done; }
+        if (link_file(fd, stage_dir, "image") < 0) { io_error("name batch image"); goto done; }
         named = true;
     }
-    if (!named_inode(dir, stage, &replacement) || !named_inode(dir, name, &old)) goto done;
-    if (renameat2(dir, stage, dir, name, RENAME_EXCHANGE) < 0) { io_error("publish batch image"); goto done; }
+    if (!named_inode(dir, stage, &private_dir) || !named_inode(stage_dir, "image", &replacement) ||
+        !named_inode(dir, name, &old)) goto done;
+    if (renameat2(stage_dir, "image", dir, name, RENAME_EXCHANGE) < 0) { io_error("publish batch image"); goto done; }
     named = false; // The stage now names the displaced inode.
     if (!named_inode(dir, name, &replacement)) goto done;
-    if (!named_inode(dir, stage, &old)) {
+    if (!named_inode(stage_dir, "image", &old)) {
         // Preserve a substituted destination rather than removing it.
-        if (renameat2(dir, stage, dir, name, RENAME_EXCHANGE) == 0) named = true;
+        if (renameat2(stage_dir, "image", dir, name, RENAME_EXCHANGE) == 0) named = true;
         goto done;
     }
     int previous = journal.fd;
     journal.fd = fd; // Keep the named inode locked even if its directory sync fails.
     fd = -1;
-    if (unlinkat(dir, stage, 0) < 0) io_error("remove previous batch image");
-    else if (sync_dir(dir)) {
-        journal.end = (off_t)journal.header_size + (off_t)(count * journal.width);
-        ok = true;
+    if (unlinkat(stage_dir, "image", 0) < 0) io_error("remove previous batch image");
+    else if (sync_dir(stage_dir) && named_inode(dir, stage, &private_dir)) {
+        if (unlinkat(dir, stage, AT_REMOVEDIR) < 0) io_error("remove private batch directory");
+        else {
+            private_name = false;
+            if (sync_dir(dir)) {
+                journal.end = (off_t)journal.header_size + (off_t)(count * journal.width);
+                ok = true;
+            }
+        }
     }
     if (close(previous) < 0) ok = io_error("close previous journal");
 done:
-    if (named && fd >= 0 && fstat(fd, &replacement) == 0 && named_inode(dir, stage, &replacement))
-        unlinkat(dir, stage, 0);
+    if (named && fd >= 0 && fstat(fd, &replacement) == 0 && named_inode(stage_dir, "image", &replacement))
+        unlinkat(stage_dir, "image", 0);
+    if (private_name && named_inode(dir, stage, &private_dir)) unlinkat(dir, stage, AT_REMOVEDIR);
     if (fd >= 0) close(fd);
+    if (stage_dir >= 0) close(stage_dir);
     close(dir);
     return ok;
 }
