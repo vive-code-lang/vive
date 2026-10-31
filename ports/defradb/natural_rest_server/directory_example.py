@@ -62,6 +62,10 @@ with tempfile.TemporaryDirectory() as temporary:
         assert request(address, config, 'document', 'get', '--collection-name', 'Users', john)['age'] == 27
         assert request(address, config, 'document', 'get', '--collection-name', 'People', ada)['nick'] == 'Ada'
         assert request(address, config, 'query', '{People{nick}}') == {'data': {'People': [{'nick': 'Ada'}]}}
+        request(address, config, 'document', 'add', '--collection-name', 'People', '{"nick":"Jo"}')
+        rows = request(address, config, 'query', '{People{nick}}')['data']['People']
+        page = request(address, config, 'query', '{People(offset:1,limit:1){nick}}')
+        assert len(rows) == 2 and page['data']['People'] == rows[1:]
         request(address, config, 'document', 'get', '--collection-name', 'Users', ada, status=1)
         flag, = request(address, config, 'document', 'add', '--collection-name', 'Flags',
                         '{"flag":false}')

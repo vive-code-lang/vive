@@ -55,6 +55,12 @@ static const uint8_t *take(struct cursor *cursor, size_t n) {
 
 static size_t u16le(const uint8_t *p) { return p[0] | ((size_t)p[1] << 8); }
 
+static uint64_t u64le(const uint8_t *p) {
+    uint64_t value = 0;
+    for (unsigned i = 0; i < 8; ++i) value |= (uint64_t)p[i] << (8 * i);
+    return value;
+}
+
 static bool take_name(struct cursor *cursor, struct point_name *name) {
     const uint8_t *length = take(cursor, 2);
     if (!length) return false;
@@ -70,6 +76,15 @@ bool point_plan_open(struct point_plan *plan, const uint8_t *bytes, size_t size)
     if (!flags || !(plan->doc = take(&payload, 40)) ||
         !take_name(&payload, &plan->response) || !take_name(&payload, &plan->source)) return false;
     plan->flags = *flags;
+    if (plan->flags & VIVE_POINT_ROOT_WINDOW) {
+        const uint8_t *window = take(&payload, 18);
+        if (!window) return false;
+        plan->offset = u64le(window + 2);
+        plan->limit = u64le(window + 10);
+        plan->window_errors.size = u16le(window);
+        plan->window_errors.data = take(&payload, plan->window_errors.size);
+        if (!plan->window_errors.data) return false;
+    }
     // Each selection has an ordinal and two length-prefixed, nonempty names.
     size_t capacity = payload.left / 8;
     if (!capacity || !(plan->fields = calloc(capacity, sizeof(*plan->fields)))) return false;
@@ -154,9 +169,9 @@ struct validation {
     uint8_t work[2 * VIVE_POINT_REQUEST_JSON_MAX], object[2 * VIVE_POINT_REQUEST_JSON_MAX];
 };
 
-static enum point_plan_status emit(struct validation *v, size_t size) {
+static enum point_plan_status emit(struct validation *v, const uint8_t *object, size_t size) {
     if ((v->count && fputc(',', v->errors) == EOF) ||
-        fwrite(v->object, 1, size, v->errors) != size) return POINT_PLAN_INTERNAL;
+        fwrite(object, 1, size, v->errors) != size) return POINT_PLAN_INTERNAL;
     ++v->count;
     return POINT_PLAN_VALID;
 }
@@ -177,7 +192,7 @@ static enum point_plan_status unknown(struct validation *v, struct point_name fi
                             v->object, sizeof(v->object), &written);
     free(names);
     // A large registry may have more than twelve eligible suggestions.
-    return ok ? emit(v, written) : POINT_PLAN_UNSUPPORTED;
+    return ok ? emit(v, v->object, written) : POINT_PLAN_UNSUPPORTED;
 }
 
 static enum point_plan_status conflict(struct validation *v, struct point_name response,
@@ -186,7 +201,55 @@ static enum point_plan_status conflict(struct validation *v, struct point_name r
     if (!vive_point_conflict(response.data, response.size, left.data, left.size,
                              right.data, right.size, v->work, sizeof(v->work),
                              v->object, sizeof(v->object), &written)) return POINT_PLAN_INTERNAL;
-    return emit(v, written);
+    return emit(v, v->object, written);
+}
+
+static enum point_plan_status int_argument_error(struct validation *v, unsigned argument,
+                                                 unsigned kind, struct point_name literal) {
+    // The printed GraphQL literal can grow before JSON repeats it in the message.
+    size_t scratch = 12 * literal.size + 128, output = 2 * scratch + 128;
+    size_t temporary = kind == 3 ? scratch : 0;
+    uint8_t *buffer = malloc(scratch + temporary + output);
+    if (!buffer) return POINT_PLAN_INTERNAL;
+    uint8_t *object = buffer + scratch + temporary;
+    uint64_t written;
+    bool ok = true;
+    if (kind == 3) {
+        ok = vive_point_window_list(literal.data, literal.size, buffer, scratch,
+                                    buffer + scratch, temporary, &written);
+        if (ok) literal = (struct point_name){buffer + scratch, written};
+        kind = 0;
+    }
+    if (ok) ok = vive_point_int_error(literal.data, literal.size, argument, kind,
+                                      buffer, scratch, object, output, &written);
+    enum point_plan_status status = ok ? emit(v, object, written) : POINT_PLAN_INTERNAL;
+    free(buffer);
+    return status;
+}
+
+static enum point_plan_status validate_window(struct validation *v, const struct point_plan *root) {
+    struct cursor errors = {root->window_errors.data, root->window_errors.size};
+    size_t next_ordinal = 0;
+    while (errors.left) {
+        const uint8_t *event = take(&errors, 6);
+        if (!event || event[0] < 1 || event[0] > 2 || u16le(event + 2) < next_ordinal) return POINT_PLAN_INTERNAL;
+        next_ordinal = u16le(event + 2) + 1;
+        unsigned type = event[1] & 127;
+        size_t width = u16le(event + 4);
+        const uint8_t *data = take(&errors, width);
+        if (!data || type > 3) return POINT_PLAN_INTERNAL;
+        struct point_name literal = {data, width};
+        if (type && root->collection) {
+            unsigned kind = type == 3 ? 3 : type - 1;
+            enum point_plan_status status = int_argument_error(v, event[0], kind, literal);
+            if (status != POINT_PLAN_VALID) return status;
+        }
+        if (event[1] & 128) {
+            enum point_plan_status status = int_argument_error(v, event[0], 2, (struct point_name){0});
+            if (status != POINT_PLAN_VALID) return status;
+        }
+    }
+    return POINT_PLAN_VALID;
 }
 
 static enum point_plan_status validate_row(struct validation *v, struct point_plan *root) {
@@ -194,6 +257,8 @@ static enum point_plan_status validate_row(struct validation *v, struct point_pl
         enum point_plan_status status = unknown(v, root->source, NULL);
         if (status != POINT_PLAN_VALID) return status;
     }
+    enum point_plan_status window = validate_window(v, root);
+    if (window != POINT_PLAN_VALID) return window;
     size_t n = root->field_count;
     struct point_field *ordered[n];
     memset(ordered, 0, sizeof(ordered));

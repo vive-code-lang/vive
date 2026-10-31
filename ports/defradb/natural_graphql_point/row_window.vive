@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import syntax.vive
+import ../../../core/std/ascii.vive
+import ../natural_json/syntax_quote.vive
+
+
+# Read a nullable signed Int and retain invalid scalar tokens for the GraphQL errors.
+proc graphql_int32_literal in src:bytes start:word scratch:mutbytes next?:word bound?:word kind?:word ok = next bound kind err =
+  locals ch:word first:word width:word mark:word end:word integral:word digits:word limit:word used:word magnitude:word overflow:word
+  bytes.load ch src start ?
+  eq ch 34 -> string maybe_number
+string:
+  call json_string src start scratch end width ?
+  set kind 80
+  jump invalid
+maybe_number:
+  eq ch 45 -> number digit
+digit:
+  sub mark ch 48
+  lt mark 10 -> number word
+word:
+  call graphql_name src start first width ?
+  add end first width
+  eq width 4 -> null_check wrong
+null_check:
+  bytes.read mark src first u32be ?
+  eq mark 0x6e756c6c -> null wrong
+null:
+  set kind 0
+  jump invalid
+number:
+  call span_number src start end integral ?
+  # Leading-zero forms cannot be split into two adjacent number tokens.
+  bytes.load ch src end else integral_check
+  sub mark ch 48
+  le 10 mark ?
+integral_check:
+  eq end integral else wrong
+  bytes.load ch src start ?
+  set digits start
+  set limit 0x7fffffff
+  eq ch 45 -> negative magnitude_value
+negative:
+  add digits digits 1
+  set limit 0x80000000
+magnitude_value:
+  call ascii_uint src digits limit used magnitude overflow ?
+  eq used end ?
+  eq overflow 0 else wrong
+  eq ch 45 -> signed positive
+signed:
+  sub bound 0 magnitude
+  jump numeric
+positive:
+  set bound magnitude
+numeric:
+  set kind 4
+  set next end
+  return ok
+wrong:
+  set kind 16
+invalid:
+  set bound 0xffffffffffffffff
+  set next end
+  return ok
+end
+
+# An invalid list literal is stored as source. Printing reuses the same
+# scalar parser, Go string quoting and GraphQL separators during preflight.
+private proc window_list in src:bytes start:word work:mutbytes out:mutbytes print:word next?:word written?:word ok = next written err =
+  locals pos:word at:word ch:word first:word after:word value:word kind:word width:word used:word added:word
+  call sdl_punct src start 91 pos ?
+  set used 0
+  eq print 0 -> empty open
+open:
+  bytes.store out 0 91 ?
+  set used 1
+empty:
+  set first 1
+scan:
+  call sdl_skip src pos at ?
+  bytes.load ch src at ?
+  eq ch 93 -> close scalar
+scalar:
+  call graphql_int32_literal src at work after value kind ?
+  eq print 0 -> advance separator
+separator:
+  eq first 1 -> render comma
+comma:
+  bytes.write out used u16be 0x2c20 ?
+  add used used 2
+render:
+  eq kind 80 -> text maybe_null
+text:
+  drop after
+  call json_string src at work after width ?
+  call syntax_quote work[0,width] out used added ?
+  drop width
+  set used added
+  drop added
+  jump advance
+maybe_null:
+  eq kind 0 -> null raw
+null:
+  # The pinned AST printer spells this list element <nil>. Go JSON escapes its angles.
+  bytes.write out used u64be 0x5c75303033636e69 ?
+  add used used 8
+  bytes.write out used u32be 0x6c5c7530 ?
+  add used used 4
+  bytes.write out used u16be 0x3033 ?
+  add used used 2
+  bytes.store out used 101 ?
+  add used used 1
+  jump advance
+raw:
+  sub width after at
+  call byte_copy src[at,width] out[used,width] added ?
+  drop width
+  add used used added
+  drop added
+advance:
+  set first 0
+  set pos after
+  drop at
+  drop after
+  drop value
+  drop kind
+  jump scan
+close:
+  eq print 0 -> finish bracket
+bracket:
+  bytes.store out used 93 ?
+  add used used 1
+finish:
+  add next at 1
+  set written used
+  return ok
+end
+
+proc point_window_list in literal:bytes work:mutbytes out:mutbytes written?:word ok = written err =
+  locals next:word size:word used:word
+  call window_list literal 0 work out 1 next used ?
+  bytes.len size literal
+  eq next size ?
+  set written used
+  return ok
+end
+
+# Event = argument, type/duplicate flags, source ordinal, u16 literal size, bytes.
+proc row_window_argument in src:bytes colon:word argument:word ordinal:word duplicate:word out:mutbytes events:word next?:word bound?:word end?:word ok = next bound end err =
+  locals start:word ch:word cap:word first:word room:word after:word value:word kind:word mode:word width:word copied:word pos:word
+  call sdl_skip src colon start ?
+  bytes.len cap out
+  add first events 6
+  le first cap ?
+  sub room cap first
+  bytes.load ch src start ?
+  eq ch 91 -> list scalar
+list:
+  # The nonprinting path only needs scratch for decoding a string element.
+  call window_list src start out[first,room] out[0,0] 0 after copied ?
+  drop copied
+  set value 0
+  set mode 3
+  jump source
+scalar:
+  call graphql_int32_literal src start out[first,room] after value kind ?
+  eq kind 4 -> valid maybe_null
+maybe_null:
+  eq kind 0 -> null invalid
+null:
+  set value 0
+valid:
+  set mode 0
+  set width 0
+  jump event
+invalid:
+  eq kind 80 -> string token
+string:
+  drop after
+  call json_string src start out[first,room] after width ?
+  set mode 2
+  jump invalid_bound
+token:
+  set mode 1
+source:
+  sub width after start
+  call byte_copy src[start,width] out[first,width] copied ?
+invalid_bound:
+  set value 0
+event:
+  eq duplicate 0 -> decide repeated
+repeated:
+  or mode mode 128
+decide:
+  eq mode 0 -> unchanged record
+unchanged:
+  set end events
+  jump done
+record:
+  bytes.store out events argument ?
+  add pos events 1
+  bytes.store out pos mode ?
+  add pos pos 1
+  bytes.write out pos u16le ordinal ?
+  add pos pos 2
+  bytes.write out pos u16le width ?
+  add end first width
+done:
+  set next after
+  set bound value
+  return ok
+end

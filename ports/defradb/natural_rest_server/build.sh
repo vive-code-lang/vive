@@ -21,12 +21,15 @@ exporter="$core/.lake/build/bin/nativeC"
 "$exporter" export-many "$port/natural_graphql_point/point.vive" "$out" \
     point_field vive_graphql_point_field point_value vive_graphql_point_value point_scan_stream vive_graphql_point_scan_stream
 "$exporter" export-many "$port/natural_graphql_point/errors.vive" "$out" \
-    point_unknown vive_point_unknown point_conflict vive_point_conflict
+    point_unknown vive_point_unknown point_conflict vive_point_conflict point_int_error vive_point_int_error
+"$exporter" export "$port/natural_graphql_point/row_window.vive" point_window_list vive_point_window_list > "$out/point_window_list.c"
+"$exporter" export "$port/natural_graphql_window/window.vive" collection_window vive_graphql_collection_window > "$out/collection_window.c"
 "$port/natural_rest/build.sh" "$core" "$out/policy"
 "$port/natural_collection_metadata/build.sh" "$core" "$out/collection"
 "${CC:-clang}" -std=c11 -O2 -I"$port/../../core/runtime" "$src/server.c" "$src/registry.c" "$src/graphql.c" "$src/point_plan.c" \
     "$out/point_request.c" "$out/vive_graphql_point_field.c" "$out/vive_graphql_point_value.c" \
     "$out/vive_graphql_point_scan_stream.c" "$out/vive_point_unknown.c" "$out/vive_point_conflict.c" \
+    "$out/vive_point_int_error.c" "$out/point_window_list.c" "$out/collection_window.c" \
     "$out/vive_rest_schema.c" "$out/vive_natural_schema_version_order.c" "$out/declaration.c" \
     "$out/command.c" "$out/batch_members.c" "$out/field_error.c" "$out/syntax_error.c" "$out/document.c" "$out/collection/"*.c \
     "$out/policy/rest_mutation_reply.c" "$out/policy/rest_reject.c" "$out/policy/rest_scalar_error.c" \

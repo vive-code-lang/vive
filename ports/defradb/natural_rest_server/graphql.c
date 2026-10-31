@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "application.h"
 #include "point_plan.h"
+#include "../natural_graphql_window/window.h"
 #include "../natural_graphql_point/point.h"
 #include "../natural_graphql_point/request.h"
 #include "../natural_rest/reply.h"
@@ -42,51 +43,72 @@ struct collection_row {
     struct frame view;
 };
 
-static bool collect_rows(struct backend *child, bool inclusive, struct collection_row *heads[2]) {
-    // Each successful page carries the next big-endian journal cursor and up to six DocIDs.
-    uint8_t request[11] = {10, 1, 36};
-    struct collection_row **tail[2] = {&heads[0], &heads[1]};
-    for (;;) {
-        struct frame page;
-        if (!rest_backend_exchange(child, request, sizeof(request), &page) || page.size < 10 ||
-            page.data[0] || page.data[1] || (page.size - 10) % 40) return false;
-        if (page.size == 10) return true;
-        memcpy(request + 3, page.data + 2, 8);
-        for (size_t offset = 10; offset < page.size; offset += 40) {
-            const uint8_t *doc = page.data + offset;
-            struct frame view;
-            if (!rest_current_view(child, doc, inclusive, &view)) return false;
-            if (view.size == 2) continue;
-            struct collection_row *row = malloc(sizeof(*row));
-            if (!row) return false;
-            memcpy(row->doc, doc, sizeof(row->doc));
-            row->view = view;
-            row->next = NULL;
-            unsigned stream = view.data[2] != 0;
-            *tail[stream] = row;
-            tail[stream] = &row->next;
+struct collection_scan {
+    struct collection_row *heads[2], **tails[2];
+    struct frame page;
+    uint8_t request[11];
+    size_t offset;
+    bool exhausted;
+};
+
+// Advance until every eligible status stream has a head or the journal ends.
+static bool fill_heads(struct backend *child, bool inclusive, struct collection_scan *scan) {
+    while (!scan->exhausted && (!scan->heads[0] || (inclusive && !scan->heads[1]))) {
+        struct frame *page = &scan->page;
+        if (scan->offset == page->size) {
+            if (!rest_backend_exchange(child, scan->request, sizeof(scan->request), page) || page->size < 10 ||
+                page->data[0] || page->data[1] || (page->size - 10) % 40) return false;
+            if (page->size == 10) {
+                scan->exhausted = true;
+                break;
+            }
+            memcpy(scan->request + 3, page->data + 2, 8);
+            scan->offset = 10;
         }
+        const uint8_t *doc = page->data + scan->offset;
+        scan->offset += 40;
+        struct frame view;
+        if (!rest_current_view(child, doc, inclusive, &view)) return false;
+        if (view.size == 2) continue;
+        struct collection_row *row = malloc(sizeof(*row));
+        if (!row) return false;
+        memcpy(row->doc, doc, sizeof(row->doc));
+        row->view = view;
+        row->next = NULL;
+        unsigned stream = view.data[2] != 0;
+        *scan->tails[stream] = row;
+        scan->tails[stream] = &row->next;
     }
+    return true;
 }
 
-static bool write_scan(FILE *out, struct backend *child, const struct point_plan *root) {
-    struct collection_row *heads[2] = {0};
-    bool ok = collect_rows(child, root->flags & VIVE_POINT_ROOT_SHOW_DELETED, heads), first = true;
-    while (ok && (heads[0] || heads[1])) {
+static bool write_scan(FILE *out, struct backend *child, const struct point_plan *root, uint64_t action) {
+    struct collection_scan scan = {.request = {10, 1, 36}};
+    scan.tails[0] = &scan.heads[0];
+    scan.tails[1] = &scan.heads[1];
+    uint64_t consumed = 0;
+    bool ok = true, first = true;
+    while (ok && action != VIVE_WINDOW_STOP) {
+        ok = fill_heads(child, root->flags & VIVE_POINT_ROOT_SHOW_DELETED, &scan);
+        if (!ok || (!scan.heads[0] && !scan.heads[1])) break;
         uint64_t selected;
-        ok = vive_graphql_point_scan_stream(heads[0] ? heads[0]->doc : NULL, heads[0] ? 40 : 0,
-                                            heads[1] ? heads[1]->doc : NULL, heads[1] ? 40 : 0, &selected);
+        ok = vive_graphql_point_scan_stream(scan.heads[0] ? scan.heads[0]->doc : NULL, scan.heads[0] ? 40 : 0,
+                                            scan.heads[1] ? scan.heads[1]->doc : NULL, scan.heads[1] ? 40 : 0, &selected);
         if (!ok) break;
-        struct collection_row *row = heads[selected];
-        ok = (first || fputc(',', out) != EOF) && write_row(out, root, row->doc, &row->view);
-        first = false;
-        heads[selected] = row->next;
+        struct collection_row *row = scan.heads[selected];
+        if (action == VIVE_WINDOW_EMIT) {
+            ok = (first || fputc(',', out) != EOF) && write_row(out, root, row->doc, &row->view);
+            first = false;
+        }
+        scan.heads[selected] = row->next;
+        if (!row->next) scan.tails[selected] = &scan.heads[selected];
         free(row);
+        if (ok) ok = vive_graphql_collection_window(root->limit, root->offset, ++consumed, &action);
     }
     for (size_t i = 0; i < 2; ++i) {
-        while (heads[i]) {
-            struct collection_row *row = heads[i];
-            heads[i] = row->next;
+        while (scan.heads[i]) {
+            struct collection_row *row = scan.heads[i];
+            scan.heads[i] = row->next;
             free(row);
         }
     }
@@ -94,8 +116,12 @@ static bool write_scan(FILE *out, struct backend *child, const struct point_plan
 }
 
 static bool write_point(FILE *out, struct application *app, const struct point_plan *root) {
+    uint64_t action;
+    if (!vive_graphql_collection_window(root->limit, root->offset, 0, &action)) return false;
+    bool scan = root->flags & VIVE_POINT_ROOT_SCAN;
+    if (action == VIVE_WINDOW_STOP || (!scan && action == VIVE_WINDOW_SKIP)) return true;
     if (app->registry.fd >= 0 && !rest_activate_collection(app, root->collection)) return false;
-    if (root->flags & VIVE_POINT_ROOT_SCAN) return write_scan(out, &app->child, root);
+    if (scan) return write_scan(out, &app->child, root, action);
     struct frame view;
     if (!rest_current_view(&app->child, root->doc, root->flags & VIVE_POINT_ROOT_SHOW_DELETED, &view))
         return false;
