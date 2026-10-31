@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../rates.vive
+
+# A multi-block packet must agree on its frame length and output sample
+# class. All alignments, predictor modes and clip bounds come from flags.
+proc wv_block_header in data:bytes expected:word samples?:word flags?:word crc?:word code?:word ok = samples flags crc code err =
+  locals n:word mode:word checksum:word
+  set n 0
+  bytes.read n data 0 u32le else short
+  eq n expected else mismatch
+  bytes.read mode data 4 u32le else short
+  bytes.read checksum data 8 u32le else short
+  set samples n
+  set flags mode
+  set crc checksum
+  set code 0
+  return ok
+short: set code 1
+  jump invalid
+mismatch: set code 2
+invalid: set samples n
+  set flags 0
+  set crc 0
+  return ok
+end
+
+proc wv_block_mode in flags:word later:word previous:word s16:word s32:word flt:word format?:word bytes?:word depth?:word multi?:word stereo?:word stereo_in?:word joint?:word hybrid?:word bitrate?:word post?:word minclip?:word maxclip?:word mode?:word ok = format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode err =
+  locals fmt:word bpp:word bits:word field:word shift:word st:word bound:word low:word storage:word
+  and field flags 3
+  add bits field 1
+  shl bits bits 3
+  and field flags 0x80000080
+  eq field 0 -> integer real
+real: set fmt flt
+  set storage 2
+  set bpp 4
+  jump consistency
+integer: le bits 16 -> short wide
+short: set fmt s16
+  set storage 0
+  set bpp 2
+  jump consistency
+wide: set fmt s32
+  set storage 1
+  set bpp 4
+consistency: eq later 0 -> alignment unchanged
+unchanged: eq fmt previous ?
+alignment: shr field flags 13
+  and field field 31
+  shl shift bpp 3
+  sub shift shift bits
+  add shift shift field
+  le shift 31 ?
+  set mode storage
+  set format fmt
+  set bytes bpp
+  set depth bits
+  set post shift
+  and field flags 0x1800
+  select.eq multi field 0x1800 0 1
+  and field flags 4
+  select.eq st field 0 1 0
+  set stereo st
+  and field flags 0x40000000
+  select.eq stereo_in field 0 st 0
+  and joint flags 16
+  and hybrid flags 8
+  and bitrate flags 0x200
+  sub field bits 1
+  shl bound 1 field
+  sub low 0 bound
+  and minclip low 0xffffffff
+  sub maxclip bound 1
+  return ok
+end
+
+proc wv_block_rate in flags:word custom:word factor:word hz?:word code?:word ok = hz code err =
+  locals rate:word product:word
+  shr rate flags 23
+  and rate rate 15
+  eq rate 15 -> declared table
+table: call wv_standard_rate rate ?
+  jump multiply
+declared: lt 0 custom else missing
+  set rate custom
+multiply: mul product rate factor
+  le product 0x7fffffff else overflow
+  set hz product
+  set code 0
+  return ok
+missing: set hz 0
+  set code 1
+  return ok
+overflow: set hz 0
+  set code 2
+  return ok
+end
+
+# An excess channel after already-decoded blocks is ignored unless strict
+# errors were requested. The first block cannot succeed without a channel.
+proc wv_block_channel in offset:word stereo:word channels:word strict:word invalid:word next?:word action?:word status?:word ok = next action status err =
+  locals room:word
+  lt offset channels else excess
+  sub room channels offset
+  lt stereo room else excess
+  add next offset stereo
+  add next next 1
+  set action 0
+  set status 0
+  return ok
+excess: set next offset
+  eq offset 0 -> refuse trailing
+trailing: eq strict 0 -> ignored refuse
+ignored: set action 1
+  set status 0
+  return ok
+refuse: set action 2
+  set status invalid
+  return ok
+end

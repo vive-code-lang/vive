@@ -1,0 +1,497 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ported from the DSD unpackers in FFmpeg 8.1.1 libavcodec/wavpack.c,
+# copyright Konstantin Shishkov and David Bryant.
+import ../../../../core/std/byte_ranges.vive
+
+private proc dsd_planes in left:mutbytes right:mutbytes samples:word stereo:word ok = err =
+  locals n:word bytes:word
+  le samples 150000 ?
+  shl bytes samples 2
+  bytes.len n left
+  le bytes n ?
+  eq stereo 0 -> done two
+two: bytes.len n right
+  le bytes n ?
+done: return ok
+end
+
+# Low bit is a fatal error. The other bits select a native diagnostic, even
+# when FFmpeg conceals the damaged block using the DSD silence pattern.
+private proc dsd_finish in left:mutbytes right:mutbytes samples:word stereo:word crc:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
+  locals bytes:word code:word
+  and crc crc 0xffffffff
+  eq crc expected -> extra_check bad_crc
+bad_crc: set code 2
+  jump damaged
+extra_check: eq extra 0 -> clean check
+check: eq extra_crc 0 -> clean bad_extra
+bad_extra: set code 4
+damaged: eq strict 0 -> silence fail
+fail: add result code 1
+  return ok
+silence: shl bytes samples 2
+  call byte_fill left 0 bytes 0x69 ?
+  eq stereo 0 -> concealed other
+other: call byte_fill right 0 bytes 0x69 ?
+concealed: set result code
+  return ok
+clean: set result 0
+  return ok
+end
+
+proc wv_dsd_copy in src:bytes left:mutbytes right:mutbytes samples:word stereo:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
+  locals n:word input:word offsets:word byte:word crc:word
+  call dsd_planes left right samples stereo ?
+  add n 1 stereo
+  mul n n samples
+  bytes.len input src
+  eq input n else bad
+  set input 0
+  set offsets 0
+  set crc 0xffffffff
+loop: eq input n -> finish one
+one: bytes.load byte src input ?
+  bytes.store left offsets byte ?
+  mul crc crc 3
+  add crc crc byte
+  add input input 1
+  eq stereo 0 -> step two
+two: bytes.load byte src input ?
+  bytes.store right offsets byte ?
+  mul crc crc 3
+  add crc crc byte
+  add input input 1
+step: add offsets offsets 4
+  jump loop
+finish: call dsd_finish left right samples stereo crc expected extra extra_crc strict result ?
+  return ok
+bad: set result 1
+  return ok
+end
+
+# The range decoder shares its 32-bit interval and physical byte cursor
+# across left and right channels, while each channel keeps its own history.
+resource WvDsdRange position:word low:word high:word code:word
+
+private proc dsd_normalize in src:bytes interval:WvDsdRange ok = err =
+  locals at:word low:word high:word code:word diff:word length:word v:word
+  unpack interval at low high code
+  bytes.len length src
+loop: xor diff low high
+  shr diff diff 24
+  eq diff 0 else done
+  lt at length else done
+  bytes.load v src at else failed
+  add at at 1
+  shl code code 8
+  or code code v
+  and code code 0xffffffff
+  shl high high 8
+  or high high 255
+  and high high 0xffffffff
+  shl low low 8
+  and low low 0xffffffff
+  jump loop
+done: pack interval at low high code
+  return ok
+failed: pack interval at low high code
+  return err
+end
+
+private proc dsd_probabilities in src:bytes prob:mutbytes sums:mutbytes lookup:mutbytes offsets:mutbytes start:word bins:word maximum:word next?:word ok = next err =
+  locals at:word stop:word pos:word limit:word bytes:word code:word n:word end:word row:word symbol:word cell:word tally:word total:word copied?:word
+  mul stop bins 256
+  bytes.len n prob
+  le stop n ?
+  shl n stop 1
+  bytes.len end sums
+  le n end ?
+  shl n bins 2
+  bytes.len end offsets
+  le n end ?
+  mul limit bins 1280
+  bytes.len n lookup
+  le limit n ?
+  set at start
+  bytes.len bytes src
+  lt maximum 255 -> compressed verbatim
+verbatim: sub n bytes at
+  lt stop n ?
+  call byte_copy src[at,stop] prob[0,stop] copied ?
+  drop copied
+  add at at stop
+  jump rows
+compressed: set pos 0
+read: lt pos stop else terminator
+  bytes.load code src at ?
+  add at at 1
+  lt maximum code -> zeros value
+value: lt 0 code ?
+  bytes.store prob pos code ?
+  add pos pos 1
+  jump read
+zeros: sub n code maximum
+  sub end stop pos
+  select.lt n n end n end
+  call byte_fill prob pos n 0 ?
+  add pos pos n
+  jump read
+terminator: eq at bytes -> rows skip
+skip: bytes.load code src at ?
+  eq code 0 ?
+  add at at 1
+rows: set row 0
+  set pos 0
+  set total 0
+row_loop: eq row bins -> done begin
+begin: shl n row 2
+  bytes.write offsets n u32le total ?
+  set symbol 0
+  set tally 0
+entries: eq symbol 256 -> next_row entry
+entry: bytes.load code prob pos ?
+  add tally tally code
+  shl cell pos 1
+  bytes.write sums cell u16le tally ?
+  add end total code
+  le end limit ?
+  call byte_fill lookup total code symbol ?
+  set total end
+  add symbol symbol 1
+  add pos pos 1
+  jump entries
+next_row: add row row 1
+  jump row_loop
+done: set next at
+  return ok
+end
+
+private proc dsd_fast_code in src:bytes prob:bytes sums:bytes lookup:bytes offsets:bytes interval:WvDsdRange row:word symbol?:word ok = symbol err =
+  locals at:word low:word high:word code:word base:word cell:word total:word span:word multiple:word rem:word n:word left:word index:word start:word value:word bound:word occur:word
+  unpack interval at low high code
+  shl base row 8
+  add cell base 255
+  shl cell cell 1
+  bytes.read total sums cell u16le else failed
+  lt 0 total else failed
+  sub span high low
+  and span span 0xffffffff
+  divmod multiple rem span total else failed
+  eq multiple 0 -> reload locate
+reload: bytes.len n src
+  sub left n at
+  le 4 left else reset
+  bytes.read code src at u32be else failed
+  add at at 4
+reset: set low 0
+  set high 0xffffffff
+  divmod multiple rem high total else failed
+  lt 0 multiple else failed
+locate: sub n code low
+  and n n 0xffffffff
+  divmod index rem n multiple else failed
+  lt index total else failed
+  shl cell row 2
+  bytes.read start offsets cell u32le else failed
+  add index start index
+  bytes.load value lookup index else failed
+  add cell base value
+  bytes.load occur prob cell else failed
+  eq value 0 -> upper lower
+lower: sub cell cell 1
+  shl cell cell 1
+  bytes.read bound sums cell u16le else failed
+  mul n bound multiple
+  add low low n
+  and low low 0xffffffff
+upper: mul n occur multiple
+  add high low n
+  sub high high 1
+  and high high 0xffffffff
+  pack interval at low high code
+  call dsd_normalize src interval ?
+  set symbol value
+  return ok
+failed: pack interval at low high code
+  return err
+end
+
+private proc dsd_range_done in interval:WvDsdRange ok - err -
+  locals at:word low:word high:word code:word
+  unpack interval at low high code
+  return ok
+end
+
+proc wv_dsd_fast in src:bytes left:mutbytes right:mutbytes prob:mutbytes sums:mutbytes lookup:mutbytes offsets:mutbytes samples:word stereo:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
+  locals area:WvDsdRange hist:word bins:word max:word at?:word code:word low:word high:word pos:word channel:word p0:word p1:word mask:word n:word output:word symbol?:word next:word crc:word
+  call dsd_planes left right samples stereo ?
+  bytes.load hist src 0 else bad
+  le hist 5 else bad
+  shl bins 1 hist
+  bytes.load max src 1 else bad
+  call dsd_probabilities src prob sums lookup offsets 2 bins max at else bad
+  bytes.read code src at u32be else bad
+  add pos at 4
+  set low 0
+  set high 0xffffffff
+  pack area pos low high code
+  set channel 0
+  set p0 0
+  set p1 0
+  sub mask bins 1
+  add n stereo 1
+  mul n n samples
+  set output 0
+  set crc 0xffffffff
+loop: eq n 0 -> finish one
+one: call dsd_fast_code src prob sums lookup offsets area p0 symbol else abort
+  eq channel 0 -> l r
+l: bytes.store left output symbol else abort
+  jump history
+r: bytes.store right output symbol else abort
+history: mul crc crc 3
+  add crc crc symbol
+  and next symbol mask
+  drop symbol
+  sub n n 1
+  eq stereo 0 -> mono pair
+mono: set p0 next
+  jump advance
+pair: set p0 p1
+  set p1 next
+  xor channel channel 1
+  eq channel 0 else loop
+advance: add output output 4
+  jump loop
+finish: call dsd_range_done area ?
+  call dsd_finish left right samples stereo crc expected extra extra_crc strict result ?
+  return ok
+abort: call dsd_range_done area ?
+bad: set result 1
+  return ok
+end
+
+resource WvDsdFilter first:word second:word third:word fourth:word fifth:word sixth:word factor:word prediction:word octet:word
+
+private proc dsd_filter in src:bytes start:word filter?:WvDsdFilter ok = filter err =
+  locals a:word b:word c:word d:word e:word f:word factor:word pred:word byte:word at:word
+  set at start
+  bytes.load a src at ?
+  add at at 1
+  bytes.load b src at ?
+  add at at 1
+  bytes.load c src at ?
+  add at at 1
+  bytes.load d src at ?
+  add at at 1
+  bytes.load e src at ?
+  add at at 1
+  bytes.read factor src at u16le ?
+  sext factor factor 16
+  shl a a 12
+  shl b b 12
+  shl c c 12
+  shl d d 12
+  shl e e 12
+  set f 0
+  sub pred a e
+  set byte 0
+  pack filter a b c d e f factor pred byte
+  return ok
+end
+
+private proc dsd_filter_done in filter:WvDsdFilter ok - err -
+  locals a:word b:word c:word d:word e:word f:word factor:word pred:word byte:word
+  unpack filter a b c d e f factor pred byte
+  return ok
+end
+
+private proc dsd_decay in value:word iterations:word ok = err =
+  locals step:word
+loop: eq iterations 0 -> done adjust
+adjust: sub step 0x10000 value
+  sar step step 8 32
+  add value value step
+  sub iterations iterations 1
+  jump loop
+done: return ok
+end
+
+private proc dsd_prob_table in table:mutbytes initial:word rate_shift:word ok = err =
+  locals bytes:word value:word rate:word count:word i:word at:word mirror:word n:word
+  bytes.len bytes table
+  le 1024 bytes ?
+  set value 0x808000
+  shl rate initial 8
+  add count rate 128
+  shr count count 8
+  call dsd_decay value count ?
+  set i 0
+loop: eq i 128 -> done one
+one: shl at i 2
+  bytes.write table at u32le value ?
+  sub at 255 i
+  shl at at 2
+  sub mirror 0x100ffff value
+  bytes.write table at u32le mirror ?
+  le value 0x10000 -> step adapt
+adapt: mul n rate rate_shift
+  add n n 128
+  sar n n 8 32
+  add rate rate n
+  add count rate 64
+  sar count count 7 32
+  call dsd_decay value count ?
+step: add i i 1
+  jump loop
+done: return ok
+end
+
+private proc dsd_high_bit in src:bytes table:mutbytes range:WvDsdRange filter:WvDsdFilter ok = err =
+  locals at:word low:word high:word code:word a:word b:word c:word d:word e:word f:word factor:word pred:word byte:word index:word prob:word span:word split:word target:word sample:word diff:word n:word delta:word sign:word tmp:word
+  unpack range at low high code
+  unpack filter a b c d e f factor pred byte
+  shr index pred 8
+  and index index 255
+  shl index index 2
+  bytes.read prob table index u32le else failed
+  sub span high low
+  and span span 0xffffffff
+  shr span span 8
+  shr n prob 16
+  mul split span n
+  add split low split
+  and split split 0xffffffff
+  le code split -> one zero
+one: set high split
+  set target 0x010000fe
+  set sample 0xffffffff
+  jump adapt
+zero: add low split 1
+  and low low 0xffffffff
+  set target 0x00010000
+  set sample 0
+adapt: sub delta target prob
+  sar delta delta 8 32
+  add prob prob delta
+  and prob prob 0xffffffff
+  bytes.write table index u32le prob else failed
+  xor diff high low
+  shr diff diff 24
+  eq diff 0 -> available normalize
+available: bytes.len n src
+  lt at n else failed
+normalize: pack range at low high code
+  call dsd_normalize src range else range_failed
+  shl n f 3
+  add pred pred n
+  shl byte byte 1
+  and n sample 1
+  or byte byte n
+  and byte byte 255
+  xor sign pred sample
+  sar sign sign 31 32
+  or sign sign 1
+  shl n f 4
+  sub n pred n
+  xor n n pred
+  sar n n 31 32
+  and sign sign n
+  add factor factor sign
+  and target sample 0x100000
+  sub n target a
+  sar n n 6 32
+  add a a n
+  sub n target b
+  sar n n 4 32
+  add b b n
+  sub n b c
+  sar n n 4 32
+  add c c n
+  sub n c d
+  sar n n 4 32
+  add d d n
+  sub tmp d e
+  sar tmp tmp 4 32
+  add e e tmp
+  sub n tmp f
+  sar n n 3 32
+  add f f n
+  mul n f factor
+  sar n n 2 32
+  sub pred a e
+  add pred pred n
+  pack filter a b c d e f factor pred byte
+  return ok
+failed: pack range at low high code
+range_failed: pack filter a b c d e f factor pred byte
+  return err
+end
+
+private proc dsd_high_byte in filter:WvDsdFilter value?:word ok filter value err filter
+  locals a:word b:word c:word d:word e:word f:word factor:word pred:word byte:word n:word
+  unpack filter a b c d e f factor pred byte
+  add n factor 512
+  sar n n 10 32
+  sub factor factor n
+  mul n f factor
+  sar n n 2 32
+  sub pred a e
+  add pred pred n
+  set value byte
+  pack filter a b c d e f factor pred byte
+  return ok
+end
+
+proc wv_dsd_high in src:bytes left:mutbytes right:mutbytes table:mutbytes samples:word stereo:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
+  locals range:WvDsdRange a?:WvDsdFilter b?:WvDsdFilter initial:word rate:word n:word at:word start:word code:word low:word high:word pos:word end:word bits:word value?:word crc:word
+  call dsd_planes left right samples stereo ?
+  bytes.len n src
+  select.eq start stereo 0 9 16
+  add at start 4
+  le at n else bad
+  bytes.load initial src 0 ?
+  bytes.load rate src 1 ?
+  eq rate 20 else bad
+  call dsd_prob_table table initial rate ?
+  bytes.read code src start u32be ?
+  set low 0
+  set high 0xffffffff
+  pack range at low high code
+  call dsd_filter src 2 a else abort_range
+  select.eq start stereo 0 2 9
+  call dsd_filter src start b else abort_a
+  set pos 0
+  shl end samples 2
+  set crc 0xffffffff
+samples_loop: eq pos end -> finish begin
+begin: set bits 8
+bit: call dsd_high_bit src table range a else abort
+  eq stereo 0 -> step_bit other
+other: call dsd_high_bit src table range b else abort
+step_bit: sub bits bits 1
+  lt 0 bits -> bit output
+output: call dsd_high_byte a value else abort
+  bytes.store left pos value else abort
+  mul crc crc 3
+  add crc crc value
+  drop value
+  eq stereo 0 -> advance other_output
+other_output: call dsd_high_byte b value else abort
+  bytes.store right pos value else abort
+  mul crc crc 3
+  add crc crc value
+  drop value
+advance: add pos pos 4
+  jump samples_loop
+finish: call dsd_filter_done b -> done_a done_a
+done_a: call dsd_filter_done a -> done_range done_range
+done_range: call dsd_range_done range ?
+  call dsd_finish left right samples stereo crc expected extra extra_crc strict result ?
+  return ok
+abort: call dsd_filter_done b -> abort_a abort_a
+abort_a: call dsd_filter_done a -> abort_range abort_range
+abort_range: call dsd_range_done range ?
+bad: set result 1
+  return ok
+end

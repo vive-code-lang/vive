@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import lifetime.vive
+import ../../../../core/std/byte_ranges.vive
+
+private foreign trusted nounwind proc clear_fields c ff_vive_wv_reset_fields in frame:word value:word ok = err =
+private foreign trusted nounwind proc report c ff_vive_wv_decode_log in context:word event:word first:word second:word ok = err =
+
+# The original block index increases sequentially within each packet. A
+# packet may reuse a previously allocated block or append exactly one.
+proc wv_require_block in context:word index:word count:word invalid:word code?:word ok = code err =
+  lt index count -> reuse new
+new: eq index count else refuse
+  call wv_add_block context count invalid code ?
+  return ok
+refuse: set code invalid
+  return ok
+reuse: set code 0
+  return ok
+end
+
+# These byte views are the actual predictor and entropy fields in the FFmpeg
+# frame. Clear them even when the following header is refused.
+proc wv_reset_buffers in frame:word prediction:mutbytes entropy:mutbytes ok = err =
+  locals size:word
+  bytes.len size prediction
+  call byte_fill prediction 0 size 0 ?
+  bytes.len size entropy
+  call byte_fill entropy 0 size 0 ?
+  call clear_fields frame 0 ?
+  return ok
+end
+
+# PCM status contains independent diagnostic bits. DSD encodes one checksum
+# diagnostic above the same refusal bit. The logger retains AVCodecContext
+# and its native format strings across both.
+proc wv_decode_status in context:word dsd:word bits:word remaining:word first:word second:word invalid:word result?:word ok = result err =
+  locals bit:word
+  eq dsd 0 -> pcm checksum
+checksum: shr bit bits 1
+  eq bit 1 -> dsd_main dsd_side
+dsd_main: call report context 1 0 0 ?
+  jump finish
+dsd_side: eq bit 2 else finish
+  call report context 2 0 0 ?
+  jump finish
+pcm: and bit bits 2
+  eq bit 0 -> main short_bits
+short_bits: call report context 0 remaining 0 ?
+main: and bit bits 4
+  eq bit 0 -> side log_main
+log_main: call report context 1 0 0 ?
+side: and bit bits 8
+  eq bit 0 -> sample log_side
+log_side: call report context 2 0 0 ?
+sample: and bit bits 16
+  eq bit 0 -> finish large
+large: call report context 3 first second ?
+finish: and bit bits 1
+  select.eq result bit 0 0 invalid
+  return ok
+end

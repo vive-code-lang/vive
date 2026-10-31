@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# The host owns the registered FFmpeg fields. Taking a field clears its old
+# slot immediately, and moving the resulting reference either publishes it
+# into another slot or releases it through AVRefStruct.
+resource WvReference native:word
+resource WvProgressPool native:word
+resource WvBlockContext native:word
+
+private foreign trusted nounwind proc take_ref c ff_vive_wv_take_ref in ctx:word slot:word value?:word ok = value err =
+private foreign trusted nounwind proc store_ref c ff_vive_wv_store_ref in ctx:word slot:word value:word ok = err =
+private foreign trusted nounwind proc peek_ref c ff_vive_wv_peek_ref in ctx:word slot:word value?:word ok = value err =
+private foreign trusted nounwind proc ref c ff_vive_wv_ref in value:word copy?:word ok = copy err =
+private foreign trusted nounwind proc unref c ff_vive_wv_unref_object in value:word ok = err =
+private foreign trusted nounwind proc set_channels c ff_vive_wv_dsd_count in ctx:word channels:word ok = err =
+private foreign trusted nounwind proc new_dsd c ff_vive_wv_new_dsd in size:word value?:word ok = value err =
+private foreign trusted nounwind proc seed_channel c ff_vive_wv_seed_channel in data:word index:word seed:word ok = err =
+private foreign trusted nounwind proc dsd_table c ff_vive_wv_dsd_table in ctx:word ok = err =
+private foreign trusted nounwind proc get_epoch c ff_vive_wv_new_epoch in ctx:word value?:word ok = value err =
+private foreign trusted nounwind proc finish_thread c ff_vive_wv_finish_thread in ctx:word ok = err =
+private foreign trusted nounwind proc open_context c ff_vive_wv_open_context in ctx:word av:word count:word first?:word ok = first err =
+private foreign trusted nounwind proc new_pool c ff_vive_wv_new_pool in ctx:word value?:word ok = value err =
+private foreign trusted nounwind proc store_pool c ff_vive_wv_store_pool in ctx:word value:word ok = err =
+private foreign trusted nounwind proc take_pool c ff_vive_wv_take_pool in ctx:word value?:word ok = value err =
+private foreign trusted nounwind proc end_pool c ff_vive_wv_end_pool in value:word ok = err =
+private foreign trusted nounwind proc frame_array c ff_vive_wv_frame_array in ctx:word count:word allocated?:word ok = allocated err =
+private foreign trusted nounwind proc new_block c ff_vive_wv_new_block in ctx:word value?:word ok = value err =
+private foreign trusted nounwind proc store_block c ff_vive_wv_store_block in ctx:word index:word count:word value:word ok = err =
+private foreign trusted nounwind proc take_block c ff_vive_wv_take_block in ctx:word index:word value?:word ok = value err =
+private foreign trusted nounwind proc free_block c ff_vive_wv_free_block in value:word ok = err =
+private foreign trusted nounwind proc end_blocks c ff_vive_wv_end_blocks in ctx:word ok = err =
+
+private proc release_ref in item:WvReference ok - err -
+  locals value:word
+  unpack item value
+  call unref value ?
+  return ok
+end
+
+private proc publish_ref in item:WvReference ctx:word slot:word ok ctx slot err ctx slot
+  locals value:word
+  unpack item value
+  call store_ref ctx slot value -> done undo
+undo: call unref value -> refused refused
+refused: return err
+done: return ok
+end
+
+private proc clear_ref in ctx:word slot:word ok = err =
+  locals raw?:word owner:WvReference
+  call take_ref ctx slot raw ?
+  pack owner raw
+  call release_ref owner ?
+  return ok
+end
+
+private proc initialize_history in item:WvReference count:word ok item count err count
+  locals address:word index:word
+  unpack item address
+  set index 0
+seed: lt index count else done
+  call seed_channel address index 0x69 else discard
+  add index index 1
+  jump seed
+done: pack item address
+  return ok
+discard: pack item address
+  call release_ref item -> refused refused
+refused: return err
+end
+
+proc wv_flush_state in ctx:word ok = err =
+  locals slot:word
+  call set_channels ctx 0 ?
+  set slot 0
+  call clear_ref ctx slot ?
+  set slot 1
+  call clear_ref ctx slot ?
+  set slot 2
+  call clear_ref ctx slot ?
+  return ok
+end
+
+# Slot 0 is DSD history, 1 is the current thread epoch and 2 is its predecessor.
+# A failed reset also leaves every prior slot empty, as does a zero-channel flush.
+proc wv_reset_refs in ctx:word channels:word max_channels:word stride:word invalid:word nomem:word code?:word ok = code err =
+  locals raw?:word owner:WvReference size:word slot:word
+  call wv_flush_state ctx ?
+  eq channels 0 -> success allocate
+allocate: le channels max_channels else too_many
+  mul size channels stride
+  call new_dsd size raw ?
+  eq raw 0 -> failed acquired
+acquired: pack owner raw
+  call initialize_history owner channels ?
+  set slot 0
+  call publish_ref owner ctx slot ?
+  call set_channels ctx channels ?
+  call dsd_table ctx ?
+success: set code 0
+  return ok
+failed: set code nomem
+  return ok
+too_many: set code invalid
+  return ok
+end
+
+private proc copy_ref in dst:word src:word slot:word ok = err =
+  locals before?:word after?:word fresh?:word owner:WvReference
+  call peek_ref src slot after ?
+  call peek_ref dst slot before ?
+  eq before after -> done replace
+replace: call ref after fresh ?
+  pack owner fresh
+  call clear_ref dst slot else undo
+  call publish_ref owner dst slot ?
+done: return ok
+undo: call release_ref owner -> refused refused
+refused: return err
+end
+
+proc wv_copy_thread in dst:word src:word channels:word ok = err =
+  locals slot:word
+  set slot 1
+  call copy_ref dst src slot ?
+  set slot 0
+  call copy_ref dst src slot ?
+  call set_channels dst channels ?
+  return ok
+end
+
+# A fresh pool entry becomes current only after its predecessor is released.
+# Current is then moved into the previous slot. PCM frame threads need only
+# the FFmpeg setup notification.
+proc wv_finish_thread in ctx:word pool:word dsd:word nomem:word made?:word code?:word ok = made code err =
+  locals raw?:word epoch:WvReference previous:WvReference state:word slot:word
+  set state 0
+  eq pool 0 -> success prepare
+prepare: eq dsd 0 -> finish rotate
+rotate: set slot 2
+  call clear_ref ctx slot ?
+  call get_epoch ctx raw ?
+  eq raw 0 -> failed acquired
+acquired: pack epoch raw
+  call take_ref ctx 1 raw else discard
+  pack previous raw
+  set slot 2
+  call publish_ref previous ctx slot else discard
+  set slot 1
+  call publish_ref epoch ctx slot ?
+  set state 1
+finish: call finish_thread ctx ?
+success: set made state
+  set code 0
+  return ok
+failed: set made 0
+  set code nomem
+  return ok
+discard: call release_ref epoch -> refused refused
+refused: return err
+end
+
+private proc release_pool in item:WvProgressPool ok - err -
+  locals raw:word
+  unpack item raw
+  call end_pool raw ?
+  return ok
+end
+
+private proc publish_pool in item:WvProgressPool ctx:word ok ctx err ctx
+  locals value:word
+  unpack item value
+  call store_pool ctx value -> done undo
+undo: pack item value
+  call release_pool item -> refused refused
+refused: return err
+done: return ok
+end
+
+proc wv_open_pool in ctx:word av:word nomem:word code?:word ok = code err =
+  locals raw?:word pool:WvProgressPool first?:word
+  call open_context ctx av 0 first ?
+  eq first 0 -> success create
+create: call new_pool ctx raw ?
+  eq raw 0 -> failed acquired
+acquired: pack pool raw
+  call publish_pool pool ctx ?
+success: set code 0
+  return ok
+failed: set code nomem
+  return ok
+end
+
+private proc release_block in item:WvBlockContext ok - err -
+  locals raw:word
+  unpack item raw
+  call free_block raw ?
+  return ok
+end
+
+private proc publish_block in item:WvBlockContext ctx:word index:word count:word ok ctx index count err ctx index count
+  locals value:word
+  unpack item value
+  call store_block ctx index count value -> done undo
+undo: pack item value
+  call release_block item -> refused refused
+refused: return err
+done: return ok
+end
+
+proc wv_add_block in ctx:word count:word error:word code?:word ok = code err =
+  locals next:word grew?:word raw?:word owner:WvBlockContext
+  add next count 1
+  call frame_array ctx next grew ?
+  eq grew 0 -> failed create
+create: call new_block ctx raw ?
+  eq raw 0 -> failed acquired
+acquired: pack owner raw
+  call publish_block owner ctx count next ?
+success: set code 0
+  return ok
+failed: set code error
+  return ok
+end
+
+proc wv_close_state in ctx:word count:word ok = err =
+  locals i:word raw?:word block:WvBlockContext pool:WvProgressPool
+  set i 0
+blocks: lt i count else vector
+  call take_block ctx i raw ?
+  pack block raw
+  call release_block block ?
+  add i i 1
+  jump blocks
+vector: call end_blocks ctx ?
+  call take_pool ctx raw ?
+  pack pool raw
+  call release_pool pool ?
+  call wv_flush_state ctx ?
+  return ok
+end

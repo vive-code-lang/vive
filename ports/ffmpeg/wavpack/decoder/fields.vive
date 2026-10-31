@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# WavPack stores decorrelation passes in reverse order on the wire. The
+# predictor reads the same 80-byte slots directly while consuming residuals.
+import ../math.vive
+
+proc wv_term_fields in data:bytes state:mutbytes terms?:word ok = terms err =
+  locals n:word i:word slot:word at:word packed:word delta:word term:word
+  bytes.len n data
+  le n 16 ?
+  set i 0
+  set slot n
+next: lt i n -> one done
+one: sub slot slot 1
+  mul at slot 80
+  bytes.read packed data i u8 ?
+  shr delta packed 5
+  and term packed 31
+  sub term term 5
+  and term term 0xffffffff
+  bytes.write state at u32le delta ?
+  add at at 4
+  bytes.write state at u32le term ?
+  add i i 1
+  jump next
+done: set terms n
+  return ok
+end
+
+private proc weight in data:bytes pos:word state:mutbytes dest:word ok = err =
+  locals value:word adjust:word sign:word
+  bytes.read value data pos u8 ?
+  add pos pos 1
+  sext value value 8
+  shl value value 3
+  shr sign value 63
+  eq sign 0 -> positive store
+positive: add adjust value 64
+  shr adjust adjust 7
+  add value value adjust
+store: and value value 0xffffffff
+  bytes.write state dest u32le value ?
+  return ok
+end
+
+proc wv_weight_fields in data:bytes state:mutbytes terms:word stereo:word ok = err =
+  locals size:word count:word i:word slot:word pos:word at:word
+  bytes.len size data
+  shr count size stereo
+  le count terms ?
+  set i 0
+  set pos 0
+  set slot terms
+next: lt i count -> left done
+left: sub slot slot 1
+  mul at slot 80
+  add at at 8
+  call weight data pos state at ?
+  eq stereo 0 -> advance right
+right: add at at 4
+  call weight data pos state at ?
+advance: add i i 1
+  jump next
+done: return ok
+end
+
+private proc sample in data:bytes pos:word state:mutbytes dest:word ok = err =
+  locals packed:word value?:word
+  bytes.read packed data pos u16le ?
+  add pos pos 2
+  call wv_exp2 packed value ?
+  bytes.write state dest u32le value ?
+  return ok
+end
+
+proc wv_history_fields in data:bytes state:mutbytes terms:word stereo:word ok = err =
+  locals size:word pos:word slot:word at:word term:word left:word right:word i:word sign:word
+  bytes.len size data
+  set slot terms
+  set pos 0
+next: eq slot 0 -> done payload
+payload: lt pos size -> one done
+one: sub slot slot 1
+  mul left slot 80
+  add at left 4
+  bytes.read term state at u32le ?
+  add left left 16
+  add right left 32
+  shr sign term 31
+  eq sign 0 -> positive cross
+positive: lt 8 term -> recent ring_start
+recent: call sample data pos state left ?
+  add left left 4
+  call sample data pos state left ?
+  eq stereo 0 -> next recent_right
+recent_right: call sample data pos state right ?
+  add right right 4
+  call sample data pos state right ?
+  jump next
+cross: call sample data pos state left ?
+  call sample data pos state right ?
+  jump next
+ring_start: set i 0
+ring: lt i term -> ring_left next
+ring_left: call sample data pos state left ?
+  add left left 4
+  eq stereo 0 -> advance ring_right
+ring_right: call sample data pos state right ?
+  add right right 4
+advance: add i i 1
+  jump ring
+done: return ok
+end
+
+# Residual decoding consumes two 28-byte channel records and three shared
+# words. Their medians, slow levels and rates arrive in two on-wire records.
+proc wv_median_fields in data:bytes state:mutbytes stereo:word ok = err =
+  locals channels:word size:word needed:word ch:word pos:word at:word i:word
+  add channels stereo 1
+  mul needed channels 6
+  bytes.len size data
+  eq size needed ?
+  set ch 0
+  set pos 0
+channel: lt ch channels -> setup done
+setup: mul at ch 28
+  set i 0
+median: call sample data pos state at ?
+  add at at 4
+  add i i 1
+  lt i 3 -> median advance
+advance: add ch ch 1
+  jump channel
+done: return ok
+end
+
+proc wv_hybrid_fields in data:bytes state:mutbytes stereo:word bitrate:word ok = err =
+  locals channels:word ch:word pos:word size:word at:word code:word
+  bytes.len size data
+  add channels stereo 1
+  set pos 0
+  set ch 0
+  eq bitrate 0 -> rates levels
+levels: mul at ch 28
+  add at at 12
+  call sample data pos state at ?
+  add ch ch 1
+  lt ch channels -> levels rates
+rates: set ch 0
+rate: mul at ch 28
+  add at at 20
+  bytes.read code data pos u16le ?
+  add pos pos 2
+  shl code code 16
+  bytes.write state at u32le code ?
+  add ch ch 1
+  lt ch channels -> rate deltas
+deltas: set ch 0
+  lt pos size -> delta clear
+delta: mul at ch 28
+  add at at 24
+  call sample data pos state at ?
+  add ch ch 1
+  lt ch channels -> delta done
+clear: mul at ch 28
+  add at at 24
+  bytes.write state at u32le 0 ?
+  add ch ch 1
+  lt ch channels -> clear done
+done: return ok
+end

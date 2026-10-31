@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import residual.vive
+import predictor.vive
+import pcm_output.vive
+import ../../../../core/std/byte_ranges.vive
+import ../../../../core/std/byte_io.vive
+
+# FFmpeg's primary bit reader clips a consumed cursor at its input limit
+# plus padding. A terminal residual stops both channels at the same sample.
+private proc residual_value in data:bytes state:mutbytes cursor:word limit:word cap:word channel:word stereo:word hybrid:word bitrate:word value?:word terminal?:word ok = value terminal err =
+  locals v?:word after?:word last?:word
+  call wv_residual data state cursor limit channel stereo hybrid bitrate v after last else stopped
+  select.lt cursor cap after cap after
+  set value v
+  set terminal last
+  return ok
+stopped: set value 0
+  set terminal 1
+  return ok
+end
+
+private proc emit_sample in side:bytes dst:mutbytes at:word mode:word big:word cursor:word limit:word cap:word padding:word sample:word extra:word width:word mask_and:word mask_or:word shift:word hybrid:word minimum:word maximum:word post:word flags:word float_flags:word scale:word exponent:word checksum:word ok = err =
+  locals value?:word after?:word crc?:word effective:word low:word high:word aligned:word store:word
+  eq mode 2 -> floating integer
+floating: call wv_float_sample side cursor limit cap padding sample extra float_flags scale exponent checksum value after crc ?
+  jump output
+integer: set effective shift
+  set low minimum
+  set high maximum
+  set aligned post
+  call wv_integer_sample side cursor limit sample extra width mask_and mask_or effective hybrid low high aligned flags checksum value after crc ?
+output: set cursor after
+  set checksum crc
+  eq mode 0 -> short full
+short: and store value 65535
+  eq big 0 -> short_le short_be
+short_le: bytes.write dst at u16le store ?
+  return ok
+short_be: bytes.write dst at u16be store ?
+  return ok
+full: call write_u32_order dst at big value ?
+  return ok
+end
+
+# Metadata supplies two immutable compressed planes, two checked algorithm
+# states and the real output planes. The last incomplete pair is suppressed
+# and its remaining output is concealed before the optional CRC judgement.
+proc wv_pcm_unpack in data:bytes side:bytes entropy:mutbytes prediction:mutbytes left:mutbytes right:mutbytes samples:word stereo:word mode:word big:word terms:word flags:word primary_limit:word primary_cap:word side_limit:word side_cap:word padding:word extra:word extra_width:word mask_and:word mask_or:word shift:word minimum:word maximum:word post:word float_flags:word scale:word exponent:word expected:word expected_extra:word check_crc:word explode:word result?:word remaining?:word detail_l?:word detail_r?:word ok = result remaining detail_l detail_r err =
+  locals primary:word secondary:word bytes:word count:word offset:word pos:word hybrid:word bitrate:word joint:word narrow:word a?:word b?:word last?:word l?:word r?:word next_crc?:word valid?:word crc:word crc2:word code:word rem:word first:word other:word total:word size:word
+  le samples 150000 ?
+  le mode 2 ?
+  le stereo 1 ?
+  select.eq bytes mode 0 2 4
+  select.eq narrow mode 0 1 0
+  mul total samples bytes
+  bytes.len size left
+  le total size ?
+  eq stereo 0 -> start second_plane
+second_plane: bytes.len size right
+  le total size ?
+start: and hybrid flags 8
+  and bitrate flags 0x200
+  and joint flags 16
+  set primary 0
+  select.eq secondary extra 0 0 32
+  set crc 0xffffffff
+  set crc2 0xffffffff
+  set count 0
+  set offset 0
+  set pos 0
+  set code 0
+  set rem 0
+  set first 0
+  set other 0
+loop: lt count samples else verify
+  call residual_value data entropy primary primary_limit primary_cap 0 stereo hybrid bitrate a last ?
+  eq last 0 else terminal
+  drop last
+  eq stereo 0 -> mono second
+mono: set b 0
+  jump predict
+second: call residual_value data entropy primary primary_limit primary_cap 1 stereo hybrid bitrate b last ?
+  eq last 0 else terminal
+  drop last
+predict: call wv_predict prediction terms pos stereo narrow joint a b crc l r next_crc valid ?
+  drop a
+  drop b
+  eq valid 1 else too_large
+  set crc next_crc
+  drop next_crc
+  drop valid
+  call emit_sample side left offset mode big secondary side_limit side_cap padding l extra extra_width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent crc2 else invalid
+  drop l
+  eq stereo 0 -> advance write_right
+write_right: call emit_sample side right offset mode big secondary side_limit side_cap padding r extra extra_width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent crc2 else invalid
+advance: drop r
+  add pos pos 1
+  and pos pos 7
+  add count count 1
+  add offset offset bytes
+  jump loop
+terminal: eq last 3 else conceal
+  or code code 2
+  sub rem primary_limit primary
+conceal: sub size total offset
+  call byte_fill left offset size 0 ?
+  eq stereo 0 -> verify clear_right
+clear_right: call byte_fill right offset size 0 ?
+verify: eq check_crc 0 -> done checksum
+checksum: eq crc expected -> extra_crc primary_error
+primary_error: or code code 4
+  jump severity
+extra_crc: eq extra 0 -> done compare_extra
+compare_extra: eq crc2 expected_extra -> done extra_error
+extra_error: or code code 8
+severity: or other stereo explode
+  eq other 0 -> done invalid
+too_large: set first l
+  set other r
+  or code code 16
+invalid: or code code 1
+done: set result code
+  set remaining rem
+  set detail_l first
+  set detail_r other
+  return ok
+end
