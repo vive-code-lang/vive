@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_search.vive
+import ../../../core/std/byte_difference.vive
 
 # A palettized 1/4-bit row expands only to its declared pixel width.
 proc sun_index_byte in dst:mutbytes index:word value:word depth:word ok = err =
@@ -125,10 +126,47 @@ payload: bytes.store dst next value ?
 done: return ok
 end
 
+# Every lane in a literal block must differ from the escape byte and must
+# not start a run of three equal bytes. Two trailing bytes stay with the
+# scalar writer so runs can extend into row padding or the next scanline.
+private proc sun_literal_prefix in src:bytes first:word count?:word ok = count err =
+  locals len:word at:word room:word pos:word a:word b:word c:word mask:word lanes:word escapes:word lane:word
+  stage results
+  bytes.len len src
+  set at first
+next: sub room len at
+  lt room 10 -> done block
+block: bytes.read a src at u64le ?
+  add pos at 1
+  bytes.read b src pos u64le ?
+  add pos pos 1
+  bytes.read c src pos u64le ?
+  xor b b a
+  xor c c a
+  or b b c
+  sub mask b 0x0101010101010101
+  xor b b 0xffffffffffffffff
+  and lanes mask b
+  xor a a 0x8080808080808080
+  sub mask a 0x0101010101010101
+  xor a a 0xffffffffffffffff
+  and escapes mask a
+  or lanes lanes escapes
+  and lanes lanes 0x8080808080808080
+  eq lanes 0 -> continue hit
+continue: add at at 8
+  jump next
+hit: ctz lane lanes
+  shr lane lane 3
+  add at at lane
+done: sub count at first
+  return ok
+end
+
 # Keep the pending run between rows. The RLE writer repeats the last byte
 # into the file pad, whereas the raw writer emits a zero.
 proc sun_encode_row in src:bytes dst:mutbytes at:word value:word run:word rle:word next?:word saved?:word held?:word ok = next saved held err =
-  locals len:word pad:word pitch:word i:word byte:word k?:word last:word copied?:word
+  locals len:word pad:word pitch:word i:word byte:word k?:word last:word copied?:word span?:word cap:word room:word equal?:word after?:word
   stage results
   bytes.len len src
   and pad len 1
@@ -148,12 +186,34 @@ init: set i 0
 loop: eq i pitch -> done read
 read: select.lt byte i len i last
   bytes.load byte src byte ?
-  eq held 0 -> begin compare
+  eq held 0 -> plain compare
 compare: eq saved byte -> length emit
-length: lt held 256 -> count emit
+length: lt held 256 -> equal_byte emit
+equal_byte: lt i len -> window count
+window: sub room len i
+  sub cap 256 held
+  select.lt cap cap room cap room
+  lt cap 8 -> count repeated
+repeated: call byte_unequal_bounds src[i,cap] saved equal after ?
+  add held held equal
+  add i i equal
+  drop equal
+  drop after
+  jump loop
 emit: call sun_token dst next saved held k ?
   set next k
   drop k
+  set held 0
+plain: lt i len -> scan begin
+scan: call sun_literal_prefix src i span ?
+  eq span 0 -> short bulk
+bulk: call byte_copy_bulk src[i,span] dst[next,span] copied ?
+  add next next span
+  add i i span
+  drop copied
+  drop span
+  jump loop
+short: drop span
 begin: set saved byte
   set held 0
 count: add held held 1
