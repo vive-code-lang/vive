@@ -32,6 +32,7 @@ struct registry {
 typedef bool (*registry_check_store)(const char *client, const char *store,
                                      const struct schema *schema, bool create);
 
+bool registry_read_metadata(struct collection *entry);
 bool rest_read_schema(const char *path, struct schema *schema);
 bool registry_open(struct registry *registry, const char *path, const char *client,
                    registry_check_store check_store);

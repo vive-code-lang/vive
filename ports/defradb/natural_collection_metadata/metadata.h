@@ -6,6 +6,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+enum catalog_lookup { CATALOG_ALL, CATALOG_NAME, CATALOG_VERSION, CATALOG_COLLECTION };
+bool vive_catalog_lookup_kind(uint64_t has_name, uint64_t has_version, uint64_t has_collection,
+                              uint64_t get_inactive, uint64_t *kind);
+bool vive_catalog_version_missing(const uint8_t *id, size_t id_len, uint8_t *out,
+                                  size_t capacity, uint64_t *written);
+
 enum {
     NATURAL_COLLECTION_METADATA_BYTES = 2048,
     NATURAL_COLLECTION_METADATA_WORK = 1618

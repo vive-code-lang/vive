@@ -27,7 +27,7 @@ struct backend {
 
 struct application {
     struct registry registry;
-    struct schema fixed;
+    struct collection fixed;
     struct backend child;
     const struct collection *active;
     const char *client;
@@ -353,36 +353,89 @@ static bool document_request(struct backend *child, const struct schema *schema,
         work, sizeof(work), reply->data, sizeof(reply->data), &reply->status, &reply->size);
 }
 
-static bool lookup_collections(struct application *app, const struct natural_http_dynamic_request *route,
+struct catalog_value {
+    const uint8_t *data;
+    uint64_t size;
+};
+
+static bool catalog_value(const uint8_t *wire, uint8_t *decoded, size_t at, size_t size,
+                          struct catalog_value *value) {
+    if (!at) return true;
+    value->data = decoded + at;
+    return vive_natural_http_query_name(wire + at, size, decoded + at, size, &value->size);
+}
+
+static bool catalog_equal(struct catalog_value value, const uint8_t *text, size_t size) {
+    return value.size == size && !memcmp(value.data, text, size);
+}
+
+static bool lookup_collections(struct application *app,
+                               const struct natural_http_dynamic_request *route,
                                const uint8_t *wire, struct reply *reply) {
-    uint8_t name[NATURAL_HTTP_HEAD_MAX];
-    uint64_t length = 0;
-    bool has_name = route->selector_at != 0;
-    if (has_name && !vive_natural_http_query_name(wire + route->selector_at, route->selector_len,
-                                                  name, sizeof(name), &length))
+    uint8_t decoded[NATURAL_HTTP_HEAD_MAX];
+    struct catalog_value name = {0}, version = {0}, collection = {0};
+    if (!catalog_value(wire, decoded, route->selector_at, route->selector_len, &name) ||
+        !catalog_value(wire, decoded, route->request.version_id_at, route->request.version_id_len, &version) ||
+        !catalog_value(wire, decoded, route->collection_id_at, route->collection_id_len, &collection))
         return reject(REST_BAD_REQUEST, NULL, 0, reply);
-    if (app->registry.fd < 0) return metadata_reply(&app->fixed, name, length, has_name, reply);
-    struct collection *entry = has_name ? registry_find(&app->registry, name, length) : NULL;
+    uint64_t kind;
+    if (!vive_catalog_lookup_kind(name.data != NULL, version.data != NULL, collection.data != NULL,
+                                  route->get_inactive, &kind)) return false;
+    struct collection *first = app->registry.fd < 0 ? &app->fixed : app->registry.first;
     reply->status = 200;
-    if (entry) {
-        memcpy(reply->data, entry->metadata, entry->metadata_size);
-        reply->size = entry->metadata_size;
-        return true;
-    }
-    if (has_name)
+    if (kind != CATALOG_ALL) {
+        bool found_version = false;
+        for (struct collection *entry = first; entry; entry = entry->next) {
+            // The genesis metadata emitter uses the exact 59-byte binding text for both IDs.
+            const uint8_t *id = entry->schema.bind + 4;
+            if (version.data && !catalog_equal(version, id, 59)) continue;
+            found_version = true;
+            if (kind == CATALOG_COLLECTION && !catalog_equal(collection, id, 59)) continue;
+            if (name.data && !catalog_equal(name, entry->schema.name, entry->schema.name_size)) continue;
+            memcpy(reply->data, entry->metadata, entry->metadata_size);
+            reply->size = entry->metadata_size;
+            return true;
+        }
+        if (kind == CATALOG_VERSION && !found_version) {
+            size_t capacity = 90 + 6 * version.size;
+            uint8_t *json = reply_buffer(reply, capacity);
+            reply->status = 404;
+            return json && vive_catalog_version_missing(version.data, version.size, json, capacity, &reply->size);
+        }
         return vive_natural_collection_list_start(reply->data, sizeof(reply->data), &reply->size);
+    }
     size_t capacity = 3;
-    for (entry = app->registry.first; entry; entry = entry->next)
+    for (struct collection *entry = first; entry; entry = entry->next)
         capacity += entry->metadata_size;
     uint8_t *json = reply_buffer(reply, capacity);
     if (!json) return reject(REST_INTERNAL, NULL, 0, reply);
     if (!vive_natural_collection_list_start(json, capacity, &reply->size)) return false;
-    for (entry = app->registry.first; entry; entry = entry->next) {
+    for (struct collection *entry = first; entry; entry = entry->next) {
         uint64_t next;
         if (!vive_natural_collection_list_append(entry->metadata, entry->metadata_size, json,
                                                   capacity, reply->size, &next)) return false;
         reply->size = next;
     }
+    return true;
+}
+
+static bool inactive_option_error(const struct natural_http_dynamic_request *route,
+                                  const uint8_t *wire, struct reply *reply) {
+    static const char prefix[] = "{\"error\":\"strconv.ParseBool: parsing ";
+    static const char suffix[] = ": invalid syntax\"}\n";
+    uint8_t value[NATURAL_HTTP_HEAD_MAX];
+    uint64_t length, end;
+    if (!vive_natural_http_query_name(wire + route->selector_at, route->selector_len,
+                                      value, sizeof(value), &length)) return false;
+    size_t capacity = sizeof(prefix) + sizeof(suffix) + 4 + 12 * length;
+    uint8_t *out = reply_buffer(reply, capacity);
+    if (!out) return false;
+    memcpy(out, prefix, sizeof(prefix) - 1);
+    if (!vive_natural_http_query_quote(value, length, out, capacity - sizeof(suffix),
+                                       sizeof(prefix) - 1, &end)) return false;
+    memcpy(out + end, suffix, sizeof(suffix) - 1);
+    reply->status = 400;
+    reply->size = end + sizeof(suffix) - 1;
     return true;
 }
 
@@ -515,12 +568,14 @@ static bool register_collections(struct application *app, const uint8_t *sdl, si
 
 static bool dispatch(struct application *app, const struct natural_http_dynamic_request *route,
                      const uint8_t *wire, struct reply *reply) {
+    if (route->request.method == NATURAL_HTTP_BAD_INACTIVE)
+        return inactive_option_error(route, wire, reply);
     if (route->request.method == NATURAL_HTTP_COLLECTION_LOOKUP)
         return lookup_collections(app, route, wire, reply);
     if (route->request.method == NATURAL_HTTP_COLLECTION_REGISTER)
         return register_collections(app, wire + route->request.body_at, route->request.body_len, reply);
     const uint8_t *name = wire + route->collection_at;
-    const struct schema *schema = &app->fixed;
+    const struct schema *schema = &app->fixed.schema;
     if (app->registry.fd >= 0) {
         struct collection *entry = registry_find(&app->registry, name, route->collection_len);
         if (!entry) return reject(REST_NO_COLLECTION, NULL, 0, reply);
@@ -578,7 +633,7 @@ int main(int argc, char **argv) {
     if (port > UINT16_MAX) return 2;
     bool directory = strcmp(argv[1], "--directory") == 0;
     struct application app = {.registry.fd = -1, .client = argv[3]};
-    if (!directory && !rest_read_schema(argv[1], &app.fixed)) {
+    if (!directory && (!rest_read_schema(argv[1], &app.fixed.schema) || !registry_read_metadata(&app.fixed))) {
         fputs("unsupported scalar SDL\n", stderr);
         return 1;
     }
@@ -587,7 +642,7 @@ int main(int argc, char **argv) {
     if (listener < 0) { perror("loopback listener"); return 1; }
     signal(SIGPIPE, SIG_IGN);
     bool ok = directory ? registry_open(&app.registry, argv[2], app.client, check_store)
-                        : open_bound(&app.child, app.client, argv[2], &app.fixed, true);
+                        : open_bound(&app.child, app.client, argv[2], &app.fixed.schema, true);
     if (ok) {
         struct sigaction action = {.sa_handler = stop};
         sigemptyset(&action.sa_mask);

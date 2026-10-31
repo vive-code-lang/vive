@@ -50,6 +50,11 @@ with tempfile.TemporaryDirectory() as temporary:
     with server(directory) as address:
         catalog = request(address, config, 'collection', 'describe')
         assert {collection['Name'] for collection in catalog} == {'People', 'Flags', 'Users'}
+        stored, = request(address, config, 'collection', 'describe', '--collection-name', 'Users')
+        for option, field in (('--collection-id', 'CollectionID'), ('--version-id', 'VersionID')):
+            assert request(address, config, 'collection', 'describe', option, stored[field]) == [stored]
+        assert request(address, config, 'collection', 'describe', '--collection-id', 'missing') == []
+        request(address, config, 'collection', 'describe', '--version-id', 'missing', status=1)
         request(address, config, 'collection', 'add', users, status=1)
         assert request(address, config, 'document', 'get', '--collection-name', 'Users', john)['age'] == 27
         assert request(address, config, 'document', 'get', '--collection-name', 'People', ada)['nick'] == 'Ada'

@@ -16,13 +16,17 @@ enum {
     NATURAL_HTTP_COLLECTION_LOOKUP,
     NATURAL_HTTP_COLLECTION_LOOKUP_EMPTY,
     NATURAL_HTTP_COLLECTION_REGISTER,
+    NATURAL_HTTP_BAD_INACTIVE = 32,
     NATURAL_HTTP_HEAD_MAX = 8192,
     NATURAL_HTTP_BODY_MAX = 4096,
     NATURAL_HTTP_REQUEST_MAX = NATURAL_HTTP_HEAD_MAX + NATURAL_HTTP_BODY_MAX
 };
 
 struct natural_http_request {
-    uint64_t method, doc_at, doc_len, body_at, body_len;
+    uint64_t method;
+    union { uint64_t doc_at, version_id_at; };
+    union { uint64_t doc_len, version_id_len; };
+    uint64_t body_at, body_len;
 };
 
 // A positive selector offset distinguishes a supplied empty name from an unfiltered lookup.
@@ -31,10 +35,13 @@ struct natural_http_stock_request {
     uint64_t show_deleted, selector_at, selector_len;
 };
 
-// Registry routing borrows the document collection and original encoded name.
+// The catalog route borrows encoded selector spans from the request line.
 struct natural_http_dynamic_request {
     struct natural_http_request request;
-    uint64_t show_deleted, selector_at, selector_len, collection_at, collection_len;
+    union { uint64_t show_deleted, get_inactive; };
+    uint64_t selector_at, selector_len;
+    union { uint64_t collection_at, collection_id_at; };
+    union { uint64_t collection_len, collection_id_len; };
 };
 
 bool vive_natural_http_request(const uint8_t *wire, size_t wire_len,
@@ -53,6 +60,8 @@ bool vive_natural_http_dynamic_request(const uint8_t *wire, size_t wire_len,
                                        uint64_t *collection_at, uint64_t *collection_len);
 bool vive_natural_http_query_name(const uint8_t *encoded, size_t encoded_len,
                                   uint8_t *out, size_t capacity, uint64_t *written);
+bool vive_natural_http_query_quote(const uint8_t *text, size_t text_len,
+                                   uint8_t *out, size_t out_cap, uint64_t at, uint64_t *next);
 bool vive_natural_http_response_header(uint64_t status, uint64_t entity_length,
                                        uint8_t *wire, size_t wire_cap, uint64_t *written);
 bool vive_natural_http_response(uint64_t status, const uint8_t *body, size_t body_len,
