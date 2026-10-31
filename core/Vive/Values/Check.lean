@@ -22,7 +22,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
   -- Child windows come only from checked split lowering, including for
   -- programmatic input. A map's definition is its canonical loop.
   let sources ← p.procs.mapM fun source => do
-    let d := if rechecking then source else {source with childWindows := []}
+    let d := if rechecking then source else {source with childWindows := [], stagedResults := []}
     match d.byteMap with
     | some spec =>
       if d.floatFamily then pure d
