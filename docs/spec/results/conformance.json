@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "edition": "0.1-draft.70",
-  "contract_revision": 80,
+  "contract_revision": 81,
   "passed": true,
-  "git_base": "4542bd95c634ea0dcbb62a8ed3e6397e212f4c56",
-  "reviewed_core_revision": "a80ece3da621c7c7984e8d4270f085c2c2929444",
+  "git_base": "a53b11374b41b0e34ab168e37c662a2252cfeb85",
+  "reviewed_core_revision": "a53b11374b41b0e34ab168e37c662a2252cfeb85",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -222,7 +222,11 @@
     "core/spec/examples/discarded-scalar-result.vive",
     "core/spec/examples/discarded-owned-result.vive",
     "core/spec/examples/staged-scalar-results.vive",
-    "core/spec/examples/staged-owner-refusal.vive"
+    "core/spec/examples/staged-owner-refusal.vive",
+    "core/spec/examples/shared-call-target.vive",
+    "core/spec/examples/system-shared-call-target.vive",
+    "core/spec/examples/shared-call-owner.vive",
+    "core/spec/examples/shared-call-borrow.vive"
   ],
   "fixtures": [
     {
@@ -1526,6 +1530,30 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "shared-call-target",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "system-shared-call-target",
+      "profile": "system",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "shared-call-owner",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "shared-call-borrow",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1598,7 +1626,8 @@
     "same-owner-adapter",
     "projected-owned-value",
     "discarded-scalar-result",
-    "staged-scalar-results"
+    "staged-scalar-results",
+    "shared-call-target"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -1608,8 +1637,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (GCC) 14.2.1 20240910",
-    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
+    "c": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "936 borrowed Rust frames\n936 reference frames\n665 native C record frames\n2 full-width Rust and 3 native C counter frames",

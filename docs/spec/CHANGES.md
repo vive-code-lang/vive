@@ -1,5 +1,12 @@
 # Specification changes
 
+## 0.1-draft.70 - ordinary calls with a shared continuation
+
+System and typed storage accept `-> label` on an ordinary call. This names
+both ordinary successors. A staged scalar changes only on success. The four
+new cases cover a skipped block, an explicit System frame cut, and ownership
+and borrow disagreements at a join. [Examples](../../core/spec/examples/shared-call-target.vive)
+
 ## 0.1-draft.70 - optional named Surface export bundles
 
 S-EXPORT-002 adds `emit-core-exports --bundle`: existing named roots, one ordinary
@@ -1662,3 +1669,5 @@ Interface review at `82f895a38ab475b6a9a671707d017f1170a72bc2`: Reviewed Git 82f
 Interface review at `82f895a38ab475b6a9a671707d017f1170a72bc2`: Reviewed Git 82f895a38ab475b6a9a671707d017f1170a72bc2: passing preserved slice descriptors by value (bb399/f434), separating direct callees (2345), and repacking B-tree indexes without recursion (3751). Read all source diffs and both spec boundaries; registered the new Callees module explicitly. Language syntax, public ABI and Surface profiles remain compatible. Removing internal call frames does not establish a global allocation guarantee. Qualification and costs retain their original source pins.
 
 Interface review at `a80ece3da621c7c7984e8d4270f085c2c2929444`: Reviewed Git a80ece3da621c7c7984e8d4270f085c2c2929444: qualified GIF/TIFF LZW, GIF demux/mux/images and checked byte operations. Incoming Surface9087 export command, paired prose, checkpoints and fresh62f/82f conformance are preserved. Read all eight Core library diffs; registered byte_difference. New ordinary library functions preserve checked extents and separate read-only row envelopes from nonoverlapping writable grids. Grammar, public host ABI and bounded pure Surface exports remain compatible; providers/owners/operations/bytes stay excluded from the new Surface command. FFmpeg retains callbacks and frame/packet/AVIO ownership. Original costs and receiver pins are unchanged.
+
+Interface review at `a53b11374b41b0e34ab168e37c662a2252cfeb85`: Reviewed ordinary calls with a shared continuation in System and typed storage, including success-only staged writeback and both incoming ownership states.

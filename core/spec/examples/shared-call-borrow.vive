@@ -1,0 +1,17 @@
+import storage
+
+private record Box item:word
+
+private proc choose in value:ref<Box> gate:word found?:ref<word>@value ok = found err =
+  eq gate 0 ?
+  ref.field found value item
+  return ok
+end
+
+proc root in value:ref<Box> gate:word ok = err =
+  locals found:ref<word>
+  call choose value gate found -> joined
+joined:
+  drop found
+  return ok
+end

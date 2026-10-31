@@ -1,0 +1,26 @@
+proc main in value ok value:word err -
+  set value 0
+  eq value 99 -> skipped_first first
+first:
+  call adjust -> second
+skipped_first:
+  set value 900
+second:
+  eq value 99 -> skipped_second invoke
+invoke:
+  call adjust with value -> finished
+skipped_second:
+  set value 800
+finished:
+  return ok
+end
+
+proc adjust in value:word ok value:word err value:word
+  eq value 0 -> first later
+first:
+  set value 23
+  return ok
+later:
+  add value value 4
+  return err
+end
