@@ -73,8 +73,9 @@ does not isolate frequency or external load. This is a controlled source-snapsho
 investigation, not a replacement live-checkout measurement. Keep the cleanup,
 but do not headline a compiler speedup from removing an import.
 
-Next examine repeated backend/export/link launches and complete multi-entry
-packaging. Compare a strong existing named-export control with any new bundle
+The later [matched backend study](BACKEND_COSTS.md) retains the actual named
+bundle/export-many comparison, with small mixed full-workflow gains and unchanged
+library sizes. Continue examining backend/export/link costs. Compare a strong existing named-export control with any new bundle
 path; charge aggregation source, metadata and all linker/runtime bytes. Preserve
 the ordinary per-entry ABI and publication tests. No new backend is selected.
 

@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-bundle-qualified-backend-costs-next",
-    "summary": "Normal --bundle at14391616 passes10 groups,18 exact original Core/C products,86 Reference/258 native,11 Core refusals,16 CLI refusals and wrong-entry detection. All914 Surface units, paired static specs,16 spec and20 focused Chromium layouts pass. Next execute frozen matched backend protocol ddc5fcd5 with receiver4542bd95; no bundle timing/size claim yet. Fresh C80 conformance passes217 fixtures/23 oracle inputs/45 native storage/4 Rust-host inputs against670 reviewed sources; atlas400 pages/70205 links passes.",
+    "status": "bundle-costs-qualified-terminal-sharing-next",
+    "summary": "Public --bundle and matched backend costs are qualified. Frozen72 groups/360 commands retain identical qualified products and one-library sizes; C-export paired ratios0.356-0.577, but full workflow only1.3-7.1% median paired reduction with mixed directions. Next resume frozen internal loop-terminal sharing; do not broaden normal loop/byte gates or claim deployment/whole-agent wins. All916 Surface unit tests pass.",
     "paths": [
       "surface/tools/export_groups.py",
       "surface/tests/export-groups/",
@@ -305,14 +305,14 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze matched backend costs: identical public --bundle source/failure contract and one-library goal, separate nativeC exports versus existing export-many. Include complete commands, aggregation/maps/metadata and installed bytes; preserve controls.",
+      "Implement only the frozen typed same-terminal-tail experiment after reading its five literal holdouts; keep normal/default behavior unchanged, retain binding identity/origin records, and recheck ordinary type/custody before independent runtime and size qualification.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "90874081",
+    "published_checkpoint": "d5fa0e3f",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1467,7 +1467,14 @@
     "current_core_review": "82f895a3",
     "current_core_sources": 669,
     "backend_cost_plan": "surface/tests/export-groups/BACKEND_COST_PLAN.md",
-    "backend_cost_receiver": "4542bd95"
+    "backend_cost_receiver": "4542bd95",
+    "backend_costs": "docs/research/results/export-groups/backend-costs.json",
+    "backend_cost_status": "qualified-small-mixed-full-workflow-gains",
+    "cost_reader_checks": {
+      "chromium_layouts": 24,
+      "html_pages": 401,
+      "local_links": 70378
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3285,7 +3292,7 @@
     "cost_evidence_groups": 2
   },
   "public_export_groups": {
-    "status": "normal-pure-bundle-qualified-costs-next",
+    "status": "normal-pure-bundle-and-costs-qualified",
     "plan": "surface/tests/export-groups/PLAN.md",
     "freeze": "ffc635ff",
     "observer_freeze": "31e45bce",
@@ -3310,7 +3317,7 @@
     "normal_native": 228,
     "normal_refusal_commands": 16,
     "focused_groups": 11,
-    "full_units": 914,
+    "full_units": 916,
     "latest_replay": "docs/research/results/export-groups/composition-normal.json",
     "latest_core_tools": "7d2c2708",
     "latest_reference": 76,
@@ -3351,6 +3358,12 @@
     "bundle_normal_refusals": "docs/research/results/export-groups/bundle-normal-refusals.json",
     "bundle_normal_reference": 86,
     "bundle_normal_native": 258,
-    "bundle_normal_cli_refusals": 16
+    "bundle_normal_cli_refusals": 16,
+    "backend_costs": "docs/research/results/export-groups/backend-costs.json",
+    "backend_cost_groups": 72,
+    "backend_cost_commands": 360,
+    "backend_cost_source": "d5fa0e3f",
+    "backend_cost_core_tools": "ebe20c9f",
+    "backend_cost_library_sizes_unchanged": true
   }
 }
