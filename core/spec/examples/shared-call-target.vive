@@ -1,0 +1,34 @@
+import storage
+
+private proc adjust in gate:word value:word unused?:word ok = unused err =
+  add value value 5
+  eq gate 0 ?
+  set unused 17
+  return ok
+end
+
+proc selected in gate:word result?:word ok = result err =
+  locals input:word
+  set input 7
+  set result 41
+  eq gate 9 -> direct invoke
+invoke:
+  call adjust gate input => result _ -> joined
+direct:
+  set result 99
+joined:
+  add result result 1
+  return ok
+end
+
+proc main in result?:word ok result err -
+  locals success:word refused:word direct:word
+  call selected 0 success ?
+  call selected 1 refused ?
+  call selected 9 direct ?
+  mul result success 10000
+  mul refused refused 100
+  add result result refused
+  add result result direct
+  return ok
+end

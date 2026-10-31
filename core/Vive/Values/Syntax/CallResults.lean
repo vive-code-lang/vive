@@ -13,6 +13,11 @@ private def resultArguments : List String → Result (List (String × Option Str
 /-- Pass an input through a private word, then publish the result on success.
     Source labels are bound before the copies and after all writebacks. -/
 def appendCall (records : List Record) (p : Proc) (line : Line) (callee : String) (rest : List String) : Result Proc := do
+  let (line, rest) := match rest.dropWhile (· != "->") with
+    | ["->", target] =>
+      let args := rest ++ [target]
+      ({ line with words := "call" :: callee :: args }, args)
+    | _ => (line, rest)
   let elaborate := if records.isEmpty then rest.contains "=>"
     else rest.any (fun s => s == "=>" || FieldProjection.candidate s)
   unless elaborate do return { p with body := p.body.push line }

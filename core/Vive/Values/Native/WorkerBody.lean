@@ -26,7 +26,7 @@ import Vive.Values.Optimize.ByteMoveRuns
 import Vive.Values.Optimize.RepeatedStores
 import Vive.Values.Optimize.IndexedFill
 import Vive.Values.Optimize.BytePredicateRun
-import Vive.Values.SlotUse
+import Vive.Values.SlotUse.DiscardedDivResults
 import Vive.Values.Optimize.CounterCycles
 import Vive.Values.Optimize.LoadRunPlan
 import Vive.Values.CallBounds.Plan

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a80ece3da621c7c7984e8d4270f085c2c2929444",
+  "reviewed_commit": "50d8b1fc2c74295713f9d5611985608be286f84e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2012,7 +2012,10 @@
     },
     {
       "path": "core/std/byte_difference.vive"
+    },
+    {
+      "path": "core/Vive/Values/SlotUse/DiscardedDivResults.lean"
     }
   ],
-  "review_reason": "Reviewed Git a80ece3da621c7c7984e8d4270f085c2c2929444: qualified GIF/TIFF LZW, GIF demux/mux/images and checked byte operations. Incoming Surface9087 export command, paired prose, checkpoints and fresh62f/82f conformance are preserved. Read all eight Core library diffs; registered byte_difference. New ordinary library functions preserve checked extents and separate read-only row envelopes from nonoverlapping writable grids. Grammar, public host ABI and bounded pure Surface exports remain compatible; providers/owners/operations/bytes stay excluded from the new Surface command. FFmpeg retains callbacks and frame/packet/AVIO ownership. Original costs and receiver pins are unchanged."
+  "review_reason": "Review C81 ordinary-call joins and literal native division-selection leaf; preserve published Surface bundle mode and cost records."
 }
