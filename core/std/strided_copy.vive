@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import byte_copy.vive
+import byte_ranges.vive
 import strided_disjoint.vive
 
 # A signed-pitch read can span two immutable regions separated by an
@@ -99,4 +100,38 @@ next: drop n
   jump row
 done: set copied pos
   return ok
+end
+
+# Copy a rectangle between independently pitched byte views. Validate both
+# complete rectangles before writing; either first row can be the high row.
+proc byte_blit_rows in src:bytes dst:mutbytes source:word sstride:word target:word dstride:word width:word rows:word ok = err =
+  locals slen:word dlen:word fit?:word from:word to:word left:word total:word copied?:word
+  eq width 0 -> done count
+count: eq rows 0 -> done bounds
+bounds: bytes.len slen src
+  bytes.len dlen dst
+  call byte_rows_within source slen width rows sstride fit ?
+  eq fit 1 ?
+  drop fit
+  call byte_rows_within target dlen width rows dstride fit ?
+  eq fit 1 ?
+  set from source
+  set to target
+  eq rows 1 -> one stride
+stride: eq sstride width -> next setup
+next: eq dstride width else setup
+  mul total width rows
+  call byte_copy_bulk src[from,total] dst[to,total] copied ?
+  return ok
+one: call byte_copy_bulk src[from,width] dst[to,width] copied ?
+  return ok
+setup: set left rows
+row: call byte_copy_bulk src[from,width] dst[to,width] copied ?
+  sub left left 1
+  eq left 0 -> done advance
+advance: drop copied
+  add from from sstride
+  add to to dstride
+  jump row
+done: return ok
 end
