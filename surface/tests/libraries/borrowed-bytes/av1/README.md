@@ -1,0 +1,28 @@
+# Original AV1 header control
+
+`headers.bin` and `headers.c` are byte-for-byte originals supplied by the Core
+team before a Surface borrowed-byte implementation. The checked endpoint is
+`av1_sized_obu_header` in [header.vive](../../../../../ports/ffmpeg/av1_obu/header.vive),
+published at `ce08afb7ca1dcea49ce653ba40a387147d4e4110`.
+Keep expectations independent of the Surface implementation.
+
+The 98,313-byte tape contains 4,381 observations over 1,886 distinct input
+bodies: 1,574 accepted headers and 2,807 refusals. In 1,142 successes the declared
+span exceeds the supplied bytes. The original C receiver checks all three
+success words; refusal publishes no success payload. It prints `4381 1574 2807`.
+
+Format: a little-endian 32-bit row count, then five little-endian 32-bit words
+per row (`length,success,span,payload,kind`) followed by exactly `length` input
+bytes. A refusal's three inactive words are not an expected success payload.
+Do not rewrite this tape from the compiler or normalize its accepted encodings.
+
+The project-authored C receiver retains the root [LICENSE](../../../../../LICENSE)
+and [NOTICE](../../../../../NOTICE). Imported checked AV1 source and FFmpeg patch
+context retain their own recorded terms. The separately supplied packet media
+and original result tables remain in ignored research storage until the packet
+receiver and their redistribution provenance are reviewed; they are not a new
+Surface result.
+
+The [byte-call plan](../PLAN.md) distinguishes Core baseline, internal Surface
+integration and actual packet-loop gates. Merely inspecting this tape establishes
+no executed comparison, architecture coverage, speedup or native proof.
