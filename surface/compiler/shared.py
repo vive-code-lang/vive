@@ -1,5 +1,7 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
-from .frontend import Emitter, PROFILE, OutcomeType, fail, export_target, is_byte_type
+from .model import PROFILE, OutcomeType, fail
+from .checking import is_byte_type
+from .lowering import Emitter, export_target
 
 
 class ProcedureEmitter(Emitter):

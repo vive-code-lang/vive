@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from compiler_sources import compiler_sources
 from oracles import KNOWN, corpus, expected
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,6 +69,7 @@ def main():
     try:
         core = args.core.resolve()
         report['source_repository'] = git_provenance(ROOT)
+        report['compiler_sources'] = compiler_sources(ROOT)
         report['core_source'] = {'path': str(core), 'repository': git_provenance(core.parent),
                                  'supplied_revision': args.core_revision,
                                  'supplied_revision_authenticated': False}

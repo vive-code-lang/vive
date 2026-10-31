@@ -1,0 +1,582 @@
+"""Lower a checked Surface program to Core source and its source map."""
+import re
+
+from .checking import is_byte_type
+from .model import OutcomeType, PROFILE, Token, fail
+
+MAX_WORD = 2**64 - 1
+EXPORT_ENTRY = 'surface_export'
+
+
+def export_target(checked, requested):
+    if requested is None:
+        return EXPORT_ENTRY
+    if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', requested):
+        raise ValueError('--export-name requires one ASCII identifier')
+    if checked.library and requested in checked.library.names:
+        raise ValueError('--export-name collides with a public Core provider procedure')
+    return requested
+
+
+class Emitter:
+    def __init__(self, checked, *, temporary_outputs=False, lazy_locals=False):
+        if getattr(checked, '_ownership_validated', True) is False:
+            raise ValueError('incomplete typed preparation cannot be emitted')
+        self.checked = checked
+        self.slots, self.lines, self.maps = [], [], []
+        self.slot_types, self.owner_traps = {}, {}
+        if lazy_locals and not temporary_outputs:
+            raise ValueError('lazy scalar locals require normalized call outputs')
+        self.lazy_locals = lazy_locals
+        self.temporary_outputs = temporary_outputs
+        self.temporary_words = set()
+        self.labels, self.expansions = 0, 0
+        self.result = self.slot()
+        self.trap = self.label()
+        self.returns = []
+
+    def slot(self, kind='word'):
+        if len(self.slots) >= 256:
+            fail('S_LIMIT', 'generated slot budget exceeded', Token('', 1, 1))
+        name = f'v{len(self.slots)}'; self.slots.append(name)
+        self.slot_types[name] = getattr(self.checked, 'resource_core_names', {}).get(kind, kind)
+        return name
+
+    def output_word(self, token, *, call_local=True):
+        slot = self.slot()
+        if self.temporary_outputs and call_local:
+            self.temporary_words.add(slot)
+        else:
+            # Lazy locals have no entry initialization. An ignored payload
+            # still uses ordinary storage, including on repeated calls.
+            if self.lazy_locals:
+                self.emit(f'set {slot} 0', token)
+            self.emit(f'drop {slot}', token)
+        return slot
+
+    def persistent_word(self, slot):
+        return self.slot_types[slot] == 'word' and slot not in self.temporary_words
+
+    def call_word_exit(self, plan, actuals, edge, token, value=None, destination=None):
+        # Snapshot a selected output before ending its call-local lifetime.
+        # Do this before any guard can branch to a common trap continuation.
+        if value in self.temporary_words:
+            if destination is None:
+                raise ValueError('temporary payload needs an existing destination')
+            self.emit(f'set {destination} {value}', token)
+            value = destination
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            slot = actuals[name]
+            if slot in self.temporary_words:
+                if occupancy[edge]:
+                    self.emit(f'drop {slot}', token)
+            elif not occupancy[edge] and name not in (
+                    getattr(plan, 'owner', None), getattr(plan, 'output_owner', None)):
+                self.emit(f'set {slot} 0', token)
+        return value
+
+    def label(self):
+        self.labels += 1
+        return f'b{self.labels}'
+
+    def emit(self, line, token=None):
+        if len(self.lines) >= 8192:
+            fail('S_LIMIT', 'generated instruction budget exceeded', token or Token('', 1, 1))
+        self.lines.append(line)
+        self.maps.append(None if token is None else [token.line, token.column, token.source])
+
+    def mark(self, label):
+        self.emit(label + ':')
+
+    def guard(self, value, kind, token):
+        low, high = (0, 1) if kind == 'Bool' else self.checked.domains[kind]
+        if low:
+            self.emit(f'le {low} {value} else {self.trap}', token)
+        self.emit(f'le {value} {high} else {self.trap}', token)
+
+    def expression(self, node, env):
+        token = node.token
+        if node.kind in ('int', 'bool'):
+            return str(int(node.value))
+        if node.kind == 'name':
+            return env[node.binding]
+        result = self.slot()
+        if node.kind == 'call':
+            self.call(node, env, result)
+        elif node.kind == 'propagate':
+            tag, payload = self.result_value(node.children[0], env)
+            success, failure = self.label(), self.label()
+            self.emit(f'eq {tag} 0 -> {success} {failure}', token)
+            self.mark(failure)
+            outputs, returned = self.returns[-1]
+            self.copy_result(outputs, ('1', payload), token)
+            self.emit(f'jump {returned}', token)
+            self.mark(success)
+            self.emit(f'set {result} {payload}', token)
+        elif node.kind == 'convert':
+            value = self.expression(node.children[0], env)
+            self.emit(f'set {result} {value}', token)
+            source_bounds = self.checked.domains.get(node.children[0].type.root().name)
+            target = node.type.root().name
+            low, high = self.checked.domains[target]
+            # The operand has already run, including its entry/provider,
+            # arithmetic and narrowing guards. Containment proves only this
+            # final conversion; it must never bypass evaluation of the operand.
+            if source_bounds is None or not (low <= source_bounds[0] and source_bounds[1] <= high):
+                self.guard(result, target, token)
+        elif node.kind == 'not':
+            value = self.expression(node.children[0], env)
+            self.emit(f'xor {result} {value} 1', token)
+        else:
+            op = node.value
+            left = self.expression(node.children[0], env)
+            if op in ('&&', '||'):
+                right_label, done = self.label(), self.label()
+                self.emit(f'set {result} {0 if op == "&&" else 1}', token)
+                self.emit(f'eq {left} {1 if op == "&&" else 0} -> {right_label} {done}', token)
+                self.mark(right_label)
+                right = self.expression(node.children[1], env)
+                self.emit(f'set {result} {right}', token); self.emit(f'jump {done}')
+                self.mark(done)
+            else:
+                right = self.expression(node.children[1], env)
+                if op in ('+', '-', '*'):
+                    if op == '-':
+                        self.emit(f'le {right} {left} else {self.trap}', token)
+                    self.emit(f'{ {"+":"add", "-":"sub", "*":"mul"}[op]} {result} {left} {right}', token)
+                    self.guard(result, node.type.root().name, token)
+                else:
+                    yes, no, done = self.label(), self.label(), self.label()
+                    inst = {'==': 'eq', '!=': 'eq', '<': 'lt', '<=': 'le', '>': 'lt', '>=': 'le'}[op]
+                    if op in ('>', '>='):
+                        left, right = right, left
+                    self.emit(f'{inst} {left} {right} -> {yes} {no}', token)
+                    self.mark(yes); self.emit(f'set {result} {0 if op == "!=" else 1}'); self.emit(f'jump {done}')
+                    self.mark(no); self.emit(f'set {result} {1 if op == "!=" else 0}'); self.emit(f'jump {done}')
+                    self.mark(done)
+        return result
+
+    def call(self, node, env, result):
+        args = []
+        for child in node.children:
+            if is_byte_type(self.checked,child.type.root().name):
+                from .byte_calls import actual
+                args.append(actual(self,child,env));continue
+            if isinstance(child.type.root().name, OutcomeType):
+                values = self.result_value(child, env)
+                snapshots = tuple(self.slot() for _ in values)
+                self.copy_result(snapshots, values, child.token)
+                args.append(snapshots); continue
+            if child.type.root().name in self.checked.resources:
+                args.append(env[child.binding]); continue
+            value = self.expression(child, env); snapshot = self.slot()
+            self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
+        fn = self.checked.functions[node.value]
+        if fn.body is None:
+            self.library_call(fn, args, result, node.token)
+        else:
+            self.function(fn, args, result)
+
+    def library_call(self, fn, args, result, token):
+        plan = self.checked.externals[fn.name]
+        if getattr(plan, 'structured', False):
+            return self.outcome_library_call(fn, plan, args, result, token)
+        actuals = dict(zip(plan.inputs, args))
+        for value, kind in zip(args, fn.parameter_types):
+            if kind.root().name not in self.checked.resources:
+                self.guard(value, kind.root().name, token)
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0]:
+                actuals[name] = self.output_word(token)
+        good, bad, done = self.label(), self.label(), self.label()
+        self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
+        if getattr(plan, 'mode', None) == 'take':
+            # Consumption precedes returned-payload guards on either exit.
+            self.trap = self.owner_traps[actuals[plan.owner]][1]
+        for tag, label, field, kind in ((0, good, plan.success, fn.result.ok),
+                                       (1, bad, plan.error, fn.result.err)):
+            self.mark(label)
+            value = actuals[field] if field is not None else str(plan.constants[tag])
+            value = self.call_word_exit(plan, actuals, tag + 1, token, value, result[1])
+            self.guard(value, kind, token)
+            self.copy_result(result, (str(tag), value), token)
+            self.emit(f'jump {done}', token)
+        self.mark(done)
+
+    def outcome_library_call(self, fn, plan, args, result, token):
+        actuals = dict(zip(plan.inputs, args))
+        for value, kind in zip(args, fn.parameter_types):
+            if not is_byte_type(self.checked,kind.root().name):
+                self.guard(value, kind.root().name, token)
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0]:
+                actuals[name] = self.output_word(token)
+        good, bad, done = self.label(), self.label(), self.label()
+        self.emit(f'call {plan.procedure} {" ".join(actuals[name] for name in plan.formals)} -> {good} {bad}', token)
+        tags = [name for name, _ in fn.result.variants()]
+        for name, label, edge, fields in (('Ok', good, 1, plan.success), ('Err', bad, 2, plan.error)):
+            self.mark(label)
+            # Every selected output must survive before any call-local word is
+            # restored or dropped, including the separate temporary-word emitter.
+            for destination, field in zip(result[1:], fields):
+                self.emit(f'set {destination} {actuals[field]}', token)
+            self.call_word_exit(plan, actuals, edge, token)
+            self.emit(f'set {result[0]} {tags.index(name)}', token)
+            for destination, kind in zip(result[1:], fn.result.payloads(name)):
+                self.guard(destination, kind, token)
+            for destination in result[1+len(fields):]:
+                self.emit(f'set {destination} 0', token)
+            self.emit(f'jump {done}', token)
+        self.mark(done)
+
+    def owner_match(self, node, env, result, returned, loop):
+        call = node.children[0]
+        fn = self.checked.functions[call.value]; plan = self.checked.externals[fn.name]
+        ok_arm = next(a for a in node.value if a.token.text == 'Ok')
+        err_arm = next(a for a in node.value if a.token.text == 'Err')
+        # Keep a discarded payload in its existing word through the domain guard.
+        ignored = plan.error if err_arm.binding[0] is None else None
+        owner = env[ok_arm.binding[0]]
+        actuals = {plan.owner: owner}
+        for name, child in zip(plan.inputs, call.children):
+            value = self.expression(child, env); snapshot = self.slot()
+            self.emit(f'set {snapshot} {value}', child.token)
+            self.guard(snapshot, child.type.root().name, child.token)
+            actuals[name] = snapshot
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0] and name != plan.owner:
+                actuals[name] = self.output_word(node.token, call_local=name != ignored)
+        labels = {'Ok': self.label(), 'Err': self.label()}
+        outer, cleanup, done = self.trap, self.label(), self.label()
+        self.owner_traps[owner] = (cleanup, outer)
+        self.emit(f'call {plan.procedure} {" ".join(actuals[n] for n in plan.formals)} -> {labels["Ok"]} {labels["Err"]}', node.token)
+        falls, after = False, outer
+        for arm in node.value:
+            good = arm.token.text == 'Ok'; tag = 0 if good else 1
+            self.mark(labels[arm.token.text]); self.trap = cleanup if good else outer
+            value = (actuals[plan.error] if plan.error else str(plan.constants[1])) if not good else None
+            destination = env[arm.binding[0]] if not good and arm.binding[0] is not None else None
+            value = self.call_word_exit(plan, actuals, tag + 1, node.token, value, destination)
+            if not good:
+                self.guard(value, fn.result.err, arm.token)
+                if arm.binding[0] is not None:
+                    self.emit(f'set {env[arm.binding[0]]} {value}', arm.token)
+            if self.statements(arm.children, env, result, returned, loop):
+                after = self.trap
+                self.emit(f'jump {done}'); falls = True
+        self.owner_cleanup(owner, plan.nominal, cleanup, outer, node.token)
+        # Generating the cleanup block must not restore an owner consumed on
+        # every continuing arm. Terminal arms do not determine this join.
+        self.trap = after
+        if falls: self.mark(done)
+        return falls
+
+    def owner_cleanup(self, owner, nominal, cleanup, outer, token):
+        # Modeled traps discard ordinary cleanup payloads without another guard.
+        self.mark(cleanup); self.trap = outer
+        finalizer = self.checked.resources[nominal].text
+        finish = self.checked.externals[finalizer]
+        args = {finish.owner: owner}
+        for name in finish.formals:
+            if name != finish.owner:
+                args[name] = self.output_word(token)
+        yes, no = self.label(), self.label()
+        self.emit(f'call {finish.procedure} {" ".join(args[n] for n in finish.formals)} -> {yes} {no}', token)
+        for index, label in ((1, yes), (2, no)):
+            self.mark(label)
+            self.call_word_exit(finish, args, index, token)
+            self.emit(f'jump {outer}', token)
+
+    def transition_match(self, node, env, result, returned, loop):
+        call = node.children[0]
+        fn = self.checked.functions[call.value]; plan = self.checked.externals[fn.name]
+        actuals = {}
+        for name, child in zip(plan.inputs, call.children):
+            if name == plan.owner:
+                actuals[name] = env[child.binding]
+            else:
+                value = self.expression(child, env); snapshot = self.slot()
+                self.emit(f'set {snapshot} {value}', child.token)
+                self.guard(snapshot, child.type.root().name, child.token)
+                actuals[name] = snapshot
+        input_cleanup, outer = self.owner_traps[actuals[plan.owner]]
+        bindings = {arm.token.text: next(b for b in arm.binding if b is not None and
+                    b.type.root().name in self.checked.resources) for arm in node.value}
+        owner = env[bindings['Ok']]
+        actuals[plan.output_owner] = owner
+        ignored = {plan.success if arm.token.text == 'Ok' else plan.error
+                   for arm in node.value if None in arm.binding}
+        for name, occupancy in zip(plan.formals, plan.occupancy):
+            if not occupancy[0] and name != plan.output_owner:
+                actuals[name] = self.output_word(node.token, call_local=name not in ignored)
+        labels = {'Ok': self.label(), 'Err': self.label()}
+        cleanup, done = self.label(), self.label()
+        self.owner_traps[owner] = (cleanup, outer)
+        self.emit(f'call {plan.procedure} {" ".join(actuals[n] for n in plan.formals)} -> {labels["Ok"]} {labels["Err"]}', node.token)
+        falls, after = False, outer
+        for arm in node.value:
+            tag = 0 if arm.token.text == 'Ok' else 1
+            self.mark(labels[arm.token.text])
+            # The old source binding has ended. Core may have returned a new
+            # slot or retained the input; protect the selected owner before guards.
+            retained = tag == 1 and plan.retained_error
+            self.trap = input_cleanup if retained else cleanup
+            selected_owner = actuals[plan.owner] if retained else owner
+            branch_env = {**env, bindings[arm.token.text]: selected_owner}
+            field = plan.success if tag == 0 else plan.error
+            value = actuals[field] if field is not None else str(plan.constants[tag])
+            destination = next((branch_env[binding] for binding, kind in
+                zip(arm.binding, fn.result.payloads(arm.token.text))
+                if binding is not None and kind not in self.checked.resources), None)
+            value = self.call_word_exit(plan, actuals, tag + 1, node.token, value, destination)
+            for binding, kind in zip(arm.binding, fn.result.payloads(arm.token.text)):
+                if kind in self.checked.resources:
+                    continue
+                self.guard(value, kind, arm.token)
+                if binding is not None:
+                    self.emit(f'set {branch_env[binding]} {value}', arm.token)
+            if self.statements(arm.children, branch_env, result, returned, loop):
+                after = self.trap
+                self.emit(f'jump {done}'); falls = True
+        self.owner_cleanup(owner, plan.output_nominal, cleanup, outer, node.token)
+        self.trap = after
+        if falls: self.mark(done)
+        return falls
+
+    def imports(self):
+        return ['import storage'] + ([f'import {self.checked.library.import_path}'] if self.checked.externals else [])
+
+    def result_value(self, node, env, outputs=None):
+        if node.kind == 'name':
+            return env[node.binding]
+        kind = node.type.root().name
+        outputs = outputs or tuple(self.slot() for _ in range(kind.width))
+        if node.kind == 'result':
+            values = []
+            for child in node.children:
+                value = self.expression(child, env)
+                self.guard(value, child.type.root().name, child.token)
+                values.append(value)
+            tag = [name for name, _ in kind.variants()].index(node.value)
+            self.emit(f'set {outputs[0]} {tag}', node.token)
+            for output, value in zip(outputs[1:], values + ['0'] * (kind.width - 1 - len(values))):
+                self.emit(f'set {output} {value}', node.token)
+        else:
+            self.call(node, env, outputs)
+        return outputs
+
+    def copy_result(self, outputs, values, token):
+        for output, value in zip(outputs, values):
+            self.emit(f'set {output} {value}', token)
+
+    def statements(self, statements, env, result, returned, loop=None):
+        for node in statements:
+            token = node.token
+            if node.kind in ('bind', 'assign'):
+                if isinstance(node.binding.type.root().name, OutcomeType):
+                    outputs = env[node.binding]
+                    values = self.result_value(node.children[0], env, outputs)
+                    if values != outputs:
+                        self.copy_result(outputs, values, token)
+                    continue
+                value = self.expression(node.children[0], env)
+                self.guard(value, node.binding.type.root().name, token)
+                self.emit(f'set {env[node.binding]} {value}', token)
+            elif node.kind == 'return':
+                if isinstance(result, tuple):
+                    # Calls and constructors write directly into output slots.
+                    values = self.result_value(node.children[0], env, result)
+                    if values != result:
+                        self.copy_result(result, values, token)
+                    self.emit(f'jump {returned}', token)
+                    return False
+                value = self.expression(node.children[0], env)
+                self.guard(value, node.children[0].type.root().name, token)
+                self.emit(f'set {result} {value}', token)
+                self.emit(f'jump {returned}', token)
+                return False
+            elif node.kind == 'if':
+                condition, yes_body, no_body = node.children
+                value = self.expression(condition, env)
+                yes, no, done = self.label(), self.label(), self.label()
+                self.emit(f'eq {value} 1 -> {yes} {no}', token)
+                before = self.trap
+                self.mark(yes); a = self.statements(yes_body, env, result, returned, loop)
+                after_yes = self.trap
+                if a: self.emit(f'jump {done}')
+                self.trap = before
+                self.mark(no); b = self.statements(no_body, env, result, returned, loop)
+                if b: self.emit(f'jump {done}')
+                if a: self.trap = after_yes
+                if a or b: self.mark(done)
+                else: return False
+            elif node.kind == 'owner_match':
+                if not self.owner_match(node, env, result, returned, loop):
+                    return False
+            elif node.kind == 'transition_match':
+                if not self.transition_match(node, env, result, returned, loop):
+                    return False
+            elif node.kind == 'match':
+                values = self.result_value(node.children[0], env)
+                variants = node.children[0].type.root().name.variants()
+                labels = {name: self.label() for name, _ in variants}
+                done = self.label(); falls_through = False
+                if len(variants) == 1:
+                    self.emit(f'jump {labels[variants[0][0]]}', token)
+                for index, (name, _) in enumerate(variants[:-1]):
+                    last_test = index == len(variants) - 2
+                    next_test = labels[variants[-1][0]] if last_test else self.label()
+                    self.emit(f'eq {values[0]} {index} -> {labels[name]} {next_test}', token)
+                    if not last_test:
+                        self.mark(next_test)
+                before, after = self.trap, self.trap
+                for arm in node.value:
+                    self.trap = before
+                    self.mark(labels[arm.token.text])
+                    for binding, payload in zip(arm.binding, values[1:]):
+                        if binding is not None:
+                            self.emit(f'set {env[binding]} {payload}', binding.token)
+                    if self.statements(arm.children, env, result, returned, loop):
+                        after = self.trap
+                        self.emit(f'jump {done}')
+                        falls_through = True
+                self.trap = after
+                if falls_through: self.mark(done)
+                else: return False
+            elif node.kind == 'while':
+                before = self.trap
+                header, body, done = self.label(), self.label(), self.label()
+                self.emit(f'jump {header}'); self.mark(header)
+                condition = self.expression(node.children[0], env)
+                self.emit(f'eq {condition} 1 -> {body} {done}', token)
+                self.mark(body)
+                if self.statements(node.children[1], env, result, returned, (done, header)):
+                    self.emit(f'jump {header}')
+                # A returning body may consume its owner. The zero-iteration
+                # path still has entry custody and must retain its cleanup.
+                self.trap = before
+                self.mark(done)
+            elif node.kind in ('break', 'continue'):
+                self.emit(f'jump {loop[0 if node.kind == "break" else 1]}', token)
+                return False
+        return True
+
+    def function(self, fn, args, result):
+        self.expansions += 1
+        if self.expansions > 128:
+            fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
+        parameters = dict(zip(fn.bindings, args))
+        env = {binding: parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_byte_type(self.checked,binding.type.root().name))
+               else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
+               else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
+        for binding, value in zip(fn.bindings, args):
+            if binding.type.root().name in self.checked.resources or is_byte_type(self.checked,binding.type.root().name):
+                continue
+            elif isinstance(binding.type.root().name, OutcomeType):
+                self.copy_result(env[binding], value, binding.token)
+            else:
+                self.emit(f'set {env[binding]} {value}', binding.token)
+                self.guard(env[binding], binding.type.root().name, binding.token)
+        returned = self.label()
+        # Nested inline calls must propagate to their own continuation.
+        self.returns.append((result, returned))
+        self.statements(fn.body, env, result, returned)
+        self.returns.pop()
+        self.mark(returned)
+
+    def guard_outcome_inputs(self, fn, arguments):
+        """Validate the complete canonical word contract at an exported boundary."""
+        for (token, _), inferred, values in zip(fn.params, fn.parameter_types, arguments):
+            kind = inferred.root().name
+            if not isinstance(kind, OutcomeType):
+                continue
+            variants = kind.variants()
+            self.emit(f'le {values[0]} {len(variants)-1} else {self.trap}', token)
+            if len(values) == 1:
+                continue
+            done = self.label()
+            for index, (_, fields) in enumerate(variants):
+                if index + 1 < len(variants):
+                    selected, next_case = self.label(), self.label()
+                    self.emit(f'eq {values[0]} {index} -> {selected} {next_case}', token)
+                    self.mark(selected)
+                for value, field in zip(values[1:], fields):
+                    self.guard(value, field, token)
+                for value in values[1+len(fields):]:
+                    self.emit(f'eq {value} 0 else {self.trap}', token)
+                self.emit(f'jump {done}', token)
+                if index + 1 < len(variants):
+                    self.mark(next_case)
+            self.mark(done)
+
+    def program(self, entry, args):
+        if self.checked.externals:
+            fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
+        fn = self.checked.host_entry(entry)
+        if any(is_byte_type(self.checked,kind.root().name) for kind in fn.parameter_types):
+            fail('S_VIEW','byte roots require a checked typed export',fn.token)
+        if isinstance(fn.result, OutcomeType) or any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types):
+            fail('S_UNSUPPORTED', 'outcome boundaries require emit-core-export; standalone execution is scalar-only', fn.token)
+        if len(args) != len(fn.params):
+            fail('S_INPUT', f'entry needs {len(fn.params)} input values', fn.token)
+        values = []
+        for arg, (_, kind) in zip(args, fn.params):
+            if kind.text == 'Bool':
+                if type(arg) is not bool:
+                    fail('S_INPUT', 'Bool input requires JSON true or false', fn.token)
+            elif type(arg) is not int or not 0 <= arg <= MAX_WORD:
+                fail('S_INPUT', 'input is outside unsigned word transport', fn.token)
+            values.append(str(int(arg)))
+        self.function(fn, values, self.result)
+        for slot in self.slots:
+            if slot != self.result:
+                self.emit(f'clear {slot}')
+        self.emit('return ok'); self.mark(self.trap); self.emit('cleanup'); self.emit('return err')
+        prefix = [f'# Generated by Vive Surface {PROFILE}; no resource operations.',
+                  f'proc main in {" ".join(self.slots)} ok {self.result}:word err -']
+        prefix += [f'  set {slot} 0' for slot in self.slots]
+        body = [line if line.endswith(':') else '  ' + line for line in self.lines]
+        source = '\n'.join(prefix + body + ['end', ''])
+        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
+                    **({'source': pos[2]} if pos[2] is not None else {})}
+                   for i, pos in enumerate(self.maps) if pos is not None]
+        return source, mapping
+
+    def program_export(self, entry, *, export_name=None):
+        fn = self.checked.host_entry(entry)
+        target = export_target(self.checked, export_name)
+        outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
+        arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
+                     if isinstance(kind.root().name, OutcomeType) else self.slot('bytes' if is_byte_type(self.checked,kind.root().name) else 'word')
+                     for kind in fn.parameter_types]
+        values = [slot for argument in arguments for slot in (argument if isinstance(argument, tuple) else (argument,))]
+        self.guard_outcome_inputs(fn, arguments)
+        self.function(fn, arguments, outputs if isinstance(fn.result, OutcomeType) else self.result)
+        scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
+        for slot in scratch:
+            if not self.lazy_locals and self.persistent_word(slot):
+                self.emit(f'drop {slot}')
+        self.emit('return ok')
+        self.mark(self.trap)
+        for slot in scratch:
+            if not self.lazy_locals and self.persistent_word(slot):
+                self.emit(f'drop {slot}')
+        for slot in outputs:
+            self.emit(f'drop {slot}')
+        self.emit('return err')
+        inputs = ' '.join([*[f'{slot}:{self.slot_types[slot]}' for slot in values], *[f'{slot}?:word' for slot in outputs]])
+        success = ' '.join([*values, *outputs])
+        failure = ' '.join(values) or '-'
+        prefix = [*self.imports(), '',
+                  f'# Generated by Vive Surface {PROFILE}; direct scalar export.',
+                  f'proc {target} in {inputs} ok {success} err {failure}']
+        if scratch:
+            prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
+        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)
+                   and (not self.lazy_locals or slot in outputs)]
+        body = [line if line.endswith(':') else '  ' + line for line in self.lines]
+        source = '\n'.join(prefix + body + ['end', ''])
+        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
+                    **({'source': pos[2]} if pos[2] is not None else {})}
+                   for i, pos in enumerate(self.maps) if pos is not None]
+        return source, mapping

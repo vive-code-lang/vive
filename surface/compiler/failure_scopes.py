@@ -7,7 +7,9 @@ then rechecks the entire program with no planning callback before it can escape.
 """
 from dataclasses import replace
 
-from .frontend import Checked, Node, Parser, ResultType, fail
+from .model import Node, ResultType, fail
+from .parser import Parser
+from .checking import Checked
 from .ownership import check_ownership
 
 

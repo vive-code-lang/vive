@@ -1,5 +1,5 @@
 """Bounded source custody checks; complete generated programs still need Core admission."""
-from .frontend import ResultType, fail
+from .model import ResultType, fail
 
 
 def check_ownership(checked, *, failure_site=None):

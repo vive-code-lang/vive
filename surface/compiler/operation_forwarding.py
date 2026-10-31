@@ -1,5 +1,6 @@
 """Standalone private source forwarding of complete checked Core operations."""
-from .frontend import Checked, MAX_DOMAIN, Token, fail
+from .model import MAX_DOMAIN, Token, fail
+from .checking import Checked
 from .operation_calls import project
 from .operation_literals import emit_private, specialize
 

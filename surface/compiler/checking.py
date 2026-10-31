@@ -1,0 +1,622 @@
+"""Resolve and check Surface declarations, local types, calls and ownership."""
+from dataclasses import replace
+import hashlib
+import json
+
+from .model import (Binding, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
+                    SumType, Token, Type, fail, unify)
+from .parser import Parser
+
+
+def is_byte_type(checked, kind):
+    return kind == 'Bytes' and getattr(getattr(checked, 'library', None), 'experimental_byte_views', False)
+
+
+class Checked:
+    def prepare_core_instances(self):
+        from .core_instances import select
+        # ModuleLibrary wraps the same checked provider with lexical names.
+        provider = getattr(self.library, 'library', self.library)
+        for fn in self.functions.values():
+            if fn.core_target is None:
+                continue
+            target = fn.core_target
+            if provider is None or fn.public or fn.body is not None:
+                fail('S_LIBRARY', 'explicit Core targets require a private prototype and checked provider', target.token)
+            try:
+                self.core_instances[fn.name] = select(provider, target.token.text, target.arguments)
+            except ValueError as error:
+                fail('S_LIBRARY', str(error), target.token)
+        # A finalizer determines physical representation, never logical identity.
+        # Do this before binding operations so declaration order is irrelevant.
+        for nominal, finalizer in self.resources.items():
+            if finalizer is None:
+                continue
+            instance = self.core_instances.get(finalizer.text)
+            if instance is None:
+                continue
+            try:
+                ty, spelling = instance.terminal_type()
+            except ValueError as error:
+                fail('S_LIBRARY', str(error), finalizer)
+            self.resource_core_types[nominal] = ty
+            self.resource_core_names[nominal] = spelling
+
+    def __init__(self, source, library=None, *, parsed=None):
+        self._prepare(source, library, parsed=parsed)
+        self._validate_ownership()
+
+    def _prepare(self, source, library=None, *, parsed=None):
+        """Private typed phase; only a fully validated Checked may be emitted."""
+        self._ownership_validated = False
+        self.source = source
+        self.library, self.externals = library, {}
+        parser = parsed if parsed is not None else Parser(source,
+            experimental_byte_views=getattr(library,'experimental_byte_views',False))
+        self.module, self.domains, self.functions = parser.parse()
+        self.sums = parser.sums
+        self.resources = parser.resources
+        self.api_resource_names = set()
+        self.core_instances, self.resource_core_types = {}, {}
+        self.resource_core_names = dict(getattr(library, 'resources', {}))
+        from .byte_calls import prepare as prepare_bytes
+        prepare_bytes(self,parser)
+        from .operation_units import prepare
+        prepare(self, parser)
+        self.prepare_core_instances()
+        self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
+        self.constructor_names = {'Ok', 'Err'}
+        for kind in self.sums.values():
+            if self.owns(kind):
+                # The owner binder transports one scalar beside the owner.
+                # Wider copyable sums must not silently widen that contract.
+                if any(len(fields) > 2 for _, fields in kind.variants()):
+                    fail('S_UNSUPPORTED', 'owner outcomes admit at most one scalar beside the owner', parser.sum_tokens[kind.name])
+                owners = [[p for p in fields if p in self.resources] for _, fields in kind.variants()]
+                if ({tag for tag, _ in kind.variants()} != {'Ok', 'Err'} or
+                        any(len(group) != 1 for group in owners)):
+                    fail('S_RESOURCE', 'owner outcomes require one owner type on each of Ok and Err', parser.sum_tokens[kind.name])
+            for tag, payloads in kind.variants():
+                self.constructor_names.add(tag)
+                for payload in payloads:
+                    if payload not in self.resources:
+                        self.scalar_type(payload, parser.sum_tokens[kind.name])
+        for fn in self.functions.values():
+            owner_result = isinstance(fn.result, ResultType) and fn.result.ok in self.resources
+            owner_sum = self.sums.get(fn.result) if isinstance(fn.result, str) else None
+            transition = owner_sum is not None and self.owns(owner_sum)
+            if owner_result:
+                if fn.body is not None or fn.public:
+                    fail('S_RESOURCE', 'owner results require a private acquisition prototype', fn.token)
+                self.scalar_type(fn.result.err, fn.token)
+            elif transition:
+                if fn.body is not None or fn.public:
+                    fail('S_RESOURCE', 'owner outcomes require a private Core transition prototype', fn.token)
+                fn.result = owner_sum
+            else:
+                fn.result = self.named_type(fn.result, fn.token).name
+            if isinstance(fn.result, OutcomeType) and fn.result.payloads(fn.name) is not None:
+                fail('S_DUPLICATE', f'{fn.name} also names an alternative of {fn.result}; rename the helper', fn.token)
+            owners = []
+            for param, kind in fn.params:
+                mode = fn.modes.get(param.text)
+                annotation = fn.annotations.get(param.text)
+                if annotation == 'Bytes' and getattr(library,'experimental_byte_views',False):
+                    if mode != 'view':
+                        fail('S_VIEW','byte roots require explicit view access',param)
+                    fn.parameter_types.append(Type('Bytes'))
+                elif isinstance(annotation, OutcomeType) or annotation in self.sums:
+                    if fn.body is None or mode:
+                        fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
+                    fn.parameter_types.append(self.named_type(annotation, kind))
+                elif kind and kind.text in self.resources:
+                    if kind.text in self.operation_roots:
+                        if fn.public or mode != 'view':
+                            fail('S_OPERATION', 'an exact view requires private explicit view access', param)
+                    elif kind.text in self.pending_resources:
+                        if fn.public or mode != 'take':
+                            fail('S_OPERATION', 'a pending duty requires private explicit take access', param)
+                    elif fn.public or mode not in ('edit', 'take') or (fn.body is not None and mode != 'edit'):
+                        fail('S_RESOURCE', 'private owner inputs require edit/take; Surface bodies support edit only', param)
+                    owners.append((param.text, kind.text, mode))
+                    fn.parameter_types.append(Type(kind.text))
+                else:
+                    if mode:
+                        fail('S_RESOURCE', 'access modes require an opaque owner input', param)
+                    fn.parameter_types.append(self.scalar_type(kind.text, kind) if kind else Type())
+            if fn.body is not None:
+                from .operation_units import signature
+                if not signature(self, fn, owners) and len(owners) > 1:
+                    fail('S_RESOURCE', 'a Surface helper supports at most one retained owner', fn.token)
+            if fn.body is None:
+                if fn.name in self.operation_sinks:
+                    self.externals[fn.name] = self.operation_sinks[fn.name]
+                    continue
+                if any(kind is None for _, kind in fn.params):
+                    fail('S_SIGNATURE', 'Core prototypes require explicit parameter domains', fn.token)
+                structured = (getattr(library, 'experimental_word_outcomes', False) and
+                              isinstance(fn.result, SumType) and not transition)
+                if library is None or fn.public or not (isinstance(fn.result, ResultType) or transition or structured):
+                    fail('S_LIBRARY', 'Core prototypes require --core-library, private visibility and a scalar Result', fn.token)
+                try:
+                    parameters = [token.text for token, _ in fn.params]
+                    instance = self.core_instances.get(fn.name)
+                    if structured:
+                        if (owners or instance or set(dict(fn.result.variants())) != {'Ok', 'Err'} or
+                                any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types)):
+                            fail('S_LIBRARY', 'structured word calls require scalar inputs and exactly Ok/Err alternatives', fn.token)
+                        byte_inputs=[token.text for (token,_),kind in zip(fn.params,fn.parameter_types)
+                                     if is_byte_type(self,kind.root().name)]
+                        counts=(len(fn.result.payloads('Ok')),len(fn.result.payloads('Err')))
+                        self.externals[fn.name] = (library.bind_byte_outcome(fn.name,parameters,byte_inputs[0],*counts)
+                            if byte_inputs else library.bind_outcome(fn.name,parameters,*counts))
+                        continue
+                    if transition:
+                        if instance:
+                            fail('S_LIBRARY', 'explicit Core transition instances require a separate profile', fn.token)
+                        if len(owners) != 1:
+                            fail('S_RESOURCE', 'a transition requires exactly one input owner', fn.token)
+                        scalar_kinds = tuple(next((p for p in fn.result.payloads(tag) if p not in self.resources), None)
+                                             for tag in ('Ok', 'Err'))
+                        singletons = tuple(0 if kind is None else self.domains[kind][0]
+                            if kind in self.domains and self.domains[kind][0] == self.domains[kind][1] else None
+                            for kind in scalar_kinds)
+                        owner, nominal, mode = owners[0]
+                        output = next(p for p in fn.result.payloads('Ok') if p in self.resources)
+                        error_output = next(p for p in fn.result.payloads('Err') if p in self.resources)
+                        if any(kind in self.resource_core_types for kind in (nominal, output, error_output)):
+                            fail('S_LIBRARY', 'explicit instance resources cannot use implicit transitions', fn.token)
+                        self.externals[fn.name] = library.bind_transition(fn.name, parameters, nominal, mode,
+                            owner, output, scalar_kinds, singletons, error_output)
+                        continue
+                    ranges = [self.domains.get(kind, (0, 1)) for kind in (fn.result.ok, fn.result.err)]
+                    singletons = tuple(low if low == high else None for low, high in ranges)
+                    if owner_result or owners:
+                        if len(owners) > 1 or (owner_result and owners):
+                            fail('S_RESOURCE', 'one owner per Core call; transfers are not admitted', fn.token)
+                        owner, nominal, mode = owners[0] if owners else (None, fn.result.ok, 'acquire')
+                        if owner_result: singletons = (0, singletons[1])
+                        if instance:
+                            ty = self.resource_core_types.get(nominal)
+                            if ty is None:
+                                fail('S_LIBRARY', 'explicit owner instance requires an explicit resource finalizer', fn.token)
+                            actual, _ = instance.owner_type()
+                            if actual != ty:
+                                fail('S_LIBRARY', 'instance owner type differs from the selected resource finalizer', fn.token)
+                            plan = instance.library._bind_owner_type(instance.procedure['name'], parameters,
+                                nominal, ty, mode, owner, singletons, require_retained_inputs=False)
+                            self.externals[fn.name] = replace(plan, procedure=instance.callee)
+                        else:
+                            if nominal in self.resource_core_types:
+                                fail('S_LIBRARY', 'explicit instance resources require explicit operation targets', fn.token)
+                            self.externals[fn.name] = library.bind_owner(fn.name, parameters, nominal, mode, owner, singletons)
+                    else:
+                        if instance:
+                            plan = instance.library.bind(instance.procedure['name'], parameters, singletons)
+                            self.externals[fn.name] = replace(plan, procedure=instance.callee)
+                        else:
+                            self.externals[fn.name] = library.bind(fn.name, parameters, singletons)
+                except ValueError as error:
+                    fail('S_LIBRARY', str(error), fn.token)
+        for nominal, token in self.resources.items():
+            if token is None:
+                continue
+            plan = self.externals.get(token.text)
+            if (getattr(plan, 'mode', None) != 'take' or plan.nominal != nominal or
+                    plan.inputs != (plan.owner,)):
+                fail('S_RESOURCE', 'trap finalizer must consume only this owner on both exits', token)
+        from .inference import infer_outcome_inputs
+        infer_outcome_inputs(self)
+        for fn in self.functions.values():
+            self.current = fn
+            scope = {}
+            for (token, _), kind in zip(fn.params, fn.parameter_types):
+                if token.text in scope:
+                    fail('S_DUPLICATE', 'duplicate parameter', token)
+                binding = Binding(token.text, token, kind)
+                scope[token.text] = binding; fn.bindings.append(binding)
+            from .operation_units import bind_parameters
+            bind_parameters(self, fn)
+            self.calls[fn.name] = set()
+            if fn.body is None:
+                continue
+            if not self.statements(fn.body, [scope], 0, reuse_scope=True):
+                fail('S_RETURN', 'function can finish without returning a value', fn.token)
+        # Apply conversion context only after all call/body constraints are known.
+        # A cast's destination must not prematurely fix a private input's domain.
+        contexts = {}
+        for node in self.conversions:
+            operand = node.children[0].type.root()
+            if operand.name is None:
+                contexts.setdefault(operand, []).append(node)
+        for operand, nodes in contexts.items():
+            if len({node.value for node in nodes}) != 1:
+                fail('S_INFERENCE', 'ambiguous conversion operand contract; add an annotation', nodes[0].token)
+            unify(operand, nodes[0].type, nodes[0].token)
+        for fn in self.functions.values():
+            for (token, _), kind in zip(fn.params, fn.parameter_types):
+                if kind.root().name is None:
+                    fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
+                if is_byte_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Bytes' or fn.modes.get(token.text)!='view'):
+                    fail('S_VIEW','byte roots require an explicit Bytes/view signature',token)
+                if (kind.root().name in self.resources and
+                        fn.annotations.get(token.text) != kind.root().name):
+                    fail('S_RESOURCE', 'owner inputs require an explicit resource type and access mode', token)
+        for node in self.nodes:
+            name = node.type.root().name
+            if name is None:
+                fail('S_INFERENCE', 'unresolved numeric contract; add an annotation', node.token)
+            if node.kind == 'int' and name == 'Bool':
+                fail('S_TYPE', 'integer is not Bool', node.token)
+            if node.kind == 'int' and node.value > MAX_DOMAIN:
+                fail('S_UNSUPPORTED', 'operation literal exceeds the scalar-0 arithmetic budget', node.token)
+            if node.kind == 'binary' and node.value in ('+', '-', '*', '<', '<=', '>', '>='):
+                if node.children[0].type.root().name == 'Bool':
+                    fail('S_TYPE', 'numeric operation on Bool', node.token)
+        for node in reversed(self.nodes):
+            self.constant_value(node)
+        for node in self.stored:
+            self.check_constant_range(node)
+        self.call_heights = {}
+        for name in self.functions:
+            self.check_calls(name, [])
+
+    def _validate_ownership(self):
+        if self.resources:
+            from .ownership import check_ownership
+            check_ownership(self)
+        self._ownership_validated = True
+
+    def owns(self, kind):
+        return isinstance(kind, OutcomeType) and any(p in self.resources for _, fields in kind.variants() for p in fields)
+
+    def named_type(self, name, token):
+        resolved = self.sums.get(name, name) if isinstance(name, str) else name
+        if self.owns(resolved):
+            fail('S_RESOURCE', 'owner outcomes require a direct match of a private Core transition', token)
+        if isinstance(name, ResultType):
+            self.scalar_type(name.ok, token); self.scalar_type(name.err, token)
+            return Type(name)
+        if isinstance(name, SumType):
+            return Type(name)
+        if name in self.sums:
+            return Type(self.sums[name])
+        return self.scalar_type(name, token)
+
+    def scalar_type(self, name, token):
+        if isinstance(name, str) and name in self.resources:
+            fail('S_RESOURCE', 'opaque owners are not copyable scalar values', token)
+        if isinstance(name, OutcomeType) or name in self.sums:
+            fail('S_UNSUPPORTED', 'outcome parameters and nested payloads are outside scalar-0', token)
+        if name != 'Bool' and name not in self.domains:
+            fail('S_TYPE', f'unknown type {name}', token)
+        return Type(name)
+
+    def lookup(self, scopes, node):
+        for scope in reversed(scopes):
+            if node.token.text in scope:
+                return scope[node.token.text]
+        fail('S_NAME', f'unbound name {node.token.text}', node.token)
+
+    def expression(self, node, scopes, depth=0):
+        if depth > 64:
+            fail('S_LIMIT', 'semantic expression depth exceeds 64', node.token)
+        self.nodes.append(node)
+        if node.kind == 'name':
+            node.binding = self.lookup(scopes, node)
+            if is_byte_type(self,node.binding.type.root().name):
+                fail('S_VIEW','a byte root is available only as a view call argument',node.token)
+            if node.binding.type.root().name in self.resources:
+                fail('S_RESOURCE', 'owner use requires an edit/take argument', node.token)
+            if isinstance(node.binding.type.root().name, OutcomeType):
+                fail('S_TYPE', 'Result value requires a Result binding, return or match', node.token)
+            unify(node.type, node.binding.type, node.token)
+        elif node.kind == 'bool':
+            unify(node.type, Type('Bool'), node.token)
+        elif node.kind=='byte_window':
+            fail('S_VIEW','byte windows are call-local arguments, not stored values',node.token)
+        elif node.kind == 'int':
+            pass
+        elif node.kind == 'propagate':
+            if not isinstance(self.current.result, ResultType):
+                fail('S_RESULT', 'propagation requires an enclosing Result return contract', node.token)
+            kind = self.result_value(node.children[0], scopes)
+            if not isinstance(kind, ResultType):
+                fail('S_RESULT', 'propagation requires a Result operand', node.token)
+            if kind.err != self.current.result.err:
+                fail('S_TYPE', 'propagated error contracts must match exactly', node.token)
+            unify(node.type, Type(kind.ok), node.token)
+        elif node.kind == 'not':
+            self.expression(node.children[0], scopes, depth + 1)
+            unify(node.children[0].type, Type('Bool'), node.token)
+            unify(node.type, Type('Bool'), node.token)
+        elif node.kind == 'binary':
+            if node.value in ('/', '%'):
+                fail('S_UNSUPPORTED', 'division/remainder are outside scalar-0', node.token)
+            left, right = node.children
+            self.expression(left, scopes, depth + 1); self.expression(right, scopes, depth + 1)
+            unify(left.type, right.type, node.token)
+            if node.value in ('&&', '||'):
+                unify(left.type, Type('Bool'), node.token)
+            if node.value in ('+', '-', '*'):
+                unify(node.type, left.type, node.token)
+            else:
+                unify(node.type, Type('Bool'), node.token)
+        elif node.kind == 'call':
+            if node.value in self.domains:
+                if len(node.children) != 1:
+                    fail('S_ARITY', 'domain conversion expects one argument', node.token)
+                self.expression(node.children[0], scopes, depth + 1)
+                node.kind = 'convert'
+                unify(node.type, Type(node.value), node.token)
+                self.conversions.append(node)
+            else:
+                fn = self.functions.get(node.value)
+                if fn is None:
+                    fail('S_NAME', f'unknown function {node.value}', node.token)
+                if isinstance(fn.result, OutcomeType):
+                    fail('S_UNSUPPORTED', 'Result calls require a binding, assignment, return or match', node.token)
+                self.call_arguments(node, fn, scopes, depth + 1)
+                unify(node.type, Type(fn.result), node.token)
+
+    def call_arguments(self, node, fn, scopes, depth=0):
+        if len(node.children) != len(fn.params):
+            fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
+        for arg, kind in zip(node.children, fn.parameter_types):
+            expected = kind.root().name
+            if isinstance(expected, OutcomeType):
+                self.result_value(arg, scopes, expected)
+            elif is_byte_type(self,expected):
+                from .byte_calls import argument
+                argument(self,arg,fn,scopes)
+            elif expected in self.resources:
+                if arg.kind != 'name':
+                    fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
+                arg.binding = self.lookup(scopes, arg); arg.type = arg.binding.type
+                actual = arg.type.root().name
+                if actual is not None and actual != expected:
+                    fail('S_TYPE', f'{fn.name} requires {expected}; {arg.value} holds {actual}', arg.token)
+            else:
+                if expected is None and self.is_result_value(arg, scopes):
+                    if arg.kind == 'call' and arg.constructor_name in self.constructor_names and arg.value not in self.functions:
+                        fail('S_INFERENCE', 'constructor needs a determined private outcome contract; add an annotation', arg.token)
+                    fail('S_TYPE', 'outcome arguments require an explicit private parameter contract', arg.token)
+                self.expression(arg, scopes, depth)
+            unify(arg.type, kind, arg.token); self.stored.append(arg)
+        from .operation_units import check_call
+        check_call(self, node, fn)
+        self.calls[self.current.name].add(fn.name)
+
+    def result_value(self, node, scopes, expected=None, allow_owner=False):
+        """Check a complete Result value; scalar payloads remain copyable.
+
+        Constructors require a closed context. No partial Result inference or
+        implicit lifting of scalars is introduced by local storage.
+        """
+        if node.kind == 'name':
+            node.binding = self.lookup(scopes, node)
+            kind = node.binding.type.root().name
+        elif node.kind == 'call' and expected is not None and expected.payloads(node.constructor_name) is not None:
+            payloads = expected.payloads(node.constructor_name)
+            if len(node.children) != len(payloads):
+                fail('S_ARITY', f'{node.value} expects {len(payloads)} payloads', node.token)
+            for payload, kind in zip(node.children, payloads):
+                self.expression(payload, scopes)
+                unify(payload.type, Type(kind), payload.token)
+                self.stored.append(payload)
+            node.value = node.constructor_name
+            node.kind = 'result'; kind = expected
+        elif node.kind == 'call':
+            fn = self.functions.get(node.value)
+            if fn is None:
+                if node.constructor_name in self.constructor_names:
+                    if expected is not None:
+                        fail('S_TYPE', f'{node.value} is not an alternative of {expected}', node.token)
+                    fail('S_INFERENCE', 'outcome constructor needs an explicit matching contract', node.token)
+                fail('S_NAME', f'unknown function {node.value}', node.token)
+            kind = fn.result
+            if isinstance(kind, OutcomeType):
+                if self.owns(kind) and not allow_owner:
+                    fail('S_RESOURCE', 'acquisition requires a direct match with an owner binding', node.token)
+                self.call_arguments(node, fn, scopes)
+        else:
+            kind = None
+        if not isinstance(kind, OutcomeType):
+            fail('S_RESULT', 'expected an outcome constructor, local or helper call', node.token)
+        if expected is not None and kind != expected:
+            fail('S_TYPE', f'outcome contracts must match exactly: expected {expected}, found {kind}', node.token)
+        node.type = Type(kind)
+        return kind
+
+    def is_result_value(self, node, scopes):
+        if node.kind == 'name':
+            return isinstance(self.lookup(scopes, node).type.root().name, OutcomeType)
+        if node.kind == 'call':
+            if node.value in self.domains:
+                return False
+            fn = self.functions.get(node.value)
+            return isinstance(fn.result, OutcomeType) if fn else node.constructor_name in self.constructor_names
+        return False
+
+    def statements(self, statements, scopes, loop_depth, reuse_scope=False):
+        scopes = scopes if reuse_scope else scopes + [{}]
+        terminal = False
+        for node in statements:
+            if terminal:
+                fail('S_UNSUPPORTED', 'unreachable statements are outside scalar-0', node.token)
+            if node.kind in ('bind', 'assign'):
+                value = node.children[0]
+                if node.kind == 'bind':
+                    if node.token.text in scopes[-1]:
+                        fail('S_DUPLICATE', 'duplicate local binding', node.token)
+                    kind = self.named_type(node.value, node.token) if node.value else Type()
+                    node.binding = Binding(node.token.text, node.token, kind)
+                else:
+                    node.binding = self.lookup(scopes, node)
+                expected = node.binding.type.root().name
+                if is_byte_type(self,expected):
+                    fail('S_VIEW','an incoming byte root cannot be rebound or assigned',node.token)
+                if expected in self.resources:
+                    fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
+                if isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
+                    if node.kind == 'assign' and not isinstance(expected, OutcomeType):
+                        fail('S_TYPE', 'cannot assign a Result to a scalar binding', node.token)
+                    self.result_value(value, scopes, expected if isinstance(expected, OutcomeType) else None)
+                else:
+                    self.expression(value, scopes)
+                unify(node.binding.type, value.type, node.token); self.stored.append(value)
+                if node.kind == 'bind':
+                    scopes[-1][node.token.text] = node.binding
+                    self.current.bindings.append(node.binding)
+            elif node.kind == 'return':
+                value = node.children[0]; kind = self.current.result
+                if isinstance(kind, OutcomeType):
+                    self.result_value(value, scopes, kind)
+                    terminal = True
+                    continue
+                self.expression(value, scopes)
+                unify(value.type, Type(kind), node.token)
+                self.stored.append(value); terminal = True
+            elif node.kind == 'if':
+                condition, yes, no = node.children
+                self.expression(condition, scopes); unify(condition.type, Type('Bool'), condition.token)
+                a = self.statements(yes, scopes, loop_depth)
+                b = self.statements(no, scopes, loop_depth)
+                terminal = a and b
+            elif node.kind == 'match':
+                value = node.children[0]
+                if value.kind == 'call' and value.value not in self.functions and value.constructor_name not in self.constructor_names:
+                    fail('S_NAME', f'unknown function {value.value}', value.token)
+                if not self.is_result_value(value, scopes):
+                    fail('S_MATCH', 'match requires a Result local or helper call', value.token)
+                result_kind = self.result_value(value, scopes, allow_owner=True)
+                tags, exits = set(), []
+                for arm in node.value:
+                    payloads = result_kind.payloads(arm.token.text)
+                    if payloads is None:
+                        fail('S_MATCH', f'unknown alternative {arm.token.text} for {result_kind}', arm.token)
+                    if arm.token.text in tags:
+                        fail('S_MATCH', 'duplicate outcome match arm', arm.token)
+                    if len(arm.value) != len(payloads):
+                        fail('S_MATCH', f'{arm.token.text} requires {len(payloads)} payload bindings', arm.token)
+                    tags.add(arm.token.text)
+                    local = {}; arm.binding = []
+                    for token, kind in zip(arm.value, payloads):
+                        binding = None
+                        if kind in self.resources and token.text == '_':
+                            fail('S_RESOURCE', 'an acquired owner cannot be discarded', token)
+                        if token.text != '_':
+                            if token.text in local:
+                                fail('S_DUPLICATE', 'duplicate pattern binding', token)
+                            binding = Binding(token.text, token, Type(kind))
+                            local[token.text] = binding
+                            self.current.bindings.append(binding)
+                        arm.binding.append(binding)
+                    exits.append(self.statements(arm.children, scopes + [local], loop_depth, reuse_scope=True))
+                required = {tag for tag, _ in result_kind.variants()}
+                if tags != required:
+                    fail('S_MATCH', 'missing outcome arms: ' + ', '.join(sorted(required - tags)), node.token)
+                terminal = all(exits)
+            elif node.kind == 'while':
+                condition, body = node.children
+                self.expression(condition, scopes); unify(condition.type, Type('Bool'), condition.token)
+                self.statements(body, scopes, loop_depth + 1)
+            elif node.kind in ('break', 'continue'):
+                if not loop_depth:
+                    fail('S_CONTROL', f'{node.kind} outside a loop', node.token)
+                terminal = True
+        return terminal
+
+    def check_calls(self, name, path):
+        if name in path:
+            fail('S_UNSUPPORTED', 'recursive calls are outside scalar-0', self.functions[name].token)
+        if len(path) >= 12:
+            fail('S_LIMIT', 'inline call depth exceeds 12', self.functions[name].token)
+        if name not in self.call_heights:
+            self.call_heights[name] = 1 + max((self.check_calls(callee, path + [name])
+                for callee in sorted(self.calls[name])), default=0)
+        if len(path) + self.call_heights[name] > 12:
+            fail('S_LIMIT', 'inline call depth exceeds 12', self.functions[name].token)
+        return self.call_heights[name]
+
+    def constant_value(self, node):
+        if node.kind in ('int', 'bool'):
+            node.constant = node.value
+        elif node.kind == 'not' and node.children[0].constant is not None:
+            node.constant = not node.children[0].constant
+        elif node.kind == 'convert':
+            if node.children[0].type.root().name == 'Bool':
+                fail('S_TYPE', 'Bool cannot convert to a numeric domain', node.token)
+            node.constant = node.children[0].constant
+            self.check_constant_range(node)
+        elif node.kind == 'binary':
+            a, b = (c.constant for c in node.children)
+            if a is not None and b is not None:
+                operations = {'+': lambda: a+b, '-': lambda: a-b, '*': lambda: a*b,
+                              '<': lambda: a<b, '<=': lambda: a<=b, '>': lambda: a>b,
+                              '>=': lambda: a>=b, '==': lambda: a==b, '!=': lambda: a!=b,
+                              '&&': lambda: a and b, '||': lambda: a or b}
+                node.constant = operations[node.value]()
+                self.check_constant_range(node)
+
+    def check_constant_range(self, node):
+        if node.constant is not None:
+            name = node.type.root().name
+            if name in self.domains:
+                low, high = self.domains[name]
+                if not low <= node.constant <= high:
+                    fail('S_CONSTANT', f'constant is outside domain {name}', node.token)
+
+    def host_entry(self, entry):
+        fn = self.functions.get(entry)
+        if fn is not None and fn.module_only:
+            fail('S_ENTRY', f'{entry} carries an opaque resource; native entries require closed values', fn.token)
+        if fn is None or not fn.public:
+            fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+        return fn
+
+    def api(self, entry=None):
+        functions = {n: f for n, f in self.functions.items() if f.public or f.module_only}
+        resources = self.api_resource_names
+        domains = self.domains
+        if hasattr(self, 'api_domain_names'):
+            domains = {name: bounds for name, bounds in domains.items() if name in self.api_domain_names}
+        sums = self.sums
+        if hasattr(self, 'api_sum_names'):
+            sums = {name: kind for name, kind in sums.items() if name in self.api_sum_names}
+        if entry is not None:
+            if entry not in functions:
+                fail('S_ENTRY', 'API selection must name a public function', Token(entry, 1, 1))
+            functions = {entry: functions[entry]}
+            fn = functions[entry]
+            used, sums = set(), {}
+            for kind in [fn.result, *(kind.root().name for kind in fn.parameter_types)]:
+                if isinstance(kind, OutcomeType):
+                    used.update(field for _, fields in kind.variants() for field in fields)
+                    if isinstance(kind, SumType):
+                        sums[kind.name] = kind
+                else:
+                    used.add(kind)
+            domains = {name: bounds for name, bounds in domains.items() if name in used}
+            resources = resources & used
+        contract = {'profile': PROFILE, 'module': self.module,
+                    'domains': {n: list(v) for n, v in sorted(domains.items())},
+                    'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, OutcomeType) else k.root().name]
+                                                      for (t, _), k in zip(f.params, f.parameter_types)],
+                                      'result': f.result.api() if isinstance(f.result, OutcomeType) else f.result}
+                                  for n, f in sorted(functions.items())}}
+        if resources:
+            contract['resources'] = sorted(resources)
+        for name, fn in functions.items():
+            if fn.module_only:
+                contract['functions'][name]['surface_only'] = True
+                if fn.modes:
+                    contract['functions'][name]['access'] = dict(fn.modes)
+            if any(is_byte_type(self,kind.root().name) for kind in fn.parameter_types):
+                contract['profile']='scalar-0-internal-byte-views'
+                contract['functions'][name]['access']=dict(fn.modes)
+        if sums:
+            contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]
+                                for name, kind in sorted(sums.items())}
+        fingerprint = hashlib.sha256(json.dumps(contract, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        return {**contract, 'fingerprint': fingerprint}

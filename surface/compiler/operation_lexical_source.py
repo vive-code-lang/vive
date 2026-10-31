@@ -5,7 +5,8 @@ qualified operation-tree plan, followed by ordinary Core admission at execution.
 """
 from dataclasses import dataclass
 
-from .frontend import MAX_DOMAIN, Parser, fail
+from .model import MAX_DOMAIN, fail
+from .parser import Parser
 from .operation_calls import Slot, project
 from .operation_literals import specialize
 from .operation_trees import InputPlanError, derive, emit_private

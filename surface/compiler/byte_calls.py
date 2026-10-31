@@ -1,5 +1,5 @@
 """Opt-in synchronous byte roots; never an owner, stored slice or implicit word."""
-from .frontend import Type, fail, unify
+from .model import Type, fail, unify
 
 
 def prepare(checked, parser):

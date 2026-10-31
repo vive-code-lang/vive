@@ -3,7 +3,7 @@
 This pass supplies missing private input facts; the ordinary semantic checker
 still checks every use, constructor, conflict and ownership obligation.
 """
-from .frontend import OutcomeType, ResultType, Type, fail, unify
+from .model import OutcomeType, ResultType, Type, fail, unify
 
 
 def infer_outcome_inputs(checked):

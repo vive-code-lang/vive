@@ -1,7 +1,8 @@
 """Parsed operation continuations and standalone experimental body probes."""
 from dataclasses import dataclass
 
-from .frontend import MAX_DOMAIN, Parser, RESERVED, Diagnostic, fail
+from .model import MAX_DOMAIN, Diagnostic, fail
+from .parser import Parser, RESERVED
 from .operation_calls import project
 from .operation_literals import specialize
 from .operation_branches import BranchPlanError, derive, emit_private

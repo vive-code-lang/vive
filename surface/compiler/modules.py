@@ -2,7 +2,9 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .frontend import Checked, Node, OutcomeType, Parser, ResultType, SumType, Token, fail
+from .model import Node, OutcomeType, ResultType, SumType, Token, fail
+from .parser import Parser
+from .checking import Checked
 
 MAX_MODULES = 32
 MAX_DEPTH = 16

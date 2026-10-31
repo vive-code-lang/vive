@@ -6,7 +6,7 @@ and custody after expansion. Unknown shapes remain unchanged.
 """
 from dataclasses import replace
 
-from .frontend import Node
+from .model import Node
 
 
 def share(checked, marked, tokens):
