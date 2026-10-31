@@ -165,5 +165,15 @@ g.publish(plan,sys.argv[2])
             self.assertEqual(json.loads(stdout.getvalue())['entries'],['square','classify'])
             self.assertEqual(json.loads((destination/'manifest.json').read_text())['core_admission'],'not-run')
 
+    def test_actual_launcher_works_outside_the_repository_with_spaced_paths(self):
+        with tempfile.TemporaryDirectory(prefix='vive export group ') as path:
+            directory=Path(path);source=self.source(directory);destination=directory/'normal exports'
+            result=subprocess.run([str(HERE.parents[2]/'surface/vive'),'emit-core-exports',str(source),
+                '--entry','square','--entry','classify','--output-dir',str(destination)],cwd=directory,
+                capture_output=True,text=True,timeout=10)
+            self.assertEqual((result.returncode,result.stderr),(0,''))
+            self.assertEqual(json.loads(result.stdout)['entries'],['square','classify'])
+            self.assertTrue((destination/'manifest.json').is_file())
+
 
 if __name__=='__main__':unittest.main()
