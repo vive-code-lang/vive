@@ -54,6 +54,7 @@ def main():
     if not args.stock:
         run('borrowed-export', [args.bin / 'nativeC', 'export-many', borrowed / 'fill.vive', args.work,
                                 'paint_split', 'vive_paint_split', 'read_split', 'vive_read_split',
+                                'read_shared', 'vive_read_shared',
                                 'joined_tail', 'vive_joined_tail', 'read_word_pair', 'vive_read_word_pair',
                                 'read_and_paint', 'vive_read_and_paint'])
         vector = cases.parent / 'joined-scalar-views/vector.vive'
@@ -80,7 +81,7 @@ def main():
             fill = args.work / (name + '-borrowed')
             run(name + '-borrowed-link', [args.clang, '-std=c11', *options, '-pthread', '-I', CORE / 'runtime',
                 args.work / 'vive_paint_split.c', args.work / 'vive_read_split.c', args.work / 'vive_joined_tail.c',
-                args.work / 'vive_read_word_pair.c', args.work / 'vive_read_and_paint.c', args.work / 'joined_vector.c', borrowed / 'host.c',
+                args.work / 'vive_read_shared.c', args.work / 'vive_read_word_pair.c', args.work / 'vive_read_and_paint.c', args.work / 'joined_vector.c', borrowed / 'host.c',
                 '-Wl,--wrap=pthread_create', '-o', fill])
             run(name + '-borrowed-run', [fill])
 

@@ -84,26 +84,38 @@ theorem Reference.restoreParents_other (parents : List (Nat × ByteView)) (s : S
     rw [ih _ (fun p h => outside p (List.mem_cons_of_mem _ h))]
     simp [Array.set!_eq_setIfInBounds,different]
 
-private def initialLocal (s : Slot) : Option Reference.Value :=
-  s.byteLiteral.map fun literal => .byteView ⟨literal.region, 0, literal.data.size⟩
+def Reference.initialView (args : Slots) : ByteSource → Option ByteView
+  | .literal b => some ⟨b.region, 0, b.data.size⟩
+  | .input i => match args[i]?.join with | some (.byteView view) => some view | _ => none
+
+private def initialLocal (args : Slots) (s : Slot) : Option Reference.Value :=
+  (s.byteSource.bind (Reference.initialView args)).map .byteView
 
 def Reference.entrySlots (p : CheckedProc) (args : Slots) : Slots :=
-  args ++ p.decl.locals.toArray.map initialLocal
+  args ++ p.decl.locals.toArray.map (initialLocal args)
 
-/-- Apart from arguments, the only live values at entry are immutable byte literals. -/
+/-- Capturing an input preserves its region, start and length. -/
+theorem Reference.entry_input_view (p : CheckedProc) (args : Slots) {j src : Nat} {s : Slot} {view : ByteView}
+    (localSlot : p.decl.locals[j]? = some s) (source : s.byteSource = some (.input src))
+    (input : args[src]? = some (some (Value.byteView view))) :
+    (entrySlots p args)[args.size + j]? = some (some (Value.byteView view)) := by
+  rw [entrySlots, Array.getElem?_append_right (by omega), Array.getElem?_map]
+  rw [show args.size + j - args.size = j by omega]
+  simp only [List.getElem?_toArray, localSlot, Option.map_some]
+  simp [initialLocal, source, initialView, input]
+
+/-- An initially live local holds an immutable descriptor, including a captured input. -/
 theorem Reference.entry_local_byte (p : CheckedProc) (args : Slots) (i : Nat)
     (localSlot : args.size ≤ i) (live : (entrySlots p args)[i]? = some (some v)) :
     ∃ view, v = .byteView view := by
   rw [entrySlots, Array.getElem?_append_right localSlot, Array.getElem?_map] at live
   cases found : p.decl.locals.toArray[i - args.size]? with
   | none => simp [found] at live
-  | some localDecl =>
-    cases literal : localDecl.byteLiteral with
-    | none => simp [found, initialLocal, literal] at live
-    | some b =>
-      have same : Value.byteView ⟨b.region, 0, b.data.size⟩ = v := by
-        simpa [found, initialLocal, literal] using live
-      exact ⟨_, same.symm⟩
+  | some slot =>
+    cases src : slot.byteSource.bind (initialView args) with
+    | none => simp [found, initialLocal, src] at live
+    | some view =>
+      exact ⟨view, (by simpa [found, initialLocal, src] using live : Value.byteView view = v).symm⟩
 
 /-- An initialized local is an immutable byte descriptor. Word locals still
     enter vacant, including those selected for narrow arithmetic. -/

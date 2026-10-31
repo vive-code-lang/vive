@@ -158,8 +158,9 @@ private def node (p : Checked) (excluded : CallRestrictions) (q : CheckedProc) :
       (checkWorker p excluded arm).mapError fun message => s!"{location}: {message}"
       for i in arm.slots do
         let some a := q.decl.slots[i]? | throw "parallel slot outside caller frame"
-        -- Only incoming views borrow the enclosing frame until both workers join.
-        if i < q.decl.args.length && a.live then
+        -- Incoming views and their immutable descriptors outlive both workers.
+        let incoming := i < q.decl.args.length || (a.byteSource matches some (.input _))
+        if incoming && a.live then
           if let some params := joinedBorrow a.ty then
             scalar := scalar ++ params
             continue

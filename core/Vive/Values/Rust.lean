@@ -311,8 +311,8 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
     return ⟨code,(if op.canTakeFailure then [yes,no] else [yes]) ++ extra,uses⟩
 
 private def argumentTypes (decl : Proc) : Result (List String) := do
-  unless decl.locals.all (fun s => s.ty == .word || s.byteLiteral.isSome) do
-    throw "borrowed Rust export needs word or immutable byte literal locals"
+  unless decl.locals.all (fun s => s.ty == .word || s.byteSource.isSome) do
+    throw "borrowed Rust export needs word or initialized immutable byte locals"
   decl.args.mapM fun s => match s.ty with
     | .word => pure "u64"
     | .bytes | .span => do
@@ -439,6 +439,7 @@ private def definition (program : Checked) (tables : PreparedTables) (workers : 
     if i < decl.args.length && s.live then none
     else if let some literal := s.byteLiteral then
       some (s!"let mut v{i}: &[u8] = &[" ++ String.intercalate ", " (literal.data.toList.map toString) ++ "];")
+    else if let some (.input src) := s.byteSource then some s!"let v{i}: &[u8] = v{src};"
     else some s!"let mut v{i}: u64 = 0;"
   let (name,ty) : String × String := match fn with
     | .entry outputs => ("pub fn evaluate", "Option<" ++ tuple (outputs.map fun _ => "u64") ++ ">")

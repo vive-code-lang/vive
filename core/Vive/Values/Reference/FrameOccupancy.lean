@@ -178,25 +178,35 @@ private theorem checkedEach {items : List α} {body : α → PUnit → Result (F
     exact List.forall_mem_cons.mpr ⟨holds,ih rest⟩
 
 theorem declared_locals (ran : Check.checkSlotDeclarations p d = .ok ()) :
-    ∀ slot ∈ d.locals, slot.live = slot.byteLiteral.isSome := by
+    ∀ slot ∈ d.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args) = true := by
   unfold Check.checkSlotDeclarations at ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨u,locals,_⟩ := bind_ok ran
   cases u
-  refine checkedEach (duty := fun slot : Slot => slot.live = slot.byteLiteral.isSome) ?_ locals
+  refine checkedEach (duty := fun slot : Slot => slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args) = true) ?_ locals
   intro slot step good
-  cases literal : slot.byteLiteral.isSome <;> cases live : slot.live <;>
-    by_cases loan : (slot.loanFrom.isSome && (slot.ty.scopedRoots? p.records).isNone) = true <;>
-    by_cases view : slot.ty.isByteView = true <;> by_cases bytes : (slot.ty == .bytes) = true <;>
-    simp [literal, live, loan, view, bytes, bind, Except.bind, pure, Except.pure, throw, MonadExceptOf.throw] at good ⊢
-  all_goals exact good.symm
+  cases source : slot.byteSource with
+  | none =>
+    cases live : slot.live <;>
+      by_cases loan : (slot.loanFrom.isSome && (slot.ty.scopedRoots? p.records).isNone) = true <;>
+      by_cases view : slot.ty.isByteView = true <;>
+      simp [source, live, loan, view, bind, Except.bind, pure, Except.pure, throw, MonadExceptOf.throw] at good ⊢ <;> exact good.symm
+  | some b =>
+    cases live : slot.live <;> cases valid : b.admitted d.args <;> by_cases bytes : (slot.ty == .bytes) = true <;>
+      simp [source, live, valid, bytes, bind, Except.bind, pure, Except.pure, throw, MonadExceptOf.throw] at good ⊢ <;> exact good.symm
+
+/-- Live read-only byte parameters hold concrete byte descriptors. -/
+def ByteInputs (d : Proc) (args : Slots) : Prop :=
+  ∀ (i : Nat) (a : Slot), d.args[i]? = some a → a.ty = .bytes → a.live = true →
+    ∃ view : ByteView, args[i]? = some (some (Value.byteView view))
 
 private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
     (arity : args.size = p.decl.args.length)
     (inputs : ∀ (i : Nat) (slot : Slot), p.decl.args[i]? = some slot →
       args[i]?.join.isSome = slot.live)
-    (locals : ∀ slot ∈ p.decl.locals, slot.live = slot.byteLiteral.isSome)
+    (byteInputs : ByteInputs p.decl args)
+    (locals : ∀ slot ∈ p.decl.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted p.decl.args) = true)
     (found : p.decl.slots[j]? = some slot) :
     (entrySlots p args)[j]?.join.isSome = slot.live := by
   by_cases formal : j < p.decl.args.length
@@ -207,17 +217,30 @@ private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
     rw [Proc.slots, List.getElem?_append_right past] at found
     rw [entrySlots, Array.getElem?_append_right (by omega), Array.getElem?_map, arity]
     simp only [List.getElem?_toArray, found, Option.map_some]
-    rw [locals slot (List.mem_of_getElem? found)]
-    change (slot.byteLiteral.map _).isSome = slot.byteLiteral.isSome
-    simp
+    obtain ⟨live,accepted⟩ := locals slot (List.mem_of_getElem? found)
+    rw [live]
+    change ((slot.byteSource.bind (initialView args)).map Value.byteView).isSome = slot.byteSource.isSome
+    cases b : slot.byteSource with
+    | none => simp [b]
+    | some init =>
+      cases init with
+      | literal val => simp [initialView]
+      | input src =>
+        cases param : p.decl.args[src]? with
+        | none => simp [b,ByteSource.admitted,param] at accepted
+        | some root =>
+          have both : root.ty = .bytes ∧ root.live = true := by simpa [b,ByteSource.admitted,param] using accepted
+          obtain ⟨view,present⟩ := byteInputs src root param both.1 both.2
+          simp [initialView,present]
 
 /-- The shape of incoming arguments is the host/caller precondition. Normal
-    locals start empty, and the reference machine initializes byte literals. -/
+    locals start empty, and immutable views start with their declared descriptor. -/
 theorem entry (p : CheckedProc) (args : Slots)
     (typed : p.decl.slots.toArray.mapM (Check.entrySlot p.decl) = .ok states)
     (arity : args.size = p.decl.args.length)
     (inputs : ∀ (i : Nat) (slot : Slot), p.decl.args[i]? = some slot →
       args[i]?.join.isSome = slot.live)
+    (byteInputs : ByteInputs p.decl args)
     (declarations : Check.checkSlotDeclarations source p.decl = .ok ()) :
     Realizes states (entrySlots p args) := by
   have locals := declared_locals declarations
@@ -232,7 +255,7 @@ theorem entry (p : CheckedProc) (args : Slots)
     | none => simp [found] at cell
     | some slot =>
       simp [found] at cell
-      exact (entry_slot p args arity inputs locals found).trans (Option.some.inj (cell.symm.trans known))
+      exact (entry_slot p args arity inputs byteInputs locals found).trans (Option.some.inj (cell.symm.trans known))
 
 /-- At a merge, a successor can forget a definite fact. Every fact it retains
     must already hold on the incoming edge. -/
@@ -324,13 +347,14 @@ theorem history (path : History program policy proc start pc slots) (body : Body
 theorem returned_local {j : Nat} {slot : Slot} {proc : CheckedProc}
     (body : Body source proc states) (arity : args.size = proc.decl.args.length)
     (inputs : ∀ (i : Nat) (s : Slot), proc.decl.args[i]? = some s → args[i]?.join.isSome = s.live)
+    (byteInputs : ByteInputs proc.decl args)
     (done : Machine.exec program policy fuel (Machine.frame proc args) [] mem = .ok (.returned ok slots,final))
     (declared : proc.decl.locals[j]? = some slot) (ordinary : slot.ty.isScalar = false)
-    (literal : slot.byteLiteral.isSome = false) :
+    (literal : slot.byteSource.isSome = false) :
     slots[proc.decl.args.length + j]?.join = none ∧
       ∀ select : Destruction.Inventory → Prop, ¬CallInventory.Carries select slots (proc.decl.args.length + j) := by
   obtain ⟨pc,path,site⟩ := history_of_exec done
-  have realized := history path body (entry proc args body.entry arity inputs body.declarations)
+  have realized := history path body (entry proc args body.entry arity inputs byteInputs body.declarations)
   have accepted := body.ret pc ok site
   refine ⟨realized.absent (Check.ReturnAdmission.local_vacant _ _ _ accepted declared ordinary literal), ?_⟩
   intro select

@@ -177,6 +177,24 @@ private def appendInstruction (resolve : Resolve) (records : List Record) (p : P
     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
   | _ => return { p with body := p.body.push ln }
 
+/-- Each worker keeps a distinct physical capture. An immutable incoming view
+    can supply several descriptors of the same bytes without transferring storage. -/
+private def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
+    Proc × List String := Id.run do
+  let mut proc := p
+  let mut used := seen
+  let mut args := #[]
+  for a in actuals do
+    let source := if used.contains a then p.args.findIdx? (fun s => s.name == a && s.ty == .bytes) else none
+    if let some i := source then
+      let name := s!"shared input {i} of parallel {p.body.size} at {proc.locals.length}"
+      let capture : Slot := {name, ty := .bytes, live := true, byteSource := some (.input i), location := some ln.location}
+      proc := {proc with locals := proc.locals ++ [capture]}
+      args := args.push name
+    else args := args.push a
+    used := a :: used
+  return (proc,args.toList)
+
 /-- The ordinary call checker sees all four pairs of worker exits and untouched dispatch refusal.
     Internal labels contain a space and cannot be targeted by source. -/
 private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List String) : Result Proc := do
@@ -184,7 +202,12 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
   let (right, exits) ← clause "->" tail
   let [both, leftOnly, rightOnly, neither, unstarted] := exits
     | throw "parallel requires both, left-only, right-only, neither and unstarted labels"
-  if left.isEmpty || right.isEmpty then throw "parallel requires two named workers"
+  let l :: largs := left | throw "parallel requires two named workers"
+  let r :: rargs := right | throw "parallel requires two named workers"
+  let (p,xs) := parallelInputs p [] largs ln
+  let (p,ys) := parallelInputs p largs rargs ln
+  let left := l :: xs
+  let right := r :: ys
   let start := p.body.size
   let hidden := fun (suffix : String) => s!"parallel {start} {suffix}"
   let labels := [(hidden "left", start+1), (hidden "left yes", start+2), (hidden "left no", start+3)]

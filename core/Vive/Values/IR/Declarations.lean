@@ -192,6 +192,12 @@ structure ByteLiteral where
   region : Nat := 0
   deriving Repr, Inhabited
 
+/-- Immutable descriptors available in a local slot at procedure entry. -/
+inductive ByteSource where
+  | literal (value : ByteLiteral)
+  | input (index : Nat)
+  deriving Repr, Inhabited
+
 structure Slot extends Field where
   live : Bool := false
   loanFrom : Option String := none
@@ -199,8 +205,15 @@ structure Slot extends Field where
   otherOrigins : List String := []
   /-- The exact second view of a paired scoped position. -/
   secondView : Option String := none
-  byteLiteral : Option ByteLiteral := none
+  byteSource : Option ByteSource := none
   deriving Repr, Inhabited
+
+def Slot.byteLiteral (slot : Slot) : Option ByteLiteral :=
+  match slot.byteSource with | some (.literal b) => some b | _ => none
+
+def ByteSource.admitted (args : List Slot) : ByteSource → Bool
+  | .literal _ => true
+  | .input i => (args[i]?).any fun s => s.ty == .bytes && s.live
 
 /-- Width of a scalar operation or of a table element. -/
 inductive WordWidth where | u8 | u16 | u32 | u64

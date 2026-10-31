@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b093fda76d9dfd6fd58088d97dbb17fdd30c5d7d",
+  "reviewed_commit": "978b49605a3c2747df3ff4eead28a1b210f99797",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2023,5 +2023,5 @@
       "path": "core/std/bit_packer.vive"
     }
   ],
-  "review_reason": "Retain Core owner 17f and its independently qualified 11e/807e composition alongside the exact optional WavPack family and joined registry. C81 signatures, ownership, outcomes and Surface grants remain compatible."
+  "review_reason": "Reviewed staged foreign record returns, cross-root provider names and repeated immutable byte captures in joined workers."
 }

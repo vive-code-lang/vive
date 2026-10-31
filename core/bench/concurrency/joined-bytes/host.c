@@ -7,6 +7,7 @@
 
 bool vive_paint_split(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 bool vive_read_split(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+bool vive_read_shared(const uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_joined_tail(const uint8_t *, size_t, const uint8_t *, size_t,
                       const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vive_read_word_pair(const uint64_t *, size_t, const uint64_t *, size_t, uint64_t, uint64_t, uint64_t *);
@@ -60,4 +61,9 @@ int main(void) {
     assert(!vive_joined_vector(17, 33, 2, 17, 17, &code) && starts == 17);
     deny = true;
     assert(vive_joined_vector(17, 33, 0, 17, 17, &code) && code == 255 && starts == 18);
+
+    deny = false;
+    assert(vive_read_shared(records, sizeof records, 1, 1));
+    assert(!vive_read_shared(records, sizeof records, 1, 2));
+    assert(!vive_read_shared(NULL, 0, 1, 1));
 }
