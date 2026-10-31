@@ -4,7 +4,7 @@ namespace Vive.Values.ScalarInputs
 
 def literalSlot (value : UInt64) := s!"(call word {value})"
 
-def isLiteralSlot (name : String) := name.startsWith "(call word "
+def isLiteralSlot (name : String) := "(call word ".isPrefixOf name
 
 /-- Recover a materialized word from its checked initializer. The checker prevents
     calls from writing back to this compiler-owned local. -/

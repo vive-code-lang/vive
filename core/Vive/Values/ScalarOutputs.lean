@@ -44,7 +44,7 @@ def expand (scope : ProcedureScope) (d : Proc) : Result Proc := do
     | "call" :: _ :: rest => rest.contains "_"
     | _ => false) do return d
   if d.slots.any (·.name == "_") then return d
-  if d.slots.any (·.name.startsWith slotPrefix) || d.body.any (fun line => line.words.any (·.startsWith slotPrefix)) then
+  if d.slots.any (fun s => slotPrefix.isPrefixOf s.name) || d.body.any (fun line => line.words.any slotPrefix.isPrefixOf) then
     throw "reserved discarded result name in procedure"
   let mut body := #[]
   let mut locals := d.locals.toArray

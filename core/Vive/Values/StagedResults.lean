@@ -12,7 +12,7 @@ def expand (d : Proc) : Result Proc := do
   let some directive := d.body[0]? | return d
   unless directive.words == ["stage", "results"] do return d
   if d.foreignSymbol.isSome || d.isMethod then throw "stage results requires a checked procedure body"
-  let reserved := fun (s : String) => s.startsWith "(result destination " || s.startsWith "(result local "
+  let reserved := fun (s : String) => "(result destination ".isPrefixOf s || "(result local ".isPrefixOf s
   if d.slots.any (fun s => reserved s.name) || d.body.any (fun l => l.words.any reserved) then
     throw "reserved staged result name in procedure"
   unless d.body.size > 1 do throw s!"empty procedure '{d.name}' after 'stage results'"
