@@ -19,7 +19,8 @@ def library(out, core, native, cc, local_exports=True):
     groups = [(HERE / 'header.vive', roots, ()),
               (HERE / 'parser.vive', ('dnxhd_frame_end',), ()),
               (HERE / 'encoder.vive', ('dnxhd_encoder_layout', 'dnxhd_write_header'), ()),
-              (HERE / 'rows.vive', ('dnxhd_decode_rows', 'dnxhd_row_offset'), ())]
+              (HERE / 'rows.vive', ('dnxhd_decode_rows', 'dnxhd_row_offset'), ()),
+              (HERE / 'quant.vive', ('dnxhd_scale_weights',), ())]
     values = ('dnxhd_header_prefix', 'dnxhd_frame_end', 'dnxhd_encoder_layout',
               'dnxhd_decode_rows', 'dnxhd_row_offset')
     if local_exports:
