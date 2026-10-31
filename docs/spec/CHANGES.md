@@ -1675,3 +1675,7 @@ Interface review at `a53b11374b41b0e34ab168e37c662a2252cfeb85`: Reviewed ordinar
 Interface review at `50d8b1fc2c74295713f9d5611985608be286f84e`: Review C81 ordinary-call joins and literal native division-selection leaf; preserve published Surface bundle mode and cost records.
 
 Interface review at `fb0400eadaecfda03c3067ff593f0d797baee9a1`: Review generic call-site hints and optional WavPack bit-writer/provider sources; existing Surface/Core signatures, C81 outcomes and grants remain compatible.
+
+Interface review at `2859a14942669ca1154a1fe87659954a588593ab`: Reviewed the bounded private call inlining plan and native instruction hints. The C81 call and ownership semantics are unchanged.
+
+Interface review at `b093fda76d9dfd6fd58088d97dbb17fdd30c5d7d`: Retain Core owner 17f and its independently qualified 11e/807e composition alongside the exact optional WavPack family and joined registry. C81 signatures, ownership, outcomes and Surface grants remain compatible.
