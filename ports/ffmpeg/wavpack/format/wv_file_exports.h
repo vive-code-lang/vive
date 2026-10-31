@@ -15,8 +15,6 @@ bool vive_wv_file_read(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_
 bool vive_wv_file_close(uint64_t);
 
 bool ff_vive_wvf_position(uint64_t, uint64_t *, uint64_t *);
-bool ff_vive_wvf_fetch(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *,
-                       uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool ff_vive_wvf_fields(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool ff_vive_wvf_log(uint64_t, uint64_t, uint64_t);
 bool ff_vive_wvf_skip(uint64_t, uint64_t);
