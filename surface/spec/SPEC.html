@@ -1375,6 +1375,26 @@ compilers. It is finite connector evidence, not a native-refinement theorem or
 an efficiency guarantee.</p>
 <p><a id="vc-013"></a></p>
 <h3 id="vc-013-the-selected-host-path-must-admit-the-values"><a class="rule-id" href="#vc-013">VC-013</a>The selected host path must admit the values</h3>
+<p><a id="s-export-002"></a>
+<strong>S-EXPORT-002 - Bounded pure export groups.</strong> The development command
+<code>emit-core-exports FILE --entry NAME ... --output-dir DIR</code> checks one complete
+source graph and emits one to eight distinct public scalar/copyable entries.
+It accepts the existing inline/shared strategies and bounded pure modules.
+Core providers, owners, operation units and byte views are excluded initially.
+Each product uses the existing callable layout and <code>surface_export</code> Core entry;
+the command does not itself run Core admission or the native compiler.</p>
+<p>The destination MUST be absent, including when it is an empty directory or
+symlink. Every selection and product MUST validate before reserving output.
+Source bytes and logical import targets MUST still match the checked graph
+before publication. Core/map files have distinct indexed names; <code>manifest.json</code>
+records the entries, unchanged public APIs and opaque complete source-scope
+revision. Its <code>core_admission</code> is <code>not-run</code>. A complete manifest appears only
+after all products are written and the final source/retarget check succeeds.
+Validation refusal MUST NOT publish a valid prefix or replace existing contents.
+An abrupt process exit may leave an incomplete directory without a completed
+manifest; that directory is not success and a later request refuses to overwrite
+it. These rules preserve the existing Core grammar/ABI and shared host contracts.
+See the <a href="../tests/export-groups/PLAN.md">independent corpus and frozen gates</a>.</p>
 <p><a id="s-export-001"></a>
 <strong>S-EXPORT-001 - Named callable modules.</strong> <code>emit-core-export --export-name NAME</code>
 selects the public Core entry emitted for the selected Surface function. <code>NAME</code>

@@ -140,7 +140,7 @@ g.publish(plan,sys.argv[2])
             self.assertTrue(destination.is_dir());self.assertFalse((destination/'manifest.json').exists())
             with self.assertRaises(FileExistsError):groups.publish(groups.prepare(source,['square']),destination)
 
-    def test_candidate_cli_has_concise_success_and_failure_without_normal_wiring(self):
+    def test_cli_has_concise_success_and_failure(self):
         with tempfile.TemporaryDirectory() as path:
             directory=Path(path);source=self.source(directory);destination=directory/'out'
             stdout,stderr=io.StringIO(),io.StringIO()
@@ -153,6 +153,17 @@ g.publish(plan,sys.argv[2])
                 code=groups.main([str(source),'--entry','square','--output-dir',str(destination)])
             self.assertEqual(code,2);self.assertFalse(stdout.getvalue())
             self.assertEqual(json.loads(stderr.getvalue())['diagnostic']['code'],'S_OUTPUT_EXISTS')
+
+    def test_normal_dispatch_uses_the_same_checked_export_group(self):
+        from surface.compiler.cli import main
+        with tempfile.TemporaryDirectory() as path:
+            directory=Path(path);source=self.source(directory);destination=directory/'normal'
+            stdout,stderr=io.StringIO(),io.StringIO()
+            with redirect_stdout(stdout),redirect_stderr(stderr):
+                code=main(['emit-core-exports',str(source),'--entry','square','--entry','classify','--output-dir',str(destination)])
+            self.assertEqual(code,0);self.assertFalse(stderr.getvalue())
+            self.assertEqual(json.loads(stdout.getvalue())['entries'],['square','classify'])
+            self.assertEqual(json.loads((destination/'manifest.json').read_text())['core_admission'],'not-run')
 
 
 if __name__=='__main__':unittest.main()

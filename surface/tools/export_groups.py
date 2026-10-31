@@ -1,4 +1,4 @@
-"""Candidate pure export groups; normal CLI registration awaits qualification."""
+"""Bounded pure export groups through the normal Surface checker and emitters."""
 import argparse
 import json
 import os
@@ -91,7 +91,7 @@ def publish(plan,destination):
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='Candidate pure Surface export groups')
+    parser=argparse.ArgumentParser(description='Emit a bounded group of pure Surface callable exports')
     parser.add_argument('source',type=Path)
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)

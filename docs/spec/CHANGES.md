@@ -1,5 +1,18 @@
 # Specification changes
 
+## 0.1-draft.70 - bounded pure Surface export groups
+
+Surface adds `emit-core-exports` for one to eight already admitted pure
+scalar/copyable entries and bounded modules. It preserves the single-export
+Core, maps, API fingerprints and callable ABI while checking the graph once.
+Existing outputs refuse; stale source/retargets and invalid groups cannot publish
+a completed manifest. Core providers, owners, operations and bytes remain
+excluded. Core's companion grammar and all 20 C80 contracts stay compatible:
+this tool emits the same separate checked Core inputs, not a new instruction,
+host grant or proof. Backend admission remains an explicit later step. The
+candidate passes 76 Reference / 228 native observations and 16 actual CLI refusal
+cases before normal registration; normal-path qualification is recorded separately.
+
 ## 0.1-draft.70 - contract revision 80
 
 Typed Core producers may begin their bodies with `stage results`. Fresh

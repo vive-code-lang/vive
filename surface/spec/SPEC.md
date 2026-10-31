@@ -1739,6 +1739,28 @@ an efficiency guarantee.
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
+<a id="s-export-002"></a>
+**S-EXPORT-002 - Bounded pure export groups.** The development command
+`emit-core-exports FILE --entry NAME ... --output-dir DIR` checks one complete
+source graph and emits one to eight distinct public scalar/copyable entries.
+It accepts the existing inline/shared strategies and bounded pure modules.
+Core providers, owners, operation units and byte views are excluded initially.
+Each product uses the existing callable layout and `surface_export` Core entry;
+the command does not itself run Core admission or the native compiler.
+
+The destination MUST be absent, including when it is an empty directory or
+symlink. Every selection and product MUST validate before reserving output.
+Source bytes and logical import targets MUST still match the checked graph
+before publication. Core/map files have distinct indexed names; `manifest.json`
+records the entries, unchanged public APIs and opaque complete source-scope
+revision. Its `core_admission` is `not-run`. A complete manifest appears only
+after all products are written and the final source/retarget check succeeds.
+Validation refusal MUST NOT publish a valid prefix or replace existing contents.
+An abrupt process exit may leave an incomplete directory without a completed
+manifest; that directory is not success and a later request refuses to overwrite
+it. These rules preserve the existing Core grammar/ABI and shared host contracts.
+See the [independent corpus and frozen gates](../tests/export-groups/PLAN.md).
+
 <a id="s-export-001"></a>
 **S-EXPORT-001 - Named callable modules.** `emit-core-export --export-name NAME`
 selects the public Core entry emitted for the selected Surface function. `NAME`
