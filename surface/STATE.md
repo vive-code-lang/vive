@@ -20,22 +20,19 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: normal-loop prechange boundary running
+## Current: normal-loop prechange boundary qualified
 
-Checkpoint `696cbf2f` is pushed and notified. The private optimization remains
-qualified and default-off; normal marked loops remain closed. A distinct
-[admission proposal and corpus](tests/resources/failure-scope/loops/admission/PLAN.md)
-is frozen at `fcf17d09`. Receiver `bc7b548c` is collecting 96 prechange tool operations over twenty
-source groups: 86 refusals and ten recoverable editor inspections that explicitly
-report `surface-check-failed`. Exit zero for that recovery response is not
-admission. Two earlier receiver assumptions failed: a nonexistent context
-subcommand, then treating recovery inspection as a refusal. Failed logs are
-retained privately; the corrected route uses the existing context script and
-preserves editor recovery. A modular fixture also needed public domain declarations to avoid an unrelated
-visibility refusal; a clean-source guard then correctly stopped an uncommitted
-protocol run. Retry from clean committed inputs and never count an incomplete
-run as a pass.
-No public loader or paired-spec admission change has occurred.
+Checkpoint `696cbf2f` is pushed and notified. Proposal `fcf17d09` and the current
+normal loader remain distinct. Receiver `16819160` now qualifies 96 actual
+prechange operations over twenty source groups: 86 `S_SCOPE` refusals and ten
+recoverable inspections explicitly marked `surface-check-failed`, with unchanged
+sources and no emitted output/maps. Earlier failed/aborted receiver attempts
+remain private failed logs, not passing evidence. The existing context script
+and editor recovery contract are preserved.
+
+Next freeze the normal public-tool/full-flow receivers and review both paired
+specs before a bounded loader change. No normal-loop admission change has yet
+occurred; preserve existing non-loop outputs and private-probe defaults.
 
 
 The preceding phase is published in checkpoint `696cbf2f`. Private

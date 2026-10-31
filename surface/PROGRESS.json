@@ -294,15 +294,15 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-loop-prechange-boundary-retrying",
-    "summary": "Published696cbf2f is qualified. Prechange loop-tool receiver now preserves editor recovery and makes modular control domains public so unrelated visibility errors do not preempt the intended loop boundary. Earlier failed/aborted runs remain private; clean-source rerun pending. No loader/spec change.",
+    "status": "normal-loop-prechange-qualified-admission-review-next",
+    "summary": "Prechange receiver16819160 qualifies96 actual operations:86 S_SCOPE refusals and10 non-admitting editor recovery inspections across20 source groups,no source edits or emitted output/maps. Earlier failed/aborted attempts remain distinct. The normal loader is unchanged; next freeze normal-path receivers and perform paired review before a bounded switch.",
     "paths": [
       "surface/tests/resources/failure-scope/loops/admission/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Qualify/retain96 prechange tool operations:86 S_SCOPE refusals and10 recoverable inspections marked surface-check-failed,over20 authored source groups; preserve source/output invariants before loader/spec changes.",
+      "Freeze normal public-tool/full-flow receiver expectations,review paired S-OWNER-012/VC contracts and coordinate shared paths,then implement the standalone one-owner loop profile without changing old non-loop output or private probe defaults.",
       "Read Core feedback and claim paired specification paths before implementing the bounded standalone private-owner loop profile; retain old non-loop products,all source/provider freshness and closed unsupported profiles."
     ],
     "owner": "Shahzad/Codex",
@@ -1478,7 +1478,8 @@
     },
     "normal_loop_proposal": "surface/tests/resources/failure-scope/loops/admission/PLAN.md",
     "normal_loop_manifest": "surface/tests/resources/failure-scope/loops/admission/cases.json",
-    "normal_loop_receiver": "bc7b548c"
+    "normal_loop_receiver": "16819160",
+    "normal_loop_prechange": "docs/research/results/module-failure-loops/normal-prechange.json"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
