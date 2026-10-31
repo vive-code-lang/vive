@@ -1,5 +1,9 @@
 # Named multi-entry backend control
 
+This protocol was frozen before implementation. Current qualification and public
+`--bundle` usage are in the [tool guide](README.md#bundle-qualification); the
+checks and oracles below remain the original control.
+
 The public group tool already reduces Source process setup. Backend admission,
 C generation and linking remain repeated. Before extending the tool, qualify a
 strong control using **existing** `emit-core-export --export-name` and ordinary

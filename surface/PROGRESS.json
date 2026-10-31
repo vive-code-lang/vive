@@ -295,19 +295,14 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "normal-bundle-qualified-backend-costs-next",
-    "summary": "Public --bundle at14391616 passes10 normal groups,18 exact original Core/C products,86 Reference/258 native,11 Core refusals,16 CLI refusals and wrong-entry detection. All912 units pass before two new evidence groups. Next compare identical one-library publication workflows using separate C exports vs export-many; no bundle speed/size claim yet.",
+    "summary": "Normal --bundle at14391616 passes10 groups,18 exact original Core/C products,86 Reference/258 native,11 Core refusals,16 CLI refusals and wrong-entry detection. All914 Surface units, paired static specs,16 spec and20 focused Chromium layouts pass. Next execute frozen matched backend protocol ddc5fcd5 with receiver4542bd95; no bundle timing/size claim yet. Fresh C80 conformance passes217 fixtures/23 oracle inputs/45 native storage/4 Rust-host inputs against670 reviewed sources; atlas400 pages/70205 links passes.",
     "paths": [
-      "surface/compiler/core_calls.py",
-      "surface/compiler/frontend.py",
-      "surface/tests/libraries/multi-output/",
-      "surface/PLAN.md",
-      "surface/STATE.md",
-      "surface/PROGRESS.json",
-      "docs/research/borrowed-byte-calls.md",
-      "surface/tests/libraries/borrowed-bytes/av1/costs/",
-      "surface/tests/libraries/borrowed-bytes/av1/batch/",
       "surface/tools/export_groups.py",
-      "surface/tests/export-groups/"
+      "surface/tests/export-groups/",
+      "surface/spec/SPEC.md",
+      "docs/spec/CHANGES.md",
+      "surface/STATE.md",
+      "surface/PROGRESS.json"
     ],
     "next": [
       "Freeze matched backend costs: identical public --bundle source/failure contract and one-library goal, separate nativeC exports versus existing export-many. Include complete commands, aggregation/maps/metadata and installed bytes; preserve controls.",
@@ -1470,7 +1465,9 @@
     },
     "current_core_integration": "7d2c2708",
     "current_core_review": "82f895a3",
-    "current_core_sources": 669
+    "current_core_sources": 669,
+    "backend_cost_plan": "surface/tests/export-groups/BACKEND_COST_PLAN.md",
+    "backend_cost_receiver": "4542bd95"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3288,7 +3285,7 @@
     "cost_evidence_groups": 2
   },
   "public_export_groups": {
-    "status": "normal-pure-qualified-costs-next",
+    "status": "normal-pure-bundle-qualified-costs-next",
     "plan": "surface/tests/export-groups/PLAN.md",
     "freeze": "ffc635ff",
     "observer_freeze": "31e45bce",
@@ -3313,7 +3310,7 @@
     "normal_native": 228,
     "normal_refusal_commands": 16,
     "focused_groups": 11,
-    "full_units": 912,
+    "full_units": 914,
     "latest_replay": "docs/research/results/export-groups/composition-normal.json",
     "latest_core_tools": "7d2c2708",
     "latest_reference": 76,
