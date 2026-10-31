@@ -43,5 +43,18 @@ class ByteSourceEvidence(unittest.TestCase):
             with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
                 evidence.validate(data)
 
+    def test_host_alias_refusals_and_catchable_empty_input_error_stay_distinct(self):
+        data=json.loads(REPORT.with_name('host-publication.json').read_text())
+        evidence.validate_aliases(data)
+        for defect in ('missing','c','controls','run','flags'):
+            changed=deepcopy(data)
+            if defect=='missing':changed['commands'].pop()
+            elif defect=='c':next(c for c in changed['commands'] if c['label'].endswith('-export'))['exact_qualified_c']=False
+            elif defect=='controls':changed['controls'].pop()
+            elif defect=='run':changed['runs'][0]['controls']=6
+            else:next(c for c in changed['commands'] if c['label'].endswith('-sanitized-build'))['argv'].remove('-fno-sanitize-recover=all')
+            with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
+                evidence.validate_aliases(changed)
+
 
 if __name__=='__main__':unittest.main()

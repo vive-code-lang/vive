@@ -30,6 +30,15 @@ storage/call forms. [Complete receipts](../../../../docs/research/results/borrow
 retain each process, source API and mapping. Deliberate byte mutations, host alias
 controls and the real packet adapter remain separate gates.
 
+Host publication at receiver `bc13b91b` adds **126 native observations** over all
+six qualified header forms and three modes. Seven controls distinguish ordinary
+header-only success and null/empty Source Err from aliased results, result/input
+overlap, null results, overflowing input ranges and null/nonempty input. All host
+refusals preserve the output sentinels; regenerated C exactly matches the runtime
+qualification. [Receipts](../../../../docs/research/results/borrowed-byte-calls/host-publication.json)
+do not imply a proof of arbitrary C memory validity. Byte mutations and the packet
+adapter are next.
+
 Candidate call-local spelling is `input[start..end]`, using S0's half-open range
 notation. Evaluate and snapshot arguments left to right. Before entering the
 callee, require `start <= end <= input extent`, then compute `end - start` and

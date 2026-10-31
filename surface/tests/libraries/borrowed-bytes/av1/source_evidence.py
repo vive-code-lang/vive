@@ -131,3 +131,37 @@ def validate(data):
                             assert runs[key]['observed']==list(map(int,commands[command]['stdout'].split()))==wanted
     assert set(emissions)==wanted_subjects and set(runs)==wanted_runs and set(commands)==wanted_commands
     assert data['reference_observations']==26934 and data['native_observations']==81018
+
+
+def validate_aliases(data):
+    from .aliases import CONTROLS
+    assert data['status']=='passed' and data['source_dirty'] is False and data['normal_admission'] is False
+    assert data['route']=='surface-byte-host-publication-v1'
+    for key in ('source_revision','core_tools_built_from','qualified_source'):
+        assert re.fullmatch('[0-9a-f]{40}',data[key])
+    prior=expand(json.loads((HERE.parents[4]/'docs/research/results/borrowed-byte-calls/surface-qualification.json').read_text()))
+    validate(prior)
+    assert data['qualified_source']==prior['source_revision'] and data['core_tools_built_from']==prior['core_tools_built_from']
+    assert data['controls']==CONTROLS and len(CONTROLS)==7
+    old={row['label']:row for row in prior['commands']}
+    commands={row['label']:row for row in data['commands']}
+    assert len(commands)==len(data['commands'])
+    for row in commands.values():assert row['exit_code']==0 and not row['stderr'] and 'outcome' not in row
+    runs={(row['subject'],row['mode']):row for row in data['runs']}
+    assert len(runs)==len(data['runs'])
+    wanted_commands,wanted_runs=set(),set()
+    for storage in ('ordinary','temporary','lazy'):
+        for strategy in ('inline','shared'):
+            label=storage+'-'+strategy+'-header'
+            command=label+'-export';wanted_commands.add(command)
+            assert commands[command]['argv']==[BIN+'nativeC','export','$QUALIFIED/'+label+'/program.vive','surface_export','vive_source']
+            assert commands[command]['stdout_bytes']==old[command]['stdout_bytes'] and commands[command]['exact_qualified_c'] is True
+            for mode,flags in MODES.items():
+                key=(label,mode);wanted_runs.add(key)
+                assert runs[key]==dict(subject=label,mode=mode,controls=7,passed=True)
+                command=label+'-'+mode;wanted_commands.update((command,command+'-build'))
+                binary='$RUNS/'+command
+                assert commands[command+'-build']['argv']==['clang-18','-std=c11',*flags,'-I','$VIVE_ROOT/core/runtime',
+                    '$QUALIFIED/'+label+'/generated.c',PREFIX+'aliases.c','-o',binary]
+                assert commands[command]['argv']==[binary] and commands[command]['stdout']=='7\n'
+    assert set(commands)==wanted_commands and set(runs)==wanted_runs and data['native_observations']==126

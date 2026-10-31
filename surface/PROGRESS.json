@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-byte-runtime-qualified",
-    "summary": "Internal Surface byte runtime at e8b21783/tools4fd3233b passes26934 Reference/81018 native including432 guarded-window calls.857 full units plus3 new evidence groups; complete receipts retained. Normal loader remains closed. Native alias publication, byte mutations and real packet adapter remain next.",
+    "status": "internal-byte-runtime-and-host-qualified",
+    "summary": "Internal Source byte runtime e8b21783/tools4fd3233b passes26934 Reference/81018 native including432 guarded windows. Host publication bc13b91b adds126 native controls over the exact qualified C.860 full units plus the added host-evidence group. Normal CLI remains closed. Byte semantic mutants, Core reconciliation and real packet adapter remain next.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -3145,7 +3145,7 @@
     "core_review": "Synchronous root retained on both exits, no safe alias writes, ordered half-open bounds before subtraction/pointer arithmetic; explicit source/raw-host publication distinction",
     "flag": "CoreLibrary(experimental_word_outcomes=True,experimental_byte_views=True)",
     "focused_groups": 5,
-    "full_units": 857,
+    "full_units": 860,
     "preflight_core_admissions": 30,
     "surface_runtime_qualified": true,
     "qualification_source": "e8b21783",
@@ -3154,7 +3154,10 @@
     "surface_reference": 26934,
     "surface_native": 81018,
     "surface_guarded_windows": 432,
-    "evidence_groups": 3
+    "evidence_groups": 4,
+    "host_publication": "docs/research/results/borrowed-byte-calls/host-publication.json",
+    "host_publication_source": "bc13b91b",
+    "host_native": 126
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

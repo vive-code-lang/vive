@@ -1,0 +1,707 @@
+{
+  "status": "passed",
+  "route": "surface-byte-host-publication-v1",
+  "source_revision": "bc13b91b7657ab7ac26193ab8f2c7d6365ccbd14",
+  "core_tools_built_from": "4fd3233b8273954f193e6851f30027a9642fef2b",
+  "source_dirty": false,
+  "normal_admission": false,
+  "qualified_source": "e8b2178309da7008ae407f8f43b4dfef80be2069",
+  "controls": [
+    "header-only-success",
+    "null-empty-Source-Err",
+    "aliased-results",
+    "result-overlaps-input",
+    "null-result",
+    "overflowing-input-range",
+    "null-nonempty-input"
+  ],
+  "commands": [
+    {
+      "label": "ordinary-inline-header-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFIED/ordinary-inline-header/program.vive",
+        "surface_export",
+        "vive_source"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5819,
+      "exact_qualified_c": true
+    },
+    {
+      "label": "ordinary-inline-header-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/ordinary-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/ordinary-inline-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "ordinary-inline-header-O0",
+      "argv": [
+        "$RUNS/ordinary-inline-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "ordinary-inline-header-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/ordinary-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/ordinary-inline-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "ordinary-inline-header-O2",
+      "argv": [
+        "$RUNS/ordinary-inline-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "ordinary-inline-header-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/ordinary-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/ordinary-inline-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "ordinary-inline-header-sanitized",
+      "argv": [
+        "$RUNS/ordinary-inline-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "ordinary-shared-header-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFIED/ordinary-shared-header/program.vive",
+        "surface_export",
+        "vive_source"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5819,
+      "exact_qualified_c": true
+    },
+    {
+      "label": "ordinary-shared-header-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/ordinary-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/ordinary-shared-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "ordinary-shared-header-O0",
+      "argv": [
+        "$RUNS/ordinary-shared-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "ordinary-shared-header-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/ordinary-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/ordinary-shared-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "ordinary-shared-header-O2",
+      "argv": [
+        "$RUNS/ordinary-shared-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "ordinary-shared-header-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/ordinary-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/ordinary-shared-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "ordinary-shared-header-sanitized",
+      "argv": [
+        "$RUNS/ordinary-shared-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "temporary-inline-header-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFIED/temporary-inline-header/program.vive",
+        "surface_export",
+        "vive_source"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5525,
+      "exact_qualified_c": true
+    },
+    {
+      "label": "temporary-inline-header-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/temporary-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/temporary-inline-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "temporary-inline-header-O0",
+      "argv": [
+        "$RUNS/temporary-inline-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "temporary-inline-header-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/temporary-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/temporary-inline-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "temporary-inline-header-O2",
+      "argv": [
+        "$RUNS/temporary-inline-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "temporary-inline-header-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/temporary-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/temporary-inline-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "temporary-inline-header-sanitized",
+      "argv": [
+        "$RUNS/temporary-inline-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "temporary-shared-header-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFIED/temporary-shared-header/program.vive",
+        "surface_export",
+        "vive_source"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5525,
+      "exact_qualified_c": true
+    },
+    {
+      "label": "temporary-shared-header-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/temporary-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/temporary-shared-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "temporary-shared-header-O0",
+      "argv": [
+        "$RUNS/temporary-shared-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "temporary-shared-header-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/temporary-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/temporary-shared-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "temporary-shared-header-O2",
+      "argv": [
+        "$RUNS/temporary-shared-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "temporary-shared-header-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/temporary-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/temporary-shared-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "temporary-shared-header-sanitized",
+      "argv": [
+        "$RUNS/temporary-shared-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "lazy-inline-header-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFIED/lazy-inline-header/program.vive",
+        "surface_export",
+        "vive_source"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5525,
+      "exact_qualified_c": true
+    },
+    {
+      "label": "lazy-inline-header-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/lazy-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/lazy-inline-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "lazy-inline-header-O0",
+      "argv": [
+        "$RUNS/lazy-inline-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "lazy-inline-header-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/lazy-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/lazy-inline-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "lazy-inline-header-O2",
+      "argv": [
+        "$RUNS/lazy-inline-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "lazy-inline-header-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/lazy-inline-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/lazy-inline-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "lazy-inline-header-sanitized",
+      "argv": [
+        "$RUNS/lazy-inline-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "lazy-shared-header-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$QUALIFIED/lazy-shared-header/program.vive",
+        "surface_export",
+        "vive_source"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5525,
+      "exact_qualified_c": true
+    },
+    {
+      "label": "lazy-shared-header-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/lazy-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/lazy-shared-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "lazy-shared-header-O0",
+      "argv": [
+        "$RUNS/lazy-shared-header-O0"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "lazy-shared-header-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/lazy-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/lazy-shared-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "lazy-shared-header-O2",
+      "argv": [
+        "$RUNS/lazy-shared-header-O2"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    },
+    {
+      "label": "lazy-shared-header-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$QUALIFIED/lazy-shared-header/generated.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/aliases.c",
+        "-o",
+        "$RUNS/lazy-shared-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "lazy-shared-header-sanitized",
+      "argv": [
+        "$RUNS/lazy-shared-header-sanitized"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "7\n"
+    }
+  ],
+  "runs": [
+    {
+      "subject": "ordinary-inline-header",
+      "mode": "O0",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "ordinary-inline-header",
+      "mode": "O2",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "ordinary-inline-header",
+      "mode": "sanitized",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "ordinary-shared-header",
+      "mode": "O0",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "ordinary-shared-header",
+      "mode": "O2",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "ordinary-shared-header",
+      "mode": "sanitized",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "temporary-inline-header",
+      "mode": "O0",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "temporary-inline-header",
+      "mode": "O2",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "temporary-inline-header",
+      "mode": "sanitized",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "temporary-shared-header",
+      "mode": "O0",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "temporary-shared-header",
+      "mode": "O2",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "temporary-shared-header",
+      "mode": "sanitized",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "lazy-inline-header",
+      "mode": "O0",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "lazy-inline-header",
+      "mode": "O2",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "lazy-inline-header",
+      "mode": "sanitized",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "lazy-shared-header",
+      "mode": "O0",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "lazy-shared-header",
+      "mode": "O2",
+      "controls": 7,
+      "passed": true
+    },
+    {
+      "subject": "lazy-shared-header",
+      "mode": "sanitized",
+      "controls": 7,
+      "passed": true
+    }
+  ],
+  "native_observations": 126
+}
