@@ -21,9 +21,11 @@ def main():
     p.add_argument('--calls', choices=('inline', 'shared'), required=True)
     p.add_argument('--entry', required=True)
     p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--share-terminals', action='store_true')
     args = p.parse_args()
     library = CoreLibrary(args.provider, json.loads(args.interface.read_text()), args.output.parent)
-    checked = probe(args.source.read_text(), library, source_name=args.source.name, experimental_loops=True)
+    checked = probe(args.source.read_text(), library, source_name=args.source.name, experimental_loops=True,
+                    terminal_sharing=args.share_terminals)
     report = checked.failure_scope_report
     assert report['loop_scope'] and report['ordinary_custody_rechecked']
     assert report['experimental'] and not report['public_admission']

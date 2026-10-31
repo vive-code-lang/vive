@@ -20,7 +20,17 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: public bundles and backend costs qualified
+## Current: internal typed terminal sharing under test
+
+Published bundle/cost checkpoint `e1a24cec` is pushed and notified. The frozen
+same-tail experiment now has a private implementation and thirteen focused
+checks pass. `terminal_sharing=True` requires the standalone internal loop probe;
+the normal loader and default emitter are unchanged. It compares fully typed
+expressions, actual binding identity and the selected marked owner's consuming
+finalizer, avoids redirecting nested-loop returns, retains both source-tail
+spans, and repeats complete ordinary typing/custody. No runtime or size pass is
+claimed yet. Next replay all original/malformed/wrong-break controls and five
+frozen holdouts through actual Core/reference/native, then all eight size rows.
 
 Checkpoint `d5fa0e3f` is pushed and notified. The matched
 [backend study](tests/export-groups/BACKEND_COSTS.md) on that published source

@@ -294,25 +294,25 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "bundle-costs-qualified-terminal-sharing-next",
-    "summary": "Public --bundle and matched backend costs are qualified. Frozen72 groups/360 commands retain identical qualified products and one-library sizes; C-export paired ratios0.356-0.577, but full workflow only1.3-7.1% median paired reduction with mixed directions. Next resume frozen internal loop-terminal sharing; do not broaden normal loop/byte gates or claim deployment/whole-agent wins. All916 Surface unit tests pass.",
+    "status": "internal-terminal-sharing-under-test",
+    "summary": "Bundle/cost checkpoint e1a24cec is published/notified. Frozen typed terminal sharing is implemented privately and13 focused tests pass; complete independent original/malformed/wrong-break/five-holdout runtime and eight-row size qualification remain pending. Default/normal loop and byte gates stay unchanged; do not claim native improvement from source shrinkage. All921 unit tests pass.",
     "paths": [
-      "surface/tools/export_groups.py",
-      "surface/tests/export-groups/",
-      "surface/spec/SPEC.md",
-      "docs/spec/CHANGES.md",
+      "surface/compiler/failure_scopes.py",
+      "surface/compiler/terminal_tails.py",
+      "surface/tests/test_terminal_tail_sharing.py",
+      "surface/tests/resources/failure-scope/loops/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Implement only the frozen typed same-terminal-tail experiment after reading its five literal holdouts; keep normal/default behavior unchanged, retain binding identity/origin records, and recheck ordinary type/custody before independent runtime and size qualification.",
+      "Run actual Core/scripted Reference/native O0/O2/fatal sanitizers for original20 histories,4 malformed holdouts,admitted wrong-break and5 frozen terminal holdouts under both policies and emitters,then compare all8 native size rows without relaxing thresholds.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "d5fa0e3f",
+    "published_checkpoint": "e1a24cec",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3139,12 +3139,15 @@
     "latest_reviewed_paths": 645
   },
   "loop_terminal_sharing": {
-    "status": "frozen-not-implemented",
+    "status": "internal-implementation-under-test",
     "freeze": "a07b9a09",
     "plan": "surface/tests/resources/failure-scope/loops/terminal-sharing/PLAN.md",
     "cases": 5,
     "default": "unchanged-off",
-    "limits": "Typed same-owner/same-binding tail sharing only; no normal loop admission, guard removal, ABI change, proof or size win yet."
+    "limits": "Private typed same-marked-owner/same-binding tail sharing with original/shared statement spans and full ordinary recheck. Runtime/size gates pending; no normal loop/byte admission, ABI change or proof.",
+    "entry": "failure_scopes.probe(experimental_loops=True,terminal_sharing=True)",
+    "focused_groups": 5,
+    "full_units": 921
   },
   "borrowed_av1_connector": {
     "status": "internal-byte-runtime-qualified",
