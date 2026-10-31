@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 GIF demuxer, copyright (c) 2012 Vitaliy E Sugrobov.
+import ../gif_wire/fields.vive
+
+proc gif_demux_probe in data:bytes ok = err =
+  locals width:word height:word size:word
+  call gif_signature data ?
+  bytes.read width data GifScreen.width ?
+  bytes.len size data
+  eq size 9 -> partial full
+partial:
+  # The registered AVProbeData convention pads the missing high byte with zero.
+  bytes.load height data 8 ?
+  jump check
+full:
+  bytes.read height data GifScreen.height ?
+check:
+  lt 0 width ?
+  lt 0 height ?
+  return ok
+end
+
+proc gif_demux_application_id in data:bytes ok = err =
+  call gif_loop_application_id data ?
+  return ok
+end
