@@ -1,0 +1,6 @@
+module values;
+pub domain N=0..100;
+pub domain R=0..10000;
+helper(x:N)->R { return R(x)*R(x); }
+pub squared(x:N)->R { return helper(x); }
+pub stepped(x:N)->N { return x+1; }

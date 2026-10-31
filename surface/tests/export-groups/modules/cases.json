@@ -1,0 +1,20 @@
+{
+  "schema":"independent-export-group-module-cases-v1",
+  "normal_group_admission":false,
+  "cases":[
+    {"entry":"square","input":0,"ok":true,"words":[0]},
+    {"entry":"square","input":7,"ok":true,"words":[49]},
+    {"entry":"square","input":99,"ok":true,"words":[9801]},
+    {"entry":"square","input":100,"ok":true,"words":[10000]},
+    {"entry":"square","input":101,"ok":false,"words":[]},
+    {"entry":"next","input":0,"ok":true,"words":[1]},
+    {"entry":"next","input":7,"ok":true,"words":[8]},
+    {"entry":"next","input":99,"ok":true,"words":[100]},
+    {"entry":"next","input":100,"ok":false,"words":[]},
+    {"entry":"next","input":101,"ok":false,"words":[]}
+  ],
+  "changed_bodies":[
+    {"id":"private-dependency","file":"values.vive","before":"return R(x)*R(x);","after":"return R(x)+R(x);","entry":"square","input":7,"ok":true,"words":[14]},
+    {"id":"root-body","file":"entry.vive","before":"return v.squared(x);","after":"return v.R(4);","entry":"square","input":7,"ok":true,"words":[4]}
+  ]
+}
