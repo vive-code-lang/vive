@@ -295,7 +295,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "internal-byte-runtime-and-host-qualified",
-    "summary": "Internal byte execution26934 Reference/81018 native,432 guarded windows and126 host publication controls. Public C79 preserved at b9f2fff1;66 word/byte clients still emit exact Core/C and APIs. Paired659-source checks and215-fixture conformance pass. Normal bytes stay closed; byte mutants and actual packet bridge next.",
+    "summary": "Internal byte execution26934 Reference/81018 native,432 guarded windows and126 host publication controls.863 full units pass after C79. Fresh b9f2fff1 tools preserve66 exact word/byte clients and queries;215-fixture conformance passes. Normal bytes stay closed; byte mutants and actual packet bridge next.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -324,7 +324,7 @@
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
       "atlas_html_pages": 387,
-      "atlas_local_links": 67944,
+      "atlas_local_links": 67951,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -339,7 +339,10 @@
       "structured_call_doc_layouts": 20,
       "byte_reader_source": "1138dea0",
       "byte_doc_layouts": 20,
-      "byte_spec_layouts": 16
+      "byte_spec_layouts": 16,
+      "byte_c79_reader_source": "6c867f8d",
+      "byte_c79_doc_layouts": 20,
+      "byte_c79_spec_layouts": 16
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -3148,7 +3151,7 @@
     "core_review": "Synchronous root retained on both exits, no safe alias writes, ordered half-open bounds before subtraction/pointer arithmetic; explicit source/raw-host publication distinction",
     "flag": "CoreLibrary(experimental_word_outcomes=True,experimental_byte_views=True)",
     "focused_groups": 5,
-    "full_units": 860,
+    "full_units": 863,
     "preflight_core_admissions": 30,
     "surface_runtime_qualified": true,
     "qualification_source": "e8b21783",
