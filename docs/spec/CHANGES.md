@@ -1,5 +1,15 @@
 # Specification changes
 
+## 0.1-draft.70 - concrete method traversal
+
+The ordinary method-instance visitor now carries an erased finite successful-scan
+witness. Lean derives exact enumeration from monomorphic source-entry paths,
+including shared callees and cycles, and connects a reached default method to its
+concrete checked disposal slots. The result requires successful traversal and
+the stated source/slot premises; it proves neither termination nor native cleanup.
+Surface grammar, the synchronous callable ABI, all 20 C78 contracts and all 213
+correctness fixtures remain unchanged.
+
 ## 0.1-draft.70 - contract revision 78
 
 Surface now admits bounded failure bindings in imported modules with private
@@ -1577,3 +1587,5 @@ Interface review at `ec25cfa72c76d78bf5d9f5e8517e93a2b370c6c6`: Review the Rust-
 Interface review at `537ac0a984a8488d86e85f1d23cf4baa402b0dfe`: Connect actual source acceptance to the prepared disposal/parallel safety image and selected local resource exclusions, retaining explicit method/declaration/slot/type/scan premises. Register the nested-resource receiver. C78 and Surface admission remain compatible; CallHistory composition and native/foreign cleanup remain separate.
 
 Interface review at `7a38cb800747ef7eee7c518cfcbae1cab583570c`: Derive collision-free issued method names, actual prepared lookup and substituted slot types for enumerated default-instance tuples. Preserve tuple order/duplicates and existing alias output behavior; register the erased-proof source and collision exercise. C78 and Surface admission remain compatible; enumeration closure and native/whole-history cleanup remain separate.
+
+Interface review at `07308939acae6aaaa16bf7d8e6dbbd6b2436568c`: Review concrete source-rooted method traversal and checked default disposal; retain C78 contracts and Surface grammar/ABI.

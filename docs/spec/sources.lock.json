@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7a38cb800747ef7eee7c518cfcbae1cab583570c",
+  "reviewed_commit": "07308939acae6aaaa16bf7d8e6dbbd6b2436568c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1970,7 +1970,13 @@
     },
     {
       "path": "core/bench/static-methods/Aliases.lean"
+    },
+    {
+      "path": "core/Vive/Values/Disposal/InstanceReach.lean"
+    },
+    {
+      "path": "core/bench/static-methods/Reach.lean"
     }
   ],
-  "review_reason": "Derive collision-free issued method names, actual prepared lookup and substituted slot types for enumerated default-instance tuples. Preserve tuple order/duplicates and existing alias output behavior; register the erased-proof source and collision exercise. C78 and Surface admission remain compatible; enumeration closure and native/whole-history cleanup remain separate."
+  "review_reason": "Review concrete source-rooted method traversal and checked default disposal; retain C78 contracts and Surface grammar/ABI."
 }
