@@ -29,8 +29,9 @@ separate size and admission gates justify more.
 `measure.py` has now inventoried all fresh qualified artifacts. Compare every one
 of the eight explicit/original/shared rows under identical Clang flags; retain
 all ELF, text, exported-function and generated-C sizes and dynamic dependencies.
-Smaller intermediate code is insufficient. No size, timing, whole-agent or
-complete-deployment improvement is established by that inventory.
+Smaller intermediate code is insufficient. The inventory establishes the
+specified text-size result; timing, whole-agent and complete-deployment gains
+remain unmeasured.
 
 [Optimized histories](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/shared.json) ·
 [Fresh original control](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/original.json) ·

@@ -20,20 +20,22 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: private terminal runtime and text size qualified
+## Current: terminal candidate qualified; C81 compatibility retained
 
-Published checkpoint `e1a24cec` is pushed and notified. Private rewrite
-`a4daef32` now passes receiver `3fe8d5d9` with tools `ebe20c9f`: optimized
-120 Reference / 360 native observations plus fresh controls 180 / 540, total
-300 / 900. All five frozen holdouts and the admitted wrong-break control pass.
-See the [qualification guide](tests/resources/failure-scope/loops/terminal-sharing/README.md).
-Defaults and normal loop/byte gates remain unchanged. Source origins and complete
-ordinary type/custody rechecking are retained. The matched eight-row
-[size gate](tests/resources/failure-scope/loops/terminal-sharing/SIZES.md) passes:
-32 text bytes removed from each main entry, no row worsened, all complete ELF
-files unchanged at 16,336 bytes. Option remains private/default-off. Next review
-and reconcile incoming Core C81 without relabeling these C80 pins, then add
-admitted wrong-shadow/nested controls.
+Published checkpoint `e1a24cec` remains the last notified recovery point. Private
+`a4daef32` passes C80 runtime receiver `3fe8d5d9`: 300 Reference / 900 native,
+including fresh controls, five holdouts and wrong-break detection. Its matched
+eight-row size gate removes 32 text bytes from each main entry and worsens no
+row; all complete ELF files remain 16,336 bytes. The option stays private/off.
+
+Reviewed Core C81 and its unchanged extracted analysis body are preserved in
+`896e924d`. Rebuilt tools retain all 66 old word/byte clients and actually
+re-admit 356 terminal programs, compare 268 declarations and 56 C exports, and
+preserve 22 normal refusals. Those rechecks do not reexecute old runtime/size
+records. Actual public bundle replay independently repeats 86 Reference /
+258 native and sixteen CLI refusals. Broad local conformance passes 221/23/46/4
+against 671 reviewed sources. Next freeze admitted wrong-shadow/nested controls;
+normal loop/byte admission and default emission stay unchanged.
 
 Checkpoint `d5fa0e3f` is pushed and notified. The matched
 [backend study](tests/export-groups/BACKEND_COSTS.md) on that published source

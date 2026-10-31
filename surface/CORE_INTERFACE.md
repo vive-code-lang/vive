@@ -1,6 +1,22 @@
 # Surface-to-Core interface
 
-Interface sources inspected through the reviewed merge `1185614`, including reverse packed-byte maps from `31769c3` and the separately scoped `08ad40e` JoinPlan study. The ordinary admission baseline, public Rust-host export, scoped traversal and typed storage/view/reference follow-ups are described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
+The current paired baseline is **Core C81**, reviewed at `50d8b1fc` and preserved
+in merge `896e924d`. Local reconciliation retains 66 legacy word/byte clients and
+356 terminal-fixture admissions, 268 declaration snapshots and 56 exact C
+exports. These are compatibility rechecks, not new executions of old runtime or
+size records. The actual public bundle independently repeats 86 Reference /
+258 native observations and sixteen CLI refusals under the rebuilt C81 tools.
+Fresh broad conformance passes 221 fixtures, 23 oracle inputs, 46 native storage
+programs and four Rust-host inputs.
+
+C81 permits an ordinary Core call's `-> joined` shorthand for two successors
+with the same label. Each edge still has its own checked custody/borrow state;
+staged writebacks remain success-only. Surface must preserve error distinctions
+and validity guards before using it. It does not license merging different
+resource states or treating a shared label as a success indication.
+
+Earlier profile-specific interface review includes merge `1185614`, reverse
+packed-byte maps from `31769c3` and the separately scoped `08ad40e` JoinPlan study. The ordinary admission baseline, public Rust-host export, scoped traversal and typed storage/view/reference follow-ups are described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
 
 ## Boundary and entry paths
 

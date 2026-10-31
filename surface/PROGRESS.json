@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-terminal-runtime-and-size-qualified-c81-next",
-    "summary": "Private terminal sharing passes300 Reference/900 native including fresh controls and all5 frozen holdouts. Eight-row matched C80 inventory removes32 text bytes from each main entry and worsens no row; all whole ELF sizes remain16336. Option stays private/default-off. Retain these pins,then review/reconcile Core C81 and add admitted wrong-shadow/nested controls. All925 Surface units pass at this C80 checkpoint.",
+    "status": "terminal-qualified-c81-reconciled-wrong-tails-next",
+    "summary": "Private tail sharing retains C80 runtime300/900 and matched32-byte main text reductions with whole ELF unchanged. Reviewed/preserved Core C81 at896e924d; rebuilt tools retain66 word/byte clients and356 terminal admissions/268 declarations/56 exact C exports/22 normal refusals. Actual public bundle repeats86/258 and16 CLI refusals; fresh conformance221/23/46/4. Next admitted wrong-shadow/nested controls; defaults and normal loop/byte gates remain closed. All927 Surface units pass.",
     "paths": [
       "surface/compiler/failure_scopes.py",
       "surface/compiler/terminal_tails.py",
@@ -305,7 +305,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Preserve/review incoming Core C81 call-join sugar and import-leaf extraction, rebuild/reconcile actual clients,then strengthen frozen shadow/nested oracles with admitted wrong transformations; keep all current C80 receipts unchanged.",
+      "Freeze then execute admitted wrong-shadow/nested source transformations against the existing literal7/0 outcomes, preserving identical physical cleanup; keep C80 size/runtime pins separate from C81 rechecks.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3147,7 +3147,7 @@
     "limits": "Private typed same-marked-owner/same-binding tail sharing with original/shared statement spans and full ordinary recheck. Runtime/size gates pending; no normal loop/byte admission, ABI change or proof.",
     "entry": "failure_scopes.probe(experimental_loops=True,terminal_sharing=True)",
     "focused_groups": 5,
-    "full_units": 925,
+    "full_units": 927,
     "implementation": "a4daef32",
     "qualification_receiver": "3fe8d5d9",
     "core_tools": "ebe20c9f",
@@ -3161,7 +3161,13 @@
     "size_report": "docs/research/results/module-failure-loops/terminal-sharing/size.json",
     "main_text_reduction_vs_original": 32,
     "whole_elf_bytes": 16336,
-    "whole_elf_reduction": 0
+    "whole_elf_reduction": 0,
+    "c81_reconciliation": "docs/research/results/module-failure-loops/terminal-sharing/c81-reconciliation.json",
+    "c81_tools": "896e924d",
+    "c81_admissions": 356,
+    "c81_declarations": 268,
+    "c81_exact_c": 56,
+    "c81_normal_refusals": 22
   },
   "borrowed_av1_connector": {
     "status": "internal-byte-runtime-qualified",
@@ -3256,7 +3262,9 @@
     "scalar_call_reconciliation": "docs/research/results/borrowed-byte-calls/scalar-call-reconciliation.json",
     "scalar_call_core_tools": "85e454af",
     "composition_reconciliation": "docs/research/results/borrowed-byte-calls/composition-reconciliation.json",
-    "composition_core_tools": "7d2c2708"
+    "composition_core_tools": "7d2c2708",
+    "c81_reconciliation": "docs/research/results/borrowed-byte-calls/c81-reconciliation.json",
+    "c81_core_tools": "896e924d"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
@@ -3336,7 +3344,7 @@
     "focused_groups": 11,
     "full_units": 916,
     "latest_replay": "docs/research/results/export-groups/composition-normal.json",
-    "latest_core_tools": "7d2c2708",
+    "latest_core_tools": "896e924d",
     "latest_reference": 76,
     "latest_native": 228,
     "public_cost_plan": "surface/tests/export-groups/COST_PLAN.md",
@@ -3381,6 +3389,8 @@
     "backend_cost_commands": 360,
     "backend_cost_source": "d5fa0e3f",
     "backend_cost_core_tools": "ebe20c9f",
-    "backend_cost_library_sizes_unchanged": true
+    "backend_cost_library_sizes_unchanged": true,
+    "bundle_c81": "docs/research/results/export-groups/bundle-c81.json",
+    "bundle_c81_refusals": "docs/research/results/export-groups/bundle-c81-refusals.json"
   }
 }

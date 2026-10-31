@@ -34,3 +34,13 @@ marked loops remain closed; admission, broader programs, compiler cost, runtime
 throughput, whole-agent cost and complete applications require their own gates.
 Next add admitted wrong-shadow/nested controls, and reconcile new Core C81
 without changing these C80 qualification pins.
+
+## C81 compatibility replay
+
+Reviewed merge `896e924d` preserves Core C81. Fresh reconciliation admits 356
+retained terminal programs, matches 268 declaration snapshots and all 56 C
+exports, and preserves 22 normal loader refusals. This is a compatibility replay;
+the runtime/size numbers above keep their C80 pins. The public bundle separately
+executes 86 Reference / 258 native observations under C81. The full Surface unit
+suite now passes 927 tests. Tail-specific admitted wrong transformations remain
+next; no normal-loop admission follows from the size gate alone.
