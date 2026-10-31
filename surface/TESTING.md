@@ -1,5 +1,8 @@
 # Surface behavior and integration tests
 
+Use the [repository test map](../docs/repository-architecture.md#run-by-scope) to choose a scope. `make test-surface-unit` exercises isolated components. `make test-surface-component` runs several Surface stages together. `make test-surface-python` includes both plus legacy regressions and saved-evidence checks. The real Core and native routes have separate targets.
+
+
 Independent behavior and the complete Surface → Core → native-output path are release gates for every implemented subset. A parser pass, a checked handwritten Core program, or agreement between two backends is insufficient alone. See the [implementation plan](PLAN.md) and [durable checkpoint](PROGRESS.json) for what has actually run.
 
 The first scalar gate is executable: `python3 -m unittest discover -s surface/tests -p 'test_*.py' -v` checks source/oracle contracts; `python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json` runs real Core/native integration with the pinned Lake on `PATH` (or `--lake /path/to/lake`). The [committed report](../docs/spec/results/surface-scalar.json) records 391 input cases, both native optimization profiles, independent expected results, public CLI checks and edit/mutation controls. The remaining resource/concurrency sections below are planned coverage, not an implemented claim.
