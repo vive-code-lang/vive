@@ -2,7 +2,9 @@
 
 **Build/integration in progress; no packet result yet.** Preserve the original
 Core-team `packets.c`, its 18 media inputs and two 72-row tables in ignored
-research storage. The caller records packet payload bytes and nine integer
+research storage. The original caller is retained byte for byte as `original.c`;
+`media.json` retains the input catalogue. Both original result tables are
+byte-identical and retained once as `expected.json`. The caller records packet payload bytes and nine integer
 metadata fields. Its wrapper adds counters so a successful comparison cannot
 accidentally bypass the Source header call.
 

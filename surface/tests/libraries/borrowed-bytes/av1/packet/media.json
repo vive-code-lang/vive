@@ -1,0 +1,128 @@
+[
+  {
+    "case": "av1-1-b10-23-film_grain-50-full",
+    "film": "av1-1-b10-23-film_grain-50",
+    "form": "full",
+    "bytes": 28754,
+    "input": "av1-1-b10-23-film_grain-50-full.obu"
+  },
+  {
+    "case": "av1-1-b10-23-film_grain-50-prefix",
+    "film": "av1-1-b10-23-film_grain-50",
+    "form": "prefix",
+    "bytes": 16,
+    "input": "av1-1-b10-23-film_grain-50-prefix.obu"
+  },
+  {
+    "case": "av1-1-b10-23-film_grain-50-short-tail",
+    "film": "av1-1-b10-23-film_grain-50",
+    "form": "short-tail",
+    "bytes": 28753,
+    "input": "av1-1-b10-23-film_grain-50-short-tail.obu"
+  },
+  {
+    "case": "av1-1-b8-02-allintra-full",
+    "film": "av1-1-b8-02-allintra",
+    "form": "full",
+    "bytes": 1488225,
+    "input": "av1-1-b8-02-allintra-full.obu"
+  },
+  {
+    "case": "av1-1-b8-02-allintra-prefix",
+    "film": "av1-1-b8-02-allintra",
+    "form": "prefix",
+    "bytes": 16,
+    "input": "av1-1-b8-02-allintra-prefix.obu"
+  },
+  {
+    "case": "av1-1-b8-02-allintra-short-tail",
+    "film": "av1-1-b8-02-allintra",
+    "form": "short-tail",
+    "bytes": 1488224,
+    "input": "av1-1-b8-02-allintra-short-tail.obu"
+  },
+  {
+    "case": "av1-1-b8-03-sizedown-full",
+    "film": "av1-1-b8-03-sizedown",
+    "form": "full",
+    "bytes": 35045,
+    "input": "av1-1-b8-03-sizedown-full.obu"
+  },
+  {
+    "case": "av1-1-b8-03-sizedown-prefix",
+    "film": "av1-1-b8-03-sizedown",
+    "form": "prefix",
+    "bytes": 16,
+    "input": "av1-1-b8-03-sizedown-prefix.obu"
+  },
+  {
+    "case": "av1-1-b8-03-sizedown-short-tail",
+    "film": "av1-1-b8-03-sizedown",
+    "form": "short-tail",
+    "bytes": 35044,
+    "input": "av1-1-b8-03-sizedown-short-tail.obu"
+  },
+  {
+    "case": "decode_model-full",
+    "film": "decode_model",
+    "form": "full",
+    "bytes": 22040,
+    "input": "decode_model-full.obu"
+  },
+  {
+    "case": "decode_model-prefix",
+    "film": "decode_model",
+    "form": "prefix",
+    "bytes": 16,
+    "input": "decode_model-prefix.obu"
+  },
+  {
+    "case": "decode_model-short-tail",
+    "film": "decode_model",
+    "form": "short-tail",
+    "bytes": 22039,
+    "input": "decode_model-short-tail.obu"
+  },
+  {
+    "case": "r210-source-full",
+    "film": "r210-source",
+    "form": "full",
+    "bytes": 1096,
+    "input": "r210-source-full.obu"
+  },
+  {
+    "case": "r210-source-prefix",
+    "film": "r210-source",
+    "form": "prefix",
+    "bytes": 16,
+    "input": "r210-source-prefix.obu"
+  },
+  {
+    "case": "r210-source-short-tail",
+    "film": "r210-source",
+    "form": "short-tail",
+    "bytes": 1095,
+    "input": "r210-source-short-tail.obu"
+  },
+  {
+    "case": "seq_hdr_op_param_info-full",
+    "film": "seq_hdr_op_param_info",
+    "form": "full",
+    "bytes": 84659,
+    "input": "seq_hdr_op_param_info-full.obu"
+  },
+  {
+    "case": "seq_hdr_op_param_info-prefix",
+    "film": "seq_hdr_op_param_info",
+    "form": "prefix",
+    "bytes": 16,
+    "input": "seq_hdr_op_param_info-prefix.obu"
+  },
+  {
+    "case": "seq_hdr_op_param_info-short-tail",
+    "film": "seq_hdr_op_param_info",
+    "form": "short-tail",
+    "bytes": 84658,
+    "input": "seq_hdr_op_param_info-short-tail.obu"
+  }
+]

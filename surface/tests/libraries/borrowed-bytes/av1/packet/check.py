@@ -41,12 +41,17 @@ def main():
     assert not subprocess.check_output(['git','diff',library['source_revision'],pin,'--','core','surface/compiler',
         'ports/ffmpeg/av1_obu',str((HERE/'bridge.c').relative_to(ROOT)),str((HERE/'driver.c').relative_to(ROOT))],cwd=ROOT,text=True).strip()
     sources=json.loads((ffmpeg/'work-manifest.json').read_text())
-    media=json.loads((receiver/'packet-media/cases.json').read_text())
+    assert (receiver/'packets.c').read_bytes()==(HERE/'original.c').read_bytes()
+    assert (receiver/'packet-media/cases.json').read_bytes()==(HERE/'media.json').read_bytes()
+    media=json.loads((HERE/'media.json').read_text())
     assert len(media)==18 and len({c['case'] for c in media})==18
     for case in media:
         path=receiver/'packet-media'/case['input']
         assert path.stat().st_size==case['bytes']
-    records={name:json.loads((receiver/(name+'-packet-results.json')).read_text()) for name in ('official','git')}
+    records={}
+    for name in ('official','git'):
+        assert (receiver/(name+'-packet-results.json')).read_bytes()==(HERE/'expected.json').read_bytes()
+        records[name]=json.loads((HERE/'expected.json').read_text())
     for rows in records.values():assert len(rows)==72
     data=dict(status='running',route='actual-source-av1-packet-receiver-v1',source_revision=pin,
         core_tools_built_from=library['core_tools_built_from'],source_dirty=False,normal_admission=False,
@@ -84,7 +89,7 @@ def main():
                 src=(Path(source['root']) if profile=='stock' else Path(source['patched'])).resolve()
                 cflags=['clang-18','-std=c11','-O2','-D_POSIX_C_SOURCE=200809L','-I',src,'-I',build,'-I',HERE]
                 obj=directory/'caller.o'
-                run(distribution+'-'+profile+'-caller',[*cflags,'-Dmain=packet_original_main','-c',receiver/'packets.c','-o',obj])
+                run(distribution+'-'+profile+'-caller',[*cflags,'-Dmain=packet_original_main','-c',HERE/'original.c','-o',obj])
                 binary=directory/'packets'
                 flags=['-DVIVE_STOCK_PACKET'] if profile=='stock' else []
                 archives=[build/'libavformat/libavformat.a',build/'libavcodec/libavcodec.a',build/'libavutil/libavutil.a']
