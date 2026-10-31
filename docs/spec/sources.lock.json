@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "978b49605a3c2747df3ff4eead28a1b210f99797",
+  "reviewed_commit": "3ae214c1ab5266326e75a55a4d4d1f7e6224d156",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2023,5 +2023,5 @@
       "path": "core/std/bit_packer.vive"
     }
   ],
-  "review_reason": "Reviewed staged foreign record returns, cross-root provider names and repeated immutable byte captures in joined workers."
+  "review_reason": "Review the literal Core C82 provider and shared-byte edition, the bounded Sun Raster byte-extent helper, and the qualified WavPack unary edit. Surface scalar admission and declaring-module grants remain separate and compatible."
 }
