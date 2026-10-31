@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+import ../../../core/std/byte_swap.vive
+import ../../../core/std/strided_copy.vive
+
+proc bmp_decode_palette in src:bytes dst:mutbytes dib:word offset:word depth:word big:word result?:word ok = result err =
+  locals count:word declared:word available:word start:word at:word end:word step:word size:word maximum:word i:word color:word out:word reason:word
+  call byte_fill dst 0 1024 0 ?
+  add start dib 14
+  sub available offset start
+  shl maximum 1 depth
+  set count maximum
+  set reason 0
+  lt dib 36 -> os2 windows
+os2: divmod count end available 3 ?
+  select.lt count count 256 count 256
+  jump entry_width
+windows: bytes.read declared src 46 u32le ?
+  le declared count -> declared_count warning
+warning: set reason 1
+  jump entry_width
+declared_count: eq declared 0 -> entry_width use_count
+use_count: set count declared
+entry_width: shl size count 2
+  set step 4
+  le size available -> begin three
+three: set step 3
+  mul size count 3
+  le size available else short
+begin: set i 0
+  set at start
+  set out 0
+entry: lt i count else done
+  eq step 3 -> triple quad
+triple: bytes.read color src at u24le ?
+  jump value
+quad: bytes.read color src at u32le ?
+value: or color color 0xff000000
+  call write_u32_order dst out big color ?
+  add at at step
+  add out out 4
+  add i i 1
+  jump entry
+short: or reason reason 2
+done: set result reason
+  return ok
+end
+
+private proc bmp_decode_row in src:bytes dst:mutbytes bpp:word big:word ok = err =
+  locals output:word i:word at:word color:word bits:word shift:word count:word
+  bytes.len output dst
+  eq bpp 1 -> mono nibble
+nibble: eq bpp 4 -> indexed words
+words: eq bpp 16 -> endian bulk
+endian: eq big 0 -> bulk swap
+swap: call byte_swap16 src dst count ?
+  return ok
+bulk: call byte_copy_bulk src dst count ?
+  return ok
+mono: set i 0
+bit: lt i output else done
+  shr at i 3
+  bytes.load color src at ?
+  and bits i 7
+  sub shift 7 bits
+  shr color color shift
+  and color color 1
+  bytes.store dst i color ?
+  add i i 1
+  jump bit
+indexed: set i 0
+index: lt i output else done
+  shr at i 1
+  bytes.load color src at ?
+  and bits i 1
+  select.eq shift bits 0 4 0
+  shr color color shift
+  and color color 15
+  bytes.store dst i color ?
+  add i i 1
+  jump index
+done: return ok
+end
+
+# Work in allocation offsets until the signed rows are proven readable. The
+# mutable windows exclude the decoder's packet even if it lies in a stride gap.
+proc bmp_decode_rows in src:bytes prefix:mutbytes suffix:mutbytes origin:word pitch:word suffix_at:word width:word height:word signed_height:word bpp:word stride:word big:word ok = err =
+  locals left:word right:word limit:word rem:word first:word travel:word line:word active:word copy:word step:word pos:word at:word y:word count:word
+  bytes.len limit src
+  divmod count rem limit stride ?
+  le height count ?
+  bytes.len left prefix
+  bytes.len right suffix
+  set first origin
+  lt signed_height 0x80000000 -> bottom orientation
+bottom: sub travel height 1
+  mul travel travel pitch
+  add first first travel
+  sub pitch 0 pitch
+orientation: set step pitch
+  lt step 0x8000000000000000 -> dimensions negative
+negative: sub step 0 step
+dimensions: eq bpp 1 -> mono word16
+mono: set active width
+  set copy active
+  jump grid
+word16: eq bpp 16 -> two nibble
+two: shl active width 1
+  set copy active
+  jump grid
+nibble: eq bpp 4 -> indexed direct
+indexed: set active width
+  shl copy stride 1
+  jump clip
+direct: mul active width bpp
+  shr active active 3
+  set copy stride
+clip: select.lt copy step copy step copy
+  select.lt copy copy active active copy
+grid: call byte_rows_readable first left suffix_at right copy height pitch ?
+  set pos 0
+  set y 0
+rows: lt y height else done
+  set line stride
+  eq bpp 1 -> source_row special4
+special4: eq bpp 4 -> source_row bytes
+bytes: set line copy
+source_row: lt first left -> in_prefix in_suffix
+in_prefix: call bmp_decode_row src[pos,line] prefix[first,copy] bpp big ?
+  jump advance
+in_suffix: sub at first suffix_at
+  call bmp_decode_row src[pos,line] suffix[at,copy] bpp big ?
+advance: add pos pos stride
+  add first first pitch
+  add y y 1
+  jump rows
+done: return ok
+end
+
+proc bmp_alpha_present in src:bytes first:word pitch:word width:word height:word found?:word ok = found err =
+  locals x:word y:word at:word byte:word n:word size:word fits:word
+  bytes.len n src
+  shl size width 2
+  call byte_rows_within first n size height pitch fits ?
+  eq fits 1 ?
+  set y 0
+row_loop: lt y height else absent
+  add at first 3
+  set x 0
+pixel: lt x width else advance
+  bytes.load byte src at ?
+  eq byte 0 else present
+  add at at 4
+  add x x 1
+  jump pixel
+advance: add first first pitch
+  add y y 1
+  jump row_loop
+present: set found 1
+  return ok
+absent: set found 0
+  return ok
+end
+
+proc bmp_blank_rows in prefix:mutbytes suffix:mutbytes first:word pitch:word suffix_at:word height:word ok = err =
+  locals left:word right:word span:word y:word at:word
+  bytes.len left prefix
+  bytes.len right suffix
+  set span pitch
+  lt span 0x8000000000000000 -> bounds neg
+neg: sub span 0 pitch
+bounds: call byte_rows_readable first left suffix_at right span height pitch ?
+  set y 0
+clear: lt y height else done
+  lt first left -> leading trailing
+leading: call byte_fill prefix first span 0 ?
+  jump next
+trailing: sub at first suffix_at
+  call byte_fill suffix at span 0 ?
+next: add first first pitch
+  add y y 1
+  jump clear
+done: return ok
+end

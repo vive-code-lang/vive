@@ -72,10 +72,13 @@ private def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat)
     checked program can use that result. -/
 def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
   let mut verified : Std.HashSet Formal := {}
+  let slotCount := fun (decl : Proc) => decl.args.length + decl.locals.length
   for (caller, source) in program.procs.zip sources do
-    let firstLiteral := source.slots.length
+    let firstLiteral := slotCount source
+    let calls := candidateCalls caller (slotCount caller.decl) firstLiteral
+    if calls.isEmpty then continue
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
-    for (pc, name, args) in candidateCalls caller slots.size firstLiteral do
+    for (pc, name, args) in calls do
       let selected := args.zipIdx.filter fun (slot, _) =>
         let actual := slots[slot]!
         actual.ty.isScalar && ((slot ≥ firstLiteral &&

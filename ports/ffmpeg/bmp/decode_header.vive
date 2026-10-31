@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+
+# The public packet supplies read padding for the original fixed-width prefix.
+# logical is the file extent. The file offsets and raster never use the padding.
+proc bmp_decode_header in src:bytes logical:word declared?:word effective?:word offset?:word info?:word width?:word height?:word depth?:word comp?:word red?:word green?:word blue?:word alpha?:word status?:word ok = declared effective offset info width height depth comp red green blue alpha status err =
+  locals f:word limit:word start:word dib:word w:word h:word bpp:word compression:word r:word g:word b:word a:word result:word word:word at:word
+  set f 0
+  set limit 0
+  set start 0
+  set dib 0
+  set w 0
+  set h 0
+  set bpp 0
+  set compression 0
+  set r 0
+  set g 0
+  set b 0
+  set a 0
+  set result 1
+  lt logical 14 -> publish magic
+magic: set result 2
+  bytes.read word src 0 u16le ?
+  eq word 0x4d42 else publish
+  bytes.read f src 2 u32le ?
+  select.lt limit logical f logical f
+  bytes.read start src 10 u32le ?
+  bytes.read dib src 14 u32le ?
+  add word dib 14
+  set result 3
+  le word start else publish
+  eq limit 14 -> corrected maybe_header
+maybe_header: eq limit word -> corrected file_extent
+corrected: sub limit logical 2
+file_extent: set result 4
+  lt start limit else publish
+  eq dib 12 -> os2 windows
+windows: eq dib 40 -> wide v3
+v3: eq dib 56 -> wide os2v2
+os2v2: eq dib 64 -> wide v4
+v4: eq dib 108 -> wide v5
+v5: set result 5
+  eq dib 124 else publish
+wide: bytes.read w src 18 u32le ?
+  bytes.read h src 22 u32le ?
+  set at 26
+  jump planes
+os2: bytes.read w src 18 u16le ?
+  bytes.read h src 20 u16le ?
+  set at 22
+planes: set result 6
+  bytes.read word src at u16le ?
+  eq word 1 else publish
+  add at at 2
+  bytes.read bpp src at u16le ?
+  eq dib 12 -> valid compression_field
+compression_field: bytes.read compression src 30 u32le ?
+  set result 7
+  le compression 3 else publish
+  eq compression 3 else valid
+  bytes.read r src 54 u32le ?
+  bytes.read g src 58 u32le ?
+  bytes.read b src 62 u32le ?
+  lt 40 dib else valid
+  bytes.read a src 66 u32le ?
+valid: set result 0
+publish: set declared f
+  set effective limit
+  set offset start
+  set info dib
+  set width w
+  set height h
+  set depth bpp
+  set comp compression
+  set red r
+  set green g
+  set blue b
+  set alpha a
+  set status result
+  return ok
+end
+
+# Numerical tags are independent of FFmpeg's native-endian pixel-format enum.
+proc bmp_decode_format in bpp:word comp:word offset:word dib:word red:word green:word blue:word alpha:word format?:word status?:word ok = format status err =
+  locals fmt:word result:word end:word
+  set fmt 14
+  set result 0
+  eq bpp 32 -> depth32 d24
+d24: eq bpp 24 -> bgr24 d16
+d16: eq bpp 16 -> depth16 d8
+d8: eq bpp 8 -> single palette_depth
+palette_depth: eq bpp 4 -> indexed d1
+d1: eq bpp 1 -> indexed unsupported
+unsupported: set result 10
+  jump done
+indexed: add end dib 14
+  lt end offset -> pal missing
+missing: set result 9
+  jump done
+single: add end dib 14
+  lt end offset -> pal gray
+pal: set fmt 12
+  jump done
+gray: set fmt 13
+  jump done
+bgr24: set fmt 8
+  jump done
+depth16: eq comp 0 -> rgb555 masks16
+masks16: eq comp 3 else unsupported_format
+  eq red 0xf800 -> g565 mr555
+g565: eq green 0x07e0 else bad_mask
+  eq blue 0x001f else bad_mask
+  set fmt 10
+  jump done
+mr555: eq red 0x7c00 -> g555 mr444
+g555: eq green 0x03e0 else bad_mask
+  eq blue 0x001f else bad_mask
+rgb555: set fmt 9
+  jump done
+mr444: eq red 0x0f00 else bad_mask
+  eq green 0x00f0 else bad_mask
+  eq blue 0x000f else bad_mask
+  set fmt 11
+  jump done
+depth32: eq comp 3 -> masks32 bgra
+bgra: set fmt 0
+  jump done
+masks32: eq red 0xff000000 -> abgr mrbgra
+abgr: eq green 0x00ff0000 else bad_mask
+  eq blue 0x0000ff00 else bad_mask
+  select.eq fmt alpha 0 3 2
+  jump done
+mrbgra: eq red 0x00ff0000 -> bgra_mask mrargb
+bgra_mask: eq green 0x0000ff00 else bad_mask
+  eq blue 0x000000ff else bad_mask
+  select.eq fmt alpha 0 1 0
+  jump done
+mrargb: eq red 0x0000ff00 -> argb mrrgba
+argb: eq green 0x00ff0000 else bad_mask
+  eq blue 0xff000000 else bad_mask
+  select.eq fmt alpha 0 5 4
+  jump done
+mrrgba: eq red 0x000000ff else bad_mask
+  eq green 0x0000ff00 else bad_mask
+  eq blue 0x00ff0000 else bad_mask
+  select.eq fmt alpha 0 7 6
+  jump done
+bad_mask: set result 8
+  jump done
+unsupported_format: set result 11
+done: set status result
+  set format fmt
+  return ok
+end
+
+proc bmp_decode_layout in width:word height:word depth:word comp:word bytes:word stride?:word short?:word ok = stride short err =
+  locals bits:word row:word total:word missing:word
+  mul bits width depth
+  add row bits 31
+  shr row row 5
+  shl row row 2
+  set missing 0
+  eq comp 1 -> done rle4
+rle4: eq comp 2 -> done aligned
+aligned: mul total row height
+  le total bytes -> done tight
+tight: set missing 1
+  add row bits 7
+  shr row row 3
+  mul total row height
+  le total bytes ?
+done: set stride row
+  set short missing
+  return ok
+end

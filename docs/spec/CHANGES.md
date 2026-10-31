@@ -1641,3 +1641,5 @@ Interface review at `b8007c987da9255ae2e01fb22a403becc9bc2899`: Review indexed-r
 Interface review at `450eaad2f44e2203c8f07fdffe076fe7fbbaffc7`: Review staged scalar destinations, private result bindings, ordinary return moves, and ownership on refusal.
 
 Interface review at `1bd6b443693cd0ab046359536dd9150d3114469d`: Review the native input-plan map and constructor dependency split. The map type, emitted ABI, admission and C80 outcomes remain unchanged; Surface syntax stays compatible. Original build costs retain their 9be/587b issuers.
+
+Interface review at `ec63d39eba0c135159eff6ab6e7a684b8f03206b`: Review scalar-call candidate selection before temporary slot lookup. Preserve candidate and first-diagnostic order, admission, ABI, custody and all C80 outcomes. The actual e54a/1084 nativeC receiver retains the original instruction-study pins; inherited vive is excluded. Surface syntax remains compatible.

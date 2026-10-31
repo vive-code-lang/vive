@@ -141,7 +141,8 @@ def apply_patches(stock, src, out):
         paths = {entry.split("\t", 2)[2] for entry in stats.split("\0") if entry}
         for path in paths:
             (directory / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(stock / path, directory / path)
+            if (stock / path).is_file():
+                shutil.copyfile(stock / path, directory / path)
         for patch in patches:
             run("git", "apply", "--exclude=configure", patch, cwd=directory, env=env)
         for path in paths:
