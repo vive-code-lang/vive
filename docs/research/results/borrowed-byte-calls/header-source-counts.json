@@ -1,0 +1,38 @@
+{
+  "status": "posthoc-accounting",
+  "runtime_source": "d2bd3e5998226a0e227f2ecf763beadd2c6c4829",
+  "tokenizer_version": "0.12.0",
+  "whole_agent_measured": false,
+  "path_normalization": "Replace only the Core import path with header.vive; diagnostic source, not another compiled treatment.",
+  "invocation_scope": "Warm iteration0 JSON argv templates only; no tool envelopes, teaching, emitted artifacts, replies, repairs or model turns. Not whole-task cost.",
+  "counts": {
+    "cl100k_base": {
+      "surface": 79,
+      "core": 160,
+      "path_normalized_core": 150,
+      "common_provider": 732,
+      "canonical_client_ratio": 0.49375,
+      "path_normalized_client_ratio": 0.5266666666666666,
+      "canonical_with_provider_ratio": 0.9091928251121076,
+      "path_normalized_with_provider_ratio": 0.9195011337868481,
+      "invocation_templates": {
+        "core": 169,
+        "ordinary-inline": 336
+      }
+    },
+    "o200k_base": {
+      "surface": 79,
+      "core": 162,
+      "path_normalized_core": 150,
+      "common_provider": 735,
+      "canonical_client_ratio": 0.4876543209876543,
+      "path_normalized_client_ratio": 0.5266666666666666,
+      "canonical_with_provider_ratio": 0.907469342251951,
+      "path_normalized_with_provider_ratio": 0.919774011299435,
+      "invocation_templates": {
+        "core": 168,
+        "ordinary-inline": 336
+      }
+    }
+  }
+}
