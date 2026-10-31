@@ -59,6 +59,9 @@ multiple roots, mutable access, generic/borrowed returns and resource mixtures.
 Do not silently admit those through named sums, aliases or inferred locals.
 Define bounded length access deliberately before adding a packet loop; do not
 force an arbitrary host extent into the current numeric domain without a guard.
+Window bounds currently need a determined numeric domain from a parameter or
+explicit conversion. Two uncontextualized literals refuse; index/default-domain
+inference is a later design question rather than an implicit ABI choice.
 
 ## Observable boundary
 
