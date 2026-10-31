@@ -63,3 +63,18 @@ done:
   set after at
   return ok
 end
+
+# Both identifiers carry the two-byte animation repeat count.
+proc gif_loop_application_id in data:bytes ok = err =
+  locals length:word word8:word word3:word
+  call gif_netscape_id data -> valid animexts
+animexts:
+  bytes.len length data
+  eq length GifAppId.extent ?
+  bytes.read word8 data GifAppId.first ?
+  eq word8 0x414e494d45585453 ?
+  bytes.read word3 data GifAppId.last ?
+  eq word3 0x312e30 ?
+valid:
+  return ok
+end
