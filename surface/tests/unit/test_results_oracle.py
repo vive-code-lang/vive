@@ -1,6 +1,6 @@
 """Literal anchors for the independent returned-outcome corpus."""
 import unittest
-from results.oracle import KNOWN, corpus, expected
+from surface.tests.results.oracle import KNOWN, corpus, expected
 
 
 class ResultOracleContracts(unittest.TestCase):

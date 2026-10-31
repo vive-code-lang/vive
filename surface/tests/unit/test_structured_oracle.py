@@ -1,12 +1,7 @@
 """Known answers for the preimplementation structured-outcome corpus."""
-import importlib.util
-from pathlib import Path
 import unittest
 
-path = Path(__file__).parent / 'structured' / 'oracle.py'
-spec = importlib.util.spec_from_file_location('structured_oracle', path)
-oracle = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(oracle)
+from surface.tests.structured import oracle
 
 
 class StructuredOracle(unittest.TestCase):

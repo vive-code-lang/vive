@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.core_interface import validate_interface, select_declarations
+from surface.compiler.declarations import select_declarations, validate_interface
 
 PROVIDER = Path(__file__).resolve().parent/'libraries/octet-projection/provider.vive'
 

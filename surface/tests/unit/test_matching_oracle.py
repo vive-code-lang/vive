@@ -1,5 +1,5 @@
 import unittest
-from results import matching_oracle as oracle
+from surface.tests.results import matching_oracle as oracle
 
 
 class MatchingOracle(unittest.TestCase):

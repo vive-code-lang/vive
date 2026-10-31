@@ -1,6 +1,6 @@
 """Independent Result-forwarding expectation anchors."""
 import unittest
-from results.forwarding_oracle import KNOWN, corpus, expected
+from surface.tests.results.forwarding_oracle import KNOWN, corpus, expected
 
 
 class ForwardingOracleContracts(unittest.TestCase):

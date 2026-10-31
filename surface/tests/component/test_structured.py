@@ -1,11 +1,9 @@
 """Closed nominal outcome source contracts and bounded payload diagnostics."""
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from compiler.frontend import Checked, Diagnostic, Emitter, compile_source
-from compiler.shared import emit_shared
+from surface.compiler.frontend import Checked, Diagnostic, Emitter, compile_source
+from surface.compiler.shared import emit_shared
 
 PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
 SUMS = 'sum S { Ready, One(N), Two(N,E) } sum T { Ready, One(N), Two(N,E) } '
@@ -94,7 +92,7 @@ class StructuredContracts(unittest.TestCase):
             self.assertNotEqual(api['fingerprint'], Checked(changed).api('f')['fingerprint'])
 
     def test_corpus_lowers_with_each_width_and_strategy(self):
-        source = (Path(__file__).parent / 'structured/outcomes.vive').read_text()
+        source = (Path(__file__).resolve().parents[1] / 'structured/outcomes.vive').read_text()
         checked = Checked(source)
         for name, fn in checked.functions.items():
             if fn.public:
