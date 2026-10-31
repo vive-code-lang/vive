@@ -1,0 +1,30 @@
+{
+  "status": "frozen-before-admitted-mutant-execution",
+  "oracle_freeze": "a07b9a09",
+  "purpose": "Both wrong transformations preserve custody and physical cleanup but must fail the existing independent returned-value oracle.",
+  "mutants": [
+    {
+      "id": "wrong-shadow-break",
+      "suite": "terminal-wrong-shadow",
+      "baseline_suite": "terminal-shadow",
+      "baseline_id": "shadow-is-a-different-binding",
+      "before": "done:=close_reader(h)?; return Ok(total);",
+      "after": "break;",
+      "intended_value": 7,
+      "mutant_value": 5,
+      "reason": "The early branch's total is a distinct binding. A break returns the outer total from two reads, 2+3."
+    },
+    {
+      "id": "wrong-nested-break",
+      "suite": "terminal-wrong-nested",
+      "baseline_suite": "terminal-nested",
+      "baseline_id": "nested-return-is-not-inner-break",
+      "before": "while true { done:=close_reader(h)?; return Ok(total); }",
+      "after": "while true { break; }",
+      "intended_value": 0,
+      "mutant_value": 1,
+      "reason": "An inner break reaches total=1 before the outer break and close; the intended return skips that assignment."
+    }
+  ],
+  "required": "Each mutant must admit through real Core and run under both policies, both emitters and O0/O2/fatal sanitizers. Detect 5 versus 7 and 1 versus 0 without changing the frozen intended outcomes. Retain identical event/finalization/live-owner traces. This is not normal-loop admission."
+}
