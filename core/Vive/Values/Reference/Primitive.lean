@@ -1,6 +1,6 @@
 import Vive.IEEE
 import Vive.Values.ByteLayout
-import Vive.Values.Span
+import Vive.Values.Span.Project
 import Vive.Values.Compaction.Cursor
 import Vive.Values.IndexedBuffer.Operations
 
