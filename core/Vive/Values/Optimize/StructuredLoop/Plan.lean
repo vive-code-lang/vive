@@ -1,4 +1,4 @@
-import Vive.Values.Optimize.WordUpdate
+import Vive.Values.Optimize.FixedGroups
 import Vive.Values.SlotUse
 
 /-! Recover a structured loop without changing the checks or effects in its body. -/
@@ -22,18 +22,20 @@ structure Loop (p : CheckedProc) where
   head : Nat
   finish : Nat
   index : Nat
-  limit : UInt64
-  header : p.code[head]? = some (.step (.cmp .lt (.reg index) (.lit limit)) (head+1) finish)
+  limit : Arg
+  header : p.code[head]? = some (.step (.cmp .lt (.reg index) limit) (head+1) finish)
   back : p.code[finish-1]? = some (.jump head)
   path : (List.range' (head+1) (finish-head-2)).all (straight p head finish) = true
   increment : ∃ no, WordUpdate.At p (finish-2) index 1 (finish-1) no
 
-private def at? (p : CheckedProc) (head : Nat) : Option (Loop p) := do
+private def at? (p : CheckedProc) (head enclosing : Nat) : Option (Loop p) := do
   match test : p.code[head]? with
-  | some (.step (.cmp .lt (.reg index) (.lit limit)) first finish) =>
-    -- Retain small bodies and short or non-multiple bounds in their usual form.
-    guard (8 ≤ finish-head-2 && finish-head-2 ≤ 64 && finish ≤ p.code.size &&
-      16 ≤ limit && limit ≤ 256 && limit % 8 == 0)
+  | some (.step (.cmp .lt (.reg index) limit) first finish) =>
+    let size := finish-head-2
+    guard (finish ≤ p.code.size)
+    match limit with
+    | .lit n => guard (8 ≤ size && size ≤ 64 && 16 ≤ n && n ≤ 256 && n % 8 == 0)
+    | .reg _ => guard (finish < enclosing && 4 ≤ size && size ≤ 24)
     match latch : p.code[finish-1]? with
     | some (.jump dest) =>
       let step ← WordUpdate.read? p (finish-2)
@@ -51,11 +53,44 @@ private def at? (p : CheckedProc) (head : Nat) : Option (Loop p) := do
 
 def select (p : CheckedProc) : List (Loop p) := Id.run do
   if p.code.size < 10 then return []
-  let mut loops := []
+  -- Record actual backedges. A refusal handler can sit between an outer
+  -- loop's backedge and its ordinary exit.
+  let mut ends := Array.replicate p.code.size 0
   for pc in [:p.code.size] do
-    if let some (.step (.cmp .lt (.reg _) (.lit _)) ..) := p.code[pc]? then
-      if let some loop := at? p pc then loops := loop :: loops
+    if let .jump head := p.code[pc]! then
+      if head < pc then ends := ends.set! head (pc+1)
+  let mut loops := []
+  let mut enclosing := 0
+  for pc in [:p.code.size] do
+    if let some (.step (.cmp .lt (.reg _) _) ..) := p.code[pc]? then
+      if let some loop := at? p pc enclosing then loops := loop :: loops
+    enclosing := max enclosing ends[pc]!
   return loops
+
+/-- A short entry can bypass the second backedge test only when every
+    continuing path advances the counter once and preserves the limit. -/
+structure ShortTrip (p : CheckedProc) extends Loop p where
+  bound : Nat
+  atBound : limit = .reg bound
+  frame : FixedGroups.stable p head finish bound = true
+  lap : FixedGroups.Lap p head finish index
+  unit : lap.stride = 1
+
+def Loop.short? (loop : Loop p) : Option (ShortTrip p) := do
+  match atBound : loop.limit with
+  | .reg bound =>
+    -- Peeling collection calls duplicated their setup in clear/refill loops
+    -- and slowed a short vector fill. Keep scalar helpers eligible.
+    guard <| (List.range' (loop.head+1) (loop.finish-loop.head-2)).all fun pc =>
+      match p.code[pc]? with
+      | some (.step (.call _ _ args _) ..) =>
+        args.all fun i => (p.decl.slots[i]?).any (·.ty == .word)
+      | _ => true
+    if frame : FixedGroups.stable p loop.head loop.finish bound = true then
+      let lap ← FixedGroups.readLap? p loop.head loop.finish loop.index
+      if unit : lap.stride = 1 then return ⟨loop,bound,atBound,frame,lap,unit⟩
+    none
+  | .lit _ => none
 
 /-- Each ordinary successful instruction falls through to the next original
     label. A refusal keeps its own successor. Nothing predicts the number of

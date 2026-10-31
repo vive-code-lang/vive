@@ -247,13 +247,43 @@ private def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
 private def countedSpeed := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
 private def Emitter.loopHeader (e : Emitter) (loop : StructuredLoop.Loop e.proc) (scalar : Statement) : Statement :=
-  let test := e.arg (.reg loop.index) ++ " < " ++ e.arg (.lit loop.limit)
+  let test := e.arg (.reg loop.index) ++ " < " ++ e.arg loop.limit
   -- A body can reset its counter. C11 permits some loops with nonconstant
   -- controlling expressions to be assumed terminating.
   .target Target.clangX86Speed ("#pragma clang loop unroll_count(8)\nfor (;;) {\nif (!(" ++ test ++ ")) break;") scalar
 
 private def loopBack (loop : StructuredLoop.Loop p) (scalar : Statement) : Statement :=
   .target Target.clangX86Speed ("continue;\n}\n" ++ go loop.finish) scalar
+
+private def shortLabel (head copy pc : Nat) := s!"{label pc}_short_{head}_{copy}"
+private def shortScalar (head : Nat) := label head ++ "_long"
+
+private def Emitter.shortGate (e : Emitter) (trip : StructuredLoop.ShortTrip e.proc)
+    (scalar : Statement) : Statement :=
+  let index := e.place trip.index
+  let bound := e.place trip.bound
+  "if (!(" ++ index ++ " < " ++ bound ++ ")) " ++ go trip.finish ++
+    " if (" ++ bound ++ " - " ++ index ++ " <= UINT64_C(2)) " ++
+    Statement.jump (shortLabel trip.head 0 (trip.head+1)) ++ " " ++ go (trip.head+1) ++
+    "\n" ++ Statement.mark (shortScalar trip.head) ++ " " ++ scalar
+
+private def Emitter.shortBody (e : Emitter) (p : Checked) (plans : List (List Nat))
+    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+    (trip : StructuredLoop.ShortTrip e.proc) : Result Statement := do
+  let mut copies := #[]
+  let steps ← (List.range' (trip.head+1) (trip.finish-trip.head-2)).mapM fun pc => do
+    let .step op yes no := e.proc.code[pc]! | throw "expected an instruction inside the short loop"
+    return (pc,yes,← emitOp p e plans pc op yes no window ranges hot)
+  for copy in [:2] do
+    let name := shortLabel trip.head copy
+    for (pc,yes,step) in steps do
+      copies := copies.push (Statement.mark (name pc) ++ " " ++ step.retarget (label yes) (name yes))
+    let next := if copy == 0 then
+      "if (" ++ e.place trip.index ++ " < " ++ e.place trip.bound ++ ") " ++
+        Statement.jump (shortLabel trip.head 1 (trip.head+1)) ++ " " ++ go trip.finish
+      else go trip.finish
+    copies := copies.push (Statement.mark (name (trip.finish-1)) ++ " " ++ next)
+  return Statement.whenTarget countedSpeed (Statement.join "\n" copies.toList)
 
 private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
     (scalar : Statement) : Statement := Id.run do
@@ -266,7 +296,12 @@ private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc 
       let len := e.place view ++ ".len"
       let base := e.place index
       [base ++ " <= " ++ len, count ++ " <= (" ++ len ++ " - " ++ base ++ ") / UINT64_C(" ++ toString stride ++ ")"]
-  return "if (" ++ String.intercalate " && " (active :: checks) ++ ") " ++
+  let rows := loop.rows.toList.flatMap fun plan => plan.needs.map fun need =>
+    let cap := match need.capacity with
+      | .bytes view => e.place view ++ ".len"
+      | .word arg => e.arg arg
+    s!"{e.arg loop.bound} <= {cap} / UINT64_C({need.stride})"
+  return "if (" ++ String.intercalate " && " (active :: (checks ++ rows)) ++ ") " ++
     Statement.jump (countedLabel loop.head loop.head) ++ "\n" ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
 
 private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List Nat))
@@ -274,13 +309,17 @@ private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List 
     (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
   let fast := countedLabel loop.head
   let test := "if (" ++ e.place loop.control ++ " < " ++ e.arg loop.bound ++ ") " ++
-    Statement.jump (fast (loop.head+1)) ++ " " ++ go loop.finish
+    Statement.jump (fast (loop.head+1)) ++ " " ++ go loop.exit
   let steps ← loop.body.mapM fun pc => do
     let stmt ← match e.proc.code[pc]! with
       | .jump dst => pure (Statement.jump (fast dst))
       | .step op yes no => do
-        let step ← emitOp p e plans pc op yes no window ranges hot (loop.fields.any (·.pc == pc))
-        pure (step.retarget (label yes) (fast yes))
+        if loop.rows.any (·.tests.contains pc) then pure (Statement.jump (fast yes))
+        else
+          let read := loop.fields.any (·.pc == pc) || loop.rows.any (·.reads.contains pc)
+          let narrow := loop.rows.any (·.narrow.contains pc)
+          let step ← emitOp p e plans pc op yes no window ranges hot read narrow
+          pure (step.retarget (label yes) (fast yes))
       | _ => throw "unexpected terminal in a counted byte loop"
     return Statement.mark (fast pc) ++ " " ++ stmt
   return Statement.whenTarget countedSpeed (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
@@ -376,11 +415,13 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     RecordValidation.plans e.proc (fun _ => recordWords) else {}
   let cycles := CounterCycles.analyze e.proc
   let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
-    loop.fields.any fun field =>
+    loop.rows.isSome || loop.fields.any fun field =>
       !e.byteFits field.pc field.view field.index field.layout.bytes &&
       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
-  let structured := e.structuredLoops.filter fun loop =>
+  let recovered := e.structuredLoops.filter fun loop =>
     !counted.any (·.head == loop.head) && !e.strips.any (·.header == loop.head)
+  let structured := recovered.filter fun loop => loop.limit matches .lit _
+  let short := recovered.filterMap (·.short?)
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -477,6 +518,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
     let text := (counted.find? (·.head == i)).elim text fun l =>
       .target countedSpeed (e.countedGate l text) text
+    let text := (short.find? (·.head == i)).elim text fun trip =>
+      .target countedSpeed (e.shortGate trip text) text
+    let text := (short.find? (fun trip => trip.finish-1 == i)).elim text fun trip =>
+      .target countedSpeed (text.retarget (label trip.head) (shortScalar trip.head)) text
     let text := if finiteWorker then (e.finiteRow.elim text fun row =>
       if row.head == i then e.finiteLoop row text
       else if row.back == i then text.retarget (label row.head) (label row.head ++ "_scalar")
@@ -499,7 +544,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       else some ordinary
   let prelude := ((← e.tabulation tableWords) ++ locals).map Statement.text
   let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
-  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ exits
+  let shortBodies ← short.mapM (e.shortBody p plans window ranges hot)
+  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ shortBodies ++ exits
   return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
 
 private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)

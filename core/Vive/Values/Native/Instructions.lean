@@ -198,7 +198,7 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
 
 def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
-    (precheckedByte : Bool := false) : Result Statement := do
+    (precheckedByte : Bool := false) (fitsBinary32 : Bool := false) : Result Statement := do
   let r := e.place
   let a := e.arg
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
@@ -207,7 +207,8 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .scalar i instr =>
     let assign := r i ++ " = " ++ scalarExpression e instr ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
-    if let .fromBits .binary32 x := instr then return guarded (a x ++ " <= UINT32_MAX") assign
+    if let .fromBits .binary32 x := instr then
+      unless fitsBinary32 do return guarded (a x ++ " <= UINT32_MAX") assign
     return success assign
   | .set i x =>
     if e.discardedDivResults.contains i then return go yes
