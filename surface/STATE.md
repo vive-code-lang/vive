@@ -22,6 +22,13 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: qualify byte mutations and connect the actual packet adapter
 
+The byte mutation gate is now qualified at `294fddc1` with `b9f2fff1` tools:
+72 Reference / 432 guarded native correct/mutant observations, 48 actual Core
+admissions. All six frozen mistakes are detected. The additional kind16 provider
+is a separate postimplementation holdout; it leaves the original AV1 corpus
+unchanged. Three new evidence groups pass. Continue with the actual FFmpeg packet
+adapter and full packet/metadata comparison; normal byte admission stays closed.
+
 The original AV1 Core baseline at `136e1001` with `4fd3233b` tools passes
 4,417 Reference / 13,287 native observations: the original 4,381-row tape,
 24 literal headers and 12 independent half-open-window cases. Native modes are

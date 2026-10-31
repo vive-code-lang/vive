@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "byte-mutation-controls-frozen",
-    "summary": "Byte connector checkpoint67ccd1f2 is pushed/notified. Six mutation observations are frozen before their generator; the invalid-kind provider is explicitly a separate postimplementation holdout. Next: admitted wrong-program Reference/native replay, then actual packet bridge; normal loading stays closed.",
+    "status": "byte-mutations-qualified-packet-integration-next",
+    "summary": "Byte checkpoint67ccd1f2 pushed/notified. Six admitted byte mistakes detected at294fddc1/toolsb9f2fff1:72 Reference/432 native correct/mutant observations,48 admitted programs; original oracle unchanged. Actual FFmpeg packet bridge/comparison is next; normal loader remains closed.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,7 +306,7 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Implement and qualify the six frozen byte mutants through actual Core/Reference/native, preserving original literals and the separate invalid-kind control.",
+      "Build matched stock/Core/Surface FFmpeg packet receivers under ignored caches; compare real packet bytes and metadata on18 original media inputs and72 histories per distribution.",
       "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3176,7 +3176,14 @@
     "c79_core_tools": "b9f2fff1",
     "c79_core_revision": 79,
     "c79_reviewed_sources": 659,
-    "mutation_plan": "surface/tests/libraries/borrowed-bytes/av1/MUTATIONS.md"
+    "mutation_plan": "surface/tests/libraries/borrowed-bytes/av1/MUTATIONS.md",
+    "mutations": "docs/research/results/borrowed-byte-calls/admitted-mutations.json",
+    "mutation_source": "294fddc1",
+    "mutation_core_tools": "b9f2fff1",
+    "mutation_reference": 72,
+    "mutation_native": 432,
+    "mutation_admissions": 48,
+    "mutation_evidence_groups": 3
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

@@ -30,6 +30,12 @@ storage/call forms. [Complete receipts](../../../../docs/research/results/borrow
 retain each process, source API and mapping. Deliberate byte mutations, host alias
 controls and the real packet adapter remain separate gates.
 
+The six [byte mutation controls](av1/MUTATIONS.md) now pass 72 Reference / 432
+guarded native correct/mutant observations at `294fddc1` / tools `b9f2fff1`.
+Both original and altered Core admit; every error is detected against its frozen
+independent result. The kind16 provider is an additional holdout, not a changed
+original header expectation. Actual packet integration is next.
+
 Host publication at receiver `bc13b91b` adds **126 native observations** over all
 six qualified header forms and three modes. Seven controls distinguish ordinary
 header-only success and null/empty Source Err from aliased results, result/input
