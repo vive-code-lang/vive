@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-byte-runtime-and-host-qualified",
-    "summary": "Internal byte execution26934 Reference/81018 native,432 guarded windows and126 host publication controls.863 full units pass after C79. Fresh b9f2fff1 tools preserve66 exact word/byte clients and queries;215-fixture conformance passes. Normal bytes stay closed; byte mutants and actual packet bridge next.",
+    "status": "actual-packet-receiver-qualified-cost-gates-next",
+    "summary": "Internal Source header now executes through actual FFmpeg8.1.1 packet loop:432 histories,288 complete checked records equal stock,7600 Source calls, zero traps/publication violations. Byte runtime and six mutation gates retained. Normal admission, whole-agent minimum and uninstrumented size/performance remain open.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,14 +306,14 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Qualify host alias/publication controls and deliberate byte-result/window mutations, then connect the actual packet adapter.",
-      "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
+      "Measure matched uninstrumented Source/Core authoring, bridge/binary and runtime costs; preserve Source domain guards and all error/trap/publication policies before normal admission.",
+      "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1d962454c21920a103d51a19400ddfb2f02dcbe4",
+    "published_checkpoint": "67ccd1f23b08330798dd4e7755ef23d4e7a00414",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -323,8 +323,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 387,
-      "atlas_local_links": 67951,
+      "atlas_html_pages": 389,
+      "atlas_local_links": 68298,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -342,7 +342,9 @@
       "byte_spec_layouts": 16,
       "byte_c79_reader_source": "6c867f8d",
       "byte_c79_doc_layouts": 20,
-      "byte_c79_spec_layouts": 16
+      "byte_c79_spec_layouts": 16,
+      "packet_doc_layouts": 20,
+      "packet_reader_git_base": "497d8008"
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1456,9 +1458,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "b9f2fff1",
-    "current_core_review": "9922b8f3",
-    "current_core_sources": 659
+    "current_core_integration": "497d8008",
+    "current_core_review": "c12e5418",
+    "current_core_sources": 662
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3175,7 +3177,36 @@
     "c79_reconciliation": "docs/research/results/borrowed-byte-calls/c79-reconciliation.json",
     "c79_core_tools": "b9f2fff1",
     "c79_core_revision": 79,
-    "c79_reviewed_sources": 659
+    "c79_reviewed_sources": 659,
+    "mutation_plan": "surface/tests/libraries/borrowed-bytes/av1/MUTATIONS.md",
+    "mutations": "docs/research/results/borrowed-byte-calls/admitted-mutations.json",
+    "mutation_source": "294fddc1",
+    "mutation_core_tools": "b9f2fff1",
+    "mutation_reference": 72,
+    "mutation_native": 432,
+    "mutation_admissions": 48,
+    "mutation_evidence_groups": 3,
+    "packet_source": "ffcf5a7a",
+    "packet_core_tools": "b9f2fff1",
+    "packet_report": "docs/research/results/borrowed-byte-calls/packet-runtime.json",
+    "packet_library_report": "docs/research/results/borrowed-byte-calls/packet-library.json",
+    "packet_histories": 432,
+    "packet_exact_stock_records": 288,
+    "packet_source_header_calls": 7600,
+    "packet_profiles": [
+      "stock",
+      "core",
+      "surface"
+    ],
+    "packet_distributions": [
+      "official8.1.1",
+      "n8.1.1@239f2c73"
+    ],
+    "packet_scope": "Actual host packet loop through ordinary-inline internal Source header; no whole Source packet implementation or normal admission",
+    "next_cost_gate": "Matched uninstrumented controls; no whole-agent, binary or performance result yet",
+    "traversal_reconciliation": "docs/research/results/borrowed-byte-calls/traversal-reconciliation.json",
+    "traversal_core_tools": "497d8008",
+    "current_reviewed_sources": 662
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

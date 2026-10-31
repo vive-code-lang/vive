@@ -20,7 +20,34 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualify byte mutations and connect the actual packet adapter
+## Current: packet receiver qualified; evaluate costs and admission limits
+
+Core's concrete-method traversal and span import split are preserved at merge
+`497d8008`, with paired C79 / 662 reviewed sources. Rebuilt tools regenerate all
+66 original word/byte clients with identical Source replies/APIs/maps and
+byte-identical Core/C, then re-admit every client. This is reconciliation, not a
+runtime rerun. The local cycle/first-refusal exercise passes. The current packet
+readers pass 20 Chromium light/dark/mobile/desktop layouts; static atlas checks
+pass 389 HTML pages and 68,298 local links. Fresh conformance passes 215
+positive/rejection fixtures, 23 bounded oracle inputs, 44 native storage programs
+and four Rust-host inputs.
+
+The actual FFmpeg packet receiver at `ffcf5a7a`, tools `b9f2fff1`, passes
+432 histories over 18 real full/prefix/short-tail inputs, two read sizes, both
+seek modes, stock/Core/Source and two FFmpeg8.1.1 distributions. All 288 complete
+checked packet records match stock byte for byte, including metadata; original
+aggregate tables match too. The Source leaf is actually called 7,600 times with
+zero traps/publication violations. This is a Source header through the host's
+real packet loop, not a whole Source packet implementation or normal admission.
+The [packet reader](tests/libraries/borrowed-bytes/av1/packet/README.md) retains
+source/tool pins and limits; generated builds/media stay ignored.
+
+The byte mutation gate is now qualified at `294fddc1` with `b9f2fff1` tools:
+72 Reference / 432 guarded native correct/mutant observations, 48 actual Core
+admissions. All six frozen mistakes are detected. The additional kind16 provider
+is a separate postimplementation holdout; it leaves the original AV1 corpus
+unchanged. Three new evidence groups pass. The packet adapter is qualified above;
+matched cost evaluation is next and normal byte admission stays closed.
 
 The original AV1 Core baseline at `136e1001` with `4fd3233b` tools passes
 4,417 Reference / 13,287 native observations: the original 4,381-row tape,
@@ -35,7 +62,8 @@ groups are retained. Host publication receiver `bc13b91b` passes 126 native
 controls over all six header forms/modes: result/input alias, null/overflow and
 untouched refusal sentinels, alongside ordinary catchable empty-input Err.
 The full suite passes 860 units, and the added host-evidence group passes
-separately. Deliberate byte mutations and the packet loop remain next.
+separately. Those historical runs precede the mutation and packet qualifications
+above. The current full suite passes 873 units.
 The [byte plan](tests/libraries/borrowed-bytes/PLAN.md), frozen
 `65255482` controls and retained baseline receipts define the next internal gate.
 Core agrees with synchronous root retention, safe-alias exclusion and ordered

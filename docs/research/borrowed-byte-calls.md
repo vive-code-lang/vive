@@ -37,7 +37,7 @@ have now been inspected. At local receiver `136e1001` with tools `4fd3233b`, the
 original tape, 24 extra literals and 12 window cases pass **4,417 Reference /
 13,287 native Core observations**, including 72 read-only guarded-page windows.
 The [retained baseline](results/borrowed-byte-calls/core-baseline.json) is separate
-from the still-unrun packet/media comparisons. No Surface byte parity,
+from the later Source and packet comparisons below. No Surface byte parity,
 cross-architecture execution or performance result follows from this source review.
 
 ## Gap and bounded sequence
@@ -53,8 +53,13 @@ now preserves one synchronous read-only root and ordered call-local windows;
 its five clients across six storage/call forms pass actual Surface execution at
 `e8b21783` with tools `4fd3233b`: **26,934 Reference / 81,018 native observations**,
 including 432 guarded read-only window calls. The [receipts](results/borrowed-byte-calls/surface-qualification.json)
-remain separate from the pending byte-mutation, host-alias and packet-loop gates. Its
-private operation units use a distinct word-view/dependent-duty contract. Do
+remain separate from later admission/cost gates. The six byte mutants are now
+detected in 72 Reference / 432 guarded native correct/mutant observations; host
+publication adds 126 native controls. The actual host packet receiver at
+`ffcf5a7a` passes 432 histories, 288 complete local stock/Core/Source record
+comparisons and 7,600 verified Source header calls. See the
+[packet qualification and source limits](../../surface/tests/libraries/borrowed-bytes/av1/packet/README.md).
+Its private operation units use a distinct word-view/dependent-duty contract. Do
 not manufacture a pending duty or erase a view to a word to reuse that route.
 
 1. Freeze a word-only internal experiment for structured ordinary outcomes.

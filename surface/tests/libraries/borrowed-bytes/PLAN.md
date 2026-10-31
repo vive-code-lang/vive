@@ -20,15 +20,30 @@ faults remain the host's separate obligations.
 
 The option is `CoreLibrary(experimental_word_outcomes=True,
 experimental_byte_views=True)`; normal loaders set neither byte flag. Five
-focused groups and all 857 units pass. Thirty initial emitted programs admit
+focused groups and 857 units passed at the first implementation. Thirty initial emitted programs admit
 through actual Core across five clients, two call strategies and three storage
 forms. At receiver `e8b21783` with Core tools `4fd3233b`, actual internal Surface
 execution passes **26,934 Reference / 81,018 native observations**, including
 432 read-only guarded-window calls. The original tape, literal headers, private
 forwarding, ignored fields, repeated calls and bounds traps run through all six
 storage/call forms. [Complete receipts](../../../../docs/research/results/borrowed-byte-calls/surface-qualification.json)
-retain each process, source API and mapping. Deliberate byte mutations, host alias
-controls and the real packet adapter remain separate gates.
+retain each process, source API and mapping. The mutation, host-publication and
+actual packet gates below retain separate source pins.
+
+The six [byte mutation controls](av1/MUTATIONS.md) now pass 72 Reference / 432
+guarded native correct/mutant observations at `294fddc1` / tools `b9f2fff1`.
+Both original and altered Core admit; every error is detected against its frozen
+independent result. The kind16 provider is an additional holdout, not a changed
+original header expectation.
+
+The actual [FFmpeg packet receiver](av1/packet/README.md), source `ffcf5a7a`
+and tools `b9f2fff1`, passes **432 histories** over 18 media inputs, two read
+sizes, both seek modes, three profiles and two distributions. All **288**
+complete Core/Source packet records match their stock records byte for byte.
+The Source header is called **7,600** times with no traps or publication
+violations. The host packet loop remains C; normal byte admission stays closed.
+The current full unit suite passes 873 tests. Matched uninstrumented authoring,
+compiler, binary and runtime costs are next.
 
 Host publication at receiver `bc13b91b` adds **126 native observations** over all
 six qualified header forms and three modes. Seven controls distinguish ordinary
@@ -36,8 +51,7 @@ header-only success and null/empty Source Err from aliased results, result/input
 overlap, null results, overflowing input ranges and null/nonempty input. All host
 refusals preserve the output sentinels; regenerated C exactly matches the runtime
 qualification. [Receipts](../../../../docs/research/results/borrowed-byte-calls/host-publication.json)
-do not imply a proof of arbitrary C memory validity. Byte mutations and the packet
-adapter are next.
+do not imply a proof of arbitrary C memory validity.
 
 Core publication `1de98fc8` is preserved at merge `1f6f8d7e`. Fresh tools from
 that merge and receiver `f557f018` regenerate **66** original word/byte clients

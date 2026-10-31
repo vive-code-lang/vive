@@ -4,6 +4,42 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+### Actual byte-library caller qualified; measure complete costs next
+
+The opt-in [byte library profile](tests/libraries/borrowed-bytes/PLAN.md) now
+preserves one read-only root, call-local half-open windows and named scalar
+outcomes. Its Source/Core/Reference/native matrix passes 26,934/81,018
+observations, with 432 guarded windows; host alias/publication adds 126 native
+controls. Six admitted translation mistakes are detected in 72/432 independent
+correct/mutant observations. The invalid-kind provider separately checks that an
+ignored field still satisfies its Source domain, including after Core C79's new
+discard spelling. These are bounded experiments, not normal byte admission.
+
+The [actual packet receiver](tests/libraries/borrowed-bytes/av1/packet/README.md)
+then passes 432 histories across 18 original inputs, both read sizes/seek modes,
+stock/Core/Source and two FFmpeg8.1.1 distributions. All 288 complete checked
+records match stock byte for byte, including packet metadata. Counters verify
+7,600 Source header calls. FFmpeg still owns its packet loop, storage and I/O.
+Retain the original raw oracle and these exact tool/source pins; no native proof,
+new normal syntax, whole-agent minimum or deployment win follows.
+
+Next compare matched **uninstrumented** whole authoring/edit/compile/runtime and
+installed-byte costs against the strongest equivalent Core control, including
+all domain guards, error/trap distinctions and external boundaries. The current
+Source outcome adds a tag and bridge to the raw three-word Core header; measure
+that cost instead of hiding it. Core's new `_` cannot erase a Source payload
+guard merely because a pattern ignores its value. Complete the other structured
+arity pairs and public-tool/module refusal gates before any normal admission;
+review both specifications and shared contracts deliberately. Then return to the
+frozen loop terminal-sharing experiment and its retained native-size regression.
+
+One later S4 representation experiment can ask whether `Span=2..INT_MAX` leaves
+an explicit physical encoding for Header.Err in a spare span value, reducing
+the extra tag word. Keep it behind a separate representation/ABI profile, check
+the selected words before encoding, preserve trap nonpublication and Source
+fingerprints, and compare complete costs. This is a hypothesis, not a new
+canonical layout, source spelling or binary-size result.
+
 ### Approved execution order after the Bend study
 
 The owner approved applying the [Bend findings](../docs/research/bend-2-source-study.md)
