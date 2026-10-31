@@ -1466,9 +1466,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "85e454af",
-    "current_core_review": "ec63d39e",
-    "current_core_sources": 668
+    "current_core_integration": "7d2c2708",
+    "current_core_review": "82f895a3",
+    "current_core_sources": 669
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3214,7 +3214,7 @@
     "next_cost_gate": "Reduce measured startup/setup costs; uninstrumented raw-value/FFmpeg bridge remains unmeasured",
     "traversal_reconciliation": "docs/research/results/borrowed-byte-calls/traversal-reconciliation.json",
     "traversal_core_tools": "497d8008",
-    "current_reviewed_sources": 668,
+    "current_reviewed_sources": 669,
     "cost_plan": "surface/tests/libraries/borrowed-bytes/av1/costs/PLAN.md",
     "cost_receiver": "d2bd3e59",
     "cost_status": "qualified-no-whole-agent-gate",
@@ -3231,7 +3231,9 @@
     "c80_reconciliation": "docs/research/results/borrowed-byte-calls/c80-reconciliation.json",
     "c80_core_tools": "dc155782",
     "scalar_call_reconciliation": "docs/research/results/borrowed-byte-calls/scalar-call-reconciliation.json",
-    "scalar_call_core_tools": "85e454af"
+    "scalar_call_core_tools": "85e454af",
+    "composition_reconciliation": "docs/research/results/borrowed-byte-calls/composition-reconciliation.json",
+    "composition_core_tools": "7d2c2708"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
@@ -3310,9 +3312,11 @@
     "normal_refusal_commands": 16,
     "focused_groups": 11,
     "full_units": 900,
-    "latest_replay": "docs/research/results/export-groups/scalar-call-normal.json",
-    "latest_core_tools": "85e454af",
+    "latest_replay": "docs/research/results/export-groups/composition-normal.json",
+    "latest_core_tools": "7d2c2708",
     "latest_reference": 76,
-    "latest_native": 228
+    "latest_native": 228,
+    "public_cost_plan": "surface/tests/export-groups/COST_PLAN.md",
+    "public_cost_receiver": "561c97e1"
   }
 }

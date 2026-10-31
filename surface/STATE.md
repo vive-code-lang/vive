@@ -51,6 +51,13 @@ Both spec readers pass 16 theme/viewport cases plus motion/offline/keyboard;
 the public tool/plan/checkpoint readers pass 20 Chromium layouts. Static atlas
 checks pass 395 HTML pages and 69,346 local links. Old timing pins are unchanged.
 
+Latest composition `7d2c2708` preserves the descriptor/callee split and B-tree
+fixes. Its rebuilt tools again retain all 66 old clients and actually repeat
+the normal group 76/228 flow with 16 exact original products. C80 conformance
+passes 217/23/45/4 with 669 reviewed sources. The public timing protocol is
+frozen at `62fbb837`, receiver `561c97e1`; run it after publication without
+concurrent compilation/browser checks, then investigate duplicate imports.
+
 Export-group receiver `bf8bcb81`, tools `0a7cc588`, is now qualified: all 30
 clients preserve the separately emitted and earlier qualified Source/APIs/maps,
 rebased Core and exact C. Actual Core admits every client. Selected independent
