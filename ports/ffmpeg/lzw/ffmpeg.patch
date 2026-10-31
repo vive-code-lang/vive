@@ -27,7 +27,7 @@
  enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
 --- a/libavcodec/lzw.c
 +++ b/libavcodec/lzw.c
-@@ -27,10 +27,64 @@
+@@ -27,10 +27,63 @@
   * @author modified for use in TIFF by Konstantin Shishkov
   */
  
@@ -46,8 +46,7 @@
 +struct LZWState {
 +    const uint8_t *src;
 +    int size;
-+    uint8_t state[26];
-+    uint8_t stack[4096], table[4096 * 4];
++    uint8_t state[32 + 4096 * 12 + 4096];
 +};
 +
 +av_cold void ff_lzw_decode_open(LZWState **p)
@@ -76,7 +75,7 @@
 +    if (len < 0)
 +        return -1;
 +    struct vive_lzw_decode_result r = vive_lzw_decode(s->state, sizeof(s->state),
-+        s->table, sizeof(s->table), s->stack, sizeof(s->stack), s->src, s->size, dst, len);
++        s->src, s->size, dst, len);
 +    return r.ok ? (int)r.out_produced : -1;
 +}
 +
@@ -92,7 +91,7 @@
  
  #define LZW_MAXBITS                 12
  #define LZW_SIZTABLE                (1<<LZW_MAXBITS)
-@@ -227,3 +281,5 @@
+@@ -227,3 +280,5 @@
      s->fc = fc;
      return len - l;
  }
