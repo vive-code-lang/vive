@@ -135,3 +135,34 @@ advance: drop copied
   jump row
 done: return ok
 end
+
+# Fill the first row with a repeating byte pattern, then copy that row to the
+# remaining disjoint rows. A zero-sized rectangle touches no byte.
+proc byte_fill_rows in pattern:bytes dst:mutbytes start:word stride:word width:word rows:word ok = err =
+  locals step:word size:word fits?:word pitch:word first:word written?:word pos:word left:word
+  eq width 0 -> done height
+height: eq rows 0 -> done bounds
+bounds: bytes.len step pattern
+  lt 0 step ?
+  bytes.len size dst
+  call byte_rows_within start size width rows stride fits ?
+  eq fits 1 ?
+  le rows 1 -> seed signed
+signed: set pitch stride
+  lt stride 0x8000000000000000 -> separate negative
+negative: sub pitch 0 stride
+separate: le width pitch ?
+seed: set first step
+  le step width -> write prefix
+prefix: set first width
+write: call byte_copy pattern[0,first] dst[start,first] written ?
+  call byte_repeat_prefix dst[start,width] first ?
+  set left rows
+  set pos start
+row: sub left left 1
+  eq left 0 -> done copy
+copy: add pos pos stride
+  call byte_move dst start pos width ?
+  jump row
+done: return ok
+end
