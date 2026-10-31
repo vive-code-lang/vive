@@ -12,7 +12,7 @@ import Vive.Values.Optimize.BoundedCopy
 import Vive.Values.Optimize.StructuredLoop.Plan
 import Vive.Std.WordBlocks
 import Vive.Values.Native.RecordFields.Transfer
-import Vive.Values.Native.Inputs
+import Vive.Values.Native.InputPlan
 import Vive.Values.Optimize.FiniteFma
 
 /-! Inputs used to render a specialized C worker. -/

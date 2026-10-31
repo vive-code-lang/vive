@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Values.Optimize.FmaGroups
 import Vive.Values.Optimize.WordUpdate
-import Vive.Values.Native.Inputs
+import Vive.Values.Native.InputPlan
 
 namespace Vive.Values.FiniteFma
 
