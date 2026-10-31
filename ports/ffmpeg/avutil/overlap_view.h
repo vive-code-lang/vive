@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+#ifndef VIVE_FFMPEG_OVERLAP_VIEW_H
+#define VIVE_FFMPEG_OVERLAP_VIEW_H
+#include <stddef.h>
+#include <stdint.h>
+#include "libavutil/common.h"
+
+typedef struct FFViveOverlapView {
+    const uint8_t *prefix, *suffix;
+    size_t before, middle, shared, after;
+} FFViveOverlapView;
+
+/* Leave overlapping bytes in their concrete writable destination. Only
+ * bytes outside that destination cross the export as separate read loans. */
+static inline FFViveOverlapView ff_vive_overlap_view(const uint8_t *src, size_t size,
+                                      uint8_t *dst, size_t capacity)
+{
+    FFViveOverlapView v = { .prefix = src, .before = size };
+    uintptr_t a = (uintptr_t)src, b = (uintptr_t)dst;
+    if (!size || !capacity)
+        return v;
+    if (a >= b) {
+        if (a - b >= capacity)
+            return v;
+        v.before = 0;
+        v.middle = a - b;
+    } else {
+        if (b - a >= size)
+            return v;
+        v.before = b - a;
+    }
+    v.shared = FFMIN(size - v.before, capacity - v.middle);
+    v.after = size - v.before - v.shared;
+    if (v.after)
+        v.suffix = src + v.before + v.shared;
+    return v;
+}
+#endif
