@@ -1,0 +1,29 @@
+{
+  "status": "frozen-before-normal-loop-loader-changes",
+  "profile": "standalone-private-one-marked-owner-per-loop-function",
+  "source": "../reader.vive.in",
+  "provider": "../../../loops/provider.vive",
+  "positive_families": [
+    {"id":"original","suite":"baseline","entries":["run","early"],"policies":["keep","replace"]},
+    {"id":"narrow-after-close","suite":"terminal-narrow","entries":["run"],"policies":["keep","replace"]},
+    {"id":"shadowed-total","suite":"terminal-shadow","entries":["run"],"policies":["keep","replace"]},
+    {"id":"nested-return","suite":"terminal-nested","entries":["run"],"policies":["keep","replace"]}
+  ],
+  "refusals": [
+    {"id":"marker-inside-loop","code":"S_SCOPE","reason":"Acquisition is outside every loop"},
+    {"id":"two-markers-in-loop-function","code":"S_SCOPE","reason":"Exactly one marked acquisition in each loop-bearing function"},
+    {"id":"public-resource","code":"S_SCOPE","reason":"Private resource bindings throughout the graph"},
+    {"id":"incoming-owner","code":"S_SCOPE","reason":"No incoming owner in a marked function"},
+    {"id":"root-import-with-marker-loop","code":"S_SCOPE","reason":"Standalone module only"},
+    {"id":"imported-marker-loop","code":"S_SCOPE","reason":"Imported marked loops remain outside this profile"},
+    {"id":"consumed-before-back-edge","code":"S_RESOURCE","reason":"Continuing edges retain entry custody"},
+    {"id":"consumed-before-break","code":"S_RESOURCE","reason":"Break retains the loop entry owner"},
+    {"id":"consumed-before-continue","code":"S_RESOURCE","reason":"Continue retains the loop entry owner"},
+    {"id":"successful-abandonment","code":"S_RESOURCE","reason":"Success consumes or transfers the owner explicitly"},
+    {"id":"nested-propagation","code":"S_SCOPE","reason":"Propagation occupies a complete supported statement operand"},
+    {"id":"mixed-policies","code":"S_SCOPE","reason":"One error policy per marked function"}
+  ],
+  "additional_gates": ["pending-duty refusal","private-operation mix refusal","retained-finalizer refusal","malformed-error trapping","source/provider revision invalidation","normal API/context authority","both emitters and explicit native grants"],
+  "oracle_sources": ["../../../loops/cases.json","../cases.json","../malformed-cleanup.json","../terminal-sharing/cases.json","../terminal-sharing/mutations.json"],
+  "no_claim": "This manifest does not execute or admit a source. Build the independent prechange CLI receiver before switching the loader."
+}
