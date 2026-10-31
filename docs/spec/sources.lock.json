@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b8007c987da9255ae2e01fb22a403becc9bc2899",
+  "reviewed_commit": "450eaad2f44e2203c8f07fdffe076fe7fbbaffc7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1991,7 +1991,19 @@
     },
     {
       "path": "core/Vive/Values/Optimize/IndexedRows.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScalarInputs/WordActual.lean"
+    },
+    {
+      "path": "core/Vive/Values/StagedResults.lean"
+    },
+    {
+      "path": "core/spec/examples/staged-owner-refusal.vive"
+    },
+    {
+      "path": "core/spec/examples/staged-scalar-results.vive"
     }
   ],
-  "review_reason": "Review indexed-row extent preflight and checked two-trip lowering on current C79. Preserve admission, outcomes, custody, ABI and all 20 shared contracts and 215 fixtures; Surface syntax and its experimental byte scope remain compatible. Native selector/rendering refinement remains trusted."
+  "review_reason": "Review staged scalar destinations, private result bindings, ordinary return moves, and ownership on refusal."
 }
