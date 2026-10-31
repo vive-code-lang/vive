@@ -129,10 +129,13 @@ def main():
         'terminal-narrow','terminal-shadow','terminal-nested','terminal-wrong-shadow','terminal-wrong-nested'), default='baseline')
     p.add_argument('--experimental-scope', action='store_true', help='qualify the separate internal loop probe')
     p.add_argument('--share-terminals', action='store_true')
+    p.add_argument('--normal-scope', action='store_true', help='qualify the separate normal loop admission path')
     args = p.parse_args()
-    if args.source_suite == 'wrong-break' and not args.experimental_scope:
+    if args.normal_scope and (args.experimental_scope or args.share_terminals):
+        p.error('normal scope uses the public loader without internal flags')
+    if args.source_suite == 'wrong-break' and not (args.experimental_scope or args.normal_scope):
         p.error('the later wrong-break holdout requires --experimental-scope')
-    if (args.share_terminals or args.source_suite.startswith('terminal-')) and not args.experimental_scope:
+    if (args.share_terminals or args.source_suite.startswith('terminal-')) and not (args.experimental_scope or args.normal_scope):
         p.error('terminal-sharing controls require --experimental-scope')
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -162,6 +165,9 @@ def main():
     if args.share_terminals:
         data['route']='internal-shared-reader-loop-scope-v1'
         data['terminal_sharing']=True
+    if args.normal_scope:
+        data.update(route='normal-retained-reader-loop-scope-v1',normal_admission=True,surface=[],
+            scope='Actual normal loader/API/emission through Core admission, scripted Reference and physical native files; bounded standalone profile only.')
     def norm(s):
         return str(s).replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
     def save():
@@ -203,9 +209,18 @@ def main():
                                        path=norm(source), **reply))
             save()
         else:
+            if args.normal_scope:
+                reply=run(label+'-api',[ROOT/'surface/vive','api',source,'--entry',entry,
+                    '--core-library',provider,'--core-query','compiled','--lake',lake])
             run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', source,
                 '--core-library', provider, '--core-query', 'compiled', '--lake', lake,
-                '--calls', strategy, '--entry', entry, '--output', program])
+                '--calls', strategy, '--entry', entry,
+                *(['--map',program.with_suffix('.map.json')] if args.normal_scope else []),'--output', program])
+            if args.normal_scope:
+                mappings=json.loads(program.with_suffix('.map.json').read_text())
+                data['surface'].append(dict(label=label,strategy=strategy,entry=entry,path=norm(source),
+                    source=source.read_text(),api=json.loads(reply),mappings=mappings))
+                save()
         run(label + '-check', [CORE / '.lake/build/bin/vive', 'check', program])
         return program
     save()
@@ -217,13 +232,15 @@ def main():
         for policy in cases:
             source = out / ('marked-' + policy + '.surface.vive')
             source.write_text(scope_source(policy, args.source_suite))
-            diagnostic = json.loads(run('normal-closed-' + policy, [ROOT / 'surface/vive',
+            admission = json.loads(run(('normal-admitted-' if args.normal_scope else 'normal-closed-') + policy, [ROOT / 'surface/vive',
                 'check', source, '--core-library', BASE / 'provider.vive', '--core-query',
-                'compiled', '--lake', lake], expected=2))['diagnostic']
-            assert diagnostic['code'] == 'S_SCOPE' and 'loops' in diagnostic['message']
+                'compiled', '--lake', lake], expected=0 if args.normal_scope else 2))
+            if args.normal_scope:assert admission['status']=='checked'
+            else:
+                diagnostic=admission['diagnostic'];assert diagnostic['code']=='S_SCOPE' and 'loops' in diagnostic['message']
         for policy, rows in cases.items():
             source = HERE / ('manual-' + policy + '.vive')
-            if args.experimental_scope:
+            if args.experimental_scope or args.normal_scope:
                 source = out / ('marked-' + policy + '.surface.vive')
             for strategy in ('inline', 'shared'):
                 prefix = policy + '-' + strategy
@@ -306,8 +323,9 @@ def main():
         assert data['reference_observations'] == total and data['native_observations'] == total * 3
         data['status'] = 'passed'
         save()
-        subject = 'internal scope' if args.experimental_scope else 'explicit'
-        print(f'PASS: {subject} {args.source_suite} controls {total} Reference / {total * 3} native observations; normal loops refused')
+        subject = 'normal scope' if args.normal_scope else 'internal scope' if args.experimental_scope else 'explicit'
+        boundary='normal bounded loops admitted' if args.normal_scope else 'normal loops refused'
+        print(f'PASS: {subject} {args.source_suite} controls {total} Reference / {total * 3} native observations; {boundary}')
     except BaseException:
         data['status'] = 'failed'
         save()

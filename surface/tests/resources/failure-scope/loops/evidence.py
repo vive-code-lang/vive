@@ -50,8 +50,10 @@ def validate(data):
     data = expand(data)
     assert data['status'] == 'passed' and data['source_dirty'] is False
     assert data['route'] in ('ordinary-explicit-reader-policy-controls-v1', 'internal-retained-reader-loop-scope-v1',
-        'internal-shared-reader-loop-scope-v1')
-    internal = data['route'] != 'ordinary-explicit-reader-policy-controls-v1'
+        'internal-shared-reader-loop-scope-v1','normal-retained-reader-loop-scope-v1')
+    normal=data['route']=='normal-retained-reader-loop-scope-v1'
+    internal = data['route'] in ('internal-retained-reader-loop-scope-v1','internal-shared-reader-loop-scope-v1')
+    assert data.get('normal_admission',False) is normal
     sharing=data['route']=='internal-shared-reader-loop-scope-v1'
     assert data.get('terminal_sharing',False) is sharing
     for name in ('source_revision', 'core_tools_built_from'):
@@ -64,7 +66,7 @@ def validate(data):
         if suite == 'malformed-cleanup':
             freezes['malformed_cleanup'] = '6f107211'
         if suite.startswith('terminal-'):
-            assert internal
+            assert internal or normal
             freezes['terminal_sharing']='a07b9a09'
         if suite.startswith('terminal-wrong-'):freezes['wrong_tail_mutations']='b8509526'
     assert data['oracle_freezes'] == freezes
@@ -79,7 +81,12 @@ def validate(data):
         else:
             assert row['exit_code'] == 0 and not row['stderr']
     assert {k for k in commands if k.startswith('normal-closed-')} == {
-        'normal-closed-keep', 'normal-closed-replace'}
+        *([] if normal else ['normal-closed-keep','normal-closed-replace'])}
+    assert {k for k in commands if k.startswith('normal-admitted-')} == {
+        *(['normal-admitted-keep','normal-admitted-replace'] if normal else [])}
+    if normal:
+        for policy in ('keep','replace'):
+            assert json.loads(commands['normal-admitted-'+policy]['stdout'])['status']=='checked'
     cases = {policy: {c['id']: c for c in rows} for policy, rows in corpus(suite).items()}
     seen, emitted = set(), set()
     for row in data['runs']:
@@ -121,6 +128,7 @@ def validate(data):
             assert ('--share-terminals' in emission) is sharing
         else:
             assert emission[:3] == ['$VIVE_ROOT/surface/vive', 'emit-core-export',
+                '$RUNS/marked-'+policy+'.surface.vive' if normal else
                 '$VIVE_ROOT/surface/tests/resources/failure-scope/loops/manual-' + policy + '.vive']
         assert emission[emission.index('--calls')+1] == strategy
         assert emission[emission.index('--entry')+1] == case['entry']
@@ -141,7 +149,7 @@ def validate(data):
         assert row['admitted'] and row['detected']
         strategy, mode = row['strategy'], row['mode']
         if suite.startswith('terminal-wrong-'):
-            assert internal and row['id']==suite
+            assert (internal or normal) and row['id']==suite
             case=next(iter(cases[row['policy']].values()))
             assert row['intended']==case['intended'] and row['observed']==case['expected']
             assert row['intended']['value']==(7 if suite.endswith('shadow') else 0)
@@ -150,7 +158,7 @@ def validate(data):
             key=strategy,mode,row['policy'];assert key not in controls;controls.add(key)
             continue
         if suite == 'wrong-break':
-            assert internal and row['id'] == 'include-value-after-break'
+            assert (internal or normal) and row['id'] == 'include-value-after-break'
             policy = row['policy']
             case = cases[policy]['break-preserves-reader']
             assert row['intended'] == case['intended']
@@ -220,6 +228,26 @@ def validate(data):
                 assert 0 < mapping['line'] <= len(lines)
                 assert 0 < mapping['column'] <= len(lines[mapping['line']-1])
         assert captured == emitted
+    if normal:
+        captured=set()
+        for row in data['surface']:
+            label=row['label'];assert label not in captured;captured.add(label)
+            policy=label.split('-',1)[0];source=scope_source(policy,suite)
+            assert row['source']==source and row['path']=='$RUNS/marked-'+policy+'.surface.vive'
+            assert row['api']==json.loads(commands[label+'-api']['stdout']) and row['api']['profile']=='scalar-0'
+            assert row['api']['domains']==dict(Byte=[0,63],Code=[0,63],Count=[0,3],Mode=[0,5],Total=[0,255])
+            assert row['api']['functions']=={row['entry']:dict(parameters=[['limit','Count'],['mode','Mode'],['value','Byte']],
+                result=dict(Result=['Total','Code']))}
+            emission=commands[label+'-emit']['argv'];query=commands[label+'-api']['argv']
+            assert query==['$VIVE_ROOT/surface/vive','api',row['path'],'--entry',row['entry'],'--core-library',
+                emission[emission.index('--core-library')+1],'--core-query','compiled','--lake','$LAKE']
+            assert row['strategy']==emission[emission.index('--calls')+1] and row['entry']==emission[emission.index('--entry')+1]
+            assert row['mappings']['source']=='marked-'+policy+'.surface.vive' and row['mappings']['mappings']
+            assert '--map' in emission and emission[emission.index('--map')+1]==emission[-1].removesuffix('.vive')+'.map.json'
+            for mapping in row['mappings']['mappings']:
+                assert mapping['source']==row['mappings']['source']
+                assert 0<mapping['line']<=len(source.splitlines()) and 0<mapping['column']<=len(source.splitlines()[mapping['line']-1])
+        assert captured==emitted
 
 
 def validate_reconciliation(data):
