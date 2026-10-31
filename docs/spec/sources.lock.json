@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7a38cb800747ef7eee7c518cfcbae1cab583570c",
+  "reviewed_commit": "9922b8f38f6feeb17e6e26de432733b353f948d4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1970,7 +1970,16 @@
     },
     {
       "path": "core/bench/static-methods/Aliases.lean"
+    },
+    {
+      "path": "core/Vive/Values/ScalarOutputs.lean"
+    },
+    {
+      "path": "core/spec/examples/discarded-owned-result.vive"
+    },
+    {
+      "path": "core/spec/examples/discarded-scalar-result.vive"
     }
   ],
-  "review_reason": "Derive collision-free issued method names, actual prepared lookup and substituted slot types for enumerated default-instance tuples. Preserve tuple order/duplicates and existing alias output behavior; register the erased-proof source and collision exercise. C78 and Surface admission remain compatible; enumeration closure and native/whole-history cleanup remain separate."
+  "review_reason": "Review discarded success-only scalar call outputs, ordinary type inference, source locations and their owning-result refusal."
 }

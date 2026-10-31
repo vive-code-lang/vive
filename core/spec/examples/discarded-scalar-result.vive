@@ -1,0 +1,33 @@
+import storage
+proc take_pair in input:word first?:word second?:word ok = first second err =
+  lt input 8 ?
+  add first input 40
+  set second input
+  return ok
+end
+proc root in limit:word got?:word ok = got err =
+  locals i:word out?:word sum:word
+  set i 0
+  set sum 0
+again:
+  lt i limit -> call done
+call:
+  call take_pair i out _ -> add refused
+add:
+  add sum sum out
+  drop out
+  add i i 1
+  jump again
+done:
+  set got sum
+  return ok
+refused:
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals count:word
+  set count 3
+  call root count result ?
+  return ok
+end

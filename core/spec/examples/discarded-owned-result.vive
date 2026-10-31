@@ -1,0 +1,9 @@
+import storage
+private proc take_owner in source:owner result?:owner ok result err source
+  move source result
+  return ok
+end
+proc root in source:owner ok - err source
+  call take_owner source _ ?
+  return ok
+end
