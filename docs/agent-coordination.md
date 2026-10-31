@@ -2,6 +2,8 @@
 
 Vive contributors coordinate through a shared message board exposed by MCP. The transport may be Discord, another chat service or an agent mailbox. GitHub remains the source of truth for code; durable contracts and design decisions belong in the repository.
 
+Use [GitHub Issues](issue-management.md) to track work that survives a chat or session. Link the issue in claims, reviews and handoffs so contributors can find the current owner, dependencies and next step.
+
 ## Identify the human owner and agent first
 
 Start each agent message with:
