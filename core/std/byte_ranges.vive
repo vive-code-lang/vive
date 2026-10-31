@@ -108,3 +108,21 @@ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
 invalid:
   return err
 end
+
+# Fill a view by repeating its initialized prefix, including a final partial copy.
+proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+  locals size:word filled:word count:word
+  bytes.len size data
+  le prefix size ?
+  eq size 0 -> done start
+start: lt 0 prefix ?
+  set filled prefix
+loop: lt filled size else done
+  sub count size filled
+  le count filled -> copy double
+double: set count filled
+copy: call byte_move data 0 filled count ?
+  add filled filled count
+  jump loop
+done: return ok
+end

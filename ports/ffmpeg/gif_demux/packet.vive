@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 GIF demuxer, copyright (c) 2012 Vitaliy E Sugrobov.
+import storage
+
+resource GifPacket owner:word
+
+private foreign trusted nounwind proc rewind c ff_vive_gifd_rewind in job:word ok = err =
+private foreign trusted nounwind proc advance c ff_vive_gifd_advance in job:word iters:word ok = err =
+private foreign trusted nounwind proc allocate c ff_vive_gifd_allocate in job:word capacity:word ok = err =
+private foreign trusted nounwind proc fill c ff_vive_gifd_fill in job:word size?:word ok = size err =
+private foreign trusted nounwind proc shrink c ff_vive_gifd_shrink in job:word size:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_gifd_release in job:word ok = err =
+
+private proc drop_packet in item:GifPacket ok - err -
+  locals job:word
+  unpack item job
+  call release job ?
+  return ok
+end
+private proc return_packet in item:GifPacket size:word ok size err size
+  locals job:word
+  unpack item job
+  call shrink job size else discard
+  return ok
+discard:
+  call release job -> failed failed
+failed:
+  return err
+end
+private proc read_owned in job:word item:GifPacket ok job err job
+  locals size?:word
+  call fill job size else discard
+  call return_packet item size ?
+  return ok
+discard:
+  call drop_packet item -> failed failed
+failed:
+  return err
+end
+
+proc gif_demux_packet in job:word seekable:word ignore:word ended:word total:word iter:word ok = err =
+  locals next:word token?:GifPacket owner:word
+  eq seekable 0 -> packet enabled
+enabled:
+  eq ignore 0 -> eof packet
+eof:
+  eq ended 0 -> packet count
+count:
+  eq total 0xffffffffffffffff -> replay increment
+increment:
+  add next iter 1
+  select.lt next iter 0x7fffffff next iter
+  call advance job next ?
+  lt next total -> replay packet
+replay:
+  call rewind job -> packet packet
+packet:
+  call allocate job 1024 ?
+  set owner job
+  pack token owner
+  call read_owned job token ?
+  return ok
+end

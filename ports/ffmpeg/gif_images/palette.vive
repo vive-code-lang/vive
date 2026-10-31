@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+
+# FFmpeg AV_PIX_FMT_PAL8 uses 256 native-order ARGB words. GIF uses RGB triplets.
+proc gif_palette_alpha in palette:bytes big:word index?:word ok = index err =
+  locals n:word i:word at:word alpha:word least:word chosen:word
+  bytes.len n palette
+  eq n 1024 ?
+  set chosen 256
+  set least 128
+  set i 0
+  eq big 0 -> little network
+little:
+  set at 3
+  jump visit
+network:
+  set at 0
+visit:
+  bytes.load alpha palette at ?
+  lt alpha least -> found next
+found:
+  set chosen i
+  set least alpha
+  eq alpha 0 -> done next
+next:
+  add at at 4
+  add i i 1
+  lt i 256 -> visit done
+done:
+  set index chosen
+  return ok
+end
+
+# Keep equal ARGB entries mapped to their first occurrence. Alpha affects
+# identity even though the GIF table carries only RGB.
+proc gif_compact_palette in palette:bytes map:mutbytes colors:mutbytes count?:word ok = count err =
+  locals i:word at:word index:word j:word offset:word color:word candidate:word n:word used:word
+  bytes.len n palette
+  eq n 1024 ?
+  bytes.len n colors
+  le 1024 n ?
+  bytes.len n map
+  le 256 n ?
+  set i 0
+  set used 0
+source:
+  shl at i 2
+  bytes.read color palette at u32le ?
+  set j 0
+search:
+  eq j used -> append compare
+compare:
+  shl offset j 2
+  bytes.read candidate colors offset u32le ?
+  eq candidate color -> mapped advance
+advance:
+  add j j 1
+  jump search
+append:
+  shl offset j 2
+  bytes.write colors offset u32le color ?
+  add used used 1
+mapped:
+  bytes.store map i j ?
+  add i i 1
+  lt i 256 -> source done
+done:
+  set count used
+  return ok
+end
+
+proc gif_write_palette in dst:mutbytes palette:bytes count:word slots:word big:word ok = err =
+  locals i:word at:word out:word color?:word n:word limit:word
+  le count slots ?
+  le slots 256 ?
+  shl limit count 2
+  bytes.len n palette
+  le limit n ?
+  mul limit slots 3
+  bytes.len n dst
+  le limit n ?
+  set i 0
+  set out 0
+colors:
+  lt i count -> color pad
+color:
+  shl at i 2
+  call read_u32_order palette at big color ?
+  and color color 0xffffff
+  bytes.write dst out u24be color ?
+  drop color
+  add out out 3
+  add i i 1
+  jump colors
+pad:
+  lt i slots -> white end_table
+white:
+  bytes.write dst out u24be 0xffffff ?
+  add out out 3
+  add i i 1
+  jump pad
+end_table:
+  return ok
+end

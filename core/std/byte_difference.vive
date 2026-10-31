@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Return the smallest half-open range containing every unequal byte.
+# Equal strings return [length,length]. A repeated byte needs no backing span.
+private proc byte_difference_range in src:bytes other:bytes repeated:word fill:word first?:word after?:word ok = first after err =
+  locals n:word size:word p:word stop:word available:word a:word b:word different:word lanes:word
+  bytes.len n src
+  eq repeated 0 -> spans start
+spans:
+  bytes.len size other
+  eq size n ?
+start:
+  set p 0
+left:
+  sub available n p
+  lt available 8 -> left_tail left_word
+left_word:
+  bytes.read a src p u64le ?
+  eq repeated 0 -> left_load left_repeat
+left_load:
+  bytes.read b other p u64le ?
+  jump left_compare
+left_repeat:
+  set b fill
+left_compare:
+  xor different a b
+  eq different 0 -> left_next left_bits
+left_next:
+  add p p 8
+  jump left
+left_bits:
+  ctz lanes different
+  shr lanes lanes 3
+  add p p lanes
+  jump found
+left_tail:
+  eq p n -> equal left_byte
+left_byte:
+  bytes.load a src p ?
+  eq repeated 0 -> left_one left_fill
+left_one:
+  bytes.load b other p ?
+  jump left_test
+left_fill:
+  and b fill 255
+left_test:
+  eq a b -> left_step found
+left_step:
+  add p p 1
+  jump left_tail
+found:
+  set stop n
+right:
+  sub available stop p
+  lt available 8 -> right_tail right_word
+right_word:
+  sub available stop 8
+  bytes.read a src available u64le ?
+  eq repeated 0 -> right_load right_repeat
+right_load:
+  bytes.read b other available u64le ?
+  jump right_compare
+right_repeat:
+  set b fill
+right_compare:
+  xor different a b
+  eq different 0 -> right_next right_bits
+right_next:
+  set stop available
+  jump right
+right_bits:
+  clz lanes different
+  shr lanes lanes 3
+  set first p
+  sub after stop lanes
+  return ok
+right_tail:
+  sub available stop 1
+  bytes.load a src available ?
+  eq repeated 0 -> right_one right_fill
+right_one:
+  bytes.load b other available ?
+  jump right_test
+right_fill:
+  and b fill 255
+right_test:
+  eq a b -> right_step last
+right_step:
+  set stop available
+  jump right_tail
+last:
+  set first p
+  set after stop
+  return ok
+equal:
+  set first n
+  set after n
+  return ok
+end
+
+proc byte_difference_bounds in left:bytes right:bytes first?:word after?:word ok = first after err =
+  call byte_difference_range left right 0 0 first after ?
+  return ok
+end
+
+proc byte_unequal_bounds in src:bytes value:word first?:word after?:word ok = first after err =
+  locals fill:word
+  lt value 256 ?
+  mul fill value 0x0101010101010101
+  call byte_difference_range src src 1 fill first after ?
+  return ok
+end

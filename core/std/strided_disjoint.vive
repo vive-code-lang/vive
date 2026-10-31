@@ -1,20 +1,29 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import strided_range.vive
 
-# Rows are described in increasing address order, by their lowest byte and
-# nonnegative pitch. Their half-open endpoint must fit in one machine word.
-private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+# The half-open address range covering rows in increasing address order.
+# A read may have overlapping rows. Empty views touch no address.
+proc byte_rows_end in base:word width:word rows:word pitch:word end?:word ok = end err =
   locals limit:word valid?:word last:word span:word
-  lt pitch 0x8000000000000000 ?
-  le rows 1 -> extent separated
-separated: le width pitch ?
-extent: set limit 0xffffffffffffffff
+  eq rows 0 -> empty bytes
+bytes: eq width 0 -> empty bound
+bound: lt pitch 0x8000000000000000 ?
+  set limit 0xffffffffffffffff
   call byte_rows_within base limit width rows pitch valid ?
   eq valid 1 ?
   sub last rows 1
   mul span last pitch
   add span span width
   add end base span
+  return ok
+empty: set end base
+  return ok
+end
+
+private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+  le rows 1 -> extent separated
+separated: le width pitch ?
+extent: call byte_rows_end base width rows pitch end ?
   return ok
 end
 

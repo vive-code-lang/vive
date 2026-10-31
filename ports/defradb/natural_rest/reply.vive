@@ -126,6 +126,20 @@ generic:
   return ok
 end
 
+# Render a conflict using the staged or reconstructed natural DocID.
+proc rest_create_conflict in reason:word doc:bytes out:mutbytes status?:word written?:word ok = status written err =
+  eq reason 8 -> duplicate tombstone
+duplicate:
+  call id_entity 5 67 131 134 doc out written ?
+  set status 409
+  return ok
+tombstone:
+  eq reason 20 ?
+  call id_entity 67 131 131 134 doc out written ?
+  set status 400
+  return ok
+end
+
 # Duplicate errors include the attempted DocID. Reconstruct it using the
 # writer's binding and checked creation command when the ACK has no ID.
 private proc duplicate_entity in reason:word binding:bytes command:bytes work:mutbytes out:mutbytes status?:word written?:word ok = status written err =
@@ -136,15 +150,7 @@ private proc duplicate_entity in reason:word binding:bytes command:bytes work:mu
   sub size cn 1
   call natural_genesis binding[3,layout] command[1,size] work slot a b root failure -> built rejected
 built:
-  eq reason 8 -> duplicate tombstone
-duplicate:
-  call id_entity 5 67 131 134 work[1423,40] out written ?
-  set status 409
-  return ok
-tombstone:
-  eq reason 20 ?
-  call id_entity 67 131 131 134 work[1423,40] out written ?
-  set status 400
+  call rest_create_conflict reason work[1423,40] out status written ?
   return ok
 rejected:
   return err

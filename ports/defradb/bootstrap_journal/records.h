@@ -21,6 +21,8 @@ size_t records_position(void);
 // Success means the whole record has been written and fdatasync completed.
 // No file is written unless records_open selected a journal.
 bool records_append(const void *record);
+// Publish all rows together at the currently locked journal name.
+bool records_publish(const char *path, const void *rows, size_t count);
 bool records_invalid(const char *message);
 
 #endif

@@ -23,3 +23,10 @@ bulk:
   call byte_copy_bulk src dst count ?
   return ok
 end
+
+# Copy the same prefix when the caller only needs success or refusal.
+proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+  locals copied?:word
+  call byte_copy src dst copied ?
+  return ok
+end

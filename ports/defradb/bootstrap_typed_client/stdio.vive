@@ -67,3 +67,11 @@ proc store_next_document in length?:word ok = length err =
   call fetch_blocks 1 0 reason total length ordinal ?
   return ok
 end
+
+
+private foreign trusted nounwind proc group_control c typed_group_control in op:word count:word reason?:word ok = reason err =
+
+proc store_group_control in op:word count:word reason?:word ok = reason err =
+  call group_control op count reason ?
+  return ok
+end

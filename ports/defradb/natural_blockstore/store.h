@@ -6,7 +6,8 @@
 #include <stdint.h>
 
 enum natural_decision { NATURAL_APPEND, NATURAL_REPEAT, NATURAL_INVALID,
-    NATURAL_BAD_BLOCK, NATURAL_MISSING, NATURAL_CONFLICT, NATURAL_FULL, NATURAL_IO };
+    NATURAL_BAD_BLOCK, NATURAL_MISSING, NATURAL_CONFLICT, NATURAL_FULL, NATURAL_IO,
+    NATURAL_LIVE, NATURAL_RETIRED };
 
 struct natural_block {
     const uint8_t *cid;  // 36-byte CIDv1/DAG-CBOR/SHA2-256 frame
@@ -30,6 +31,13 @@ size_t natural_store_count(void);
 bool natural_store_record(size_t ordinal, struct natural_batch *batch);
 enum natural_decision natural_store_commit(const struct natural_batch *batch,
                                            size_t *ordinal);
+// Group stages hold ordinary genesis records outside the committed extent.
+// A failed stage poisons the group until commit or abort discards it.
+enum natural_decision natural_store_group_begin(size_t count);
+enum natural_decision natural_store_group_stage(const struct natural_batch *batch);
+enum natural_decision natural_store_group_commit(void);
+void natural_store_group_reject(void);
+void natural_store_group_abort(void);
 const uint8_t *natural_store_body(const uint8_t cid[36], size_t *size);
 const uint8_t *natural_store_head(const uint8_t docid[40], size_t *ordinal);
 enum natural_counter_kind { NATURAL_PN_SEED = 1, NATURAL_PN_RECEIVE = 2 };
