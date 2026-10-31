@@ -490,7 +490,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
     unless e.faulty.contains name do
       let call := cond invocation yes no
-      if !e.direct.contains pc && FixedTripCalls.selects e.proc callee args then
+      if !e.direct.contains pc && (e.inlineCalls.contains pc || FixedTripCalls.selects e.proc callee args) then
         return check ++ Statement.target clangX86Speed ("[[clang::always_inline]] " ++ call) call
       return check ++ call
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
