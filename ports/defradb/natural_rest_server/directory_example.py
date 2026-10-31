@@ -47,6 +47,9 @@ with tempfile.TemporaryDirectory() as temporary:
                         '{"name":"John","age":27}')
         ada, = request(address, config, 'document', 'add', '--collection-name', 'People',
                        '{"nick":"Ada"}')
+        lookup = 'query Lookup{row:Users(docID:' + json.dumps(john) + '){id:_docID name age}}'
+        assert request(address, config, 'query', lookup) == {
+            'data': {'row': [{'id': john, 'name': 'John', 'age': 27}]}}
     with server(directory) as address:
         catalog = request(address, config, 'collection', 'describe')
         assert {collection['Name'] for collection in catalog} == {'People', 'Flags', 'Users'}
@@ -58,6 +61,7 @@ with tempfile.TemporaryDirectory() as temporary:
         request(address, config, 'collection', 'add', users, status=1)
         assert request(address, config, 'document', 'get', '--collection-name', 'Users', john)['age'] == 27
         assert request(address, config, 'document', 'get', '--collection-name', 'People', ada)['nick'] == 'Ada'
+        assert request(address, config, 'query', '{People{nick}}') == {'data': {'People': [{'nick': 'Ada'}]}}
         request(address, config, 'document', 'get', '--collection-name', 'Users', ada, status=1)
         flag, = request(address, config, 'document', 'add', '--collection-name', 'Flags',
                         '{"flag":false}')

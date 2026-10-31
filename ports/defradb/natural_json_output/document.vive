@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import value.vive
 import ../bootstrap_typed_client/natural_mapping.vive
-import ../dag_cbor_read/read.vive
 import ../../../core/std/byte_copy.vive
 
 # {"error":"document not found or not authorized to access"} followed by LF.
@@ -39,15 +38,9 @@ another:
 end
 
 private proc emit_field in name:bytes declared:word data:bytes out:mutbytes at:word next?:word ok = next err =
-  locals width:word major:word arg:word payload:word end:word pos:word key:word key_size:word copied:word value:word
-  bytes.len width data
-  eq width 0 -> omitted present
-present:
-  call read_head data 0 major arg payload ?
-  eq major 7 -> simple member
-simple:
-  eq payload width ?
-  eq arg 22 -> omitted member
+  locals present:word pos:word key:word key_size:word copied:word value:word
+  call json_scalar_present data present ?
+  eq present 0 -> omitted member
 omitted:
   set next at
   return ok
@@ -60,34 +53,7 @@ member:
   add pos key copied
   bytes.write out pos u16be 0x223a ?
   add value pos 2
-  eq declared 3 -> string number_or_boolean
-number_or_boolean:
-  eq declared 2 -> boolean integer
-boolean:
-  eq major 7 ?
-  eq arg 21 -> true false
-true:
-  bytes.write out value u32be 0x74727565 ?
-  add next value 4
-  return ok
-false:
-  eq arg 20 ?
-  bytes.write out value u32be 0x66616c73 ?
-  add end value 4
-  bytes.store out end 101 ?
-  add next end 1
-  return ok
-string:
-  eq major 3 ?
-  le arg 64 ?
-  add end payload arg
-  eq end width ?
-  call json_string data[payload,arg] out value next ?
-  return ok
-integer:
-  eq declared 1 ?
-  eq payload width ?
-  call json_integer major arg out value next ?
+  call json_scalar_value declared data out value next ?
   return ok
 end
 

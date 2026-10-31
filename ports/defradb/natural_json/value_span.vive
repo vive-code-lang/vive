@@ -37,9 +37,9 @@ done:
   return ok
 end
 
-# Scan the JSON number grammar without converting to a machine integer.
-private proc span_number in src:bytes at:word next?:word ok = next err =
-  locals pos:word ch:word digit:word end:word
+# Scan a number without converting it. integer_end precedes any fraction or exponent.
+proc span_number in src:bytes at:word next?:word integer_end?:word ok = next integer_end err =
+  locals pos:word ch:word digit:word end:word integral:word
   set pos at
   bytes.load ch src pos ?
   eq ch 45 -> minus integer
@@ -58,6 +58,7 @@ nonzero:
   set pos end
   drop end
 fraction:
+  set integral pos
   bytes.load ch src pos else done
   eq ch 46 -> decimal exponent
 decimal:
@@ -81,6 +82,7 @@ digits:
   set pos end
 done:
   set next pos
+  set integer_end integral
   return ok
 end
 
@@ -122,7 +124,7 @@ falsity:
   set kind 3
   return ok
 number:
-  call span_number src at next ?
+  call span_number src at next tail ?
   set kind 4
   return ok
 string:

@@ -1,0 +1,298 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../natural_json_output/value.vive
+import ../../../core/std/byte_copy.vive
+import ../../../core/std/byte_order.vive
+
+private table point_message_bytes u8
+  # 0 "Cannot query field "
+  67 97 110 110 111 116 32 113 117 101 114 121 32 102 105 101 108 100 32
+  # 1 " on type "
+  32 111 110 32 116 121 112 101 32
+  # 2 "."
+  46
+  # 3 " Did you mean "
+  32 68 105 100 32 121 111 117 32 109 101 97 110 32
+  # 4 ", "
+  44 32
+  # 5 " or "
+  32 111 114 32
+  # 6 ", or "
+  44 32 111 114 32
+  # 7 "?"
+  63
+  # 8 "Fields "
+  70 105 101 108 100 115 32
+  # 9 " conflict because "
+  32 99 111 110 102 108 105 99 116 32 98 101 99 97 117 115 101 32
+  # 10 " and "
+  32 97 110 100 32
+  # 11 " are different fields"
+  32 97 114 101 32 100 105 102 102 101 114 101 110 116 32 102 105 101 108 100 115
+  # 12 "they have differing arguments"
+  116 104 101 121 32 104 97 118 101 32 100 105 102 102 101 114 105 110 103 32 97 114 103 117
+  109 101 110 116 115
+  # 13 ". Use different aliases on the fields to fetch both if this was intentional."
+  46 32 85 115 101 32 100 105 102 102 101 114 101 110 116 32 97 108 105 97 115 101 115 32
+  111 110 32 116 104 101 32 102 105 101 108 100 115 32 116 111 32 102 101 116 99 104 32 98
+  111 116 104 32 105 102 32 116 104 105 115 32 119 97 115 32 105 110 116 101 110 116 105 111
+  110 97 108 46
+end
+
+private table point_message_offsets u16
+  0 19 28 29 43 45 49 54 55 62 80 85 106 135 211
+end
+
+private proc point_literal in part:word out:mutbytes at:word next?:word ok = next err =
+  locals first:word stop:word pos:word ch:word
+  set first part
+  call point_message_offsets first ?
+  add stop part 1
+  call point_message_offsets stop ?
+  set pos at
+copy:
+  lt first stop else done
+  set ch first
+  call point_message_bytes ch ?
+  bytes.store out pos ch ?
+  add first first 1
+  add pos pos 1
+  jump copy
+done:
+  set next pos
+  return ok
+end
+
+private proc point_name in name:bytes quoted:word out:mutbytes at:word next?:word ok = next err =
+  locals n:word pos:word copied:word
+  bytes.len n name
+  set pos at
+  eq quoted 0 -> copy open
+open:
+  bytes.store out pos 34 ?
+  add pos pos 1
+copy:
+  call byte_copy name out[pos,n] copied ?
+  add pos pos copied
+  eq quoted 0 -> done close
+close:
+  bytes.store out pos 34 ?
+  add pos pos 1
+done:
+  set next pos
+  return ok
+end
+
+private proc point_message_object in raw:bytes out:mutbytes written?:word ok = written err =
+  locals end:word
+  bytes.write out 0 u64be 0x7b226d6573736167 ?
+  bytes.write out 8 u16be 0x6522 ?
+  bytes.store out 10 58 ?
+  call json_string raw out 11 end ?
+  bytes.store out end 125 ?
+  add written end 1
+  return ok
+end
+
+# The pinned Go validator compares bytes. Its transposition condition is
+# unreachable. Keep one DP row and the previous diagonal for ordinary edits.
+private proc point_distance in field:bytes candidate:bytes row:mutbytes distance?:word ok = distance err =
+  locals n:word m:word i:word j:word slot:word left:word above:word diagonal:word field_byte:word candidate_byte:word change:word cell:word next:word
+  bytes.len n field
+  bytes.len m candidate
+  set j 0
+initialize:
+  le j m else initialized
+  mul slot j 8
+  bytes.write row slot u64le j ?
+  add j j 1
+  jump initialize
+initialized:
+  set i 0
+input:
+  lt i n else done
+  bytes.load field_byte field i ?
+  set diagonal i
+  add i i 1
+  set left i
+  bytes.write row 0 u64le left ?
+  set j 0
+option:
+  lt j m else input
+  bytes.load candidate_byte candidate j ?
+  add j j 1
+  mul slot j 8
+  bytes.read above row slot u64le ?
+  select.eq change field_byte candidate_byte 0 1
+  add cell diagonal change
+  add next left 1
+  lt next cell else delete
+  set cell next
+delete:
+  add next above 1
+  lt next cell else save
+  set cell next
+save:
+  bytes.write row slot u64le cell ?
+  set left cell
+  set diagonal above
+  jump option
+done:
+  mul slot m 8
+  bytes.read distance row slot u64le ?
+  return ok
+end
+
+# Go's suggestionListResult.Swap exchanges names, leaving distances at their
+# original positions. For up to twelve eligible names sort.Sort uses insertion.
+# The first 192 bytes hold twelve pairs of (name offset, original distance).
+private proc point_suggestions in field:bytes names:bytes work:mutbytes count?:word ok = count err =
+  locals n:word size:word room:word cursor:word start:word width:word next:word threshold:word gap:word distance:word used:word here:word previous:word cur_distance:word prev_distance:word old:word
+  bytes.len n field
+  bytes.len size names
+  bytes.len room work
+  le 192 room ?
+  sub room room 192
+  set used 0
+  set cursor 0
+candidate:
+  lt cursor size else done
+  bytes.read width names cursor u16le ?
+  lt 0 width ?
+  add start cursor 2
+  add next start width
+  le next size ?
+  lt n width -> longer shorter
+longer:
+  shr threshold width 1
+  sub gap width n
+  jump threshold_ready
+shorter:
+  shr threshold n 1
+  sub gap n width
+threshold_ready:
+  select.eq threshold threshold 0 1 threshold
+  lt threshold gap -> advance compare
+compare:
+  call point_distance field names[start,width] work[192,room] distance ?
+  lt threshold distance -> discard keep
+keep:
+  lt used 12 ?
+  mul here used 16
+  bytes.write work here u64le cursor ?
+  add here here 8
+  bytes.write work here u64le distance ?
+  add used used 1
+insert:
+  lt 8 here else discard
+  sub previous here 16
+  bytes.read cur_distance work here u64le ?
+  bytes.read prev_distance work previous u64le ?
+  lt cur_distance prev_distance else discard
+  sub here here 8
+  sub previous previous 8
+  bytes.read old work previous u64le ?
+  bytes.write work here u64le old ?
+  bytes.write work previous u64le cursor ?
+  add here previous 8
+  jump insert
+discard:
+  drop distance
+advance:
+  set cursor next
+  jump candidate
+done:
+  set count used
+  return ok
+end
+
+# names contains consecutive u16le byte lengths and registered GraphQL names.
+# Preserve the caller's candidate iteration order for tied or irregular sorts.
+proc point_unknown in field:bytes parent:bytes names:bytes work:mutbytes out:mutbytes written?:word ok = written err =
+  locals count:word pos:word after:word i:word last:word slot:word name_at:word width:word raw_size:word
+  call point_suggestions field names work count ?
+  call point_literal 0 work 192 pos ?
+  call point_name field 1 work pos after ?
+  drop pos
+  call point_literal 1 work after pos ?
+  drop after
+  call point_name parent 1 work pos after ?
+  drop pos
+  call point_literal 2 work after pos ?
+  drop after
+  eq count 0 -> encode suggestions
+suggestions:
+  call point_literal 3 work pos after ?
+  set pos after
+  drop after
+  le count 5 else limit
+  jump ready
+limit:
+  set count 5
+ready:
+  sub last count 1
+  set i 0
+entry:
+  eq i 0 -> name separator
+separator:
+  eq i last -> conjunction comma
+conjunction:
+  eq count 2 -> two oxford
+two:
+  call point_literal 5 work pos after ?
+  jump separated
+oxford:
+  call point_literal 6 work pos after ?
+  jump separated
+comma:
+  call point_literal 4 work pos after ?
+separated:
+  set pos after
+  drop after
+name:
+  mul slot i 16
+  bytes.read name_at work slot u64le ?
+  bytes.read width names name_at u16le ?
+  add name_at name_at 2
+  call point_name names[name_at,width] 1 work pos after ?
+  set pos after
+  drop after
+  add i i 1
+  lt i count -> entry question
+question:
+  call point_literal 7 work pos after ?
+  set pos after
+encode:
+  sub raw_size pos 192
+  call point_message_object work[192,raw_size] out written ?
+  return ok
+end
+
+# The host has already found a shared response key with different source fields
+# or differing arguments on the same source field.
+proc point_conflict in alias:bytes left:bytes right:bytes work:mutbytes out:mutbytes written?:word ok = written err =
+  locals pos:word after:word same:word
+  call point_literal 8 work 0 pos ?
+  call point_name alias 1 work pos after ?
+  drop pos
+  call point_literal 9 work after pos ?
+  drop after
+  call byte_equal left right same ?
+  eq same 1 -> arguments fields
+arguments:
+  call point_literal 12 work pos after ?
+  jump finish
+fields:
+  call point_name left 0 work pos after ?
+  drop pos
+  call point_literal 10 work after pos ?
+  drop after
+  call point_name right 0 work pos after ?
+  drop pos
+  call point_literal 11 work after pos ?
+  set after pos
+finish:
+  drop pos
+  call point_literal 13 work after pos ?
+  call point_message_object work[0,pos] out written ?
+  return ok
+end
