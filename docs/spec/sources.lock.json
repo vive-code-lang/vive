@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c12e5418810fc42d61449f53aa5c6c5b9ccf813b",
+  "reviewed_commit": "b8007c987da9255ae2e01fb22a403becc9bc2899",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1988,7 +1988,10 @@
     },
     {
       "path": "core/Vive/Values/Span/Project.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/IndexedRows.lean"
     }
   ],
-  "review_reason": "Review source-rooted concrete method traversal and unchanged span projection dependency split on C79; retain Surface grammar/ABI and existing correctness fixtures."
+  "review_reason": "Review indexed-row extent preflight and checked two-trip lowering on current C79. Preserve admission, outcomes, custody, ABI and all 20 shared contracts and 215 fixtures; Surface syntax and its experimental byte scope remain compatible. Native selector/rendering refinement remains trusted."
 }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 79.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c12e5418810fc42d61449f53aa5c6c5b9ccf813b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 79.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b8007c987da9255ae2e01fb22a403becc9bc2899`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -1302,6 +1302,8 @@ The fresh sparse-storage certificate concerns admission at existing `slots.put` 
 
 The checked shift-to-zero loop analysis can summarize an exact two-update loop using the incoming word's bit length and wrapping accumulator arithmetic. Its witness includes the header, both instruction orders and intervening jumps; retained interior labels still execute their ordinary source instructions. A zero input exits without reading or initializing the accumulator. `ShiftRuns.history_zero` and `history_total` relate the selected exit to actual reference histories, memory and untouched slots. The native renderer and compiler-specific choice to keep or summarize the loop remain separate obligations; neither analysis recognizes a container name or supplies a replacement container algorithm.
 
+The indexed-row analysis admits whole-row extent guards that divide the available capacity before forming row offsets. A failed guard retains the original scalar path, including partial writes and the first refusal. For selected nested loops with at most two remaining trips, a checked lap advances the counter once and preserves the dynamic bound. `StructuredLoop.ShortTrip.afterSecond` relates skipping the final header to the original modeled step, including maximum-word limits. The selector-to-renderer connection and native toolchain remain trusted. Source admission and the callable ABI are unchanged.
+
 For fixed-width byte accesses, `Remaining.Plan` can establish an extent from a measured limit, checked cursor order, subtraction and a sufficient-width comparison. Cursor order must hold before interpreting wrapping subtraction as a distance. Facts intersect at all incoming edges, including refusals and loop backedges; calls invalidate affected argument facts on both outcomes. `Plan.byte_fits` relates an admitted access to the actual borrowed byte extent at a reachable reference-machine instruction. `reference_load` gives the resulting read, while `oversized_store` retains exact unchanged-state refusal for an out-of-range value. Native lowering may remove only the established extent check; store value-width checks remain. These [source/model and finite native checks](../bench/optimizer/remaining-bounds/README.md) do not prove native rendering, pointer validity or a performance result for a later source revision.
 
 The certificate may carry a measured upper bound through word copies and the appropriate unsigned-comparison edge, and track a proven zero cursor separately. Discovery only proposes candidates; the closed certificate must establish each use after joins and invalidation. Owning workers use the same remaining-byte analysis. These internal admissions preserve source outcomes, value-width checks and the checked fallback, and add no public range precondition or timing promise.
@@ -2124,4 +2126,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Disposal/InstanceReach.lean](../Vive/Values/Disposal/InstanceReach.lean) |
 | [core/bench/static-methods/Reach.lean](../bench/static-methods/Reach.lean) |
 | [core/Vive/Values/Span/Project.lean](../Vive/Values/Span/Project.lean) |
+| [core/Vive/Values/Optimize/IndexedRows.lean](../Vive/Values/Optimize/IndexedRows.lean) |
 <!-- sources:end -->

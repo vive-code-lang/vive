@@ -1,5 +1,15 @@
 # Specification changes
 
+## 0.1-draft.70 - indexed rows and short inner trips
+
+Native row-indexed preflight and two-trip inner-loop lowering retain the scalar
+fallback, partial effects and ordinary refusal order. Arithmetic and completed-lap
+lemmas cover their modeled steps; the selector, renderer and toolchain retain
+the native trust boundary. The reviewed registry adds IndexedRows. Surface
+grammar, source admission, custody, callable ABI, all 20 C79 contracts and all
+215 correctness fixtures stay unchanged. Both maintained byte-window clients
+are retained in the combined source.
+
 ## 0.1-draft.70 - concrete method traversal
 
 The ordinary method-instance visitor now carries an erased finite successful-scan
@@ -1602,3 +1612,5 @@ Interface review at `7a38cb800747ef7eee7c518cfcbae1cab583570c`: Derive collision
 Interface review at `9922b8f38f6feeb17e6e26de432733b353f948d4`: Review discarded success-only scalar call outputs, ordinary type inference, source locations and their owning-result refusal.
 
 Interface review at `c12e5418810fc42d61449f53aa5c6c5b9ccf813b`: Review source-rooted concrete method traversal and unchanged span projection dependency split on C79; retain Surface grammar/ABI and existing correctness fixtures.
+
+Interface review at `b8007c987da9255ae2e01fb22a403becc9bc2899`: Review indexed-row extent preflight and checked two-trip lowering on current C79. Preserve admission, outcomes, custody, ABI and all 20 shared contracts and 215 fixtures; Surface syntax and its experimental byte scope remain compatible. Native selector/rendering refinement remains trusted.
