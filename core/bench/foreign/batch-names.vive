@@ -1,0 +1,25 @@
+import storage
+private record Pair first:word second:word
+private foreign trusted nounwind proc supply c vive_local_leaf in mode:word row?:Pair ok = row err =
+
+proc through_provider in mode:word out?:word ok = out err =
+  locals row?:Pair other?:word
+  call supply mode row else refused
+  unpack row out other
+  add out other out
+  return ok
+refused: return err
+end
+
+proc local_leaf in mode:word out?:word ok = out err =
+  set out mode
+  return ok
+end
+
+private foreign trusted nounwind proc legacy c vive_local_leaf in x:word y:word value?:word ok = value err =
+
+proc through_scalar in x:word value?:word ok = value err =
+  call legacy x x value else refused
+  return ok
+refused: return err
+end

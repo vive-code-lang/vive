@@ -1,3 +1,4 @@
+import Std.Data.HashSet
 import Vive.Values.CLI
 
 namespace Vive.Values.CLI
@@ -28,6 +29,28 @@ private def localGroup (inlineRoots : List String) : List String → IO (List (T
     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
       (emit proc symbol (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"
 
+private def sharedProviders (units : List RenderedExport) (checkName : String → Result Unit) :
+    Result (List (String × List Foreign.Param)) := do
+  let mut known : Std.HashMap String (List Foreign.Param) := {}
+  let mut ordered := #[]
+  for unit in units do
+    for (name,params) in unit.providers do
+      checkName name
+      if let some prior := known[name]? then
+        unless prior == params do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
+      else
+        known := known.insert name params
+        ordered := ordered.push (name,params)
+  return ordered.toList
+
+/-- The external roots and all their providers share the library's C
+    symbol namespace even when emitted into separate translation units. -/
+def checkExternalProviders (units : List RenderedExport) : Result Unit := do
+  if units.length < 2 || !units.any (fun u => !u.providers.isEmpty) then return
+  let names := units.foldl (fun (seen : Std.HashSet String) u => seen.insert u.symbol) {}
+  discard <| sharedProviders units fun name => do
+    if names.contains name then throw s!"foreign C symbol '{name}' conflicts with a public export in this batch"
+
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
 private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Result String := do
@@ -35,21 +58,14 @@ private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Re
   unless symbols.eraseDups.length == symbols.length do throw "local export symbols must be distinct"
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.fpEnvironment)
+  let providers ← sharedProviders units fun name => do
+    if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
+      throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
+    if ieee && Native.fpRuntimeSymbol name then
+      throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
   let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
-  let mut providers : Std.HashMap String (List Foreign.Param) := {}
-  let mut declarations := #[]
-  for unit in units do
-    for (name, byValue) in unit.providers do
-      if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
-        throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
-      if ieee && Native.fpRuntimeSymbol name then
-        throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
-      if let some prior := providers[name]? then
-        unless prior == byValue do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
-      else
-        providers := providers.insert name byValue
-        declarations := declarations.push (declaration name byValue)
-  return String.intercalate "\n" ([Native.exportHeader ieee] ++ declarations.toList ++ units.map (·.code))
+  let declarations := providers.map fun (name,params) => declaration name params
+  return String.intercalate "\n" ([Native.exportHeader ieee] ++ declarations ++ units.map (·.code))
 
 private def localOptions (hostPrototypes : Bool) (roots : List String) :
     List String → Result (Bool × List String × List String)

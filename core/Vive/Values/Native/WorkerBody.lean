@@ -607,7 +607,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
     (prepared : LinearByteFold.PreparedKernels) (prototype : String) (sites : List Parallel.Site) :
     Result (String × Option FoldSymbols) := do
   if let some symbol := e.proc.decl.foreignSymbol then
-    return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol,none)
+    return (e.foreignBody (procName e.layout.namePrefix e.names e.proc.decl.name) symbol p.records,none)
   if let some body ← e.residentBody? p prototype then return (body,none)
   let e := {e with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable

@@ -55,7 +55,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
           widths.any (fun width => signedName namePrefix width == symbol) ||
           (symbol.startsWith namePrefix && generated.any fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-      let shape ← proc.decl.args.mapM (Foreign.checkedParam proc.decl)
+      let shape ← proc.decl.args.mapM (fun s => Foreign.checkedParam proc.decl s p.records)
       if let some prior := shapes.lookup symbol then
         unless prior == shape do
           throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
