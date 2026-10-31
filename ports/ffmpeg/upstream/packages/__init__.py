@@ -16,10 +16,15 @@ class Package:
     native_options: tuple[str, ...]
     additional_callers: tuple[tuple[str, tuple[str, ...]], ...] = ()
     configured_roots: tuple[tuple[str, str], ...] = ()
+    native_patches: tuple[str, ...] = ()
 
     @property
     def upstream_patch(self):
         return "../" + self.patch.removesuffix(".patch")
+
+    @property
+    def upstream_fixes(self):
+        return tuple(f"../{self.directory}/{name.removesuffix('.patch')}" for name in self.native_patches)
 
     @property
     def directory(self):
