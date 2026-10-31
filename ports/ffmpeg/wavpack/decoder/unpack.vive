@@ -32,19 +32,24 @@ full: call write_u32_order dst at big value ?
   return ok
 end
 
-private proc emit_sample in side:bytes dst:mutbytes at:word mode:word big:word cursor:word limit:word cap:word padding:word sample:word extra:word width:word mask_and:word mask_or:word shift:word hybrid:word minimum:word maximum:word post:word flags:word float_flags:word scale:word exponent:word checksum:word ok = err =
+private proc emit_sample in side:bytes dst:mutbytes at:word mode:word extension:word big:word cursor:word limit:word cap:word padding:word sample:word extra:word width:word mask_and:word mask_or:word shift:word hybrid:word minimum:word maximum:word post:word flags:word float_flags:word scale:word exponent:word checksum:word ok = err =
   locals value?:word after?:word crc?:word effective:word low:word high:word aligned:word
   eq mode 2 -> floating integer
 floating: call wv_float_sample side cursor limit cap padding sample extra float_flags scale exponent checksum value after crc ?
   jump output
-integer: set effective shift
+integer: eq extension 0 -> scaled extended
+scaled:
+  set value sample
+  call wv_clip_shift value hybrid minimum maximum post ?
+  jump store
+extended: set effective shift
   set low minimum
   set high maximum
   set aligned post
   call wv_integer_sample side cursor limit sample extra width mask_and mask_or effective hybrid low high aligned flags checksum value after crc ?
 output: set cursor after
   set checksum crc
-  call store_sample dst at mode big value ?
+store: call store_sample dst at mode big value ?
   return ok
 end
 
@@ -52,7 +57,7 @@ end
 # states and the real output planes. The last incomplete pair is suppressed
 # and its remaining output is concealed before the optional CRC judgement.
 proc wv_pcm_unpack in data:bytes side:bytes entropy:mutbytes prediction:mutbytes left:mutbytes right:mutbytes samples:word stereo:word mode:word big:word terms:word flags:word primary_limit:word primary_cap:word side_limit:word side_cap:word padding:word extra:word extra_width:word mask_and:word mask_or:word shift:word minimum:word maximum:word post:word float_flags:word scale:word exponent:word expected:word expected_extra:word check_crc:word explode:word result?:word remaining?:word detail_l?:word detail_r?:word ok = result remaining detail_l detail_r err =
-  locals primary:word secondary:word bytes:word count:word offset:word pos:word hybrid:word bitrate:word joint:word narrow:word a?:word b?:word last?:word l?:word r?:word next_crc?:word valid?:word crc:word crc2:word code:word rem:word first:word other:word total:word size:word reconstruct:word
+  locals primary:word secondary:word bytes:word count:word offset:word pos:word hybrid:word bitrate:word joint:word narrow:word a?:word b?:word last?:word l?:word r?:word next_crc?:word valid?:word crc:word crc2:word code:word rem:word first:word other:word total:word size:word reconstruct:word extension:word lower:word upper:word declared:word
   le samples 150000 ?
   le mode 2 ?
   le stereo 1 ?
@@ -67,11 +72,19 @@ second_plane: bytes.len size right
 start: and hybrid flags 8
   and bitrate flags 0x200
   and joint flags 16
-  or reconstruct extra extra_width
-  or reconstruct reconstruct shift
-  or reconstruct reconstruct post
+  or extension extra extra_width
+  or extension extension shift
+  or reconstruct extension post
   or reconstruct reconstruct hybrid
   select.eq reconstruct mode 2 1 reconstruct
+  set lower minimum
+  set upper maximum
+  eq extension 0 -> bounds cursors
+bounds:
+  shr declared flags 13
+  and declared declared 31
+  call wv_shift_bounds lower upper declared ?
+cursors:
   set primary 0
   select.eq secondary extra 0 0 32
   set crc 0xffffffff
@@ -106,10 +119,10 @@ direct: call store_sample left offset mode big l ?
   eq stereo 0 -> advance direct_right
 direct_right: call store_sample right offset mode big r ?
   jump advance
-converted: call emit_sample side left offset mode big secondary side_limit side_cap padding l extra extra_width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent crc2 else invalid
+converted: call emit_sample side left offset mode extension big secondary side_limit side_cap padding l extra extra_width mask_and mask_or shift hybrid lower upper post flags float_flags scale exponent crc2 else invalid
   drop l
   eq stereo 0 -> advance write_right
-write_right: call emit_sample side right offset mode big secondary side_limit side_cap padding r extra extra_width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent crc2 else invalid
+write_right: call emit_sample side right offset mode extension big secondary side_limit side_cap padding r extra extra_width mask_and mask_or shift hybrid lower upper post flags float_flags scale exponent crc2 else invalid
 advance: drop r
   add pos pos 1
   and pos pos 7

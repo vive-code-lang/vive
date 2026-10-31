@@ -75,14 +75,12 @@ done: set sample reconstructed
   return ok
 end
 
-private proc ordinary in state:mutbytes base:word side:word term:word delta:word pos:word narrow:word input:word sample?:word ok = sample err =
+private proc ordinary in state:mutbytes side:word term:word delta:word pos:word narrow:word input:word sample?:word ok = sample err =
   locals start:word off:word predictor?:word slot?:word reconstructed?:word
   shl start side 5
-  add start start base
   add start start 16
   call history state start term pos predictor slot ?
   shl off side 2
-  add off off base
   add off off 8
   call advance state off delta predictor input narrow 0 reconstructed ?
   shl off slot 2
@@ -92,31 +90,48 @@ private proc ordinary in state:mutbytes base:word side:word term:word delta:word
   return ok
 end
 
-private proc crossed in state:mutbytes base:word term:word delta:word narrow:word left:word right:word l?:word r?:word ok = l r err =
-  locals a:word b:word wa:word wb:word old:word pred:word x?:word y?:word
-  add a base 16
-  add b base 48
-  add wa base 8
-  add wb base 12
+private proc crossed in state:mutbytes term:word delta:word narrow:word left:word right:word l?:word r?:word ok = l r err =
+  locals old:word pred:word x?:word y?:word
   eq term 0xffffffff -> left_first right_first
-left_first: bytes.read pred state a u32le ?
-  call advance state wa delta pred left narrow 1 x ?
-  call advance state wb delta x right narrow 1 y ?
-  bytes.write state a u32le y ?
+left_first: bytes.read pred state 16 u32le ?
+  call advance state 8 delta pred left narrow 1 x ?
+  call advance state 12 delta x right narrow 1 y ?
+  bytes.write state 16 u32le y ?
   set l x
   set r y
   return ok
-right_first: bytes.read pred state b u32le ?
-  call advance state wb delta pred right narrow 1 y ?
+right_first: bytes.read pred state 48 u32le ?
+  call advance state 12 delta pred right narrow 1 y ?
   eq term 0xfffffffd -> swap current
-swap: bytes.read old state a u32le ?
-  bytes.write state a u32le y ?
+swap: bytes.read old state 16 u32le ?
+  bytes.write state 16 u32le y ?
   jump finish
 current: set old y
-finish: call advance state wa delta old left narrow 1 x ?
-  bytes.write state b u32le x ?
+finish: call advance state 8 delta old left narrow 1 x ?
+  bytes.write state 48 u32le x ?
   set l x
   set r y
+  return ok
+end
+
+# Offsets are relative to one checked 80-byte decorrelation pass.
+private proc decorrelate in pass:mutbytes pos:word stereo:word narrow:word left:word right:word ok = err =
+  locals delta:word term:word sign:word l?:word r?:word
+  bytes.read delta pass 0 u32le ?
+  bytes.read term pass 4 u32le ?
+  eq stereo 0 -> mono pair
+mono: call ordinary pass 0 term delta pos narrow left l ?
+  set left l
+  return ok
+pair: sar sign term 31 32
+  eq sign 0 -> nonnegative cross
+nonnegative: eq term 0 -> cross positive
+positive: call ordinary pass 0 term delta pos narrow left l ?
+  call ordinary pass 1 term delta pos narrow right r ?
+  jump save
+cross: call crossed pass term delta narrow left right l r ?
+save: set left l
+  set right r
   return ok
 end
 
@@ -130,7 +145,7 @@ done: return ok
 end
 
 proc wv_predict in state:mutbytes terms:word pos:word stereo:word narrow:word joint:word left:word right:word checksum:word l?:word r?:word crc?:word valid?:word ok = l r crc valid err =
-  locals at:word end:word bytes:word sign:word term:word delta:word off:word next_l?:word next_r?:word a?:word b?:word sum:word half:word x:word y:word sum_crc:word accepted:word
+  locals at:word end:word bytes:word a?:word b?:word sum:word half:word x:word y:word sum_crc:word accepted:word
   le terms 16 else refuse
   lt pos 8 else refuse
   mul end terms 80
@@ -141,26 +156,8 @@ proc wv_predict in state:mutbytes terms:word pos:word stereo:word narrow:word jo
   set at 0
   jump passes
 passes: lt at end -> another finish
-another: bytes.read delta state at u32le ?
-  add off at 4
-  bytes.read term state off u32le ?
-  eq stereo 0 -> mono pair
-mono: call ordinary state at 0 term delta pos narrow x next_l ?
-  set x next_l
-  drop next_l
-  jump increment
-pair: sar sign term 31 32
-  eq sign 0 -> nonnegative cross
-nonnegative: eq term 0 -> cross positive
-positive: call ordinary state at 0 term delta pos narrow x next_l ?
-  call ordinary state at 1 term delta pos narrow y next_r ?
-  jump save
-cross: call crossed state at term delta narrow x y next_l next_r ?
-save: set x next_l
-  set y next_r
-  drop next_l
-  drop next_r
-increment: add at at 80
+another: call decorrelate state[at,80] pos stereo narrow x y ?
+  add at at 80
   jump passes
 finish: eq stereo 0 -> lone validate
 lone: eq terms 0 else lone_crc
