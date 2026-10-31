@@ -26,9 +26,9 @@ doccli document delete --collection-name Users --docID "$doc"
 doccli document get --collection-name Users --show-deleted "$doc"
 ```
 
-Stop the service with Ctrl-C and run the same launch command to reopen the directory. Set `addr` to its newly printed host and port before reading the saved document. Each collection has a `schema.graphql` and a `documents.store`. To start with a fixed schema instead, use `natural-rest-server SDL_FILE STORE TYPED_CLIENT PORT`.
+Stop the service with Ctrl-C and run the same launch command to reopen the directory. Set `addr` to its newly printed host and port before reading the saved document. Each collection has a `schema.graphql` and a `documents.store`. A successful group is published in one directory rename and reopens with its original schema and documents. To start with a fixed schema instead, use `natural-rest-server SDL_FILE STORE TYPED_CLIENT PORT`.
 
-The directory example registers Users, People and Flags through the stock CLI. It checks collection isolation, reopens the service twice and updates a saved Boolean. Run these examples from the build shell. [Directory example](directory_example.py) · [Configured document and error example](example.py)
+The directory example registers Flags, then submits Users and Flags in one command. The existing Flags declaration makes the request fail and leaves Users unregistered. A retry registers Users and People together and returns their metadata in declaration order. The example writes to both collections, verifies them after restart and updates a saved Boolean. Run these examples from the build shell. [Directory example](directory_example.py) · [Configured document and error example](example.py)
 
 ```sh
 python3 -B ports/defradb/natural_rest_server/directory_example.py "$work/build" "$(command -v defradb)"
@@ -37,7 +37,7 @@ python3 -B ports/defradb/natural_rest_server/example.py "$work/build"
 
 ## Request scope
 
-Register one scalar collection per schema POST, with one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object or an array of objects. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.
+A schema POST accepts one or more independent scalar collection declarations. Each collection can have one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object or an array of objects. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.
 
 An array POST returns the document IDs in input order. The service validates every member before publishing the collection journal. If a member conflicts, the request returns HTTP 409 and none of the documents are created. An empty array returns `[]`.
 
