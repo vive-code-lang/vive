@@ -27,6 +27,36 @@ bool vive_custody(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 bool vive_siblings(uint8_t *,size_t,uint64_t,uint64_t *);
 bool vive_empty_siblings(uint8_t *,size_t,uint64_t *);
 bool vive_empty_whole(uint8_t *,size_t,uint64_t,uint64_t *);
+
+bool vive_tagged_rows(const uint8_t *,size_t,const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,
+                      uint64_t *,uint64_t *,uint64_t *,uint64_t *);
+
+static void check_tagged_rows(uint8_t *end) {
+    const uint8_t tags[] = {14, 0, 255, 9, 8, 2, 1, 7};
+    const uint64_t cases[][4] = {{8,120,0,40}, {8,117,2,40}, {7,120,0,40},
+                                 {8,18,1,40}, {8,12,2,8}, {0,0,UINT64_MAX,0}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        size_t n = cases[i][0], bytes = cases[i][1];
+        uint64_t row = cases[i][2], cells = cases[i][3], total = 0, last = 97;
+        uint8_t *data = end - bytes;
+        for (size_t j = 0; j < bytes; ++j) data[j] = (uint8_t)(31*j + 7);
+        while (row < 8 && row < n) {
+            size_t cell = 5*row + (tags[row]&3);
+            if (cell < cells) {
+                size_t at = 3*cell;
+                if (at+3 > bytes) break;
+                last = (uint64_t)data[at]<<16 | (uint64_t)data[at+1]<<8 | data[at+2];
+                total += last;
+            }
+            ++row;
+        }
+        uint64_t out[4], expected[] = {total, row, last, row < 8};
+        assert(vive_tagged_rows(tags, n, data, bytes, cases[i][2], 8, cells,
+                                out, out+1, out+2, out+3));
+        assert(!memcmp(out, expected, sizeof out));
+    }
+}
+
 bool vive_nested_prefix(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 
 static void check_nested_prefix(uint8_t *end, uint8_t *dst_end) {
@@ -69,6 +99,7 @@ int main(void) {
     assert(!mprotect(mapping + 2*page, page, PROT_READ | PROT_WRITE));
 #endif
     uint8_t *src = mapping + page - 6, *dst = mapping + 3*page - 8;
+    check_tagged_rows(mapping + page);
     check_nested_prefix(mapping + page, mapping + 3*page);
     memcpy(src, (uint8_t[]){11,22,33,44,55,66}, 6);
     const uint64_t sentinel = UINT64_C(0xdeadbeef);

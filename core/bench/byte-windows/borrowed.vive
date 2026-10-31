@@ -77,3 +77,35 @@ finish:
   set wanted expected
   return ok
 end
+
+# Look up a packed field selected by each row's tag. Missing logical cells
+# are skipped; a physically short tag or field publishes the preceding total.
+proc tagged_rows in tags:bytes records:bytes start:word stop:word cells:word sum?:word next?:word last?:word short?:word ok = sum next last short err =
+  locals row:word tag:word column:word cell:word offset:word
+  set row start
+  set sum 0
+  set last 97
+loop:
+  lt row stop -> read done
+read:
+  bytes.read tag tags row u8 else partial
+  and column tag 3
+  mul cell row 5
+  add cell cell column
+  lt cell cells -> lookup advance
+lookup:
+  mul offset cell 3
+  bytes.read last records offset u24be else partial
+  add sum sum last
+advance:
+  add row row 1
+  jump loop
+done:
+  set short 0
+  jump publish
+partial:
+  set short 1
+publish:
+  set next row
+  return ok
+end

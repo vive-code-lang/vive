@@ -296,7 +296,12 @@ private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc 
       let len := e.place view ++ ".len"
       let base := e.place index
       [base ++ " <= " ++ len, count ++ " <= (" ++ len ++ " - " ++ base ++ ") / UINT64_C(" ++ toString stride ++ ")"]
-  return "if (" ++ String.intercalate " && " (active :: checks) ++ ") " ++
+  let rows := loop.rows.toList.flatMap fun plan => plan.needs.map fun need =>
+    let cap := match need.capacity with
+      | .bytes view => e.place view ++ ".len"
+      | .word arg => e.arg arg
+    s!"{e.arg loop.bound} <= {cap} / UINT64_C({need.stride})"
+  return "if (" ++ String.intercalate " && " (active :: (checks ++ rows)) ++ ") " ++
     Statement.jump (countedLabel loop.head loop.head) ++ "\n" ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
 
 private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List Nat))
@@ -304,13 +309,17 @@ private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List 
     (loop : CountedAccess.Loop e.proc e.storedWords) : Result Statement := do
   let fast := countedLabel loop.head
   let test := "if (" ++ e.place loop.control ++ " < " ++ e.arg loop.bound ++ ") " ++
-    Statement.jump (fast (loop.head+1)) ++ " " ++ go loop.finish
+    Statement.jump (fast (loop.head+1)) ++ " " ++ go loop.exit
   let steps ← loop.body.mapM fun pc => do
     let stmt ← match e.proc.code[pc]! with
       | .jump dst => pure (Statement.jump (fast dst))
       | .step op yes no => do
-        let step ← emitOp p e plans pc op yes no window ranges hot (loop.fields.any (·.pc == pc))
-        pure (step.retarget (label yes) (fast yes))
+        if loop.rows.any (·.tests.contains pc) then pure (Statement.jump (fast yes))
+        else
+          let read := loop.fields.any (·.pc == pc) || loop.rows.any (·.reads.contains pc)
+          let narrow := loop.rows.any (·.narrow.contains pc)
+          let step ← emitOp p e plans pc op yes no window ranges hot read narrow
+          pure (step.retarget (label yes) (fast yes))
       | _ => throw "unexpected terminal in a counted byte loop"
     return Statement.mark (fast pc) ++ " " ++ stmt
   return Statement.whenTarget countedSpeed (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
@@ -406,7 +415,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     RecordValidation.plans e.proc (fun _ => recordWords) else {}
   let cycles := CounterCycles.analyze e.proc
   let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
-    loop.fields.any fun field =>
+    loop.rows.isSome || loop.fields.any fun field =>
       !e.byteFits field.pc field.view field.index field.layout.bytes &&
       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
   let recovered := e.structuredLoops.filter fun loop =>
