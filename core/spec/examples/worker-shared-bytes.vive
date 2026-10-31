@@ -1,0 +1,22 @@
+import storage
+
+private proc reads in data:bytes index:word expected:word ok = err =
+  locals found:word
+  bytes.load found data index ?
+  eq found expected ?
+  return ok
+end
+
+private proc matched in data:bytes ok = err =
+  parallel reads data 0 65 | reads data 1 90 -> yes no no no no
+yes: return ok
+no: return err
+end
+
+proc main in result?:word ok = result err =
+  call matched "AZ" else wrong
+  set result 2
+  return ok
+wrong: set result 0
+  return ok
+end
