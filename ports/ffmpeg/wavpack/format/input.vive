@@ -5,7 +5,7 @@ import header.vive
 resource WvFilePacket native:word
 
 private foreign trusted nounwind proc position c ff_vive_wvf_position in h:word pos?:word tag?:word ok = pos tag err =
-private foreign trusted nounwind proc fetch c ff_vive_wvf_fetch in h:word pos:word read?:word valid?:word version?:word ok = read valid version err =
+private foreign trusted nounwind proc fetch c ff_vive_wvf_fetch in h:word pos:word read?:word valid?:word version?:word seekable?:word samples?:word flags?:word channels?:word ok = read valid version seekable samples flags channels err =
 private foreign trusted nounwind proc fields c ff_vive_wvf_fields in h:word pos?:word size?:word samples?:word flags?:word pts?:word total?:word version?:word ok = pos size samples flags pts total version err =
 private foreign trusted nounwind proc diagnostic c ff_vive_wvf_log in h:word event:word detail:word ok = err =
 private foreign trusted nounwind proc skip c ff_vive_wvf_skip in h:word amount:word ok = err =
@@ -43,11 +43,11 @@ end
 # Header length and version failures are distinct from an AVIO error and an
 # APE tag marks the end of audio even when the underlying I/O can still read.
 private proc next_header in h:word eof:word invalid:word unsupported:word status?:word ok = status err =
-  locals pos?:word tag?:word read?:word valid?:word version?:word
+  locals pos?:word tag?:word read?:word valid?:word version?:word seekable?:word samples?:word flags?:word channels?:word scan?:word
   call position h pos tag ?
   eq tag 0 -> read_header boundary
 boundary: lt pos tag else end
-read_header: call fetch h pos read valid version ?
+read_header: call fetch h pos read valid version seekable samples flags channels ?
   eq read 32 -> magic short
 short: lt read 0x8000000000000000 -> end io
 io: set status read
@@ -55,7 +55,14 @@ io: set status read
 magic: eq valid 1 else bad
   le 0x402 version else newer
   le version 0x410 else newer
-  set status 0
+  eq seekable 0 -> streaming accepted
+streaming: eq samples 0 -> accepted metadata
+metadata: call wv_file_needs_metadata flags channels scan ?
+  eq scan 0 -> accepted unseekable
+unseekable: call diagnostic h 4 0 ?
+  set status invalid
+  return ok
+accepted: set status 0
   return ok
 newer: call diagnostic h 1 version ?
   set status unsupported

@@ -25,7 +25,8 @@ bool ff_vive_wvf_position(uint64_t h, uint64_t *pos, uint64_t *tag)
     return true;
 }
 
-bool ff_vive_wvf_fetch(uint64_t h, uint64_t pos, uint64_t *count, uint64_t *valid, uint64_t *version)
+bool ff_vive_wvf_fetch(uint64_t h, uint64_t pos, uint64_t *count, uint64_t *valid, uint64_t *version,
+                       uint64_t *seekable, uint64_t *samples_out, uint64_t *flags_out, uint64_t *channels)
 {
     WVContext *wc = wv_private(h);
     uint64_t size = 0, v = 0, total = 0, pts = 0, samples = 0, flags = 0;
@@ -33,6 +34,10 @@ bool ff_vive_wvf_fetch(uint64_t h, uint64_t pos, uint64_t *count, uint64_t *vali
     *count = n;
     *valid = vive_wv_file_block(wc->block_header, FFMAX(n, 0), &size, &v, &total, &pts, &samples, &flags);
     *version = v;
+    *seekable = !!(wv_io(h)->seekable & AVIO_SEEKABLE_NORMAL);
+    *samples_out = samples;
+    *flags_out = flags;
+    *channels = wc->chan;
     wc->pos = pos;
     wc->header = (WvHeader){.blocksize=size, .version=v, .total_samples=total, .block_idx=pts,
                              .samples=samples, .flags=flags};
@@ -61,6 +66,7 @@ bool ff_vive_wvf_log(uint64_t h, uint64_t event, uint64_t detail)
     case 1: avpriv_report_missing_feature(s, "WV version 0x%03X", (unsigned)detail); break;
     case 2: av_log(s, AV_LOG_WARNING, "Too many samples in block: %"PRIu32"\n", (uint32_t)detail); break;
     case 3: av_log(s, AV_LOG_ERROR, "Invalid WavPack stream parameters.\n"); break;
+    case 4: av_log(s, AV_LOG_ERROR, "Cannot determine additional parameters\n"); break;
     }
     return true;
 }
