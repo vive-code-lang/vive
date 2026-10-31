@@ -3,8 +3,8 @@
   "edition": "0.1-draft.70",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 78,
-  "core_reviewed_commit": "07308939acae6aaaa16bf7d8e6dbbd6b2436568c",
+  "contract_revision": 79,
+  "core_reviewed_commit": "9922b8f38f6feeb17e6e26de432733b353f948d4",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -44,7 +44,7 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-copyable-outcome-subset",
-      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths.",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success.",
       "connector_status": "copyable-outcome-word-boundary",
       "profiles": [
         "system",
@@ -3410,6 +3410,30 @@
       "contracts": [
         "VC-004",
         "VC-007"
+      ]
+    },
+    {
+      "id": "discarded-scalar-in-loop",
+      "path": "core/spec/examples/discarded-scalar-result.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 123,
+      "contracts": [
+        "VC-003"
+      ]
+    },
+    {
+      "id": "discarded-owned-result",
+      "path": "core/spec/examples/discarded-owned-result.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "expected a vacant scalar returned only on success",
+      "contracts": [
+        "VC-003",
+        "VC-004"
       ]
     }
   ],

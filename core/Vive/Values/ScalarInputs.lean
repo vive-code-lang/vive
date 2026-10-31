@@ -77,7 +77,9 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
     for (pc, name, args) in candidateCalls caller slots.size firstLiteral do
       let selected := args.zipIdx.filter fun (slot, _) =>
-        slots[slot]!.ty.isScalar && (slot ≥ firstLiteral || args.count slot > 1)
+        let actual := slots[slot]!
+        actual.ty.isScalar && ((slot ≥ firstLiteral &&
+          (isLiteralSlot actual.name || FieldProjection.isActual actual.name)) || args.count slot > 1)
       if selected.isEmpty then continue
       let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
       for (slot, position) in selected do

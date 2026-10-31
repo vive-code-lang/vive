@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "07308939acae6aaaa16bf7d8e6dbbd6b2436568c",
+  "reviewed_commit": "9922b8f38f6feeb17e6e26de432733b353f948d4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -1972,11 +1972,14 @@
       "path": "core/bench/static-methods/Aliases.lean"
     },
     {
-      "path": "core/Vive/Values/Disposal/InstanceReach.lean"
+      "path": "core/Vive/Values/ScalarOutputs.lean"
     },
     {
-      "path": "core/bench/static-methods/Reach.lean"
+      "path": "core/spec/examples/discarded-owned-result.vive"
+    },
+    {
+      "path": "core/spec/examples/discarded-scalar-result.vive"
     }
   ],
-  "review_reason": "Review concrete source-rooted method traversal and checked default disposal; retain C78 contracts and Surface grammar/ABI."
+  "review_reason": "Review discarded success-only scalar call outputs, ordinary type inference, source locations and their owning-result refusal."
 }

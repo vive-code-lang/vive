@@ -1,14 +1,14 @@
 # Specification changes
 
-## 0.1-draft.70 - concrete method traversal
+## 0.1-draft.70 - contract revision 79
 
-The ordinary method-instance visitor now carries an erased finite successful-scan
-witness. Lean derives exact enumeration from monomorphic source-entry paths,
-including shared callees and cycles, and connects a reached default method to its
-concrete checked disposal slots. The result requires successful traversal and
-the stated source/slot premises; it proves neither termination nor native cleanup.
-Surface grammar, the synchronous callable ABI, all 20 C78 contracts and all 213
-correctness fixtures remain unchanged.
+Typed Core calls can discard an unused success-only scalar by writing an
+unbound `_` in its argument position. Each occurrence gets its own local.
+Owners and values required on refusal keep their named slots. A declared
+slot named `_` retains its ordinary meaning. This extends VC-003 and exercises
+existing VC-004 custody checks. Both AV1 header consumers can use the same
+three-result library procedure and keep only the words they need.
+[Core example](../../core/spec/examples/discarded-scalar-result.vive)
 
 ## 0.1-draft.70 - contract revision 78
 
@@ -1588,4 +1588,4 @@ Interface review at `537ac0a984a8488d86e85f1d23cf4baa402b0dfe`: Connect actual s
 
 Interface review at `7a38cb800747ef7eee7c518cfcbae1cab583570c`: Derive collision-free issued method names, actual prepared lookup and substituted slot types for enumerated default-instance tuples. Preserve tuple order/duplicates and existing alias output behavior; register the erased-proof source and collision exercise. C78 and Surface admission remain compatible; enumeration closure and native/whole-history cleanup remain separate.
 
-Interface review at `07308939acae6aaaa16bf7d8e6dbbd6b2436568c`: Review concrete source-rooted method traversal and checked default disposal; retain C78 contracts and Surface grammar/ABI.
+Interface review at `9922b8f38f6feeb17e6e26de432733b353f948d4`: Review discarded success-only scalar call outputs, ordinary type inference, source locations and their owning-result refusal.
