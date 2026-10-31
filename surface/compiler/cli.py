@@ -8,10 +8,6 @@ import subprocess
 import sys
 import tempfile
 
-from .frontend import Checked, Diagnostic, Emitter, PROFILE
-from .shared import emit_shared
-from .core_interface import CoreSourceRejected
-
 ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / 'core'
 
@@ -58,6 +54,11 @@ def main(argv=None):
         sys.path.insert(0, str(ROOT))
         from surface.tools.edit_command import main as edit_main
         return edit_main(arguments[1:])
+    # Tool dispatch uses the canonical surface package. Loading compiler's
+    # scalar pipeline first would initialize a second frontend for those tools.
+    from .frontend import Diagnostic, Emitter, PROFILE
+    from .shared import emit_shared
+    from .core_interface import CoreSourceRejected
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend',
                                      epilog="For grouped pure exports, use 'emit-core-exports --help'. For body edits, use 'edit inspect' or 'edit apply'.")
     parser.add_argument('command', choices=['check', 'api', 'core-api', 'emit-core', 'emit-core-export', 'emit-core-unit', 'run', 'build'])
