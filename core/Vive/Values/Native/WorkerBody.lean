@@ -537,7 +537,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
     return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
   let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
     let i := e.argumentCount + j
-    if let some literal := s.byteLiteral then some (e.byteLiteralDecl i literal)
+    if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)
+    else if s.byteSource.isSome then none
     else if e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
       let ordinary := "  " ++ e.layout.ctype s.ty ++ " " ++ e.place i ++ ";"
       if e.lowWords.contains i then some ("#if " ++ gccX86Speed ++ "\n  uint32_t " ++ e.place i ++ ";\n#else\n" ++ ordinary ++ "\n#endif")

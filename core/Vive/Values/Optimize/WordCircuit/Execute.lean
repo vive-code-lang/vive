@@ -62,7 +62,7 @@ private def enter (p : CheckedProc) (args : Slots) : Frame :=
 
 private def ordinary (p : CheckedProc) : Bool :=
   p.decl.foreignSymbol.isNone && p.decl.tabulate.isNone && p.decl.byteMap.isNone &&
-    p.decl.locals.all (·.byteLiteral.isNone)
+    p.decl.locals.all (·.byteSource.isNone)
 
 private def arguments (slots : Slots) (args : List Nat) (windows : List CallWindow) :
     Option (Slots × List (Nat × View)) := do

@@ -33,6 +33,11 @@ structure Emitter where
   narrowWordExtrema : Bool := false
   proc : CheckedProc
   argumentCount : Nat := proc.decl.args.length
+  /-- A capture names the same immutable descriptor as its incoming argument. -/
+  sharedInputs : List (Nat × Nat) := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
+    match s.byteSource with
+    | some (.input src) => some (argumentCount + j, src)
+    | _ => none
   valueInputs : List Nat := []
   inputsByName : InputPlan := {}
   finiteCaller : Option FiniteFma.Caller := none

@@ -15,6 +15,7 @@ def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   return s.ty
 
 def Emitter.place (e : Emitter) (i : Nat) : String :=
+  let i := (e.sharedInputs.lookup i).getD i
   if e.valueInputs.contains i then "a" ++ toString i
   else if i < e.argumentCount then "(*a" ++ toString i ++ ")"
   else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
