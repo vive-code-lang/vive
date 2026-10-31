@@ -130,3 +130,29 @@ cleanup:
   drop held
   return err
 end
+
+# A refusal leaves preceding writes intact, including in the second inner lap.
+proc nested_prefix in src:bytes dst:mutbytes rows:word start:word stop:word count?:word ok = count err =
+  locals row:word index:word pos:word byte:word value:word
+  set row 0
+  set pos 0
+outer:
+  lt row rows else done
+  set index start
+inner:
+  lt index stop else next
+  bytes.load byte src pos ?
+  lt 0 byte else done
+  xor value byte index
+  and value value 255
+  bytes.store dst pos value ?
+  add pos pos 1
+  add index index 1
+  jump inner
+next:
+  add row row 1
+  jump outer
+done:
+  set count pos
+  return ok
+end

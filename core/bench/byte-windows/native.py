@@ -29,7 +29,7 @@ def main():
     opts = parser.parse_args(); native = opts.bin_dir/'nativeC'
     with TemporaryDirectory() as name:
         tmp = Path(name); src = HERE/'native.vive'; generated = []
-        for proc in ['projected','measure','shared','captured','custody','siblings','empty_siblings','empty_whole']:
+        for proc in ['projected','measure','shared','captured','custody','siblings','empty_siblings','empty_whole','nested_prefix']:
             unit = tmp/(proc+'.c')
             with unit.open('w') as output:
                 subprocess.run([native,'export',src,proc,'vive_'+proc],stdout=output,check=True)

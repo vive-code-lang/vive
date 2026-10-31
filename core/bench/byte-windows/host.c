@@ -27,6 +27,25 @@ bool vive_custody(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 bool vive_siblings(uint8_t *,size_t,uint64_t,uint64_t *);
 bool vive_empty_siblings(uint8_t *,size_t,uint64_t *);
 bool vive_empty_whole(uint8_t *,size_t,uint64_t,uint64_t *);
+bool vive_nested_prefix(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+
+static void check_nested_prefix(uint8_t *end, uint8_t *dst_end) {
+    const uint64_t start = UINT64_MAX - 2;
+    const uint8_t data[] = {1, 2, 3, 4};
+    uint64_t count;
+    for (size_t length = 0; length <= sizeof data; ++length) {
+        uint8_t *src = end - length;
+        uint8_t *dst = dst_end - sizeof data;
+        memcpy(src, data, length);
+        memset(dst, 0x42, sizeof data);
+        count = 99;
+        assert(vive_nested_prefix(src, length, dst, sizeof data, 2, start, UINT64_MAX, &count)
+               == (length == sizeof data));
+        assert(count == (length == sizeof data ? length : 99));
+        for (size_t i = 0; i < sizeof data; ++i)
+            assert(dst[i] == (i < length ? (uint8_t)(data[i] ^ (start + i % 2)) : 0x42));
+    }
+}
 
 static size_t acquired, released;
 void *window_malloc(size_t bytes) { void *p = malloc(bytes); acquired += p != NULL; return p; }
@@ -50,6 +69,7 @@ int main(void) {
     assert(!mprotect(mapping + 2*page, page, PROT_READ | PROT_WRITE));
 #endif
     uint8_t *src = mapping + page - 6, *dst = mapping + 3*page - 8;
+    check_nested_prefix(mapping + page, mapping + 3*page);
     memcpy(src, (uint8_t[]){11,22,33,44,55,66}, 6);
     const uint64_t sentinel = UINT64_C(0xdeadbeef);
     uint64_t out;
