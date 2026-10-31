@@ -4,7 +4,6 @@ import argparse
 import importlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -74,7 +73,9 @@ def main():
                     label=key+'-'+entry;common=['--core-library',PROVIDER,'--core-query','compiled','--lake',lake]
                     for action,argv in [('check',['check',source]),('api',['api',source,'--entry',entry]),
                         ('context',['context',source,'--entry',entry]),('inspect',['edit','inspect',source,'--entry',entry])]:
-                        refuse(label+'-'+action,[ROOT/'surface/vive',*argv,*common],[source])
+                        invocation=([sys.executable,ROOT/'surface/tools/context.py',*argv[1:]] if action=='context'
+                            else [ROOT/'surface/vive',*argv])
+                        refuse(label+'-'+action,[*invocation,*common],[source])
                     for calls in ('inline','shared'):
                         product=directory/(entry+'-'+calls+'.vive');mapping=product.with_suffix('.map.json')
                         refuse(label+'-'+calls,[ROOT/'surface/vive','emit-core-export',source,'--entry',entry,'--calls',calls,
