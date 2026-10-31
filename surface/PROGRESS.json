@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "actual-packet-receiver-qualified-cost-gates-next",
-    "summary": "Internal Source header now executes through actual FFmpeg8.1.1 packet loop:432 histories,288 complete checked records equal stock,7600 Source calls, zero traps/publication violations. Byte runtime and six mutation gates retained. Normal admission, whole-agent minimum and uninstrumented size/performance remain open.",
+    "status": "matched-header-cost-study-running",
+    "summary": "Published actual packet qualification is preserved. Frozen equal-contract Header clients and domain holdouts now run through matched uninstrumented cost receiver d2bd3e59 with Core tools497d8008. Inspect running/failed receipts after interruption; no cost result yet. Normal bytes stay closed.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -303,7 +303,8 @@
       "surface/PLAN.md",
       "surface/STATE.md",
       "surface/PROGRESS.json",
-      "docs/research/borrowed-byte-calls.md"
+      "docs/research/borrowed-byte-calls.md",
+      "surface/tests/libraries/borrowed-bytes/av1/costs/"
     ],
     "next": [
       "Measure matched uninstrumented Source/Core authoring, bridge/binary and runtime costs; preserve Source domain guards and all error/trap/publication policies before normal admission.",
@@ -313,7 +314,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "67ccd1f23b08330798dd4e7755ef23d4e7a00414",
+    "published_checkpoint": "e943e5de",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3206,7 +3207,9 @@
     "next_cost_gate": "Matched uninstrumented controls; no whole-agent, binary or performance result yet",
     "traversal_reconciliation": "docs/research/results/borrowed-byte-calls/traversal-reconciliation.json",
     "traversal_core_tools": "497d8008",
-    "current_reviewed_sources": 662
+    "current_reviewed_sources": 662,
+    "cost_plan": "surface/tests/libraries/borrowed-bytes/av1/costs/PLAN.md",
+    "cost_receiver": "d2bd3e59"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

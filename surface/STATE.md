@@ -22,6 +22,12 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: packet receiver qualified; evaluate costs and admission limits
 
+Packet checkpoint `e943e5de` is pushed and its board delivery is confirmed.
+The [matched header cost study](tests/libraries/borrowed-bytes/av1/costs/PLAN.md)
+freezes equal-contract clients at `4725452c` and guard holdouts at `2c047996`.
+Receiver `d2bd3e59` runs with Core tools `497d8008`; a running or failed private
+receipt after interruption is not a result. The normal byte gate stays closed.
+
 Core's concrete-method traversal and span import split are preserved at merge
 `497d8008`, with paired C79 / 662 reviewed sources. Rebuilt tools regenerate all
 66 original word/byte clients with identical Source replies/APIs/maps and
