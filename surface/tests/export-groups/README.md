@@ -66,8 +66,8 @@ the retained normal receipts come from the fixed launcher.
 [Normal refusals](../../../docs/research/results/export-groups/normal-refusals.json) ·
 [S-EXPORT-002](../../spec/SPEC.md#s-export-002)
 
-Next measure the actual public command's complete compiler CPU/RSS, timings and
-artifact sizes. The earlier internal five-export speedup is its own study; it
-does not establish the public command's cost, a single-export startup gain or
-whole-agent minimum 2x savings. Provider support requires a separate immutable
-source/dependency boundary through backend admission.
+The [public cost study](COSTS.md) retains normal-command improvements and the
+small, mixed effect of import cleanup. It is separate from the earlier internal
+byte study and does not establish whole-agent minimum 2x savings. Next examine
+backend/export/link launches with matched named-export controls. Provider support
+requires a separate immutable source/dependency boundary through backend admission.

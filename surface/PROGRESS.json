@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "public-costs-retained-import-replay-running",
-    "summary": "Published pure export groups remain qualified. Actual public cost baseline90874081 retains40 groups/560 commands,12.2-34.3% lower grouped command sums with matched successful C/artifacts; extra manifest disk/stdout costs included and weaker legacy group-failure contract disclosed. Refactore30e2448 defers duplicate scalar imports; normal flow/refusal/full-unit replay is running before cost comparison. Whole-agent and byte/provider gates remain open.",
+    "status": "public-costs-qualified-bundle-control-next",
+    "summary": "Pure public groups remain qualified;904 full units pass. Actual public cost baseline and deferred replay retain40 groups/560 commands each; grouping helps these successful workflows, but import cleanup has mixed live timings. Paired snapshot72 groups/936 commands gives only0.6-1.7% median paired full-command reduction with mixed directions. Next investigate named-Core/export-many bundle controls; no new bundle admission or speed headline.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -308,7 +308,7 @@
       "surface/tests/libraries/borrowed-bytes/av1/batch/"
     ],
     "next": [
-      "Finish normal behavior/refusal/full-unit replay for deferred imports, then measure the same actual public cost protocol without concurrent checks and retain all samples.",
+      "Freeze and qualify a strong existing named-export multi-entry Core/library control with original literal oracles; inspect export-many/public ABI and batching costs before adding any Surface bundle option.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3311,7 +3311,7 @@
     "normal_native": 228,
     "normal_refusal_commands": 16,
     "focused_groups": 11,
-    "full_units": 900,
+    "full_units": 904,
     "latest_replay": "docs/research/results/export-groups/composition-normal.json",
     "latest_core_tools": "7d2c2708",
     "latest_reference": 76,
@@ -3323,6 +3323,12 @@
     "public_cost_groups": 40,
     "public_cost_commands": 560,
     "startup_refactor": "e30e2448",
-    "startup_status": "normal-replay-running"
+    "startup_status": "behavior-qualified-small-unresolved-workflow-effect",
+    "startup_normal": "docs/research/results/export-groups/dispatch-normal.json",
+    "startup_refusals": "docs/research/results/export-groups/dispatch-refusals.json",
+    "public_cost_deferred": "docs/research/results/export-groups/public-costs-deferred.json",
+    "paired_dispatch": "docs/research/results/export-groups/dispatch-paired.json",
+    "paired_groups": 72,
+    "paired_commands": 936
   }
 }

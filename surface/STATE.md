@@ -27,9 +27,14 @@ is retained in `docs/research/results/export-groups/public-costs.json`: 40 group
 560 commands, 12.2–34.3% lower grouped command sums with identical C/artifact sizes.
 Manifest/revision/stdout and extra disk costs are included; old single exports
 have a weaker group-failure contract, so this is not a whole-agent acceptance
-trial. Startup refactor `e30e2448` defers a duplicate frontend import; normal
-flow/refusal/full-unit replay is running before its cost comparison. After a
-crash inspect those receipts; do not promote running/failed data to a result.
+trial. Startup refactor `e30e2448` preserves normal 76/228 behavior and 16 CLI
+refusals. Actual sequential cost replay is mixed; controlled paired snapshots
+at `07d72b8a` retain 72 groups / 936 commands and only 0.6–1.7% median paired
+full-command reduction with mixed directions. No reliable workflow speedup is
+claimed for import cleanup. All 904 units pass. Read [costs](tests/export-groups/COSTS.md).
+Next freeze and qualify named Core/export-many controls for one multi-entry
+library, preserving the original literal oracles and default outputs; no bundle
+option is admitted yet. Core expertise was requested on the shared board.
 
 The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
 `ffc635ff`, observers `31e45bce`. Existing normal single-export baseline
