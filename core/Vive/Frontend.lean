@@ -57,6 +57,9 @@ private structure Transfer where
 
 private def transfer (p : Procedure) (pc : Nat) (words : List String) : Result Transfer := do
   let (args, rest) := words.span (fun w => w != "->" && w != "else")
+  if let ("call" :: _, ["->", label]) := (args, rest) then
+    let target ← destination p label
+    return ⟨args, target, target⟩
   match rest with
   | ["->", yes, no] => return ⟨args, ← destination p yes, ← destination p no⟩
   | ["else", no] => return ⟨args, ← nextPC p pc, ← destination p no⟩
