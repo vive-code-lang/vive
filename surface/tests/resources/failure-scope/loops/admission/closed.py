@@ -23,10 +23,10 @@ def negative(identifier):
     elif identifier=='public-resource':text=text.replace('resource Reader using','pub resource Reader using')
     elif identifier=='incoming-owner':text=text.replace('pub run(limit:Count','run(edit parent:Reader,limit:Count')
     elif identifier=='root-import-with-marker-loop':
-        text=text.replace('module reader_scope_loop;','module reader_scope_loop; import helper as h;')
+        text=text.replace('module reader_scope_loop;','module reader_scope_loop; import helper as h;').replace('\ndomain ','\npub domain ')
         files['helper.vive']='module helper;pub ping()->Bool{return true;}'
     elif identifier=='imported-marker-loop':
-        files['worker.vive']=text.replace('module reader_scope_loop;','module worker;')
+        files['worker.vive']=text.replace('module reader_scope_loop;','module worker;').replace('\ndomain ','\npub domain ')
         text='module client;import worker as w;pub idle()->Bool{return true;}'
     elif identifier.startswith('consumed-before-'):
         edge=identifier.removeprefix('consumed-before-');start=text.index('  while i<limit');end=text.index('\n  done:=close_reader(h)?;',start)
