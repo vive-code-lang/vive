@@ -15,6 +15,7 @@ class ExportGroupRefusalEvidence(unittest.TestCase):
         normal=json.loads(REPORT.with_name('normal-refusals.json').read_text())
         evidence.validate_refusals(normal)
         self.assertTrue(normal['normal_group_admission'])
+        evidence.validate_refusals(json.loads(REPORT.with_name('dispatch-refusals.json').read_text()))
 
     def test_missing_refusals_wrong_codes_or_publication_are_not_success(self):
         raw=json.loads(REPORT.read_text())

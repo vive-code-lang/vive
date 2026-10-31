@@ -12,6 +12,7 @@ REPORT=Path(__file__).resolve().parents[2]/'docs/research/results/export-groups/
 class PublicExportCosts(unittest.TestCase):
     def test_every_public_workflow_command_and_raw_sample_is_retained(self):
         evidence.validate(json.loads(REPORT.read_text()))
+        evidence.validate(json.loads(REPORT.with_name('public-costs-deferred.json').read_text()))
 
     def test_missing_samples_artifacts_scope_costs_and_inflated_claims_refuse(self):
         raw=json.loads(REPORT.read_text())
