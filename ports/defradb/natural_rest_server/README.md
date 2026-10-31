@@ -21,6 +21,7 @@ doccli collection add 'type Users { name: String age: Int }'
 doccli document add --collection-name Users '{"name":"John","age":27}'
 doc=bae-03f1335f-0558-5c3d-8f5f-c688330cccc9
 doccli document get --collection-name Users "$doc"
+doccli query "{person: Users(docID: \"$doc\") { id: _docID name age }}"
 doccli document update --collection-name Users --docID "$doc" --updater '{"age":-25}'
 doccli document delete --collection-name Users --docID "$doc"
 doccli document get --collection-name Users --show-deleted "$doc"
@@ -47,6 +48,8 @@ doccli collection describe --version-id "$users_id"
 ## Request scope
 
 A schema POST accepts one or more independent scalar collection declarations. Each collection can have one or two nullable `String`, `Int` or `Boolean` fields. Document creation accepts a single JSON object or an array of objects. The service supports point reads, updates, deletes and retained reads with `show_deleted`. HTTP request entities are limited to 4,096 bytes.
+
+The stock `defradb client query` command sends a JSON request to `POST /api/v1/graphql`. Select one collection and its scalar fields, `_docID`, or `_deleted`. The collection and fields can have aliases. Supply `docID` to select one document or omit it to scan the collection. For example, `{Users(showDeleted:true){name _deleted}}` includes retained documents. A missing document returns an empty list.
 
 An array POST returns the document IDs in input order. The service validates every member before publishing the collection journal. If a member conflicts, the request returns HTTP 409 and none of the documents are created. An empty array returns `[]`.
 

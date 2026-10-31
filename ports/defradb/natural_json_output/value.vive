@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../bootstrap_typed_fields/utf8.vive
+import ../dag_cbor_read/read.vive
 
 private table control_escape u8
   0 0 0 0 0 0 0 0 98 116 110 0 102 114 0 0
@@ -141,5 +142,65 @@ swap:
   jump swap
 done:
   set next pos
+  return ok
+end
+
+proc json_scalar_present in data:bytes present?:word ok = present err =
+  locals width:word octet:word
+  bytes.len width data
+  eq width 0 -> missing sized
+sized:
+  eq width 1 -> single value
+single:
+  bytes.load octet data 0 ?
+  eq octet 0xf6 -> missing value
+missing:
+  set present 0
+  return ok
+value:
+  set present 1
+  return ok
+end
+
+proc json_boolean in flag:word out:mutbytes at:word next?:word ok = next err =
+  locals endpos:word
+  eq flag 1 -> true false
+true:
+  bytes.write out at u32be 0x74727565 ?
+  add next at 4
+  return ok
+false:
+  eq flag 0 ?
+  bytes.write out at u32be 0x66616c73 ?
+  add endpos at 4
+  bytes.store out endpos 101 ?
+  add next endpos 1
+  return ok
+end
+
+proc json_scalar_value in declared:word data:bytes out:mutbytes at:word next?:word ok = next err =
+  locals width:word major:word argument:word payload:word endpos:word
+  bytes.len width data
+  call read_head data 0 major argument payload ?
+  eq declared 3 -> text number_or_boolean
+number_or_boolean:
+  eq payload width ?
+  eq declared 2 -> boolean integer
+boolean:
+  eq major 7 ?
+  le 20 argument ?
+  sub argument argument 20
+  call json_boolean argument out at next ?
+  return ok
+text:
+  eq major 3 ?
+  le argument 64 ?
+  add endpos payload argument
+  eq endpos width ?
+  call json_string data[payload,argument] out at next ?
+  return ok
+integer:
+  eq declared 1 ?
+  call json_integer major argument out at next ?
   return ok
 end

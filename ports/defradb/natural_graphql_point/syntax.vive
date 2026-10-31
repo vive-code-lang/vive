@@ -1,0 +1,335 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../natural_json/value_span.vive
+import ../natural_schema/sdl.vive
+import ../../../core/std/byte_copy.vive
+
+private table graphql_words u8
+  113 117 101 114 121                           # query
+  111 112 101 114 97 116 105 111 110 78 97 109 101  # operationName
+  118 97 114 105 97 98 108 101 115               # variables
+end
+private table graphql_word_offsets u8
+  0 5 18 27
+end
+
+proc graphql_name in src:bytes at:word first?:word width?:word ok = first width err =
+  locals start:word pos:word ch:word lower:word digit:word
+  call sdl_skip src at start ?
+  set pos start
+scan:
+  bytes.load ch src pos else done
+  eq ch 95 -> advance letter
+letter:
+  or lower ch 32
+  sub lower lower 97
+  lt lower 26 -> advance number
+number:
+  eq pos start -> done digit
+digit:
+  sub digit ch 48
+  lt digit 10 else done
+advance:
+  add pos pos 1
+  jump scan
+done:
+  lt start pos ?
+  set first start
+  sub width pos start
+  return ok
+end
+
+private proc graphql_word in name:bytes code?:word ok = code err =
+  locals size:word i:word start:word end:word width:word at:word index:word ch:word match:word
+  bytes.len size name
+  set i 0
+next:
+  lt i 3 else unknown
+  set start i
+  call graphql_word_offsets start ?
+  add i i 1
+  set end i
+  call graphql_word_offsets end ?
+  sub width end start
+  eq width size else next
+  set at 0
+compare:
+  lt at size else found
+  add index start at
+  set match index
+  call graphql_words match ?
+  bytes.load ch name at ?
+  eq ch match else next
+  add at at 1
+  jump compare
+found:
+  set code i
+  return ok
+unknown:
+  set code 0
+  return ok
+end
+
+proc graphql_selection in src:bytes at:word key?:word width?:word field?:word field_width?:word next?:word ok = key width field field_width next err =
+  locals start:word size:word pos:word ch:word after:word
+  call graphql_name src at start size ?
+  add after start size
+  call sdl_skip src after pos ?
+  bytes.load ch src pos else simple
+  eq ch 58 -> alias simple
+alias:
+  add after pos 1
+  call graphql_name src after field field_width ?
+  add next field field_width
+  jump done
+simple:
+  set field start
+  set field_width size
+  set next after
+done:
+  set key start
+  set width size
+  return ok
+end
+
+private proc graphql_valid_docid in id:bytes ok = err =
+  locals size:word prefix:word i:word ch:word digit:word
+  bytes.len size id
+  eq size 40 ?
+  bytes.read prefix id 0 u32be ?
+  eq prefix 0x6261652d ?
+  set i 4
+next:
+  lt i size else done
+  bytes.load ch id i ?
+  eq i 12 -> dash dash2
+dash2:
+  eq i 17 -> dash dash3
+dash3:
+  eq i 22 -> dash dash4
+dash4:
+  eq i 27 -> dash hex
+dash:
+  eq ch 45 ?
+  jump advance
+hex:
+  sub digit ch 48
+  lt digit 10 -> advance letter
+letter:
+  sub digit ch 97
+  lt digit 6 ?
+advance:
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+proc graphql_put_name in name:bytes out:mutbytes at:word next?:word ok = next err =
+  locals size:word pos:word copied:word
+  bytes.len size name
+  bytes.write out at u16le size ?
+  add pos at 2
+  call byte_copy name out[pos,size] copied ?
+  add next pos size
+  return ok
+end
+
+proc graphql_open_gap in out:mutbytes at:word end:word width:word ok = err =
+  locals from:word to:word ch:word
+  set from end
+shift:
+  lt at from else done
+  sub from from 1
+  add to from width
+  bytes.load ch out from ?
+  bytes.store out to ch ?
+  jump shift
+done:
+  return ok
+end
+
+proc graphql_operation in src:bytes selector:bytes open?:word ok = open err =
+  locals at:word pos:word ch:word name:word size:word keyword:word after:word operation:word operation_width:word selector_width:word same:word
+  bytes.len selector_width selector
+  call sdl_skip src 0 at ?
+  bytes.load ch src at ?
+  eq ch 123 -> shorthand explicit
+explicit:
+  call graphql_name src at name size ?
+  call graphql_word src[name,size] keyword ?
+  eq keyword 1 ?
+  add after name size
+  call sdl_skip src after pos ?
+  bytes.load ch src pos ?
+  eq ch 123 -> begin named
+named:
+  call graphql_name src pos operation operation_width ?
+  eq selector_width 0 -> operation_ready check_operation
+check_operation:
+  call byte_equal src[operation,operation_width] selector same ?
+  eq same 1 ?
+operation_ready:
+  add after operation operation_width
+  call sdl_punct src after 123 open ?
+  return ok
+begin:
+  eq selector_width 0 ?
+  add open pos 1
+  return ok
+shorthand:
+  eq selector_width 0 ?
+  add open at 1
+  return ok
+end
+
+proc graphql_operation_end in src:bytes at:word ok = err =
+  locals close:word end:word size:word
+  call sdl_punct src at 125 close ?
+  call sdl_skip src close end ?
+  bytes.len size src
+  eq end size ?
+  return ok
+end
+
+proc graphql_document_id in src:bytes at:word out:mutbytes next?:word empty?:word ok = next empty err =
+  locals start:word ch:word end:word size:word integer_end:word digit:word i:word
+  call sdl_skip src at start ?
+  bytes.load ch src start ?
+  eq ch 34 -> quoted number
+quoted:
+  call json_string src start out end size ?
+  call graphql_valid_docid out[0,size] -> found missing
+number:
+  call span_number src start end integer_end ?
+  eq integer_end end ?
+  bytes.load ch src end else missing
+  sub digit ch 48
+  le 10 digit ?  # a second digit after a leading zero is invalid
+  jump missing
+found:
+  set next end
+  set empty 0
+  return ok
+missing:
+  set i 0
+zero:
+  lt i 40 else done
+  bytes.store out i 0 ?
+  add i i 1
+  jump zero
+done:
+  set next end
+  set empty 1
+  return ok
+end
+
+private proc graphql_envelope in json:bytes work:mutbytes query?:word operation?:word status?:word ok = query operation status err =
+  locals n:word span:word kind:word tail:word start:word pos:word ch:word key_end:word key_width:word code:word colon:word value:word value_end:word value_kind:word flag:word seen:word had:word query_at:word operation_at:word member:word child:word marker:word
+  bytes.len n json
+  call json_value_span json 0 work span kind else malformed
+  call span_space json span tail ?
+  eq tail n else malformed
+  eq kind 6 else malformed
+  call span_space json 0 start ?
+  add start start 1
+  set seen 0
+  set query_at 0
+  set operation_at 0
+next:
+  call span_space json start pos ?
+  bytes.load ch json pos ?
+  eq ch 125 -> done read_key
+read_key:
+  call json_string json pos work key_end key_width ?
+  call graphql_word work[0,key_width] code ?
+  call span_space json key_end colon ?
+  add colon colon 1
+  call span_space json colon value ?
+  call json_value_span json value work value_end value_kind ?
+  eq code 1 -> query_key maybe_operation
+maybe_operation:
+  eq code 2 -> operation_key maybe_variables
+maybe_variables:
+  eq code 3 else unsupported
+  set flag 4
+  eq value_kind 1 -> recorded empty_object
+empty_object:
+  eq value_kind 6 else unsupported
+  add member value 1
+  call span_space json member child ?
+  bytes.load marker json child ?
+  eq marker 125 else unsupported
+  drop child
+  drop member
+  jump recorded
+operation_key:
+  set flag 2
+  eq value_kind 1 -> recorded operation_string
+operation_string:
+  eq value_kind 5 else unsupported
+  set operation_at value
+  jump recorded
+query_key:
+  eq value_kind 5 else malformed
+  set flag 1
+  set query_at value
+recorded:
+  and had seen flag
+  eq had 0 else unsupported
+  or seen seen flag
+  call span_space json value_end member ?
+  bytes.load ch json member ?
+  eq ch 125 -> done more
+more:
+  add start member 1
+  drop pos
+  drop key_end
+  drop key_width
+  drop code
+  drop colon
+  drop value
+  drop value_end
+  drop value_kind
+  drop member
+  jump next
+done:
+  and had seen 1
+  eq had 1 else malformed
+  set query query_at
+  set operation operation_at
+  set status 0
+  return ok
+unsupported:
+  set query 0
+  set operation 0
+  set status 1
+  return ok
+malformed:
+  set query 0
+  set operation 0
+  set status 2
+  return ok
+end
+
+proc graphql_request_query in json:bytes work:mutbytes selector:mutbytes query_width?:word selector_width?:word status?:word ok = query_width selector_width status err =
+  locals query:word operation:word parsed:word query_end:word size:word operation_end:word
+  call graphql_envelope json work query operation parsed ?
+  eq parsed 0 -> decode rejected
+rejected:
+  set query_width 0
+  set selector_width 0
+  set status parsed
+  return ok
+decode:
+  call json_string json query work query_end size ?
+  eq operation 0 -> no_operation operation_name
+no_operation:
+  set selector_width 0
+  jump ready
+operation_name:
+  call json_string json operation selector operation_end selector_width ?
+ready:
+  set query_width size
+  set status 0
+  return ok
+end

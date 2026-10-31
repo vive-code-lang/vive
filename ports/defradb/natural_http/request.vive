@@ -18,6 +18,7 @@ private table http_words u8
   47 97 112 105 47 118 49 47 99 111 108 108 101 99 116 105 111 110 115  # /api/v1/collections
   63 110 97 109 101 61                                       # ?name=
   63 115 104 111 119 95 100 101 108 101 116 101 100 61 116 114 117 101  # ?show_deleted=true
+  47 97 112 105 47 118 49 47 103 114 97 112 104 113 108     # /api/v1/graphql
 end
 
 # Compare a bounded byte view with one of the fixed protocol words.
@@ -777,10 +778,31 @@ end
 
 # Point document paths use the stock route and the collection in that path.
 private proc http_registry_route in line:bytes method?:word action?:word id_at?:word id_len?:word show_deleted?:word selector_at?:word selector_len?:word collection_at?:word collection_len?:word ok = method action id_at id_len show_deleted selector_at selector_len collection_at collection_len err =
-  locals space:word path:word pos:word op:word v1:word same:word ch:word name:word width:word size:word tail:word version:word code:word selector:word count:word
+  locals space:word path:word path_len:word pos:word op:word v1:word same:word ch:word name:word width:word size:word tail:word version:word code:word selector:word count:word
   call byte_find line 0 32 space ?
   call http_method line[0,space] op ?
   add path space 1
+  bytes.len size line
+  le 9 size ?
+  sub tail size 9
+  le path tail ?
+  bytes.load ch line tail ?
+  eq ch 32 ?
+  add version tail 1
+  call http_word line[version,8] 48 8 0 same ?
+  eq same 1 ?
+  drop same
+  sub path_len tail path
+  call http_word line[path,path_len] 134 15 0 same ?
+  eq same 1 -> graphql collection
+graphql:
+  eq op 1 ?
+  set code 9
+  set selector 0
+  set count 0
+  jump result
+collection:
+  drop same
   call http_word line[path,19] 18 19 0 same ?
   eq same 1 -> old_version new_version
 old_version:
@@ -804,15 +826,6 @@ point:
   set collection_len width
   return ok
 root:
-  bytes.len size line
-  le 9 size ?
-  sub tail size 9
-  bytes.load ch line tail ?
-  eq ch 32 ?
-  add version tail 1
-  drop same
-  call http_word line[version,8] 48 8 0 same ?
-  eq same 1 ?
   set selector 0
   set count 0
   eq op 1 -> register lookup

@@ -7,7 +7,7 @@
 #include "../natural_json_output/document.h"
 #include "../natural_rest/reply.h"
 #include "../natural_schema/schema.h"
-#include "registry.h"
+#include "application.h"
 
 #include <errno.h>
 #include <signal.h>
@@ -19,31 +19,6 @@
 
 bool vive_rest_schema(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
                       uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-
-struct backend {
-    pid_t pid;
-    FILE *input, *output;
-};
-
-struct application {
-    struct registry registry;
-    struct collection fixed;
-    struct backend child;
-    const struct collection *active;
-    const char *client;
-};
-
-enum { RESPONSE_HEADER_ROOM = 127 };
-struct reply {
-    uint8_t data[NATURAL_COLLECTION_METADATA_BYTES];
-    uint8_t *large;
-    uint64_t status, size;
-};
-
-struct frame {
-    uint8_t data[255];
-    size_t size;
-};
 
 static volatile sig_atomic_t listener = -1;
 static volatile sig_atomic_t stopping;
@@ -113,7 +88,7 @@ static bool start_backend(struct backend *child, const char *exe, const char *pa
     return false;
 }
 
-static bool exchange(struct backend *child, const uint8_t *request, size_t length,
+bool rest_backend_exchange(struct backend *child, const uint8_t *request, size_t length,
                      struct frame *response) {
     if (fwrite(request, 1, length, child->input) != length || fflush(child->input)) return false;
     int width = fgetc(child->output);
@@ -126,13 +101,13 @@ static bool exchange(struct backend *child, const uint8_t *request, size_t lengt
 static bool bind_backend(struct backend *child, const struct schema *schema, bool create) {
     const uint8_t query[] = {2, 1, 30};
     struct frame ack;
-    if (!exchange(child, query, sizeof(query), &ack)) return false;
+    if (!rest_backend_exchange(child, query, sizeof(query), &ack)) return false;
     if (ack.data[0] != 0) return false;
     if (ack.data[1] == 0)
         return ack.size == schema->bind_size + 1 &&
                memcmp(ack.data + 2, schema->bind + 1, schema->bind_size - 1) == 0;
     if (!create || ack.size != 2 || ack.data[1] != 7) return false;
-    return exchange(child, schema->bind, schema->bind_size, &ack) &&
+    return rest_backend_exchange(child, schema->bind, schema->bind_size, &ack) &&
            ack.size == 10 && ack.data[0] == 0 && ack.data[1] == 0;
 }
 
@@ -151,18 +126,18 @@ static bool check_store(const char *client, const char *path, const struct schem
 
 // A missing head returns the original reason-7 frame. A present head supplies
 // the binary CID for the checked historical read, including its reason bytes.
-static bool current_view(struct backend *child, const uint8_t *doc, bool inclusive,
+bool rest_current_view(struct backend *child, const uint8_t *doc, bool inclusive,
                          struct frame *view) {
     uint8_t command[80] = {42, 1, 28};
     memcpy(command + 3, doc, 40);
-    if (!exchange(child, command, 43, view)) return false;
+    if (!rest_backend_exchange(child, command, 43, view)) return false;
     if (view->size == 2 && view->data[0] == 0 && view->data[1] == 7) return true;
     if (view->size != 105 || view->data[0] != 0 || view->data[1] != 0) return false;
     command[0] = 79;
     command[2] = 29;
     memcpy(command + 43, view->data + 10, 36);
     command[79] = inclusive;
-    return exchange(child, command, sizeof(command), view) &&
+    return rest_backend_exchange(child, command, sizeof(command), view) &&
            view->data[0] == 0 && view->data[1] == 0;
 }
 
@@ -223,7 +198,7 @@ struct staged_create {
 static bool finish_batch(struct backend *child, uint8_t opcode) {
     uint8_t command[] = {2, 1, opcode};
     struct frame ack;
-    return exchange(child, command, sizeof(command), &ack) && ack.size == 2 &&
+    return rest_backend_exchange(child, command, sizeof(command), &ack) && ack.size == 2 &&
            ack.data[0] == 0 && ack.data[1] == 0;
 }
 
@@ -234,7 +209,7 @@ static bool write_batch(struct backend *child, const struct staged_create *membe
     if (!ids) return false;
     struct frame ack;
     bool pending = false, ok = false;
-    if (!exchange(child, begin, sizeof(begin), &ack) || ack.size != 2 || ack.data[0]) goto done;
+    if (!rest_backend_exchange(child, begin, sizeof(begin), &ack) || ack.size != 2 || ack.data[0]) goto done;
     if (ack.data[1]) {
         // A full journal refuses new records while its existing documents remain readable.
         if (ack.data[1] == 19) ok = reject(REST_INTERNAL, NULL, 0, reply);
@@ -243,7 +218,7 @@ static bool write_batch(struct backend *child, const struct staged_create *membe
     pending = true;
     for (size_t i = 0; i < count; ++i) {
         const uint8_t *wire = members[i].wire;
-        if (!exchange(child, wire, 1 + wire[0], &ack) || ack.size != 42 || ack.data[0]) goto done;
+        if (!rest_backend_exchange(child, wire, 1 + wire[0], &ack) || ack.size != 42 || ack.data[0]) goto done;
         if (ack.data[1] == 8 || ack.data[1] == 20) {
             ok = vive_rest_create_conflict(ack.data[1], ack.data + 2, 40, reply->data,
                                            sizeof(reply->data), &reply->status, &reply->size);
@@ -327,7 +302,7 @@ static bool document_request(struct backend *child, const struct schema *schema,
         if (handled) return true;
     }
     struct frame prior = {.size = 0}, ack;
-    if (request->method != NATURAL_HTTP_POST && !current_view(child, doc, true, &prior))
+    if (request->method != NATURAL_HTTP_POST && !rest_current_view(child, doc, true, &prior))
         return false;
     if (request->method == NATURAL_HTTP_GET ||
         (request->method == NATURAL_HTTP_PATCH && prior.data[1] == 7)) {
@@ -347,7 +322,7 @@ static bool document_request(struct backend *child, const struct schema *schema,
             command, sizeof(command), &length)) {
         return document_error(schema, request->method, body, request->body_len, reply);
     }
-    if (!exchange(child, command, length, &ack)) return false;
+    if (!rest_backend_exchange(child, command, length, &ack)) return false;
     return vive_rest_mutation_reply(request->method, schema->bind, schema->bind_size,
         command, length, ack.data, ack.size, prior.data, prior.size, doc, request->doc_len,
         work, sizeof(work), reply->data, sizeof(reply->data), &reply->status, &reply->size);
@@ -566,8 +541,19 @@ static bool register_collections(struct application *app, const uint8_t *sdl, si
     return publish_collections(app, declarations, count, reply);
 }
 
+bool rest_activate_collection(struct application *app, const struct collection *entry) {
+    if (entry == app->active) return true;
+    app->active = NULL;
+    if (!close_backend(&app->child) ||
+        !open_bound(&app->child, app->client, entry->store, &entry->schema, false)) return false;
+    app->active = entry;
+    return true;
+}
+
 static bool dispatch(struct application *app, const struct natural_http_dynamic_request *route,
                      const uint8_t *wire, struct reply *reply) {
+    if (route->request.method == NATURAL_HTTP_GRAPHQL)
+        return rest_graphql_request(app, wire + route->request.body_at, route->request.body_len, reply);
     if (route->request.method == NATURAL_HTTP_BAD_INACTIVE)
         return inactive_option_error(route, wire, reply);
     if (route->request.method == NATURAL_HTTP_COLLECTION_LOOKUP)
@@ -579,12 +565,7 @@ static bool dispatch(struct application *app, const struct natural_http_dynamic_
     if (app->registry.fd >= 0) {
         struct collection *entry = registry_find(&app->registry, name, route->collection_len);
         if (!entry) return reject(REST_NO_COLLECTION, NULL, 0, reply);
-        if (entry != app->active) {
-            app->active = NULL;
-            if (!close_backend(&app->child) ||
-                !open_bound(&app->child, app->client, entry->store, &entry->schema, false)) return false;
-            app->active = entry;
-        }
+        if (!rest_activate_collection(app, entry)) return false;
         schema = &entry->schema;
     } else if (route->collection_len != schema->name_size || memcmp(name, schema->name, schema->name_size)) {
         return reject(REST_NO_COLLECTION, NULL, 0, reply);
