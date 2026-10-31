@@ -22,7 +22,8 @@ struct point_field {
 struct point_plan {
     const uint8_t *doc;
     uint8_t flags;
-    struct point_name response, source;
+    uint64_t offset, limit;
+    struct point_name response, source, window_errors;
     struct collection *collection;
     struct point_field *fields;
     size_t field_count;

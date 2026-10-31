@@ -25,4 +25,12 @@ bool vive_point_conflict(const uint8_t *alias, size_t alias_len,
                          const uint8_t *right, size_t right_len,
                          uint8_t *work, size_t work_cap,
                          uint8_t *out, size_t out_cap, uint64_t *written);
+// Window argument 1 is limit and 2 is offset.
+bool vive_point_int_error(const uint8_t *literal, size_t literal_len, uint64_t argument, uint64_t kind,
+                          uint8_t *work, size_t work_cap,
+                          uint8_t *out, size_t out_cap, uint64_t *written);
+// Print a flat GraphQL scalar list inside the JSON error string.
+bool vive_point_window_list(const uint8_t *literal, size_t literal_len,
+                            uint8_t *work, size_t work_cap,
+                            uint8_t *out, size_t out_cap, uint64_t *written);
 #endif

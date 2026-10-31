@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../natural_json_output/value.vive
+import ../natural_json/syntax_quote.vive
 import ../../../core/std/byte_copy.vive
 import ../../../core/std/byte_order.vive
 
@@ -36,10 +37,29 @@ private table point_message_bytes u8
   111 110 32 116 104 101 32 102 105 101 108 100 115 32 116 111 32 102 101 116 99 104 32 98
   111 116 104 32 105 102 32 116 104 105 115 32 119 97 115 32 105 110 116 101 110 116 105 111
   110 97 108 46
+  # 14 '{"message":"Argument \\"'
+  123 34 109 101 115 115 97 103 101 34 58 34 65 114 103 117 109 101 110 116 32 92
+  34
+  # 15 '\\" has invalid value '
+  92 34 32 104 97 115 32 105 110 118 97 108 105 100 32 118 97 108 117 101 32
+  # 16 '.\\nExpected type \\"Int\\", found '
+  46 92 110 69 120 112 101 99 116 101 100 32 116 121 112 101 32 92 34 73 110 116
+  92 34 44 32 102 111 117 110 100 32
+  # 17 '."}'
+  46 34 125
+  # 18 'There can be only one argument named "'
+  84 104 101 114 101 32 99 97 110 32 98 101 32 111 110 108 121 32 111 110 101 32
+  97 114 103 117 109 101 110 116 32 110 97 109 101 100 32 34
+  # 19 '".'
+  34 46
+  # 20 'limit'
+  108 105 109 105 116
+  # 21 'offset'
+  111 102 102 115 101 116
 end
 
 private table point_message_offsets u16
-  0 19 28 29 43 45 49 54 55 62 80 85 106 135 211
+  0 19 28 29 43 45 49 54 55 62 80 85 106 135 211 234 255 287 290 328 330 335 341
 end
 
 private proc point_literal in part:word out:mutbytes at:word next?:word ok = next err =
@@ -294,5 +314,44 @@ finish:
   drop pos
   call point_literal 13 work after pos ?
   call point_message_object work[0,pos] out written ?
+  return ok
+end
+
+# Argument 1 selects limit and 2 selects offset. A string token is decoded;
+# syntax_quote supplies the GraphQL printer's Go quotes inside the JSON message.
+proc point_int_error in literal:bytes argument:word kind:word work:mutbytes out:mutbytes written?:word ok = written err =
+  locals width:word size:word pos:word after:word copied:word name:word
+  lt 0 argument ?
+  le argument 2 ?
+  add name argument 19
+  eq kind 2 -> duplicate scalar
+duplicate:
+  call point_literal 18 work 0 pos ?
+  call point_literal name work pos after ?
+  call point_literal 19 work after size ?
+  call point_message_object work[0,size] out written ?
+  return ok
+scalar:
+  eq kind 1 -> text token
+text:
+  call syntax_quote literal work 0 width ?
+  jump message
+token:
+  eq kind 0 ?
+  bytes.len size literal
+  call byte_copy literal work[0,size] width ?
+message:
+  call point_literal 14 out 0 pos ?
+  call point_literal name out pos after ?
+  drop pos
+  call point_literal 15 out after pos ?
+  call byte_copy work[0,width] out[pos,width] copied ?
+  add pos pos copied
+  drop after
+  call point_literal 16 out pos after ?
+  drop copied
+  call byte_copy work[0,width] out[after,width] copied ?
+  add pos after copied
+  call point_literal 17 out pos written ?
   return ok
 end

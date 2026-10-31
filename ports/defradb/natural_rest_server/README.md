@@ -51,6 +51,8 @@ A schema POST accepts one or more independent scalar collection declarations. Ea
 
 The stock `defradb client query` command sends a JSON request to `POST /api/v1/graphql`. Select one collection and its scalar fields, `_docID`, or `_deleted`. The collection and fields can have aliases. Supply `docID` to select one document or omit it to scan the collection. For example, `{Users(showDeleted:true){name _deleted}}` includes retained documents. A missing document returns an empty list.
 
+Use `offset` and `limit` to page through the visible rows. For example, `{Users(offset:2,limit:3){name}}` skips the first two documents and returns up to three. When `showDeleted:true` is set, the offset counts retained documents too. A zero or null limit leaves the number of results unbounded.
+
 An array POST returns the document IDs in input order. The service validates every member before publishing the collection journal. If a member conflicts, the request returns HTTP 409 and none of the documents are created. An empty array returns `[]`.
 
 Run the batch example to submit a duplicate, retry with two distinct documents and read both after restarting the service.

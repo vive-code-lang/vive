@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Go tests its wrapping endpoint once per Next call. Consuming the offset
+# happens inside that call, so only the first poll and polls after a yield
+# can stop at the endpoint.
+proc collection_window in limit:word offset:word consumed:word action?:word ok = action err =
+  locals endpoint:word next:word
+  eq limit 0 -> poll check_entry
+check_entry:
+  eq consumed 0 -> bound after_yield
+after_yield:
+  lt offset consumed -> bound poll
+bound:
+  add endpoint limit offset
+  le endpoint consumed -> stop poll
+poll:
+  add next consumed 1
+  le next offset -> skip emit
+stop:
+  set action 0
+  return ok
+skip:
+  set action 1
+  return ok
+emit:
+  set action 2
+  return ok
+end

@@ -1,19 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import syntax.vive
+import row_window.vive
 import ../../../core/std/byte_ranges.vive
 
 private proc point_argument in name:bytes kind?:word ok = kind err =
   locals size:word token:word tail:word
   bytes.len size name
-  eq size 5 -> id longer
-id:
   bytes.read token name 0 u32be ?
-  eq token 0x646f6349 ?  # docI
+  eq size 5 -> five longer
+five:
   bytes.load tail name 4 ?
+  eq token 0x646f6349 -> id limit  # docI
+id:
   eq tail 68 ?
   set kind 1
   return ok
+limit:
+  eq token 0x6c696d69 ?  # limi
+  eq tail 116 ?
+  set kind 4
+  return ok
 longer:
+  eq size 6 -> offset deleted
+offset:
+  eq token 0x6f666673 ?  # offs
+  bytes.read tail name 4 u16be ?
+  eq tail 0x6574 ?
+  set kind 8
+  return ok
+deleted:
   eq size 11 ?
   bytes.read token name 0 u64be ?
   eq token 0x73686f7744656c65 ?  # showDele
@@ -46,13 +60,20 @@ done:
   return ok
 end
 
-# A collection without docID scans. showDeleted applies to a scan or a point.
-private proc point_arguments in src:bytes at:word out:mutbytes next?:word flags?:word ok = next flags err =
-  locals pos:word current:word ch:word key:word width:word kind:word end:word colon:word seen:word duplicate:word selected:word value:word after:word
+# A zero window needs no bytes. Argument diagnostics precede the field records.
+private proc point_arguments in src:bytes at:word out:mutbytes first:word next?:word flags?:word field_at?:word ok = next flags field_at err =
+  locals pos:word current:word ch:word key:word width:word kind:word end:word colon:word seen:word duplicate:word selected:word value:word after:word offset:word limit:word ordinal:word events:word event_start:word cap:word room:word updated:word tag:word cursor:word
   call sdl_skip src at current ?
   bytes.load ch src current ?
+  bytes.len cap out
+  add event_start first 18
+  le event_start cap ?
+  set events event_start
   set seen 0
   set selected 0
+  set offset 0
+  set limit 0
+  set ordinal 0
   eq ch 123 -> collection arguments
 arguments:
   eq ch 40 ?
@@ -65,21 +86,47 @@ argument:
   call graphql_name src pos key width ?
   call point_argument src[key,width] kind ?
   and duplicate seen kind
-  eq duplicate 0 ?
   or seen seen kind
   add end key width
   call sdl_punct src end 58 colon ?
+  le 4 kind -> window point
+point:
+  eq duplicate 0 ?
   eq kind 1 -> id visible
 id:
-  call graphql_document_id src colon out after value ?
+  sub room cap events
+  call graphql_document_id src colon out[events,room] after value else null
+  call byte_move out events 0 40 ?
   or selected selected value
+  jump more
+null:
+  call graphql_name src colon after value ?
+  eq value 4 ?
+  bytes.read value src after u32be ?
+  eq value 0x6e756c6c ?  # null
+  add after after 4
+  call byte_fill out 0 40 0 ?
+  or selected selected 8
   jump more
 visible:
   call point_boolean src colon after value ?
   shl value value 1
   or selected selected value
+  jump more
+window:
+  select.eq tag kind 4 1 2
+  call row_window_argument src colon tag ordinal duplicate out events after value updated ?
+  set events updated
+  drop updated
+  eq kind 4 -> set_limit set_offset
+set_limit:
+  set limit value
+  jump more
+set_offset:
+  set offset value
 more:
   set current after
+  add ordinal ordinal 1
   drop pos
   drop key
   drop width
@@ -97,8 +144,25 @@ collection:
   call byte_fill out 0 40 0 ?
   or selected selected 8
 ready:
+  or value offset limit
+  eq value 0 -> errors window_data
+errors:
+  eq events event_start -> unchanged window_data
+unchanged:
   set next current
+  set field_at first
   set flags selected
+  return ok
+window_data:
+  sub width events event_start
+  bytes.write out first u16le width ?
+  add cursor first 2
+  bytes.write out cursor u64le offset ?
+  add cursor cursor 8
+  bytes.write out cursor u64le limit ?
+  set next current
+  set field_at events
+  or flags selected 128
   return ok
 end
 
@@ -166,12 +230,12 @@ done:
 end
 
 private proc point_root in src:bytes key:word width:word name:word size:word at:word out:mutbytes next?:word written?:word flags?:word ok = next written flags err =
-  locals paren:word selected:word open:word name_at:word first:word
-  call point_arguments src at out paren selected ?
-  call sdl_punct src paren 123 open ?
+  locals paren:word selected:word open:word name_at:word first:word fields:word
   call graphql_put_name src[key,width] out 40 name_at ?
   call graphql_put_name src[name,size] out name_at first ?
-  call point_fields src open out first next written ?
+  call point_arguments src at out first paren selected fields ?
+  call sdl_punct src paren 123 open ?
+  call point_fields src open out fields next written ?
   set flags selected
   return ok
 end
