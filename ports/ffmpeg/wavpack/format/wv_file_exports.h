@@ -4,9 +4,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "value-results/vive_wv_file_block.h"
 
 bool vive_wv_file_probe(const uint8_t *, size_t, uint64_t *);
-bool vive_wv_file_block(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool vive_wv_file_parameters(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool vive_wv_file_cookie(uint8_t *, size_t, uint64_t);
 bool vive_wv_file_packet_prefix(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);

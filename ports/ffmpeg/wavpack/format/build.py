@@ -23,7 +23,8 @@ def format_archive(out, native, cc, runtime, sources=HERE):
     out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE/'wv_file_exports.h', out/'wv_file_exports.h')
     groups = [(sources/(module+'.vive'), names, () if module == 'header' else (sources/'input.vive',)) for module,names in ROOTS.items()]
-    return archive_exports(out,native,runtime,cc,'wv_file_exports.h','libvive_wv_format.a',groups)
+    return archive_exports(out,native,runtime,cc,'wv_file_exports.h','libvive_wv_format.a',groups,
+                           value_roots=('wv_file_block',))
 
 
 def apply(src, patch, env):

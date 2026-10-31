@@ -29,18 +29,20 @@ bool ff_vive_wvf_fetch(uint64_t h, uint64_t pos, uint64_t *count, uint64_t *vali
                        uint64_t *seekable, uint64_t *samples_out, uint64_t *flags_out, uint64_t *channels)
 {
     WVContext *wc = wv_private(h);
-    uint64_t size = 0, v = 0, total = 0, pts = 0, samples = 0, flags = 0;
     int n = avio_read(wv_io(h), wc->block_header, sizeof(wc->block_header));
+    const struct vive_wv_file_block_result block =
+        vive_wv_file_block(wc->block_header, FFMAX(n, 0));
     *count = n;
-    *valid = vive_wv_file_block(wc->block_header, FFMAX(n, 0), &size, &v, &total, &pts, &samples, &flags);
-    *version = v;
+    *valid = block.ok;
+    *version = block.out_version;
     *seekable = !!(wv_io(h)->seekable & AVIO_SEEKABLE_NORMAL);
-    *samples_out = samples;
-    *flags_out = flags;
+    *samples_out = block.out_samples;
+    *flags_out = block.out_flags;
     *channels = wc->chan;
     wc->pos = pos;
-    wc->header = (WvHeader){.blocksize=size, .version=v, .total_samples=total, .block_idx=pts,
-                             .samples=samples, .flags=flags};
+    wc->header = (WvHeader){.blocksize=block.out_payload, .version=block.out_version,
+                             .total_samples=block.out_total, .block_idx=block.out_pts,
+                             .samples=block.out_samples, .flags=block.out_flags};
     return true;
 }
 
