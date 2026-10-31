@@ -93,3 +93,18 @@ small, mixed effect of import cleanup. It is separate from the earlier internal
 byte study and does not establish whole-agent minimum 2x savings. Next examine
 backend/export/link launches with matched named-export controls. Provider support
 requires a separate immutable source/dependency boundary through backend admission.
+
+## Bundle qualification
+
+The existing named-export control (`07e963a5`) predates the producer. Internal
+`e7f21ddb` and actual normal `14391616` both preserve all eighteen original Core/C
+products and APIs/maps across ten groups. Each passes 86 Reference / 258 native
+observations, eleven duplicate/private-helper refusals and admitted wrong-entry
+detection. Normal CLI additionally passes all sixteen refusal cases, preserving
+sources and existing destinations. All 912 units pass before retaining the two
+new normal-evidence groups. This does not broaden the pure profile.
+
+[Existing named control](../../../docs/research/results/export-groups/named-bundle-control.json) ·
+[Internal bundle](../../../docs/research/results/export-groups/bundle-candidate.json) ·
+[Actual normal bundle](../../../docs/research/results/export-groups/bundle-normal.json) ·
+[Bundle CLI refusals](../../../docs/research/results/export-groups/bundle-normal-refusals.json)

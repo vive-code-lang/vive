@@ -40,10 +40,13 @@ original Core/C products and APIs/maps match the stronger named-export control;
 432 commands repeat 86/258 reference/native observations, all eleven refusals
 and the admitted wrong-entry holdout. The candidate uses ordinary named
 exports/imports and the same completion marker. All 909 units pass before two
-new evidence groups. Optional normal `--bundle` is now implemented with the paired S-EXPORT-002
-tooling rule. Its actual normal success/refusal qualification is pending; do
-not report a pass before the receiver finishes. Default products and existing
-language/host permissions remain unchanged.
+new evidence groups. Normal `--bundle` at `14391616` now passes the actual launcher receiver with
+all eighteen original Core/C products, 86/258 observations, eleven Core refusals,
+sixteen CLI refusals and admitted wrong-entry detection. All 912 units pass
+before two new evidence groups. Paired S-EXPORT-002 review preserves Core C80
+and existing host permissions. Next compare separate C exports with `export-many`
+under the same public bundle/completion contract and one-library goal; no bundle
+speed or size claim is made yet.
 
 The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
 `ffc635ff`, observers `31e45bce`. Existing normal single-export baseline

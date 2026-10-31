@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-bundle-qualification-pending",
-    "summary": "Internal bundle producer qualifies against independent named controls. Optional normal --bundle is implemented with S-EXPORT-002 paired tooling review; normal success/refusal replay is pending, so do not claim it passed. Default products and C80 ABI remain unchanged.",
+    "status": "normal-bundle-qualified-backend-costs-next",
+    "summary": "Public --bundle at14391616 passes10 normal groups,18 exact original Core/C products,86 Reference/258 native,11 Core refusals,16 CLI refusals and wrong-entry detection. All912 units pass before two new evidence groups. Next compare identical one-library publication workflows using separate C exports vs export-many; no bundle speed/size claim yet.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -310,7 +310,7 @@
       "surface/tests/export-groups/"
     ],
     "next": [
-      "Review S-EXPORT-002 optional bundle tooling and unchanged Core VC-013 ABI; freeze/replay actual normal bundle successes and CLI refusals before publication.",
+      "Freeze matched backend costs: identical public --bundle source/failure contract and one-library goal, separate nativeC exports versus existing export-many. Include complete commands, aggregation/maps/metadata and installed bytes; preserve controls.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3313,7 +3313,7 @@
     "normal_native": 228,
     "normal_refusal_commands": 16,
     "focused_groups": 11,
-    "full_units": 909,
+    "full_units": 912,
     "latest_replay": "docs/research/results/export-groups/composition-normal.json",
     "latest_core_tools": "7d2c2708",
     "latest_reference": 76,
@@ -3348,6 +3348,12 @@
     "bundle_candidate_exact_core": 18,
     "bundle_candidate_reference": 86,
     "bundle_candidate_native": 258,
-    "bundle_normal_status": "pending"
+    "bundle_normal_status": "qualified",
+    "bundle_admission": "14391616",
+    "bundle_normal": "docs/research/results/export-groups/bundle-normal.json",
+    "bundle_normal_refusals": "docs/research/results/export-groups/bundle-normal-refusals.json",
+    "bundle_normal_reference": 86,
+    "bundle_normal_native": 258,
+    "bundle_normal_cli_refusals": 16
   }
 }

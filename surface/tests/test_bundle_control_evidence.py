@@ -52,4 +52,26 @@ class BundleCandidateEvidence(unittest.TestCase):
                 evidence.validate_flow(data)
 
 
+class BundleNormalEvidence(unittest.TestCase):
+    def reports(self):
+        return (json.loads(REPORT.with_name('bundle-normal.json').read_text()),
+            json.loads(REPORT.with_name('bundle-normal-refusals.json').read_text()))
+
+    def test_normal_launcher_runtime_and_actual_cli_refusals_qualify(self):
+        flow,refusals=self.reports()
+        self.assertEqual(flow['mode'],'normal');self.assertTrue(flow['normal_bundle_admission'])
+        evidence.validate_flow(flow)
+        importlib.import_module('surface.tests.export-groups.evidence').validate_refusals(refusals,bundle=True)
+
+    def test_false_admission_missing_flag_and_refusal_success_are_not_passes(self):
+        for defect in ('admission','flag','refusal'):
+            flow,refusals=self.reports()
+            if defect=='admission':flow['normal_bundle_admission']=False
+            elif defect=='flag':flow['commands'][0]['argv'].remove('--bundle')
+            else:refusals['commands'][0]['exit_code']=0
+            with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
+                evidence.validate_flow(flow)
+                importlib.import_module('surface.tests.export-groups.evidence').validate_refusals(refusals,bundle=True)
+
+
 if __name__=='__main__':unittest.main()
