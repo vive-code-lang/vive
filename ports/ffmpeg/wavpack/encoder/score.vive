@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../math.vive
+import ../../../../core/std/byte_io.vive
+
+# FFmpeg counts the bits first, then rounds the magnitude to index the log
+# table. Only scores of magnitudes at least 256 can stop a predictor search.
+private proc score_sample in plane:bytes at:word big:word limit:word sum:word prune?:word ok = prune err =
+  locals sample?:word cost?:word value:word sign:word bits:word rounded:word
+  call read_u32_order plane at big sample ?
+  shr sign sample 31
+  eq sign 0 -> positive negative
+negative: sub value 0 sample
+  and value value 0xffffffff
+  jump score
+positive: set value sample
+score: clz bits value
+  sub bits 64 bits
+  shr rounded value 9
+  add rounded rounded value
+  call wv_log2_scaled rounded bits cost ?
+  add sum sum cost
+  and sum sum 0xffffffff
+  lt rounded 256 -> keep threshold
+threshold: eq limit 0 -> keep check
+check: lt cost limit -> keep stop
+keep: set prune 0
+  return ok
+stop: set prune 1
+  return ok
+end
+
+proc wv_search_score in left:bytes right:bytes samples:word channels:word limit:word big:word result?:word ok = result err =
+  locals bytes:word size:word sum:word at:word prune?:word
+  le samples 0x7fffffff ?
+  shl bytes samples 2
+  bytes.len size left
+  le bytes size ?
+  and limit limit 0xffffffff
+  set sum 0
+  set at 0
+  eq channels 1 -> mono stereo_size
+stereo_size: eq channels 2 ?
+  bytes.len size right
+  le bytes size ?
+stereo: lt at bytes else scored
+  call score_sample left at big limit sum prune ?
+  eq prune 0 else pruned
+  drop prune
+  call score_sample right at big limit sum prune ?
+  eq prune 0 else pruned
+  drop prune
+  add at at 4
+  jump stereo
+mono: lt at bytes else scored
+  call score_sample left at big limit sum prune ?
+  eq prune 0 else pruned
+  drop prune
+  add at at 4
+  jump mono
+pruned: set result 0xffffffff
+  return ok
+scored: set result sum
+  return ok
+end

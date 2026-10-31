@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# One byte conveys the channel count without assigning any speakers. The
+# extended representation stores count minus one and a separate stream count.
+proc wv_channel_fields in data:bytes base:word size:word previous:word channels?:word speakers?:word consumed?:word known?:word ok = channels speakers consumed known err =
+  locals available:word start:word width:word n:word part:word level:word top:word count:word mask:word used:word recognized:word
+  bytes.len available data
+  le base available ?
+  sub available available base
+  le size available ?
+  lt 0 size ?
+  bytes.read count data base u8 ?
+  set mask 0
+  set recognized 1
+  set used size
+  eq size 1 -> done longer
+longer: le size 7 else unknown
+  le size 5 -> short_layout extended
+short_layout: set start 1
+  jump mask
+extended: add top base 2
+  bytes.read top data top u8 ?
+  and top top 15
+  shl top top 8
+  or count count top
+  add count count 1
+  set start 3
+mask: sub width size start
+  set n 0
+  set level 0
+read_mask: eq n width -> done mask_byte
+mask_byte: add top start n
+  add top top base
+  bytes.read part data top u8 ?
+  shl part part level
+  or mask mask part
+  add n n 1
+  add level level 8
+  jump read_mask
+unknown: set recognized 0
+  set used 1
+  set mask previous
+done: set channels count
+  set speakers mask
+  set consumed used
+  set known recognized
+  return ok
+end
+
+proc wv_channel_info in data:bytes previous:word channels?:word speakers?:word consumed?:word known?:word ok = channels speakers consumed known err =
+  locals size:word
+  bytes.len size data
+  call wv_channel_fields data 0 size previous channels speakers consumed known ?
+  return ok
+end

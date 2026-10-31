@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Integer and IEEE 754 bit patterns from FFmpeg 8.1.1 libavcodec/wavpack.c.
+import ../../../../core/std/bit_reader_le.vive
+
+# A WVX record starts with an independent four-byte checksum. It can end
+# closer to the packet’s actual boundary than a native bit-reader refill.
+proc wv_extra_checksum in src:bytes checksum?:word ok = checksum err =
+  bytes.read checksum src 0 u32le ?
+  return ok
+end
+
+# FFmpeg's checked bit reader saturates its cursor eight bits beyond the
+# logical end. The immutable byte view includes only actually backed padding.
+private proc wv_field in src:bytes position:word width:word cap:word value?:word ok = value err =
+  call bits_read_le src position width value ?
+  select.lt position cap position cap position
+  return ok
+end
+
+proc wv_integer_sample in src:bytes position:word limit:word sample:word extra:word width:word mask_and:word mask_or:word shift:word hybrid:word minimum:word maximum:word post:word flags:word checksum:word value?:word next?:word crc?:word ok = value next crc err =
+  locals low?:word bit:word v:word room:word hi:word key:word bound:word declared:word align:word move:word stored:word
+  and sample sample 0xffffffff
+  shr declared flags 13
+  and declared declared 31
+  sub align post declared
+  eq extra 0 -> no_side bits
+bits: eq width 0 -> extend available
+available: le position limit else no_side
+  sub room limit position
+  le width room else no_side
+  call bits_read_le src position width low ?
+  shl sample sample width
+  or sample sample low
+  and sample sample 0xffffffff
+  jump extend
+no_side: eq width 0 -> trailing absent
+absent: add declared declared width
+  add declared declared shift
+  set shift 0
+  jump extend
+trailing: eq hybrid 0 -> extend four_bytes
+four_bytes: and stored flags 3
+  eq stored 3 else extend
+  lt declared 8 else extend
+  sub move 8 declared
+  select.lt move shift move shift move
+  sub shift shift move
+  add declared declared move
+extend: and bit sample mask_and
+  or bit bit mask_or
+  add v sample bit
+  shl v v shift
+  sub v v bit
+  and v v 0xffffffff
+  eq extra 0 -> trim checksum_extra
+checksum_extra: and bit v 65535
+  mul bit bit 3
+  shr hi v 16
+  add bit bit hi
+  mul checksum checksum 9
+  add checksum checksum bit
+trim: and declared declared 31
+  add post align declared
+  eq hybrid 0 -> scale clip
+clip: sar minimum minimum declared 32
+  sar maximum maximum declared 32
+  and minimum minimum 0xffffffff
+  and maximum maximum 0xffffffff
+  xor key v 0x80000000
+  xor bound minimum 0x80000000
+  lt key bound -> low_clip high_clip
+low_clip: set v minimum
+  jump scale
+high_clip: xor bound maximum 0x80000000
+  select.lt v bound key maximum v
+scale: shl v v post
+  and value v 0xffffffff
+  set next position
+  and crc checksum 0xffffffff
+  return ok
+end
+
+proc wv_float_sample in src:bytes position:word limit:word cap:word padding:word sample:word extra:word flags:word scale:word max_exp:word checksum:word value?:word next?:word crc?:word ok = value next crc err =
+  locals start:word room:word n:word sign:word exp:word v:word shifted:word shift:word bits?:word mask:word tmp:word
+  set start position
+  eq extra 0 -> classify physical
+physical: add room limit padding
+  add n position 33
+  le n room else missing
+classify: and sample sample 0xffffffff
+  eq sample 0 -> zero nonzero
+nonzero: shl v sample scale
+  and v v 0xffffffff
+  shr sign v 31
+  eq sign 0 -> magnitude negative
+negative: sub v 0 v
+  and v v 0xffffffff
+magnitude: le 0x01000000 v -> exceptional normal
+exceptional: eq extra 0 -> approximate literal_exception
+approximate: set exp max_exp
+reduce: and n v 0x0f000000
+  eq n 0 -> approximate_done right_shift
+right_shift: shr v v 1
+  add exp exp 1
+  jump reduce
+approximate_done: and exp exp 255
+  jump trim
+literal_exception: set exp 255
+  set v 0
+read_exception: call wv_field src position 1 cap bits else missing
+  eq bits 0 -> commit mantissa
+mantissa: drop bits
+  call wv_field src position 23 cap bits else missing
+  set v bits
+  jump commit
+normal: set exp max_exp
+  eq exp 0 -> trim leading
+leading: clz n v
+  sub n 63 n
+  select.eq n v 0 0 n
+  sub shift 23 n
+  le exp shift -> denormalize normal_shift
+denormalize: sub exp exp 1
+  set shift exp
+normal_shift: sub exp exp shift
+  eq shift 0 -> trim restore
+restore: shl v v shift
+  and n flags 1
+  lt 0 n -> ones same
+same: eq extra 0 -> trim same_flag
+same_flag: and n flags 2
+  eq n 0 -> sent same_bit
+same_bit: call wv_field src position 1 cap bits else missing
+  eq bits 0 -> not_same ones
+not_same: drop bits
+sent: and n flags 4
+  eq n 0 -> trim tail
+tail: call wv_field src position shift cap bits else missing
+  or v v bits
+  jump trim
+ones: shl mask 1 shift
+  sub mask mask 1
+  or v v mask
+trim: and v v 0x007fffff
+  jump commit
+zero: set sign 0
+  set exp 0
+  set v 0
+  eq extra 0 -> commit zeros
+zeros: and n flags 8
+  eq n 0 -> commit zero_bit
+zero_bit: call wv_field src position 1 cap bits else missing
+  eq bits 0 -> zero_sign subnormal
+subnormal: drop bits
+  call wv_field src position 23 cap bits else missing
+  set v bits
+  drop bits
+  lt max_exp 25 -> read_sign exponent
+exponent: call wv_field src position 8 cap bits else missing
+  set exp bits
+  drop bits
+  jump read_sign
+zero_sign: drop bits
+  and n flags 16
+  eq n 0 -> commit read_sign
+read_sign: call wv_field src position 1 cap bits else missing
+  set sign bits
+commit: mul checksum checksum 27
+  mul tmp v 9
+  add checksum checksum tmp
+  mul tmp exp 3
+  add checksum checksum tmp
+  add checksum checksum sign
+  and crc checksum 0xffffffff
+  shl tmp sign 31
+  shl n exp 23
+  or tmp tmp n
+  or value tmp v
+  set next position
+  return ok
+missing: set value 0
+  set next start
+  and crc checksum 0xffffffff
+  return ok
+end

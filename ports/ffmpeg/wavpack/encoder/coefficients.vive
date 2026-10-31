@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../records.vive
+import ../../../../core/std/byte_io.vive
+
+# The encoder clips its predictor weights to [-1024, 1024]. Positive values
+# get the same small correction as the publisher before rounding to eight bits.
+private proc store_weight in input:word code?:word ok = code err =
+  locals value:word sign:word n:word
+  sext value input 32
+  shr sign value 63
+  eq sign 0 -> positive negative
+negative: sub n 0 value
+  select.lt n 1024 n 1024 n
+  sub value 0 n
+  jump round
+positive: select.lt value 1024 value 1024 value
+  add n value 64
+  shr n n 7
+  sub value value n
+round: add value value 4
+  sar value value 3 32
+  and code value 255
+  return ok
+end
+
+private proc read_weight in passes:bytes at:word big:word code?:word ok = code err =
+  locals value?:word
+  call read_u32_order passes at big value ?
+  call store_weight value code ?
+  return ok
+end
+
+private proc write_weight in dst:mutbytes pos:word passes:mutbytes at:word big:word ok = err =
+  locals packed?:word value:word sign:word n:word
+  call read_weight passes at big packed ?
+  bytes.write dst pos u8 packed ?
+  sext value packed 8
+  shl value value 3
+  shr sign value 63
+  eq sign 0 -> positive update
+positive: add n value 64
+  shr n n 7
+  add value value n
+update: and value value 0xffffffff
+  call write_u32_order passes at big value ?
+  return ok
+end
+
+# The first record names the passes in encode order. The following record
+# omits trailing zero weights. Restore every quantized weight before running
+# the compressor's predictor so its history agrees with the decoder.
+proc wv_term_weights in dst:mutbytes passes:mutbytes count:word stride:word flags:word big:word used?:word ok = used err =
+  locals last:word index:word row:word addr:word l?:word r?:word value?:word delta?:word mono:word channels:word extent:word terms:word weight:word width:word total:word at:word pos:word n:word
+  le count 16 ?
+  le 16 stride ?
+  le stride 0xffffffff ?
+  mul n count stride
+  bytes.len extent passes
+  le n extent ?
+  and mono flags 0x40000004
+  select.eq channels mono 0 2 1
+  set last count
+search: eq last 0 -> lengths previous
+previous: sub index last 1
+  mul row index stride
+  add addr row 8
+  call read_weight passes addr big l ?
+  eq l 0 -> second found_left
+second: eq channels 1 -> trim other
+other: add addr addr 4
+  call read_weight passes addr big r ?
+  eq r 0 -> trim_right found_right
+trim_right: drop r
+trim: drop l
+  set last index
+  jump search
+found_right: drop r
+found_left: drop l
+  jump lengths
+lengths: add terms count 1
+  and terms terms 0xfffffffe
+  add at terms 2
+  mul weight last channels
+  add width weight 1
+  and width width 0xfffffffe
+  add total at 2
+  add total total width
+  bytes.len extent dst
+  le total extent ?
+  call wv_short_record dst 0 2 count ?
+  call wv_short_record dst at 3 weight ?
+  set index 0
+  set pos 2
+term: lt index count else weights
+  mul row index stride
+  call read_u32_order passes row big delta ?
+  add addr row 4
+  call read_u32_order passes addr big value ?
+  add n value 5
+  and n n 31
+  shl row delta 5
+  or n n row
+  bytes.write dst pos u8 n ?
+  drop value
+  drop delta
+  add pos pos 1
+  add index index 1
+  jump term
+weights: eq pos at -> start pad_terms
+pad_terms: bytes.write dst pos u8 0 ?
+start: add pos at 2
+  set index 0
+set_weight: lt index count else pad
+  mul row index stride
+  add addr row 8
+  lt index last -> write zero
+write: call write_weight dst pos passes addr big ?
+  add pos pos 1
+  eq channels 1 -> advance right
+right: add addr addr 4
+  call write_weight dst pos passes addr big ?
+  add pos pos 1
+  jump advance
+zero: bytes.write passes addr u64le 0 ?
+advance: add index index 1
+  jump set_weight
+pad: eq pos total -> done padding
+padding: bytes.write dst pos u8 0 ?
+done: set used total
+  return ok
+end

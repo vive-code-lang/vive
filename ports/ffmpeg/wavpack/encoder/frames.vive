@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../rates.vive
+import ../../avutil/samplefmt/format.vive
+
+import plane.vive
+
+resource WvPendingPacket job:word available:word used:word
+
+private foreign trusted nounwind proc frame_slot c ff_vive_wv_frame_slot in job:word channel:word slot?:word ok = slot err =
+private foreign trusted nounwind proc allocate c ff_vive_wv_packet_allocate in job:word bytes:word status?:word present?:word extent?:word ok = status present extent err =
+private foreign trusted nounwind proc input c ff_vive_wv_frame_input in job:word channel:word plane:word status?:word ok = status err =
+private foreign trusted nounwind proc encode_block c ff_vive_wv_encode_block in job:word flags:word used:word left:word bytes?:word status?:word ok = bytes status err =
+private foreign trusted nounwind proc publish c ff_vive_wv_packet_publish in job:word used:word index:word ok = err =
+private foreign trusted nounwind proc abandon c ff_vive_wv_packet_discard in job:word ok = err =
+
+# Produce the logical flags before the original block engine sees a channel group.
+proc wv_encoder_block in channels:word channel:word fmt:word depth:word hz:word next?:word flags?:word ok = next flags err =
+  locals width?:word planar?:word alternate?:word at:word rate:word code:word step:word header:word term:word
+  lt channel channels ?
+  call sample_info fmt width planar alternate ?
+  eq planar 1 ?
+  le fmt 8 ?
+  set at 0
+search: lt at 15 else known
+  set rate at
+  call wv_standard_rate rate ?
+  eq rate hz -> known advance
+advance: add at at 1
+  jump search
+known: shl header at 23
+  sub code width 1
+  eq fmt 8 -> floating integer
+floating: or header header 128
+  jump geometry
+integer: eq fmt 7 -> choose_depth geometry
+choose_depth: le depth 24 -> narrow geometry
+narrow: set code 2
+geometry: or header header code
+  shl term code 3
+  add term term 7
+  shl term term 18
+  or header header term
+  sub step channels channel
+  eq step 1 -> mono stereo
+mono: or header header 4
+  set step 1
+  jump mark
+stereo: or header header 32
+  set step 2
+mark: eq channel 0 -> first last
+first: or header header 2048
+last: add next channel step
+  eq next channels -> final done
+final: or header header 4096
+done: set flags header
+  return ok
+end
+
+private proc append_block in packet:WvPendingPacket flags:word external:word code?:word ok = code err =
+  locals job:word capacity:word used:word left:word bytes?:word status?:word
+  unpack packet job capacity used
+  sub left capacity used
+  call encode_block job flags used left bytes status -> result fail
+result: eq status 0 -> count old
+count: le bytes left else fail
+  add used used bytes
+old: pack packet job capacity used
+  set code status
+  return ok
+fail: pack packet job capacity used
+  set code external
+  return ok
+end
+
+private proc discard_packet in packet:WvPendingPacket ok - err -
+  locals job:word capacity:word used:word
+  unpack packet job capacity used
+  call abandon job ?
+  return ok
+end
+
+private proc finish_packet in packet:WvPendingPacket index:word code?:word ok index code err index
+  locals job:word capacity:word used:word
+  unpack packet job capacity used
+  call publish job used index -> done fail
+done: set code 0
+  return ok
+fail: pack packet job capacity used
+  call discard_packet packet -> refused refused
+refused: return err
+end
+
+proc wv_encoder_frame in job:word channels:word samples:word fmt:word depth:word hz:word index:word padding:word invalid:word nomem:word external:word status?:word ok = status err =
+  locals bytes:word capacity:word header:word limit:word slot:word channel:word remaining:word key?:word scratch:word code?:word present?:word extent?:word next?:word flags?:word failure:word handle:word claimed:word empty:word packet:WvPendingPacket
+  le 1 channels else bad
+  le channels 255 else bad
+  le samples 0x1fffffff else bad
+  shl bytes samples 2
+  select.lt scratch 1 channels 2 1
+  set slot 0
+planes: lt slot scratch else packet_size
+  call frame_slot job slot key ?
+  call wv_fit_work_plane key bytes invalid nomem code ?
+  drop key
+  eq code 0 else rejected
+  drop code
+  add slot slot 1
+  jump planes
+packet_size: mul capacity samples channels
+  shl capacity capacity 3
+  mul header channels 200
+  add capacity capacity header
+  sub limit 0x7fffffff padding
+  le capacity limit else bad
+  call allocate job capacity code present extent ?
+  eq present 0 -> unowned take
+take: set handle job
+  set claimed capacity
+  set empty 0
+  pack packet handle claimed empty
+  set failure code
+  eq code 0 else abort
+  drop code
+  le capacity extent else short
+  set channel 0
+group: lt channel channels else complete
+  call wv_encoder_block channels channel fmt depth hz next flags else malformed
+  call input job channel 0 code else malformed
+  eq code 0 else failed
+  drop code
+  sub remaining next channel
+  eq remaining 2 -> second write
+second: add remaining channel 1
+  call input job remaining 1 code else malformed
+  eq code 0 else failed
+  drop code
+write: call append_block packet flags external code else malformed
+  eq code 0 else failed
+  drop code
+  set channel next
+  drop next
+  drop flags
+  jump group
+complete: add index index samples
+  and index index 0xffffffff
+  call finish_packet packet index code -> published host_error
+published: set status code
+  return ok
+malformed: set failure external
+  jump abort
+short: set failure invalid
+  jump abort
+failed: set failure code
+abort: call discard_packet packet -> abandoned abandoned
+abandoned: set status failure
+  return ok
+unowned: eq code 0 -> host_error rejected
+rejected: set status code
+  return ok
+host_error: set status external
+  return ok
+bad: set status invalid
+  return ok
+end
