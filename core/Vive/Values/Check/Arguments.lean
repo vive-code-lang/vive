@@ -96,7 +96,7 @@ theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : Wi
 
 /-- A projected actual still occupies its original slot for call compatibility;
     its scalar bounds are read before any actual is transferred. -/
-private def callActual (d : Proc) (token : String) (position : Nat) : Result (Nat × Option CallWindow) := do
+def Check.callActual (d : Proc) (token : String) (position : Nat) : Result (Nat × Option CallWindow) := do
   if !token.contains '[' then return (← slotIndex d token, none)
   let malformed : Result (Nat × Option CallWindow) := throw s!"expected view[offset,count], got '{token}'"
   let [base, range] := token.splitOn "[" | malformed
@@ -107,7 +107,7 @@ private def callActual (d : Proc) (token : String) (position : Nat) : Result (Na
   return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
 
 /-- Collect parameter evidence from matching constructors in the checked slot types. -/
-private partial def inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
+partial def Check.inferCallBinding (name : String) (bindings : List (String × Ty)) (formal actual : Ty) :
     Result (List (String × Ty)) := do
   match formal, actual with
   | .var param, ty =>
@@ -121,6 +121,11 @@ private partial def inferCallBinding (name : String) (bindings : List (String ×
   | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
   | .ref f, .ref a | .slice f, .slice a => inferCallBinding name bindings f a
   | _, _ => return bindings
+
+def Check.inferredCallTypes (name : String) (params : List String) (bindings : List (String × Ty)) : Result (List Ty) :=
+  params.mapM fun param => match bindings.lookup param with
+    | some ty => pure ty
+    | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
 
 def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
@@ -141,9 +146,7 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTa
     | some actuals => do
       let bindings ← (callee.args.zip actuals).foldlM (fun bs (formal, actual) =>
         inferCallBinding name bs formal.ty (slotAt d actual.1).ty) []
-      callee.params.mapM fun param => match bindings.lookup param with
-        | some ty => pure ty
-        | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
+      inferredCallTypes name callee.params bindings
   unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
   let bindings := callee.params.zip types
   for (param, t) in bindings do
