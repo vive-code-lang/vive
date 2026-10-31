@@ -1,6 +1,6 @@
 # Actual packet-loop receiver
 
-**Build/integration in progress; no packet result yet.** Preserve the original
+**Internal packet receiver qualified; normal byte admission remains closed.** Preserve the original
 Core-team `packets.c`, its 18 media inputs and two 72-row tables in ignored
 research storage. The original caller is retained byte for byte as `original.c`;
 `media.json` retains the input catalogue. Both original result tables are
@@ -34,3 +34,28 @@ functional parity claim; matched size/performance gates remain later work.
 The bridge/driver retain the root project license. FFmpeg source, the AV1 port
 and retained test media keep their recorded upstream terms. No media or source
 archive is redistributed by this test directory.
+
+## Qualified local execution
+
+Receiver `ffcf5a7a` with Core tools `b9f2fff1` passes **432 actual packet
+histories**: 18 media inputs × two read sizes × two seek modes × stock/Core/Source
+× two distributions. All **288** checked Core/Source records match their local
+stock record byte for byte, including all nine metadata fields and packet data.
+Output fingerprints are retained without publishing the generated media records.
+The original aggregate tables also match. Instrumentation confirms **7,600**
+Source header calls, with zero traps or publication violations.
+
+The checked archive preflight at `6e812fe2` separately passes the original 4,381
+header cases through each instrumented Core/Source archive. The packet variant
+uses the ordinary inline Source `header` entry; the broader six-form Source
+runtime and mutation gates are separate evidence. This does not implement the
+whole packet loop in Source or promote normal syntax.
+
+[Packet receipts](../../../../../../docs/research/results/borrowed-byte-calls/packet-runtime.json) ·
+[Archive preflight](../../../../../../docs/research/results/borrowed-byte-calls/packet-library.json)
+
+The Git run pins the upstream `n8.1.1` commit above; the exact Git checkout behind
+the earlier Core-team table remains unconfirmed. Local complete-record equality
+and matching the retained table are the supported comparisons. Timings include
+test instrumentation and are not a performance result. Next measure matched
+uninstrumented authoring, compiler, binary and runtime costs before normal admission.

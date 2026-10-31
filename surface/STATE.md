@@ -20,7 +20,17 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualify byte mutations and connect the actual packet adapter
+## Current: packet receiver qualified; evaluate costs and admission limits
+
+The actual FFmpeg packet receiver at `ffcf5a7a`, tools `b9f2fff1`, passes
+432 histories over 18 real full/prefix/short-tail inputs, two read sizes, both
+seek modes, stock/Core/Source and two FFmpeg8.1.1 distributions. All 288 complete
+checked packet records match stock byte for byte, including metadata; original
+aggregate tables match too. The Source leaf is actually called 7,600 times with
+zero traps/publication violations. This is a Source header through the host's
+real packet loop, not a whole Source packet implementation or normal admission.
+The [packet reader](tests/libraries/borrowed-bytes/av1/packet/README.md) retains
+source/tool pins and limits; generated builds/media stay ignored.
 
 The byte mutation gate is now qualified at `294fddc1` with `b9f2fff1` tools:
 72 Reference / 432 guarded native correct/mutant observations, 48 actual Core

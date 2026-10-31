@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "byte-mutations-qualified-packet-integration-next",
-    "summary": "Byte checkpoint67ccd1f2 pushed/notified. Six admitted byte mistakes detected at294fddc1/toolsb9f2fff1:72 Reference/432 native correct/mutant observations,48 admitted programs; original oracle unchanged. Actual FFmpeg packet bridge/comparison is next; normal loader remains closed.",
+    "status": "actual-packet-receiver-qualified-cost-gates-next",
+    "summary": "Internal Source header now executes through actual FFmpeg8.1.1 packet loop:432 histories,288 complete checked records equal stock,7600 Source calls, zero traps/publication violations. Byte runtime and six mutation gates retained. Normal admission, whole-agent minimum and uninstrumented size/performance remain open.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,7 +306,7 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Build matched stock/Core/Surface FFmpeg packet receivers under ignored caches; compare real packet bytes and metadata on18 original media inputs and72 histories per distribution.",
+      "Measure matched uninstrumented Source/Core authoring, bridge/binary and runtime costs; preserve Source domain guards and all error/trap/publication policies before normal admission.",
       "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3183,7 +3183,25 @@
     "mutation_reference": 72,
     "mutation_native": 432,
     "mutation_admissions": 48,
-    "mutation_evidence_groups": 3
+    "mutation_evidence_groups": 3,
+    "packet_source": "ffcf5a7a",
+    "packet_core_tools": "b9f2fff1",
+    "packet_report": "docs/research/results/borrowed-byte-calls/packet-runtime.json",
+    "packet_library_report": "docs/research/results/borrowed-byte-calls/packet-library.json",
+    "packet_histories": 432,
+    "packet_exact_stock_records": 288,
+    "packet_source_header_calls": 7600,
+    "packet_profiles": [
+      "stock",
+      "core",
+      "surface"
+    ],
+    "packet_distributions": [
+      "official8.1.1",
+      "n8.1.1@239f2c73"
+    ],
+    "packet_scope": "Actual host packet loop through ordinary-inline internal Source header; no whole Source packet implementation or normal admission",
+    "next_cost_gate": "Matched uninstrumented controls; no whole-agent, binary or performance result yet"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

@@ -1,0 +1,490 @@
+{
+  "status": "passed",
+  "route": "surface-core-packet-library-preflight-v1",
+  "source_revision": "6e812fe2e3e94969d8156e4618ccd1f5af160b3f",
+  "core_tools_built_from": "b9f2fff1301663762c5f65bc9c03bb6986514995",
+  "source_dirty": false,
+  "normal_admission": false,
+  "commands": [
+    {
+      "label": "build-baseline",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/ports/ffmpeg/av1_obu/build.py",
+        "$RUNS/baseline",
+        "--cc",
+        "clang-18",
+        "--no-local-exports"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "$RUNS/baseline/libvive_av1_obu.a\n"
+    },
+    {
+      "label": "declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/ports/ffmpeg/av1_obu/header.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"av1_obu_payload_size\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"bytes\"},\"ok\":true,\"name\":\"input\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"at\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"next\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"av1_obu_header\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"bytes\"},\"ok\":true,\"name\":\"input\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"total\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"start\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"temporal\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"spatial\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"av1_sized_obu_header\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"bytes\"},\"ok\":true,\"name\":\"input\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"span\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[]}\n"
+    },
+    {
+      "label": "emit-source",
+      "argv": [
+        "$VIVE_ROOT/.venv/bin/python",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/emit.py",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/program.vive",
+        "--provider",
+        "$VIVE_ROOT/ports/ffmpeg/av1_obu/header.vive",
+        "--interface",
+        "$RUNS/interface.json",
+        "--entry",
+        "header",
+        "--storage",
+        "ordinary",
+        "--calls",
+        "inline",
+        "--output",
+        "$RUNS/generated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"status\": \"experimental-byte-view-emission\", \"normal_admission\": false, \"source\": \"module borrowed_header_candidate;\\ndomain Span=2..2147483647;\\ndomain Payload=0..2147483647;\\ndomain Kind=0..15;\\ndomain Index=0..4294967295;\\ndomain Code=0..0;\\nsum Header { Err, Ok(Span,Payload,Kind) }\\n\\nav1_sized_obu_header(view input:Bytes)->Header;\\nhelper(view input:Bytes)->Header { return av1_sized_obu_header(input); }\\npub header(view input:Bytes)->Header { return av1_sized_obu_header(input); }\\npub via(view input:Bytes)->Header { return helper(input); }\\npub window(view input:Bytes,first:Index,last:Index)->Header {\\n  return av1_sized_obu_header(input[first..last]);\\n}\\npub ignore(view input:Bytes)->Result[Span,Code] {\\n  match av1_sized_obu_header(input) {\\n    Err=>{return Err(0);}\\n    Ok(span,_,_)=>{return Ok(span);}\\n  }\\n}\\npub repeated(view input:Bytes)->Header {\\n  first:=av1_sized_obu_header(input);\\n  return av1_sized_obu_header(input);\\n}\\n\", \"api\": {\"profile\": \"scalar-0-internal-byte-views\", \"module\": \"borrowed_header_candidate\", \"domains\": {\"Kind\": [0, 15], \"Payload\": [0, 2147483647], \"Span\": [2, 2147483647]}, \"functions\": {\"header\": {\"parameters\": [[\"input\", \"Bytes\"]], \"result\": \"Header\", \"access\": {\"input\": \"view\"}}}, \"sums\": {\"Header\": [[\"Err\", []], [\"Ok\", [\"Span\", \"Payload\", \"Kind\"]]]}, \"fingerprint\": \"f60fc53d806c53754da98dca9b60d6a1cd1e093ea81d70ed65ea2893ba91dd6f\"}, \"entry\": \"header\", \"storage\": \"ordinary\", \"calls\": \"inline\", \"outputs\": 4, \"mappings\": [{\"core_line\": 14, \"line\": 11, \"column\": 47}, {\"core_line\": 15, \"line\": 11, \"column\": 47}, {\"core_line\": 16, \"line\": 11, \"column\": 47}, {\"core_line\": 17, \"line\": 11, \"column\": 47}, {\"core_line\": 19, \"line\": 11, \"column\": 47}, {\"core_line\": 20, \"line\": 11, \"column\": 47}, {\"core_line\": 21, \"line\": 11, \"column\": 47}, {\"core_line\": 22, \"line\": 11, \"column\": 47}, {\"core_line\": 23, \"line\": 11, \"column\": 47}, {\"core_line\": 24, \"line\": 11, \"column\": 47}, {\"core_line\": 25, \"line\": 11, \"column\": 47}, {\"core_line\": 26, \"line\": 11, \"column\": 47}, {\"core_line\": 27, \"line\": 11, \"column\": 47}, {\"core_line\": 29, \"line\": 11, \"column\": 47}, {\"core_line\": 30, \"line\": 11, \"column\": 47}, {\"core_line\": 31, \"line\": 11, \"column\": 47}, {\"core_line\": 32, \"line\": 11, \"column\": 47}, {\"core_line\": 33, \"line\": 11, \"column\": 47}, {\"core_line\": 34, \"line\": 11, \"column\": 47}, {\"core_line\": 35, \"line\": 11, \"column\": 47}, {\"core_line\": 36, \"line\": 11, \"column\": 47}, {\"core_line\": 38, \"line\": 11, \"column\": 40}]}\n"
+    },
+    {
+      "label": "source-admission",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/generated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 4 typed procedures\n"
+    },
+    {
+      "label": "export-source",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/generated/program.vive",
+        "surface_export",
+        "vive_surface_header"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5827
+    },
+    {
+      "label": "core-header",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/core",
+        "-Dvive_av1_sized_obu_header=vive_av1_sized_obu_header_core",
+        "-c",
+        "$RUNS/core/av1_sized_obu_header.c",
+        "-o",
+        "$RUNS/core/av1_sized_obu_header.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-bridge",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/core",
+        "-c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/packet/bridge.c",
+        "-o",
+        "$RUNS/core/packet_bridge.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-archive",
+      "argv": [
+        "ar",
+        "rcs",
+        "$RUNS/core/libvive_av1_obu.a",
+        "$RUNS/core/av1_sized_obu_header.o",
+        "$RUNS/core/packet_bridge.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-caller",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/core",
+        "-Dmain=packet_original_main",
+        "-c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.c",
+        "-o",
+        "$RUNS/core/original_headers.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-link",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/core",
+        "$RUNS/core/original_headers.o",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/packet/driver.c",
+        "$RUNS/core/libvive_av1_obu.a",
+        "-o",
+        "$RUNS/core/headers"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "core-headers",
+      "argv": [
+        "$RUNS/core/headers",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.bin"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "4381 1574 2807\n{\"calls\":4381,\"accepted\":1574,\"traps\":0,\"violations\":0}\n"
+    },
+    {
+      "label": "surface-header",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/surface",
+        "-c",
+        "$RUNS/generated/surface.c",
+        "-o",
+        "$RUNS/surface/av1_sized_obu_header.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "surface-bridge",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/surface",
+        "-DVIVE_SURFACE_PACKET",
+        "-c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/packet/bridge.c",
+        "-o",
+        "$RUNS/surface/packet_bridge.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "surface-archive",
+      "argv": [
+        "ar",
+        "rcs",
+        "$RUNS/surface/libvive_av1_obu.a",
+        "$RUNS/surface/av1_sized_obu_header.o",
+        "$RUNS/surface/packet_bridge.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "surface-caller",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/surface",
+        "-Dmain=packet_original_main",
+        "-c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.c",
+        "-o",
+        "$RUNS/surface/original_headers.o"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "surface-link",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-fPIC",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/surface",
+        "$RUNS/surface/original_headers.o",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/packet/driver.c",
+        "$RUNS/surface/libvive_av1_obu.a",
+        "-o",
+        "$RUNS/surface/headers"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "surface-headers",
+      "argv": [
+        "$RUNS/surface/headers",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.bin"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "4381 1574 2807\n{\"calls\":4381,\"accepted\":1574,\"traps\":0,\"violations\":0}\n"
+    }
+  ],
+  "headers": [
+    {
+      "profile": "core",
+      "cases": 4381,
+      "accepted": 1574,
+      "refused": 2807,
+      "stats": {
+        "calls": 4381,
+        "accepted": 1574,
+        "traps": 0,
+        "violations": 0
+      }
+    },
+    {
+      "profile": "surface",
+      "cases": 4381,
+      "accepted": 1574,
+      "refused": 2807,
+      "stats": {
+        "calls": 4381,
+        "accepted": 1574,
+        "traps": 0,
+        "violations": 0
+      }
+    }
+  ],
+  "surface": {
+    "status": "experimental-byte-view-emission",
+    "normal_admission": false,
+    "source": "module borrowed_header_candidate;\ndomain Span=2..2147483647;\ndomain Payload=0..2147483647;\ndomain Kind=0..15;\ndomain Index=0..4294967295;\ndomain Code=0..0;\nsum Header { Err, Ok(Span,Payload,Kind) }\n\nav1_sized_obu_header(view input:Bytes)->Header;\nhelper(view input:Bytes)->Header { return av1_sized_obu_header(input); }\npub header(view input:Bytes)->Header { return av1_sized_obu_header(input); }\npub via(view input:Bytes)->Header { return helper(input); }\npub window(view input:Bytes,first:Index,last:Index)->Header {\n  return av1_sized_obu_header(input[first..last]);\n}\npub ignore(view input:Bytes)->Result[Span,Code] {\n  match av1_sized_obu_header(input) {\n    Err=>{return Err(0);}\n    Ok(span,_,_)=>{return Ok(span);}\n  }\n}\npub repeated(view input:Bytes)->Header {\n  first:=av1_sized_obu_header(input);\n  return av1_sized_obu_header(input);\n}\n",
+    "api": {
+      "profile": "scalar-0-internal-byte-views",
+      "module": "borrowed_header_candidate",
+      "domains": {
+        "Kind": [
+          0,
+          15
+        ],
+        "Payload": [
+          0,
+          2147483647
+        ],
+        "Span": [
+          2,
+          2147483647
+        ]
+      },
+      "functions": {
+        "header": {
+          "parameters": [
+            [
+              "input",
+              "Bytes"
+            ]
+          ],
+          "result": "Header",
+          "access": {
+            "input": "view"
+          }
+        }
+      },
+      "sums": {
+        "Header": [
+          [
+            "Err",
+            []
+          ],
+          [
+            "Ok",
+            [
+              "Span",
+              "Payload",
+              "Kind"
+            ]
+          ]
+        ]
+      },
+      "fingerprint": "f60fc53d806c53754da98dca9b60d6a1cd1e093ea81d70ed65ea2893ba91dd6f"
+    },
+    "entry": "header",
+    "storage": "ordinary",
+    "calls": "inline",
+    "outputs": 4,
+    "mappings": [
+      {
+        "core_line": 14,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 15,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 16,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 17,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 19,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 20,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 21,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 22,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 23,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 24,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 25,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 26,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 27,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 29,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 30,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 31,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 32,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 33,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 34,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 35,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 36,
+        "line": 11,
+        "column": 47
+      },
+      {
+        "core_line": 38,
+        "line": 11,
+        "column": 40
+      }
+    ]
+  },
+  "packet_execution": false
+}
