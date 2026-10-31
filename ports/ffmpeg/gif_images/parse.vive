@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../gif_wire/fields.vive
+import ../../../core/std/byte_io.vive
+
+private proc gif_read_colors in colors:bytes dst:mutbytes big:word ok = err =
+  locals n:word i:word at:word color:word
+  bytes.len n colors
+  set i 0
+  set at 0
+entries:
+  lt i n else done
+  bytes.read color colors i u24be ?
+  or color color 0xff000000
+  call write_u32_order dst at big color ?
+  add i i 3
+  add at at 4
+  jump entries
+done:
+  return ok
+end
+
+proc gif_image_screen in src:bytes palette:mutbytes big:word columns?:word rows?:word global?:word background?:word aspect?:word after?:word ok = columns rows global background aspect after err =
+  locals width:word height:word flags:word index:word ratio:word size?:word bg:word at:word found:word
+  call gif_signature src ?
+  bytes.read width src GifScreen.width ?
+  bytes.read height src GifScreen.height ?
+  bytes.read flags src GifScreen.packed ?
+  bytes.read index src GifScreen.background ?
+  bytes.read ratio src GifScreen.aspect ?
+  call gif_color_table_bytes flags size ?
+  set bg 0
+  set found 0
+  eq size 0 -> done colors
+colors:
+  call gif_read_colors src[13,size] palette big ?
+  shl at index 2
+  eq big 0 -> little network
+little:
+  bytes.read bg palette at u32le ?
+  jump present
+network:
+  bytes.read bg palette at u32be ?
+present:
+  set found 1
+done:
+  set columns width
+  set rows height
+  set global found
+  set background bg
+  set aspect ratio
+  add after size 13
+  return ok
+end
+
+private proc gif_graphics_control in body:bytes alpha?:word method?:word ok = alpha method err =
+  locals flags:word index:word trans:word kind:word
+  bytes.read flags body GifControlBody.packed ?
+  bytes.read index body GifControlBody.transparent ?
+  and trans flags 1
+  eq trans 0 -> opaque disposal
+opaque:
+  set index 256
+disposal:
+  shr kind flags 2
+  and kind kind 7
+  le kind 3 -> done reserved
+reserved:
+  set kind 0
+done:
+  set alpha index
+  set method kind
+  return ok
+end
+
+proc gif_next_image in src:bytes start:word descriptor?:word alpha?:word disposal?:word eof?:word ok = descriptor alpha disposal eof err =
+  locals n:word at:word tag:word label:word size:word body:word index:word kind:word next?:word trans?:word method?:word stop:word
+  bytes.len n src
+  set at start
+  set index 256
+  set kind 0
+  set stop 0
+blocks:
+  lt at n else end_stream
+  bytes.load tag src at ?
+  add at at 1
+  eq tag 44 -> done extension
+extension:
+  eq tag 59 -> end_stream check
+check:
+  eq tag 33 ?
+  bytes.load label src at ?
+  add at at 1
+  bytes.load size src at ?
+  eq label 249 -> gce skip
+gce:
+  eq size 4 else skip
+  add body at 1
+  call gif_graphics_control src[body,4] trans method ?
+  set index trans
+  set kind method
+  drop trans
+  drop method
+skip:
+  call gif_subblocks_end src at next ?
+  set at next
+  drop next
+  jump blocks
+end_stream:
+  set stop 1
+done:
+  set descriptor at
+  set alpha index
+  set disposal kind
+  set eof stop
+  return ok
+end
+
+private proc gif_dimensions in body:bytes left?:word top?:word w?:word h?:word flags?:word ok = left top w h flags err =
+  locals x:word y:word width:word height:word packed:word
+  bytes.read x body GifImageBody.left ?
+  bytes.read y body GifImageBody.top ?
+  bytes.read width body GifImageBody.width ?
+  bytes.read height body GifImageBody.height ?
+  bytes.read packed body GifImageBody.packed ?
+  set left x
+  set top y
+  set w width
+  set h height
+  set flags packed
+  return ok
+end
+
+proc gif_image_descriptor in src:bytes start:word columns:word rows:word global:word palette:mutbytes big:word left?:word top?:word read_width?:word draw_width?:word draw_height?:word local?:word interlace?:word minimum?:word after?:word ok = left top read_width draw_width draw_height local interlace minimum after err =
+  locals x?:word y?:word w?:word h?:word flags?:word bytes?:word at:word n:word bits:word has:word width:word height:word visible:word room:word
+  call gif_dimensions src[start,9] x y w h flags ?
+  call gif_color_table_bytes flags bytes ?
+  add at start 9
+  set has 0
+  eq bytes 0 -> need_global colors
+need_global:
+  eq global 1 ?
+  jump geometry
+colors:
+  call gif_read_colors src[at,bytes] palette big ?
+  add at at bytes
+  set has 1
+geometry:
+  lt x columns ?
+  lt y rows ?
+  set width w
+  eq width 0 -> screen_w limit_w
+limit_w:
+  le width columns -> height_check screen_w
+screen_w:
+  set width columns
+height_check:
+  set height h
+  eq height 0 -> screen_h clip_w
+screen_h:
+  set height rows
+clip_w:
+  sub room columns x
+  set visible width
+  le visible room -> clip_h right_boundary
+right_boundary:
+  set visible room
+clip_h:
+  sub room rows y
+  le height room -> data bottom_boundary
+bottom_boundary:
+  set height room
+data:
+  bytes.load bits src at ?
+  add at at 1
+  bytes.len n src
+  lt at n ?
+  set left x
+  set top y
+  set read_width width
+  set draw_width visible
+  set draw_height height
+  set local has
+  and interlace flags 64
+  set minimum bits
+  set after at
+  return ok
+end

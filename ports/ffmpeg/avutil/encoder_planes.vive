@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/strided_disjoint.vive
+import ../../../core/std/strided_range.vive
+
+# Referenced input must fit its AVBufferRef. A bare AVFrame supplies its
+# own readable rows. Either form can repeat or overlap input rows, but the
+# packet and its required padding may not occupy any of those bytes.
+proc encoder_readable_plane in address:word base:word capacity:word borrowed:word pitch:word width:word rows:word packet:word length:word ok = err =
+  locals address_ok?:word owner_ok?:word relation?:word offset:word stride:word low:word steps:word travel:word
+  lt 0 address ?
+  lt 0 width ?
+  lt 0 rows ?
+  call byte_rows_within address 0xffffffffffffffff width rows pitch address_ok ?
+  eq address_ok 1 ?
+  eq borrowed 0 -> owned geometry
+owned:
+  le base address ?
+  sub offset address base
+  call byte_rows_within offset capacity width rows pitch owner_ok ?
+  eq owner_ok 1 ?
+geometry:
+  set low address
+  set stride pitch
+  sub steps rows 1
+  lt pitch 0x8000000000000000 -> footprint descending
+descending:
+  sub stride 0 pitch
+  mul travel steps stride
+  sub low address travel
+footprint:
+  le width stride -> compare contiguous
+contiguous:
+  mul travel steps stride
+  add width width travel
+  set rows 1
+  set stride 0
+compare:
+  call byte_rows_relation low width rows stride packet length 1 0 relation ?
+  lt relation 2 ?
+  return ok
+end

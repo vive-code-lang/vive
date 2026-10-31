@@ -54,3 +54,19 @@ proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
   select.lt out key low lower out
   return ok
 end
+
+# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+  locals value:word opposite:word changed:word sign:word
+  sub value a b
+  xor opposite a b
+  xor changed a value
+  and changed changed opposite
+  shr changed changed 63
+  eq changed 0 -> exact clamp
+clamp: shr sign a 63
+  add out 0x7fffffffffffffff sign
+  return ok
+exact: set out value
+  return ok
+end

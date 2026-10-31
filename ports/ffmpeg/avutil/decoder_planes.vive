@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/strided_disjoint.vive
+import ../../../core/std/strided_range.vive
+
+# Locate the low address of the signed row grid within an actual AVBufferRef
+# and reject active writes into either the AVPacket or its decoder padding.
+proc decoder_writable_plane in extent:word offset:word pitch:word width:word rows:word base:word packet:word readable:word low?:word step?:word ok = low step err =
+  locals fits?:word travel:word relation?:word address:word stride:word
+  lt 0 width ?
+  lt 0 rows ?
+  call byte_rows_within offset extent width rows pitch fits ?
+  eq fits 1 ?
+  add address base offset
+  le base address ?
+  set stride pitch
+  lt pitch 0x8000000000000000 -> compare descending
+descending:
+  sub stride 0 pitch
+  sub travel rows 1
+  mul travel travel stride
+  sub address address travel
+compare:
+  call byte_rows_relation address width rows stride packet readable 1 0 relation ?
+  lt relation 2 ?
+  set low address
+  set step stride
+  return ok
+end
+
+proc decoder_planes_disjoint in left:word lwidth:word lpitch:word right:word rwidth:word rpitch:word rows:word ok = err =
+  locals relation?:word
+  call byte_rows_relation left lwidth rows lpitch right rwidth rows rpitch relation ?
+  lt relation 2 ?
+  return ok
+end

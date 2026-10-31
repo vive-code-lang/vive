@@ -1,0 +1,256 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 GIF demuxer, copyright (c) 2012 Vitaliy E Sugrobov.
+import ../gif_wire/fields.vive
+
+# Positive short reads return their exact byte count. The low-order available
+# octets are placed in the word; absent bytes are zero as in avio_rl16.
+private foreign trusted nounwind proc read c ff_vive_gifd_read in job:word count:word value?:word got?:word ok = value got err =
+private foreign trusted nounwind proc app_id c ff_vive_gifd_app_id in job:word recognized?:word got?:word ok = recognized got err =
+private foreign trusted nounwind proc block_window c ff_vive_gifd_block_window in job:word pending?:word ended?:word ok = pending ended err =
+private foreign trusted nounwind proc next c ff_vive_gifd_next in job:word value?:word ok = value err =
+private foreign trusted nounwind proc seekback c ff_vive_gifd_seekback in job:word count:word ok = err =
+private foreign trusted nounwind proc position c ff_vive_gifd_tell in job:word pos?:word ok = pos err =
+private foreign trusted nounwind proc seek c ff_vive_gifd_seek in job:word pos:word ok = err =
+private foreign trusted nounwind proc skip c ff_vive_gifd_skip in job:word count:word reached?:word ok = reached err =
+private foreign trusted nounwind proc open_stream c ff_vive_gifd_stream in job:word ok = err =
+private foreign trusted nounwind proc publish c ff_vive_gifd_publish in job:word width:word height:word aspect:word frames:word duration:word rate_num:word rate_den:word reduce:word ok = err =
+private foreign trusted nounwind proc loop_count c ff_vive_gifd_loop in job:word raw:word iters:word ok = err =
+private foreign trusted nounwind proc comment_start c ff_vive_gifd_comment_start in job:word ok = err =
+private foreign trusted nounwind proc comment_read c ff_vive_gifd_comment_read in job:word size:word ok = err =
+private foreign trusted nounwind proc comment_end c ff_vive_gifd_comment_end in job:word keep:word ok = err =
+
+private proc signature in job:word begin?:word ok = begin err =
+  locals window:word b?:word pos?:word
+  call seekback job GifScreen.extent ?
+  set window 0
+scan:
+  call next job b ?
+  shl window window 8
+  or window window b
+  and window window 0xffffffffffff
+  drop b
+  eq window 0x474946383761 -> found check89
+check89:
+  eq window 0x474946383961 -> found scan
+found:
+  call position job pos ?
+  sub begin pos GifSignature.extent
+  return ok
+end
+
+private proc palette in job:word flags:word ok = err =
+  locals size?:word
+  call gif_color_table_bytes flags size ?
+  eq size 0 -> done colors
+colors:
+  call skip job size _ ?
+done:
+  return ok
+end
+
+private proc blocks in job:word ok = err =
+  locals pending?:word ended?:word reached?:word
+again:
+  call block_window job pending ended ?
+  eq ended 1 -> done boundary
+boundary:
+  drop ended
+  eq pending 0 -> next_window straddles
+straddles:
+  call skip job pending reached ?
+  eq reached 0 -> done skipped
+skipped:
+  drop reached
+next_window:
+  drop pending
+  jump again
+done:
+  return ok
+end
+
+resource Comment owner:word
+private proc close_comment in token:Comment keep:word ok keep err keep
+  locals job:word
+  unpack token job
+  call comment_end job keep ?
+  return ok
+end
+private proc finish_comment in job:word token:Comment ok job err job
+  locals size?:word
+block:
+  call read job 1 size _ else stop
+  eq size 0 -> publish contents
+contents:
+  call comment_read job size else stop
+  drop size
+  jump block
+publish:
+  call close_comment token 1 ?
+  return ok
+stop:
+  call close_comment token 0 -> failed failed
+failed:
+  return err
+end
+private proc comment in job:word ok = err =
+  locals token?:Comment owner:word
+  call comment_start job ?
+  set owner job
+  pack token owner
+  call finish_comment job token ?
+  return ok
+end
+
+private proc graphic_control in job:word default_delay:word elapsed?:word ok = elapsed err =
+  locals n?:word data?:word delay:word
+  call read job 1 n _ ?
+  eq n GifControlBody.extent -> control other
+control:
+  call read job 4 data _ ?
+  shr delay data 8
+  and delay delay 65535
+  select.eq delay delay 0 default_delay delay
+  jump tail
+other:
+  call skip job n _ ?
+  set delay 0
+tail:
+  call blocks job ?
+  set elapsed delay
+  return ok
+end
+
+# NETSCAPE2.0 and ANIMEXTS1.0 carry the same repetition record.
+# A short positive AVIO read cannot supply bytes missing from a loop record.
+private proc application in job:word stop?:word ok = stop err =
+  locals n?:word recognized?:word got?:word payload?:word size?:word count:word iters:word tag:word
+  call read job 1 n _ ?
+  eq n 0 -> end_record size_check
+size_check:
+  eq n GifAppId.extent -> identifier discard
+discard:
+  call skip job n _ ?
+  jump tail
+identifier:
+  call app_id job recognized got ?
+  eq got GifAppId.extent -> known end_record
+known:
+  eq recognized 1 -> loop_data tail
+loop_data:
+  drop n
+  call read job 1 n _ ?
+  eq n 0 -> end_record check_loop
+check_loop:
+  eq n 3 -> payload3 discard
+payload3:
+  call read job 3 payload size ?
+  eq size 3 -> check_tag end_record
+check_tag:
+  and tag payload 255
+  eq tag 1 -> save tail
+save:
+  shr count payload 8
+  select.eq iters count 0 0xffffffffffffffff count
+  call loop_count job count iters ?
+tail:
+  call blocks job ?
+  set stop 0
+  return ok
+end_record:
+  set stop 1
+  return ok
+end
+
+private proc scan in job:word default_delay:word gflags:word frames?:word ticks?:word ok = frames ticks err =
+  locals images:word duration:word type?:word subtype?:word elapsed?:word stop?:word flags?:word
+  set images 0
+  set duration 0
+  call palette job gflags ?
+record:
+  call read job 1 type _ ?
+  eq type 0x21 -> extension image_test
+image_test:
+  eq type 0x2c -> image done
+image:
+  call skip job 8 _ ?
+  call read job 1 flags _ ?
+  call palette job flags ?
+  call skip job 1 _ ?
+  call blocks job ?
+  add images images 1
+  drop flags
+  jump again
+extension:
+  call read job 1 subtype _ ?
+  eq subtype 0xfe -> text graphic_test
+text:
+  call comment job ?
+  jump ext_done
+graphic_test:
+  eq subtype 0xf9 -> graphic app_test
+graphic:
+  call graphic_control job default_delay elapsed ?
+  add duration duration elapsed
+  drop elapsed
+  jump ext_done
+app_test:
+  eq subtype 0xff -> app unknown
+app:
+  call application job stop ?
+  eq stop 1 -> done app_done
+app_done:
+  drop stop
+  jump ext_done
+unknown:
+  call blocks job ?
+ext_done:
+  drop subtype
+again:
+  drop type
+  jump record
+done:
+  set frames images
+  set ticks duration
+  return ok
+end
+
+proc gif_demux_header in job:word seekable:word default_delay:word ok = err =
+  locals begin?:word screen?:word width:word height:word flags:word aspect:word frames?:word duration?:word num:word den:word rem:word reduce:word
+  call signature job begin ?
+  call read job 7 screen _ ?
+  and width screen 65535
+  shr height screen 16
+  and height height 65535
+  lt 0 width ?
+  lt 0 height ?
+  shr flags screen 32
+  and flags flags 255
+  shr aspect screen 48
+  call open_stream job ?
+  eq seekable 0 -> stream scan_file
+stream:
+  set frames 0
+  set duration 0
+  jump describe
+scan_file:
+  call scan job default_delay flags frames duration ?
+describe:
+  call seek job begin ?
+  eq aspect 0 -> rate sar
+sar:
+  add aspect aspect 15
+rate:
+  lt 1 frames -> many single
+many:
+  divmod den rem duration frames ?
+  set num 100
+  set reduce 1
+  jump store
+single:
+  set den duration
+  select.eq num duration 0 0 100
+  set reduce 0
+store:
+  call publish job width height aspect frames duration num den reduce ?
+  return ok
+end

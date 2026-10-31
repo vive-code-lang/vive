@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_difference.vive
+import ../../../core/std/byte_search.vive
+import ../../../core/std/strided_range.vive
+
+# Decide frame disposal and the minimal changed rectangle. Keep one bottom-
+# right pixel for a wholly transparent or unchanged frame, as FFmpeg does.
+proc gif_image_crop in src:bytes first:word pitch:word ref:bytes prior:word step:word width:word height:word transparent:word offsets:word compare:word image:word left?:word top?:word w?:word h?:word disposal?:word ok = left top w h disposal err =
+  locals n:word fits?:word pos:word prev:word y:word hit?:word alpha:word begin?:word end?:word right:word bottom:word xmin:word ymin:word columns:word rows:word method:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 65535 ?
+  le height 65535 ?
+  bytes.len n src
+  call byte_rows_within first n width height pitch fits ?
+  eq fits 1 ?
+  drop fits
+  set alpha 0
+  eq image 0 else opaque
+  lt transparent 256 else opaque
+  set y 0
+  set pos first
+find_alpha:
+  call byte_find src[pos,width] 0 transparent hit ?
+  lt hit width -> translucent search_next
+search_next:
+  drop hit
+  add pos pos pitch
+  add y y 1
+  lt y height -> find_alpha opaque
+translucent:
+  drop hit
+  set alpha 1
+  set method 2
+  eq offsets 0 -> full bounds
+opaque:
+  set method 1
+  eq offsets 0 -> full delta
+delta:
+  eq compare 0 -> full check_ref
+check_ref:
+  bytes.len n ref
+  call byte_rows_within prior n width height step fits ?
+  eq fits 1 ?
+  drop fits
+bounds:
+  set xmin width
+  set ymin height
+  set right 0
+  set bottom 0
+  set y 0
+  set pos first
+  set prev prior
+row:
+  eq alpha 0 -> compare_row alpha_row
+compare_row:
+  call byte_difference_bounds src[pos,width] ref[prev,width] begin end ?
+  jump include
+alpha_row:
+  call byte_unequal_bounds src[pos,width] transparent begin end ?
+include:
+  lt begin end else next
+  lt begin xmin -> lower keep_left
+lower:
+  set xmin begin
+keep_left:
+  lt right end -> upper keep_right
+upper:
+  set right end
+keep_right:
+  lt y ymin -> first_active last_active
+first_active:
+  set ymin y
+last_active:
+  add bottom y 1
+next:
+  drop begin
+  drop end
+  add pos pos pitch
+  add prev prev step
+  add y y 1
+  lt y height -> row extent
+extent:
+  eq right 0 -> empty nonempty
+empty:
+  sub xmin width 1
+  sub ymin height 1
+  set columns 1
+  set rows 1
+  set left xmin
+  set top ymin
+  set w columns
+  set h rows
+  set disposal method
+  return ok
+nonempty:
+  sub columns right xmin
+  sub rows bottom ymin
+  set left xmin
+  set top ymin
+  set w columns
+  set h rows
+  set disposal method
+  return ok
+full:
+  set xmin 0
+  set ymin 0
+  set columns width
+  set rows height
+  set left xmin
+  set top ymin
+  set w columns
+  set h rows
+  set disposal method
+  return ok
+end
+
+# Records which input palette slots occur, so a changed-region encoder can
+# use the first unused index for unchanged pixels.
+proc gif_spare_index in src:bytes first:word pitch:word width:word height:word map:bytes seen:mutbytes spare?:word ok = spare err =
+  locals pos:word y:word x:word at:word value:word index:word tables:word
+  bytes.len tables map
+  set pos first
+  set y 0
+rows:
+  lt y height else find
+  set x 0
+pixels:
+  lt x width else next
+  add at pos x
+  bytes.load value src at ?
+  eq tables 0 -> mark remap
+remap:
+  bytes.load value map value ?
+mark:
+  bytes.store seen value 1 ?
+  add x x 1
+  jump pixels
+next:
+  add pos pos pitch
+  add y y 1
+  jump rows
+find:
+  set index 0
+slot:
+  lt index 256 else done
+  bytes.load value seen index ?
+  eq value 0 -> done advance
+advance:
+  add index index 1
+  jump slot
+done:
+  set spare index
+  return ok
+end
