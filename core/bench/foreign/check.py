@@ -65,9 +65,25 @@ def run_adapter(temp, provider, client, entries, driver, data):
     subprocess.run([exe, data], check=True, timeout=30)
 
 
+def check_batch_names(temp):
+    source = HERE / "batch-names.vive"
+    output = temp / "batch"
+    for caller in ("through_provider", "through_scalar"):
+        public = ("local_leaf", "vive_local_leaf")
+        imported = (caller, "vive_caller")
+        for first, second in ((public, imported), (imported, public)):
+            result = subprocess.run([NATIVE, "export-many", source, output, *first, *second,
+                                     "--trust-foreign-module", source], capture_output=True, text=True)
+            assert result.returncode == 1 and "conflicts with a public export in this batch" in result.stderr, result
+            assert not output.exists()
+    subprocess.run([NATIVE, "export-many", source, output, "through_provider", "vive_caller",
+                    "local_leaf", "vive_separate_leaf", "--trust-foreign-module", source], check=True)
+
+
 def main():
     with TemporaryDirectory() as directory:
         temp = Path(directory).resolve()
+        check_batch_names(temp)
         provider = EXAMPLE / "cursor.vive"
         client = EXAMPLE / "read-cursors.vive"
         alias = temp / "alias.vive"

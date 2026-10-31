@@ -55,7 +55,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
       (out / (symbol ++ ".c"), Task.spawn (fun _ => emit proc symbol))
     let units ← jobs.mapM fun (file, task) => do
       return (file, ← IO.ofExcept task.get)
-    IO.ofExcept (Values.CLI.checkRecordProviders (units.map Prod.snd))
+    IO.ofExcept (Values.CLI.checkExternalProviders (units.map Prod.snd))
     IO.FS.createDirAll out
     for (file, unit) in units do
       IO.FS.writeFile file (unit.code ++ "\n")

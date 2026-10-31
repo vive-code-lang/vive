@@ -1,3 +1,4 @@
+import Std.Data.HashSet
 import Vive.Values.CLI
 
 namespace Vive.Values.CLI
@@ -42,11 +43,13 @@ private def sharedProviders (units : List RenderedExport) (checkName : String â†
         ordered := ordered.push (name,params)
   return ordered.toList
 
-/-- Reachable record providers in one external library must agree on their
-    parameter types even when the roots emit separate translation units. -/
-def checkRecordProviders (units : List RenderedExport) : Result Unit := do
-  if units.any (fun u => u.providers.any fun (_,ps) => ps.any (Â· matches .recordOut _)) then
-    discard <| sharedProviders units fun _ => pure ()
+/-- The external roots and all their providers share the library's C
+    symbol namespace even when emitted into separate translation units. -/
+def checkExternalProviders (units : List RenderedExport) : Result Unit := do
+  if units.length < 2 || !units.any (fun u => !u.providers.isEmpty) then return
+  let names := units.foldl (fun (seen : Std.HashSet String) u => seen.insert u.symbol) {}
+  discard <| sharedProviders units fun name => do
+    if names.contains name then throw s!"foreign C symbol '{name}' conflicts with a public export in this batch"
 
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
