@@ -37,3 +37,13 @@ failed:
   add value trace n
   return ok
 end
+
+proc main in value?:word ok value err -
+  locals input:word success?:word refused?:word
+  set input 2
+  call root input success ?
+  set input 4
+  call root input refused ?
+  add value success refused
+  return ok
+end
