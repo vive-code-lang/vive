@@ -294,23 +294,20 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-terminal-fully-qualified-normal-loop-proposal-next",
-    "summary": "Private typed terminal sharing passes runtime300/900,all8 text rows with32-byte main reductions and unchanged16336-byte ELF,latest Core compatibility and public bundle86/258. Frozen b8509526 wrong-shadow/nested mutants independently admit and diverge5/7 and1/0 across8 Reference/24 native with identical cleanup. Defaults and normal loop/byte gates remain unchanged. Next prepare a distinct bounded normal-loop admission proposal/corpus before editing the public loader. All929 Surface units pass, including wrong-tail evidence.",
+    "status": "normal-loop-prechange-boundary-retrying",
+    "summary": "Published696cbf2f is qualified. Prechange loop-tool receiver now preserves editor recovery and makes modular control domains public so unrelated visibility errors do not preempt the intended loop boundary. Earlier failed/aborted runs remain private; clean-source rerun pending. No loader/spec change.",
     "paths": [
-      "surface/compiler/failure_scopes.py",
-      "surface/compiler/terminal_tails.py",
-      "surface/tests/test_terminal_tail_sharing.py",
-      "surface/tests/resources/failure-scope/loops/",
+      "surface/tests/resources/failure-scope/loops/admission/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Prepare a separate bounded normal-loop admission proposal and independent public CLI accepted/rejected cases before loader or paired spec changes; retain private resources,one acquisition outside loops,exact errors,custody and Source freshness.",
-      "Coordinate paired specification paths before any admission change; preserve private optimizer/default behavior and all earlier source/Core measurement pins."
+      "Qualify/retain96 prechange tool operations:86 S_SCOPE refusals and10 recoverable inspections marked surface-check-failed,over20 authored source groups; preserve source/output invariants before loader/spec changes.",
+      "Read Core feedback and claim paired specification paths before implementing the bounded standalone private-owner loop profile; retain old non-loop products,all source/provider freshness and closed unsupported profiles."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "e1a24cec",
+    "published_checkpoint": "696cbf2f",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1478,7 +1475,10 @@
       "chromium_documentation_layouts": 32,
       "html_pages": 403,
       "local_links": 70727
-    }
+    },
+    "normal_loop_proposal": "surface/tests/resources/failure-scope/loops/admission/PLAN.md",
+    "normal_loop_manifest": "surface/tests/resources/failure-scope/loops/admission/cases.json",
+    "normal_loop_receiver": "bc7b548c"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

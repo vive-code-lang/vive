@@ -41,7 +41,12 @@ cleanup cases and admitted wrong-break/shadow/nested controls. Their intended
 answers do not change to match the implementation.
 
 First run the manifest against the current normal loader and retain its closed
-baseline. Then qualify normal `check`, selected API, context retrieval and
+baseline: 96 tool operations, comprising 86 refusals and ten revision inspections
+that return the authored body with `validation:surface-check-failed`. That existing
+editor recovery response grants no language/emission authority and must remain
+available for repairing invalid code. Do not mistake process exit zero for a
+successful Surface check. The context interface is the existing
+`surface/tools/context.py` script, not a new Surface subcommand. Then qualify normal `check`, selected API, context retrieval and
 revision inspection for every positive form. They must describe the authored
 source and complete provider-bound revision, not an expanded body or a private
 experimental success label. Root/private-body edits and provider/retarget changes

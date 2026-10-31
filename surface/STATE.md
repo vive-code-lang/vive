@@ -20,9 +20,25 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: terminal candidate qualified; C81 compatibility retained
+## Current: normal-loop prechange boundary running
 
-Published checkpoint `e1a24cec` remains the last notified recovery point. Private
+Checkpoint `696cbf2f` is pushed and notified. The private optimization remains
+qualified and default-off; normal marked loops remain closed. A distinct
+[admission proposal and corpus](tests/resources/failure-scope/loops/admission/PLAN.md)
+is frozen at `fcf17d09`. Receiver `bc7b548c` is collecting 96 prechange tool operations over twenty
+source groups: 86 refusals and ten recoverable editor inspections that explicitly
+report `surface-check-failed`. Exit zero for that recovery response is not
+admission. Two earlier receiver assumptions failed: a nonexistent context
+subcommand, then treating recovery inspection as a refusal. Failed logs are
+retained privately; the corrected route uses the existing context script and
+preserves editor recovery. A modular fixture also needed public domain declarations to avoid an unrelated
+visibility refusal; a clean-source guard then correctly stopped an uncommitted
+protocol run. Retry from clean committed inputs and never count an incomplete
+run as a pass.
+No public loader or paired-spec admission change has occurred.
+
+
+The preceding phase is published in checkpoint `696cbf2f`. Private
 `a4daef32` passes C80 runtime receiver `3fe8d5d9`: 300 Reference / 900 native,
 including fresh controls, five holdouts and wrong-break detection. Its matched
 eight-row size gate removes 32 text bytes from each main entry and worsens no
