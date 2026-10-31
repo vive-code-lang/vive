@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# GIF87a / GIF89a wire fields shared by the container and image codec.
+import storage
+
+bytefields GifSignature 6 prefix:u32be@0 edition:u16be@4
+bytefields GifScreen 13 width:u16le@6 height:u16le@8 packed:u8@10 background:u8@11 aspect:u8@12
+# The image and graphics-control bodies start after the block introducer.
+bytefields GifImageBody 9 left:u16le@0 top:u16le@2 width:u16le@4 height:u16le@6 packed:u8@8
+bytefields GifControlBody 4 packed:u8@0 delay:u16le@1 transparent:u8@3
+bytefields GifAppId 11 first:u64be@0 last:u24be@8
+
+proc gif_signature in data:bytes ok = err =
+  locals prefix:word edition:word
+  bytes.read prefix data GifSignature.prefix ?
+  eq prefix 0x47494638 ?
+  bytes.read edition data GifSignature.edition ?
+  eq edition 0x3761 -> valid newer
+newer:
+  eq edition 0x3961 ?
+valid:
+  return ok
+end
+
+proc gif_color_table_bytes in packed:word length?:word ok = length err =
+  locals bit:word exponent:word
+  and bit packed 128
+  eq bit 0 -> absent present
+present:
+  and exponent packed 7
+  shl length 6 exponent
+  return ok
+absent:
+  set length 0
+  return ok
+end
+
+proc gif_netscape_id in data:bytes ok = err =
+  locals length:word word8:word word3:word
+  bytes.len length data
+  eq length GifAppId.extent ?
+  bytes.read word8 data GifAppId.first ?
+  eq word8 0x4e45545343415045 ?
+  bytes.read word3 data GifAppId.last ?
+  eq word3 0x322e30 ?
+  return ok
+end
+
+# Return the first byte after a complete length-prefixed sub-block chain.
+proc gif_subblocks_end in data:bytes start:word after?:word ok = after err =
+  locals n:word at:word left:word count:word
+  bytes.len n data
+  set at start
+next:
+  bytes.load count data at ?
+  add at at 1
+  eq count 0 -> done block
+block:
+  sub left n at
+  le count left ?
+  add at at count
+  jump next
+done:
+  set after at
+  return ok
+end
