@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 81.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `50d8b1fc2c74295713f9d5611985608be286f84e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 81.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2859a14942669ca1154a1fe87659954a588593ab`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2161,4 +2161,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Instantiation/Callees.lean](../Vive/Values/Instantiation/Callees.lean) |
 | [core/std/byte_difference.vive](../std/byte_difference.vive) |
 | [core/Vive/Values/SlotUse/DiscardedDivResults.lean](../Vive/Values/SlotUse/DiscardedDivResults.lean) |
+| [core/Vive/Values/Native/ContextCalls.lean](../Vive/Values/Native/ContextCalls.lean) |
 <!-- sources:end -->
