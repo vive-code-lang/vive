@@ -1,0 +1,2430 @@
+{
+  "status": "passed",
+  "route": "av1-core-byte-baseline-v1",
+  "source_revision": "136e100145eb5801996195404957de0ce9dcb6b4",
+  "core_tools_built_from": "4fd3233b8273954f193e6851f30027a9642fef2b",
+  "source_dirty": false,
+  "oracle_freeze": "65255482",
+  "surface_admitted": false,
+  "commands": [
+    {
+      "label": "compiler-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n"
+    },
+    {
+      "label": "declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/ports/ffmpeg/av1_obu/header.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"av1_obu_payload_size\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"bytes\"},\"ok\":true,\"name\":\"input\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"at\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"value\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"next\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"av1_obu_header\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"bytes\"},\"ok\":true,\"name\":\"input\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"total\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"start\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"temporal\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"spatial\",\"loanFrom\":null,\"err\":false,\"entry\":false}]},{\"params\":[],\"orderParams\":[],\"name\":\"av1_sized_obu_header\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"bytes\"},\"ok\":true,\"name\":\"input\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"span\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"payload\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"kind\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[]}\n"
+    },
+    {
+      "label": "window-admission",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/window-control.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 4 typed procedures\n"
+    },
+    {
+      "label": "original-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/Reference.lean",
+        "$VIVE_ROOT/ports/ffmpeg/av1_obu/header.vive",
+        "av1_sized_obu_header",
+        "$RUNS/original.json"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"unchanged_memory\":4381,\"refused\":2807,\"cases\":4381,\"allocations\":0,\"accepted\":1574}\n"
+    },
+    {
+      "label": "literals-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/Reference.lean",
+        "$VIVE_ROOT/ports/ffmpeg/av1_obu/header.vive",
+        "av1_sized_obu_header",
+        "$RUNS/literals.json"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"unchanged_memory\":24,\"refused\":8,\"cases\":24,\"allocations\":0,\"accepted\":16}\n"
+    },
+    {
+      "label": "windows-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/Reference.lean",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/window-control.vive",
+        "window",
+        "$RUNS/windows.json"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"unchanged_memory\":12,\"refused\":5,\"cases\":12,\"allocations\":0,\"accepted\":7}\n"
+    },
+    {
+      "label": "export-header",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export-many",
+        "$VIVE_ROOT/ports/ffmpeg/av1_obu/header.vive",
+        "$RUNS/portable",
+        "av1_sized_obu_header",
+        "vive_av1_sized_obu_header",
+        "--value-root",
+        "vive_av1_sized_obu_header"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "export-window",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/window-control.vive",
+        "window",
+        "vive_window"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5374
+    },
+    {
+      "label": "O0-header-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/portable",
+        "$RUNS/portable/vive_av1_sized_obu_header.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.c",
+        "-o",
+        "$RUNS/headers-O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "O0-original",
+      "argv": [
+        "$RUNS/headers-O0",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.bin"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "4381 1574 2807\n"
+    },
+    {
+      "label": "O0-literals",
+      "argv": [
+        "$RUNS/headers-O0",
+        "$RUNS/literals.bin"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "24 16 8\n"
+    },
+    {
+      "label": "O0-window-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/window.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/windows.c",
+        "-o",
+        "$RUNS/windows-O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "O0-left-offset-header-only",
+      "argv": [
+        "$RUNS/windows-O0",
+        "ff0a03ff",
+        "1",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O0-left-offset-empty-payload",
+      "argv": [
+        "$RUNS/windows-O0",
+        "ff1200ff",
+        "1",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,2,0,2]}\n"
+    },
+    {
+      "label": "O0-left-whole-empty",
+      "argv": [
+        "$RUNS/windows-O0",
+        "",
+        "0",
+        "0",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O0-left-empty-at-end",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "2",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O0-left-window-does-not-see-suffix",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O0-left-not-full-OBU-containment",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O0-left-inverted",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "2",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-left-end-outside-parent",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-left-empty-beyond-parent",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "3",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-left-wrapped-end",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "18446744073709551615",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-left-huge-extent",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "18446744073709551615",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-left-empty-forbidden",
+      "argv": [
+        "$RUNS/windows-O0",
+        "8a00",
+        "0",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O0-right-offset-header-only",
+      "argv": [
+        "$RUNS/windows-O0",
+        "ff0a03ff",
+        "1",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O0-right-offset-empty-payload",
+      "argv": [
+        "$RUNS/windows-O0",
+        "ff1200ff",
+        "1",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,2,0,2]}\n"
+    },
+    {
+      "label": "O0-right-whole-empty",
+      "argv": [
+        "$RUNS/windows-O0",
+        "",
+        "0",
+        "0",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O0-right-empty-at-end",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "2",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O0-right-window-does-not-see-suffix",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O0-right-not-full-OBU-containment",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O0-right-inverted",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "2",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-right-end-outside-parent",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-right-empty-beyond-parent",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "3",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-right-wrapped-end",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "18446744073709551615",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-right-huge-extent",
+      "argv": [
+        "$RUNS/windows-O0",
+        "0a03",
+        "0",
+        "18446744073709551615",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O0-right-empty-forbidden",
+      "argv": [
+        "$RUNS/windows-O0",
+        "8a00",
+        "0",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-header-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/portable",
+        "$RUNS/portable/vive_av1_sized_obu_header.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.c",
+        "-o",
+        "$RUNS/headers-O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "O2-original",
+      "argv": [
+        "$RUNS/headers-O2",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.bin"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "4381 1574 2807\n"
+    },
+    {
+      "label": "O2-literals",
+      "argv": [
+        "$RUNS/headers-O2",
+        "$RUNS/literals.bin"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "24 16 8\n"
+    },
+    {
+      "label": "O2-window-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/window.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/windows.c",
+        "-o",
+        "$RUNS/windows-O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "O2-left-offset-header-only",
+      "argv": [
+        "$RUNS/windows-O2",
+        "ff0a03ff",
+        "1",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O2-left-offset-empty-payload",
+      "argv": [
+        "$RUNS/windows-O2",
+        "ff1200ff",
+        "1",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,2,0,2]}\n"
+    },
+    {
+      "label": "O2-left-whole-empty",
+      "argv": [
+        "$RUNS/windows-O2",
+        "",
+        "0",
+        "0",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-left-empty-at-end",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "2",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-left-window-does-not-see-suffix",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-left-not-full-OBU-containment",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O2-left-inverted",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "2",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-left-end-outside-parent",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-left-empty-beyond-parent",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "3",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-left-wrapped-end",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "18446744073709551615",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-left-huge-extent",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "18446744073709551615",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-left-empty-forbidden",
+      "argv": [
+        "$RUNS/windows-O2",
+        "8a00",
+        "0",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-right-offset-header-only",
+      "argv": [
+        "$RUNS/windows-O2",
+        "ff0a03ff",
+        "1",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O2-right-offset-empty-payload",
+      "argv": [
+        "$RUNS/windows-O2",
+        "ff1200ff",
+        "1",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,2,0,2]}\n"
+    },
+    {
+      "label": "O2-right-whole-empty",
+      "argv": [
+        "$RUNS/windows-O2",
+        "",
+        "0",
+        "0",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-right-empty-at-end",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "2",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-right-window-does-not-see-suffix",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "O2-right-not-full-OBU-containment",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "O2-right-inverted",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "2",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-right-end-outside-parent",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-right-empty-beyond-parent",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "3",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-right-wrapped-end",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "18446744073709551615",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-right-huge-extent",
+      "argv": [
+        "$RUNS/windows-O2",
+        "0a03",
+        "0",
+        "18446744073709551615",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "O2-right-empty-forbidden",
+      "argv": [
+        "$RUNS/windows-O2",
+        "8a00",
+        "0",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-header-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "-I",
+        "$RUNS/portable",
+        "$RUNS/portable/vive_av1_sized_obu_header.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.c",
+        "-o",
+        "$RUNS/headers-sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "sanitized-original",
+      "argv": [
+        "$RUNS/headers-sanitized",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/headers.bin"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "4381 1574 2807\n"
+    },
+    {
+      "label": "sanitized-literals",
+      "argv": [
+        "$RUNS/headers-sanitized",
+        "$RUNS/literals.bin"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "24 16 8\n"
+    },
+    {
+      "label": "sanitized-window-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/window.c",
+        "$VIVE_ROOT/surface/tests/libraries/borrowed-bytes/av1/windows.c",
+        "-o",
+        "$RUNS/windows-sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "label": "sanitized-left-offset-header-only",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "ff0a03ff",
+        "1",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "sanitized-left-offset-empty-payload",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "ff1200ff",
+        "1",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,2,0,2]}\n"
+    },
+    {
+      "label": "sanitized-left-whole-empty",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "",
+        "0",
+        "0",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-left-empty-at-end",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "2",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-left-window-does-not-see-suffix",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-left-not-full-OBU-containment",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "sanitized-left-inverted",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "2",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-left-end-outside-parent",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-left-empty-beyond-parent",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "3",
+        "3",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-left-wrapped-end",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "18446744073709551615",
+        "1",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-left-huge-extent",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "18446744073709551615",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-left-empty-forbidden",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "8a00",
+        "0",
+        "2",
+        "left"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-right-offset-header-only",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "ff0a03ff",
+        "1",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "sanitized-right-offset-empty-payload",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "ff1200ff",
+        "1",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,2,0,2]}\n"
+    },
+    {
+      "label": "sanitized-right-whole-empty",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "",
+        "0",
+        "0",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-right-empty-at-end",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "2",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-right-window-does-not-see-suffix",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    },
+    {
+      "label": "sanitized-right-not-full-OBU-containment",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[1,5,3,1]}\n"
+    },
+    {
+      "label": "sanitized-right-inverted",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "2",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-right-end-outside-parent",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-right-empty-beyond-parent",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "3",
+        "3",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-right-wrapped-end",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "18446744073709551615",
+        "1",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-right-huge-extent",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "0a03",
+        "0",
+        "18446744073709551615",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":false,\"words\":[]}\n"
+    },
+    {
+      "label": "sanitized-right-empty-forbidden",
+      "argv": [
+        "$RUNS/windows-sanitized",
+        "8a00",
+        "0",
+        "2",
+        "right"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"ok\":true,\"words\":[0,0,0,0]}\n"
+    }
+  ],
+  "runs": [
+    {
+      "receiver": "reference",
+      "suite": "original",
+      "observed": {
+        "unchanged_memory": 4381,
+        "refused": 2807,
+        "cases": 4381,
+        "allocations": 0,
+        "accepted": 1574
+      }
+    },
+    {
+      "receiver": "reference",
+      "suite": "literals",
+      "observed": {
+        "unchanged_memory": 24,
+        "refused": 8,
+        "cases": 24,
+        "allocations": 0,
+        "accepted": 16
+      }
+    },
+    {
+      "receiver": "reference",
+      "suite": "windows",
+      "observed": {
+        "unchanged_memory": 12,
+        "refused": 5,
+        "cases": 12,
+        "allocations": 0,
+        "accepted": 7
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "original",
+      "mode": "O0",
+      "observed": [
+        4381,
+        1574,
+        2807
+      ]
+    },
+    {
+      "receiver": "native",
+      "suite": "literals",
+      "mode": "O0",
+      "observed": [
+        24,
+        16,
+        8
+      ]
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "offset-header-only",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "offset-empty-payload",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "whole-empty",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "empty-at-end",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "window-does-not-see-suffix",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "not-full-OBU-containment",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "inverted",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "end-outside-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "empty-beyond-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "wrapped-end",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "huge-extent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "left",
+      "case": "empty-forbidden",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "offset-header-only",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "offset-empty-payload",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "whole-empty",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "empty-at-end",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "window-does-not-see-suffix",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "not-full-OBU-containment",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "inverted",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "end-outside-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "empty-beyond-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "wrapped-end",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "huge-extent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O0",
+      "placement": "right",
+      "case": "empty-forbidden",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "original",
+      "mode": "O2",
+      "observed": [
+        4381,
+        1574,
+        2807
+      ]
+    },
+    {
+      "receiver": "native",
+      "suite": "literals",
+      "mode": "O2",
+      "observed": [
+        24,
+        16,
+        8
+      ]
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "offset-header-only",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "offset-empty-payload",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "whole-empty",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "empty-at-end",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "window-does-not-see-suffix",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "not-full-OBU-containment",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "inverted",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "end-outside-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "empty-beyond-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "wrapped-end",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "huge-extent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "left",
+      "case": "empty-forbidden",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "offset-header-only",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "offset-empty-payload",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "whole-empty",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "empty-at-end",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "window-does-not-see-suffix",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "not-full-OBU-containment",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "inverted",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "end-outside-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "empty-beyond-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "wrapped-end",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "huge-extent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "O2",
+      "placement": "right",
+      "case": "empty-forbidden",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "original",
+      "mode": "sanitized",
+      "observed": [
+        4381,
+        1574,
+        2807
+      ]
+    },
+    {
+      "receiver": "native",
+      "suite": "literals",
+      "mode": "sanitized",
+      "observed": [
+        24,
+        16,
+        8
+      ]
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "offset-header-only",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "offset-empty-payload",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "whole-empty",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "empty-at-end",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "window-does-not-see-suffix",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "not-full-OBU-containment",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "inverted",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "end-outside-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "empty-beyond-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "wrapped-end",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "huge-extent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "left",
+      "case": "empty-forbidden",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "offset-header-only",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "offset-empty-payload",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "whole-empty",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "empty-at-end",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "window-does-not-see-suffix",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "not-full-OBU-containment",
+      "observed": {
+        "ok": true,
+        "words": [
+          1,
+          5,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "inverted",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "end-outside-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "empty-beyond-parent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "wrapped-end",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "huge-extent",
+      "observed": {
+        "ok": false,
+        "words": []
+      }
+    },
+    {
+      "receiver": "native",
+      "suite": "windows",
+      "mode": "sanitized",
+      "placement": "right",
+      "case": "empty-forbidden",
+      "observed": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "reference_observations": 4417,
+  "native_observations": 13287,
+  "tape": {
+    "cases": 4381,
+    "unique_headers": 1886,
+    "accepted": 1574,
+    "refused": 2807,
+    "accepted_span_beyond_input": 1142
+  },
+  "scope": "Core baseline only, original header tape and literal/window controls. No Surface byte implementation, packet-loop parity, architecture/timing claim or native proof."
+}

@@ -22,6 +22,17 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: scope the real borrowed-byte AV1 connector
 
+The original AV1 Core baseline at `136e1001` with `4fd3233b` tools passes
+4,417 Reference / 13,287 native observations: the original 4,381-row tape,
+24 literal headers and 12 independent half-open-window cases. Native modes are
+O0/O2/fatal ASan/UBSan, including 72 read-only guarded-page window observations.
+This is Core-only execution; no Surface byte binder or actual packet loop is
+implemented. The [byte plan](tests/libraries/borrowed-bytes/PLAN.md), frozen
+`65255482` controls and retained baseline receipts define the next internal gate.
+Core agrees with synchronous root retention, safe-alias exclusion and ordered
+bounds checks. Preserve raw header refusal, ordinary Source Err values and
+modeled source traps as distinct publication boundaries.
+
 Published loop checkpoint `1d962454` is pushed and notified. Core requested a
 Surface caller for `av1_sized_obu_header`, now public in `73cc91b3`; `a255992e`
 is fast-forwarded locally. The endpoint takes one read-only byte view retained

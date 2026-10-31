@@ -26,3 +26,12 @@ Surface result.
 The [byte-call plan](../PLAN.md) distinguishes Core baseline, internal Surface
 integration and actual packet-loop gates. Merely inspecting this tape establishes
 no executed comparison, architecture coverage, speedup or native proof.
+
+Local Core baseline receiver `136e1001` with tools `4fd3233b` passes 4,417
+Reference / 13,287 native observations. These include all original decisions,
+24 additional literal headers and 12 half-open window cases; 72 window calls run
+against read-only memory between guard pages across O0/O2/fatal ASan/UBSan.
+Reference also checks unchanged external bytes and zero checked allocations.
+[Complete process receipts](../../../../../docs/research/results/borrowed-byte-calls/core-baseline.json)
+retain source/tool pins and all 92 commands. This remains a Core baseline,
+not a Surface byte connector or actual packet-loop replay.

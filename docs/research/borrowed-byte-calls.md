@@ -33,7 +33,11 @@ Header validity, currently available extent and caller progress are separate fac
 Core reported 4,381 portable header decisions, including 2,807 refusals, across
 its C/value interfaces and architectures. The exact tape and runner, 18 packet
 inputs and both original 72-row tables were received from Core; those observations
-remain peer-reported until local replay. No Surface parity,
+have now been inspected. At local receiver `136e1001` with tools `4fd3233b`, the
+original tape, 24 extra literals and 12 window cases pass **4,417 Reference /
+13,287 native Core observations**, including 72 read-only guarded-page windows.
+The [retained baseline](results/borrowed-byte-calls/core-baseline.json) is separate
+from the still-unrun packet/media comparisons. No Surface byte parity,
 cross-architecture execution or performance result follows from this source review.
 
 ## Gap and bounded sequence
