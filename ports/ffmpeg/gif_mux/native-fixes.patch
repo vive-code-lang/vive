@@ -1,6 +1,6 @@
 --- a/libavformat/gif.c
 +++ b/libavformat/gif.c
-@@ -76,8 +76,10 @@
+@@ -76,12 +76,14 @@
  
  static int gif_get_delay(GIFContext *gif, AVPacket *prev, AVPacket *new)
  {
@@ -13,6 +13,11 @@
      else if (!new && gif->last_delay >= 0)
          gif->duration = gif->last_delay;
      else if (prev->duration)
+-        gif->duration = prev->duration;
++        gif->duration = av_clip64(prev->duration, 0, UINT16_MAX);
+ 
+     return gif->duration;
+ }
 @@ -116,13 +118,25 @@
          if (pkt->size < off + 2)
              return AVERROR(EINVAL);

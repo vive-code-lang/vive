@@ -128,7 +128,8 @@ explicit:
   set ticks final_delay
   return ok
 packet:
-  select.eq ticks duration 0 retained duration
+  select.eq delta duration 0 retained duration
+  call i64_clamp delta 0 65535 ticks ?
   return ok
 end
 
