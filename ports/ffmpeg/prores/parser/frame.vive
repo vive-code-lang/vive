@@ -47,7 +47,8 @@ end
 # A recognized header always supplies geometry. An unrecognized pixel
 # format or interlace code preserves only that part of the previous frame.
 proc prores_frame_fields in packet:bytes tag:word width?:word height?:word coded_width?:word coded_height?:word interlace?:word pixel?:word ok = width height coded_width coded_height interlace pixel err =
-  locals n:word field:word dimensions:word flags:word alpha:word w:word h:word cw?:word fmt?:word
+  locals n:word field:word dimensions:word flags:word alpha:word
+  stage results
   bytes.len n packet
   le 28 n ?
   le n 0x7fffffff ?
@@ -60,15 +61,11 @@ proc prores_frame_fields in packet:bytes tag:word width?:word height?:word coded
   bytes.read dimensions packet 16 u32be ?
   bytes.load flags packet 20 ?
   bytes.load alpha packet 25 ?
-  call prores_pixel tag flags alpha fmt ?
-  shr w dimensions 16
-  and h dimensions 0xffff
-  call word_round_mask w 15 cw ?
-  call word_round_mask h 15 coded_height ?
-  set width w
-  set height h
-  set coded_width cw
-  set pixel fmt
+  call prores_pixel tag flags alpha pixel ?
+  shr width dimensions 16
+  and height dimensions 0xffff
+  call word_round_mask width 15 coded_width ?
+  call word_round_mask height 15 coded_height ?
   shr interlace flags 2
   and interlace interlace 3
   return ok
