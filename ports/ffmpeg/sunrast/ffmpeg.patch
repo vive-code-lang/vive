@@ -27,7 +27,7 @@
  enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
 --- a/libavcodec/sunrast.c
 +++ b/libavcodec/sunrast.c
-@@ -23,11 +23,15 @@
+@@ -23,8 +23,12 @@
  #include "libavutil/common.h"
  #include "libavutil/intreadwrite.h"
  #include "libavutil/mem.h"
@@ -36,13 +36,10 @@
  #include "codec_internal.h"
  #include "decode.h"
  #include "sunrast.h"
- 
 +#if CONFIG_LIBVIVE_SUNRAST
 +#include "sun_decode.h"
 +#else
- static int sunrast_decode_frame(AVCodecContext *avctx, AVFrame *p,
-                                 int *got_frame, AVPacket *avpkt)
- {
+ 
 @@ -223,6 +227,8 @@
      return buf - bufstart;
  }
