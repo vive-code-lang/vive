@@ -1,5 +1,5 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
-from .frontend import Emitter, PROFILE, OutcomeType, fail, export_target
+from .frontend import Emitter, PROFILE, OutcomeType, fail, export_target, is_byte_type
 
 
 class ProcedureEmitter(Emitter):
@@ -13,6 +13,9 @@ class ProcedureEmitter(Emitter):
         actuals = []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
         for child in node.children:
+            if is_byte_type(self.checked,child.type.root().name):
+                from .byte_calls import actual
+                actuals.append(actual(self,child,env));continue
             if child.type.root().name in self.checked.resources:
                 actuals.append(env[child.binding]); continue
             if isinstance(child.type.root().name, OutcomeType):
@@ -37,7 +40,8 @@ class ProcedureEmitter(Emitter):
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
                      if isinstance(kind.root().name, OutcomeType) else
-                     self.slot(kind.root().name if kind.root().name in self.checked.resources else 'word')
+                     self.slot('bytes' if is_byte_type(self.checked,kind.root().name) else
+                               kind.root().name if kind.root().name in self.checked.resources else 'word')
                      for kind in fn.parameter_types]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
         if entry:

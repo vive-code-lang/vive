@@ -14,6 +14,10 @@ PROFILE = 'scalar-0'
 EXPORT_ENTRY = 'surface_export'
 
 
+def is_byte_type(checked, kind):
+    return kind == 'Bytes' and getattr(getattr(checked, 'library', None), 'experimental_byte_views', False)
+
+
 @dataclass
 class Token:
     text: str
@@ -194,7 +198,8 @@ PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
 
 
 class Parser:
-    def __init__(self, source, *, allow_imports=False, source_name=None, experimental_nested=False, experimental_lexical=False):
+    def __init__(self, source, *, allow_imports=False, source_name=None, experimental_nested=False,
+                 experimental_lexical=False, experimental_byte_views=False):
         try:
             self.tokens = lex(source)
         except Diagnostic as error:
@@ -206,6 +211,7 @@ class Parser:
         self.allow_imports = allow_imports
         self.experimental_nested = experimental_nested
         self.experimental_lexical = experimental_lexical
+        self.experimental_byte_views = experimental_byte_views
         self.imports, self.public, self.declaration_tokens = [], set(), {}
         self.sums = {}
         self.sum_tokens = {}
@@ -540,6 +546,10 @@ class Parser:
                 self.take(')'); left = Node('call', name, value=name.text, children=args)
             else:
                 left = Node('name', name, value=name.text)
+        if self.experimental_byte_views and self.accept('['):
+            first=self.expression(0,depth+1);self.take('..')
+            last=self.expression(0,depth+1);self.take(']')
+            left=Node('byte_window',left.token,children=[left,first,last])
         while self.token.text == '?':
             left = Node('propagate', self.take(), children=[left])
         comparisons = set()
@@ -604,13 +614,16 @@ class Checked:
         self._ownership_validated = False
         self.source = source
         self.library, self.externals = library, {}
-        parser = parsed if parsed is not None else Parser(source)
+        parser = parsed if parsed is not None else Parser(source,
+            experimental_byte_views=getattr(library,'experimental_byte_views',False))
         self.module, self.domains, self.functions = parser.parse()
         self.sums = parser.sums
         self.resources = parser.resources
         self.api_resource_names = set()
         self.core_instances, self.resource_core_types = {}, {}
         self.resource_core_names = dict(getattr(library, 'resources', {}))
+        from .byte_calls import prepare as prepare_bytes
+        prepare_bytes(self,parser)
         from .operation_units import prepare
         prepare(self, parser)
         self.prepare_core_instances()
@@ -651,7 +664,11 @@ class Checked:
             for param, kind in fn.params:
                 mode = fn.modes.get(param.text)
                 annotation = fn.annotations.get(param.text)
-                if isinstance(annotation, OutcomeType) or annotation in self.sums:
+                if annotation == 'Bytes' and getattr(library,'experimental_byte_views',False):
+                    if mode != 'view':
+                        fail('S_VIEW','byte roots require explicit view access',param)
+                    fn.parameter_types.append(Type('Bytes'))
+                elif isinstance(annotation, OutcomeType) or annotation in self.sums:
                     if fn.body is None or mode:
                         fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
                     fn.parameter_types.append(self.named_type(annotation, kind))
@@ -691,8 +708,11 @@ class Checked:
                         if (owners or instance or set(dict(fn.result.variants())) != {'Ok', 'Err'} or
                                 any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types)):
                             fail('S_LIBRARY', 'structured word calls require scalar inputs and exactly Ok/Err alternatives', fn.token)
-                        self.externals[fn.name] = library.bind_outcome(fn.name, parameters,
-                            len(fn.result.payloads('Ok')), len(fn.result.payloads('Err')))
+                        byte_inputs=[token.text for (token,_),kind in zip(fn.params,fn.parameter_types)
+                                     if is_byte_type(self,kind.root().name)]
+                        counts=(len(fn.result.payloads('Ok')),len(fn.result.payloads('Err')))
+                        self.externals[fn.name] = (library.bind_byte_outcome(fn.name,parameters,byte_inputs[0],*counts)
+                            if byte_inputs else library.bind_outcome(fn.name,parameters,*counts))
                         continue
                     if transition:
                         if instance:
@@ -780,6 +800,8 @@ class Checked:
             for (token, _), kind in zip(fn.params, fn.parameter_types):
                 if kind.root().name is None:
                     fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
+                if is_byte_type(self,kind.root().name) and (fn.annotations.get(token.text)!='Bytes' or fn.modes.get(token.text)!='view'):
+                    fail('S_VIEW','byte roots require an explicit Bytes/view signature',token)
                 if (kind.root().name in self.resources and
                         fn.annotations.get(token.text) != kind.root().name):
                     fail('S_RESOURCE', 'owner inputs require an explicit resource type and access mode', token)
@@ -845,6 +867,8 @@ class Checked:
         self.nodes.append(node)
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
+            if is_byte_type(self,node.binding.type.root().name):
+                fail('S_VIEW','a byte root is available only as a view call argument',node.token)
             if node.binding.type.root().name in self.resources:
                 fail('S_RESOURCE', 'owner use requires an edit/take argument', node.token)
             if isinstance(node.binding.type.root().name, OutcomeType):
@@ -852,6 +876,8 @@ class Checked:
             unify(node.type, node.binding.type, node.token)
         elif node.kind == 'bool':
             unify(node.type, Type('Bool'), node.token)
+        elif node.kind=='byte_window':
+            fail('S_VIEW','byte windows are call-local arguments, not stored values',node.token)
         elif node.kind == 'int':
             pass
         elif node.kind == 'propagate':
@@ -903,6 +929,9 @@ class Checked:
             expected = kind.root().name
             if isinstance(expected, OutcomeType):
                 self.result_value(arg, scopes, expected)
+            elif is_byte_type(self,expected):
+                from .byte_calls import argument
+                argument(self,arg,fn,scopes)
             elif expected in self.resources:
                 if arg.kind != 'name':
                     fail('S_RESOURCE', 'owner argument must name its original local', arg.token)
@@ -988,6 +1017,8 @@ class Checked:
                 else:
                     node.binding = self.lookup(scopes, node)
                 expected = node.binding.type.root().name
+                if is_byte_type(self,expected):
+                    fail('S_VIEW','an incoming byte root cannot be rebound or assigned',node.token)
                 if expected in self.resources:
                     fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
                 if isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
@@ -1144,6 +1175,9 @@ class Checked:
                 contract['functions'][name]['surface_only'] = True
                 if fn.modes:
                     contract['functions'][name]['access'] = dict(fn.modes)
+            if any(is_byte_type(self,kind.root().name) for kind in fn.parameter_types):
+                contract['profile']='scalar-0-internal-byte-views'
+                contract['functions'][name]['access']=dict(fn.modes)
         if sums:
             contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]
                                 for name, kind in sorted(sums.items())}
@@ -1292,6 +1326,9 @@ class Emitter:
     def call(self, node, env, result):
         args = []
         for child in node.children:
+            if is_byte_type(self.checked,child.type.root().name):
+                from .byte_calls import actual
+                args.append(actual(self,child,env));continue
             if isinstance(child.type.root().name, OutcomeType):
                 values = self.result_value(child, env)
                 snapshots = tuple(self.slot() for _ in values)
@@ -1336,7 +1373,8 @@ class Emitter:
     def outcome_library_call(self, fn, plan, args, result, token):
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
-            self.guard(value, kind.root().name, token)
+            if not is_byte_type(self.checked,kind.root().name):
+                self.guard(value, kind.root().name, token)
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0]:
                 actuals[name] = self.output_word(token)
@@ -1595,11 +1633,11 @@ class Emitter:
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
         parameters = dict(zip(fn.bindings, args))
-        env = {binding: parameters[binding] if binding in parameters and binding.type.root().name in self.checked.resources
+        env = {binding: parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_byte_type(self.checked,binding.type.root().name))
                else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, OutcomeType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
-            if binding.type.root().name in self.checked.resources:
+            if binding.type.root().name in self.checked.resources or is_byte_type(self.checked,binding.type.root().name):
                 continue
             elif isinstance(binding.type.root().name, OutcomeType):
                 self.copy_result(env[binding], value, binding.token)
@@ -1642,6 +1680,8 @@ class Emitter:
         if self.checked.externals:
             fail('S_UNSUPPORTED', 'Core library calls require emit-core-export', Token('', 1, 1))
         fn = self.checked.host_entry(entry)
+        if any(is_byte_type(self.checked,kind.root().name) for kind in fn.parameter_types):
+            fail('S_VIEW','byte roots require a checked typed export',fn.token)
         if isinstance(fn.result, OutcomeType) or any(isinstance(kind.root().name, OutcomeType) for kind in fn.parameter_types):
             fail('S_UNSUPPORTED', 'outcome boundaries require emit-core-export; standalone execution is scalar-only', fn.token)
         if len(args) != len(fn.params):
@@ -1674,7 +1714,7 @@ class Emitter:
         target = export_target(self.checked, export_name)
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
-                     if isinstance(kind.root().name, OutcomeType) else self.slot()
+                     if isinstance(kind.root().name, OutcomeType) else self.slot('bytes' if is_byte_type(self.checked,kind.root().name) else 'word')
                      for kind in fn.parameter_types]
         values = [slot for argument in arguments for slot in (argument if isinstance(argument, tuple) else (argument,))]
         self.guard_outcome_inputs(fn, arguments)
@@ -1691,7 +1731,7 @@ class Emitter:
         for slot in outputs:
             self.emit(f'drop {slot}')
         self.emit('return err')
-        inputs = ' '.join([*[f'{slot}:word' for slot in values], *[f'{slot}?:word' for slot in outputs]])
+        inputs = ' '.join([*[f'{slot}:{self.slot_types[slot]}' for slot in values], *[f'{slot}?:word' for slot in outputs]])
         success = ' '.join([*values, *outputs])
         failure = ' '.join(values) or '-'
         prefix = [*self.imports(), '',

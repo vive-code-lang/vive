@@ -1,6 +1,6 @@
 # Read-only byte calls
 
-**Internal contract proposal; no byte-view Surface implementation.** Continue the
+**Internal prototype implemented; Surface runtime qualification pending.** Continue the
 qualified [structured word results](../multi-output/PLAN.md) with the real checked
 AV1 header and its packet caller. Normal admission stays closed throughout the
 first experiment. Core/port changes remain with their owners.
@@ -17,6 +17,12 @@ can synchronously reborrow that exact root; it cannot move, replace, drop, write
 return, store, capture or send it. Returning a scalar header releases no backing
 storage. A modeled fault has no source continuation. Native validity and host
 faults remain the host's separate obligations.
+
+The option is `CoreLibrary(experimental_word_outcomes=True,
+experimental_byte_views=True)`; normal loaders set neither byte flag. Five
+focused groups and all 857 units pass. Thirty initial emitted programs admit
+through actual Core across five clients, two call strategies and three storage
+forms. This is admission preflight, not the pending Surface runtime result.
 
 Candidate call-local spelling is `input[start..end]`, using S0's half-open range
 notation. Evaluate and snapshot arguments left to right. Before entering the
@@ -50,6 +56,13 @@ Use Core's existing C byte-view transport and range/staging checks. Keep alias
 rejection, unchanged backing bytes and untouched output sentinels on nonpublication.
 A pointer/length pair does not establish that arbitrary memory is readable.
 
+Raw Core header refusal publishes no three-word result. A successfully evaluated
+Surface `Header.Err` is an ordinary returned value: its Source export publishes
+tag zero and canonical zero inactive words. A bounds/source trap leaves every
+Source host output untouched. The FFmpeg adapter must match the Source tag
+before touching its own outputs: Err returns its invalid-data error; Ok writes
+payload and kind, then returns span. Test both publication policies separately.
+
 ## Gates, in order
 
 1. Retain the original header tape and independent C receiver. Replay actual
@@ -73,3 +86,9 @@ The [cross-layer research](../../../../docs/research/borrowed-byte-calls.md)
 retains the source boundary. No normal syntax freeze, new foreign grant, native
 refinement proof, whole-agent token result or deployment improvement follows
 from this proposal.
+
+Paired C78 review: normal S-LIBRARY-001 and all existing profile/host grants remain
+unchanged. This internal option reuses Core's checked `bytes` and call-window
+rules; it adds no Core instruction, escaping view or authority. Keep both normal
+specifications and compatibility mappings unchanged until the Surface execution
+and deliberate paired admission gates are completed.

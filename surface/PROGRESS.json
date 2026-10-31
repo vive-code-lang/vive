@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "av1-core-baseline-qualified-surface-bytes-next",
-    "summary": "Word results qualified/pushed746d989d. Original AV1 Core baseline136e1001/tools4fd3233b passes4417 Reference/13287 native including72 guarded window calls. Frozen65255482 byte/window controls and peer-reviewed synchronous lifetime precede an opt-in Surface byte binder. Normal view admission and actual packet loop remain absent.",
+    "status": "internal-byte-source-implemented-runtime-pending",
+    "summary": "Opt-in one-readonly-root Surface byte prototype implemented with half-open call-local windows, no rebinding/storage/escape and distinct Source Err/trap publication. Five focused groups and857 full units pass;30 actual Core admissions pass in preflight. Original Core baseline136e1001 remains4417/13287. Surface runtime/packet loop unrun; normal CLI still closed.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,7 +306,7 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Implement the opt-in one-readonly-root byte binder and emission path against frozen65255482 controls; preserve normal loading.",
+      "Run the actual internal Surface byte emission/Core/Reference/native path over original tape, literal and guarded-window cases, then deliberate mutation and packet-adapter gates.",
       "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3125,7 +3125,7 @@
     "limits": "Typed same-owner/same-binding tail sharing only; no normal loop admission, guard removal, ABI change, proof or size win yet."
   },
   "borrowed_av1_connector": {
-    "status": "core-baseline-qualified-surface-byte-implementation-pending",
+    "status": "internal-byte-source-implemented-runtime-pending",
     "core_publication": "73cc91b3",
     "integrated_main": "a255992e",
     "endpoint": "ports/ffmpeg/av1_obu/header.vive:av1_sized_obu_header",
@@ -3134,7 +3134,7 @@
     "outputs": "Declaration order span,payload,kind on success; no outputs on ordinary refusal",
     "extent": "span includes declared payload and may exceed available bytes; payload length, not a start offset; span bounded byINT_MAX",
     "portable_cases": "Original4381 tape and24 literal headers replayed locally in Core. Packet18inputs/two72-row tables still unrun.",
-    "source_profile": "No new multiword/byte-view binding or packet-loop admission yet",
+    "source_profile": "One explicit Bytes/view root per function; whole-root helper forwarding; half-open windows only into Core prototypes; no resources, stored/escaping/mutable views or inferred byte inputs; normal loader unchanged",
     "freeze": "65255482",
     "baseline_source": "136e1001",
     "baseline_core_tools": "4fd3233b",
@@ -3142,7 +3142,12 @@
     "baseline_reference": 4417,
     "baseline_native": 13287,
     "guarded_window_observations": 72,
-    "core_review": "Synchronous root retained on both exits, no safe alias writes, ordered half-open bounds before subtraction/pointer arithmetic; explicit source/raw-host publication distinction"
+    "core_review": "Synchronous root retained on both exits, no safe alias writes, ordered half-open bounds before subtraction/pointer arithmetic; explicit source/raw-host publication distinction",
+    "flag": "CoreLibrary(experimental_word_outcomes=True,experimental_byte_views=True)",
+    "focused_groups": 5,
+    "full_units": 857,
+    "preflight_core_admissions": 30,
+    "surface_runtime_qualified": false
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

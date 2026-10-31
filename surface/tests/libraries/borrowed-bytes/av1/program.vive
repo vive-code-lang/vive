@@ -1,0 +1,25 @@
+module borrowed_header_candidate;
+domain Span=2..2147483647;
+domain Payload=0..2147483647;
+domain Kind=0..15;
+domain Index=0..4294967295;
+domain Code=0..0;
+sum Header { Err, Ok(Span,Payload,Kind) }
+
+av1_sized_obu_header(view input:Bytes)->Header;
+helper(view input:Bytes)->Header { return av1_sized_obu_header(input); }
+pub header(view input:Bytes)->Header { return av1_sized_obu_header(input); }
+pub via(view input:Bytes)->Header { return helper(input); }
+pub window(view input:Bytes,first:Index,last:Index)->Header {
+  return av1_sized_obu_header(input[first..last]);
+}
+pub ignore(view input:Bytes)->Result[Span,Code] {
+  match av1_sized_obu_header(input) {
+    Err=>{return Err(0);}
+    Ok(span,_,_)=>{return Ok(span);}
+  }
+}
+pub repeated(view input:Bytes)->Header {
+  first:=av1_sized_obu_header(input);
+  return av1_sized_obu_header(input);
+}

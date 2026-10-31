@@ -26,8 +26,10 @@ The original AV1 Core baseline at `136e1001` with `4fd3233b` tools passes
 4,417 Reference / 13,287 native observations: the original 4,381-row tape,
 24 literal headers and 12 independent half-open-window cases. Native modes are
 O0/O2/fatal ASan/UBSan, including 72 read-only guarded-page window observations.
-This is Core-only execution; no Surface byte binder or actual packet loop is
-implemented. The [byte plan](tests/libraries/borrowed-bytes/PLAN.md), frozen
+That result is Core-only execution. The internal Surface byte prototype now has
+five focused groups and 857 passing units, plus 30 actual Core admission
+preflights across all five clients/storage/call forms. Actual Surface runtime
+qualification and the packet loop remain pending. The [byte plan](tests/libraries/borrowed-bytes/PLAN.md), frozen
 `65255482` controls and retained baseline receipts define the next internal gate.
 Core agrees with synchronous root retention, safe-alias exclusion and ordered
 bounds checks. Preserve raw header refusal, ordinary Source Err values and
@@ -48,12 +50,13 @@ manual Core control, both call strategies and all three storage forms. Complete
 receipts are retained. All four admitted semantic mutations at `a73a9e57` are
 detected in 24 Reference / 72 native observations, including missing ignored-field
 guards and stale outputs after refusal. Five evidence/corruption groups pass.
-Continue with
-the byte-view/window contract and actual packet loop. Normal named-outcome Core prototypes remain rejected, and borrowed byte arguments
-remain unimplemented.
+Continue with byte-view execution qualification and the actual packet loop.
+Normal named-outcome Core prototypes and byte arguments remain rejected;
+the opt-in byte prototype is separate.
 The exact portable 4,381-header tape, packet-loop caller, 18 media inputs and two
-72-row original result tables were received privately from Core. They have not
-been replayed locally. Preserve endpoint/port ownership and the normal gate.
+72-row original result tables were received privately from Core. The header tape
+now has the Core-only replay above; actual packet/media replay remains unrun.
+Preserve endpoint/port ownership and the normal gate.
 
 Core's source-admission review `57f3374e` is preserved at merge `4fd3233b`.
 Fresh tools at that merge and receiver `e1468577` pass 61 Core admissions,
