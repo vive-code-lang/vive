@@ -77,6 +77,9 @@ class ByteSourceEvidence(unittest.TestCase):
         traversal=json.loads(REPORT.with_name('traversal-reconciliation.json').read_text())
         evidence.validate_reconciliation(traversal)
         self.assertEqual(evidence.expand_reconciliation(traversal)['core_tools_built_from'][:8],'497d8008')
+        optimizer=json.loads(REPORT.with_name('optimizer-reconciliation.json').read_text())
+        evidence.validate_reconciliation(optimizer)
+        self.assertEqual(evidence.expand_reconciliation(optimizer)['core_tools_built_from'][:8],'0a7cc588')
         for defect in ('base','commands'):
             changed=deepcopy(archived)
             if defect=='base':changed['base']='../anything.json'
