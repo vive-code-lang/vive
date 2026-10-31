@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-terminal-runtime-qualified-size-pending",
-    "summary": "Private typed terminal sharing a4daef32 qualifies through receiver3fe8d5d9 with Core tools ebe20c9f: optimized120 Reference/360 native plus fresh controls180/540,total300/900. All five frozen holdouts and admitted wrong-break pass; normal/default gates unchanged. Next qualify all8 matched native size rows; source shrinkage alone is insufficient.",
+    "status": "internal-terminal-runtime-and-size-qualified-c81-next",
+    "summary": "Private terminal sharing passes300 Reference/900 native including fresh controls and all5 frozen holdouts. Eight-row matched C80 inventory removes32 text bytes from each main entry and worsens no row; all whole ELF sizes remain16336. Option stays private/default-off. Retain these pins,then review/reconcile Core C81 and add admitted wrong-shadow/nested controls. All925 Surface units pass at this C80 checkpoint.",
     "paths": [
       "surface/compiler/failure_scopes.py",
       "surface/compiler/terminal_tails.py",
@@ -305,7 +305,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Run the fresh explicit/original/shared eight-row size inventory, preserving all losses and unchanged dependencies, before any adoption decision; add tail-specific admitted wrong-shadow/nested controls if further qualification is needed.",
+      "Preserve/review incoming Core C81 call-join sugar and import-leaf extraction, rebuild/reconcile actual clients,then strengthen frozen shadow/nested oracles with admitted wrong transformations; keep all current C80 receipts unchanged.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3139,7 +3139,7 @@
     "latest_reviewed_paths": 645
   },
   "loop_terminal_sharing": {
-    "status": "internal-runtime-qualified-size-pending",
+    "status": "internal-runtime-and-text-size-qualified",
     "freeze": "a07b9a09",
     "plan": "surface/tests/resources/failure-scope/loops/terminal-sharing/PLAN.md",
     "cases": 5,
@@ -3147,7 +3147,7 @@
     "limits": "Private typed same-marked-owner/same-binding tail sharing with original/shared statement spans and full ordinary recheck. Runtime/size gates pending; no normal loop/byte admission, ABI change or proof.",
     "entry": "failure_scopes.probe(experimental_loops=True,terminal_sharing=True)",
     "focused_groups": 5,
-    "full_units": 921,
+    "full_units": 925,
     "implementation": "a4daef32",
     "qualification_receiver": "3fe8d5d9",
     "core_tools": "ebe20c9f",
@@ -3156,7 +3156,12 @@
     "optimized_native": 360,
     "total_reference": 300,
     "total_native": 900,
-    "size_gate": "pending"
+    "size_gate": "passed-all-eight-rows",
+    "size_source": "df040f13",
+    "size_report": "docs/research/results/module-failure-loops/terminal-sharing/size.json",
+    "main_text_reduction_vs_original": 32,
+    "whole_elf_bytes": 16336,
+    "whole_elf_reduction": 0
   },
   "borrowed_av1_connector": {
     "status": "internal-byte-runtime-qualified",

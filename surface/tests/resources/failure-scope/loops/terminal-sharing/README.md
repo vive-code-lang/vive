@@ -1,7 +1,7 @@
 # One terminal tail, checked twice
 
-The private typed rewrite is runtime-qualified; its native size gate is still
-pending. The [protocol](PLAN.md) and five literal holdouts were frozen at
+The private typed rewrite passes runtime and native text-size gates. The
+[size report](SIZES.md) retains all eight rows and unchanged complete ELF sizes. The [protocol](PLAN.md) and five literal holdouts were frozen at
 `a07b9a09`, before implementation `a4daef32`. Receiver `3fe8d5d9` uses Core tools
 built from `ebe20c9f` for both controls and treatment.
 
@@ -26,11 +26,11 @@ admission remain unchanged. This is neither a source-language feature nor a
 proof of general native correctness. Keep this option private unless its
 separate size and admission gates justify more.
 
-Next run `measure.py` against all fresh qualified artifacts. Compare every one
+`measure.py` has now inventoried all fresh qualified artifacts. Compare every one
 of the eight explicit/original/shared rows under identical Clang flags; retain
 all ELF, text, exported-function and generated-C sizes and dynamic dependencies.
 Smaller intermediate code is insufficient. No size, timing, whole-agent or
-complete-deployment improvement is claimed yet.
+complete-deployment improvement is established by that inventory.
 
 [Optimized histories](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/shared.json) ·
 [Fresh original control](../../../../../../docs/research/results/module-failure-loops/terminal-sharing/original.json) ·

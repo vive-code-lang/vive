@@ -1,6 +1,6 @@
 # Share an identical terminal tail
 
-**Frozen protocol; private implementation under test.** The [size screen](../COSTS.md) found
+**Frozen protocol; private runtime/text-size gates pass.** The [size screen](../COSTS.md) found
 16–32 extra O2 text bytes in the four main loop entries. Preserve the qualified
 original expansion and its complete observations while testing this narrower
 control-flow rewrite. Do not change normal loop admission or paired contract78.
@@ -54,7 +54,8 @@ implementation runs after the private typed/custody analysis and before ordinary
 expansion/rechecking. It records exact original/shared statement spans in
 `failure_scope_report.terminal_sharing.origins`. Thirteen focused checks pass,
 including all three frozen source shapes and unused/result-used close binders;
-actual independent runtime and eight-row size qualification remain pending.
+actual independent runtime and eight-row size qualification are now recorded
+in the [qualification guide](README.md) and [size inventory](SIZES.md).
 Core VC-003, VC-008 and VC-013 meaning, guards, custody and ABI are unchanged;
 neither paired specification needs a new source or host rule for this internal
 semantics-preserving candidate. It is not admitted based on this source check.

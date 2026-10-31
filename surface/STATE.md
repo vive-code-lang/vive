@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: private terminal runtime qualified; size gate pending
+## Current: private terminal runtime and text size qualified
 
 Published checkpoint `e1a24cec` is pushed and notified. Private rewrite
 `a4daef32` now passes receiver `3fe8d5d9` with tools `ebe20c9f`: optimized
@@ -28,8 +28,12 @@ Published checkpoint `e1a24cec` is pushed and notified. Private rewrite
 300 / 900. All five frozen holdouts and the admitted wrong-break control pass.
 See the [qualification guide](tests/resources/failure-scope/loops/terminal-sharing/README.md).
 Defaults and normal loop/byte gates remain unchanged. Source origins and complete
-ordinary type/custody rechecking are retained. Next inventory all eight matched
-explicit/original/shared native artifacts; no size or adoption pass is claimed.
+ordinary type/custody rechecking are retained. The matched eight-row
+[size gate](tests/resources/failure-scope/loops/terminal-sharing/SIZES.md) passes:
+32 text bytes removed from each main entry, no row worsened, all complete ELF
+files unchanged at 16,336 bytes. Option remains private/default-off. Next review
+and reconcile incoming Core C81 without relabeling these C80 pins, then add
+admitted wrong-shadow/nested controls.
 
 Checkpoint `d5fa0e3f` is pushed and notified. The matched
 [backend study](tests/export-groups/BACKEND_COSTS.md) on that published source
