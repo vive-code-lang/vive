@@ -1,9 +1,8 @@
 import Vive.Values.ByteInputs
+import Vive.Values.Native.InputPlan
 import Vive.Values.ScalarInputs.Plan
 
 namespace Vive.Values.Native
-
-abbrev InputPlan := Std.HashMap String (List Nat)
 
 /-- Private workers can take a retained byte descriptor or word directly. -/
 def inputPlan (p : Checked) : InputPlan := Id.run do
