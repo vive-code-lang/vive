@@ -1626,3 +1626,5 @@ Interface review at `c12e5418810fc42d61449f53aa5c6c5b9ccf813b`: Review source-ro
 Interface review at `b8007c987da9255ae2e01fb22a403becc9bc2899`: Review indexed-row extent preflight and checked two-trip lowering on current C79. Preserve admission, outcomes, custody, ABI and all 20 shared contracts and 215 fixtures; Surface syntax and its experimental byte scope remain compatible. Native selector/rendering refinement remains trusted.
 
 Interface review at `450eaad2f44e2203c8f07fdffe076fe7fbbaffc7`: Review staged scalar destinations, private result bindings, ordinary return moves, and ownership on refusal.
+
+Interface review at `1bd6b443693cd0ab046359536dd9150d3114469d`: Review the native input-plan map and constructor dependency split. The map type, emitted ABI, admission and C80 outcomes remain unchanged; Surface syntax stays compatible. Original build costs retain their 9be/587b issuers.

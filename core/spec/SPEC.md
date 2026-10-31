@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.70 / contract 80.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `450eaad2f44e2203c8f07fdffe076fe7fbbaffc7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.70 / contract 80.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1bd6b443693cd0ab046359536dd9150d3114469d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2146,4 +2146,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/StagedResults.lean](../Vive/Values/StagedResults.lean) |
 | [core/spec/examples/staged-owner-refusal.vive](examples/staged-owner-refusal.vive) |
 | [core/spec/examples/staged-scalar-results.vive](examples/staged-scalar-results.vive) |
+| [core/Vive/Values/Native/InputPlan.lean](../Vive/Values/Native/InputPlan.lean) |
 <!-- sources:end -->
