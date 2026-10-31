@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-byte-runtime-and-host-qualified",
-    "summary": "Internal byte execution26934 Reference/81018 native,432 guarded windows and126 host publication controls.863 full units pass after C79. Fresh b9f2fff1 tools preserve66 exact word/byte clients and queries;215-fixture conformance passes. Normal bytes stay closed; byte mutants and actual packet bridge next.",
+    "status": "byte-mutation-controls-frozen",
+    "summary": "Byte connector checkpoint67ccd1f2 is pushed/notified. Six mutation observations are frozen before their generator; the invalid-kind provider is explicitly a separate postimplementation holdout. Next: admitted wrong-program Reference/native replay, then actual packet bridge; normal loading stays closed.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,14 +306,14 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Qualify host alias/publication controls and deliberate byte-result/window mutations, then connect the actual packet adapter.",
+      "Implement and qualify the six frozen byte mutants through actual Core/Reference/native, preserving original literals and the separate invalid-kind control.",
       "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1d962454c21920a103d51a19400ddfb2f02dcbe4",
+    "published_checkpoint": "67ccd1f23b08330798dd4e7755ef23d4e7a00414",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3175,7 +3175,8 @@
     "c79_reconciliation": "docs/research/results/borrowed-byte-calls/c79-reconciliation.json",
     "c79_core_tools": "b9f2fff1",
     "c79_core_revision": 79,
-    "c79_reviewed_sources": 659
+    "c79_reviewed_sources": 659,
+    "mutation_plan": "surface/tests/libraries/borrowed-bytes/av1/MUTATIONS.md"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

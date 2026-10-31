@@ -1,0 +1,9 @@
+# Independent postimplementation holdout: Core word typing cannot establish Kind.
+import storage
+
+proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
+  set span 5
+  set payload 3
+  set kind 16
+  return ok
+end
