@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "terminal-qualified-c81-reconciled-wrong-tails-next",
-    "summary": "Private tail sharing retains C80 runtime300/900 and matched32-byte main text reductions with whole ELF unchanged. Reviewed/preserved Core C81 at896e924d; rebuilt tools retain66 word/byte clients and356 terminal admissions/268 declarations/56 exact C exports/22 normal refusals. Actual public bundle repeats86/258 and16 CLI refusals; fresh conformance221/23/46/4. Next admitted wrong-shadow/nested controls; defaults and normal loop/byte gates remain closed. All927 Surface units pass.",
+    "status": "terminal-qualified-latest-core-composed-wrong-tails-next",
+    "summary": "Private terminal sharing retains qualified C80 runtime300/900 and32-byte main text reductions with whole ELF unchanged. Reviewed/preserved C81 plus3099cd69 call hints/media ports at820a9dc8. Rebuilt tools again retain66 legacy clients,356 terminal admissions/268 declarations/56 C exports/22 refusals,and actual bundle86/258. Fresh conformance221/23/46/4; earlier pins unchanged. Next execute b8509526 admitted wrong-shadow/nested controls; option stays private/off.",
     "paths": [
       "surface/compiler/failure_scopes.py",
       "surface/compiler/terminal_tails.py",
@@ -305,11 +305,8 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Preserve/review newly published3099cd69 private call hints and optional bit-writer/media ports; reconcile affected clients before publication,keeping all earlier pins.",
-      "Freeze then execute admitted wrong-shadow/nested source transformations against the existing literal7/0 outcomes, preserving identical physical cleanup; keep C80 size/runtime pins separate from C81 rechecks.",
-      "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
-      "Keep normal admission closed until paired review and independent qualification.",
-      "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
+      "Execute the frozen b8509526 admitted wrong-shadow/nested source transformations against unchanged7/0 oracles; retain matching cleanup and separate observed5/1 outcomes.",
+      "Keep normal loop/byte gates closed until distinct paired admission review; preserve all C80 runtime/size pins and later compatibility-only records."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -3174,7 +3171,10 @@
     "c81_admissions": 356,
     "c81_declarations": 268,
     "c81_exact_c": 56,
-    "c81_normal_refusals": 22
+    "c81_normal_refusals": 22,
+    "call_hint_reconciliation": "docs/research/results/module-failure-loops/terminal-sharing/call-hint-reconciliation.json",
+    "call_hint_tools": "820a9dc8",
+    "wrong_tail_freeze": "b8509526"
   },
   "borrowed_av1_connector": {
     "status": "internal-byte-runtime-qualified",
@@ -3271,7 +3271,9 @@
     "composition_reconciliation": "docs/research/results/borrowed-byte-calls/composition-reconciliation.json",
     "composition_core_tools": "7d2c2708",
     "c81_reconciliation": "docs/research/results/borrowed-byte-calls/c81-reconciliation.json",
-    "c81_core_tools": "896e924d"
+    "c81_core_tools": "896e924d",
+    "call_hint_reconciliation": "docs/research/results/borrowed-byte-calls/call-hint-reconciliation.json",
+    "call_hint_core_tools": "820a9dc8"
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
@@ -3399,6 +3401,8 @@
     "backend_cost_library_sizes_unchanged": true,
     "bundle_c81": "docs/research/results/export-groups/bundle-c81.json",
     "bundle_c81_refusals": "docs/research/results/export-groups/bundle-c81-refusals.json",
-    "bundle_c81_tools": "896e924d"
+    "bundle_c81_tools": "896e924d",
+    "bundle_call_hint": "docs/research/results/export-groups/bundle-call-hint.json",
+    "bundle_call_hint_tools": "820a9dc8"
   }
 }

@@ -18,6 +18,9 @@ class Core81Reconciliation(unittest.TestCase):
         bundle.validate_flow(json.loads((ROOT/'export-groups/bundle-c81.json').read_text()))
         exports.validate_refusals(json.loads((ROOT/'export-groups/bundle-c81-refusals.json').read_text()),bundle=True)
         byte.validate_reconciliation(json.loads((ROOT/'borrowed-byte-calls/c81-reconciliation.json').read_text()))
+        terminal.validate(json.loads((ROOT/'module-failure-loops/terminal-sharing/call-hint-reconciliation.json').read_text()))
+        bundle.validate_flow(json.loads((ROOT/'export-groups/bundle-call-hint.json').read_text()))
+        byte.validate_reconciliation(json.loads((ROOT/'borrowed-byte-calls/call-hint-reconciliation.json').read_text()))
 
     def test_missing_old_programs_queries_and_false_runtime_replay_claims_refuse(self):
         raw=json.loads((ROOT/'module-failure-loops/terminal-sharing/c81-reconciliation.json').read_text())

@@ -1,7 +1,8 @@
 # Surface-to-Core interface
 
-The current paired baseline is **Core C81**, reviewed at `50d8b1fc` and preserved
-in merge `896e924d`. Local reconciliation retains 66 legacy word/byte clients and
+The current paired baseline is **Core C81**. The shared-call review at
+`50d8b1fc` is preserved in `896e924d`; later review `b093fda7` and composition
+`820a9dc8` add bounded native call hints and optional library/media source. Local reconciliation retains 66 legacy word/byte clients and
 356 terminal-fixture admissions, 268 declaration snapshots and 56 exact C
 exports. These are compatibility rechecks, not new executions of old runtime or
 size records. The actual public bundle independently repeats 86 Reference /
