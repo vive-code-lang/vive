@@ -50,17 +50,25 @@ def main():
     assert not subprocess.check_output(['git','status','--porcelain','--','surface/compiler','surface/tools',str(HERE.parent.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     manifest=json.loads((HERE/'cases.json').read_text());lake=args.lake.absolute()
     data=dict(status='running',route='normal-loop-prechange-closed-v1',source_revision=pin,source_dirty=False,
-        proposal='fcf17d09',normal_admission=False,commands=[],sources=[],output_publications=0)
+        proposal='fcf17d09',normal_admission=False,commands=[],sources=[],output_publications=0,
+        refusals=0,recoverable_inspections=0)
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
     def save():
         temporary=out/'report.tmp';temporary.write_text(json.dumps(data,indent=2)+'\n');temporary.replace(out/'report.json')
-    def refuse(label,argv,files,outputs=()):
+    def refuse(label,argv,files,outputs=(),inspection=False):
         before={p:p.read_bytes() for p in files}
         result=subprocess.run(list(map(str,argv)),cwd=ROOT,capture_output=True,text=True,timeout=60)
         data['commands'].append(dict(label=label,argv=[norm(s) for s in argv],exit_code=result.returncode,
             stdout=norm(result.stdout),stderr=norm(result.stderr)));save()
-        assert result.returncode==2 and not result.stdout and 'Traceback' not in result.stderr,(label,result.stdout,result.stderr)
-        assert json.loads(result.stderr)['diagnostic']['code']=='S_SCOPE'
+        if inspection:
+            assert result.returncode==0 and not result.stderr,(label,result.stdout,result.stderr)
+            reply=json.loads(result.stdout)
+            assert reply['validation']=='surface-check-failed' and reply['diagnostic']['code']=='S_SCOPE'
+            assert reply['core_admission']=='not-run' and reply['revision_scope']=='surface-source-graph-and-core-provider-closure'
+            assert reply['body'] and reply['revision'] and reply['provider_revision'];data['recoverable_inspections']+=1
+        else:
+            assert result.returncode==2 and not result.stdout and 'Traceback' not in result.stderr,(label,result.stdout,result.stderr)
+            assert json.loads(result.stderr)['diagnostic']['code']=='S_SCOPE';data['refusals']+=1
         assert all(p.read_bytes()==body for p,body in before.items()) and all(not p.exists() for p in outputs)
     save()
     try:
@@ -75,7 +83,7 @@ def main():
                         ('context',['context',source,'--entry',entry]),('inspect',['edit','inspect',source,'--entry',entry])]:
                         invocation=([sys.executable,ROOT/'surface/tools/context.py',*argv[1:]] if action=='context'
                             else [ROOT/'surface/vive',*argv])
-                        refuse(label+'-'+action,[*invocation,*common],[source])
+                        refuse(label+'-'+action,[*invocation,*common],[source],inspection=action=='inspect')
                     for calls in ('inline','shared'):
                         product=directory/(entry+'-'+calls+'.vive');mapping=product.with_suffix('.map.json')
                         refuse(label+'-'+calls,[ROOT/'surface/vive','emit-core-export',source,'--entry',entry,'--calls',calls,
@@ -92,7 +100,8 @@ def main():
                 refuse(key+'-'+calls,[ROOT/'surface/vive','emit-core-export',source,'--entry','run','--calls',calls,
                     '--output',product,'--map',mapping,*common],files,(product,mapping))
         assert len(data['commands'])==96 and len(data['sources'])==20
-        data['status']='passed';save();print('PASS:96 actual prechange CLI refusals,20 frozen source groups,unchanged inputs,no output/map publication')
+        assert data['refusals']==86 and data['recoverable_inspections']==10
+        data['status']='passed';save();print('PASS:86 prechange refusals,10 recoverable unchecked inspections,20 source groups,no output/map publication')
     except BaseException:
         data['status']='failed';save();raise
 
