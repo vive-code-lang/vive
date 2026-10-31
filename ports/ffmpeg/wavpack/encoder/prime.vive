@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../median.vive
+import ../../../../core/std/byte_io.vive
+
+# FFmpeg's optional priming estimate uses signed medians. On representable
+# updates the shared on-wire update agrees. At its signed boundary the C
+# division truncates toward zero before storing a wrapped 32-bit word.
+private proc wv_prime_update in state:mutbytes lane:word raw:word grow:word ok = err =
+  locals ignored?:word off:word shift:word divisor:word change:word sign:word term:word
+  lt raw 0x7fffff00 -> common signed
+common: call wv_median_at state 0 lane grow ignored ?
+  return ok
+signed: sub shift 7 lane
+  shl divisor 1 shift
+  add change raw divisor
+  eq grow 0 -> decremented quotient
+decremented: sub change change 2
+quotient: and change change 0xffffffff
+  shr sign change 31
+  eq sign 0 -> magnitude negative
+negative: sub change 0 change
+  and change change 0xffffffff
+magnitude: shr change change shift
+  eq sign 0 -> delta restore_sign
+restore_sign: sub change 0 change
+delta: eq grow 0 -> lower raise
+lower: shl term change 1
+  sub raw raw term
+  jump write
+raise: mul term change 5
+  add raw raw term
+write: shl off lane 2
+  bytes.write state off u32le raw ?
+  return ok
+end
+
+# The encoder primes the same three medians that the lossless word reader
+# and writer update later. Its predictor examines the last sample first.
+proc wv_prime_words in src:bytes state:mutbytes samples:word reverse:word big:word ok = err =
+  locals input:word needed:word n:word step:word at:word i:word raw?:word value:word begin:word lane:word off:word current:word width:word remain:word grow:word
+  le samples 0x1fffffff ?
+  shl needed samples 2
+  bytes.len input src
+  le needed input ?
+  bytes.len n state
+  le 12 n ?
+  eq samples 0 -> done direction
+direction: eq reverse 0 -> forward backward
+forward: set at 0
+  set step 4
+  jump count
+backward: sub at needed 4
+  set step 0xfffffffffffffffc
+count: set i 0
+sample: call read_u32_order src at big raw ?
+  set value raw
+  drop raw
+  shr n value 31
+  eq n 0 -> absolute negative
+negative: sub value 0 value
+  and value value 0xffffffff
+absolute: set begin 0
+  set lane 0
+median: shl off lane 2
+  bytes.read current state off u32le ?
+  sar width current 4 32
+  add width width 1
+  and width width 0xffffffff
+  sub remain value begin
+  and remain remain 0xffffffff
+  select.lt grow remain width 0 1
+  call wv_prime_update state lane current grow ?
+  eq grow 0 -> advance higher
+higher: eq lane 2 -> advance last
+last: add begin begin width
+  and begin begin 0xffffffff
+  add lane lane 1
+  jump median
+advance: add i i 1
+  add at at step
+  lt i samples -> sample done
+done: return ok
+end

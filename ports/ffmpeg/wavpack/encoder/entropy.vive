@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../records.vive
+import ../math.vive
+import ../../../../core/std/byte_io.vive
+
+# Each channel carries three logarithmic medians. The next residual word must
+# use the values reconstructed by a WavPack decoder, just as the reader does.
+private proc entropy_channel in dst:mutbytes at:word state:mutbytes big:word ok = err =
+  locals offset:word pos:word median?:word packed?:word restored?:word
+  set offset 0
+  set pos at
+next: lt offset 12 else done
+  call read_u32_order state offset big median ?
+  call wv_log2 median packed ?
+  call wv_exp2 packed restored ?
+  call write_u32_order state offset big restored ?
+  bytes.write dst pos u16le packed ?
+  drop median
+  drop packed
+  drop restored
+  add pos pos 2
+  add offset offset 4
+  jump next
+done: return ok
+end
+
+proc wv_entropy_record in dst:mutbytes left:mutbytes right:mutbytes flags:word big:word used?:word ok = used err =
+  locals channels:word mask:word size:word extent:word total:word
+  and mask flags 0x40000004
+  select.eq channels mask 0 2 1
+  mul size channels 6
+  add total size 2
+  bytes.len extent dst
+  le total extent ?
+  bytes.len extent left
+  le 12 extent ?
+  eq channels 1 -> header right_length
+right_length: bytes.len extent right
+  le 12 extent ?
+header: call wv_short_record dst 0 5 size ?
+  call entropy_channel dst 2 left big ?
+  eq channels 1 -> done second
+second: call entropy_channel dst 8 right big ?
+done: set used total
+  return ok
+end

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Low to high bytes hold the decorrelation filter, passes, branches and flags.
+# Levels below four preserve the context's branch and search flag settings.
+private table wv_search_levels u32
+  0x00000000 0x00000201 0x00000402 0x00000903 0x0b010903
+  0x0f010903 0x0f020903 0x0f030903 0x1f040903
+end
+
+proc wv_encoder_profile in channels:word rate:word requested:word level:word previous:word frames?:word settings?:word problem?:word ok = frames settings problem err =
+  locals n:word product:word index:word entry:word high:word
+  le 1 channels else bad_channels
+  le channels 255 else bad_channels
+  eq requested 0 -> automatic prescribed
+prescribed: le 128 requested else bad_size
+  le requested 150000 else bad_size
+  set n requested
+  jump preset
+automatic: le 1 rate else bad_rate
+  le rate 0x7fffffff else bad_rate
+  and product rate 1
+  eq product 0 -> half whole
+half: shr n rate 1
+  jump shrink
+whole: set n rate
+shrink: mul product n channels
+  le product 150000 -> grow reduce
+reduce: shr n n 1
+  jump shrink
+grow: mul product n channels
+  le 40000 product -> preset twice
+twice: shl n n 1
+  jump grow
+preset: eq level 0xffffffff -> original classify
+classify: lt level 0x80000000 -> nonnegative lowest
+lowest: set index 0
+  jump lookup
+nonnegative: select.lt index level 8 level 8
+lookup: set entry index
+  call wv_search_levels entry ?
+  le 4 index -> success preserve_search
+preserve_search: and high previous 0xffff0000
+  or entry entry high
+  jump success
+original: set entry previous
+success: set frames n
+  set settings entry
+  set problem 0
+  return ok
+bad_channels: set problem 1
+  jump refuse
+bad_size: set problem 2
+  jump refuse
+bad_rate: set problem 3
+refuse: set frames requested
+  set settings previous
+  return ok
+end

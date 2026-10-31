@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+
+# The four masks describe all input values. The WVX checksum observes left,
+# then right at each position, before either plane is normalized.
+private proc wv_integer_sample in sample:word wide:word mag:word any:word every:word unlike:word crc:word ok = err =
+  locals sign:word value:word bit:word low:word high:word
+  sar sign sample 31 32
+  xor value sample sign
+  and value value 0xffffffff
+  or mag mag value
+  or any any sample
+  and every every sample
+  and bit sample 1
+  sub bit 0 bit
+  xor value sample bit
+  and value value 0xffffffff
+  or unlike unlike value
+  eq wide 0 -> done checksum
+checksum: and low sample 65535
+  shr high sample 16
+  mul crc crc 9
+  mul low low 3
+  add crc crc low
+  add crc crc high
+  and crc crc 0xffffffff
+done: return ok
+end
+
+proc wv_shift_plane in plane:mutbytes size:word shift:word big:word ok = err =
+  locals at:word value?:word
+  set at 0
+next: lt at size else done
+  call read_u32_order plane at big value ?
+  sar value value shift 32
+  and value value 0xffffffff
+  call write_u32_order plane at big value ?
+  drop value
+  add at at 4
+  jump next
+done: return ok
+end
+
+# Field bytes, low first, are extra bits, common zeroes, common ones and
+# duplicated low bits. Early narrow blocks keep their previous magnitude.
+proc wv_scan_integer in left:mutbytes right:mutbytes samples:word flags:word wide:word big:word previous_crc:word header?:word checksum?:word fields?:word ok = header checksum fields err =
+  locals size:word n:word at:word mono:word mag:word any:word every:word unlike:word crc:word sample?:word test:word bit:word width:word shift:word packed:word sent:word result:word
+  le samples 0x1fffffff ?
+  shl size samples 2
+  bytes.len n left
+  le size n ?
+  and mono flags 0x40000004
+  eq mono 0 -> other start
+other: bytes.len n right
+  le size n ?
+start: set crc previous_crc
+  eq wide 0 -> masks wide_checksum
+wide_checksum: set crc 0xffffffff
+masks: set at 0
+  set mag 0
+  set any 0
+  set every 0xffffffff
+  set unlike 0
+  set result flags
+  set packed 0
+scan: lt at size else magnitude
+  call read_u32_order left at big sample ?
+  call wv_integer_sample sample wide mag any every unlike crc ?
+  drop sample
+  eq mono 0 -> read_right mixed
+read_right: call read_u32_order right at big sample ?
+  call wv_integer_sample sample wide mag any every unlike crc ?
+  drop sample
+mixed: eq wide 0 -> narrow next
+narrow: and test any 1
+  eq test 0 -> next any_one
+any_one: and test every 1
+  eq test 0 -> mixed_low next
+mixed_low: and test unlike 2
+  eq test 0 -> next done
+next: add at at 4
+  jump scan
+magnitude: and result flags 0xff83ffff
+  eq mag 0 -> silence width_bits
+silence: eq wide 0 -> done clear_extended
+clear_extended: and result result 0xfffffeff
+  jump done
+width_bits: clz width mag
+  sub width 64 width
+  set shift 0
+  and bit any 1
+  eq bit 0 -> zeros test_ones
+zeros: ctz shift any
+  shl packed shift 8
+  jump reduce
+test_ones: and bit every 1
+  eq bit 0 -> test_repeat ones
+ones: xor test every 0xffffffff
+  ctz shift test
+  shl packed shift 16
+  jump reduce
+test_repeat: and bit unlike 2
+  eq bit 0 -> repeated reduce
+repeated: ctz shift unlike
+  sub shift shift 1
+  shl packed shift 24
+reduce: sub width width shift
+  eq wide 0 -> set_width extra
+extra: le width 23 -> set_width send
+send: sub sent width 23
+  or packed packed sent
+  add shift shift sent
+  set width 23
+set_width: shl width width 18
+  or result result width
+  eq shift 0 -> done transform
+transform: or result result 256
+  call wv_shift_plane left size shift big ?
+  eq mono 0 -> shift_right done
+shift_right: call wv_shift_plane right size shift big ?
+done: set header result
+  set checksum crc
+  set fields packed
+  return ok
+end

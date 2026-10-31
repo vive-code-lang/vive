@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A slot names a native pointer and its physical allocation capacity. Moving
+# its allocation out leaves the slot empty until it is reinstalled or dropped.
+resource WvWorkPlane address:word capacity:word
+
+private foreign trusted nounwind proc resize c ff_vive_wv_slot_resize in slot:word bytes:word address?:word capacity?:word ok = address capacity err =
+private foreign trusted nounwind proc install c ff_vive_wv_slot_install in slot:word address:word capacity:word ok = err =
+private foreign trusted nounwind proc take c ff_vive_wv_slot_take in slot:word address?:word capacity?:word ok = address capacity err =
+private foreign trusted nounwind proc free c ff_vive_wv_original_free in address:word ok = err =
+
+private proc drop_work_plane in plane:WvWorkPlane ok - err -
+  locals address:word capacity:word
+  unpack plane address capacity
+  call free address ?
+  return ok
+end
+
+proc wv_fit_work_plane in slot:word bytes:word invalid:word nomem:word code?:word ok = code err =
+  locals address?:word capacity?:word plane:WvWorkPlane p:word n:word
+  call resize slot bytes address capacity ?
+  eq address 0 -> no_memory take
+take: pack plane address capacity
+  unpack plane p n
+  le bytes n -> keep short
+keep: call install slot p n -> kept short
+kept: set code 0
+  return ok
+short: pack plane p n
+  call drop_work_plane plane -> refused refused
+refused: set code invalid
+  return ok
+no_memory: set code nomem
+  return ok
+end
+
+
+proc wv_release_work_plane in slot:word ok = err =
+  locals address?:word capacity?:word plane:WvWorkPlane
+  call take slot address capacity ?
+  pack plane address capacity
+  call drop_work_plane plane ?
+  return ok
+end

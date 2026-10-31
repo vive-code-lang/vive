@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import plane.vive
+import ../../../../core/std/byte_io.vive
+
+private foreign trusted nounwind proc transform c ff_vive_wv_joint_transform in job:word samples:word ok = err =
+
+# A joint search preserves the two input planes, storing the wrapped
+# left-right difference and right + floor(difference/2) in separate planes.
+proc wv_joint_samples in left:bytes right:bytes delta:mutbytes mid:mutbytes samples:word big:word ok = err =
+  locals size:word length:word at:word l?:word r?:word difference:word half:word average:word
+  le samples 0x1fffffff ?
+  shl size samples 2
+  bytes.len length left
+  le size length ?
+  bytes.len length right
+  le size length ?
+  bytes.len length delta
+  le size length ?
+  bytes.len length mid
+  le size length ?
+  set at 0
+next: lt at size else done
+  call read_u32_order left at big l ?
+  call read_u32_order right at big r ?
+  sub difference l r
+  and difference difference 0xffffffff
+  sar half difference 1 32
+  add average r half
+  and average average 0xffffffff
+  call write_u32_order delta at big difference ?
+  call write_u32_order mid at big average ?
+  drop l
+  drop r
+  add at at 4
+  jump next
+done: return ok
+end
+
+proc wv_prepare_joint in job:word left:word right:word samples:word invalid:word nomem:word code?:word ok = code err =
+  locals bytes:word status?:word
+  le samples 0x1fffffff else refused
+  shl bytes samples 2
+  call wv_fit_work_plane left bytes invalid nomem status ?
+  eq status 0 else failure
+  drop status
+  call wv_fit_work_plane right bytes invalid nomem status ?
+  eq status 0 else failure
+  drop status
+  call transform job samples -> ok refused
+ok: set code 0
+  return ok
+failure: set code status
+  return ok
+refused: set code invalid
+  return ok
+end
