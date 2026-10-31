@@ -1,6 +1,6 @@
 # Borrowed bytes and structured library outcomes
 
-**Contract investigation; internal word-only slice qualified.** Core's real
+**Internal word-only and synchronous byte slices qualified; normal byte admission closed.** Core's real
 AV1 packet reader supplies the next bounded caller. This crosses source typing,
 borrow lifetime, ordinary outcomes and host publication; the endpoint alone is
 not evidence that Surface can already call it.
@@ -33,7 +33,11 @@ Header validity, currently available extent and caller progress are separate fac
 Core reported 4,381 portable header decisions, including 2,807 refusals, across
 its C/value interfaces and architectures. The exact tape and runner, 18 packet
 inputs and both original 72-row tables were received from Core; those observations
-remain peer-reported until local replay. No Surface parity,
+have now been inspected. At local receiver `136e1001` with tools `4fd3233b`, the
+original tape, 24 extra literals and 12 window cases pass **4,417 Reference /
+13,287 native Core observations**, including 72 read-only guarded-page windows.
+The [retained baseline](results/borrowed-byte-calls/core-baseline.json) is separate
+from the still-unrun packet/media comparisons. No Surface byte parity,
 cross-architecture execution or performance result follows from this source review.
 
 ## Gap and bounded sequence
@@ -43,7 +47,13 @@ Its normal library binder accepts ordinary words and one Result payload
 per exit. The opt-in word-only structured binder now passes 160 Reference and
 480 native observations at `ac184c72`, with tools `8341a339`; see the
 [qualification](../../surface/tests/libraries/multi-output/PLAN.md).
-Borrowed bytes and normal multi-payload library results remain excluded. Its
+Normal borrowed bytes and multi-payload library results remain excluded. An
+opt-in [byte-source prototype](../../surface/tests/libraries/borrowed-bytes/PLAN.md)
+now preserves one synchronous read-only root and ordered call-local windows;
+its five clients across six storage/call forms pass actual Surface execution at
+`e8b21783` with tools `4fd3233b`: **26,934 Reference / 81,018 native observations**,
+including 432 guarded read-only window calls. The [receipts](results/borrowed-byte-calls/surface-qualification.json)
+remain separate from the pending byte-mutation, host-alias and packet-loop gates. Its
 private operation units use a distinct word-view/dependent-duty contract. Do
 not manufacture a pending duty or erase a view to a word to reuse that route.
 

@@ -20,7 +20,43 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: scope the real borrowed-byte AV1 connector
+## Current: qualify byte mutations and connect the actual packet adapter
+
+The original AV1 Core baseline at `136e1001` with `4fd3233b` tools passes
+4,417 Reference / 13,287 native observations: the original 4,381-row tape,
+24 literal headers and 12 independent half-open-window cases. Native modes are
+O0/O2/fatal ASan/UBSan, including 72 read-only guarded-page window observations.
+That result is Core-only execution. The internal Surface byte prototype now has
+five focused groups and 857 passing units. Actual Source receiver `e8b21783`
+with the same `4fd3233b` tools passes 26,934 Reference / 81,018 native observations,
+including 432 read-only guarded-window calls across all five clients and six
+storage/call forms. Complete process/source/API/map receipts and three evidence
+groups are retained. Host publication receiver `bc13b91b` passes 126 native
+controls over all six header forms/modes: result/input alias, null/overflow and
+untouched refusal sentinels, alongside ordinary catchable empty-input Err.
+The full suite passes 860 units, and the added host-evidence group passes
+separately. Deliberate byte mutations and the packet loop remain next.
+The [byte plan](tests/libraries/borrowed-bytes/PLAN.md), frozen
+`65255482` controls and retained baseline receipts define the next internal gate.
+Core agrees with synchronous root retention, safe-alias exclusion and ordered
+bounds checks. Preserve raw header refusal, ordinary Source Err values and
+modeled source traps as distinct publication boundaries.
+
+Core's issued-method-name update `1de98fc8` is preserved at merge `1f6f8d7e`.
+Fresh tools and receiver `f557f018` regenerate all 36 word / 30 byte clients:
+66 identical Source replies/APIs/maps, 66 byte-identical Core emissions,
+66 admissions, 66 byte-identical C exports and two identical queries. The old
+runtime observations retain their original pins; this is reconciliation only.
+Paired C78 checks pass with 656 reviewed sources. The local targeted Core name
+exercise also passes 728 issued-body/original-name/visit checks.
+
+Public C79 `93e51d5e` is preserved at merge `b9f2fff1`. Fresh tools repeat the
+same complete 66-client Source/Core/C reconciliation and two exact queries.
+Source continues checking every selected payload, including `_` patterns;
+Core's new discarded-word spelling is not permission to erase a domain guard.
+Local paired checks pass C79 / 659 reviewed sources. Fresh conformance passes
+215 positive/rejection fixtures, 23 bounded oracle inputs, 44 native storage
+programs and four native Rust-host inputs. Earlier runtime pins remain unchanged.
 
 Published loop checkpoint `1d962454` is pushed and notified. Core requested a
 Surface caller for `av1_sized_obu_header`, now public in `73cc91b3`; `a255992e`
@@ -37,12 +73,13 @@ manual Core control, both call strategies and all three storage forms. Complete
 receipts are retained. All four admitted semantic mutations at `a73a9e57` are
 detected in 24 Reference / 72 native observations, including missing ignored-field
 guards and stale outputs after refusal. Five evidence/corruption groups pass.
-Continue with
-the byte-view/window contract and actual packet loop. Normal named-outcome Core prototypes remain rejected, and borrowed byte arguments
-remain unimplemented.
+Continue with byte mutation qualification and the actual packet loop.
+Normal named-outcome Core prototypes and byte arguments remain rejected;
+the opt-in byte prototype is separate.
 The exact portable 4,381-header tape, packet-loop caller, 18 media inputs and two
-72-row original result tables were received privately from Core. They have not
-been replayed locally. Preserve endpoint/port ownership and the normal gate.
+72-row original result tables were received privately from Core. The header tape
+now has the Core-only replay above; actual packet/media replay remains unrun.
+Preserve endpoint/port ownership and the normal gate.
 
 Core's source-admission review `57f3374e` is preserved at merge `4fd3233b`.
 Fresh tools at that merge and receiver `e1468577` pass 61 Core admissions,

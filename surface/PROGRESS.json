@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "structured-word-runtime-and-mutations-qualified",
-    "summary": "Internal word-only connector:160 Reference/480 native ordinary observations and24/72 admitted mutations; all storage/call forms, complete independent receipts. Normal prototypes and byte views remain closed. Original AV1 header and packet corpus received privately, awaiting local replay.",
+    "status": "internal-byte-runtime-and-host-qualified",
+    "summary": "Internal byte execution26934 Reference/81018 native,432 guarded windows and126 host publication controls.863 full units pass after C79. Fresh b9f2fff1 tools preserve66 exact word/byte clients and queries;215-fixture conformance passes. Normal bytes stay closed; byte mutants and actual packet bridge next.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,7 +306,7 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Freeze the byte-view lifetime and independent header/window controls, then build the bounded internal AV1 receiver.",
+      "Qualify host alias/publication controls and deliberate byte-result/window mutations, then connect the actual packet adapter.",
       "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -323,8 +323,8 @@
       "chromium_layouts": 16,
       "atlas_pages": 301,
       "limits": "Selected reader/offline/keyboard/motion and static link/contrast checks; no complete accessibility or new Safari audit",
-      "atlas_html_pages": 385,
-      "atlas_local_links": 67594,
+      "atlas_html_pages": 387,
+      "atlas_local_links": 67951,
       "atlas_browser_pages": 299,
       "atlas_theme_viewports": 48,
       "focused_chromium_layouts": 24,
@@ -336,7 +336,13 @@
       "loop_doc_layouts": 40,
       "loop_reader_source": "a883e238",
       "structured_call_reader_source": "b417a9b9",
-      "structured_call_doc_layouts": 20
+      "structured_call_doc_layouts": 20,
+      "byte_reader_source": "1138dea0",
+      "byte_doc_layouts": 20,
+      "byte_spec_layouts": 16,
+      "byte_c79_reader_source": "6c867f8d",
+      "byte_c79_doc_layouts": 20,
+      "byte_c79_spec_layouts": 16
     },
     "incoming_reconciliation": "Fresh matching ff721ed0 native and scripted Reference receivers pass all 279/93 observations after Core declaration extraction and byte-window/parallel-return proof changes. All normalized receipts match original runs apart from source/tool pins; all three C exports are byte-identical. Core retains paired specs/HTML, manifest, changelog and atlas.",
     "selection_qualification": {
@@ -1450,9 +1456,9 @@
       ],
       "whole_agent_gate": false
     },
-    "current_core_integration": "4fd3233b",
-    "current_core_review": "537ac0a9",
-    "current_core_sources": 654
+    "current_core_integration": "b9f2fff1",
+    "current_core_review": "9922b8f3",
+    "current_core_sources": 659
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -3125,7 +3131,7 @@
     "limits": "Typed same-owner/same-binding tail sharing only; no normal loop admission, guard removal, ABI change, proof or size win yet."
   },
   "borrowed_av1_connector": {
-    "status": "source-reviewed-contract-scoping-not-implemented",
+    "status": "internal-byte-runtime-qualified",
     "core_publication": "73cc91b3",
     "integrated_main": "a255992e",
     "endpoint": "ports/ffmpeg/av1_obu/header.vive:av1_sized_obu_header",
@@ -3133,8 +3139,43 @@
     "input": "One read-only bytes formal retained on both ordinary exits",
     "outputs": "Declaration order span,payload,kind on success; no outputs on ordinary refusal",
     "extent": "span includes declared payload and may exceed available bytes; payload length, not a start offset; span bounded byINT_MAX",
-    "portable_cases": "Exact4381-case tape, original callers,18 media files and two72-row original tables received privately; not locally replayed",
-    "source_profile": "No new multiword/byte-view binding or packet-loop admission yet"
+    "portable_cases": "Original4381 tape and24 literal headers replayed locally in Core. Packet18inputs/two72-row tables still unrun.",
+    "source_profile": "One explicit Bytes/view root per function; whole-root helper forwarding; half-open windows only into Core prototypes; no resources, stored/escaping/mutable views or inferred byte inputs; normal loader unchanged",
+    "freeze": "65255482",
+    "baseline_source": "136e1001",
+    "baseline_core_tools": "4fd3233b",
+    "baseline": "docs/research/results/borrowed-byte-calls/core-baseline.json",
+    "baseline_reference": 4417,
+    "baseline_native": 13287,
+    "guarded_window_observations": 72,
+    "core_review": "Synchronous root retained on both exits, no safe alias writes, ordered half-open bounds before subtraction/pointer arithmetic; explicit source/raw-host publication distinction",
+    "flag": "CoreLibrary(experimental_word_outcomes=True,experimental_byte_views=True)",
+    "focused_groups": 5,
+    "full_units": 863,
+    "preflight_core_admissions": 30,
+    "surface_runtime_qualified": true,
+    "qualification_source": "e8b21783",
+    "qualification": "docs/research/results/borrowed-byte-calls/surface-qualification.json",
+    "qualified_core_tools": "4fd3233b",
+    "surface_reference": 26934,
+    "surface_native": 81018,
+    "surface_guarded_windows": 432,
+    "evidence_groups": 6,
+    "host_publication": "docs/research/results/borrowed-byte-calls/host-publication.json",
+    "host_publication_source": "bc13b91b",
+    "host_native": 126,
+    "reconciliation": "docs/research/results/borrowed-byte-calls/issued-reconciliation.json",
+    "reconciliation_source": "f557f018",
+    "reconciled_core_tools": "1f6f8d7e",
+    "reconciled_source_core": 66,
+    "reconciled_source_api": 66,
+    "reconciled_admissions": 66,
+    "reconciled_exact_c": 66,
+    "reconciled_queries": 2,
+    "c79_reconciliation": "docs/research/results/borrowed-byte-calls/c79-reconciliation.json",
+    "c79_core_tools": "b9f2fff1",
+    "c79_core_revision": 79,
+    "c79_reviewed_sources": 659
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",

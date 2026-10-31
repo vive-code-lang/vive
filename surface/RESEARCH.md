@@ -66,8 +66,10 @@ the bounded Surface failure-scope behavior gate remains the immediate priority.
 The [borrowed-byte/library boundary study](../docs/research/borrowed-byte-calls.md)
 uses the real AV1 packet caller as a bounded S2 connector. Its internal structured
 word slice passes 160 Reference/480 native observations and detects four admitted
-mutations in 24/72 more. The original header tape and packet inputs are received;
-byte-view/window admission and actual packet replay remain pending. This does
+mutations in 24/72 more. Internal byte execution passes 26,934/81,018, including
+432 guarded-window calls; host publication adds 126 native controls. Original
+packet inputs are received, but actual packet replay and normal byte admission
+remain pending. This does
 not change normal named-outcome prototypes, grant foreign execution, or establish
 whole-agent savings.
 

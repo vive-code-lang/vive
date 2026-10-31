@@ -1,0 +1,22 @@
+import ../../../../../ports/ffmpeg/av1_obu/header.vive
+
+# Independent control for the proposed Surface half-open window contract.
+proc window in input:bytes first:word last:word tag?:word span?:word payload?:word kind?:word ok = tag span payload kind err =
+  locals n:word length:word
+  le first 0xffffffff ?
+  le last 0xffffffff ?
+  le first last ?
+  bytes.len n input
+  le last n ?
+  sub length last first
+  call av1_sized_obu_header input[first,length] span payload kind -> selected refused
+selected:
+  set tag 1
+  return ok
+refused:
+  set tag 0
+  set span 0
+  set payload 0
+  set kind 0
+  return ok
+end

@@ -1,5 +1,5 @@
 """Bounded word-call plans from checked Core declarations, not a second checker."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import os
 from pathlib import Path
 
@@ -34,6 +34,7 @@ class OutcomeCall:
     error: tuple
     occupancy: tuple
     structured: bool = True
+    readonly_inputs: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -51,13 +52,17 @@ class TransitionCall(OwnerCall):
 
 
 class CoreLibrary:
-    def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False):
+    def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False,
+                 experimental_byte_views=False):
         self.path = Path(path).resolve(strict=True)
         # Core source import paths are single tokens ending in .vive.
         if self.path.suffix != '.vive' or any(c.isspace() or c in '#"' for c in str(self.path)):
             raise ValueError('Core library path must be a single unquoted .vive import token')
         self.interface = interface
         self.experimental_word_outcomes = experimental_word_outcomes
+        if experimental_byte_views and not experimental_word_outcomes:
+            raise ValueError('internal byte views require structured word outcomes')
+        self.experimental_byte_views = experimental_byte_views
         self.names = {p['name'] for p in interface['procedures']}
         self.import_path = os.path.relpath(self.path, output_directory or Path.cwd())
         if any(c.isspace() or c in '#"' for c in self.import_path):
@@ -119,6 +124,28 @@ class CoreLibrary:
             raise ValueError(f'{name}: structured exit payload arity must match every vacant formal exactly')
         return OutcomeCall(name, tuple(parameters), tuple(f['name'] for f in formals), good, bad,
                            tuple((f['entry'], f['ok'], f['err']) for f in formals))
+
+    def bind_byte_outcome(self, name, parameters, readonly_input, success_count, error_count):
+        """Internal synchronous root; output planning cannot grant view authority."""
+        if not self.experimental_byte_views:
+            raise ValueError('byte views require the internal provider option')
+        proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
+        if proc is None:
+            raise ValueError(f'{name}: no public Core procedure with this name')
+        views = [f for f in proc['formals'] if f['ty'] != {'kind':'word'}]
+        if len(views) != 1:
+            raise ValueError(f'{name}: requires one read-only byte input')
+        view, = views
+        if (view['name'] != readonly_input or view['ty'] != {'kind':'bytes'} or borrowed(view) or
+                tuple(view[k] for k in ('entry','ok','err')) != (True,True,True)):
+            raise ValueError(f'{name}: byte input must retain its unborrowed read-only root on both exits')
+        # Reuse exact ordinary-word arity/order validation only after independently
+        # validating the view. The checked Core declaration remains unchanged.
+        scalar = {**proc, 'formals':[{**f,'ty':{'kind':'word'}} if f is view else f for f in proc['formals']]}
+        words = CoreLibrary(self.path,{**self.interface,'procedures':[scalar]},
+                            experimental_word_outcomes=True)
+        plan = words.bind_outcome(name,parameters,success_count,error_count)
+        return replace(plan,readonly_inputs=(view['name'],))
 
     def bind_owner(self, name, parameters, nominal, mode, owner_input, singletons):
         """One explicit opaque owner; ordinary exit masks are not effect facts."""

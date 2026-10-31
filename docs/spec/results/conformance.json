@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "edition": "0.1-draft.70",
-  "contract_revision": 78,
+  "contract_revision": 79,
   "passed": true,
-  "git_base": "52e304192ec4c1dca7caaf872c3f0276bdaafcff",
-  "reviewed_core_revision": "575a47b22ca935dcd3fe61fa55f94dc5f8bb9323",
+  "git_base": "61a4b3e1bd23de32470958217675e69aa335e6ce",
+  "reviewed_core_revision": "c12e5418810fc42d61449f53aa5c6c5b9ccf813b",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -217,7 +217,10 @@
     "core/bench/btree-iteration/wrong-owner-pack.vive",
     "core/bench/btree-iteration/wrong-owner-unpack.vive",
     "core/bench/btree-iteration/projected-wrong-owner.vive",
-    "core/bench/btree-iteration/projected-wrong-kind.vive"
+    "core/bench/btree-iteration/projected-wrong-kind.vive",
+    "core/bench/static-methods/nested-disposal.vive",
+    "core/spec/examples/discarded-scalar-result.vive",
+    "core/spec/examples/discarded-owned-result.vive"
   ],
   "fixtures": [
     {
@@ -1491,6 +1494,24 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "nested-static-method-disposal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "discarded-scalar-in-loop",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "discarded-owned-result",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1561,7 +1582,8 @@
     "shared-heap-resident",
     "unicode-whitespace",
     "same-owner-adapter",
-    "projected-owned-value"
+    "projected-owned-value",
+    "discarded-scalar-result"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -1571,8 +1593,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (GCC) 14.2.1 20240910",
-    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
+    "c": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",
   "borrowed_rust_reference": "936 borrowed Rust frames\n936 reference frames\n665 native C record frames\n2 full-width Rust and 3 native C counter frames",
