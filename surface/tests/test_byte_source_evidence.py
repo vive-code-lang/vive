@@ -1,0 +1,47 @@
+"""Byte source qualification retains every subject, guard and actual receiver."""
+from copy import deepcopy
+import importlib
+import json
+from pathlib import Path
+import unittest
+
+evidence=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.source_evidence')
+REPORT=Path(__file__).resolve().parents[2]/'docs/research/results/borrowed-byte-calls/surface-qualification.json'
+
+
+class ByteSourceEvidence(unittest.TestCase):
+    def test_complete_original_tape_and_guarded_source_runtime_receipts(self):
+        evidence.validate(json.loads(REPORT.read_text()))
+
+    def test_archive_reconstructs_all_source_api_maps_commands_and_observations(self):
+        data=evidence.expand(json.loads(REPORT.read_text()))
+        self.assertEqual(len(data['surface']),30)
+        self.assertEqual(len(data['commands']),736)
+        self.assertEqual(len(data['runs']),552)
+        self.assertEqual(evidence.expand(evidence.archive(data)),data)
+
+    def test_missing_or_forged_bounds_memory_access_publication_and_execution_refuse(self):
+        raw=evidence.expand(json.loads(REPORT.read_text()))
+        for defect in ('run','command','duplicate','normal','source','api','query','memory','output','flags','timeout','grant'):
+            data=deepcopy(raw);commands={c['label']:c for c in data['commands']}
+            if defect=='run':data['runs'].pop()
+            elif defect=='command':data['commands'].pop()
+            elif defect=='duplicate':data['surface'].append(deepcopy(data['surface'][0]))
+            elif defect=='normal':data['normal_admission']=True
+            elif defect=='source':data['surface'][0]['source']+='\n// changed\n'
+            elif defect=='api':data['surface'][0]['api']['functions']['header']['access']['input']='edit'
+            elif defect=='query':
+                row=commands['declarations'];q=json.loads(row['stdout'])
+                next(p for p in q['procedures'] if p['name']=='av1_sized_obu_header')['formals'][0]['loanFromAny']=['other']
+                row['stdout']=json.dumps(q)
+            elif defect=='memory':
+                row=commands['ordinary-inline-header-reference'];r=json.loads(row['stdout']);r['unchanged_memory']-=1;row['stdout']=json.dumps(r)
+            elif defect=='output':commands['ordinary-inline-window-O2-right-offset-header-only']['stdout']='{"ok":true,"words":[1,3,5,1]}'
+            elif defect=='flags':commands['ordinary-inline-window-sanitized-build']['argv'].remove('-fno-sanitize-recover=all')
+            elif defect=='timeout':commands['ordinary-inline-header-reference']['outcome']='timeout'
+            else:commands['ordinary-inline-header-export']['argv']+=['--trust-foreign-module','anything']
+            with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
+                evidence.validate(data)
+
+
+if __name__=='__main__':unittest.main()

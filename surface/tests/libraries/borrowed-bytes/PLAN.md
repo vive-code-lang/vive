@@ -1,6 +1,6 @@
 # Read-only byte calls
 
-**Internal prototype implemented; Surface runtime qualification pending.** Continue the
+**Internal runtime qualified; normal admission stays closed.** Continue the
 qualified [structured word results](../multi-output/PLAN.md) with the real checked
 AV1 header and its packet caller. Normal admission stays closed throughout the
 first experiment. Core/port changes remain with their owners.
@@ -22,7 +22,13 @@ The option is `CoreLibrary(experimental_word_outcomes=True,
 experimental_byte_views=True)`; normal loaders set neither byte flag. Five
 focused groups and all 857 units pass. Thirty initial emitted programs admit
 through actual Core across five clients, two call strategies and three storage
-forms. This is admission preflight, not the pending Surface runtime result.
+forms. At receiver `e8b21783` with Core tools `4fd3233b`, actual internal Surface
+execution passes **26,934 Reference / 81,018 native observations**, including
+432 read-only guarded-window calls. The original tape, literal headers, private
+forwarding, ignored fields, repeated calls and bounds traps run through all six
+storage/call forms. [Complete receipts](../../../../docs/research/results/borrowed-byte-calls/surface-qualification.json)
+retain each process, source API and mapping. Deliberate byte mutations, host alias
+controls and the real packet adapter remain separate gates.
 
 Candidate call-local spelling is `input[start..end]`, using S0's half-open range
 notation. Evaluate and snapshot arguments left to right. Before entering the

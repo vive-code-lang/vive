@@ -1,6 +1,6 @@
 # Borrowed bytes and structured library outcomes
 
-**Internal word-only slice qualified; byte-source prototype awaiting runtime qualification.** Core's real
+**Internal word-only and synchronous byte slices qualified; normal byte admission closed.** Core's real
 AV1 packet reader supplies the next bounded caller. This crosses source typing,
 borrow lifetime, ordinary outcomes and host publication; the endpoint alone is
 not evidence that Surface can already call it.
@@ -50,8 +50,10 @@ per exit. The opt-in word-only structured binder now passes 160 Reference and
 Normal borrowed bytes and multi-payload library results remain excluded. An
 opt-in [byte-source prototype](../../surface/tests/libraries/borrowed-bytes/PLAN.md)
 now preserves one synchronous read-only root and ordered call-local windows;
-its 30 initial emitted clients pass Core admission, with full Surface runtime
-qualification pending. Its
+its five clients across six storage/call forms pass actual Surface execution at
+`e8b21783` with tools `4fd3233b`: **26,934 Reference / 81,018 native observations**,
+including 432 guarded read-only window calls. The [receipts](results/borrowed-byte-calls/surface-qualification.json)
+remain separate from the pending byte-mutation, host-alias and packet-loop gates. Its
 private operation units use a distinct word-view/dependent-duty contract. Do
 not manufacture a pending duty or erase a view to a word to reuse that route.
 

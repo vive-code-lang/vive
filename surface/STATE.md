@@ -27,9 +27,12 @@ The original AV1 Core baseline at `136e1001` with `4fd3233b` tools passes
 24 literal headers and 12 independent half-open-window cases. Native modes are
 O0/O2/fatal ASan/UBSan, including 72 read-only guarded-page window observations.
 That result is Core-only execution. The internal Surface byte prototype now has
-five focused groups and 857 passing units, plus 30 actual Core admission
-preflights across all five clients/storage/call forms. Actual Surface runtime
-qualification and the packet loop remain pending. The [byte plan](tests/libraries/borrowed-bytes/PLAN.md), frozen
+five focused groups and 857 passing units. Actual Source receiver `e8b21783`
+with the same `4fd3233b` tools passes 26,934 Reference / 81,018 native observations,
+including 432 read-only guarded-window calls across all five clients and six
+storage/call forms. Complete process/source/API/map receipts and three evidence
+groups are retained. Deliberate byte mutations, host alias publication and the
+packet loop remain separate gates. The [byte plan](tests/libraries/borrowed-bytes/PLAN.md), frozen
 `65255482` controls and retained baseline receipts define the next internal gate.
 Core agrees with synchronous root retention, safe-alias exclusion and ordered
 bounds checks. Preserve raw header refusal, ordinary Source Err values and

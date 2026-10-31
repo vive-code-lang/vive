@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-byte-source-implemented-runtime-pending",
-    "summary": "Opt-in one-readonly-root Surface byte prototype implemented with half-open call-local windows, no rebinding/storage/escape and distinct Source Err/trap publication. Five focused groups and857 full units pass;30 actual Core admissions pass in preflight. Original Core baseline136e1001 remains4417/13287. Surface runtime/packet loop unrun; normal CLI still closed.",
+    "status": "internal-byte-runtime-qualified",
+    "summary": "Internal Surface byte runtime at e8b21783/tools4fd3233b passes26934 Reference/81018 native including432 guarded-window calls.857 full units plus3 new evidence groups; complete receipts retained. Normal loader remains closed. Native alias publication, byte mutations and real packet adapter remain next.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -306,7 +306,7 @@
       "docs/research/borrowed-byte-calls.md"
     ],
     "next": [
-      "Run the actual internal Surface byte emission/Core/Reference/native path over original tape, literal and guarded-window cases, then deliberate mutation and packet-adapter gates.",
+      "Qualify host alias/publication controls and deliberate byte-result/window mutations, then connect the actual packet adapter.",
       "Agree a read-only byte/window contract, then replay the original AV1 header/packet receivers.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
@@ -3125,7 +3125,7 @@
     "limits": "Typed same-owner/same-binding tail sharing only; no normal loop admission, guard removal, ABI change, proof or size win yet."
   },
   "borrowed_av1_connector": {
-    "status": "internal-byte-source-implemented-runtime-pending",
+    "status": "internal-byte-runtime-qualified",
     "core_publication": "73cc91b3",
     "integrated_main": "a255992e",
     "endpoint": "ports/ffmpeg/av1_obu/header.vive:av1_sized_obu_header",
@@ -3147,7 +3147,14 @@
     "focused_groups": 5,
     "full_units": 857,
     "preflight_core_admissions": 30,
-    "surface_runtime_qualified": false
+    "surface_runtime_qualified": true,
+    "qualification_source": "e8b21783",
+    "qualification": "docs/research/results/borrowed-byte-calls/surface-qualification.json",
+    "qualified_core_tools": "4fd3233b",
+    "surface_reference": 26934,
+    "surface_native": 81018,
+    "surface_guarded_windows": 432,
+    "evidence_groups": 3
   },
   "structured_word_calls": {
     "status": "internal-runtime-and-mutations-qualified",
