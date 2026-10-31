@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/pcm.c, Copyright (c) 2003 Fabrice Bellard.
+import packet.vive
+import ../../avformat/packet/read.vive
+
+proc pcm_raw_read in io:word packet:word align:word bits:word rate:word channels:word bitrate:word corrupt:word result?:word ok = result err =
+  locals size?:word
+  call pcm_packet_size align bits rate channels bitrate size ?
+  call ff_packet_read io packet size corrupt result ?
+  return ok
+end
