@@ -18,6 +18,9 @@ class ExportGroupFlowEvidence(unittest.TestCase):
         fresh=json.loads(REPORT.with_name('scalar-call-normal.json').read_text())
         evidence.validate_flow(fresh)
         self.assertEqual(evidence.expand_flow(fresh)['core_tools_built_from'][:8],'85e454af')
+        composition=json.loads(REPORT.with_name('composition-normal.json').read_text())
+        evidence.validate_flow(composition)
+        self.assertEqual(evidence.expand_flow(composition)['core_tools_built_from'][:8],'7d2c2708')
 
     def test_missing_or_changed_artifacts_claims_revisions_and_guards_refuse(self):
         raw=json.loads(REPORT.read_text())
