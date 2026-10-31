@@ -61,3 +61,61 @@ def validate_baseline(data):
                         runs.append(dict(subject=label,mode=mode,input=row['input'],observed=actual))
     assert set(commands)==wanted and data['subjects']==subjects and data['runs']==runs
     assert data['admissions']==16 and data['reference_observations']==76 and data['native_observations']==228
+
+
+def validate_flow(data):
+    assert data['route']=='pure-export-group-flow-v1' and data['status']=='passed'
+    assert data['source_dirty'] is False and data['freeze']=='ffc635ff' and data['whole_agent_gate'] is False
+    assert data['mode'] in ('candidate','normal') and data['normal_group_admission']==(data['mode']=='normal')
+    assert data['normal_byte_admission'] is False
+    for key in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',data[key])
+    baseline=json.loads((HERE.parents[2]/'docs/research/results/export-groups/single-baseline.json').read_text())
+    validate_baseline(baseline);previous={r['subject']:r for r in baseline['subjects']}
+    assert data['baseline_source']==baseline['source_revision']
+    commands={r['label']:r for r in data['commands']};assert len(commands)==len(data['commands'])==340
+    for row in commands.values():assert row['exit_code']==0 and not row['stderr'] and 'outcome' not in row and '--trust-foreign-module' not in row['argv']
+    wanted=set();groups=[];subjects=[];runs=[]
+    for scenario,source,cases in scenarios():
+        for calls in ('inline','shared'):
+            label=scenario+'-'+calls;entries=list(dict.fromkeys(r['entry'] for r in cases));directory='$RUNS/'+label
+            wanted.update((label+'-emit',label+'-inspect'))
+            prefix=(['$VIVE_ROOT/.venv/bin/python','$VIVE_ROOT/surface/tools/export_groups.py'] if data['mode']=='candidate'
+                else ['$VIVE_ROOT/surface/vive','emit-core-exports'])
+            assert commands[label+'-emit']['argv']==[*prefix,source,'--calls',calls,'--output-dir',directory,
+                *[v for e in entries for v in ('--entry',e)]]
+            assert commands[label+'-inspect']['argv']==['$VIVE_ROOT/surface/vive','edit','inspect',source,'--entry',entries[0]]
+            group=next(r for r in data['groups'] if r['group']==label);manifest=group['manifest']
+            reply=json.loads(commands[label+'-emit']['stdout']);revision=json.loads(commands[label+'-inspect']['stdout'])['revision']
+            assert group['reply']==reply and group['independent_revision']==manifest['revision']==reply['revision']==revision
+            assert re.fullmatch('[0-9a-f]{40}',revision)
+            assert reply['status']==manifest['status']=='emitted-core-exports' and reply['profile']==manifest['profile']=='scalar-0'
+            assert reply['core_admission']==manifest['core_admission']=='not-run' and reply['entries']==entries
+            assert reply['output_dir']==directory and reply['manifest']=='manifest.json' and manifest['schema_version']==1
+            assert manifest['calls']==calls and manifest['source']==Path(source).name
+            assert [p['entry'] for p in manifest['entries']]==entries
+            groups.append(group)
+            for index,product in enumerate(manifest['entries']):
+                entry=product['entry'];subject=label+'-'+entry;selected=[r for r in cases if r['entry']==entry]
+                stem=str(index)+'-'+entry;program=directory+'/'+stem+'.vive'
+                assert product==dict(entry=entry,core=stem+'.vive',source_map=stem+'.map.json',
+                    core_entry='surface_export',api=previous[subject]['api'])
+                wanted.update(subject+s for s in ('-admit','-reference','-export'))
+                assert commands[subject+'-admit']['argv']==[BIN+'vive','check',program]
+                assert commands[subject+'-reference']['argv']==['$LAKE','env','lean','--run',PREFIX+'Reference.lean',
+                    program,*[str(r['input']) for r in selected]]
+                assert [json.loads(l) for l in commands[subject+'-reference']['stdout'].splitlines()]==[{k:r[k] for k in ('ok','words')} for r in selected]
+                assert commands[subject+'-export']['argv']==[BIN+'nativeC','export',program,'surface_export','vive_export']
+                assert commands[subject+'-export']['stdout_bytes']>0
+                subjects.append(dict(subject=subject,exact_api_map=True,exact_core=True,exact_c=True,admitted=True))
+                for mode,flags in MODES.items():
+                    binary=directory+'/'+entry+'-'+mode;wanted.add(subject+'-'+mode+'-build')
+                    assert commands[subject+'-'+mode+'-build']['argv']==['clang-18','-std=c11',*flags,
+                        '-DOUTPUTS='+str(previous[subject]['outputs']),'-I','$VIVE_ROOT/core/runtime',directory+'/'+entry+'.c',PREFIX+'observe.c','-o',binary]
+                    for row in selected:
+                        command=subject+'-'+mode+'-'+str(row['input']);wanted.add(command)
+                        assert commands[command]['argv']==[binary,str(row['input'])]
+                        observed=json.loads(commands[command]['stdout']);assert observed=={k:row[k] for k in ('ok','words')}
+                        runs.append(dict(subject=subject,mode=mode,input=row['input'],observed=observed))
+    assert set(commands)==wanted and data['groups']==groups and data['subjects']==subjects and data['runs']==runs
+    assert all(data[k]==16 for k in ('admissions','exact_core','exact_c'))
+    assert data['reference_observations']==76 and data['native_observations']==228
