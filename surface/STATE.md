@@ -20,17 +20,16 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: internal typed terminal sharing under test
+## Current: private terminal runtime qualified; size gate pending
 
-Published bundle/cost checkpoint `e1a24cec` is pushed and notified. The frozen
-same-tail experiment now has a private implementation and thirteen focused
-checks pass. `terminal_sharing=True` requires the standalone internal loop probe;
-the normal loader and default emitter are unchanged. It compares fully typed
-expressions, actual binding identity and the selected marked owner's consuming
-finalizer, avoids redirecting nested-loop returns, retains both source-tail
-spans, and repeats complete ordinary typing/custody. No runtime or size pass is
-claimed yet. Next replay all original/malformed/wrong-break controls and five
-frozen holdouts through actual Core/reference/native, then all eight size rows.
+Published checkpoint `e1a24cec` is pushed and notified. Private rewrite
+`a4daef32` now passes receiver `3fe8d5d9` with tools `ebe20c9f`: optimized
+120 Reference / 360 native observations plus fresh controls 180 / 540, total
+300 / 900. All five frozen holdouts and the admitted wrong-break control pass.
+See the [qualification guide](tests/resources/failure-scope/loops/terminal-sharing/README.md).
+Defaults and normal loop/byte gates remain unchanged. Source origins and complete
+ordinary type/custody rechecking are retained. Next inventory all eight matched
+explicit/original/shared native artifacts; no size or adoption pass is claimed.
 
 Checkpoint `d5fa0e3f` is pushed and notified. The matched
 [backend study](tests/export-groups/BACKEND_COSTS.md) on that published source
