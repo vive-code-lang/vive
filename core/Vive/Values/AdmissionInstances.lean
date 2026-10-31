@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Instantiation
+import Vive.Values.Instantiation.Callees
 
 /-! The source checker normally propagates a generic body's resource, worker
     and scalar-input requirements to its callers. With an exact binding, an

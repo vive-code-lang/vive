@@ -3,14 +3,15 @@ import Vive.Values.FormalPlan
 
 namespace Vive.Values.ByteInputs
 
-/-- Private by-value workers copy the byte-view descriptor, not the memory it
-    names. Preserve ordinary pointer passing for all other formals and effects. -/
+/-- Private workers may copy a retained byte view or typed slice descriptor.
+    Both copies name the original storage. -/
 abbrev Plan := List (String × List Nat)
 
 def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
   (plan.lookup name).any (·.contains i)
 
-private def input (s : Slot) := s.ty.isByteView && s.live && s.loanFrom.isNone
+private def input (s : Slot) :=
+  s.live && s.loanFrom.isNone && (s.ty.isByteView || (s.ty matches .slice _))
 
 def noWrite (i : Nat) (ok : Bool) (op : Op) :=
   (Range.writtenSlots ok op).any fun changed => !changed.contains i

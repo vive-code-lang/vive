@@ -2287,12 +2287,25 @@ done:
   return ok
 end
 
-# Rebuild the word-only node index from a descending chain of stable entry
-# handles. Live entries own their payloads in the original sparse arena.
-private proc tree_pack_level in nodes:owner links:owner head:word top:word val n:word val unit:word val is_root:word node:word ok = err =
-  locals at:word i:word total:word children:word rem:word minimum:word keys:word base:word extra:word child_unit:word child_n:word child:word plus:word handle:word
-  set node top
-  add top top 20
+# Rebuild in descending key order. Each pending child stores its entry count,
+# unit and next separator in its own vacant node. Each pending separator points
+# to its left child until the separator receives its permanent entry handle.
+private proc tree_repack in nodes:owner links:owner head:word count:word root:word top:word ok = err =
+  locals unit:word next:word node:word n:word after:word at:word i:word total:word children:word rem:word minimum:word keys:word base:word extra:word child_unit:word child_n:word child:word separator:word plus:word handle:word
+  set unit 1
+height:
+  mul next unit 10
+  lt count next -> start taller
+taller:
+  set unit next
+  jump height
+start:
+  set root 20
+  set top 40
+  set node root
+  set n count
+  set after 0
+visit:
   eq unit 1 -> leaf branch
 leaf:
   owner.store nodes node n ?
@@ -2300,7 +2313,7 @@ leaf:
   owner.store nodes at 0 ?
   set i n
 leaf_next:
-  eq i 0 -> done leaf_key
+  eq i 0 -> resume leaf_key
 leaf_key:
   sub handle head 1
   owner.load head links handle ?
@@ -2315,46 +2328,52 @@ branch:
 round_up:
   add children children 1
 fanout:
-  select.eq minimum is_root 0 5 2
+  select.eq minimum node root 2 5
   select.lt children children minimum minimum children
   sub keys children 1
   owner.store nodes node keys ?
   sub total n keys
   divmod base extra total children ?
   divmod child_unit rem unit 10 ?
-  set i children
-branch_next:
-  sub i i 1
-  select.lt plus i extra 1 0
-  add child_n base plus
-  set child 0
-  call tree_pack_level nodes links head top child_n child_unit 0 child ?
+  set i 0
+  set separator after
+child_next:
+  set child top
+  add top top 20
   add at node 10
   add at at i
   owner.store nodes at child ?
-  eq i 0 -> done branch_key
-branch_key:
+  select.lt plus i extra 1 0
+  add child_n base plus
+  owner.store nodes child child_n ?
+  add at child 1
+  owner.store nodes at child_unit ?
+  add at at 1
+  owner.store nodes at separator ?
+  eq i keys -> rightmost sibling
+sibling:
+  add i i 1
+  add separator node i
+  owner.store nodes separator child ?
+  jump child_next
+rightmost:
+  set node child
+enter:
+  owner.load n nodes node ?
+  add at node 1
+  owner.load unit nodes at ?
+  add at at 1
+  owner.load after nodes at ?
+  jump visit
+resume:
+  eq after 0 -> done next_subtree
+next_subtree:
+  owner.load node nodes after ?
   sub handle head 1
   owner.load head links handle ?
-  add at node i
-  owner.store nodes at handle ?
-  jump branch_next
+  owner.store nodes after handle ?
+  jump enter
 done:
-  return ok
-end
-
-private proc tree_repack in nodes:owner links:owner head:word count:word root:word top:word ok = err =
-  locals unit:word next:word
-  set unit 1
-height:
-  mul next unit 10
-  lt count next -> build taller
-taller:
-  set unit next
-  jump height
-build:
-  set top 20
-  call tree_pack_level nodes links head top count unit 1 root ?
   return ok
 end
 

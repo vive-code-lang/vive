@@ -51,6 +51,7 @@ def Instructions.finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
 private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Option String
   | .lit i => (layout.literalEnd? i).map fun stop => view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
   | .reg _ =>
+    if layout == .u8 then some ("offset >= " ++ view ++ ".len") else
     let width := toString layout.bytes
     some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
 

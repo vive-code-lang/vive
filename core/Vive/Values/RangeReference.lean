@@ -180,6 +180,17 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact set_other dst _
+  case octetLoad dst src idx layout =>
+    obtain ⟨view,_,next⟩ := bind_ok raw
+    cases view <;> try contradiction
+    case slice cells start stop =>
+      obtain ⟨_,_,done⟩ := bind_ok next
+      dsimp only at done
+      split at done
+      · cases done; cases known; exact fun _ _ => rfl
+      · obtain ⟨_,_,lanes⟩ := bind_ok done
+        obtain ⟨_,_,finish⟩ := bind_ok lanes
+        cases finish; cases known; exact set_other dst _
   case byteStore dst idx arg layout =>
     obtain ⟨_,_,next⟩ := bind_ok raw
     obtain ⟨_,_,next⟩ := bind_ok next

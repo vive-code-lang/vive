@@ -12,7 +12,7 @@ def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := 
     (inlineRoot : Bool := false) (outlineTargets : List String := []) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueInputs.contains i then
-      (if s.ty.isByteView then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
+      (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
   let qualifier := if outlined then "static __attribute__((noinline)) "

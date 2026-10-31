@@ -1,6 +1,6 @@
 # Byte-view inputs
 
-A private native worker can take a live byte descriptor by value when every instruction in the reachable forwarding graph preserves it. The pair holds the storage pointer and length. Writing a byte still updates the caller's storage. Public buffer addresses, output words, range checks and overlap checks use the existing C ABI.
+A private native worker can take a live byte view or shared typed slice by value when every instruction in its forwarding graph preserves the descriptor. The worker copies the storage pointer and length. Writing a byte still updates the caller's storage. A typed octet load writes only its result slot on success and leaves all slots intact on refusal. Public buffer addresses, output words, range checks and overlap checks use the existing C ABI.
 
 Use a quoted call argument such as `call read_word "RIFFdata" 0 result ?` to pass immutable bytes directly to a library procedure. Text uses UTF-8. `\xFF` encodes one arbitrary byte and `\0` encodes a zero byte. The view's length excludes the C terminator. The literal requires no allocation or host argument.
 
