@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../gif_wire/fields.vive
+import palette.vive
+import ../../../core/std/byte_copy.vive
+
+proc gif_screen_write in dst:mutbytes palette:bytes big:word width:word height:word global:word background:word num:word den:word size?:word ok = size err =
+  locals aspect:word divided:word rem:word packed:word n:word extent:word
+  set aspect 0
+  eq den 0 -> header rational
+rational:
+  mul divided num 64
+  divmod divided rem divided den ?
+  lt divided 15 -> header limit
+limit:
+  le divided 270 else header
+  sub aspect divided 15
+header:
+  set packed 112
+  set extent 13
+  eq global 0 -> write table
+table:
+  set packed 247
+  set extent 781
+write:
+  bytes.len n dst
+  le extent n ?
+  bytes.write dst GifSignature.prefix 0x47494638 ?
+  bytes.write dst GifSignature.edition 0x3961 ?
+  bytes.write dst GifScreen.width width ?
+  bytes.write dst GifScreen.height height ?
+  bytes.write dst GifScreen.packed packed ?
+  bytes.write dst GifScreen.background background ?
+  bytes.write dst GifScreen.aspect aspect ?
+  eq global 0 -> done colors
+colors:
+  call gif_write_palette dst[13,768] palette 256 256 big ?
+done:
+  set size extent
+  return ok
+end
+
+private proc gif_control_write in dst:mutbytes disposal:word index:word ok = err =
+  locals flags:word color:word
+  shl flags disposal 2
+  set color 31
+  lt index 256 else write
+  or flags flags 1
+  set color index
+write:
+  bytes.write dst GifControlBody.packed flags ?
+  bytes.write dst GifControlBody.delay 5 ?
+  bytes.write dst GifControlBody.transparent color ?
+  return ok
+end
+
+private proc gif_descriptor_write in dst:mutbytes left:word top:word width:word height:word packed:word ok = err =
+  bytes.write dst GifImageBody.left left ?
+  bytes.write dst GifImageBody.top top ?
+  bytes.write dst GifImageBody.width width ?
+  bytes.write dst GifImageBody.height height ?
+  bytes.write dst GifImageBody.packed packed ?
+  return ok
+end
+
+proc gif_image_write in dst:mutbytes colors:bytes count:word big:word left:word top:word width:word height:word disposal:word transparent:word size?:word ok = size err =
+  locals slots:word minimum:word exponent:word packed:word bytes:word at:word n:word extent:word
+  set packed 0
+  set slots 0
+  eq count 0 -> have local
+local:
+  le count 256 ?
+  set minimum count
+  lt transparent 256 else nearest
+  lt transparent count else include
+  jump nearest
+include:
+  add minimum transparent 1
+nearest:
+  set slots 2
+  set exponent 0
+power:
+  le minimum slots -> flags grow
+grow:
+  shl slots slots 1
+  add exponent exponent 1
+  jump power
+flags:
+  or packed exponent 128
+have:
+  mul bytes slots 3
+  add at bytes 18
+  add extent at 1
+  bytes.len n dst
+  le extent n ?
+  bytes.write dst 0 u24be 0x21f904 ?
+  call gif_control_write dst[3,4] disposal transparent ?
+  bytes.store dst 7 0 ?
+  bytes.store dst 8 44 ?
+  call gif_descriptor_write dst[9,9] left top width height packed ?
+  eq slots 0 -> code palette
+palette:
+  call gif_write_palette dst[18,bytes] colors count slots big ?
+code:
+  bytes.store dst at 8 ?
+  set size extent
+  return ok
+end
+
+proc gif_write_subblocks in src:bytes dst:mutbytes size?:word ok = size err =
+  locals n:word capacity:word blocks:word rem:word at:word out:word take:word
+  bytes.len n src
+  divmod blocks rem n 255 ?
+  eq rem 0 -> capacity more_block
+more_block:
+  add blocks blocks 1
+capacity:
+  bytes.len capacity dst
+  lt blocks capacity ?
+  sub capacity capacity blocks
+  lt n capacity ?
+  set at 0
+  set out 0
+chunk:
+  eq at n -> terminator count
+count:
+  sub take n at
+  le take 255 -> write full
+full:
+  set take 255
+write:
+  bytes.store dst out take ?
+  add out out 1
+  call byte_copy_into src[at,take] dst[out,take] ?
+  add at at take
+  add out out take
+  jump chunk
+terminator:
+  bytes.store dst out 0 ?
+  add size out 1
+  return ok
+end
+
+proc gif_transform_row in cur:bytes ref:bytes map:bytes transparent:word dst:mutbytes ok = err =
+  locals n:word x:word value:word old:word tables:word room:word
+  bytes.len n cur
+  bytes.len room dst
+  le n room ?
+  bytes.len tables map
+  eq tables 0 -> row valid
+valid:
+  eq tables 256 ?
+row:
+  set x 0
+pixel:
+  lt x n else done
+  bytes.load value cur x ?
+  lt transparent 256 else map_color
+  bytes.load old ref x ?
+  eq old value -> clear map_color
+clear:
+  set value transparent
+  jump store
+map_color:
+  eq tables 0 -> store lookup
+lookup:
+  bytes.load value map value ?
+store:
+  bytes.store dst x value ?
+  add x x 1
+  jump pixel
+done:
+  return ok
+end
