@@ -20,6 +20,43 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
+## Current: scope the real borrowed-byte AV1 connector
+
+Published loop checkpoint `1d962454` is pushed and notified. Core requested a
+Surface caller for `av1_sized_obu_header`, now public in `73cc91b3`; `a255992e`
+is fast-forwarded locally. The endpoint takes one read-only byte view retained
+on both exits, produces `span,payload,kind` on success and no refusal words.
+Its declared span may exceed available bytes: it accepts header-only input.
+Do not substitute the older full-OBU parser or add a payload-containment rule.
+
+The internal word-only multi-output prototype is implemented behind
+`CoreLibrary(experimental_word_outcomes=True)`: 25 frozen literal cases, seven
+focused groups and 840 total units pass. Actual source `ac184c72` with Core tools
+`8341a339` passes 160 Reference / 480 native observations, including the independent
+manual Core control, both call strategies and all three storage forms. Complete
+receipts are retained. All four admitted semantic mutations at `a73a9e57` are
+detected in 24 Reference / 72 native observations, including missing ignored-field
+guards and stale outputs after refusal. Five evidence/corruption groups pass.
+Continue with
+the byte-view/window contract and actual packet loop. Normal named-outcome Core prototypes remain rejected, and borrowed byte arguments
+remain unimplemented.
+The exact portable 4,381-header tape, packet-loop caller, 18 media inputs and two
+72-row original result tables were received privately from Core. They have not
+been replayed locally. Preserve endpoint/port ownership and the normal gate.
+
+Core's source-admission review `57f3374e` is preserved at merge `4fd3233b`.
+Fresh tools at that merge and receiver `e1468577` pass 61 Core admissions,
+61 byte-identical C exports and two identical declarations for the complete
+structured-call ordinary/mutation corpus. These are reconciliation checks;
+the original `ac184c72` / `a73a9e57` runtime pins remain unchanged. Paired C78
+checks pass with 654 reviewed sources. The full suite passes 846 units before
+the additional reconciliation evidence group, which passes separately.
+Keep new broad boundary research in `docs/research/` and Surface fixtures here.
+
+The qualified loop work below remains intact. Its frozen terminal-sharing
+experiment has five independent holdouts and is still unimplemented; resume it
+after the bounded library connector, without hiding the measured code-size loss.
+
 ## Current: internal loop cleanup qualified; investigate native code size
 
 Implementation `709dc9ed` and matching receiver/Core tools `5a33470d` pass all

@@ -1,0 +1,1570 @@
+{
+  "status": "passed",
+  "route": "structured-word-core-reconciliation-v1",
+  "source_revision": "e1468577a3821b137fede350e8b655feca1d14ea",
+  "core_tools_built_from": "4fd3233b8273954f193e6851f30027a9642fef2b",
+  "source_dirty": false,
+  "prior": [
+    {
+      "kind": "baseline",
+      "source": "ac184c728032c3f214bcda0c09c526007dea3b6a",
+      "core_tools": "8341a339cb5d8d31385406acae543cc8fa7e3581"
+    },
+    {
+      "kind": "mutations",
+      "source": "a73a9e5701a2365bd3970599fb80bd856de53e84",
+      "core_tools": "8341a339cb5d8d31385406acae543cc8fa7e3581"
+    }
+  ],
+  "commands": [
+    {
+      "label": "baseline-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"triple\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"n\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"mode\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"a\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"b\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"c\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[]}\n"
+    },
+    {
+      "label": "baseline-ordinary-inline-direct-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-inline-direct/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-inline-direct-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-inline-direct/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4082,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-inline-via-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-inline-via/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-inline-via-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-inline-via/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4629,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-inline-repeated-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-inline-repeated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-inline-repeated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-inline-repeated/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5439,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-inline-isolation-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-inline-isolation/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-inline-isolation-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-inline-isolation/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3370,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-inline-checksum-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-inline-checksum/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-inline-checksum-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-inline-checksum/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5137,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-inline-ignore-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-inline-ignore/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-inline-ignore-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-inline-ignore/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3868,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-shared-direct-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-shared-direct/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-shared-direct-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-shared-direct/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4082,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-shared-via-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-shared-via/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-shared-via-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-shared-via/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5153,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-shared-repeated-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-shared-repeated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-shared-repeated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-shared-repeated/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5439,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-shared-isolation-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-shared-isolation/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-shared-isolation-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-shared-isolation/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3370,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-shared-checksum-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-shared-checksum/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-shared-checksum-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-shared-checksum/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5137,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-ordinary-shared-ignore-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/ordinary-shared-ignore/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-ordinary-shared-ignore-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/ordinary-shared-ignore/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3868,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-inline-direct-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-inline-direct/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-inline-direct-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-inline-direct/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3782,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-inline-via-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-inline-via/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-inline-via-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-inline-via/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4329,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-inline-repeated-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-inline-repeated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-inline-repeated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-inline-repeated/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4827,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-inline-isolation-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-inline-isolation/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-inline-isolation-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-inline-isolation/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3070,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-inline-checksum-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-inline-checksum/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-inline-checksum-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-inline-checksum/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4813,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-inline-ignore-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-inline-ignore/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-inline-ignore-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-inline-ignore/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3568,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-shared-direct-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-shared-direct/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-shared-direct-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-shared-direct/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3782,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-shared-via-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-shared-via/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-shared-via-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-shared-via/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4853,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-shared-repeated-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-shared-repeated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-shared-repeated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-shared-repeated/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4827,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-shared-isolation-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-shared-isolation/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-shared-isolation-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-shared-isolation/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3070,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-shared-checksum-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-shared-checksum/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-shared-checksum-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-shared-checksum/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4813,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-temporary-shared-ignore-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/temporary-shared-ignore/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-temporary-shared-ignore-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/temporary-shared-ignore/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3568,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-inline-direct-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-inline-direct/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-inline-direct-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-inline-direct/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3522,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-inline-via-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-inline-via/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-inline-via-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-inline-via/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3805,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-inline-repeated-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-inline-repeated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-inline-repeated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-inline-repeated/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4238,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-inline-isolation-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-inline-isolation/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-inline-isolation-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-inline-isolation/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2615,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-inline-checksum-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-inline-checksum/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-inline-checksum-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-inline-checksum/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3615,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-inline-ignore-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-inline-ignore/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-inline-ignore-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-inline-ignore/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2980,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-shared-direct-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-shared-direct/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-shared-direct-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-shared-direct/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3522,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-shared-via-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-shared-via/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 3 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-shared-via-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-shared-via/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4477,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-shared-repeated-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-shared-repeated/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-shared-repeated-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-shared-repeated/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4238,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-shared-isolation-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-shared-isolation/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-shared-isolation-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-shared-isolation/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2615,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-shared-checksum-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-shared-checksum/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-shared-checksum-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-shared-checksum/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3615,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-lazy-shared-ignore-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/lazy-shared-ignore/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-lazy-shared-ignore-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/lazy-shared-ignore/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2980,
+      "exact_original_c": true
+    },
+    {
+      "label": "baseline-manual-core-direct-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$BASELINE_RUNS/manual-core-direct/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "baseline-manual-core-direct-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$BASELINE_RUNS/manual-core-direct/program.vive",
+        "observe",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3098,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-declarations",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/provider.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "{\"procedures\":[{\"params\":[],\"orderParams\":[],\"name\":\"triple\",\"keyParams\":[],\"formals\":[{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"n\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"mode\",\"loanFrom\":null,\"err\":true,\"entry\":true},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"a\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"b\",\"loanFrom\":null,\"err\":false,\"entry\":false},{\"ty\":{\"kind\":\"word\"},\"ok\":true,\"name\":\"c\",\"loanFrom\":null,\"err\":false,\"entry\":false}]}],\"nominals\":[]}\n"
+    },
+    {
+      "label": "mutations-ordinary-inline-swap-second-and-third-fields-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-inline-swap-second-and-third-fields/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-inline-swap-second-and-third-fields-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-inline-swap-second-and-third-fields/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4082,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-ordinary-inline-map-Core-refusal-to-source-Ok-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-inline-map-Core-refusal-to-source-Ok/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-inline-map-Core-refusal-to-source-Ok-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-inline-map-Core-refusal-to-source-Ok/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4082,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-ordinary-inline-skip-ignored-third-field-guard-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-inline-skip-ignored-third-field-guard/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-inline-skip-ignored-third-field-guard-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-inline-skip-ignored-third-field-guard/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3818,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-ordinary-inline-reuse-first-call-outputs-on-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-inline-reuse-first-call-outputs-on-refusal/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-inline-reuse-first-call-outputs-on-refusal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-inline-reuse-first-call-outputs-on-refusal/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5403,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-ordinary-shared-swap-second-and-third-fields-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-shared-swap-second-and-third-fields/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-shared-swap-second-and-third-fields-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-shared-swap-second-and-third-fields/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4082,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-ordinary-shared-map-Core-refusal-to-source-Ok-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-shared-map-Core-refusal-to-source-Ok/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-shared-map-Core-refusal-to-source-Ok-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-shared-map-Core-refusal-to-source-Ok/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4082,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-ordinary-shared-skip-ignored-third-field-guard-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-shared-skip-ignored-third-field-guard/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-shared-skip-ignored-third-field-guard-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-shared-skip-ignored-third-field-guard/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3818,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-ordinary-shared-reuse-first-call-outputs-on-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/ordinary-shared-reuse-first-call-outputs-on-refusal/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-ordinary-shared-reuse-first-call-outputs-on-refusal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/ordinary-shared-reuse-first-call-outputs-on-refusal/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 5403,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-inline-swap-second-and-third-fields-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-inline-swap-second-and-third-fields/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-inline-swap-second-and-third-fields-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-inline-swap-second-and-third-fields/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3782,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-inline-map-Core-refusal-to-source-Ok-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-inline-map-Core-refusal-to-source-Ok/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-inline-map-Core-refusal-to-source-Ok-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-inline-map-Core-refusal-to-source-Ok/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3782,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-inline-skip-ignored-third-field-guard-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-inline-skip-ignored-third-field-guard/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-inline-skip-ignored-third-field-guard-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-inline-skip-ignored-third-field-guard/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3518,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-inline-reuse-first-call-outputs-on-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-inline-reuse-first-call-outputs-on-refusal/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-inline-reuse-first-call-outputs-on-refusal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-inline-reuse-first-call-outputs-on-refusal/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4791,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-shared-swap-second-and-third-fields-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-shared-swap-second-and-third-fields/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-shared-swap-second-and-third-fields-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-shared-swap-second-and-third-fields/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3782,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-shared-map-Core-refusal-to-source-Ok-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-shared-map-Core-refusal-to-source-Ok/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-shared-map-Core-refusal-to-source-Ok-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-shared-map-Core-refusal-to-source-Ok/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3782,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-shared-skip-ignored-third-field-guard-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-shared-skip-ignored-third-field-guard/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-shared-skip-ignored-third-field-guard-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-shared-skip-ignored-third-field-guard/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3518,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-temporary-shared-reuse-first-call-outputs-on-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/temporary-shared-reuse-first-call-outputs-on-refusal/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-temporary-shared-reuse-first-call-outputs-on-refusal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/temporary-shared-reuse-first-call-outputs-on-refusal/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4791,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-inline-swap-second-and-third-fields-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-inline-swap-second-and-third-fields/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-inline-swap-second-and-third-fields-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-inline-swap-second-and-third-fields/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3522,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-inline-map-Core-refusal-to-source-Ok-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-inline-map-Core-refusal-to-source-Ok/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-inline-map-Core-refusal-to-source-Ok-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-inline-map-Core-refusal-to-source-Ok/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3522,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-inline-skip-ignored-third-field-guard-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-inline-skip-ignored-third-field-guard/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-inline-skip-ignored-third-field-guard-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-inline-skip-ignored-third-field-guard/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2930,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-inline-reuse-first-call-outputs-on-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-inline-reuse-first-call-outputs-on-refusal/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-inline-reuse-first-call-outputs-on-refusal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-inline-reuse-first-call-outputs-on-refusal/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4202,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-shared-swap-second-and-third-fields-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-shared-swap-second-and-third-fields/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-shared-swap-second-and-third-fields-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-shared-swap-second-and-third-fields/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3522,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-shared-map-Core-refusal-to-source-Ok-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-shared-map-Core-refusal-to-source-Ok/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-shared-map-Core-refusal-to-source-Ok-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-shared-map-Core-refusal-to-source-Ok/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 3522,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-shared-skip-ignored-third-field-guard-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-shared-skip-ignored-third-field-guard/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-shared-skip-ignored-third-field-guard-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-shared-skip-ignored-third-field-guard/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 2930,
+      "exact_original_c": true
+    },
+    {
+      "label": "mutations-lazy-shared-reuse-first-call-outputs-on-refusal-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$MUTATIONS_RUNS/lazy-shared-reuse-first-call-outputs-on-refusal/program.vive"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "checked 2 typed procedures\n"
+    },
+    {
+      "label": "mutations-lazy-shared-reuse-first-call-outputs-on-refusal-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$MUTATIONS_RUNS/lazy-shared-reuse-first-call-outputs-on-refusal/program.vive",
+        "surface_export",
+        "vive_outcome"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 4202,
+      "exact_original_c": true
+    }
+  ],
+  "admissions": 61,
+  "exact_c": 61,
+  "declaration_snapshots": 2,
+  "runtime_reexecuted": false
+}

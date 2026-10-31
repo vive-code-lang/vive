@@ -26,6 +26,17 @@ class WordCall:
 
 
 @dataclass(frozen=True)
+class OutcomeCall:
+    procedure: str
+    inputs: tuple
+    formals: tuple
+    success: tuple
+    error: tuple
+    occupancy: tuple
+    structured: bool = True
+
+
+@dataclass(frozen=True)
 class OwnerCall(WordCall):
     owner: str
     nominal: str
@@ -40,12 +51,13 @@ class TransitionCall(OwnerCall):
 
 
 class CoreLibrary:
-    def __init__(self, path, interface, output_directory=None):
+    def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False):
         self.path = Path(path).resolve(strict=True)
         # Core source import paths are single tokens ending in .vive.
         if self.path.suffix != '.vive' or any(c.isspace() or c in '#"' for c in str(self.path)):
             raise ValueError('Core library path must be a single unquoted .vive import token')
         self.interface = interface
+        self.experimental_word_outcomes = experimental_word_outcomes
         self.names = {p['name'] for p in interface['procedures']}
         self.import_path = os.path.relpath(self.path, output_directory or Path.cwd())
         if any(c.isspace() or c in '#"' for c in self.import_path):
@@ -81,6 +93,32 @@ class CoreLibrary:
                         good[0]['name'] if good else None, bad[0]['name'] if bad else None,
                         tuple((f['entry'], f['ok'], f['err']) for f in formals),
                         tuple(None if group else constant for group, constant in zip((good, bad), singletons)))
+
+    def bind_outcome(self, name, parameters, success_count, error_count):
+        """Internal ordinary-word profile; declarations remain Core's authority."""
+        if not self.experimental_word_outcomes:
+            raise ValueError('structured word outcomes require the internal provider option')
+        if not all(type(n) is int and 0 <= n <= 3 for n in (success_count, error_count)):
+            raise ValueError('structured word payloads require zero to three fields per exit')
+        proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
+        if proc is None or name == 'surface_export':
+            raise ValueError(f'{name}: requires an unreserved public Core procedure')
+        if any(proc[k] for k in ('params', 'keyParams', 'orderParams')):
+            raise ValueError(f'{name}: generic Core calls require a separate profile')
+        formals = proc['formals']
+        if any(f['ty'] != {'kind': 'word'} or borrowed(f) for f in formals):
+            raise ValueError(f'{name}: structured experiment requires ordinary word formals')
+        live = [f for f in formals if f['entry']]
+        if set(parameters) != {f['name'] for f in live} or len(parameters) != len(live):
+            raise ValueError(f'{name}: input names must match live Core formals exactly')
+        vacant = [f for f in formals if not f['entry']]
+        good = tuple(f['name'] for f in vacant if f['ok'])
+        bad = tuple(f['name'] for f in vacant if f['err'])
+        if (len(good) != success_count or len(bad) != error_count or
+                any(not f['ok'] and not f['err'] for f in vacant)):
+            raise ValueError(f'{name}: structured exit payload arity must match every vacant formal exactly')
+        return OutcomeCall(name, tuple(parameters), tuple(f['name'] for f in formals), good, bad,
+                           tuple((f['entry'], f['ok'], f['err']) for f in formals))
 
     def bind_owner(self, name, parameters, nominal, mode, owner_input, singletons):
         """One explicit opaque owner; ordinary exit masks are not effect facts."""

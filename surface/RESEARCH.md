@@ -61,6 +61,16 @@ The study extends existing S1/S4/S5/S6 work without a new feature catalogue,
 proof backend, tagged-word ABI or mandatory runtime. Core owns any Core changes;
 the bounded Surface failure-scope behavior gate remains the immediate priority.
 
+## Borrowed bytes and library outcomes
+
+The [borrowed-byte/library boundary study](../docs/research/borrowed-byte-calls.md)
+uses the real AV1 packet caller as a bounded S2 connector. Its internal structured
+word slice passes 160 Reference/480 native observations and detects four admitted
+mutations in 24/72 more. The original header tape and packet inputs are received;
+byte-view/window admission and actual packet replay remain pending. This does
+not change normal named-outcome prototypes, grant foreign execution, or establish
+whole-agent savings.
+
 ## Nuclei: operation contracts and optional execution
 
 The owner-requested [source study](../docs/research/async-operation-contracts.md) inspects Nuclei's unreleased
