@@ -77,7 +77,9 @@ private theorem visits (loop : Loop proc ranges) (lap : Lap proc loop.head loop.
     rcases prior.region with atHead | ⟨after,before⟩
     · subst pc
       have atLimit := (bound_read loop prior).trans limit
-      obtain ⟨rfl,rfl,less⟩ := header_step loop.header ((at_header _).mp countAt) atLimit raw inLoop loop.nonempty
+      have outside := loop.exitAfter
+      obtain ⟨rfl,rfl,less⟩ := header_step loop.header ((at_header _).mp countAt) atLimit raw
+        (by rcases inLoop with h | h <;> omega) (Nat.lt_of_lt_of_le loop.nonempty outside)
       have fit : start.toNat+j < UInt64.size := Nat.lt_of_le_of_lt (by omega) stop.toNat_lt
       rw [loop.unit,Nat.mul_one,UInt64.toNat_ofNat_of_lt' fit] at less
       exact ⟨j,within,fun _ => by omega,(at_first _).mpr ((at_header _).mp countAt),

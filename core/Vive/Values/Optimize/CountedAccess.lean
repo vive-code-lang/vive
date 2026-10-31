@@ -1,4 +1,5 @@
 import Vive.Values.Optimize.FixedGroups
+import Vive.Values.Optimize.IndexedRows
 import Vive.Values.StoredWordPlan
 
 namespace Vive.Values.CountedAccess
@@ -36,14 +37,17 @@ def stableArg (p : CheckedProc) (head finish : Nat) : Arg → Bool
 structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) where
   head : Nat
   finish : Nat
+  exit : Nat
   control : Nat
   bound : Arg
-  header : p.code[head]? = some (.step (.cmp .lt (.reg control) bound) (head+1) finish)
+  header : p.code[head]? = some (.step (.cmp .lt (.reg control) bound) (head+1) exit)
   nonempty : head+1 < finish
+  exitAfter : finish ≤ exit
   boundFrame : stableArg p head finish bound = true
   counter : FixedGroups.Lap p head finish control
   unit : counter.stride = 1
   fields : List (Field p ranges head finish)
+  rows : Option IndexedRows.Plan := none
 
 def Loop.body (loop : Loop p ranges) := List.range' (loop.head+1) (loop.finish-(loop.head+1))
 
@@ -77,32 +81,52 @@ private def worthwhile (fields : List (Field p ranges head finish)) : Bool :=
     | _,_ => false
   | _ => true
 
+private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (head first finish : Nat) :
+    Option (List (Field p ranges head finish)) := do
+  let mut fields := []
+  for pc in [first:finish-1] do
+    let .step op yes _ ← p.code[pc]? | none
+    guard (yes == pc+1)
+    match op with
+    | .set .. | .bin .. | .select .. => pure ()
+    | .call _ _ args [] =>
+      -- The call keeps its source position. Stability checks include every
+      -- actual that the call can write on either return.
+      guard (args.all fun i => (p.decl.slots[i]?).any (·.ty == .word))
+    | .byteLoad _ view idx layout | .byteStore view idx _ layout =>
+      if stable : FixedGroups.stable p head finish view = true then
+        let coverage ← coverage? p ranges head finish pc idx layout
+        fields := ⟨pc,view,idx,layout,stable,coverage⟩ :: fields
+      else return ← none
+    | _ => return ← none
+  guard (worthwhile fields)
+  return fields.reverse
+
+private def bodyEnd? (p : CheckedProc) (head first exit : Nat) : Option Nat := do
+  if let some (.jump back) := p.code[exit-1]? then
+    if back == head then return exit
+  -- A refusal handler can lie between the backedge and the normal exit.
+  for pc in [first:exit] do
+    match ← p.code[pc]? with
+    | .step _ next _ => guard (next == pc+1)
+    | .jump back => if back == head then return pc+1 else return ← none
+    | _ => return ← none
+  none
+
 private def at? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) : Option (Loop p ranges) := do
   match edge : p.code[head]? with
-  | some (.step (.cmp .lt (.reg control) bound) first finish) =>
-    let .jump back ← p.code[finish-1]? | none
-    guard (head+3 < finish && finish ≤ p.code.size && back == head)
-    if shape : first = head+1 ∧ head+1 < finish ∧ stableArg p head finish bound = true then
+  | some (.step (.cmp .lt (.reg control) bound) first exit) =>
+    guard (head+3 < exit && exit ≤ p.code.size)
+    let finish ← bodyEnd? p head first exit
+    if shape : first = head+1 ∧ head+1 < finish ∧ finish ≤ exit ∧
+        stableArg p head finish bound = true then
       let counter ← FixedGroups.readLap? p head finish control
       if unit : counter.stride = 1 then
-        let mut fields := []
-        for pc in [first:finish-1] do
-          let .step op yes _ ← p.code[pc]? | none
-          guard (yes == pc+1)
-          match op with
-          | .set .. | .bin .. | .select .. => pure ()
-          | .call _ _ args [] =>
-            -- The call runs at its original position. The lap and stability
-            -- proofs already treat every actual as written on either return.
-            guard (args.all fun i => (p.decl.slots[i]?).any (·.ty == .word))
-          | .byteLoad _ view idx layout | .byteStore view idx _ layout =>
-            if stable : FixedGroups.stable p head finish view = true then
-              let coverage ← coverage? p ranges head finish pc idx layout
-              fields := ⟨pc,view,idx,layout,stable,coverage⟩ :: fields
-            else return ← none
-          | _ => return ← none
-        guard (worthwhile fields)
-        return ⟨head,finish,control,bound,by simpa [shape.1] using edge,shape.2.1,shape.2.2,counter,unit,fields.reverse⟩
+        let (fields, rows) ← match ordinaryFields? p ranges head first finish with
+          | some fields => some (fields, none)
+          | none => (IndexedRows.analyze p head finish control).map (fun plan => ([], some plan))
+        return ⟨head,finish,exit,control,bound,by simpa [shape.1] using edge,shape.2.1,
+          shape.2.2.1,shape.2.2.2,counter,unit,fields,rows⟩
   | _ => pure ()
   none
 
