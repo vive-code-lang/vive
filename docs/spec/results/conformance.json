@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.70",
-  "contract_revision": 81,
+  "edition": "0.1-draft.71",
+  "contract_revision": 82,
   "passed": true,
-  "git_base": "a53b11374b41b0e34ab168e37c662a2252cfeb85",
-  "reviewed_core_revision": "a53b11374b41b0e34ab168e37c662a2252cfeb85",
+  "git_base": "978b49605a3c2747df3ff4eead28a1b210f99797",
+  "reviewed_core_revision": "978b49605a3c2747df3ff4eead28a1b210f99797",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -226,7 +226,11 @@
     "core/spec/examples/shared-call-target.vive",
     "core/spec/examples/system-shared-call-target.vive",
     "core/spec/examples/shared-call-owner.vive",
-    "core/spec/examples/shared-call-borrow.vive"
+    "core/spec/examples/shared-call-borrow.vive",
+    "core/spec/examples/foreign-record-result.vive",
+    "core/spec/examples/foreign-record-on-refusal.vive",
+    "core/spec/examples/worker-shared-bytes.vive",
+    "core/spec/examples/worker-shared-write.vive"
   ],
   "fixtures": [
     {
@@ -1554,6 +1558,30 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "foreign-record-result",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "foreign-record-on-refusal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "worker-shared-bytes",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "worker-shared-write",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -1627,7 +1655,8 @@
     "projected-owned-value",
     "discarded-scalar-result",
     "staged-scalar-results",
-    "shared-call-target"
+    "shared-call-target",
+    "worker-shared-bytes"
   ],
   "native_rust_host_inputs": [
     "0",
