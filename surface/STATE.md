@@ -22,6 +22,15 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current: public export groups qualified; measure public compiler costs
 
+Checkpoint `90874081` is pushed and notified. Public cost baseline at that source
+is retained in `docs/research/results/export-groups/public-costs.json`: 40 groups /
+560 commands, 12.2–34.3% lower grouped command sums with identical C/artifact sizes.
+Manifest/revision/stdout and extra disk costs are included; old single exports
+have a weaker group-failure contract, so this is not a whole-agent acceptance
+trial. Startup refactor `e30e2448` defers a duplicate frontend import; normal
+flow/refusal/full-unit replay is running before its cost comparison. After a
+crash inspect those receipts; do not promote running/failed data to a result.
+
 The [public export-group corpus](tests/export-groups/PLAN.md) is frozen at
 `ffc635ff`, observers `31e45bce`. Existing normal single-export baseline
 `2f2a8d55` passes 76 Reference / 228 native observations and 16 Core admissions

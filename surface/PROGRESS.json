@@ -294,8 +294,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-pure-export-groups-qualified-costs-next",
-    "summary": "Public emit-core-exports admitted for pure scalar/copyable/modules: repaired normal launcher c142b239 passes16 original Core/C/API/map products,76 Reference/228 native,16 real CLI refusals and900 full units. Core C80 dc155782 preserves66 legacy clients;217-fixture conformance passes with668 reviewed sources. Public command cost study, provider snapshots and normal bytes remain open.",
+    "status": "public-costs-retained-import-replay-running",
+    "summary": "Published pure export groups remain qualified. Actual public cost baseline90874081 retains40 groups/560 commands,12.2-34.3% lower grouped command sums with matched successful C/artifacts; extra manifest disk/stdout costs included and weaker legacy group-failure contract disclosed. Refactore30e2448 defers duplicate scalar imports; normal flow/refusal/full-unit replay is running before cost comparison. Whole-agent and byte/provider gates remain open.",
     "paths": [
       "surface/compiler/core_calls.py",
       "surface/compiler/frontend.py",
@@ -308,14 +308,14 @@
       "surface/tests/libraries/borrowed-bytes/av1/batch/"
     ],
     "next": [
-      "Freeze and measure actual public single/group export pipelines including manifest/Git revision costs and stdout; investigate duplicate startup only after retaining that baseline.",
+      "Finish normal behavior/refusal/full-unit replay for deferred imports, then measure the same actual public cost protocol without concurrent checks and retain all samples.",
       "Qualify matched complete Header-value controls and public-tool refusal coverage before paired normal-admission review.",
       "Keep normal admission closed until paired review and independent qualification.",
       "Resume frozen loop terminal sharing afterward; preserve five holdouts and measured size losses."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "3f0df9cf",
+    "published_checkpoint": "90874081",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -3317,6 +3317,12 @@
     "latest_reference": 76,
     "latest_native": 228,
     "public_cost_plan": "surface/tests/export-groups/COST_PLAN.md",
-    "public_cost_receiver": "561c97e1"
+    "public_cost_receiver": "561c97e1",
+    "public_cost_baseline": "docs/research/results/export-groups/public-costs.json",
+    "public_cost_baseline_source": "90874081",
+    "public_cost_groups": 40,
+    "public_cost_commands": 560,
+    "startup_refactor": "e30e2448",
+    "startup_status": "normal-replay-running"
   }
 }
