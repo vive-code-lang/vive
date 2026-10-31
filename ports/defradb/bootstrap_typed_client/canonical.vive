@@ -35,7 +35,18 @@ accepted:
   set ticket ordinal
   return ok
 refused:
+  eq status 8 -> live check_retired
+live:
+  set reason 8
+  jump declined
+check_retired:
+  eq status 9 -> retired other
+retired:
+  set reason 20
+  jump declined
+other:
   select.eq reason status 6 19 21
+declined:
   set ticket 0
   return ok
 end
@@ -52,16 +63,17 @@ ordinary:
 end
 
 private proc canonical_event in op:word id:bytes old:bytes image:bytes transfer:mutbytes hash:mutbytes reason?:word ticket?:word ok = reason ticket err =
-  locals copied:word h:word at:word width:word a:word b:word root:word
+  locals copied:word h:word at:word width:word a:word b:word root:word kind:word
+  select.eq kind op 32 18 op
   call byte_copy id transfer[0,40] copied ?
-  eq op 18 -> blocks predecessor
+  eq kind 18 -> blocks predecessor
 predecessor:
   call generation_at old 2 h at width ?
   call document_block_cid old[at,width] hash transfer[40,36] ?
 blocks:
-  call canonical_block op 0 old image transfer[76,36] transfer[184,320] hash a ?
-  call canonical_block op 1 old image transfer[112,36] transfer[504,320] hash b ?
-  call canonical_block op 2 old image transfer[148,36] transfer[824,384] hash root ?
+  call canonical_block kind 0 old image transfer[76,36] transfer[184,320] hash a ?
+  call canonical_block kind 1 old image transfer[112,36] transfer[504,320] hash b ?
+  call canonical_block kind 2 old image transfer[148,36] transfer[824,384] hash root ?
   call canonical_decision op a b root reason ticket ?
   return ok
 end
@@ -211,6 +223,57 @@ head:
 malformed:
   bytes.write out 0 u16be 1 ?
 refused:
+  set size 2
+  return ok
+end
+
+# A staged create uses the same genesis and generation image as a single
+# create. It returns the tentative identity without installing a resident row.
+proc canonical_stage_create in layout:bytes request:bytes work:mutbytes image:mutbytes transfer:mutbytes out:mutbytes size?:word ok = size err =
+  locals command:word first:word a:word b:word parent:word n:word reason:word ticket:word copied:word
+  bytes.read command request 0 u16be else malformed
+  eq command 0x0112 else malformed
+  call natural_genesis layout request work first a b parent reason -> stage refusal
+stage:
+  call natural_genesis_image first a b parent work image n ?
+  call canonical_event 32 work[1423,40] request[0,0] image[0,n] transfer work[0,136] reason ticket ?
+  bytes.write out 0 u16be reason ?
+  eq reason 0 -> identity check_live
+check_live:
+  eq reason 8 -> identity check_retired
+check_retired:
+  eq reason 20 -> identity short
+identity:
+  call byte_copy work[1423,40] out[2,40] copied ?
+  set size 42
+  return ok
+malformed:
+  set reason 1
+refusal:
+  bytes.write out 0 u16be reason ?
+short:
+  set size 2
+  return ok
+end
+
+proc canonical_group_request in op:word request:bytes out:mutbytes size?:word ok = size err =
+  locals n:word count:word reason:word
+  bytes.len n request
+  eq op 31 -> begin finish
+begin:
+  eq n 4 else malformed
+  bytes.read count request 2 u16be else malformed
+  jump control
+finish:
+  eq n 2 else malformed
+  set count 0
+control:
+  call store_group_control op count reason ?
+  jump answer
+malformed:
+  set reason 1
+answer:
+  bytes.write out 0 u16be reason ?
   set size 2
   return ok
 end

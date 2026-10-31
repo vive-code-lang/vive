@@ -548,6 +548,12 @@ opened:
   ref.local mapping layout
   call packed_write mapping scratch[64,128] 0 else failed_mapping
   drop mapping
+  eq op 32 -> stage select
+stage:
+  sub length n 2
+  call canonical_stage_create scratch[64,128] body[2,length] scratch[416,1463] scratch[3136,1088] scratch[4224,1208] out reply else failed
+  jump restore
+select:
   eq mode 4 -> project operation
 project:
   call natural_project rows histories op body scratch out code else failed

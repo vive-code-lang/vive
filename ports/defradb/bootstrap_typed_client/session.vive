@@ -85,7 +85,7 @@ answer:
 end
 
 private proc dispatch in mode:word registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-  locals version:word op:word
+  locals version:word op:word reason:word ignored:word reply:word
   bytes.load version body 0 else other
   eq version 1 else other
   bytes.load op body 1 else other
@@ -97,12 +97,29 @@ natural:
   return ok
 maybe_store:
   le 3 mode else ordinary
-  le op 30 -> query maybe_page
-maybe_page:
-  eq op 36 else unavailable
+  le op 30 -> query canonical
+canonical:
   eq mode 4 else unavailable
+  eq op 36 -> page group
+page:
   call canonical_scan_ids body scratch[4224,1208] out size ?
   jump store_reply
+group:
+  le op 34 else unavailable
+  eq op 32 -> stage control
+stage:
+  call apply_natural mode natural op body scratch out reply ?
+  bytes.read reason out 0 u16be ?
+  eq reason 0 -> group_done reject
+reject:
+  call store_group_control 35 0 ignored ?
+  jump group_done
+control:
+  call canonical_group_request op body out reply ?
+group_done:
+  set size reply
+  set effective op
+  return ok
 query:
   call canonical_query op body scratch[4224,1208] out size ?
 store_reply:

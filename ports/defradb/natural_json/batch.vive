@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import value_span.vive
+
+# Each record contains the big-endian u16 offset and length of one complete
+# array member followed by its JSON kind. Other roots use the ordinary route.
+proc natural_json_batch_members in src:bytes scratch:mutbytes spans:mutbytes array?:word count?:word ok = array count err =
+  locals size:word at:word pos:word ch:word end:word kind:word width:word used:word members:word
+  bytes.len size src
+  le size 4096 ?
+  call span_space src 0 pos ?
+  bytes.load ch src pos else other
+  eq ch 91 -> open other
+other:
+  set array 0
+  set count 0
+  return ok
+open:
+  set members 0
+  set used 0
+  add at pos 1
+  drop pos
+  call span_space src at pos ?
+  bytes.load ch src pos ?
+  eq ch 93 -> close member
+member:
+  call json_value_span src pos scratch end kind ?
+  sub width end pos
+  bytes.write spans used u16be pos ?
+  add used used 2
+  bytes.write spans used u16be width ?
+  add used used 2
+  bytes.store spans used kind ?
+  drop kind
+  add used used 1
+  add members members 1
+  drop pos
+  call span_space src end pos ?
+  drop end
+  bytes.load ch src pos ?
+  eq ch 93 -> close more
+more:
+  eq ch 44 ?
+  add at pos 1
+  drop pos
+  call span_space src at pos ?
+  jump member
+close:
+  add at pos 1
+  drop pos
+  call span_space src at pos ?
+  eq pos size ?
+  set array 1
+  set count members
+  return ok
+end

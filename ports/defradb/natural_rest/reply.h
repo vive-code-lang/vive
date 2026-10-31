@@ -15,6 +15,11 @@ bool vive_rest_mutation_reply(uint64_t method, const uint8_t *bind, size_t bind_
     uint8_t *work, size_t work_size, uint8_t *output, size_t capacity,
     uint64_t *status, uint64_t *written);
 
+bool vive_rest_create_conflict(uint64_t reason, const uint8_t *doc, size_t doc_len,
+    uint8_t *output, size_t capacity, uint64_t *status, uint64_t *written);
+bool vive_rest_batch_ids(const uint8_t *ids, size_t ids_len, uint8_t *output, size_t capacity,
+    uint64_t *written);
+
 bool vive_rest_reject(uint64_t kind, const uint8_t *body, size_t body_size,
     uint8_t *output, size_t capacity, uint64_t *status, uint64_t *written);
 bool vive_rest_scalar_error(uint64_t expected, uint64_t actual,

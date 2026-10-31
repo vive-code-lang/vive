@@ -33,7 +33,7 @@ done:
   return ok
 end
 
-private proc generation_pack in first:bytes a:word second:bytes b:word parent:bytes h:word image:mutbytes value?:PackedBytes ok = value err =
+private proc generation_image in first:bytes a:word second:bytes b:word parent:bytes h:word image:mutbytes size?:word ok = size err =
   locals n:word m:word p:word at:word copied:word
   bytes.len n first
   bytes.len m second
@@ -51,22 +51,34 @@ private proc generation_pack in first:bytes a:word second:bytes b:word parent:by
   drop copied
   add at at m
   call byte_copy parent image[at,p] copied ?
-  add at at p
-  call packed_from image 0 at value ?
+  add size at p
   return ok
 end
 
-proc natural_history_new in body:bytes first:word a:word b:word parent:word work:bytes image:mutbytes history?:NaturalHistory ok = history err =
-  locals first_height:word second_height:word n:word original:PackedBytes current:PackedBytes previous:PackedBytes
+private proc generation_pack in first:bytes a:word second:bytes b:word parent:bytes h:word image:mutbytes value?:PackedBytes ok = value err =
+  locals n:word
+  call generation_image first a second b parent h image n ?
+  call packed_from image 0 n value ?
+  return ok
+end
+
+proc natural_genesis_image in first:word a:word b:word parent:word work:bytes image:mutbytes size?:word ok = size err =
+  locals first_height:word second_height:word
   select.eq first_height a 0 0 1
   select.eq second_height b 0 0 1
   eq first 0 -> forward reverse
 forward:
-  call generation_pack work[80,a] first_height work[400,b] second_height work[720,parent] 1 image current else unavailable
-  jump origin
+  call generation_image work[80,a] first_height work[400,b] second_height work[720,parent] 1 image size ?
+  return ok
 reverse:
-  call generation_pack work[400,b] second_height work[80,a] first_height work[720,parent] 1 image current else unavailable
-origin:
+  call generation_image work[400,b] second_height work[80,a] first_height work[720,parent] 1 image size ?
+  return ok
+end
+
+proc natural_history_new in body:bytes first:word a:word b:word parent:word work:bytes image:mutbytes history?:NaturalHistory ok = history err =
+  locals n:word width:word original:PackedBytes current:PackedBytes previous:PackedBytes
+  call natural_genesis_image first a b parent work image width else unavailable
+  call packed_from image 0 width current else unavailable
   bytes.len n body
   call packed_from body 0 n original else drop_current
   call packed_from body 0 0 previous else drop_origin
