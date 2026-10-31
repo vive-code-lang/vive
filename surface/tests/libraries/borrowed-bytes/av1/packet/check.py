@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare actual original FFmpeg packet callers, complete records and leaf counters."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -114,7 +115,7 @@ def main():
                             if profile=='surface':data['source_header_calls']+=stats['calls']
                             data['runs'].append(dict(distribution=distribution,profile=profile,case=case['case'],chunk=chunk,
                                 seekable=seekable,observed={**actual,'recorded_bytes':len(raw)},stats=stats,
-                                exact_stock_record=exact,record=norm(output)))
+                                exact_stock_record=exact,record=norm(output),record_sha256=hashlib.sha256(raw).hexdigest()))
                             data['histories']+=1;save()
         assert data['histories']==432 and data['exact_packet_records']==288 and data['source_header_calls']>0
         data['status']='passed';save();print('PASS:432 actual packet histories;288 complete Core/Source records match stock; Source leaf use verified')
