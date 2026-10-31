@@ -3,8 +3,8 @@
   "edition": "0.1-draft.70",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 80,
-  "core_reviewed_commit": "a80ece3da621c7c7984e8d4270f085c2c2929444",
+  "contract_revision": 81,
+  "core_reviewed_commit": "a53b11374b41b0e34ab168e37c662a2252cfeb85",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -44,7 +44,7 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-copyable-outcome-subset",
-      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return.",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join.",
       "connector_status": "copyable-outcome-word-boundary",
       "profiles": [
         "system",
@@ -3458,6 +3458,54 @@
       "contracts": [
         "VC-003",
         "VC-004"
+      ]
+    },
+    {
+      "id": "shared-call-target",
+      "path": "core/spec/examples/shared-call-target.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 134300,
+      "contracts": [
+        "VC-003"
+      ]
+    },
+    {
+      "id": "system-shared-call-target",
+      "path": "core/spec/examples/system-shared-call-target.vive",
+      "profile": "system",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_word": 27,
+      "contracts": [
+        "VC-003"
+      ]
+    },
+    {
+      "id": "shared-call-owner",
+      "path": "core/spec/examples/shared-call-owner.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "different ownership states for 'item' at join",
+      "contracts": [
+        "VC-003",
+        "VC-004"
+      ]
+    },
+    {
+      "id": "shared-call-borrow",
+      "path": "core/spec/examples/shared-call-borrow.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "'found' is not definitely live",
+      "contracts": [
+        "VC-003",
+        "VC-005"
       ]
     }
   ],
