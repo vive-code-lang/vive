@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-candidate-contract-frozen-loader-unimplemented",
-    "summary": "Closed public-tool baseline is published5be1d804, verified receipt1566326283749691463. Candidate contract now freezes27 edit/freshness/grant/legacy cases,two source orders,literal body-change/runtime/host-counter histories and original control corpus pins. Five actual Core fixture/query preflights and two contract groups/46 units pass. Candidate loader/receiver/shared-spec edits remain unimplemented and unrun. No compiler/Core/spec change;normal admission closed;GitHub relay pending.",
+    "status": "word-loader-local-draft-public-source-correction",
+    "summary": "Frozen contract fb5e040c is saved locally; published checkpoint remains5be1d804. A local uncommitted shared word-profile factory is selected by CLI/context/provider editor;three module-checker groups accept3/reject21 frozen declaration shapes and retain raw private control. First actual tool preflight of original imported source fails existing S_VISIBILITY;preserved failed. Separate explicit-public-contract source profile changes only pub domain/sum qualifiers,not bodies/providers/27 cases/histories/control pins. Two correction groups/48 units pass. Corrected actual tools/full freshness/grants/runtime/shared specs remain unrun/unimplemented;no Core change or release.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "contract-frozen-loader-receiver-unimplemented",
+      "status": "local-loader-draft-unqualified-original-source-visibility-failure",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1894,8 +1894,16 @@
       "core_fixture_preflight": 5,
       "actual_query_preflight": 5,
       "contract_groups": 2,
-      "unit_tests": 46,
-      "normal_admission": false
+      "unit_tests": 48,
+      "normal_admission": false,
+      "base_contract_freeze": "fb5e040c",
+      "source_profile": "surface/tests/libraries/multi-output/admission/candidate-public.json",
+      "source_profile_reader": "surface/tests/libraries/multi-output/admission/candidate_sources.py",
+      "original_preflight_failure": "S_VISIBILITY: imported graph public signatures require explicit public N and Reply contracts",
+      "module_checker_groups": 3,
+      "public_source_correction_groups": 2,
+      "loader_candidate_enabled_in_worktree": true,
+      "qualification_complete": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

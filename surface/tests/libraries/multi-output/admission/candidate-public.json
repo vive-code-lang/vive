@@ -1,0 +1,11 @@
+{
+  "status": "frozen-explicit-public-contracts-before-qualification",
+  "base": "candidate.json",
+  "base_freeze": "fb5e040c",
+  "earlier_source_refusal": "S_VISIBILITY",
+  "correction": "Declare N and Reply public for exported signatures in the existing imported Source graph;preserve all bodies,provider files,cases,histories and control pins.",
+  "sources": {
+    "err-first": "module word_candidate;\nimport extra;\npub domain N=0..9;\npub sum Reply { Err(N), Ok(N,N) }\ndeliver(n:N)->Reply;\npub run(n:N)->Reply { return deliver(n); }\npub other(n:N)->N { return n; }\nhelper(n:N)->N { return n; }\n",
+    "ok-first": "module word_candidate;\nimport extra;\npub domain N=0..9;\npub sum Reply { Ok(N,N), Err(N) }\ndeliver(n:N)->Reply;\npub run(n:N)->Reply { return deliver(n); }\npub other(n:N)->N { return n; }\nhelper(n:N)->N { return n; }\n"
+  }
+}

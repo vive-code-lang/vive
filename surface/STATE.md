@@ -20,7 +20,17 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualify provider freshness and foreign authority
+## Current: qualify the local word-loader candidate
+
+Published `5be1d804` retains closed normal word admission. Local work now includes
+the frozen candidate `fb5e040c` and an uncommitted loader draft using one Source
+profile across CLI/context/provider-bound edits. Three component groups accept
+three/reject 21 frozen declaration shapes, preserving the raw private control.
+The original imported source fixture fails `S_VISIBILITY`; keep that failure.
+Its separate explicit-public-contract profile changes only domain/sum publicity,
+leaving all behavior answers intact. Two correction groups and 48 unit tests pass.
+Corrected actual-tool/freshness/grant/runtime and paired publication are pending;
+this is a local candidate, not a qualified release. No Core source changed.
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested

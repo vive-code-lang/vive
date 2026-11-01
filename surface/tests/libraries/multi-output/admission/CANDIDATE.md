@@ -1,7 +1,7 @@
 # Bounded normal word-call candidate
 
-**Frozen before loader changes; implementation and candidate qualification are
-unrun.** Preserve the qualified [closed tool baseline](TOOLS.md), internal
+**Frozen before loader changes; a local loader draft exists, full candidate
+qualification is unrun.** Preserve the qualified [closed tool baseline](TOOLS.md), internal
 runtime matrices and their independent answers. A source flag change alone is
 not admission evidence.
 
@@ -10,6 +10,16 @@ opposite `Ok`/`Err` declaration orders, their Source/Core dependencies, an
 independent host implementation, 27 tool/edit/grant cases and literal runtime
 histories. Five Core fixtures pass their actual checker and declaration query.
 No Source candidate probe or provider operation was executed in that preflight.
+
+The first actual uncommitted tool preflight rejected the original source at
+`S_VISIBILITY`: its imported module graph exported private domain/sum contracts.
+That fixture omission is preserved at `fb5e040c`; its preflight remains failed.
+[candidate-public.json](candidate-public.json) records a separate source profile
+with explicit `pub domain N` and `pub sum Reply`. Its strict reader permits those
+qualifiers only. All bodies, providers, 27 cases, runtime histories and control
+pins stay unchanged. Preserve the visibility rule; do not relabel the original
+source accepted or silently rewrite its freeze. Full candidate qualification
+must record both the original contract and this explicit source profile.
 
 ## Review and implementation boundary
 
@@ -81,7 +91,7 @@ scalar/singleton controls at their original corpus freezes. The 576 deferred
 wide raw-source cases stay deferred. No cost, native proof or deployment win
 follows from admitting this feature.
 
-The candidate receiver, loader selection and shared-spec edits remain
-unimplemented. After qualification, compose both references/VC mappings and
+The consistent loader selection has a local, component-tested draft. The
+candidate receiver and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
 regenerate their readers before public release; link actual issue acceptance
 only when the authenticated GitHub relay supplies it.
