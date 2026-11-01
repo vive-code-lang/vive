@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-candidate-tool-receiver-ready-unrun",
-    "summary": "Local loader113c634a passes1012 Python tests and16 uncommitted actual tool/Core preflight commands for corrected public source. Tool/freshness receiver now implemented:21 independent non-host/non-legacy cases in both orders,normal API/context/editor/emission baselines,42 expected freshness cases and4 emitted admissions. Full clean receiver is unrun;host/runtime and paired specs remain pending. Frozen basefb5e/public704/source-comment1096 corrections explicit;no Core change. Do not publish candidate before qualification and paired notes. Published5be1d804 remains prior closed baseline;GitHub relay pending.",
+    "status": "word-candidate-tool-protocol-recovery-ready-unrun",
+    "summary": "First clean tools receiver4542589f remains failed after12 commands: harness incorrectly decoded silent successful emission as JSON. Actual checker/API/contexts/inspection and first emission succeeded;no freshness cases qualified. Test wrapper now accepts empty success and validates emitted files,with unchanged CLI/protos/literals. Fresh receiver retry unrun;host/runtime/paired release pending. Published5be1d804 remains prior closed baseline;candidate code113c634a is unpublished.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "tool-receiver-implemented-unrun",
+      "status": "tool-protocol-recovery-ready-retry-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1914,7 +1914,9 @@
       "receiver_support": "surface/tests/libraries/multi-output/admission/candidate_run.py",
       "planned_tool_orders": 2,
       "planned_freshness_cases": 42,
-      "planned_emitted_admissions": 4
+      "planned_emitted_admissions": 4,
+      "failed_tool_source": "4542589fbb37fee7df2657eba13d0a0e659fc7f5",
+      "failed_tool_reason": "Test wrapper decoded empty successful emit-core-export stdout as JSON;production protocol unchanged"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

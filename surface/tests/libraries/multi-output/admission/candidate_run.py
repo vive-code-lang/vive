@@ -77,9 +77,10 @@ class CandidateRun:
     def common(self, provider):
         return ['--core-library', provider, '--core-query', 'compiled', '--lake', self.lake]
 
-    def cli(self, label, operation, source, provider, options=(), code=0):
+    def cli(self, label, operation, source, provider, options=(), code=0, *, json_reply=True):
         argv = [ROOT / 'surface/vive', *operation, source, *options, *self.common(provider)]
-        return json.loads(self.run(label, argv, code))
+        reply = self.run(label, argv, code)
+        return json.loads(reply) if json_reply else reply
 
     def fixture(self, order, name):
         directory = self.out / order / name

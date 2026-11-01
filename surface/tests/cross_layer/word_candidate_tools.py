@@ -46,7 +46,8 @@ def main():
             for calls in ('inline', 'shared'):
                 program, mapping = directory / (calls + '.vive'), directory / (calls + '.map.json')
                 reply = run.cli(order + '-' + calls + '-emit', ['emit-core-export'], source, provider,
-                    ['--entry', 'run', '--calls', calls, '--output', program, '--map', mapping])
+                    ['--entry', 'run', '--calls', calls, '--output', program, '--map', mapping], json_reply=False)
+                assert reply == ''
                 run.run(order + '-' + calls + '-Core-check', [support.CORE / 'vive', 'check', program])
                 assert mapping.is_file() and json.loads(mapping.read_text())
                 data['artifacts'].append(dict(order=order, calls=calls, source=original,

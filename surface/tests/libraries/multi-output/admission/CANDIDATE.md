@@ -106,6 +106,11 @@ Python tests pass. This is not the clean candidate freshness/grant/runtime gate.
 The [actual tool/freshness receiver](../../../cross_layer/word_candidate_tools.py)
 is implemented but unrun. It handles the 21 non-host/non-legacy cases separately
 in both orders, plus complete normal tool baselines and both Core emissions.
+Its first clean run at `4542589f` stays failed: the test wrapper incorrectly
+expected JSON from silent successful `emit-core-export`. The receiver now checks
+that established empty response and the actual Core/map artifacts instead of
+changing the CLI protocol. No program behavior answer changed. The fresh full
+tool retry remains unrun.
 The host/runtime receivers and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
 regenerate their readers before public release; link actual issue acceptance
 only when the authenticated GitHub relay supplies it.
