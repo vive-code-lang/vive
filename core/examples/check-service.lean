@@ -7,8 +7,8 @@ editable pilot with its Lean witness, including every opcode and edge. -/
 open Vive
 
 -- Structural comparison of both instruction trees, including scoped view bodies.
-deriving instance DecidableEq for Memory.Program, System.Arg, System.Bin, System.Cmp, System.Op,
-  LinkProgram.Op, Interface.Settlement.Action, ProtocolLibrary.Op, AtomicLibrary.Op, Language.Instr
+deriving instance DecidableEq for Memory.Program, IR.WordWidth, IR.Bin, IR.Cmp, System.Op,
+  LinkProgram.Op, Interface.Settlement.Action, ProtocolLibrary.Op, AtomicLibrary.Op, IR.Instruction
 
 private instance : DecidableEq (Language.Instr Standard.Op Standard.Cut) := inferInstance
 private instance : DecidableEq Standard.Ctx := inferInstance

@@ -15,7 +15,8 @@ def main (args : List String) : IO UInt32 := do
   try
     for file in files do
       let program ← Compiler.load file
-      let some p := ← IO.ofExcept (program.bankEntry? "main") | do
+      let model ← if (program.graph.findProc? "main").isSome then IO.ofExcept (program.bankEntry? "main") else pure none
+      let some p := model | do
         if emit then throw <| IO.userError "outside the System progress profile"
         IO.println s!"{file}\toutside the System progress profile"
         continue
