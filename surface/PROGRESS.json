@@ -215,14 +215,14 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.71",
-    "contract_revision": 82,
+    "edition": "0.1-draft.72",
+    "contract_revision": 83,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage",
+    "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage; bounded standalone private synchronous failure-cleanup loops under S-OWNER-012",
     "reviewed_core_revision": "6a7b7a56d0106a1ab79e573733b0815f32204149",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -295,17 +295,17 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-loop-reconciled-qualifying-public-pipeline",
-    "summary": "Saved bounded-loader draft359fd813 is preserved with upstream c9719289 in a9a2756d. Post-refactor checks pass18 unit,35 component,and937 total Python tests. Shared specs/HTML/manifest remain untouched; normal runtime/public-tool/freshness and paired admission gates remain pending. REST collector and inbox catch-up are verified; GitHub API/CLI lack authentication and issue15/21/shared5/6/7 relay is requested.",
+    "status": "normal-loop-qualified-finishing-paired-release",
+    "summary": "Normal loop qualification b94668f3 passes 116 Reference/348 native correct normal observations,80/240 explicit controls,and12/36 admitted wrong-program observations. Public tools96 commands,freshness/grants68 commands,and8 matched artifacts pass; complete ELF remains16336 bytes. All941 Python tests pass after upstream reconciliation. Composing paired draft.72/contract83; fresh cross-layer/browser/site and publication remain. Discord collector verified and issue inventory broadcast; GitHub API authentication/relay reply remains pending.",
     "paths": [
       "surface/tests/resources/failure-scope/loops/admission/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Execute frozen normal runtime/public-tool receivers against current rebuilt Core; preserve independent outcomes,malformed provider and wrong-tail controls.",
-      "Complete issue15/21/shared5/6/7 synchronization through authenticated GitHub or authorized board relay; exact inventory and local recovery pins are in STATE.md.",
-      "Qualify freshness,refusal and matched artifact gates; compose both specs/compatibility/HTML before publishing normal admission."
+      "Regenerate/check the paired draft.72/contract83; retain unchanged C82 interface review because Core implementation/ABI/grants are unchanged.",
+      "Run fresh affected cross-layer,conformance and reader/site checks; fetch/reconcile main,publish focused commits,and verify the mandatory board receipt.",
+      "Reconcile issue15/21/shared5/6/7 via authenticated GitHub or authorized relay; then continue the next bounded Surface outcome."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1489,10 +1489,26 @@
       "upstream": "c971928969039ad100d0a27e6819c4122228bc4c",
       "draft": "359fd813",
       "unit_tests": 18,
-      "component_tests": 35,
-      "python_tests": 937,
-      "normal_runtime_qualified": false,
-      "shared_specs_changed": false
+      "component_tests": 38,
+      "python_tests": 941,
+      "normal_runtime_qualified": true,
+      "shared_specs_changed": true
+    },
+    "normal_loop_qualification": {
+      "checkpoint": "b94668f3",
+      "guide": "surface/tests/resources/failure-scope/loops/admission/README.md",
+      "records": "docs/research/results/module-failure-loops/normal",
+      "normal_reference": 116,
+      "normal_native": 348,
+      "explicit_reference": 80,
+      "explicit_native": 240,
+      "mutant_reference": 12,
+      "mutant_native": 36,
+      "tool_commands": 96,
+      "freshness_commands": 68,
+      "artifact_rows": 8,
+      "complete_elf_bytes": 16336,
+      "published": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

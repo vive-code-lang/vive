@@ -4,6 +4,20 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+### Finish the bounded normal cleanup-loop release
+
+The [normal loop qualification](tests/resources/failure-scope/loops/admission/README.md)
+now passes the frozen runtime, public-tool, revision/grant and artifact gates.
+All 941 Python tests pass. Compose/check the paired draft.72/contract83, execute
+fresh affected cross-layer/readers, then publish and reconcile issue #21.
+Imported marked loops, public resources, pending duties and private operation
+units stay outside this slice. Unchanged 16,336-byte ELF files establish no
+complete deployment gain. Source/compiler/runtime pins remain in the receipts.
+
+The following byte/cost studies are retained completed experiments. Normal
+structured-word/borrowed-byte admission and whole-agent efficiency remain
+separate outcomes after this release; no paid cohort is currently running.
+
 ### Actual byte-library caller qualified; reduce measured setup costs
 
 The opt-in [byte library profile](tests/libraries/borrowed-bytes/PLAN.md) now
@@ -47,9 +61,11 @@ supports scalar/copyable values and bounded modules; providers, owners,
 operations and bytes remain excluded. The repaired real launcher also works
 outside the repository with spaced paths.
 
-Next measure actual public commands with their manifest/source-revision costs,
-then improve repeated startup without weakening any check. The internal timing
-result is not a public-command measurement. Later provider support must bind
+Public command and matched backend studies are now retained in
+[export costs](tests/export-groups/COSTS.md) and
+[backend costs](tests/export-groups/BACKEND_COSTS.md). Their small, mixed complete
+workflow gains do not establish a whole-agent improvement. Later provider
+support must bind
 dependency snapshots across all phases; a fresh query alone does not prevent a
 later change. Compare raw-value/FFmpeg
 bridges separately: the equal pointer-export study does not yet measure that
@@ -57,8 +73,9 @@ boundary. The current Source outcome adds a tag to the raw three-word Core
 header. Core's new `_` cannot erase a Source payload guard merely because a
 pattern ignores its value. Complete the other structured
 arity pairs and public-tool/module refusal gates before any normal admission;
-review both specifications and shared contracts deliberately. Then return to the
-frozen loop terminal-sharing experiment and its retained native-size regression.
+review both specifications and shared contracts deliberately. The loop
+terminal-sharing experiment and its normal admission qualification
+are now complete; their paired release checks are the immediate priority above.
 
 Core C80's new `stage results` can shorten a matched direct-Core control. Recount
 that stronger control before future token claims; preserve the earlier C79

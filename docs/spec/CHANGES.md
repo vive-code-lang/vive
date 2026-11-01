@@ -1,5 +1,29 @@
 # Specification changes
 
+## 0.1-draft.72 - bounded standalone Surface failure-cleanup loops
+
+Contract 83 extends S-OWNER-012 to standalone private synchronous modules.
+A loop-bearing marked function has one acquisition outside every loop, no
+incoming owner and an exact scalar Result error contract. Continuing edges
+preserve loop-entry custody. Both policies retain ordinary zero errors and
+domain guards; success still consumes explicitly. Imported marked loops,
+public resources, pending duties and private units remain excluded.
+
+Existing source needs no migration. Existing non-loop and unmarked-loop
+products, private probe defaults, budgets and callable transport stay unchanged.
+Core's companion remains compatible: the translation uses existing control
+flow and both-exit signatures, with unchanged foreign grants and native trust
+boundaries. Core implementation sources are identical to the reviewed C82
+interface, so its source-review pin is retained rather than relabeled.
+
+The [finite qualification](../../surface/tests/resources/failure-scope/loops/admission/README.md)
+retains 116 Reference/348 native normal observations, 80/240 fresh explicit
+controls and 12/36 admitted wrong-program observations. Actual public tools,
+provider-bound edits and foreign grant refusals pass their independent gates.
+All eight matched artifacts have no text regression; complete ELF files remain
+16,336 bytes. This is no general protocol, async, termination, native-refinement,
+whole-agent token or application-size claim. Both HTML references are regenerated.
+
 ## 0.1-draft.71 - foreign record results and shared immutable worker inputs
 
 An ordinary C provider can return a fresh word record on success. Its private

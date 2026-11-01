@@ -408,6 +408,21 @@ def check():
     modules.validate(read_json(ROOT / module_scope['runtime']), normal=True)
     modules.validate_controls(read_json(ROOT / module_scope['controls']), normal=True)
     modules.validate_edit_runtime(read_json(ROOT / module_scope['edits']))
+    loop_scope=development['loop_failure_scope']
+    for key in ('proposal','guide','corpus','tool_receiver','runtime_receiver','freshness_receiver','artifact_receiver','prechange'):
+        assert (ROOT / loop_scope[key]).is_file(), key
+    loop_tools=importlib.import_module('surface.tests.resources.failure-scope.loops.admission.evidence')
+    loop_runtime=importlib.import_module('surface.tests.resources.failure-scope.loops.evidence')
+    loop_records=ROOT / loop_scope['records']
+    loop_tools.validate_closed(read_json(ROOT / loop_scope['prechange']))
+    loop_tools.validate_normal(read_json(loop_records / 'public-tools.json'))
+    loop_tools.validate_freshness(read_json(loop_records / 'freshness.json'))
+    loop_tools.validate_artifacts(read_json(loop_records / 'artifacts.json'))
+    for name in ('runtime','malformed','narrow','shadow','nested','wrong-break','wrong-shadow','wrong-nested','explicit'):
+        loop_runtime.validate(read_json(loop_records / (name+'.json')))
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-003','VC-004','VC-011','VC-012','VC-015','VC-018','VC-019'):
+            assert rule['loop_failure_scope']==loop_scope, rule['id']
     for key in ('failure_scope_runtime_evidence', 'failure_scope_neighbors_evidence'):
         scope_runtime.validate_normal(read_json(ROOT / manifest['surface_development_profile'][key]))
     unit = manifest['surface_development_profile']

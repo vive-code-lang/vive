@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.71 / contract 82.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.72 / contract 83.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -263,6 +263,18 @@ does not establish that domain. Surface selects explicit primary-error
 preservation or replacement and keeps `Err(0)` distinct. The generated client
 still passes Core checking. This connector adds no Core instruction, implicit
 disposer, host authority or native correctness theorem.
+
+A standalone Surface module may also lower a loop-bearing failure scope when
+it uses a private synchronous resource and the function acquires its single
+marked owner outside every loop. Each continuing edge, including `continue`
+and the backedge, preserves that binding. Zero-trip, break, early-return and
+refusal paths follow the ordinary custody contract. Failed acquisition creates
+no duty; a consuming finalizer removes the owner on both ordinary exits,
+including `Err(0)`. Sharing a terminal tail preserves guard/provider effects and
+the exact keep/replace error policy. The generated code uses existing Core
+control flow, calls, ABI and provider grants. Imported marked loops, public
+resources, pending duties and private operation units remain outside this
+Surface exception. [Surface loop rule](../../surface/spec/SPEC.md#s-owner-012)
 
 ## Calls, partitions and loans
 

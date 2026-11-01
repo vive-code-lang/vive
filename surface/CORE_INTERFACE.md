@@ -1,6 +1,13 @@
 # Surface-to-Core interface
 
-The current paired baseline is **Core C81**. The shared-call review at
+The current paired connector uses the unchanged **Core C82** interface reviewed
+at `6a7b7a56`. The bounded standalone marked-loop admission adds no Core
+instruction, ABI or provider grant. Tools rebuilt from `a9a2756d` qualify the
+normal loop through actual Core/Reference/native execution; the
+[guide](tests/resources/failure-scope/loops/admission/README.md) retains exact
+source/tool pins and limits. The broader Surface syntax remains a candidate.
+
+The preceding C81 reconciliation remains historical. The shared-call review at
 `50d8b1fc` is preserved in `896e924d`; later review `b093fda7` and composition
 `820a9dc8` add bounded native call hints and optional library/media source. Local reconciliation retains 66 legacy word/byte clients and
 356 terminal-fixture admissions, 268 declaration snapshots and 56 exact C

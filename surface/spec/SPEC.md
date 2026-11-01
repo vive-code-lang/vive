@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.71 / contract 82.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.72 / contract 83.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1056,7 +1056,7 @@ marked owners. `keep` and `replace` remain ordinary identifiers elsewhere.
 
 A marked function MUST return a scalar `Result` and select one policy for all
 its markers. At most two owners may be live, under S-OWNER-006. It MUST have no
-incoming owner or loop. Every resource declaration in a graph with a marked
+incoming owner. Marked loops use the standalone exception below. Every resource declaration in a graph with a marked
 body MUST be private. The loader resolves each type, call and finalizer in its
 defining module before expansion. A public wrapper exposes a closed copyable
 signature. All loaded bodies are checked, including unused imported helpers.
@@ -1092,8 +1092,32 @@ provider-bound edit selects one root body and binds the full Surface import
 graph and the loaded provider sources. A changed private helper or provider
 invalidates the old edit revision.
 
+**Standalone marked loops.** A standalone module with private synchronous
+resources MAY contain loops in a marked function. That function MUST have
+exactly one marked acquisition, outside every loop, and no incoming owner.
+Its scalar Result and selected finalizer MUST have the same error contract.
+Conditions, backedges, `continue` and `break` MUST preserve the same loop-entry
+owner binding under S-OWNER-005. Zero trips create no extra duty. Failed
+acquisition creates none; a consuming finalizer removes the owner on both
+ordinary exits, including `Err(0)`. Ordinary refusal and explicit error return
+settle only the still-live marked owner under the selected policy. Success
+still requires explicit consumption. Acquisition or owner transition inside a
+loop, imported marked loops, public resources, pending duties and private
+operation units remain outside this exception.
+
+An implementation MAY share a typed terminal tail only when owner/binding
+identity, the complete returned expression, guard order, provider effects and
+exact keep/replace errors are preserved. A nested loop's return cannot become
+an outer loop's `break`; a shadowed binding is not interchangeable merely
+because its source name matches. Lowering retains both original and shared
+origins in its metadata; emitted maps still locate authored source.
+Complete ordinary type/custody checking follows expansion. This
+permission changes no Core instruction, callable ABI, provider grant or budget,
+and establishes neither termination nor native-fault cleanup.
+
 [Standalone qualification](../tests/resources/failure-scope/ADMISSION.md) ·
-[Private-module execution results](../../docs/research/results/module-failure-scopes/normal-qualification.json)
+[Private-module execution results](../../docs/research/results/module-failure-scopes/normal-qualification.json) ·
+[Standalone loop qualification](../tests/resources/failure-scope/loops/admission/README.md)
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing
