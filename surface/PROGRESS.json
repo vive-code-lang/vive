@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-argument-runtime-and-admitted-mutations-qualified",
-    "summary": "Argument runtime source 32d5198b/tools76574402 passes 9124 Reference/27372 native,600 Core admissions,90 normal refusals and116 old-route comparisons. The four scope-distinct mutations frozen fa551ea1 now pass at a9d6c13c:24 Core-admitted/24 Reference/72 native detections. All246 commands and original/changed wrappers/providers are retained with four evidence groups. No oracle or failed-run status changed. Next freeze actual declaration/refusal acceptance,then Fault/freshness/grant/host gates. Compiler/Core/spec/normal word/byte gates unchanged; GitHub relay pending.",
+    "status": "word-declaration-oracle-frozen-receiver-unimplemented",
+    "summary": "Published91ce1c6a completes argument runtime and scope-distinct mutation qualification with982 full Python tests. Next declaration gate freezes24 literal Core/Source pairs before any Source probe:3 internal acceptances,21 refusals and72 normal CLI refusals planned. Actual Core-only fixture validation/query preflight passes24/24,with generic/key/order/private visibility expectations. Three new oracle groups/36 units pass; Source receiver remains unimplemented/unrun. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,13 +311,13 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Run final affected evidence/Python/docs checks,publish the focused mutation evidence and verify the board notification.",
-      "Freeze and execute actual declaration/visibility/refusal neighbors against Core queries before implementing any normal named-word gate.",
-      "Continue separate Fault,provider/edit/grant freshness and host acceptance; reconcile actual GitHub issue/PR bodies through the authorized Discord relay."
+      "Implement a separate structured-diagnostic Source probe and actual declaration receiver after the frozen contract commit.",
+      "Require exactly3 accepted/21 refused internal cases and72 actual normal CLI refusals with no published outputs; emit/re-admit all18 positive storage/call forms and retain complete evidence.",
+      "Continue separate Fault,provider/edit/grant freshness and host gates before any normal admission; reconcile GitHub issue/PR acceptance through the authorized Discord relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "a9d6c13c",
+    "published_checkpoint": "91ce1c6a",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1758,7 +1758,26 @@
       "final_static_docs": {
         "pages": 414,
         "links": 73471
+      },
+      "mutation_publication": {
+        "checkpoint": "91ce1c6a",
+        "message_id": "1566314581112918117",
+        "delivery_confirmed": true
       }
+    },
+    "word_declaration_gate": {
+      "status": "oracle-frozen-source-probes-unrun",
+      "plan": "surface/tests/libraries/multi-output/admission/DECLARATIONS.md",
+      "corpus": "surface/tests/libraries/multi-output/admission/declarations.json",
+      "cases": 24,
+      "core_fixture_preflight": 24,
+      "actual_query_preflight": 24,
+      "planned_internal_acceptances": 3,
+      "planned_internal_refusals": 21,
+      "planned_normal_cli_refusals": 72,
+      "oracle_groups": 3,
+      "unit_tests": 36,
+      "normal_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

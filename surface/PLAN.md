@@ -29,8 +29,10 @@ now passes at32d5198b/tools76574402:9,124 Reference/27,372 native observations,
 600 Core admissions and90 normal refusals,with116 old-route comparisons. The
 initiale199027f timeout remains failed. The four scope-distinct mutations frozen at `fa551ea1` now pass at `a9d6c13c`:
 24 Reference / 72 native detections after actual Core admission. Next freeze
-authoritative declaration/refusal acceptance, then continue Fault, freshness,
-grant and host gates before changing normal admission.
+the frozen [declaration acceptance contract](tests/libraries/multi-output/admission/DECLARATIONS.md),
+then continue Fault, freshness, grant and host gates before normal admission.
+Its 24 Core fixtures/queries pass preflight; Source receiver/probes remain
+unimplemented and unrun.
 
 ### Published bounded normal cleanup-loop release
 

@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: freeze structured-word declaration acceptance
+## Current: implement the frozen declaration receiver
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -98,12 +98,19 @@ and original/changed wrappers/providers are retained with four evidence groups.
 Provider omission checks fixture intent; the three wrapper defects check
 translation. Original maps retain their original-wrapper scope.
 
-Next freeze actual declaration/visibility/refusal neighbors using authoritative
-Core queries, then continue Fault, provider/edit/grant freshness and host gates
-before changing the normal word loader. All 982 Python tests, paired contract 83
-checks and 20 focused reader layouts pass; the atlas checks 414 pages / 73,471
-links. The standalone numeric prototype,
-production compiler/Core and paired specifications are unchanged.
+Published checkpoint `91ce1c6a` has verified board receipt `1566314581112918117`.
+All 982 Python tests, paired contract 83 checks, 20 reader layouts and the
+414-page / 73,471-link atlas passed at publication.
+
+The next [declaration acceptance contract](tests/libraries/multi-output/admission/DECLARATIONS.md)
+freezes 24 literal Core/Source pairs before Source probes. Actual Core-only
+fixture checks and declaration queries pass 24/24, including generic/key/order
+flags and private visibility. Source is expected to accept exactly three
+internal shapes, refuse 21 unsupported boundaries and refuse all 72 normal CLI
+commands. Three new independent oracle groups / 36 total unit tests pass.
+The structured-diagnostic probe/receiver remains unimplemented; Source behavior
+is unrun. Next implement it and re-admit all 18 positive storage/call forms.
+Fault, provider/edit/grant freshness and host gates stay separate.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.

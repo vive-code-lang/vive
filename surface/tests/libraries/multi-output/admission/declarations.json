@@ -1,0 +1,251 @@
+{
+  "status": "frozen-before-declaration-receiver-implementation",
+  "admission": "normal-closed",
+  "cases": [
+    {
+      "id": "separate-outputs",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "accepted",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "shared-output",
+      "provider": "import storage\nproc deliver in n:word out?:word ok n out err n out\n  eq n 0 -> refused selected\nselected:\n  set out n\n  return ok\nrefused:\n  set out n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "accepted",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "empty-alternatives",
+      "provider": "import storage\nproc deliver in n:word ok n err n\n  eq n 0 -> refused selected\nselected:\n  return ok\nrefused:\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err, Ok }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "accepted",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "wrong-input-name",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(other:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "missing-input",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver()->Answer;\npub run()->Answer{return deliver();}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "extra-input",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N,extra:N)->Answer;\npub run(n:N,extra:N)->Answer{return deliver(n,extra);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "extra-success-output",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word extra?:word ok n yes extra err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  set extra n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "missing-success-output",
+      "provider": "import storage\nproc deliver in n:word no?:word ok n err n no\n  eq n 0 -> refused selected\nselected:\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "missing-error-output",
+      "provider": "import storage\nproc deliver in n:word yes?:word ok n yes err n\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "unused-vacant",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ghost?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "nominal-input",
+      "provider": "import storage\nrecord Box value:word\nproc deliver in n:Box yes?:word no?:word ok n yes err n no\n  set yes 0\n  return ok\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "resource-input",
+      "provider": "import storage\nresource Ticket value:word\nproc deliver in n:Ticket yes?:word no?:word ok n yes err n no\n  set yes 0\n  return ok\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "byte-view-input",
+      "provider": "import storage\nproc deliver in n:bytes yes?:word no?:word ok n yes err n no\n  set yes 0\n  return ok\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "generic",
+      "provider": "import storage\nproc deliver<T> in n:word yes?:word no?:word ok n yes err n no\n  set yes 0\n  return ok\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {
+        "params": [
+          "T"
+        ],
+        "keyParams": [],
+        "orderParams": []
+      }
+    },
+    {
+      "id": "key-generic",
+      "provider": "import storage\nproc deliver<K:key> in n:word yes?:word no?:word ok n yes err n no\n  set yes 0\n  return ok\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {
+        "params": [
+          "K"
+        ],
+        "keyParams": [
+          "K"
+        ],
+        "orderParams": []
+      }
+    },
+    {
+      "id": "order-generic",
+      "provider": "import storage\nproc deliver<K:ord> in n:word yes?:word no?:word ok n yes err n no\n  set yes 0\n  return ok\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {
+        "params": [
+          "K"
+        ],
+        "keyParams": [],
+        "orderParams": [
+          "K"
+        ]
+      }
+    },
+    {
+      "id": "private-provider",
+      "provider": "import storage\nprivate proc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {
+        "exported": false
+      }
+    },
+    {
+      "id": "missing-procedure",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\nmissing(n:N)->Answer;\npub run(n:N)->Answer{return missing(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "reserved-export",
+      "provider": "import storage\nproc surface_export in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\nsurface_export(n:N)->Answer;\npub run(n:N)->Answer{return surface_export(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "public-source-prototype",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\npub deliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "inferred-source-prototype",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_SIGNATURE",
+      "normal_expected": "S_SIGNATURE",
+      "query_expectations": {}
+    },
+    {
+      "id": "wrong-alternative",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Refused(N), Ok(N) }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "extra-alternative",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N), Retry }\ndeliver(n:N)->Answer;\npub run(n:N)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_LIBRARY",
+      "normal_expected": "S_LIBRARY",
+      "query_expectations": {}
+    },
+    {
+      "id": "outcome-input",
+      "provider": "import storage\nproc deliver in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no n\n  return err\nend\n",
+      "source": "module word_declaration_candidate; domain N=0..9; sum Answer { Err(N), Ok(N) }\ndeliver(n:Answer)->Answer;\npub run(n:Answer)->Answer{return deliver(n);}\n",
+      "core_expected": "accepted",
+      "internal_expected": "S_UNSUPPORTED",
+      "normal_expected": "S_UNSUPPORTED",
+      "query_expectations": {}
+    }
+  ],
+  "planned_core_admissions": 24,
+  "planned_internal_acceptances": 3,
+  "planned_internal_refusals": 21,
+  "planned_normal_cli_refusals": 72,
+  "limits": "Actual Core fixtures and authoritative queries only; Source expectations fixed from its documented/checked profile before any Source probe. No normal admission or runtime/property proof."
+}
