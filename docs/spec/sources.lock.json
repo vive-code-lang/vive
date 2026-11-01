@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6a7b7a56d0106a1ab79e573733b0815f32204149",
+  "reviewed_commit": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2021,7 +2021,19 @@
     },
     {
       "path": "core/std/bit_packer.vive"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/FixedByteFacts.lean"
+    },
+    {
+      "path": "core/tests/unit/FixedByteReads.lean"
+    },
+    {
+      "path": "core/tests/integration/fixed_byte_reads.py"
+    },
+    {
+      "path": "core/std/tests/collections/check.py"
     }
   ],
-  "review_reason": "Review C82 Core and its qualified codec callers alongside peer 696cbf2f. Retain the private Surface terminal-tail flag as default-off and preserve the distinct 225-case Core and 221-case peer issuers; normal scalar admission and grants remain compatible."
+  "review_reason": "Reviewed b5c39cf5: byte-view transfer/join definitions moved verbatim to FixedByteFacts with unchanged graph solver; fixed-byte and collection receivers preserve their algorithms and expectations with adjusted roots. Include direct definition/unit/integration/model paths. Public language contracts, grammar, native ABI and admission remain unchanged."
 }

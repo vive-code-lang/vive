@@ -1751,3 +1751,5 @@ Interface review at `978b49605a3c2747df3ff4eead28a1b210f99797`: Reviewed staged 
 Interface review at `3ae214c1ab5266326e75a55a4d4d1f7e6224d156`: Review the literal Core C82 provider and shared-byte edition, the bounded Sun Raster byte-extent helper, and the qualified WavPack unary edit. Surface scalar admission and declaring-module grants remain separate and compatible.
 
 Interface review at `6a7b7a56d0106a1ab79e573733b0815f32204149`: Review C82 Core and its qualified codec callers alongside peer 696cbf2f. Retain the private Surface terminal-tail flag as default-off and preserve the distinct 225-case Core and 221-case peer issuers; normal scalar admission and grants remain compatible.
+
+Interface review at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`: Reviewed b5c39cf5: byte-view transfer/join definitions moved verbatim to FixedByteFacts with unchanged graph solver; fixed-byte and collection receivers preserve their algorithms and expectations with adjusted roots. Include direct definition/unit/integration/model paths. Public language contracts, grammar, native ABI and admission remain unchanged.

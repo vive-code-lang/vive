@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.73 / contract 84.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.73 / contract 84.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -2223,4 +2223,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/SlotUse/DiscardedDivResults.lean](../Vive/Values/SlotUse/DiscardedDivResults.lean) |
 | [core/Vive/Values/Native/ContextCalls.lean](../Vive/Values/Native/ContextCalls.lean) |
 | [core/std/bit_packer.vive](../std/bit_packer.vive) |
+| [core/Vive/Values/Optimize/FixedByteFacts.lean](../Vive/Values/Optimize/FixedByteFacts.lean) |
+| [core/tests/unit/FixedByteReads.lean](../tests/unit/FixedByteReads.lean) |
+| [core/tests/integration/fixed_byte_reads.py](../tests/integration/fixed_byte_reads.py) |
+| [core/std/tests/collections/check.py](../std/tests/collections/check.py) |
 <!-- sources:end -->

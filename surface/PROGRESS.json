@@ -46,7 +46,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "6a7b7a56d0106a1ab79e573733b0815f32204149",
+  "reviewed_core_revision": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Experimental ordinary opaque synchronous owners support explicit finalization and modeled Surface-trap cleanup. Core owning-host, richer typed storage, Rust-host views and traversal retain separate profiles; their Surface connectors remain pending. No general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -224,7 +224,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage; bounded standalone private synchronous failure-cleanup loops under S-OWNER-012",
-    "reviewed_core_revision": "6a7b7a56d0106a1ab79e573733b0815f32204149",
+    "reviewed_core_revision": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {
@@ -318,7 +318,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "5be1d804",
+    "published_checkpoint": "848a88014ad896648e29c9996acdec10126821c6",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1992,6 +1992,21 @@
         "site_pages": 420,
         "site_local_links": 74532
       }
+    },
+    "migration_reconciliation": {
+      "incoming_main": "a3fb141a593ec21423ffc2347634fb4bd2ec22dd",
+      "reviewed_core_revision": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
+      "status": "reviewed-and-reconciled-affected-gates-passed-paired-recheck-pending",
+      "core_facts": "Exact transfer/join extraction;remaining graph solver unchanged",
+      "retained_receipts": "Original source/tool pins and argv preserved",
+      "component_and_evidence_tests": 22,
+      "core_fixed_byte_unit": "passed-three-closed-examples",
+      "core_native_and_collection_tests": "running-with-configured-Lake-and-Clang18",
+      "next": "Affected conformance and reader/site checks before publishing this metadata-only repair;then freeze normal byte baseline in agreed test homes.",
+      "fixed_byte_reference_frames": 3884,
+      "fixed_byte_native_frames": 11652,
+      "core_collection_models": "passed with configured Lake and Clang18",
+      "byte_identity_controls": "af590e17;two admitted-name component groups passed;normal bytes remain closed"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
