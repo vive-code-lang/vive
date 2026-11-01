@@ -61,6 +61,20 @@ def validate(data):
 
 
 class WordArgumentOracle(unittest.TestCase):
+    def test_frozen_mutations_preserve_literals_and_distinguish_provider_scope(self):
+        families = {f['id']: f for f in json.loads(CORPUS.read_text())['families']}
+        manifest = json.loads(CORPUS.with_name('argument-mutants.json').read_text())
+        self.assertEqual((manifest['planned_programs'], manifest['planned_reference_observations'],
+                          manifest['planned_native_observations']), (24, 24, 72))
+        self.assertEqual(len(manifest['mutants']), 4)
+        self.assertEqual(sum(m['scope'] == 'provider' for m in manifest['mutants']), 1)
+        for mutation in manifest['mutants']:
+            case = next(c for c in families[mutation['family']]['cases'] if c['id'] == mutation['case'])
+            intended = dict(inputs=case['inputs'], ok=not case.get('trap', False), words=case.get('words', []), fault=None)
+            self.assertEqual(mutation['intended'], intended)
+            self.assertNotEqual(mutation['mutated'], intended)
+            self.assertEqual(mutation['mutated']['inputs'], intended['inputs'])
+
     def test_all_literals_cover_order_snapshots_arity_and_each_invalid_input(self):
         validate(json.loads(CORPUS.read_text()))
 

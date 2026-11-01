@@ -1,0 +1,244 @@
+{
+  "status": "frozen-before-argument-mutator-implementation",
+  "oracle_freeze": "cc6a9b0a",
+  "mutants": [
+    {
+      "id": "input-name-permutation",
+      "kind": "input-permutation",
+      "scope": "wrapper",
+      "family": "args7-ok",
+      "entry": "run",
+      "case": "run-5",
+      "intended": {
+        "inputs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "ok": true,
+        "words": [
+          0,
+          140,
+          1,
+          7
+        ],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "ok": true,
+        "words": [
+          0,
+          104,
+          7,
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "omitted-provider-contribution",
+      "kind": "provider-omission",
+      "scope": "provider",
+      "family": "args16-err",
+      "entry": "run",
+      "case": "run-2",
+      "intended": {
+        "inputs": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          136,
+          1,
+          1
+        ],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          120,
+          1,
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "zeroed-alias-snapshot",
+      "kind": "zero-snapshot",
+      "scope": "wrapper",
+      "family": "args64-err",
+      "entry": "alias",
+      "case": "alias-3",
+      "intended": {
+        "inputs": [
+          9
+        ],
+        "ok": true,
+        "words": [
+          1,
+          18720,
+          9,
+          9
+        ],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [
+          9
+        ],
+        "ok": true,
+        "words": [
+          0,
+          18711,
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "changed-retained-return",
+      "kind": "retained-return",
+      "scope": "wrapper",
+      "family": "args32-ok",
+      "entry": "ignore",
+      "case": "ignore-2",
+      "intended": {
+        "inputs": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1
+        ],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      }
+    }
+  ],
+  "planned_programs": 24,
+  "planned_reference_observations": 24,
+  "planned_native_observations": 72,
+  "limits": "Unrun Core-admitted wrapper/provider behavior mutations. Provider omission tests fixture algorithm intent,not a compiler obligation to infer provider meaning. Original source maps describe only the original wrapper. Normal admission remains closed."
+}
