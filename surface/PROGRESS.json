@@ -296,7 +296,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-readonly-byte-qualified-release-checks",
+    "status": "normal-readonly-byte-qualified-ready-to-publish",
     "summary": "Normal readonly byte Source selection and checked Core binding pass separate tools/freshness, exact-host-grant/alias/publication, original/edited runtime and declaration-neighbor campaigns. Core implementation is unchanged.",
     "paths": [
       "surface/compiler/",
@@ -307,7 +307,7 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Finish reader/site checks, publish focused commits and verify the mandatory board notification.",
+      "Publish the qualified normal byte release, verify its board notification, then continue S4 independent syntax-cost research.",
       "Continue S4 syntax-cost research with independent controls for explicit Bytes access annotations and nominal-domain-independent literal window positions; no syntax change selected.",
       "Keep all resource profiles, whole-agent minimum 2x and improvement beyond it independently measured."
     ],
@@ -1477,10 +1477,12 @@
       "local_links": 70378
     },
     "reader_validation_current": {
+      "source": "b9597ab8",
       "chromium_spec_layouts": 16,
-      "chromium_documentation_layouts": 32,
-      "html_pages": 403,
-      "local_links": 70727
+      "chromium_documentation_layouts": 20,
+      "html_pages": 425,
+      "local_links": 75422,
+      "limits": "Selected Chromium responsive/theme/reader/motion/offline/keyboard checks; no complete accessibility or Safari audit."
     },
     "normal_loop_proposal": "surface/tests/resources/failure-scope/loops/admission/PLAN.md",
     "normal_loop_manifest": "surface/tests/resources/failure-scope/loops/admission/cases.json",
@@ -2116,7 +2118,7 @@
       }
     },
     "normal_byte_scope": {
-      "status": "finite-normal-qualification-passed-release-checks",
+      "status": "finite-normal-qualification-and-release-checks-passed",
       "tools_freeze": "9405f570",
       "host_freeze": "79d8c78d",
       "focused_groups": 30,
@@ -2164,7 +2166,11 @@
         "native_storage_programs": 47,
         "rust_host_inputs": 4,
         "paired_static": "passed",
-        "reader_site": "pending"
+        "reader_site": "passed",
+        "spec_reader_layouts": 16,
+        "focused_documentation_layouts": 20,
+        "html_pages": 425,
+        "local_links": 75422
       }
     }
   },

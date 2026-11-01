@@ -43,9 +43,10 @@ implementation and the reviewed `b5c39cf5` inventory remain unchanged. All
 oracle inputs, 47 native storage programs and four Rust-host inputs. Failed
 receiver attempts remain failed, with their corrections and limits recorded.
 
-No Source/HEAD guard is active. Complete the reader/site release checks,
-publish focused commits and verify the board notification. Then continue S4
-syntax-cost work: first freeze independent behavior cases for redundant view
+No Source/HEAD guard is active. Chromium passes sixteen paired reader layouts
+and twenty focused documentation layouts; the atlas checks 425 pages and
+75,422 links. Publish focused commits and verify the board notification, then
+continue S4 syntax-cost work: first freeze independent behavior cases for redundant view
 annotations and domain-independent literal window positions, compare Core
 controls, and admit only independently qualified changes. These are research
 leads, not adopted syntax. General mutable/escaping views, resource/concurrency
