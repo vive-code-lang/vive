@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Values.IR.Program
 import Vive.Values.Native.InputPlan
+import Vive.Values.Native.WordFlow
 
 namespace Vive.Values.Native
 
@@ -16,13 +17,14 @@ structure Frames where
   channel : Bool := false
   mayWait : Bool := false
   silent : Std.HashMap String Bool := {}
+  saved : Std.HashMap String (List Nat) := {}
   privateBanks : Std.HashMap String Nat := {}
   tails : Std.HashMap (String × Nat) Tail := {}
   deriving Inhabited
 
 def Frames.banked (frames : Frames) (name : String) := frames.banks.contains name
 
-def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true) : Frames := Id.run do
+def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (flows : WordFlow.Plans) (observe : Bool) (freshBanks := true) : Frames := Id.run do
   let saves := !freshBanks || graph.procs.any fun p => p.code.any fun i => i matches .step (.bank (.save ..)) ..
   let procedures := Std.HashMap.ofList (graph.procs.map fun p => (p.decl.name,p))
   let mut frames : Frames := {}
@@ -56,6 +58,9 @@ def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (
         frames := {frames with banks := frames.banks.insert caller}
         pending := caller :: pending
   for p in graph.procs do
+    if saves then
+      let slots := (List.range p.decl.slots.length).filter (flows.getD p.decl.name {}).saved
+      frames := {frames with saved := frames.saved.insert p.decl.name slots}
     if frames.banked p.decl.name && !p.decl.locals.isEmpty then
       frames := {frames with privateBanks := frames.privateBanks.insert p.decl.name p.decl.locals.length}
     unless p.decl.locals.isEmpty do continue
@@ -85,5 +90,15 @@ def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (
           pc := 0
         | _ => break
   return frames
+
+/-- Observed rows own receipt lists. In a production frame only banks that
+    may hold saved words need disposal. Private rows start after the formals. -/
+def Frames.dispose (frames : Frames) (name rows : String) (first count : Nat) : List String :=
+  let saved := (frames.saved.getD name []).filter fun i => first ≤ i && i < first + count
+  let all := s!"  vive_dispose({rows}, {count});"
+  if count == 0 then []
+  else if saved.length == count then [all]
+  else ["#if VIVE_OBSERVE", all] ++ (if saved.isEmpty then [] else ["#else"] ++
+    saved.map fun i => s!"  vive_forget_saved(&{rows}[{i-first}]);") ++ ["#endif"]
 
 end Vive.Values.Native

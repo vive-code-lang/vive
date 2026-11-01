@@ -222,7 +222,7 @@ private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg) (pla
     else (if valueInputs.contains a.index then "x" else "&x") ++ toString a.index
   let target := procName layout.namePrefix l.names name
   let call := "  bool ok = " ++ target ++ "(" ++ String.intercalate ", " ((if banked then [banks] else []) ++ actuals) ++ ");"
-  let dispose := if banked then [s!"  vive_dispose(rows, {args.length});"] else []
+  let dispose := if banked then l.frames.dispose name "rows" 0 args.length else []
   String.intercalate "\n" ((if banked then bankInit else []) ++ locals ++ [call] ++ dispose ++ writes ++ ["  return ok ? 2 : 1;\n"])
 
 

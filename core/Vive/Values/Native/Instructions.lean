@@ -280,7 +280,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     | .cleanup =>
       let owners := e.proc.unwind[pc]!.filter fun i => e.proc.decl.slots[i]!.ty == .owner
       let drops := owners.map fun i => e.layout.drop .owner (r i)
-      let forget := if e.banked then ((List.range e.proc.decl.slots.length).filter (fun i => !ValueInputs.retained e.proc.decl i && e.flow.saved i)).map fun i => s!"vive_forget_saved({e.bank i});" else []
+      let forget := if e.banked then ((e.frames.saved.getD e.proc.decl.name []).filter (fun i => !ValueInputs.retained e.proc.decl i)).map fun i => s!"vive_forget_saved({e.bank i});" else []
       return success (String.intercalate " " (drops ++ forget))
     | _ => throw "expected a bank operation"
   | .choice => return cond "vive_branch" yes no

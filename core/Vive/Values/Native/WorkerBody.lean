@@ -647,10 +647,12 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
   let target := procName e.layout.namePrefix e.names e.proc.decl.name ++ "_body"
   let call := target ++ "(" ++ String.intercalate ", " ("frame" :: args.map (fun i => s!"a{i}")) ++ ")"
-  body ++ "\n\n" ++ C.function prototype [
+  let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
+  let lines := [
     s!"  struct vive_row locals[{count}]" ++ " = {0};", s!"  vive_init_private(locals, {count});",
     "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
-    s!"  int status = {call};", s!"  vive_dispose(locals, {count});", "  return status;"]
+    s!"  int status = {call};"] ++ cleanup ++ ["  return status;"]
+  body ++ "\n\n" ++ C.function prototype (lines.map Statement.text)
 
 private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
     (prepared : LinearByteFold.PreparedKernels) (prototype : String) (sites : List Parallel.Site) :

@@ -3,6 +3,7 @@ import Vive.Values.ByteLayout
 import Vive.Values.ByteRanges.Guards
 import Vive.Values.CLayout.Types
 import Vive.Values.Native.CSignatures
+import Vive.Values.Native.Frames
 import Vive.Values.Native.Target
 import Vive.Values.Optimize.LoadRunPlan
 
@@ -123,7 +124,8 @@ def bankFrame (n : Nat) : List String × String :=
 /-- The copied-owner ABI lends a private word buffer to the procedure and
     publishes its word only on success. Either ordinary exit returns custody. -/
 private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
-    (mayFault ieee embedded byValue banked : Bool) : Result Wrapper := do
+    (mayFault ieee embedded byValue : Bool) (frames : Frames) : Result Wrapper := do
+  let banked := frames.banked entry.name
   if byValue then throw "copied-buffer exports publish one word through a result pointer"
   if entry.isPrivate then throw "a private procedure cannot be a host entry"
   if (entry.args.take 2).any (·.brand.isSome) then throw "host arguments and results must be raw slots"
@@ -144,14 +146,15 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
     ["  vv_issue_owner(&rows[0], &x0);"] ++
     ["  int status = " ++ invoke ++ ";",
      (if mayFault then "  if (status >= 0) " else "  ") ++ "vv_owner_drop(&x0);"] ++
-    [s!"  vive_dispose(rows, {args.length});"] ++
+    frames.dispose entry.name "rows" 0 args.length ++
     ["  if (status != 1) return false;", "  *result = x1;", "  return true;"]
   let signature := (if embedded then "static inline " else "") ++ s!"bool {symbol}(const uint64_t *data, size_t count, uint64_t *result)"
   return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}"}
 
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
-    (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) (protectCancellation embedded byValue banked : Bool) : Result Wrapper := do
+    (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) (protectCancellation embedded byValue : Bool) (frames : Frames) : Result Wrapper := do
+  let banked := frames.banked proc.decl.name
   let entry := proc.decl
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   if banked || entry.args.head?.any (fun s => s.live && s.ty == .owner) then
@@ -161,7 +164,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
       "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
     if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
-    return ← copiedBuffer layout entry symbol target mayFault fpEnvironment embedded byValue banked
+    return ← copiedBuffer layout entry symbol target mayFault fpEnvironment embedded byValue frames
   let outputs ← entry.hostEntryResults
   let single := outputs.length == 1
   let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
@@ -190,7 +193,7 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
   let success := if byValue then
     "(" ++ ret ++ "){ " ++ String.intercalate ", " (".ok = true" :: (fields.zip outputs).map
       (fun (f, (_, i)) => "." ++ f ++ " = x" ++ toString i)) ++ " }" else "true"
-  let dispose := if banked then [s!"  vive_dispose(rows, {args.length});"] else []
+  let dispose := if banked then frames.dispose entry.name "rows" 0 args.length else []
   let finish := if protectCancellation then
     let publish := if byValue then [] else ["  if (ok) {"] ++ stores.map ("  " ++ ·) ++ ["  }"]
     String.intercalate "\n" (["  int prior;", "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return " ++ failure ++ ";",

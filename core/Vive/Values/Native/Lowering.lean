@@ -48,7 +48,7 @@ def Lowering.atLayout (graph : Checked) (layout : Layout) (inputs : InputPlan) (
   let (widths, fixedReads, ieee) ← exportUses graph
   let names := graph.procs.map (·.decl.name)
   let faulty ← graph.faultingProcs
-  let frames := Frames.lower graph inputs faulty observe freshBanks
+  let frames := Frames.lower graph inputs faulty flows observe freshBanks
   let workers := CallBounds.plan graph
   let emitters := Emitter.plan graph layout names faulty ieee admittedByteLoans workers inputs frames flows
   return {graph, layout, inputs, names, faulty, frames, emitters, widths, fixedReads, ieee}

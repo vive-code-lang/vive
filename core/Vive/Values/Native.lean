@@ -89,8 +89,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let providers ← Native.checkForeignSymbols l symbol
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
   let wrapper ← Native.HostABI.exportWrapper l.layout decl symbol (Native.procName namePrefix l.names proc)
-    (l.faulty.contains proc) l.fixedReads l.ieee (l.inputs[proc]?.getD []) concurrent embedded byValue
-    (l.frames.banked proc)
+    (l.faulty.contains proc) l.fixedReads l.ieee (l.inputs[proc]?.getD []) concurrent embedded byValue l.frames
   let workers ← l.render inlineRoot tables prepared
   let header := if embedded then [] else [Native.exportHeader l.ieee]
   let header := (if copied || l.frames.runtime then ["#include \"frame-values.h\""] else []) ++ header
