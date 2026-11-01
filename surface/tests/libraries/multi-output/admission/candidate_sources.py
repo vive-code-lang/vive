@@ -1,4 +1,4 @@
-"""Apply only the independently recorded public-contract source correction."""
+"""Apply the explicitly recorded source corrections; keep behavior literals."""
 import json
 from pathlib import Path
 
@@ -20,4 +20,13 @@ def read():
     data['sources'] = profile['sources']
     data['source_profile'] = 'explicit-public-contracts-v1'
     data['source_profile_base'] = 'fb5e040c'
+    comment = json.loads((HERE / 'candidate-comments.json').read_text())
+    assert comment['status'] == 'frozen-source-comment-correction-before-qualification'
+    assert comment['base_freeze'] == 'fb5e040c' and comment['case'] == 'root-restored-mtime'
+    case = next(c for c in data['cases'] if c['id'] == comment['case'])
+    assert case['path'] == 'source.vive' and case['expected'] == 'E_STALE'
+    assert case['text'] == comment['before'] == '\n# same-interface external edit\n'
+    assert comment['after'] == '\n// same-interface external edit\n'
+    case['text'] = comment['after']
+    data['source_comment_profile'] = 'surface-comment-spelling-v1'
     return data

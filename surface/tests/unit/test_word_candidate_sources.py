@@ -15,6 +15,10 @@ class WordCandidateSources(unittest.TestCase):
         revised = sources.read()
         self.assertEqual(revised.pop('source_profile'), 'explicit-public-contracts-v1')
         self.assertEqual(revised.pop('source_profile_base'), 'fb5e040c')
+        self.assertEqual(revised.pop('source_comment_profile'), 'surface-comment-spelling-v1')
+        case = next(c for c in revised['cases'] if c['id'] == 'root-restored-mtime')
+        self.assertEqual(case['text'], '\n// same-interface external edit\n')
+        case['text'] = '\n# same-interface external edit\n'
         for text in revised.pop('sources').values():
             self.assertIn('pub domain N=0..9;', text)
             self.assertIn('pub sum Reply {', text)

@@ -1,0 +1,8 @@
+{
+  "status": "frozen-source-comment-correction-before-qualification",
+  "base_freeze": "fb5e040c",
+  "case": "root-restored-mtime",
+  "before": "\n# same-interface external edit\n",
+  "after": "\n// same-interface external edit\n",
+  "reason": "Surface comments use // or /* */; Core's # spelling must not turn a valid stale-source case into a lexical failure. The provider comment case remains unchanged."
+}

@@ -20,6 +20,11 @@ qualifiers only. All bodies, providers, 27 cases, runtime histories and control
 pins stay unchanged. Preserve the visibility rule; do not relabel the original
 source accepted or silently rewrite its freeze. Full candidate qualification
 must record both the original contract and this explicit source profile.
+Static grammar review also found Core's `#` comment spelling in the restored-
+mtime Source case. [candidate-comments.json](candidate-comments.json) separately
+corrects that one comment to Surface's existing `//` spelling, retaining
+`E_STALE`, all other cases and every runtime answer. The Core-provider comment
+still uses `#`. No lexer or language rule is changed to accommodate a fixture.
 
 ## Review and implementation boundary
 
