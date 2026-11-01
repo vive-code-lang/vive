@@ -7,7 +7,7 @@ The caller must retain its original values. The [provider](provider.vive) is
 independent of the Surface emitter; [nine literal cases](cases.json) define the
 required outputs, empty windows and domain/range failures.
 
-An internal preflight passes Surface checking but its emitted window call fails
+At the original freeze, an internal preflight passed Surface checking but its emitted window call failed
 Core admission when the refusal arm reads a possibly vacant payload. A direct
 whole-root call admits. Retaining the provider's scalar inputs does not repair
 the window case. Core's call rule checks the before-entry window-refusal state
@@ -28,7 +28,26 @@ frozen files or the Surface compiler. The receiver must independently admit and
 execute the actual Source inline/shared and three storage forms, plus this manual
 control. Its observer must check unchanged input memory and caller outputs on
 false. Both type-correct wrong controls must be admitted and detected against the
-unchanged literals. The source fix and normal byte admission remain pending.
+unchanged literals. Normal byte admission remains pending.
+
+The internal emitter now lifts a window call with a nonempty ordinary `Err`
+payload through a private checked Core helper. The helper preserves its incoming
+byte descriptor and scalar snapshots, then stages both provider outcomes in live
+tag/payload carriers on success. Before-entry refusal retains the initialized
+carriers and follows the caller's trap edge. The caller still checks the selected
+payload domains, including discarded results, and canonical inactive padding.
+Whole-root calls and window calls without error fields keep their existing
+lowering. One bounded adapter is reused for each checked representation and tag
+order, avoiding provider/export/private-helper name collisions. Source checking,
+API identity, provider bindings, grants and the Core implementation are unchanged.
+Component checks and twelve actual Core admissions pass; clean execution
+qualification is still pending.
+
+[Invalid payload expectations](guards.json) separately require refusal without
+publication when either provider outcome returns 10 outside `N=0..9`. They cover
+the same inputs for both `run` and `ignore`; ignoring a value cannot skip its
+guard. These additional literals were frozen before clean qualification, after
+the initial private implementation draft, without changing the original cases.
 
 Any generated adapter should be private, bounded, collision-safe and reused when
 its checked representation permits. Avoid a second scalar copy when the adapter

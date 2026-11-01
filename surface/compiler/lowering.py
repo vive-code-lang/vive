@@ -2,6 +2,7 @@
 import re
 
 from .checking import is_byte_type
+from .byte_adapters import ByteAdapters
 from .model import OutcomeType, PROFILE, Token, fail
 
 MAX_WORD = 2**64 - 1
@@ -19,10 +20,12 @@ def export_target(checked, requested):
 
 
 class Emitter:
-    def __init__(self, checked, *, temporary_outputs=False, lazy_locals=False):
+    def __init__(self, checked, *, temporary_outputs=False, lazy_locals=False, byte_adapters=None):
         if getattr(checked, '_ownership_validated', True) is False:
             raise ValueError('incomplete typed preparation cannot be emitted')
         self.checked = checked
+        self.byte_adapters = byte_adapters if byte_adapters is not None else ByteAdapters(
+            checked.library.names if checked.library else ())
         self.slots, self.lines, self.maps = [], [], []
         self.slot_types, self.owner_traps = {}, {}
         if lazy_locals and not temporary_outputs:
@@ -173,14 +176,15 @@ class Emitter:
             self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
         fn = self.checked.functions[node.value]
         if fn.body is None:
-            self.library_call(fn, args, result, node.token)
+            self.library_call(fn, args, result, node.token,
+                              windowed=any(child.kind == 'byte_window' for child in node.children))
         else:
             self.function(fn, args, result)
 
-    def library_call(self, fn, args, result, token):
+    def library_call(self, fn, args, result, token, *, windowed=False):
         plan = self.checked.externals[fn.name]
         if getattr(plan, 'structured', False):
-            return self.outcome_library_call(fn, plan, args, result, token)
+            return self.outcome_library_call(fn, plan, args, result, token, windowed=windowed)
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
             if kind.root().name not in self.checked.resources:
@@ -203,11 +207,13 @@ class Emitter:
             self.emit(f'jump {done}', token)
         self.mark(done)
 
-    def outcome_library_call(self, fn, plan, args, result, token):
+    def outcome_library_call(self, fn, plan, args, result, token, *, windowed=False):
         actuals = dict(zip(plan.inputs, args))
         for value, kind in zip(args, fn.parameter_types):
             if not is_byte_type(self.checked,kind.root().name):
                 self.guard(value, kind.root().name, token)
+        if windowed and plan.readonly_inputs and plan.error:
+            return self.window_outcome_call(fn, plan, args, result, token)
         for name, occupancy in zip(plan.formals, plan.occupancy):
             if not occupancy[0]:
                 actuals[name] = self.output_word(token)
@@ -227,6 +233,30 @@ class Emitter:
             for destination in result[1+len(fields):]:
                 self.emit(f'set {destination} 0', token)
             self.emit(f'jump {done}', token)
+        self.mark(done)
+
+    def window_outcome_call(self, fn, plan, args, result, token):
+        tags = [name for name, _ in fn.result.variants()]
+        helper = self.byte_adapters.bind(plan, tags, token)
+        # Live in/out carriers survive a before-entry refusal without inventing
+        # a provider payload. Argument snapshots were taken before these writes.
+        for destination in result:
+            self.emit(f'set {destination} 0', token)
+        selected, done = self.label(), self.label()
+        self.emit(f'call {helper} {" ".join([*args, *result])} -> {selected} {self.trap}', token)
+        self.mark(selected)
+        self.guard(result[0], 'Bool', token)
+        for index, (name, fields) in enumerate(fn.result.variants()):
+            active, next_case = self.label(), self.label()
+            self.emit(f'eq {result[0]} {index} -> {active} {next_case}', token)
+            self.mark(active)
+            for destination, kind in zip(result[1:], fields):
+                self.guard(destination, kind, token)
+            for destination in result[1 + len(fields):]:
+                self.emit(f'eq {destination} 0 else {self.trap}', token)
+            self.emit(f'jump {done}', token)
+            self.mark(next_case)
+        self.emit(f'jump {self.trap}', token)
         self.mark(done)
 
     def owner_match(self, node, env, result, returned, loop):
@@ -545,6 +575,7 @@ class Emitter:
     def program_export(self, entry, *, export_name=None):
         fn = self.checked.host_entry(entry)
         target = export_target(self.checked, export_name)
+        self.byte_adapters.reserved.add(target)
         outputs = (self.result, *(self.slot() for _ in range(fn.result.width - 1))) if isinstance(fn.result, OutcomeType) else (self.result,)
         arguments = [tuple(self.slot() for _ in range(kind.root().name.width))
                      if isinstance(kind.root().name, OutcomeType) else self.slot('bytes' if is_byte_type(self.checked,kind.root().name) else 'word')
@@ -575,8 +606,9 @@ class Emitter:
         prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)
                    and (not self.lazy_locals or slot in outputs)]
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
-        source = '\n'.join(prefix + body + ['end', ''])
+        lines = prefix + body + ['end', '']
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
                     **({'source': pos[2]} if pos[2] is not None else {})}
                    for i, pos in enumerate(self.maps) if pos is not None]
-        return source, mapping
+        self.byte_adapters.append(lines, mapping)
+        return '\n'.join(lines), mapping

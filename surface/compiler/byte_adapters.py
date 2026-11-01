@@ -1,0 +1,83 @@
+"""Private Core adapters separating window preflight from provider outcomes."""
+from .model import fail
+
+
+class ByteAdapters:
+    def __init__(self, reserved=()):
+        self.reserved = set(reserved)
+        self.helpers = {}
+        self.serial = 0
+
+    def bind(self, plan, tags, token):
+        key = (plan, tuple(tags))
+        if key in self.helpers:
+            return self.helpers[key][0]
+        if len(self.helpers) >= 128:
+            fail('S_LIMIT', 'byte outcome adapter budget exceeds 128', token)
+        width = 1 + max(len(plan.success), len(plan.error))
+        # Retain inputs and carriers; copy only scalar inputs for the provider.
+        slots = len(plan.inputs) + width + len(plan.formals) - len(plan.readonly_inputs)
+        if slots > 256:
+            fail('S_LIMIT', 'byte outcome adapter slot budget exceeds 256', token)
+        while True:
+            self.serial += 1
+            name = f'surface_byte_outcome_{self.serial}'
+            if name not in self.reserved:
+                break
+        self.reserved.add(name)
+        self.helpers[key] = (name, token)
+        return name
+
+    def append(self, lines, mapping):
+        for (plan, tags), (name, token) in self.helpers.items():
+            part = self.render(name, plan, tags)
+            if len(lines) + len(part) > 8192:
+                fail('S_LIMIT', 'emitted program with byte adapters exceeds 8192 lines', token)
+            mapping.extend(dict(core_line=len(lines) + index + 1,
+                                line=token.line, column=token.column,
+                                **({'source': token.source} if token.source is not None else {}))
+                           for index, row in enumerate(part) if row.strip() and row != 'end')
+            lines.extend(part)
+
+    @staticmethod
+    def render(name, plan, tags):
+        inputs = {field: f'p{index}' for index, field in enumerate(plan.inputs)}
+        actuals = dict(inputs)
+        locals_ = []
+        copies = []
+        for index, (field, occupancy) in enumerate(zip(plan.formals, plan.occupancy)):
+            if field in plan.readonly_inputs:
+                continue
+            local = f'a{index}'
+            actuals[field] = local
+            locals_.append(f'{local}{"" if occupancy[0] else "?"}:word')
+            if occupancy[0]:
+                copies.append(f'  set {local} {inputs[field]}')
+        carriers = [f'r{index}' for index in range(1 + max(len(plan.success), len(plan.error)))]
+        formal = [f'{slot}:{"bytes" if field in plan.readonly_inputs else "word"}'
+                  for field, slot in inputs.items()]
+        formal.extend(f'{slot}:word' for slot in carriers)
+        retained = ' '.join([*inputs.values(), *carriers])
+        lines = [f'private proc {name} in {" ".join(formal)} ok {retained} err {retained}']
+        if locals_:
+            lines.append('  locals ' + ' '.join(locals_))
+        lines.extend(copies)
+        lines.append(f'  call {plan.procedure} {" ".join(actuals[f] for f in plan.formals)} -> selected refused')
+        for variant, label, edge, fields in (('Ok', 'selected', 1, plan.success),
+                                              ('Err', 'refused', 2, plan.error)):
+            lines.extend([label + ':', f'  set {carriers[0]} {tags.index(variant)}'])
+            lines.extend(f'  set {destination} {actuals[field]}'
+                         for destination, field in zip(carriers[1:], fields))
+            lines.extend(f'  set {destination} 0' for destination in carriers[1 + len(fields):])
+            for field, occupancy in zip(plan.formals, plan.occupancy):
+                if field in plan.readonly_inputs:
+                    continue
+                local = actuals[field]
+                if occupancy[0] and not occupancy[edge]:
+                    lines.append(f'  set {local} 0')
+                if occupancy[0] or occupancy[edge]:
+                    lines.append(f'  drop {local}')
+            # Both ordinary provider outcomes use success. Window preflight
+            # refusal stays on the helper's error edge; Fault still unwinds.
+            lines.append('  return ok')
+        return [*lines, 'end', '']
