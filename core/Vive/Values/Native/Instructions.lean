@@ -15,6 +15,8 @@ import Vive.Values.Optimize.RelativeIndices
 import Vive.Values.Optimize.Compaction.Close
 
 /-! Render individual checked instructions as C statements. -/
+open Vive.C (Statement)
+
 namespace Vive.Values
 namespace Native
 
@@ -43,8 +45,7 @@ def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
 
 open Instructions
 
-private def cond (test : String) (yes no : Nat) :=
-  "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
+private abbrev cond := C.branch
 
 def Instructions.finiteFmaTarget := clangX86Speed ++ " && defined(__FMA__)"
 
@@ -55,21 +56,10 @@ private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Optio
     let width := toString layout.bytes
     some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
 
-def signedName (namePrefix : String) (width : WordWidth) := namePrefix ++ "ashr" ++ toString width.bits
-
-def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := match op with
-  | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
-  | .mulHi => s!"vv_word_product({x}, {y}).hi"
-  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
-  | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
-  | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
-  | .ashr width => s!"{signedName namePrefix width}({x}, {y})"
+def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.binary op x y namePrefix
 
 private def signedHalf (x : String) :=
   "((int32_t)(((uint32_t)(" ++ x ++ ") & UINT32_C(65535)) ^ UINT32_C(32768)) - INT32_C(32768))"
-
-private def cmpExpr (op : Cmp) := match op with
-  | .eq => " == " | .lt => " < " | .le => " <= "
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
@@ -250,7 +240,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
       guarded "d != 0" (String.intercalate " " writes) ++ " }"
   | .joinStart => e.joined p (← Parallel.site e.proc pc)
   | .cmp f x y =>
-    let test := a x ++ cmpExpr f ++ a y
+    let test := C.compare f (a x) (a y)
     if let some choice := LiteralBranches.find? e.proc yes no then
       unless e.discardedDivResults.contains choice.onTrue.dst do
         let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
@@ -261,7 +251,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let symbol := if e.narrowWordExtrema then Instructions.extremumSymbol? f x y t v else none
     let value := match symbol with
       | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
-      | none => "vv_select(" ++ a x ++ cmpExpr f ++ a y ++ ", " ++ a t ++ ", " ++ a v ++ ")"
+      | none => "vv_select(" ++ C.compare f (a x) (a y) ++ ", " ++ a t ++ ", " ++ a v ++ ")"
     return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
     let i := r index

@@ -15,7 +15,7 @@ structure Guard where
   owners : List Nat
 
 def Guard.typed (g : Guard) (ctx : Ctx) :=
-  (Arg.reg g.index).typed ctx && g.limit.typed ctx && g.owners.all (fun s => ctx[s]? == some .owner)
+  (IR.Arg.reg g.index).typed ctx && g.limit.typed ctx && g.owners.all (fun s => ctx[s]? == some .owner)
 
 def Guard.passes (g : Guard) (i n : Word) (length : Nat → Nat) :=
   decide (i < n) && g.owners.all (fun s => decide (i.toNat < length s))
@@ -29,7 +29,7 @@ def prefixArm (cmp : Cmp) (reversed : Bool) : Bool :=
 
 def ordered (reversed : Bool) (a b : α) := if reversed then (b,a) else (a,b)
 
-theorem Guard.enter {g : Guard} (cmp : Cmp) (reversed : Bool) (index : (Arg.reg g.index).eval x = some i) (limit : g.limit.eval x = some n)
+theorem Guard.enter {g : Guard} (cmp : Cmp) (reversed : Bool) (index : (IR.Arg.reg g.index).eval x = some i) (limit : g.limit.eval x = some n)
     (passed : g.passes i n (Cursor.extent x) = true) :
     let args := ordered reversed (.reg g.index) g.limit
     exec (.test cmp args.1 args.2) x env = some (prefixArm cmp reversed,x) ∧ Bounds.Holds g.facts x := by
@@ -40,7 +40,7 @@ theorem Guard.enter {g : Guard} (cmp : Cmp) (reversed : Bool) (index : (Arg.reg 
   have nlt : ¬ n < i := fun h => Nat.lt_asymm order (UInt64.lt_iff_toNat_lt.mp h)
   have nle : ¬ n ≤ i := fun h => Nat.not_le_of_lt order (UInt64.le_iff_toNat_le.mp h)
   refine ⟨?_, ?_⟩
-  · cases reversed <;> cases cmp <;> simp [ordered, exec, index, limit, prefixArm, Cmp.eval, lt, weak, ne, Ne.symm ne, nlt, nle]
+  · cases reversed <;> cases cmp <;> simp [ordered, exec, index, limit, prefixArm, IR.Cmp.eval, lt, weak, ne, Ne.symm ne, nlt, nle]
   · intro f member
     obtain ⟨s,selected,rfl⟩ := List.mem_map.mp member
     apply Cursor.bound_of_value _ index
@@ -49,7 +49,7 @@ theorem Guard.enter {g : Guard} (cmp : Cmp) (reversed : Bool) (index : (Arg.reg 
 /-- The hot test can read these operands even when it hands the current state
     back to the original header without executing a hot instruction. -/
 theorem Guard.operands {g : Guard} (typed : g.typed ctx = true) (rep : Rep territory ctx x) :
-    (∃ i, (Arg.reg g.index).eval x = some i) ∧ (∃ n, g.limit.eval x = some n) ∧
+    (∃ i, (IR.Arg.reg g.index).eval x = some i) ∧ (∃ n, g.limit.eval x = some n) ∧
     ∀ s ∈ g.owners, ∃ r e cells, x[s]? = some r ∧ r.val = .owner e cells := by
   obtain ⟨words,owners⟩ := Bool.and_eq_true_iff.mp typed
   obtain ⟨idx,lim⟩ := Bool.and_eq_true_iff.mp words
@@ -93,7 +93,7 @@ structure Plan (p : Reach.Procedure) where
   table : Array (Option Bounds.Facts)
   closed : Bounds.solve (body.graph (Bounds.graph p.source)) guard.facts = some table
 
-theorem Plan.enter {plan : Plan p} (index : (Arg.reg plan.guard.index).eval x = some i)
+theorem Plan.enter {plan : Plan p} (index : (IR.Arg.reg plan.guard.index).eval x = some i)
     (limit : plan.guard.limit.eval x = some n) (passed : plan.guard.passes i n (Cursor.extent x) = true) :
     let args := ordered plan.reversed (.reg plan.guard.index) plan.guard.limit
     let arm := prefixArm plan.cmp plan.reversed
@@ -108,7 +108,7 @@ def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Constants.Statement) :=
 
 /-- The actual emitted operand is in bounds at every source visit inside this
     copy. Backedges to the header must establish a fresh set of entry facts. -/
-theorem Plan.elides_sound {plan : Plan p} (index : (Arg.reg plan.guard.index).eval start = some i)
+theorem Plan.elides_sound {plan : Plan p} (index : (IR.Arg.reg plan.guard.index).eval start = some i)
     (limit : plan.guard.limit.eval start = some n) (passed : plan.guard.passes i n (Cursor.extent start) = true)
     (trace : Path plan.body (Bounds.graph p.source) start pc x) (access : Bounds.access stmt = some (s,idx))
     (elided : plan.elides pc stmt = true) : Bounds.InBounds x s idx := by

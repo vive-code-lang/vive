@@ -26,10 +26,10 @@ private theorem nat_count (x : UInt64) : 64 - (BitEnd.count .high x).toNat = wid
     simp [BitEnd.count, z, width, nz, Nat.mod_eq_of_lt fit]
     omega
 
-private def half (x : UInt64) := Bin.shr.eval x 1
+private def half (x : UInt64) := (.shr : Bin).eval x 1
 
 private theorem half_nat (x : UInt64) : (half x).toNat = x.toNat / 2 := by
-  simp [half, Bin.eval, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+  simp [half, IR.Bin.eval, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
 
 /-- The scalar recurrence of the two checked operations, including unsigned
     accumulator wrap. Its only terminal word is zero. -/
@@ -209,7 +209,7 @@ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
       have test : runOp policy (frame q base x seed) mem (.cmp .eq (.reg q.word) (.lit 0)) =
           .ok ⟨false,frame q base x seed,mem⟩ := by
         rw [runOp, read_word q base hx]
-        simp [readArg,Cmp.eval,nz,pure,Except.pure,bind,Except.bind]
+        simp [readArg,IR.Cmp.eval,nz,pure,Except.pure,bind,Except.bind]
       have shift (v b : UInt64) (atShift : History prog policy p initial q.shiftPC (frame q base v b)) :
           History prog policy p initial q.afterShift (frame q base (half v) b) := by
         apply History.op atShift q.shift (m := mem) (out := ⟨true,frame q base (half v) b,mem⟩)
@@ -220,7 +220,7 @@ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
           History prog policy p initial q.afterBump (frame q base v (b + q.increment)) := by
         apply History.op atBump q.bump (m := mem) (out := ⟨true,frame q base v (b + q.increment),mem⟩)
         rw [runOp, read_acc q base ha]
-        simp [readArg,Bin.eval,pure,Except.pure,bind,Except.bind]
+        simp [readArg,IR.Bin.eval,pure,Except.pure,bind,Except.bind]
         exact write_acc q base v b _
       have first : History prog policy p initial q.first (frame q base x seed) := History.op h q.test test
       apply tail

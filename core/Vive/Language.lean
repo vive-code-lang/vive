@@ -1,4 +1,4 @@
-import Std
+import Vive.IR.Instruction
 
 /-! The common source language is a finite table of recursive procedures.
 Entries and exits describe local state. A primitive produces a yes/no outcome
@@ -9,15 +9,10 @@ namespace Vive.Language
 
 def pick (v : α × α) (b : Bool) : α := if b then v.1 else v.2
 
-inductive Instr (Op Cut : Type) where
-  | prim (op : Op) (yes no : Nat)
-  | jump (target : Nat)
-  | branch (yes no : Nat)
-  | ret (success : Bool)
-  | call (cut : Cut) (callee yes no : Nat)
-  | tail (callee : Nat)
-  | fork (cut : Cut) (leftProc rightProc yes no : Nat)
-  deriving Repr
+abbrev Instr (Op Cut : Type) := IR.Instruction Op Cut .partitioned
+
+@[match_pattern, inline] abbrev Instr.prim (op : Op) (yes no : Nat) : Instr Op Cut :=
+  .step op yes no
 
 structure Proc (T Op Cut : Type) where
   entry : T
@@ -258,7 +253,7 @@ private theorem active_safe (law : Laws r rt m) (checked : check r p = true)
   unfold SafeStep
   simp only [step, fetch, Option.bind_some]
   cases i with
-  | prim op yes no =>
+  | step op yes no =>
     obtain ⟨outs, rule, edges⟩ := some_of_any ci
     rcases law.primitive (e := e.env) rule rep world with wait | ⟨b,y,h,u,actual, chosen, ty, hg, change⟩
     · exact ⟨_, _, by simp [dispatch, wait], .active found block rep, law.refl d g, world⟩

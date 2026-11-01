@@ -1,3 +1,4 @@
+import Vive.IR.Procedure
 import Vive.Values.IR.Declarations
 import Vive.Values.IR.ResidentCall
 import Vive.BitCount
@@ -5,29 +6,16 @@ import Vive.BitCount
 /-! Resolved instructions and checked value procedures. -/
 namespace Vive.Values
 
-inductive Arg where | lit (n : UInt64) | reg (i : Nat)
-  deriving Repr, Inhabited, DecidableEq
+export IR (Arg Cmp)
+
+abbrev Bin := IR.Bin .localSlots
+
 /-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
 structure CallWindow where
   position : Nat
   start : Arg
   count : Arg
   deriving Repr, Inhabited
-
-inductive Bin where | add | sub | mul | mulHi | xor | shl | shr | band | bor | order | ashr (width : WordWidth)
-  deriving Repr, Inhabited
-inductive Cmp where | eq | lt | le
-  deriving Repr, Inhabited
-
-def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
-  | .add => a + b | .sub => a - b | .mul => a * b
-  | .mulHi => UInt64.ofNat (a.toNat * b.toNat / 2^64)
-  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b | .bor => a ||| b
-  | .order => if a < b then 0 else if a == b then 1 else 2
-  | .ashr width => width.signedShift a b
-
-def Cmp.eval (f : Cmp) (a b : UInt64) : Bool := match f with
-  | .eq => a == b | .lt => a < b | .le => a ≤ b
 
 inductive RefRelation where
   | compare | equal
@@ -140,20 +128,18 @@ def Op.canTakeFailure (op : Op) : Bool := match op with
   | .divmod _ _ _ (.lit divisor) => divisor == 0
   | _ => op.mayFail
 
-inductive Instr where
-  | step (op : Op) (yes no : Nat) | jump (pc : Nat) | ret (ok : Bool) | fault
-  deriving Repr, Inhabited
+abbrev Instr := IR.Instruction Op Empty .localSlots
 
-/-- Label each local successor, keeping success before failure even when both target the same PC. -/
-@[inline, simp] def Instr.mapEdges (i : Instr) (unchanged : α) (step : Bool → Op → α) : List (Nat × α) :=
-  match i with
-  | .jump dst => [(dst, unchanged)]
-  | .step op yes no => [(yes, step true op), (no, step false op)]
-  | .ret _ | .fault => []
+@[match_pattern, inline] abbrev Instr.step (op : Op) (yes no : Nat) : Instr :=
+  IR.Instruction.step op yes no
 
-structure CheckedProc where
-  decl : Proc
-  code : Array Instr
+namespace Instr
+export IR.Instruction (jump ret fault)
+@[inline] abbrev mapEdges (i : Instr) (unchanged : α) (step : Bool → Op → α) :=
+  IR.Instruction.mapEdges i unchanged step
+end Instr
+
+structure CheckedProc extends IR.Procedure Proc Op Empty .localSlots where
   /-- Live owning slots before each instruction; an exceptional call releases
       only the caller's unpassed slots because its callee owns the rest. -/
   unwind : Array (List Nat) := #[]

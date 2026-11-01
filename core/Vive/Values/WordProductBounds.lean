@@ -4,7 +4,7 @@ namespace Vive.Values.WordProducts
 
 /-- The two word operations recover the complete unsigned mathematical product. -/
 theorem reconstruct (a b : UInt64) :
-    (Bin.mulHi.eval a b).toNat * 2^64 + (Bin.mul.eval a b).toNat = a.toNat * b.toNat := by
+    ((.mulHi : Bin).eval a b).toNat * 2^64 + ((.mul : Bin).eval a b).toNat = a.toNat * b.toNat := by
   have fits : a.toNat * b.toNat / 2^64 < 2^64 :=
     (Nat.div_lt_iff_lt_mul (by decide)).2
       (Nat.mul_lt_mul_of_lt_of_le (UInt64.toNat_lt a) (Nat.le_of_lt (UInt64.toNat_lt b)) (by decide))

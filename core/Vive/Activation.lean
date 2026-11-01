@@ -108,7 +108,7 @@ private theorem primitive {op t outs} {d : Territory} {x : State} {env} (admit :
     obtain ⟨v, read⟩ : ∃ v, a.eval x.rows = some v := by
       cases a with
       | lit v => exact ⟨v, rfl⟩
-      | reg i => exact rep.wordAt (by simpa [System.Arg.typed] using typed)
+      | reg i => exact rep.wordAt (by simpa [IR.Arg.typed] using typed)
     exact ⟨true, {x with locals := v :: x.locals}, _, by simp [exec, read], rfl, rep, hidden⟩
   | pop dst =>
     simp [checkOp] at admit
@@ -300,7 +300,7 @@ def stubInstr : Instr Op Cut → Bool
 private theorem lowerInstr_layout {i : Instr Op Nat} (h : (destinations i).all (· < size) = true) (stub : Nat) :
     bodyInstr size (lowerInstr stub i).1 = true ∧ (lowerInstr stub i).2.toList.all stubInstr = true := by
   cases i with
-  | prim op y n => cases op <;> simp_all [destinations,lowerInstr,bodyInstr]
+  | step op y n => cases op <;> simp_all [destinations,lowerInstr,bodyInstr]
   | jump | branch | call | fork | tail | ret => simp_all [destinations,lowerInstr,bodyInstr,stubInstr]
 
 private theorem emit_layout (xs : List (Block Nat)) (stub : Nat)

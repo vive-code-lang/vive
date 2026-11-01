@@ -15,7 +15,7 @@ private def binary (a b : String) : Bin → String
   | .sub => s!"{a}.wrapping_sub({b})"
   | .mul => s!"{a}.wrapping_mul({b})"
   | .band => s!"{a} & {b}"
-  | .bxor => s!"{a} ^ {b}"
+  | .xor => s!"{a} ^ {b}"
   | .shl => s!"{a}.wrapping_shl({b} as u32)"
   | .shr => s!"{a}.wrapping_shr({b} as u32)"
 private def cmp : Cmp → String

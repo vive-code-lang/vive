@@ -17,7 +17,7 @@ theorem Expr.bin_sound (fn : Bin) (a b : Arg) :
   cases fn <;> try trivial <;> try rfl
   cases b with
   | reg => trivial
-  | lit w => by_cases h : w = 1 <;> simp [Expr.bin, h, Expr.means, State.arg, Bin.eval]
+  | lit w => by_cases h : w = 1 <;> simp [Expr.bin, h, Expr.means, State.arg, IR.Bin.eval]
 
 def compare : Cmp → Arg → Arg → Bool → Action
   | .lt,.lit _,a,true | .le,a,.lit _,false => .positive a
@@ -27,7 +27,7 @@ theorem compare_sound (fn : Cmp) (a b : Arg) :
     (compare fn a b (fn.eval (x.arg a) (x.arg b))).permits x x := by
   generalize h : fn.eval (x.arg a) (x.arg b) = ok
   cases fn <;> cases a <;> cases b <;> cases ok <;>
-    simp_all [compare, Action.permits, State.arg, Cmp.eval, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> omega
+    simp_all [compare, Action.permits, State.arg, IR.Cmp.eval, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> omega
 
 def Config.action (p : Config) (op : Op) (ok : Bool) : Action :=
   match op with

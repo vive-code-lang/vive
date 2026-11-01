@@ -1,6 +1,8 @@
 import Vive.Values.Optimize.LinearByteFold
 import Vive.Values.Native.Instructions
 
+open Vive.C (Statement)
+
 namespace Vive.Values.Native
 
 def linearProductTarget := "defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && " ++

@@ -81,9 +81,9 @@ theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
   subst code
   by_cases lt : w < 0x8000000000000000
   · simp [Machine.exec,Machine.advance,body,runOp,scalarResult,input,output,readArg,liveAt,
-      Cmp.eval,Bin.eval,lt,lower lt,bind,Except.bind,pure,Except.pure]
+      IR.Cmp.eval,IR.Bin.eval,lt,lower lt,bind,Except.bind,pure,Except.pure]
   · simp [Machine.exec,Machine.advance,body,runOp,scalarResult,input,output,readArg,liveAt,
-      Cmp.eval,Bin.eval,lt,upper lt,bind,Except.bind,pure,Except.pure] <;> rfl
+      IR.Cmp.eval,IR.Bin.eval,lt,upper lt,bind,Except.bind,pure,Except.pure] <;> rfl
 
 theorem zero_bits : rounded 0 = BitVec.ofNat 64 0 := by rfl
 

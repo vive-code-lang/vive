@@ -45,7 +45,7 @@ private theorem putWord_births (rows : System.State) (i : Nat) (v : System.Word)
   | none => rw [System.putWord, List.modify_eq_self (List.getElem?_eq_none_iff.mp hi)]
   | some row =>
     have raw : System.exec (.set i (.lit v)) rows false = some (true, System.putWord rows i v) := by
-      simp [System.exec, hi, System.Arg.eval]
+      simp [System.exec, hi, IR.Arg.eval]
     simpa [System.opBirth] using System.exec_births raw
 
 private def baseBirthsOf (op : LinkProgram.Op) (rows : System.State) (b : Bool) :=
@@ -182,7 +182,7 @@ private theorem dispatch_births {i : Instr Op Cut}
     (h : dispatch (Standard.runtime cap tk) turn f pc x g i = some (t,out)) :
     (System.born (rows t)).Perm (System.born x.1.1 ++ instrBirth cap tk i x g turn.env) := by
   cases i with
-  | prim op yes no =>
+  | step op yes no =>
     obtain ⟨effect,called,done⟩ := Option.bind_eq_some.mp h
     cases effect with
     | wait => cases done; simp [rows,heapTree,System.allRows,instrBirth,called]

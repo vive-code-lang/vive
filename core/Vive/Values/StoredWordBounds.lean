@@ -37,13 +37,13 @@ private theorem literal_left (cmp : Cmp) (k v : UInt64) :
     v.toNat ≤ upper cmp true (cmp.eval k v) k.toNat := by
   have bound := v.toNat_lt
   cases edge : cmp.eval k v <;> cases cmp <;>
-    simp_all [Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
+    simp_all [IR.Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
 
 private theorem literal_right (cmp : Cmp) (k v : UInt64) :
     v.toNat ≤ upper cmp false (cmp.eval v k) k.toNat := by
   have bound := v.toNat_lt
   cases edge : cmp.eval v k <;> cases cmp <;>
-    simp_all [Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
+    simp_all [IR.Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
 
 private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
     (rb : readArg s b = .ok y) : (fn.eval x y).toNat ≤ binBound facts fn a b := by
@@ -87,7 +87,7 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
       change Except.ok k = Except.ok y at rb
       cases rb
       apply Nat.le_min.mpr ⟨wide,?_⟩
-      simp only [Bin.eval,UInt64.toNat_shiftLeft,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftLeft_eq]
+      simp only [IR.Bin.eval,UInt64.toNat_shiftLeft,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftLeft_eq]
       exact Nat.le_trans (Nat.mod_le ..) (Nat.mul_le_mul_right _ hx)
   | shr =>
     cases b with
@@ -98,10 +98,10 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
     | lit k =>
       change Except.ok k = Except.ok y at rb
       cases rb
-      simp only [binBound,Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,
+      simp only [binBound,IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,
         Nat.mod_mod,Nat.shiftRight_eq_div_pow]
       exact (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).mpr (Nat.le_trans (Nat.div_mul_le_self ..) hx)
-  | order => simp only [Bin.eval,binBound]; split <;> first | decide | (split <;> decide)
+  | order => simp only [IR.Bin.eval,binBound]; split <;> first | decide | (split <;> decide)
   | sub =>
     cases a with
     | reg => exact wide
@@ -160,7 +160,7 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       have picked : v = if fn.eval x y then x else y := by
         cases test : fn.eval x y <;> simp [test,left,right] at read ⊢ <;> exact read.symm
       have smallest : (if fn.eval x y then x else y).toNat = min x.toNat y.toNat := by
-        rcases cmp with rfl | rfl <;> simp only [Cmp.eval, decide_eq_true_eq,
+        rcases cmp with rfl | rfl <;> simp only [IR.Cmp.eval, decide_eq_true_eq,
           UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> split <;> omega
       rw [picked,smallest]
       have leftBound := arg_bound valid left

@@ -101,6 +101,11 @@ test-surface-exports:
 
 .PHONY: test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
 
+.PHONY: test-core-linked-calls
+test-core-linked-calls:
+	cd core && lake build vive nativeC declarations
+	$(PYTHON) core/tests/integration/linked_calls.py
+
 test-core-byte-unit:
 	cd core && lake build Vive.Values.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean
 

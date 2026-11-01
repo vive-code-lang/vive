@@ -12,10 +12,10 @@ theorem Matches.runOp_eq (matched : Matches op i delta) :
   | add => rfl
   | addLeft i n =>
     cases read : readArg s (.reg i) <;>
-      simp [runOp,read,literal,Bin.eval,UInt64.add_comm,bind,pure,Except.bind,Except.pure]
+      simp [runOp,read,literal,IR.Bin.eval,UInt64.add_comm,bind,pure,Except.bind,Except.pure]
   | sub i n =>
     cases read : readArg s (.reg i) <;>
-      simp [runOp,read,literal,Bin.eval,UInt64.sub_eq_add_neg,bind,pure,Except.bind,Except.pure]
+      simp [runOp,read,literal,IR.Bin.eval,UInt64.sub_eq_add_neg,bind,pure,Except.bind,Except.pure]
 
 theorem At.advance_eq (step : At proc pc i delta yes no)
     (effect : runOp policy s m (.bin .add i (.reg i) (.lit delta)) = .ok ⟨true,slots,mem⟩) :

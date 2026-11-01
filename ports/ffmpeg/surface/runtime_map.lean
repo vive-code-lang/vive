@@ -1,4 +1,5 @@
-import Vive.Values.CLI
+import Vive.Values.KeyLower
+import Vive.Values.Syntax
 
 open Vive.Values
 

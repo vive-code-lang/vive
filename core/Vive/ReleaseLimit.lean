@@ -127,13 +127,13 @@ def grant : Language.Turn Bool := {env := true}
 private theorem allocate (g : Graph 2 n) (rs : Regs 2) :
     Language.step System.runtime (Language.erase (program g)) grant (start rs) () = some (acquired rs, ()) := by
   simp [start, acquired, Language.step, fetch_caller, proc, Language.dispatch, System.runtime, System.exec,
-    grant, System.Arg.eval, last, System.Row.alloc?, put_last, Language.pick, owner, System.Row.empty]
+    grant, IR.Arg.eval, last, System.Row.alloc?, put_last, Language.pick, owner, System.Row.empty]
 
 theorem allocation_refused (g : Graph 2 n) (rs : Regs 2) (done_ : Language.Turn Bool) :
     Language.run System.runtime (Language.erase (program g)) (start rs) () [{env := false}, done_] =
       some (.returned false (rows rs ++ [System.Row.empty 2]), ()) := by
   simp [start, Language.run, Language.step, fetch_caller, proc, Language.dispatch, System.runtime, System.exec,
-    System.Arg.eval, last, Language.pick]
+    IR.Arg.eval, last, Language.pick]
 
 private theorem enter (g : Graph 2 n) (rs : Regs 2) (zero : Fin n) (entry : zero.val = 0)
     (e : Language.Turn Bool) :

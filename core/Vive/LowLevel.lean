@@ -25,8 +25,8 @@ def compileSource (procs : List (String × Procedure))
   let source : Source := procs.map Prod.snd
   let symbols := names.toArray.map fun name => ({name, origin := "", slots := []} : FrameCalls.Proc)
   match accepted : Elaborate.infer Standard.rules source with
-  | .ok core => return ⟨symbols, (names.map isCold).toArray, source.map Elaborate.SourceProc.blocks, core,
-      Elaborate.infer_checked _ _ accepted, Elaborate.infer_erases _ _ accepted⟩
+  | .ok core => return (Frontend.Compiled.ofModel symbols (names.map isCold).toArray (source.map Elaborate.SourceProc.blocks)
+      core (Elaborate.infer_checked _ _ accepted) (Elaborate.infer_erases _ _ accepted))
   | .error err =>
     let name := names[err.proc]?.getD s!"procedure {err.proc}"
     let block := err.block.elim "" fun pc => s!" block {pc}"
@@ -146,6 +146,7 @@ private theorem untouched_run {p : Checked} {a : Grants} {id : Nat}
       p.admitted typed world one)
     obtain ⟨u',v', single, next, valid⟩ := Language.prefixes (Standard.laws 1 Standard.ticket id)
       p.admitted typed world [turn]
+    change run _ (erase p.core) _ _ [turn] = some (u',v') at single
     simp only [run,one,Option.bind_some,Option.some.injEq,Prod.mk.injEq] at single
     obtain ⟨rfl,rfl⟩ := single
     have last := ih next valid rest

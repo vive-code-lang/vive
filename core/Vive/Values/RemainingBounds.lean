@@ -243,11 +243,11 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
     have ordered := h.ordered checked
     have wi := Range.seen ri; have wn := Range.seen rn
     rw [wi,wn] at ordered
-    have dv := Range.set_word_le (s := s) r.room (Bin.sub.eval n i)
+    have dv := Range.set_word_le (s := s) r.room ((.sub : Bin).eval n i)
     change _ ≤ (n-i).toNat at dv
     rw [UInt64.toNat_sub_of_le n i (UInt64.le_iff_toNat_le.mpr ordered)] at dv
     rw [word_after _ roomIndex,word_after _ roomLimit,wi,wn]
-    change i.toNat + Range.word (s.set! r.room (some (.word (Bin.sub.eval n i)))) r.room ≤ n.toNat
+    change i.toNat + Range.word (s.set! r.room (some (.word ((.sub : Bin).eval n i)))) r.room ≤ n.toNat
     omega
   | bump k _ =>
     refine ⟨keep.cap,fun checked => ?_,keep.room,keep.wide,keep.one⟩
@@ -268,8 +268,8 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
         change i.toNat + 1 ≤ _
         omega
     rw [word_after _ ineq]
-    apply Nat.le_trans (Range.set_word_le (s := s) r.index (Bin.add.eval i k))
-    simp only [Bin.eval,UInt64.toNat_add]
+    apply Nat.le_trans (Range.set_word_le (s := s) r.index ((.add : Bin).eval i k))
+    simp only [IR.Bin.eval,UInt64.toNat_add]
     exact Nat.le_trans (Nat.mod_le ..) bound
   | atLeast k eq =>
     obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran

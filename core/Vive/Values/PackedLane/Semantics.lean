@@ -9,15 +9,15 @@ open Reference Reference.Machine
 theorem Projection.exec_return (q : Projection mapper) (k : Continuation)
     (sample shift : UInt64) (tail : Slots) :
     let inSlots : Slots := #[some (.word sample),some (.word shift)] ++ tail
-    let result := Bin.band.eval (Bin.shr.eval sample shift) 255
+    let result := (.band : Bin).eval ((.shr : Bin).eval sample shift) 255
     let outSlots := inSlots.set! 0 (some (.word result))
     exec program policy (fuel+3) ⟨mapper,0,inSlots⟩ (k :: stack) m =
       exec program policy fuel {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents outSlots)} stack m := by
   dsimp only
   let s : Slots := #[some (.word sample),some (.word shift)] ++ tail
-  let middle := s.set! 0 (some (.word (Bin.shr.eval sample shift)))
-  let shifted := Bin.shr.eval sample shift
-  let projected := Bin.band.eval shifted 255
+  let middle := s.set! 0 (some (.word ((.shr : Bin).eval sample shift)))
+  let shifted := (.shr : Bin).eval sample shift
+  let projected := (.band : Bin).eval shifted 255
   let out := s.set! 0 (some (.word projected))
   have r0 : readArg s (.reg 0) = .ok sample := by simp [s,readArg,liveAt,Array.getElem?_append,bind,Except.bind,pure,Except.pure]
   have r1 : readArg s (.reg 1) = .ok shift := by simp [s,readArg,liveAt,Array.getElem?_append,bind,Except.bind,pure,Except.pure]
@@ -38,7 +38,7 @@ theorem Projection.exec_return (q : Projection mapper) (k : Continuation)
 /-- The byte lanes in the public map body are combined with XOR. The earlier
     field-load interpreter used OR for the same disjoint octets. -/
 def assemble (l : ByteLayout) (withOr : Bool) (a b c d : UInt8) : UInt64 :=
-  let shifted (i : Nat) (v : UInt8) := Bin.shl.eval v.toUInt64 (l.shiftAt i).toUInt64
+  let shifted (i : Nat) (v : UInt8) := (.shl : Bin).eval v.toUInt64 (l.shiftAt i).toUInt64
   let combine (x y : UInt64) := if withOr then x ||| y else x ^^^ y
   let two := combine (shifted 0 a) (shifted 1 b)
   let three := if 2 < l.bytes then combine two (shifted 2 c) else two
@@ -52,13 +52,13 @@ set_option maxHeartbeats 6000000 in
     on every admitted aligned selector, for both source layouts. -/
 theorem selected_byte (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c d : UInt8)
     (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes) :
-    (Bin.band.eval (Bin.shr.eval (assemble l withOr a b c d) (8*j).toUInt64) 255).toUInt8 =
+    ((.band : Bin).eval ((.shr : Bin).eval (assemble l withOr a b c d) (8*j).toUInt64) 255).toUInt8 =
       originalByte l j a b c d := by
   have lanes : j=0 ∨ j=1 ∨ j=2 ∨ j=3 := by omega
   rcases lanes with rfl|rfl|rfl|rfl <;> cases l <;> cases withOr <;>
     simp [ByteLayout.bytes] at min max inside
   all_goals
-    simp [assemble,originalByte,ByteLayout.shiftAt,ByteLayout.bytes,ByteLayout.bigEndian,Bin.eval,List.getD]
+    simp [assemble,originalByte,ByteLayout.shiftAt,ByteLayout.bytes,ByteLayout.bigEndian,IR.Bin.eval,List.getD]
   all_goals
     apply UInt8.toBitVec_inj.mp
     simp only [UInt8.toBitVec_and,UInt8.toBitVec_xor,UInt8.toBitVec_or,UInt64.toBitVec_toUInt8,UInt8.toBitVec_toUInt64,UInt64.toBitVec_xor,UInt64.toBitVec_or,
@@ -69,7 +69,7 @@ theorem selected_byte (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c d : UInt
     rcases choices with h|h|h|h|h|h|h|h <;> subst bit <;>
       simp [BitVec.ushiftRight_eq',BitVec.shiftLeft_eq',BitVec.getLsbD_setWidth,← BitVec.getLsbD_eq_getElem]
 
-theorem masked_fits (src shift : UInt64) : Bin.band.eval (Bin.shr.eval src shift) 255 ≤ 255 := by
+theorem masked_fits (src shift : UInt64) : (.band : Bin).eval ((.shr : Bin).eval src shift) 255 ≤ 255 := by
   exact UInt64.and_le_right
 
 /-- The dynamic tests in the generated prefix select a whole byte of this
@@ -106,7 +106,7 @@ theorem Plan.exec_guarded_mapper (plan : Plan program f) (k : Continuation)
   have inside : j < plan.spec.input.bytes := by omega
   have lane := selected_byte plan.spec.input j false a b c d (by omega) (by omega) inside
   rw [shift] at lane
-  let word := Bin.band.eval (Bin.shr.eval (assemble plan.spec.input false a b c d) selector) 255
+  let word := (.band : Bin).eval ((.shr : Bin).eval (assemble plan.spec.input false a b c d) selector) 255
   have small : word.toNat < 2^8 := by
     have fit := UInt64.le_iff_toNat_le.mp (masked_fits (assemble plan.spec.input false a b c d) selector)
     change word.toNat ≤ 255 at fit
@@ -153,7 +153,7 @@ theorem advance_selected_store (l : ByteLayout) (j : Nat) (withOr : Bool) (a b c
     (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes)
     (hit : proc.code[pc]? = some (.step (.byteStore target idx arg .u8) yes no))
     (view : readByteView s target = .ok dst) (index : readArg s idx = .ok i)
-    (source : readArg s arg = .ok (Bin.band.eval (Bin.shr.eval (assemble l withOr a b c d) (8*j).toUInt64) 255))
+    (source : readArg s arg = .ok ((.band : Bin).eval ((.shr : Bin).eval (assemble l withOr a b c d) (8*j).toUInt64) 255))
     (available : i.toNat+1 ≤ dst.length) :
     advance program policy ⟨proc,pc,s⟩ stack m =
       .ok (.next ⟨proc,yes,s⟩ stack (putByte dst i.toNat (originalByte l j a b c d) m)) := by
@@ -235,7 +235,7 @@ private def octet (src : ByteView) (r : Nat) (l : ByteLayout) (m : Memory) (k : 
 
 private def mappedByte (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory) :=
   let b := octet src r l m
-  (Bin.band.eval (Bin.shr.eval (assemble l withOr (b 0) (b 1) (b 2) (b 3)) (8*j).toUInt64) 255).toUInt8
+  ((.band : Bin).eval ((.shr : Bin).eval (assemble l withOr (b 0) (b 1) (b 2) (b 3)) (8*j).toUInt64) 255).toUInt8
 
 private theorem map_reads_lane (src : ByteView) (r : Nat) (l : ByteLayout) (j : Nat) (withOr : Bool) (m : Memory)
     (min : 2 ≤ l.bytes) (max : l.bytes ≤ 4) (inside : j < l.bytes) :

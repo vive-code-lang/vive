@@ -1,3 +1,4 @@
+import Vive.SourceFiles
 import Vive.Frontend
 import Vive.RustControl
 
@@ -83,21 +84,23 @@ private def primitive (names ts : List String) : Result Op := do
   | _ => return .scalar (← systemPrimitive names ts)
 private def resolver : Resolver Ctx Op Unit :=
   ⟨signature,primitive,fun _ _ => throw "host leaves cannot call or fork",fun _ => (),fun _ => 0⟩
-private def parse (src : String) : Result (Schema × Document) := do
+private def parseModules (modules : List Source.Module) : Result (Schema × Document) := do
   let mut schema : Schema := []
-  let mut body : Array String := #[]
-  for line in src.splitOn "\n" do
-    let code := (line.splitOn "#").head!
-    match (code.split Char.isWhitespace).filter (· != "") with
-    | "host" :: name :: fs =>
-      discard <| SourceSlots.identifier name
-      if (schema.lookup name).isSome then throw "duplicate host type"
-      let fs ← fs.mapM binding
-      unless (fs.map Prod.fst).Nodup do throw "duplicate field"
-      schema := schema ++ [(name,fs)]
-      body := body.push ""
-    | _ => body := body.push line
-  return (schema,← Frontend.parse (String.intercalate "\n" body.toList))
+  let mut sources := []
+  for module in modules do
+    let mut declarations := #[]
+    for d in module.declarations do
+      match d.header.words with
+      | "host" :: name :: fs =>
+        discard <| SourceSlots.identifier name
+        if (schema.lookup name).isSome then throw "duplicate host type"
+        let fs ← fs.mapM binding
+        unless (fs.map Prod.fst).Nodup do throw "duplicate field"
+        schema := schema ++ [(name, fs)]
+      | _ => declarations := declarations.push d
+    sources := {module with declarations} :: sources
+  return (schema, ← Frontend.linkModules sources.reverse)
+
 private def word : System.Arg → String
   | .lit n => s!"{n}u64" | .reg i => s!"v{i}"
 private def borrowed : Ty → Bool
@@ -152,7 +155,7 @@ private def expression (ctx : Ctx) (s : Schema) (pc yes no : Nat) (op : Op) : Re
     let x := word a; let y := word b
     let z := match f with
       | .add => s!"{x}.wrapping_add({y})" | .sub => s!"{x}.wrapping_sub({y})" | .mul => s!"{x}.wrapping_mul({y})"
-      | .band => s!"{x} & {y}" | .bor => s!"{x} | {y}" | .bxor => s!"{x} ^ {y}" | .shl => s!"{x}.wrapping_shl({y} as u32)" | .shr => s!"{x}.wrapping_shr({y} as u32)"
+      | .band => s!"{x} & {y}" | .bor => s!"{x} | {y}" | .xor => s!"{x} ^ {y}" | .shl => s!"{x}.wrapping_shl({y} as u32)" | .shr => s!"{x}.wrapping_shr({y} as u32)"
     return next (assign d .word z)
   | .scalar (.test cmp a b) =>
     let sign := match cmp with | .eq => "==" | .lt => "<" | .le => "<="
@@ -197,10 +200,13 @@ private def emit (s : Schema) (p : Compiled (rules s)) (name : String) : Result 
     | _ => throw "host leaves cannot call, fork or observe external branch state"
   let body ← RustControl.emit (f.blocks.map fun (_,ins) => successors ins) code
   return String.intercalate "\n" (lines ++ [body,"}"])
-def prepare (source : String) : Result (String → Result String) := do
-  let (s,doc) ← parse source
+def prepareModules (modules : List Source.Module) : Result (List String × (String → Result String)) := do
+  let (s,doc) ← parseModules modules
   let p ← Frontend.elaborate (rules s) (fun _ => resolver) doc
-  return emit s p
+  return (p.names, emit s p)
+
+def prepare (source : String) : Result (String → Result String) := do
+  return (← prepareModules [← Source.parse source]).2
 
 def compile (source name : String) : Result String := do
   (← prepare source) name

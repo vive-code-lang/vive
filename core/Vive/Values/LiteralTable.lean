@@ -5,13 +5,13 @@ import Vive.Values.WordLiteral
     data belongs to its lookup instruction, rather than to runtime storage. -/
 namespace Vive.Values
 
-def WordWidth.parse : String → Result WordWidth
+def tableWidth : String → Result WordWidth
   | "u8" => pure .u8 | "u16" => pure .u16 | "u32" => pure .u32 | "u64" => pure .u64
   | s => throw s!"unsupported table width '{s}'; expected u8, u16, u32 or u64"
 
-private def WordWidth.maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
+private def maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
 
-private def WordWidth.byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
+private def byteEntry (width : WordWidth) (token : String) : Result UInt64 := do
   unless token.startsWith "be\"" do throw s!"expected a word literal, got '{token}'"
   let bytes ← ByteLiterals.decode (token.drop 2)
   let count := width.bits / 8
@@ -21,14 +21,14 @@ private def WordWidth.byteEntry (width : WordWidth) (token : String) : Result UI
 
 def WordTable.check (t : WordTable) : Result Unit := do
   TableSpec.checkCount t.words.size
-  let max := t.width.maxWord
+  let max := maxWord t.width
   for i in [:t.words.size] do
     if t.words[i]! > max then throw s!"table entry {i} does not fit in u{t.width.bits}"
 
 def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : WordWidth)
     (rows : Array Line) : Result Proc := do
   let mut data := #[]
-  let max := width.maxWord
+  let max := maxWord width
   for row in rows do
     for token in row.words do
       let i := data.size
@@ -42,7 +42,7 @@ def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : Wor
       if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
       let n ← match ← (wordLiteral? token).mapError atRow with
         | some n => pure n
-        | none => (width.byteEntry token).mapError atRow
+        | none => (byteEntry width token).mapError atRow
       if n > max then throw <| atRow s!"'{token}' does not fit in u{width.bits}"
       data := data.push n
   if data.isEmpty then throw s!"{loc}: table '{name}' must have at least one entry"

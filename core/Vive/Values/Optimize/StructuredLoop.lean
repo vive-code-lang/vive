@@ -12,10 +12,10 @@ theorem Loop.header_step (loop : Loop p) (seen : readArg slots (.reg loop.index)
     advance prog policy ⟨p,loop.head,slots⟩ stack mem =
       .ok (.next ⟨p,if i < stop then loop.head+1 else loop.finish,slots⟩ stack mem) := by
   have effect : runOp policy slots mem (.cmp .lt (.reg loop.index) loop.limit) =
-      .ok ⟨Cmp.lt.eval i stop,slots,mem⟩ := by
+      .ok ⟨IR.Cmp.lt.eval i stop,slots,mem⟩ := by
     simp [runOp,seen,bound,bind,Except.bind,pure,Except.pure]
   by_cases inside : i < stop <;>
-    simp [advance,loop.header,effect,Cmp.eval,inside,bind,Except.bind,pure,Except.pure]
+    simp [advance,loop.header,effect,IR.Cmp.eval,inside,bind,Except.bind,pure,Except.pure]
 
 /-- Continue reaches the same header with every slot, continuation and byte intact. -/
 theorem Loop.back_step (loop : Loop p) :

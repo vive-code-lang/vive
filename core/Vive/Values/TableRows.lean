@@ -1,6 +1,6 @@
 import Vive.Values.Tabulate
 
-namespace Vive.Values.CLI
+namespace Vive.Values
 
 /-- Publish the same checked words consumed by native code, including computed tables. -/
 def tableRows (p : Checked) : Result String := do
@@ -19,4 +19,4 @@ def tableRows (p : Checked) : Result String := do
         entries := "\t".intercalate fields :: entries
   return "\n".intercalate entries.reverse
 
-end Vive.Values.CLI
+end Vive.Values

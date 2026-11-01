@@ -78,7 +78,7 @@ private theorem arg_unchanged (separate : mentions dst a = false)
   | lit => rfl
   | reg j =>
     have ne : j ≠ dst := by simpa [mentions] using separate
-    simp [Arg.eval, getWord?, stable j ne]
+    simp [IR.Arg.eval, getWord?, stable j ne]
 
 private theorem forget_sound (valid : Holds facts x)
     (stable : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y := by
@@ -123,7 +123,7 @@ private theorem load_sound (valid : Holds facts x)
         | some word =>
           obtain rfl : putWord x dst word = y := by simpa [read] using step
           have result : word = v := by
-            cases hitDst : x[dst]? <;> simp_all [Arg.eval, getWord?, putWord, List.getElem?_modify_eq]
+            cases hitDst : x[dst]? <;> simp_all [IR.Arg.eval, getWord?, putWord, List.getElem?_modify_eq]
           exact ⟨row, (changed.1 _ separate).trans hit, live', result ▸ read⟩
 
 /-- A successful store installs a readable word in its own row. Other owners
@@ -149,8 +149,8 @@ private theorem store_sound (valid : Holds facts x)
         | reg j =>
           by_cases same : s = j
           · subst j
-            simp [Arg.eval, getWord?, found, hit, owner, out]
-          · simp [Arg.eval, getWord?, List.getElem?_set_ne same]
+            simp [IR.Arg.eval, getWord?, found, hit, owner, out]
+          · simp [IR.Arg.eval, getWord?, List.getElem?_set_ne same]
       intro idx v hidx hval
       obtain rfl := Option.some.inj (((stable i).trans hi).symm.trans hidx)
       obtain rfl := Option.some.inj (((stable a).trans hv).symm.trans hval)
@@ -199,7 +199,7 @@ private theorem typed_arg {a : Arg} (rep : Rep territory ctx x) (typed : a.typed
     ∃ v, a.eval x = some v := by
   cases a with
   | lit v => exact ⟨v, rfl⟩
-  | reg r => exact rep.wordAt (by simpa [Arg.typed] using typed)
+  | reg r => exact rep.wordAt (by simpa [IR.Arg.typed] using typed)
 
 /-- Every replacement at an original load takes its success edge and writes
 exactly the selected word, on every represented visit including loop backs. -/

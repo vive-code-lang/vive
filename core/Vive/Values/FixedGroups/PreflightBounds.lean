@@ -9,15 +9,15 @@ def Word.eval (start : Slots) : Word → Option UInt64
   | .literal w => some w
   | .input i => (readArg start (.reg i)).toOption
   | .length v => (readLength start {} v).toOption.map (·.toUInt64)
-  | .shift a bits => (a.eval start).map fun x => Bin.shl.eval x bits
+  | .shift a bits => (a.eval start).map fun x => (.shl : Bin).eval x bits
   | .quotient a d => (a.eval start).map fun x => x / d
   | .remainder a d => (a.eval start).map fun x => x % d
 
 def Test.holds (start : Slots) (t : Test) : Prop :=
   let (cmp,a,b) := match t with
-    | .equal a b => (Cmp.eq,a,b)
-    | .below a b => (Cmp.lt,a,b)
-    | .atMost a b => (Cmp.le,a,b)
+    | .equal a b => (IR.Cmp.eq,a,b)
+    | .below a b => (IR.Cmp.lt,a,b)
+    | .atMost a b => (IR.Cmp.le,a,b)
   ∃ x y, a.eval start = some x ∧ b.eval start = some y ∧ cmp.eval x y = true
 
 def Cell.matches (c : Cell) (start s : Slots) (i : Nat) : Prop :=
@@ -277,12 +277,12 @@ private theorem extent_sound (length : (Word.length view).eval start = some word
 private theorem atMost_sound (held : (Test.atMost a b).holds start) :
     ∃ x y, a.eval start = some x ∧ b.eval start = some y ∧ x.toNat ≤ y.toNat := by
   obtain ⟨x,y,left,right,le⟩ := held
-  exact ⟨x,y,left,right,by simpa [Cmp.eval,UInt64.le_iff_toNat_le] using le⟩
+  exact ⟨x,y,left,right,by simpa [IR.Cmp.eval,UInt64.le_iff_toNat_le] using le⟩
 
 private theorem equal_sound (held : (Test.equal a b).holds start) :
     ∃ x, a.eval start = some x ∧ b.eval start = some x := by
   obtain ⟨x,y,left,right,eq⟩ := held
-  have same : x = y := by simpa [Cmp.eval] using eq
+  have same : x = y := by simpa [IR.Cmp.eval] using eq
   exact ⟨x,left,same ▸ right⟩
 
 variable {tests : List Test} {count stop scaled : Word} {stride : Nat}
@@ -311,9 +311,9 @@ theorem product_sound (truth : ∀ test ∈ tests, Test.holds start test)
     obtain ⟨⟨⟨same,small⟩,factor⟩,bound⟩ := hit
     subst a
     obtain ⟨x,left,fit⟩ := cap_sound truth (List.any_eq_true.mpr bound)
-    have value : Bin.shl.eval x bits = UInt64.ofNat (x.toNat*stride) := by
+    have value : (.shl : Bin).eval x bits = UInt64.ofNat (x.toNat*stride) := by
       apply UInt64.toNat_inj.mp
-      rw [Bin.eval,← UInt64.shiftLeft_eq_shiftLeft_mod,UInt64.toNat_shiftLeft,Nat.mod_eq_of_lt small,
+      rw [IR.Bin.eval,← UInt64.shiftLeft_eq_shiftLeft_mod,UInt64.toNat_shiftLeft,Nat.mod_eq_of_lt small,
         Nat.shiftLeft_eq,factor,Nat.mod_eq_of_lt fit,UInt64.toNat_ofNat_of_lt' fit]
     exact ⟨x,left,by simp [Word.eval,left,value],fit⟩
 

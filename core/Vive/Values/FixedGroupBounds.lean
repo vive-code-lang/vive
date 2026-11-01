@@ -53,7 +53,7 @@ theorem Change.run_word (effect : Change i op out.ok delta)
   | update matched =>
     rw [matched.runOp_eq] at raw
     have literal : readArg s (.lit delta) = .ok delta := rfl
-    simp [runOp,read,literal,Bin.eval,bind,Except.bind,pure,Except.pure] at raw
+    simp [runOp,read,literal,IR.Bin.eval,bind,Except.bind,pure,Except.pure] at raw
     cases raw
     exact word_after_set (word_index_present read)
   | unchanged known apart =>
@@ -194,8 +194,8 @@ theorem header_step (atPC : proc.code[head]? = some (.step (.cmp .lt (.reg contr
     simp [runOp,controlAt,stopAt,bind,Except.bind,pure,Except.pure] at ran
     cases ran
     by_cases lt : x < y
-    · simp [Cmp.eval,lt,UInt64.lt_iff_toNat_lt.mp lt]
-    · simp [Cmp.eval,lt] at inLoop
+    · simp [IR.Cmp.eval,lt,UInt64.lt_iff_toNat_lt.mp lt]
+    · simp [IR.Cmp.eval,lt] at inLoop
       omega
 
 def Lap.Aligned (lap : Lap proc head finish slot) (pc : Nat) (s : Slots) (j : Nat) : Prop :=

@@ -48,7 +48,7 @@ private def exitAt (p : CheckedProc) (observed : Bool → List Nat) (pc : Nat) :
   | fuel+1 =>
     match edge : p.code[pc]? with
     | some (.ret ok) =>
-      some ⟨⟨ok,(observed ok).map Arg.reg⟩,fun slots => by
+      some ⟨⟨ok,(observed ok).map IR.Arg.reg⟩,fun slots => by
         simpa [List.map_map,Function.comp_def,read] using (Returns.ret (slots := slots) (observed := observed) edge)⟩
     | some (.jump next) => do
       let ⟨rest,sound⟩ ← exitAt p observed next fuel

@@ -61,13 +61,13 @@ theorem Loop.header_test (loop : Loop p) (index : readArg s (.reg loop.counter) 
     (bound : readArg s (.reg loop.limit) = .ok last) :
     runOp policy s mem (.cmp .le (.reg loop.counter) (.reg loop.limit)) =
       .ok ⟨decide (current ≤ last),s,mem⟩ := by
-  simp [runOp,index,bound,Cmp.eval,bind,pure,Except.bind,Except.pure]
+  simp [runOp,index,bound,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
 
 theorem Loop.advance_word (loop : Loop p) (index : readArg s (.reg loop.counter) = .ok current) :
     runOp policy s mem (.bin .add loop.counter (.reg loop.counter) (.lit loop.stride)) =
       .ok ⟨true,s.set! loop.counter (some (.word (current+loop.stride))),mem⟩ := by
   have literal : readArg s (.lit loop.stride) = .ok loop.stride := rfl
-  simp only [runOp,index,literal,Bin.eval,bind,pure,Except.bind,Except.pure]
+  simp only [runOp,index,literal,IR.Bin.eval,bind,pure,Except.bind,Except.pure]
 
 /-- Number of visits to the source loop's inclusive upper bound on the fast edge. -/
 def trips (first last stride : Nat) := (last-first)/stride+1

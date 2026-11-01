@@ -1,3 +1,4 @@
+import Vive.Source.Module
 import Vive.Values.Aliases
 import Vive.Values.ByteFields
 import Vive.Values.ByteMap
@@ -15,28 +16,6 @@ open Vive.SourceSlots (identifier)
 open Syntax (RawProc)
 
 private abbrev Resolve := List String → String → Result Ty
-
-private def tokens (s : String) : List String := scan 0 0 0 false false []
-where
-  keep (start pos : String.Pos) (words : List String) : List String :=
-    if start == pos then words else s.extract start pos :: words
-
-  scan (start pos : String.Pos) (depth : Nat) (quoted escaped : Bool) (words : List String) : List String :=
-    if h : s.atEnd pos then (keep start pos words).reverse
-    else
-      have := Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true h)) (s.lt_next pos)
-      let c := s.get pos
-      let next := s.next pos
-      if quoted then
-        scan start next depth (escaped || c != '"') (!escaped && c == '\\') words
-      else if c == '"' then scan start next depth true false words
-      else if c == '#' then (keep start pos words).reverse
-      else if c.isWhitespace && depth == 0 then
-        scan next next depth false false (keep start pos words)
-      else
-        let depth := if c == '<' then depth + 1 else if c == '>' then depth - 1 else depth
-        scan start next depth false false words
-  termination_by s.endPos.byteIdx - pos.byteIdx
 
 private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
   let [name, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
@@ -227,7 +206,7 @@ private def appendLine (resolve : Resolve) (records : List Record) (p : Proc) (l
     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
     unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
     let [storage, count] := config | throw "expected 'tabulate u8|u16|u32|u64 count'"
-    let width ← WordWidth.parse storage
+    let width ← tableWidth storage
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: ws =>
@@ -259,89 +238,50 @@ private structure Source where
   bindings : List Line := []
   deriving Inhabited
 
-private def parseFile (path : String) (source : String) : Result Source := do
+private def parseModule (module : Vive.Source.Module) : Result Source := do
+  let path := module.file.getD ""
+  let line := fun (ln : Vive.Source.Line) => { location := s!"{path}:{ln.number}", words := ln.words : Line }
   let mut doc : Source := { path }
-  let mut current : Option RawProc := none
-  for (line, number) in (source.splitOn "\n").zipIdx 1 do
-    let words := tokens line
-    if words.isEmpty then continue
-    let loc := s!"{path}:{number}"
-    let ln : Line := { location := loc, words }
-    if let some p := current then
-      if words == ["end"] then
-        if p.body.isEmpty && p.tableWidth.isNone then throw s!"{loc}: empty procedure '{p.name}'"
-        doc := { doc with procs := doc.procs ++ [p] }
-        current := none
-      else
-        current := some { p with body := p.body.push ln }
-    else
-      match words with
-      | ["import", "storage"] => pure ()
-      | ["import", dep] =>
-        unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
-          throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
-      | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
-      | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
-      | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
-      | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
-      | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }
-      | "bytefields" :: _ => doc := { doc with byteFields := doc.byteFields ++ [ln] }
-      | "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln false args] }
-      | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln true args] }
-      | "table" :: args => current := some (← problemAt loc (RawProc.table ln false args))
-      | "private" :: "table" :: args => current := some (← problemAt loc (RawProc.table ln true args))
-      | "private" :: "foreign" :: args =>
-        let decl ← problemAt loc (RawProc.foreign ln args)
-        doc := { doc with procs := doc.procs ++ [decl] }
-      | "method" :: name :: sig =>
-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := false, isMethod := true }] }
-      | "private" :: "method" :: name :: sig =>
-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, isMethod := true }] }
-      | "bind" :: _ => doc := { doc with bindings := doc.bindings ++ [ln] }
-      | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
-      | "private" :: "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := true }
-      | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
-  if let some p := current then
-    let kind := if p.tableWidth.isSome then "table" else "procedure"
-    throw s!"{p.header.location}: {kind} '{p.name}' has no 'end'"
+  for decl in module.declarations do
+    let ln := line decl.header
+    let words := ln.words
+    let loc := ln.location
+    let body := decl.body.map line
+    match words with
+    | ["import", "storage"] => pure ()
+    | ["import", dep] =>
+      unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
+        throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
+    | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
+    | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
+    | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
+    | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
+    | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }
+    | "bytefields" :: _ => doc := { doc with byteFields := doc.byteFields ++ [ln] }
+    | "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln false args] }
+    | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln true args] }
+    | "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln false args)) with body }] }
+    | "private" :: "table" :: args => doc := { doc with procs := doc.procs ++ [{ (← problemAt loc (RawProc.table ln true args)) with body }] }
+    | "private" :: "foreign" :: args =>
+      let decl ← problemAt loc (RawProc.foreign ln args)
+      doc := { doc with procs := doc.procs ++ [decl] }
+    | "method" :: name :: sig =>
+      doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := false, isMethod := true }] }
+    | "private" :: "method" :: name :: sig =>
+      doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, isMethod := true }] }
+    | "bind" :: _ => doc := { doc with bindings := doc.bindings ++ [ln] }
+    | "proc" :: name :: sig =>
+      if body.isEmpty then throw s!"{loc}: empty procedure '{name}'"
+      doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := false, body }] }
+    | "private" :: "proc" :: name :: sig =>
+      if body.isEmpty then throw s!"{loc}: empty procedure '{name}'"
+      doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, body }] }
+    | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
   return doc
 
-private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
-  try action catch e =>
-    throw <| IO.userError ((site.map (· ++ ": ") |>.getD "") ++ s!"cannot load {path}: {e}")
+abbrev SourceTexts := Vive.Source.Texts
 
-/-- Source paths and texts in declaration order. -/
-abbrev SourceTexts := List (String × String)
-
-structure SourceInput where
-  texts : SourceTexts := []
-  usesStorage : Bool := false
-
-private partial def load (path : System.FilePath) (input : SourceInput)
-    (site : Option String := none) : IO SourceInput := do
-  let path ← readAt path site (IO.FS.realPath path)
-  if (input.texts.lookup path.toString).isSome then return input
-  let source ← readAt path site (IO.FS.readFile path)
-  let mut input := { input with texts := (path.toString, source) :: input.texts }
-  let mut start : String.Pos := 0
-  let mut number := 1
-  while !source.atEnd start do
-    let stop := source.nextUntil (· == '\n') start
-    let line : Substring := ⟨source, start, stop⟩
-    if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
-      if let ["import", dep] := tokens line.toString then
-        if dep == "storage" then input := { input with usesStorage := true }
-        else if dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative then
-          input ← load ((path.parent.getD ".") / dep) input (some s!"{path}:{number}")
-    if source.atEnd stop then break
-    start := source.next stop
-    number := number + 1
-  return input
-
-/-- Read canonical source files in relative-import traversal order. -/
-def readInput (path : System.FilePath) : IO SourceInput := do
-  let input ← load path {}
-  return { input with texts := input.texts.reverse }
+abbrev readInput := Vive.Source.load
 
 private abbrev MapProcedure := MapSpec → String → String → String → Bool → Proc
 
@@ -369,8 +309,8 @@ structure SourceDeclarations where
   program : Program
   byteLayouts : List ByteFields
 
-private def parseLinked (mapProcedure : MapProcedure) (sources : SourceTexts) : Result SourceDeclarations := do
-    let files ← sources.mapM fun (path, source) => parseFile path source
+private def parseLinked (mapProcedure : MapProcedure) (modules : List Vive.Source.Module) : Result SourceDeclarations := do
+    let files ← modules.mapM parseModule
     let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
     let rawRecords ← files.flatMapM fun f => f.records.mapM fun ln =>
@@ -408,9 +348,12 @@ private def parseLinked (mapProcedure : MapProcedure) (sources : SourceTexts) : 
                origin := f.path, location := line.location : MethodBinding }
     return ⟨{ records, procs, bindings }, fields⟩
 
+def parseModuleDeclarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
+  parseLinked MapSpec.elaborate modules
+
 /-- Decode the checked-source declaration facts and the program in one pass. -/
 def parseSourceDeclarations (sources : SourceTexts) : Result SourceDeclarations :=
-  parseLinked MapSpec.elaborate sources
+  ({texts := sources} : Vive.Source.Files).modules >>= parseModuleDeclarations
 
 /-- Resolve linked source texts, including forward declarations. The source
     identity also determines authority to open a private record. -/
@@ -418,8 +361,11 @@ def parseProgram (sources : SourceTexts) : Result Program :=
   (·.program) <$> parseSourceDeclarations sources
 
 /-- Resolve source declarations for checking, which constructs each map's body. -/
+def parseModulesForCheck (modules : List Vive.Source.Module) : Result Program :=
+  (·.program) <$> parseLinked MapSpec.declaration modules
+
 def parseForCheck (sources : SourceTexts) : Result Program :=
-  (·.program) <$> parseLinked MapSpec.declaration sources
+  ({texts := sources} : Vive.Source.Files).modules >>= parseModulesForCheck
 
 /-- Link each canonical file once, then resolve its declarations. -/
 def readProgram (path : System.FilePath) : IO Program := do

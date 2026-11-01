@@ -22,7 +22,7 @@ theorem Test.ascii_accepts (t : Test) (ascii : t.isAscii = true) :
     t.accepts 128 byte = decide (byte.toUInt64 < 128) := by
   cases cmp : t.cmp <;> simp [isAscii,cmp] at ascii
   obtain ⟨⟨left,yes⟩,_⟩ := ascii
-  simp [accepts,cmp,left,yes,Cmp.eval]
+  simp [accepts,cmp,left,yes,IR.Cmp.eval]
 
 def Test.flip (t : Test) : Test := {t with onTrue := !t.onTrue}
 

@@ -1,3 +1,4 @@
+import Vive.IR.Procedure
 import Vive.Frontend.Parser
 import Vive.FrameSyntax
 import Vive.Functions
@@ -126,20 +127,13 @@ private def readView : Nat → List String → Result (Memory.Program × List St
 def systemPrimitive (locals : List String) (words : List String) : Result System.Op := do
   let slot := fun s => nameIndex "slot" s locals
   let value := wordArg locals
+  if let [name, dst, a, b] := words then
+    if let some op := IR.Bin.common? name then return .bin op (← slot dst) (← value a) (← value b)
+  if let [name, a, b] := words then
+    if let some cmp := IR.Cmp.parse? name then return .test cmp (← value a) (← value b)
   match words with
   | ["set", dst, a] => return .set (← slot dst) (← value a)
-  | ["add", dst, a, b] => return .bin .add (← slot dst) (← value a) (← value b)
-  | ["sub", dst, a, b] => return .bin .sub (← slot dst) (← value a) (← value b)
-  | ["mul", dst, a, b] => return .bin .mul (← slot dst) (← value a) (← value b)
-  | ["and", dst, a, b] => return .bin .band (← slot dst) (← value a) (← value b)
-  | ["or", dst, a, b] => return .bin .bor (← slot dst) (← value a) (← value b)
-  | ["xor", dst, a, b] => return .bin .bxor (← slot dst) (← value a) (← value b)
   | ["ctz", dst, a] => return .ctz (← slot dst) (← value a)
-  | ["shl", dst, a, b] => return .bin .shl (← slot dst) (← value a) (← value b)
-  | ["shr", dst, a, b] => return .bin .shr (← slot dst) (← value a) (← value b)
-  | ["eq", a, b] => return .test .eq (← value a) (← value b)
-  | ["lt", a, b] => return .test .lt (← value a) (← value b)
-  | ["le", a, b] => return .test .le (← value a) (← value b)
   | ["grow", owner, n] => return .grow (← slot owner) (← value n)
   | ["alloc", dst, n] => return .allocate (← slot dst) (← value n)
   | ["load", dst, owner, idx] => return .load (← slot dst) (← slot owner) (← value idx)
@@ -313,13 +307,45 @@ private def requireEdges (rules : Language.Rules T Op Cut) (doc : Document)
       if two && !ln.words.contains "else" && !ln.words.contains "->" then
         throw s!"{inProc p ln pc}: two outcomes are possible; write 'else label' or '-> yes no'"
 
+structure FrameSignature (Ctx : Type) where
+  entry : Ctx
+  exits : Ctx × Ctx
+
+structure CheckedFrame (Ctx Op Cut : Type) extends IR.Procedure (FrameSignature Ctx) Op Cut .partitioned where
+  /-- Inferred frame at each instruction in the admitted graph. -/
+  contexts : Vector Ctx code.size
+
+def CheckedFrame.model (f : CheckedFrame T Op Cut) : Language.Proc T Op Cut :=
+  ⟨f.decl.entry, f.decl.exits, f.contexts.toArray.toList.zip f.code.toList⟩
+
+private def checkedFrame (f : Language.Proc T Op Cut) : CheckedFrame T Op Cut :=
+  { decl := ⟨f.entry, f.exits⟩, code := (f.blocks.map Prod.snd).toArray,
+    contexts := ⟨(f.blocks.map Prod.fst).toArray, by simp⟩ }
+
+private theorem checkedFrame_model (f : Language.Proc T Op Cut) : (checkedFrame f).model = f := by
+  cases f with
+  | mk entry exits blocks =>
+    simp only [CheckedFrame.model, checkedFrame, List.toList_toArray]
+    congr 1
+    exact (List.zip_of_prod (xs := blocks) rfl rfl).symm
+
 structure Compiled (rules : Language.Rules T Op Cut) where
   symbols : Array FrameCalls.Proc
   cold : Array Bool
   image : Language.Image Op Cut
-  core : Language.Program T Op Cut
-  admitted : Language.check rules core = true
-  sameInstructions : Language.erase core = image
+  procs : List (CheckedFrame T Op Cut)
+  admitted : Language.check rules (procs.map CheckedFrame.model) = true
+  sameInstructions : Language.erase (procs.map CheckedFrame.model) = image
+
+/-- The annotated model used by the safety theorem and frame analyses. -/
+abbrev Compiled.core {rules : Language.Rules T Op Cut} (p : Compiled rules) : Language.Program T Op Cut := p.procs.map CheckedFrame.model
+
+def Compiled.ofModel (symbols : Array FrameCalls.Proc) (cold : Array Bool)
+    (image : Language.Image Op Cut) (core : Language.Program T Op Cut)
+    (accepted : Language.check rules core = true) (faithful : Language.erase core = image) : Compiled rules :=
+  have model : (core.map checkedFrame).map CheckedFrame.model = core := by
+    simp [List.map_map, Function.comp_def, checkedFrame_model]
+  ⟨symbols, cold, image, core.map checkedFrame, model.symm ▸ accepted, model.symm ▸ faithful⟩
 
 def Compiled.names (p : Compiled rules) : List String := p.symbols.toList.map (·.name)
 
@@ -359,8 +385,8 @@ def elaborate [DecidableEq T] (rules : Language.Rules T Op Cut) (resolve : List 
   | .error e => throw (diagnostic doc sites e)
   | .ok core =>
     requireEdges rules doc sites core
-    return ⟨symbols, doc.procs.map Procedure.cold, sourceProcs.map Elaborate.SourceProc.blocks, core,
-      Elaborate.infer_checked _ _ found, Elaborate.infer_erases _ _ found⟩
+    return Compiled.ofModel symbols (doc.procs.map Procedure.cold) (sourceProcs.map Elaborate.SourceProc.blocks)
+      core (Elaborate.infer_checked _ _ found) (Elaborate.infer_erases _ _ found)
 
 abbrev Checked := Compiled System.rules
 

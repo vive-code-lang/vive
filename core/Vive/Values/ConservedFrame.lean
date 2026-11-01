@@ -134,12 +134,12 @@ theorem Source.bin_produced (fn : Bin) (a b : Arg) (ra : readArg s a = .ok v) (r
     have eq : n = 1 := beq_iff_eq.mp val
     subst n
     have one : v = 1 := by simpa [readArg,pure,Except.pure] using ra.symm
-    exact ⟨w,rb,by simp [Bin.eval,one,UInt64.add_comm]⟩
+    exact ⟨w,rb,by simp [IR.Bin.eval,one,UInt64.add_comm]⟩
   · rename_i i n
     have eq : n = 1 := beq_iff_eq.mp val
     subst n
     have one : w = 1 := by simpa [readArg,pure,Except.pure] using rb.symm
-    exact ⟨v,ra,by simp [Bin.eval,one]⟩
+    exact ⟨v,ra,by simp [IR.Bin.eval,one]⟩
 
 def Models (e : Event) (p : Config) (s : State) (slots : Slots) :=
   ∃ t, e.permits s t ∧ Describes p slots t

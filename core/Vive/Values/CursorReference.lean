@@ -216,7 +216,7 @@ private theorem increment_swap (unique : c.slots.Nodup) (bound : c.index < s.siz
     Event.increment.permits (c.project s) (c.project out.slots) := by
   apply increment_permits (policy := policy) (m := m) unique bound
   cases seen : readArg s (.reg c.index) <;>
-    simpa [runOp, readArg, seen, bind, Except.bind, pure, Except.pure, Bin.eval, UInt64.add_comm] using raw
+    simpa [runOp, readArg, seen, bind, Except.bind, pure, Except.pure, IR.Bin.eval, UInt64.add_comm] using raw
 
 private theorem ordered_permits (ordered : (scalar s i).toNat < (scalar s j).toNat) :
     (if i == c.index && j == c.limit then Event.test else
@@ -241,11 +241,11 @@ private theorem compare_permits (raw : runOp policy s m (.cmp fn a b) = .ok out)
   cases yes : fn.eval l r <;> cases fn <;> cases a <;> cases b <;>
     try { simpa only [Config.compare, yes] using (show Event.keep.permits (c.project s) (c.project s) from rfl) }
   · apply ordered_permits
-    simp only [Cmp.eval, decide_eq_false_iff_not, UInt64.le_iff_toNat_le] at yes
+    simp only [IR.Cmp.eval, decide_eq_false_iff_not, UInt64.le_iff_toNat_le] at yes
     rw [scalar_seen right, scalar_seen left]
     omega
   · apply ordered_permits
-    simp only [Cmp.eval, decide_eq_true_eq, UInt64.lt_iff_toNat_lt] at yes
+    simp only [IR.Cmp.eval, decide_eq_true_eq, UInt64.lt_iff_toNat_lt] at yes
     simpa only [scalar_seen left, scalar_seen right] using yes
 
 private theorem opened_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size)

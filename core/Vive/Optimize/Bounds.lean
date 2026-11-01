@@ -6,7 +6,6 @@ namespace Vive.Optimize.Bounds
 
 open System
 
-deriving instance DecidableEq, Hashable for Arg
 
 def InBounds (x : State) (slot : Nat) (idx : Arg) : Prop :=
   ∃ row epoch cells v, x[slot]? = some row ∧ row.val = .owner epoch cells ∧
@@ -66,12 +65,12 @@ theorem inBounds_store (safe : InBounds x s i) (operand : a.eval x = some v) :
 theorem allocate_success_length (step : exec (.allocate s (.lit n)) x env = some (true, y)) :
     LengthIs y s n.toNat := by
   cases row : x[s]? with
-  | none => simp [exec, Arg.eval, row] at step
+  | none => simp [exec, IR.Arg.eval, row] at step
   | some r =>
     cases env with
-    | false => simp [exec, Arg.eval, row] at step
+    | false => simp [exec, IR.Arg.eval, row] at step
     | true =>
-      simp [exec, Arg.eval, row, Row.alloc?] at step
+      simp [exec, IR.Arg.eval, row, Row.alloc?] at step
       obtain rfl := step
       refine ⟨{r with next := r.next+1, val := .owner r.next (Array.replicate n.toNat 0)}, r.next, _, ?_, rfl, Array.size_replicate ..⟩
       exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp row).choose
@@ -91,8 +90,8 @@ private theorem set_owner_keeps_facts {dst : Nat} {old out : Row} {before after 
     | reg j =>
       by_cases same : dst = j
       · subst j
-        simp [Arg.eval, getWord?, List.getElem?_set_self atDst.choose, hit, oldOwner, newOwner]
-      · simp [Arg.eval, getWord?, List.getElem?_set_ne same]
+        simp [IR.Arg.eval, getWord?, List.getElem?_set_self atDst.choose, hit, oldOwner, newOwner]
+      · simp [IR.Arg.eval, getWord?, List.getElem?_set_ne same]
   have extent : ∀ {s n}, LengthIs x s n → LengthIs (x.set dst out) s n := by
     rintro s n ⟨row, epoch, cells, found, owner, size⟩
     by_cases same : dst = s
@@ -197,7 +196,7 @@ private theorem eval_other {a : Arg} {dst : Nat} {x y : State} (other : a ≠ .r
   | lit => rfl
   | reg j =>
     have h : j ≠ dst := fun same => other (same ▸ rfl)
-    simp [Arg.eval, getWord?, rows j h]
+    simp [IR.Arg.eval, getWord?, rows j h]
 
 /-- The request operand must survive allocation to be named on its successor. -/
 theorem alloc_lower (other : a ≠ .reg s)
@@ -246,8 +245,8 @@ private theorem grow_effect (step : exec (.grow s a) x env = some (true, y)) :
     | lit => rfl
     | reg j =>
       by_cases same : s = j
-      · subst j; simp [Arg.eval, getWord?, present, hit, owner, out]
-      · simp [Arg.eval, getWord?, List.getElem?_set_ne same]
+      · subst j; simp [IR.Arg.eval, getWord?, present, hit, owner, out]
+      · simp [IR.Arg.eval, getWord?, List.getElem?_set_ne same]
   refine ⟨⟨v, grown.size, (eval a).trans request, extent, by omega⟩, eval, ?_⟩
   rintro slot n ⟨row, epoch, before, found, tag, length⟩
   by_cases same : s = slot
@@ -298,18 +297,18 @@ theorem coversLimit_values {capacity limit : Arg} (covers : coversLimit capacity
 theorem true_lt (step : exec (.test .lt i limit) x env = some (true, y)) :
     y = x ∧ ∃ vi vl, i.eval x = some vi ∧ limit.eval x = some vl ∧ vi.toNat < vl.toNat := by
   simp only [exec, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
-    Option.some.injEq, Prod.mk.injEq, Cmp.eval, decide_eq_true_eq] at step
+    Option.some.injEq, Prod.mk.injEq, IR.Cmp.eval, decide_eq_true_eq] at step
   obtain ⟨vi, index, vl, bound, lt, rfl⟩ := step
   exact ⟨rfl, vi, vl, index, bound, UInt64.lt_iff_toNat_lt.mp lt⟩
 
 theorem set_literal (step : exec (.set dst (.lit v)) x env = some (true, y)) :
-    (Arg.reg dst).eval y = some v := by
+    (IR.Arg.reg dst).eval y = some v := by
   cases hit : x[dst]? with
   | none => simp [exec, hit] at step
   | some row =>
-    simp [exec, Arg.eval, hit] at step
+    simp [exec, IR.Arg.eval, hit] at step
     cases step
-    simp [Arg.eval, getWord?, putWord, List.getElem?_modify, hit]
+    simp [IR.Arg.eval, getWord?, putWord, List.getElem?_modify, hit]
 
 theorem inBounds_lt (lower : AtLeast x s capacity)
     (index : i.eval x = some vi) (limitValue : limit.eval x = some vl)
@@ -435,7 +434,7 @@ private theorem forget_sound (valid : Holds facts x)
     | lit => exact value
     | reg i =>
       have separate : i ≠ dst := by simpa [depends, other] using keep
-      simpa [Arg.eval, getWord?, unchanged _ separate] using value
+      simpa [IR.Arg.eval, getWord?, unchanged _ separate] using value
 
   | floor s a =>
     have other : s ≠ dst := by intro same; subst s; cases a <;> simp [depends] at keep

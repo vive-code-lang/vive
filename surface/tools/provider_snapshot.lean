@@ -7,7 +7,7 @@ def main (args : List String) : IO UInt32 := do
   try
     let origin ← IO.FS.realPath path
     let input ← Vive.Values.readInput origin
-    match Vive.Values.Declarations.ofSource input.texts with
+    match Vive.Values.Declarations.ofFiles input with
     | .error diagnostic => IO.eprintln diagnostic; return 65
     | .ok interface =>
       IO.println (Lean.Json.mkObj [

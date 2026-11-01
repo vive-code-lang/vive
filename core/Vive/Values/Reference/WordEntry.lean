@@ -1,9 +1,9 @@
 import Vive.Values.Check
 import Vive.Values.Reference.Host
 
-namespace Vive.Values.CLI
+namespace Vive.Values.Reference
 
-private def splitRunArgs (args : List String) : Result (List String × List (String × Nat)) :=
+def splitRunArgs (args : List String) : Result (List String × List (String × Nat)) :=
   let rec split (positionals : List String) (limits : List (String × Nat)) :
       List String → Result (List String × List (String × Nat))
     | [] => pure (positionals.reverse, limits)
@@ -17,7 +17,7 @@ private def splitRunArgs (args : List String) : Result (List String × List (Str
       split positionals ((arg,n) :: limits) rest
   split [] [] args
 
-private def runEntry (p : Checked) (flags : List String) : Result String := do
+def runEntry (p : Checked) (flags : List String) : Result String := do
   let (positionals, limits) ← splitRunArgs flags
   let (name, words) := match positionals with
     | [] => ("main", [])
@@ -43,19 +43,4 @@ def checkMain (p : Checked) : Result Unit := do
   if entry.decl.args.any (·.live) then throw "executable main must take no input"
   discard <| entry.decl.wordEntryResult
 
-/-- Check the typed program before running a CLI command. -/
-def withCheckedProgram (sources : SourceTexts) (action : Checked → Result String) : IO UInt32 := do
-  try
-    match parseForCheck sources >>= check >>= action with
-    | .error err => IO.eprintln err; return (1 : UInt32)
-    | .ok result => IO.println result; return (0 : UInt32)
-  catch e => IO.eprintln (toString e); return (1 : UInt32)
-
-def front (cmd : String) (sources : SourceTexts) (flags : List String) : IO UInt32 :=
-  withCheckedProgram sources fun p => do
-    match cmd with
-    | "check" => return s!"checked {p.procs.length} typed procedures"
-    | "check-exe" => checkMain p; return "checked executable entry and exits"
-    | _ => runEntry p flags
-
-end Vive.Values.CLI
+end Vive.Values.Reference

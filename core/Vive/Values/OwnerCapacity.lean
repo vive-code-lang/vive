@@ -96,7 +96,7 @@ private theorem alloc_sound (valid : Valid cap fs s) (raw : runOp policy s m (.a
       have source : amount = .reg cap := by
         cases amount with
         | lit => contradiction
-        | reg j => exact congrArg Arg.reg (by simpa [measured] using measuredArg)
+        | reg j => exact congrArg IR.Arg.reg (by simpa [measured] using measuredArg)
       cases source
       obtain ⟨w,seen,fail | success⟩ := Reference.alloc_frame raw
       · have impossible := ok.symm.trans fail.1

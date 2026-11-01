@@ -66,7 +66,7 @@ private theorem shift_fits_aux (raw count : UInt64) (width : WordWidth) (bits : 
   have small : -32768 ≤ s ∧ s < 32768 := by
     rcases bits with rfl | rfl
     all_goals
-      simp only [s,v,modulus,WordWidth.bits] at hv ⊢
+      simp only [s,v,modulus,IR.WordWidth.bits] at hv ⊢
       split <;> omega
   have pos : 0 < d := by
     dsimp only [d]
@@ -82,17 +82,17 @@ private theorem shift_fits_aux (raw count : UInt64) (width : WordWidth) (bits : 
     have h := Int.mul_le_mul_of_nonneg_left one (by decide : (0 : Int) ≤ 32768)
     omega
 
-theorem shift8_fits (raw count : UInt64) : Fits (WordWidth.u8.signedShift raw count).toNat :=
+theorem shift8_fits (raw count : UInt64) : Fits (IR.WordWidth.u8.signedShift raw count).toNat :=
   shift_fits_aux raw count _ (.inl rfl)
 
-theorem shift16_fits (raw count : UInt64) : Fits (WordWidth.u16.signedShift raw count).toNat :=
+theorem shift16_fits (raw count : UInt64) : Fits (IR.WordWidth.u16.signedShift raw count).toNat :=
   shift_fits_aux raw count _ (.inr rfl)
 
 /-- The native signed multiplication stays in int32. Extending its result
     back to a word preserves all 64 bits of the Core multiplication. -/
 theorem product (x y : UInt64) (left : Fits x.toNat) (right : Fits y.toNat) :
     let p := operand x * operand y
-    (-2147483648 : Int) ≤ p ∧ p < 2147483648 ∧ encode p = Bin.mul.eval x y := by
+    (-2147483648 : Int) ≤ p ∧ p < 2147483648 ∧ encode p = (.mul : Bin).eval x y := by
   have xb := operand_bounds x
   have yb := operand_bounds y
   have yhi : operand y ≤ 32767 := by omega
@@ -110,6 +110,6 @@ theorem product (x y : UInt64) (left : Fits x.toNat) (right : Fits y.toNat) :
     encode (operand x * operand y) = encode (operand x) * encode (operand y) := by
       apply congrArg UInt64.ofBitVec
       exact BitVec.ofInt_mul ..
-    _ = Bin.mul.eval x y := by rw [recover x left,recover y right]; rfl
+    _ = (.mul : Bin).eval x y := by rw [recover x left,recover y right]; rfl
 
 end Vive.Values.SignedProduct

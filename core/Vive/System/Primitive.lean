@@ -6,7 +6,7 @@ theorem typed_arg {x : State} {t : Ctx} {d} (rep : Rep d t x) {a : Arg}
     (ha : a.typed t = true) : ∃ v, a.eval x = some v := by
   cases a with
   | lit v => exact ⟨v, rfl⟩
-  | reg i => exact rep.wordAt (by simpa [Arg.typed] using ha)
+  | reg i => exact rep.wordAt (by simpa [IR.Arg.typed] using ha)
 
 private theorem writableRow (rep : Rep d t x) {i : Nat} (h : writable t i = true) :
     ∃ row, x[i]? = some row ∧ row.val.kind ≠ .owner := by

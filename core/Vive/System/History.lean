@@ -266,7 +266,7 @@ private theorem dispatch_births {i : Instr Op Cut}
     (h : dispatch runtime turn f pc x () i = some (t,())) :
     (born (allRows t)).Perm (born x ++ instrBirth i x turn.env) := by
   cases i with
-  | prim op yes no =>
+  | step op yes no =>
     cases hr : exec op x turn.env with
     | none => simp [dispatch, runtime, hr] at h
     | some pair =>

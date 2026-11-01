@@ -67,7 +67,7 @@ private theorem dispatch_sample {i : Instr Op Cut} (ok : finiteOp i = true) (pat
     dispatch rt t f pc x g i := by
   rcases t with ⟨pth,branch,⟨⟨alloc,io⟩,pub,txn⟩⟩
   cases i with
-  | prim op yes no => cases op with | inl op => rfl | inr op => contradiction
+  | step op yes no => cases op with | inl op => rfl | inr op => contradiction
   | _ => rfl
 
 /-- Every actual raw turn, including a poll of a blocked or returned child,

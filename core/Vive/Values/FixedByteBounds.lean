@@ -74,12 +74,12 @@ private theorem literal_left (cmp : Cmp) (k v : UInt64) :
   | eq => exact equal_threshold k v true _ beq_iff_eq
   | lt =>
     by_cases h : k < v
-    · simpa [Cmp.eval,threshold,h] using (UInt64.lt_iff_toNat_lt.mp h)
-    · simp [Cmp.eval,threshold,h]
+    · simpa [IR.Cmp.eval,threshold,h] using (UInt64.lt_iff_toNat_lt.mp h)
+    · simp [IR.Cmp.eval,threshold,h]
   | le =>
     by_cases h : k ≤ v
-    · simpa [Cmp.eval,threshold,h] using (UInt64.le_iff_toNat_le.mp h)
-    · simp [Cmp.eval,threshold,h]
+    · simpa [IR.Cmp.eval,threshold,h] using (UInt64.le_iff_toNat_le.mp h)
+    · simp [IR.Cmp.eval,threshold,h]
 
 private theorem literal_right (cmp : Cmp) (k v : UInt64) :
     threshold cmp false (cmp.eval v k) k.toNat ≤ v.toNat := by
@@ -90,14 +90,14 @@ private theorem literal_right (cmp : Cmp) (k v : UInt64) :
       exact eq_comm)
   | lt =>
     by_cases h : v < k
-    · simp [Cmp.eval,threshold,h]
+    · simp [IR.Cmp.eval,threshold,h]
     · have ordered : k.toNat ≤ v.toNat := Nat.le_of_not_gt (fun lt => h (UInt64.lt_iff_toNat_lt.mpr lt))
-      simpa [Cmp.eval,threshold,h] using ordered
+      simpa [IR.Cmp.eval,threshold,h] using ordered
   | le =>
     by_cases h : v ≤ k
-    · simp [Cmp.eval,threshold,h]
+    · simp [IR.Cmp.eval,threshold,h]
     · have ordered : k.toNat < v.toNat := Nat.lt_of_not_ge (fun le => h (UInt64.le_iff_toNat_le.mpr le))
-      simpa [Cmp.eval,threshold,h] using ordered
+      simpa [IR.Cmp.eval,threshold,h] using ordered
 
 private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .ok out) :
     Valid view (transfer view op out.ok f) out.slots := by
@@ -150,12 +150,12 @@ private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .o
           cases done
           have available : width.toNat ≤ v.toNat := by
             simpa [Range.seen read] using Nat.le_trans admitted.2 (known_lower fit j)
-          have set := Range.set_word_le (s := s) d (Bin.sub.eval v width)
+          have set := Range.set_word_le (s := s) d ((.sub : Bin).eval v width)
           change _ ≤ (v-width).toNat at set
           rw [UInt64.toNat_sub_of_le v width (UInt64.le_iff_toNat_le.mpr available)] at set
           have before : Range.word s j + k ≤ Range.extent s view := Margins.lookup_valid (P := fun i n => Range.word s i + n ≤ Range.extent s view) fit.room found
           rw [Range.seen read] at before
-          change Range.word (s.set! d (some (.word (Bin.sub.eval v width)))) d + (k + width.toNat) ≤ Range.extent (s.set! d (some (.word (Bin.sub.eval v width)))) view
+          change Range.word (s.set! d (some (.word ((.sub : Bin).eval v width)))) d + (k + width.toNat) ≤ Range.extent (s.set! d (some (.word ((.sub : Bin).eval v width)))) view
           rw [Range.extent_eq (Range.set_other (s := s) d _ view (by simpa using Ne.symm admitted.1))]
           omega
   | cmp cmp a b =>

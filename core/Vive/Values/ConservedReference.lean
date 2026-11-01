@@ -7,7 +7,7 @@ open Reference
 private theorem as_reg (h : isReg i a = true) : a = .reg i := by
   cases a with
   | lit => contradiction
-  | reg n => exact congrArg Arg.reg (beq_iff_eq.mp h)
+  | reg n => exact congrArg IR.Arg.reg (beq_iff_eq.mp h)
 
 private theorem below_models (p : Config) (desc : Describes p slots s)
     (left : readArg slots a = .ok x) (right : readArg slots b = .ok y) (lt : x.toNat < y.toNat) :
@@ -32,10 +32,10 @@ private theorem compared (p : Config) (desc : Describes p slots s) (fn : Cmp)
     Models (p.compare fn a b (fn.eval x y)) p s slots := by
   cases test : fn.eval x y <;> cases fn <;> try exact Models.keep desc
   · apply below_models p desc right left
-    simp [Cmp.eval,UInt64.le_iff_toNat_le] at test
+    simp [IR.Cmp.eval,UInt64.le_iff_toNat_le] at test
     omega
   · apply below_models p desc left right
-    simpa [Cmp.eval,UInt64.lt_iff_toNat_lt] using test
+    simpa [IR.Cmp.eval,UInt64.lt_iff_toNat_lt] using test
 
 private theorem run_models (p : Config) (distinct : p.slots.Nodup) (desc : Describes p slots s)
     (executed : runOp policy slots mem op = .ok out) :

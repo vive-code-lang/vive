@@ -16,7 +16,7 @@ theorem agrees_low (same : agrees narrow x y) : x.toUInt32 = y.toUInt32 := by
 
 theorem modular_congr (op : modular f = true) (a : x.toUInt32 = u.toUInt32)
     (b : y.toUInt32 = v.toUInt32) : (f.eval x y).toUInt32 = (f.eval u v).toUInt32 := by
-  cases f <;> simp_all [modular,Bin.eval]
+  cases f <;> simp_all [modular,IR.Bin.eval]
 
 theorem mod_congr (h : x.toUInt32 = y.toUInt32) {n : Nat} (dvd : n ∣ 2^32) :
     x.toNat % n = y.toNat % n := by
@@ -28,10 +28,10 @@ theorem shift_congr (small : signedLow (.ashr width) = true)
     (a : x.toUInt32 = u.toUInt32) (b : y.toUInt32 = v.toUInt32) :
     width.signedShift x y = width.signedShift u v := by
   have divisors : 2^width.bits ∣ 2^32 ∧ width.bits ∣ 2^32 := by
-    cases width <;> simp [signedLow,WordWidth.bits] at * <;> decide
+    cases width <;> simp [signedLow,IR.WordWidth.bits] at * <;> decide
   have value := mod_congr a divisors.1
   have count := mod_congr b divisors.2
-  simp only [WordWidth.signedShift,Id.run, value, count]
+  simp only [IR.WordWidth.signedShift,Id.run, value, count]
 
 theorem mask_congr (h : x.toUInt32 = y.toUInt32) (small : mask.toNat < 2^32) :
     x &&& mask = y &&& mask := by
@@ -94,7 +94,7 @@ private theorem bin_agrees (ok : permits i (.bin f d a b) = true)
           exact mask_congr (operand_low right) (same ▸ bound)
         · obtain ⟨same,bound⟩ := operand_mask right r
           apply exact_agrees
-          simpa [Bin.eval,same] using mask_congr (operand_low left) (same ▸ bound)
+          simpa [IR.Bin.eval,same] using mask_congr (operand_low left) (same ▸ bound)
   · have ⟨l,r⟩ : names i a = false ∧ names i b = false := by simpa using observed
     exact exact_agrees (by rw [operand_exact left l,operand_exact right r])
 

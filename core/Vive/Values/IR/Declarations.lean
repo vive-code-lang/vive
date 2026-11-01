@@ -1,3 +1,4 @@
+import Vive.IR.Word
 import Vive.IEEE.Format
 
 /-! Value types and source declarations before instruction resolution. -/
@@ -215,25 +216,7 @@ def ByteSource.admitted (args : List Slot) : ByteSource → Bool
   | .literal _ => true
   | .input i => (args[i]?).any fun s => s.ty == .bytes && s.live
 
-/-- Width of a scalar operation or of a table element. -/
-inductive WordWidth where | u8 | u16 | u32 | u64
-  deriving BEq, Repr, Inhabited
-
-def WordWidth.bits : WordWidth → Nat
-  | .u8 => 8 | .u16 => 16 | .u32 => 32 | .u64 => 64
-
-def WordWidth.parseBits : String → Result WordWidth
-  | "8" => pure .u8 | "16" => pure .u16 | "32" => pure .u32 | "64" => pure .u64
-  | s => throw s!"expected a static word width of 8, 16, 32 or 64, got '{s}'"
-
-/-- Interpret the low bits as a signed integer, shift toward negative infinity
-    and encode the result in a full word. The count is reduced modulo the width. -/
-def WordWidth.signedShift (width : WordWidth) (raw count : UInt64) : UInt64 := Id.run do
-  let modulus := 2 ^ width.bits
-  let value := raw.toNat % modulus
-  let signed : Int := if value < modulus / 2 then .ofNat value else Int.ofNat value - .ofNat modulus
-  let shifted := signed / Int.ofNat (2 ^ (count.toNat % width.bits))
-  return (shifted % Int.ofNat (2^64)).toNat.toUInt64
+export IR (WordWidth)
 
 /-- Immutable unsigned words supplied by a literal table declaration. -/
 structure WordTable where

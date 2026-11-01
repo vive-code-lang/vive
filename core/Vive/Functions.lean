@@ -136,7 +136,7 @@ theorem wordTest_reads (x : System.State) (reg : Nat) (w : UInt64) (found : Syst
     simp [Nat.mod_eq_of_lt fits, eq_comm]
   have cmp : (w == UInt64.ofNat k) = decide (w.toNat = k) :=
     Bool.eq_iff_iff.mpr (by simpa only [beq_iff_eq, decide_eq_true_eq] using equal)
-  simp [System.runtime, wordTest, System.exec, System.Arg.eval, found, System.Cmp.eval, cmp]
+  simp [System.runtime, wordTest, System.exec, IR.Arg.eval, found, IR.Cmp.eval, cmp]
 
 /-- A complete word-dispatch refinement for any enclosing System program.
     Its only dynamic premise is the contents of the actual register. -/

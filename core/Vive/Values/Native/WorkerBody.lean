@@ -8,7 +8,7 @@ import Vive.Values.Native.RecordValidation
 import Vive.Values.Native.LinearByteFold
 import Vive.Values.Native.WorkerPrototype
 import Vive.Values.Native.Target
-import Vive.Values.Native.Statement
+import Vive.C.Statement
 import Vive.Values.Native.ForeignWorker
 import Vive.Values.PackedLane
 import Vive.Values.Native.CountedMap
@@ -36,6 +36,8 @@ import Vive.Values.Optimize.Compaction.Close
 import Vive.Values.Optimize.Compaction.Vacancy
 
 /-! Render planned workers as C functions, including their loops and tables. -/
+open Vive.C (Statement)
+
 namespace Vive.Values
 namespace Native
 
@@ -548,7 +550,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
   let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
   let shortBodies ← short.mapM (e.shortBody p plans window ranges hot)
   let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ shortBodies ++ exits
-  return declaration ++ " {\n" ++ Statement.renderLines lines ++ "\n}"
+  return C.function declaration lines
 
 private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
     (prototype : String) (code : List (Instr × Nat)) (folds : List LinearByteFold.Plan)

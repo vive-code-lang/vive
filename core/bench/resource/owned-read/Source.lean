@@ -54,10 +54,10 @@ private theorem match_exec (p : Checked) (d : CheckedProc) (body : d.code = matc
   by_cases same : gen = received
   · subst received
     cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
-       Cmp.eval,bind,Except.bind,pure,Except.pure] <;> rfl
+       IR.Cmp.eval,bind,Except.bind,pure,Except.pure] <;> rfl
   · have h : (gen == received) = false := beq_eq_false_iff_ne.mpr same
     cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
-       Cmp.eval,h,bind,Except.bind,pure,Except.pure] <;> rfl
+       IR.Cmp.eval,h,bind,Except.bind,pure,Except.pure] <;> rfl
 
 /-- The actual library comparison preserves the affine generation and chooses the
 correct exit for every pair of words and arbitrary memory and allocation policy. -/
@@ -119,7 +119,7 @@ theorem recycle_generation (p : Checked) (d : CheckedProc) (body : d.code = rene
   subst code
   by_cases room : g < 18446744073709551615 <;>
     simp [Machine.exec,Machine.advance,renewed,runOp,renewIn,renewOut,token,readArg,liveAt,
-       Cmp.eval,Bin.eval,room,bind,Except.bind,pure,Except.pure] <;> rfl
+       IR.Cmp.eval,IR.Bin.eval,room,bind,Except.bind,pure,Except.pure] <;> rfl
 
 /-- Map each public receipt procedure to the type of operation it consumes
 and to the type it returns after success. Refusal must retain the incoming state. -/

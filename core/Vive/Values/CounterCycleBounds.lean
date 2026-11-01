@@ -26,7 +26,7 @@ private theorem exec_distance (a : Analysis proc) (n : Nat) (chosen : a.at? pc =
     have past : ¬ first < stop := by rw [UInt64.lt_iff_toNat_lt]; omega
     have exit : advance program policy ⟨proc,pc,s⟩ stack m =
         .ok (.next ⟨proc,k.finish,s⟩ stack m) := by
-      simp [advance,test,runOp,index,limit,Cmp.eval,past,bind,pure,Except.bind,Except.pure]
+      simp [advance,test,runOp,index,limit,IR.Cmp.eval,past,bind,pure,Except.bind,Except.pure]
     simp [Nat.add_comm 1 fuel,exec,exit,past,bind,Except.bind]
   | succ n ih =>
     obtain ⟨leg,key,selected⟩ := a.step chosen
@@ -42,10 +42,10 @@ private theorem exec_distance (a : Analysis proc) (n : Nat) (chosen : a.at? pc =
         omega
     let next := s.set! k.index (some (.word (first+1)))
     have testOk : advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,inc,s⟩ stack m) := by
-      simp [advance,test,runOp,index,limit,Cmp.eval,below,bind,pure,Except.bind,Except.pure]
+      simp [advance,test,runOp,index,limit,IR.Cmp.eval,below,bind,pure,Except.bind,Except.pure]
     have one : readArg s (.lit 1) = .ok 1 := rfl
     have bumpOk : advance program policy ⟨proc,inc,s⟩ stack m = .ok (.next ⟨proc,back,next⟩ stack m) := by
-      simp [advance,bump,runOp,index,one,Bin.eval,next,bind,pure,Except.bind,Except.pure]
+      simp [advance,bump,runOp,index,one,IR.Bin.eval,next,bind,pure,Except.bind,Except.pure]
     have jumpOk : advance program policy ⟨proc,back,next⟩ stack m =
         .ok (.next ⟨proc,leg.next,next⟩ stack m) := by
       simp [advance,jump,bind,pure,Except.bind,Except.pure]

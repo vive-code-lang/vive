@@ -23,7 +23,7 @@ private def Guard.order (g : Guard) (a b : Cursor.Term) : Cursor.Order :=
 
 def Guard.seed (g : Guard) (d : Cursor.Domain) : Cursor.Facts := d.keys.map fun (a,b) => g.order a b
 
-theorem Guard.seed_sound {g : Guard} (index : (Arg.reg g.index).eval x = some i) (limit : g.limit.eval x = some n)
+theorem Guard.seed_sound {g : Guard} (index : (IR.Arg.reg g.index).eval x = some i) (limit : g.limit.eval x = some n)
     (passed : g.passes i n (Cursor.extent x g.owner) = true) : Cursor.Valid d (g.seed d) x := by
   obtain ⟨first,last⟩ := Bool.and_eq_true_iff.mp passed
   intro j a b o key cell
@@ -56,7 +56,7 @@ def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Constants.Statement) :=
 
 /-- The guarded copy includes its header. The closed solver therefore
     accounts for every backedge, even when an iteration changes an operand. -/
-theorem Plan.elides_sound {plan : Plan p} (index : (Arg.reg plan.guard.index).eval start = some i)
+theorem Plan.elides_sound {plan : Plan p} (index : (IR.Arg.reg plan.guard.index).eval start = some i)
     (limit : plan.guard.limit.eval start = some n) (passed : plan.guard.passes i n (Cursor.extent start plan.guard.owner) = true)
     (trace : Path plan.region (Bounds.graph p.source) start pc x) (access : Bounds.access stmt = some (s,a))
     (argument : ∃ w, a.eval x = some w) (elided : plan.elides pc stmt = true) : Bounds.InBounds x s a :=

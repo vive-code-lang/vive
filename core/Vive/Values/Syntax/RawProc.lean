@@ -43,7 +43,7 @@ def RawProc.pendingMap (ln : Line) (isPrivate : Bool) (args : List String) : Raw
 
 def RawProc.table (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
   let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
-  return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← WordWidth.parse width) }
+  return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← Values.tableWidth width) }
 
 def RawProc.foreign (header : Line) (args : List String) : Result RawProc :=
   match args with

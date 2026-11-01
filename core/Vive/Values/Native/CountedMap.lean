@@ -3,6 +3,8 @@ import Vive.Values.LowWordPlan
 import Vive.Values.StoredWordPlan
 import Vive.Values.Native.Instructions
 
+open Vive.C (Statement)
+
 namespace Vive.Values.Native.CountedMap
 
 /-- The preflight applies separately to input and output. Both the address

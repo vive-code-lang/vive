@@ -49,7 +49,7 @@ private theorem pow_bytes (n : Nat) : 2^(8*n) = 256^n := by
     These are the actual Values word operations, including their masked shift. -/
 theorem slice_word (xs : List UInt8) (j n : Nat) (fits : xs.length ≤ 8)
     (positive : 0 < n) (inside : j+n ≤ xs.length) :
-    (Bin.band.eval (Bin.shr.eval (packLE xs).toUInt64 (8*j).toUInt64)
+    ((.band : Bin).eval ((.shr : Bin).eval (packLE xs).toUInt64 (8*j).toUInt64)
       (256^n-1).toUInt64).toNat = packLE ((xs.drop j).take n) := by
   have cap : 256^8 = 2^64 := by decide
   have word : packLE xs < 2^64 := by
@@ -63,7 +63,7 @@ theorem slice_word (xs : List UInt8) (j n : Nat) (fits : xs.length ≤ 8)
   have shiftWord : 8*j < 2^64 := by omega
   have toNat {v : Nat} (h : v < 2^64) : v.toUInt64.toNat = v := by
     exact UInt64.toNat_ofNat_of_lt' h
-  simp only [Bin.eval, UInt64.toNat_and, UInt64.toNat_shiftRight, UInt64.toNat_mod,
+  simp only [IR.Bin.eval, UInt64.toNat_and, UInt64.toNat_shiftRight, UInt64.toNat_mod,
     toNat word, toNat shiftWord, toNat maskWord]
   change (packLE xs >>> ((8*j % 64) % 64)) &&& (256^n-1) = _
   rw [Nat.mod_eq_of_lt shiftSmall, Nat.mod_eq_of_lt shiftSmall, Nat.shiftRight_eq_div_pow,
@@ -74,8 +74,8 @@ theorem slice_word (xs : List UInt8) (j n : Nat) (fits : xs.length ≤ 8)
     A window of width `n` begins at significance `length - (p+n)`. -/
 theorem slice_word_be (xs : List UInt8) (p n : Nat) (fits : xs.length ≤ 8)
     (positive : 0 < n) (inside : p+n ≤ xs.length) :
-    (Bin.band.eval
-      (Bin.shr.eval (packLE xs.reverse).toUInt64 (8*(xs.length-(p+n))).toUInt64)
+    ((.band : Bin).eval
+      ((.shr : Bin).eval (packLE xs.reverse).toUInt64 (8*(xs.length-(p+n))).toUInt64)
       (256^n-1).toUInt64).toNat = packLE ((xs.drop p).take n).reverse := by
   let j := xs.length-(p+n)
   have back : xs.length-j = p+n := by dsimp [j]; omega
@@ -142,7 +142,7 @@ theorem pack_wordAt (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout) :
     reference machine. The output is exactly this window of region bytes. -/
 theorem slice_wordAt (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout)
     (j n : Nat) (positive : 0 < n) (inside : j+n ≤ l.bytes) :
-    (Bin.band.eval (Bin.shr.eval (v.wordAt m i l) (8*j).toUInt64)
+    ((.band : Bin).eval ((.shr : Bin).eval (v.wordAt m i l) (8*j).toUInt64)
       (256^n-1).toUInt64).toNat = packLE (((regionOctets v m i l).drop j).take n) := by
   have len : (regionOctets v m i l).length = l.bytes := by simp [regionOctets]
   have width : l.bytes ≤ 8 := by cases l <;> decide

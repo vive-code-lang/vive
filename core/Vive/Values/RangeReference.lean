@@ -95,7 +95,7 @@ private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
     simp [Rule.comparison] at test
   all_goals
     obtain ⟨rfl,rfl⟩ := test
-    simp [project,seen left,seen right, Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] at h ⊢
+    simp [project,seen left,seen right, IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] at h ⊢
     omega
 
 theorem set_word_le {s : Slots} (d : Nat) (w : UInt64) :

@@ -60,11 +60,11 @@ theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : isCall op = 
   | jump atPC => simp [link.instruction] at atPC
   | op atPC raw =>
     rw [link.instruction] at atPC
-    obtain ⟨instr,yes,no⟩ := Instr.step.inj (Option.some.inj atPC)
+    obtain ⟨instr,yes,no⟩ := Vive.IR.Instruction.step.inj (Option.some.inj atPC)
     exact ⟨_,_,_,prior,instr.symm ▸ raw,rfl,by rw [yes,no]⟩
   | windowRefused atPC | call atPC _ _ =>
     rw [link.instruction] at atPC
-    rw [(Instr.step.inj (Option.some.inj atPC)).1] at ordinary
+    rw [(Vive.IR.Instruction.step.inj (Option.some.inj atPC)).1] at ordinary
     contradiction
 
 
@@ -200,13 +200,13 @@ private theorem Guard.ordered (g : Guard proc dst base cap)
     have yes : out.ok = true := by cases h : out.ok <;> simp_all [h]
     rw [swapped] at raw
     have truth := (cmp_result raw left right).symm.trans yes
-    cases h : g.test <;> simp [h,OrderTest.cmp,Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at truth ⊢ <;> omega
+    cases h : g.test <;> simp [h,OrderTest.cmp,IR.Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at truth ⊢ <;> omega
   | true =>
     have other : g.link.yes ≠ dst := by simpa only [swapped,↓reduceIte] using g.other
     have no : out.ok = false := by cases h : out.ok <;> simp_all [h]
     rw [swapped] at raw
     have truth := (cmp_result raw right left).symm.trans no
-    cases h : g.test <;> simp [h,OrderTest.cmp,Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at truth ⊢ <;> omega
+    cases h : g.test <;> simp [h,OrderTest.cmp,IR.Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at truth ⊢ <;> omega
 
 structure Split (proc : CheckedProc) (pc : Nat) where
   right : Cut proc pc
@@ -265,7 +265,7 @@ theorem Cut.result (c : Cut proc pc) (trace : Optimize.Visit (Range.RawStep proc
   cases done
   have valid : c.dst < before.size := by simpa [Array.set!_eq_setIfInBounds] using inside
   exact ⟨b + step,by simp [readArg,liveAt,Array.set!_eq_setIfInBounds,
-    Array.getElem?_setIfInBounds_self_of_lt valid,bind,Except.bind,pure,Except.pure,Bin.eval]⟩
+    Array.getElem?_setIfInBounds_self_of_lt valid,bind,Except.bind,pure,Except.pure,IR.Bin.eval]⟩
 
 theorem Split.values (p : Split proc pc) (trace : Optimize.Visit (Range.RawStep proc policy) start pc t)
     (inside : p.right.dst < t.size) :

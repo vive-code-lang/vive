@@ -11,17 +11,17 @@ private theorem Guard.check (g : Guard) (hit : proc.code[pc]? = some (g.instr i 
       .ok (.next ⟨proc,if first < stop then store else finish,s⟩ stack m) := by
   cases g with
   | below =>
-    simp [advance,hit,Guard.instr,runOp,index,limit,Cmp.eval,bind,pure,Except.bind,Except.pure]
+    simp [advance,hit,Guard.instr,runOp,index,limit,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
   | untilEqual =>
     by_cases earlier : first < stop
     · have different : first ≠ stop := fun same => by subst stop; simp at earlier
-      simp [advance,hit,Guard.instr,runOp,index,limit,Cmp.eval,earlier,different,bind,pure,Except.bind,Except.pure]
+      simp [advance,hit,Guard.instr,runOp,index,limit,IR.Cmp.eval,earlier,different,bind,pure,Except.bind,Except.pure]
     · have same : first = stop := by
         apply UInt64.toNat_inj.mp
         rw [UInt64.le_iff_toNat_le] at ordered
         rw [UInt64.lt_iff_toNat_lt] at earlier
         omega
-      simp [advance,hit,Guard.instr,runOp,index,limit,Cmp.eval,same,bind,pure,Except.bind,Except.pure]
+      simp [advance,hit,Guard.instr,runOp,index,limit,IR.Cmp.eval,same,bind,pure,Except.bind,Except.pure]
 
 private theorem stable_arg (a : Arg) (away : a ≠ .reg i) (s : Slots) (x : UInt64) :
     readArg (s.set! i (some (.word x))) a = readArg s a := by
@@ -58,7 +58,7 @@ private theorem Loop.lap (loop : Loop proc head) {view : ByteView} (first stop :
   have one : readArg s (.lit 1) = .ok 1 := rfl
   have bumpOk : runOp policy s mem (.bin .add loop.index (.reg loop.index) (.lit 1)) =
       .ok ⟨true,slots,mem⟩ := by
-    simp only [runOp,index,one,Bin.eval,bind,pure,Except.bind,Except.pure,slots,UInt64.ofNat_add]
+    simp only [runOp,index,one,IR.Bin.eval,bind,pure,Except.bind,Except.pure,slots,UInt64.ofNat_add]
     rfl
   have c : advance program policy ⟨proc,inc,s⟩ stack mem = .ok (.next ⟨proc,back,slots⟩ stack mem) :=
     bump.advance_eq bumpOk

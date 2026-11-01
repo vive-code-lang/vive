@@ -33,7 +33,7 @@ theorem disjoint_sound (rep : Rep territory ctx state)
     (Span.mk dest.bank d.toNat n.toNat).disjoint ⟨source.bank, s.toNat, n.toNat⟩ := by
   rcases Bool.or_eq_true_iff.mp selected with different | ranges
   · exact Or.inl (banks_ne rep (by simpa using different) hd hs)
-  · cases offset <;> cases start <;> cases count <;> simp_all [Arg.eval, Span.disjoint]
+  · cases offset <;> cases start <;> cases count <;> simp_all [IR.Arg.eval, Span.disjoint]
 
 /-- The native guard subtracts only after checking each offset. It permits
     precisely the copies accepted by the source, including empty end slices. -/

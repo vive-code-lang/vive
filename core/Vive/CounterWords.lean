@@ -85,7 +85,7 @@ private theorem active_step (cap : UInt64) (image : Language.Image (StackOp r) E
   | some op =>
     simp only [Language.step, h, Option.bind_some]
     cases op with
-    | prim cmd yes no =>
+    | step cmd yes no =>
       cases out : invoke (some cap.toNat) cmd xs with
       | none => simp [Language.dispatch, runtime, wordRuntime, invoke_refines cap cmd xs fit, out]
       | some pair =>

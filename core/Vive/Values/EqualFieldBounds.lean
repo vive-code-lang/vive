@@ -61,16 +61,16 @@ theorem Test.exec_equal (t : Test proc pc a b finish) (left : readArg s (.reg a)
     obtain ⟨rx,ry⟩ := pair.words left right
     have one : advance program policy ⟨proc,pc,s⟩ stack m =
         .ok (.next ⟨proc,finish,s⟩ stack m) := by
-      simp [advance,hit,runOp,rx,ry,Cmp.eval,bind,pure,Except.bind,Except.pure]
+      simp [advance,hit,runOp,rx,ry,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
     simp only [steps,Nat.add_comm 1 fuel,exec,one,bind,Except.bind]
   | ordered x y less next greater pair first second =>
     obtain ⟨rx,ry⟩ := pair.words left right
     have one : advance program policy ⟨proc,pc,s⟩ stack m =
         .ok (.next ⟨proc,next,s⟩ stack m) := by
-      simp [advance,first,runOp,rx,ry,Cmp.eval,bind,pure,Except.bind,Except.pure]
+      simp [advance,first,runOp,rx,ry,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
     have two : advance program policy ⟨proc,next,s⟩ stack m =
         .ok (.next ⟨proc,finish,s⟩ stack m) := by
-      simp [advance,second,runOp,rx,ry,Cmp.eval,bind,pure,Except.bind,Except.pure]
+      simp [advance,second,runOp,rx,ry,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
     simp only [steps,Nat.add_comm 2 fuel,exec,one,two,bind,Except.bind]
 
 /-- The source increment and jump take the same stack and memory to the header. -/
@@ -81,7 +81,7 @@ theorem Latch.exec_bump (l : Latch proc pc r) (cursor : readArg s (.reg r.index)
   have literal : readArg s (.lit 1) = .ok 1 := rfl
   have bumped : runOp policy s m (.bin .add r.index (.reg r.index) (.lit 1)) =
       .ok ⟨true,after,m⟩ := by
-    simp only [runOp,cursor,literal,Bin.eval,bind,pure,Except.bind,Except.pure,after]
+    simp only [runOp,cursor,literal,IR.Bin.eval,bind,pure,Except.bind,Except.pure,after]
   have one : advance program policy ⟨proc,l.inc,s⟩ stack m =
       .ok (.next ⟨proc,l.back,after⟩ stack m) := by
     simp [advance,l.bump,bumped,bind,pure,Except.bind,Except.pure]
@@ -128,9 +128,9 @@ private theorem Guard.next (g : Guard proc pc index cap body)
     advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,body,s⟩ stack m) := by
   cases g with
   | below other hit =>
-    simp [advance,hit,runOp,cursor,limit,Cmp.eval,below,bind,pure,Except.bind,Except.pure]
+    simp [advance,hit,runOp,cursor,limit,IR.Cmp.eval,below,bind,pure,Except.bind,Except.pure]
   | unlessEqual other hit =>
-    simp [advance,hit,runOp,cursor,limit,Cmp.eval,UInt64.ne_of_lt below,bind,pure,Except.bind,Except.pure]
+    simp [advance,hit,runOp,cursor,limit,IR.Cmp.eval,UInt64.ne_of_lt below,bind,pure,Except.bind,Except.pure]
 
 /-- Every certified header reaches the original reads below its bounds.
     Both guards leave the original slots untouched. -/
@@ -444,11 +444,11 @@ private theorem ordered_steps
   by_cases less : u < v
   · refine ⟨1,by decide,by decide,?_⟩
     simp only [if_pos less]
-    exact single_comparison (by simpa [Cmp.eval,less] using one)
+    exact single_comparison (by simpa [IR.Cmp.eval,less] using one)
   · have opposite := reverse_lt diff less
     have two := compare_step (program := program) (policy := policy) (stack := stack) (m := m) second rhs lhs
-    have step₁ := single_comparison (fuel := 1+fuel) (by simpa [Cmp.eval,less] using one)
-    have step₂ := single_comparison (fuel := fuel) (by simpa [Cmp.eval,opposite] using two)
+    have step₁ := single_comparison (fuel := 1+fuel) (by simpa [IR.Cmp.eval,less] using one)
+    have step₂ := single_comparison (fuel := fuel) (by simpa [IR.Cmp.eval,opposite] using two)
     refine ⟨2,by decide,by decide,?_⟩
     simpa only [show 1+(1+fuel) = 2+fuel by omega,if_neg less] using step₁.trans step₂
 
@@ -469,8 +469,8 @@ theorem Test.exec_order (t : Test proc pc a b finish) (left : readArg s (.reg a)
     simp only [Test.exits,ite_self]
     apply single_comparison
     rcases pair with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-    · simpa [Cmp.eval,diff] using compare_step (program := program) (policy := policy) (stack := stack) (m := m) hit left right
-    · simpa [Cmp.eval,Ne.symm diff] using compare_step (program := program) (policy := policy) (stack := stack) (m := m) hit right left
+    · simpa [IR.Cmp.eval,diff] using compare_step (program := program) (policy := policy) (stack := stack) (m := m) hit left right
+    · simpa [IR.Cmp.eval,Ne.symm diff] using compare_step (program := program) (policy := policy) (stack := stack) (m := m) hit right left
   | ordered x y yes next greater pair first second =>
     rcases pair with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
     · simpa [Test.exits] using ordered_steps (program := program) (policy := policy) (stack := stack) (m := m)
@@ -535,7 +535,7 @@ private theorem Guard.at_limit (g : Guard proc pc index cap body)
     advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,g.stop,s⟩ stack m) := by
   cases g with
   | below other hit | unlessEqual other hit =>
-    simp [Guard.stop,advance,hit,runOp,cursor,limit,Cmp.eval,bind,pure,Except.bind,Except.pure]
+    simp [Guard.stop,advance,hit,runOp,cursor,limit,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
 
 /-- Matching the entire nonempty span up to the first guard's limit reaches
     its literal return with the same observable formals and memory. -/

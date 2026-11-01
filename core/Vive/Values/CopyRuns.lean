@@ -276,13 +276,13 @@ theorem Pair.reference (q : Pair p) (getSrc : readByteView s q.source = .ok src)
 /-- On the path established by the zero cursor and the bounded increment, the
     wrapping source operations implement the natural remaining-length schedule. -/
 theorem remaining_test (length i width : UInt64) (ordered : i ≤ length) :
-    Cmp.le.eval width (Bin.sub.eval length i) = decide (i.toNat + width.toNat ≤ length.toNat) := by
+    IR.Cmp.le.eval width ((.sub : Bin).eval length i) = decide (i.toNat + width.toNat ≤ length.toNat) := by
   have h := UInt64.le_iff_toNat_le.mp ordered
-  simp [Cmp.eval,Bin.eval,UInt64.le_iff_toNat_le,UInt64.toNat_sub_of_le _ _ ordered]
+  simp [IR.Cmp.eval,IR.Bin.eval,UInt64.le_iff_toNat_le,UInt64.toNat_sub_of_le _ _ ordered]
   omega
 
 theorem increment_exact (i width length : UInt64) (fits : i.toNat+width.toNat ≤ length.toNat) :
-    (Bin.add.eval i width).toNat = i.toNat+width.toNat := by
-  simp [Bin.eval,UInt64.toNat_add,Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt fits (UInt64.toNat_lt _))]
+    ((.add : Bin).eval i width).toNat = i.toNat+width.toNat := by
+  simp [IR.Bin.eval,UInt64.toNat_add,Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt fits (UInt64.toNat_lt _))]
 
 end Vive.Values.CopyRuns

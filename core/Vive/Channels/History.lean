@@ -13,7 +13,7 @@ private theorem dispatch_shared
     (prim : ∀ {op x g e b y h}, rt.prim op x g e = some (.next b y h) → R g h)
     (ran : dispatch rt turn f pc x g i = some (t, h)) : R g h := by
   cases i with
-  | prim op yes no =>
+  | step op yes no =>
     obtain ⟨effect, called, out⟩ := Option.bind_eq_some.mp ran
     cases effect with
     | wait => cases out; exact same _

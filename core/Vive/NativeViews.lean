@@ -1,3 +1,4 @@
+import Vive.C.Statement
 import Vive.SystemViewCheck
 import Vive.ViewOrder
 
@@ -132,10 +133,10 @@ private def Access.emit (slot : Nat) : Access → String
   | .load i => s!"(void)r[{slot}].v.owner.cells[UINT64_C({i})];"
   | .store i v => s!"r[{slot}].v.owner.cells[UINT64_C({i})] = UINT64_C({v});"
 
-def emit (slot yes no : Nat) (body : Memory.Program) : List String := Id.run do
+def emit (slot yes no : Nat) (body : Memory.Program) : List C.Statement := Id.run do
   let needed := requiredCells body
-  if !viewStructuralOK body || needed ≥ 2^64 then return [s!"goto b{no};"]
-  let guard := if needed = 0 then [] else [s!"if (r[{slot}].v.owner.length < UINT64_C({needed})) goto b{no};"]
-  return guard ++ (lower body).map (Access.emit slot) ++ [s!"goto b{yes};"]
+  if !viewStructuralOK body || needed ≥ 2^64 then return [C.go no]
+  let guard := if needed = 0 then [] else [s!"if (r[{slot}].v.owner.length < UINT64_C({needed})) " ++ C.go no]
+  return guard ++ (lower body).map (C.Statement.text ∘ Access.emit slot) ++ [C.go yes]
 
 end Vive.NativeViews

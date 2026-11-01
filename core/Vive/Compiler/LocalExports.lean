@@ -1,7 +1,10 @@
 import Std.Data.HashSet
-import Vive.Values.CLI
+import Vive.Compiler.Native
+import Vive.Compiler.Options
 
-namespace Vive.Values.CLI
+namespace Vive.Compiler
+
+open Values (Result embeddedPrefix)
 
 def exportPairs : List String → Result (List (String × String))
   | [] => pure []
@@ -15,23 +18,22 @@ private def sourceGroups : List String → List (List String)
 
 /-- Check a source group once. Each root is specialized with only the
     grants on its own file group, then rendered in its own C namespace. -/
-private def localGroup (inlineRoots : List String) : List String → IO (List (Task (Result RenderedExport)))
+private def localGroup (inlineRoots : List String) : List String → IO (List (Task (Result C.Export)))
   | [] => throw <| IO.userError "expected an input file after export-local or --from"
   | path :: args => do
     let (entries, flags) := args.span (!·.startsWith "--")
     let pairs ← IO.ofExcept <| exportPairs entries
     if pairs.isEmpty then throw <| IO.userError s!"{path}: expected at least one export"
     let (trusted, valueRoots) ← exportOptions (pairs.map (·.2)) flags
-    let input ← readInput path
-    unless input.usesStorage do throw <| IO.userError s!"{path}: export-local requires a typed-storage module"
-    let prepared := parseForCheck input.texts >>= fun p => prepareSourceExports p trusted (pairs.length > 1) valueRoots
+    let program ← Compiler.load path
+    let prepared := program.exporter (pairs.map (·.2)) trusted valueRoots
     let emit ← IO.ofExcept <| prepared.mapError fun msg => s!"{path}: {msg}"
     return pairs.map fun (proc, symbol) => Task.spawn fun _ =>
       (emit proc symbol (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"
 
-private def sharedProviders (units : List RenderedExport) (checkName : String → Result Unit) :
-    Result (List (String × List Foreign.Param)) := do
-  let mut known : Std.HashMap String (List Foreign.Param) := {}
+private def sharedProviders (units : List C.Export) (checkName : String → Result Unit) :
+    Result (List (String × List Values.Foreign.Param)) := do
+  let mut known : Std.HashMap String (List Values.Foreign.Param) := {}
   let mut ordered := #[]
   for unit in units do
     for (name,params) in unit.providers do
@@ -45,7 +47,7 @@ private def sharedProviders (units : List RenderedExport) (checkName : String �
 
 /-- The external roots and all their providers share the library's C
     symbol namespace even when emitted into separate translation units. -/
-def checkExternalProviders (units : List RenderedExport) : Result Unit := do
+def checkExternalProviders (units : List C.Export) : Result Unit := do
   if units.length < 2 || !units.any (fun u => !u.providers.isEmpty) then return
   let names := units.foldl (fun (seen : Std.HashSet String) u => seen.insert u.symbol) {}
   discard <| sharedProviders units fun name => do
@@ -53,7 +55,7 @@ def checkExternalProviders (units : List RenderedExport) : Result Unit := do
 
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
-private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Result String := do
+private def joinLocal (units : List C.Export) (hostPrototypes : Bool) : Result String := do
   let symbols := units.map (·.symbol)
   unless symbols.eraseDups.length == symbols.length do throw "local export symbols must be distinct"
   let stems := symbols.map embeddedPrefix
@@ -61,11 +63,11 @@ private def joinLocal (units : List RenderedExport) (hostPrototypes : Bool) : Re
   let providers ← sharedProviders units fun name => do
     if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
       throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
-    if ieee && Native.fpRuntimeSymbol name then
+    if ieee && Values.Native.fpRuntimeSymbol name then
       throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
-  let declaration := if hostPrototypes then Native.foreignTypeCheck else Native.foreignPrototype
+  let declaration := if hostPrototypes then Values.Native.foreignTypeCheck else Values.Native.foreignPrototype
   let declarations := providers.map fun (name,params) => declaration name params
-  return String.intercalate "\n" ([Native.exportHeader ieee] ++ declarations ++ units.map (·.code))
+  return String.intercalate "\n" ([Values.Native.exportHeader ieee] ++ declarations ++ units.map (·.code))
 
 private def localOptions (hostPrototypes : Bool) (roots : List String) :
     List String → Result (Bool × List String × List String)
@@ -85,4 +87,4 @@ def exportLocal (args : List String) : IO UInt32 := do
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return 1
 
-end Vive.Values.CLI
+end Vive.Compiler

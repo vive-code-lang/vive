@@ -34,7 +34,7 @@ theorem value_other {t : Term} (same : Others d x y) (other : t.uses d = false) 
     | lit => rfl
     | reg i =>
       have ne : i ≠ d := by simpa [Term.uses] using other
-      simp [Term.val, value, Arg.eval, getWord?, same i ne]
+      simp [Term.val, value, IR.Arg.eval, getWord?, same i ne]
   | size s =>
     have ne : s ≠ d := by simpa [Term.uses] using other
     simp [Term.val, extent, same s ne]

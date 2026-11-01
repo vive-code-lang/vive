@@ -51,7 +51,7 @@ private theorem representative (i : Instr Op Cut) (k : Input) (h : input i = som
     dispatch rt (turn (readBit k t)) f pc x g i = dispatch rt t f pc x g i := by
   rcases t with ⟨path,branch,⟨⟨alloc,io⟩,pub,txn⟩⟩
   cases i with
-  | prim op yes no =>
+  | step op yes no =>
     cases op with
     | inl op =>
       cases op with
@@ -141,7 +141,7 @@ private theorem wait_step {p : Image Op Cut} {s : State} {g : Store}
   | active f pc x =>
     obtain ⟨i,hi,parked⟩ := of_any h
     cases i with
-    | prim op yes no =>
+    | step op yes no =>
       have both := Bool.and_eq_true_iff.mp parked
       have k : input (.prim op yes no) = some .io := by simpa using both.1
       have raw := waited_eq both.2

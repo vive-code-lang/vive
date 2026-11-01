@@ -80,8 +80,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   | ["set", x, a] => return .set (← dst x) (← w a)
   | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
   | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
-  | ["sext", x, a, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
-  | ["sar", x, a, count, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
+  | ["sext", x, a, bits] => return .bin (.ashr (← IR.WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
+  | ["sar", x, a, count, bits] => return .bin (.ashr (← IR.WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
   | ["divmod", q, r, a, b] =>
     if q == r then throw "divmod requires two distinct result slots"
     return .divmod (← dst q) (← dst r) (← w a) (← w b)

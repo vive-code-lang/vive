@@ -130,7 +130,7 @@ private theorem tested_sound {cmp : Cmp} {a b : Word} {old : Order}
     ∀ rev, old.holds (if rev then b.toNat else a.toNat) (if rev then a.toNat else b.toNat) →
       (tested cmp ok rev old).holds (if rev then b.toNat else a.toNat) (if rev then a.toNat else b.toNat) := by
   cases cmp <;> cases ok <;> intro rev <;> cases rev <;> cases old <;>
-    simp_all [Cmp.eval, tested, Order.known, Order.holds, UInt64.lt_iff_toNat_lt,
+    simp_all [IR.Cmp.eval, tested, Order.known, Order.holds, UInt64.lt_iff_toNat_lt,
       UInt64.le_iff_toNat_le, ← UInt64.toNat_inj] <;> omega
 
 private def compare (rule : Rule) (c : Cmp) (ok : Bool) (lhs rhs : Arg) (a b : Term) : Query Order :=

@@ -584,9 +584,12 @@ def emit (program : Checked) (name : String) : Result String :=
 
 /-- Each source group checks its declarations once. Independently emitted
     roots can share the source's lazy, name-independent table results. -/
-def prepare (p : Program) (multipleEntries : Bool) : Result (String → Result String) := do
-  let (source, lower, tables) ← withSourceLowering p (fun source lower =>
+def prepareChecked (p : Checked) (multipleEntries : Bool) : String → Result String :=
+  let (source, lower, tables) := withCheckedLowering p (fun source lower =>
     (source, lower, if multipleEntries then PreparedTables.ofSource source lower else .empty)) multipleEntries
-  return emitUsing source lower tables
+  emitUsing source lower tables
+
+def prepare (p : Program) (multipleEntries : Bool) : Result (String → Result String) :=
+  (fun checked => prepareChecked checked multipleEntries) <$> check p
 
 end Vive.Values.Rust

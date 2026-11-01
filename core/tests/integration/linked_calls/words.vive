@@ -1,0 +1,17 @@
+import storage
+
+proc increment in val input:word out?:word ok = out err =
+  lt input 100 else refused
+  add out input 1
+  return ok
+refused:
+  return err
+end
+
+proc twice in input:word result ok input:word result:word err input:word
+  lt input 100 else refused
+  shl result input 1
+  return ok
+refused:
+  return err
+end

@@ -40,16 +40,16 @@ private def foldBin (f : Bin) : Arg → Arg → Option Arg
   | .lit a, .lit b => some (.lit (f.eval a b))
   | .reg i, .reg j =>
     if i != j then none else match f with
-    | .sub | .bxor => some (.lit 0)
+    | .sub | .xor => some (.lit 0)
     | .band | .bor => some (.reg i)
     | _ => none
   | .reg i, .lit n => match f with
-    | .add | .sub | .bxor | .bor => if n == 0 then some (.reg i) else none
+    | .add | .sub | .xor | .bor => if n == 0 then some (.reg i) else none
     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
     | .band => if n == 0 then some (.lit 0) else none
     | .shl | .shr => if n % 64 == 0 then some (.reg i) else none
   | .lit n, .reg i => match f with
-    | .add | .bxor | .bor => if n == 0 then some (.reg i) else none
+    | .add | .xor | .bor => if n == 0 then some (.reg i) else none
     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
     | .band => if n == 0 then some (.lit 0) else none
     | _ => none
@@ -160,7 +160,7 @@ private theorem substArg_sound (h : Holds s x) (a : Arg) : (substArg s a).eval x
   | reg i =>
     cases found : s[i]?.join with
     | none => simp only [substArg, found, Option.elim]
-    | some v => simp only [substArg, found, Option.elim, Arg.eval, h i v found]
+    | some v => simp only [substArg, found, Option.elim, IR.Arg.eval, h i v found]
 
 private theorem mapArgs_sound (h : Holds s x) (op : Op) :
     exec (mapArgs (substArg s) op) x env = exec op x env := by
@@ -170,15 +170,15 @@ private theorem foldBin_sound {f : Bin} {a b out : Arg}
     (ha : a.eval x = some av) (hb : b.eval x = some bv) (folded : foldBin f a b = some out) :
     out.eval x = some (f.eval av bv) := by
   cases a <;> cases b <;> cases f <;>
-    simp only [foldBin, Arg.eval, Option.some.injEq] at folded ha hb <;>
-    (repeat' split at folded) <;> simp_all [Arg.eval, Bin.eval] <;> subst out <;> simp_all [Arg.eval]
+    simp only [foldBin, IR.Arg.eval, Option.some.injEq] at folded ha hb <;>
+    (repeat' split at folded) <;> simp_all [IR.Arg.eval, IR.Bin.eval] <;> subst out <;> simp_all [IR.Arg.eval]
 
 private theorem foldCmp_sound {c : Cmp} {a b : Arg} {out : Bool}
     (ha : a.eval x = some av) (hb : b.eval x = some bv) (folded : foldCmp c a b = some out) :
     c.eval av bv = out := by
   cases a <;> cases b <;> cases c <;>
-    simp only [foldCmp, Arg.eval, Option.some.injEq] at folded ha hb <;>
-    (repeat' split at folded) <;> simp_all [Cmp.eval, UInt64.lt_irrefl, UInt64.le_refl]
+    simp only [foldCmp, IR.Arg.eval, Option.some.injEq] at folded ha hb <;>
+    (repeat' split at folded) <;> simp_all [IR.Cmp.eval, UInt64.lt_irrefl, UInt64.le_refl]
 
 private theorem dispatchSys_eq {x : Standard.Local} {g : Standard.Shared bits} {turn : Turn Standard.Event} :
     dispatch (Standard.runtime cap tk) turn f pc x g (.prim (.inl (.system op)) yes no) =
@@ -271,7 +271,7 @@ private theorem eqFacts (h : Holds s x) (ha : a.eval x = some v) (hb : b.eval x 
   all_goals
     apply writeFact h (fun _ _ => rfl)
     intro w fact
-    simp_all [Arg.eval]
+    simp_all [IR.Arg.eval]
 
 private theorem sysEdges_sound (accurate : Holds s x) (ran : exec op x env = some (b,y)) :
     ∃ out, (pick (yes,no) b,out) ∈ sysEdges s yes no op ∧ Holds out y := by
@@ -295,9 +295,9 @@ private theorem sysEdges_sound (accurate : Holds s x) (ran : exec op x env = som
     | eq =>
       by_cases same : v = w
       · subst w
-        exact ⟨_, by simp [Cmp.eval, pick, sysEdges], eqFacts accurate hv hw⟩
-      · exact ⟨s, by simp [Cmp.eval, pick, sysEdges, same], accurate⟩
-    | lt | le => cases cmp : Cmp.eval _ v w <;> exact ⟨s, by simp_all [pick, sysEdges], accurate⟩
+        exact ⟨_, by simp [IR.Cmp.eval, pick, sysEdges], eqFacts accurate hv hw⟩
+      · exact ⟨s, by simp [IR.Cmp.eval, pick, sysEdges, same], accurate⟩
+    | lt | le => cases cmp : IR.Cmp.eval _ v w <;> exact ⟨s, by simp_all [pick, sysEdges], accurate⟩
   case allocate =>
     obtain ⟨_,_,_,_,step⟩ := ran
     split at step
@@ -527,7 +527,7 @@ private theorem rewrite_next {x : Standard.Local} {g : Standard.Shared bits} (ac
     (took : dispatch (Standard.runtime cap tk) turn f pc x g stmt = some result) :
     dispatch (Standard.runtime cap tk) turn f pc x g (rewrite s stmt) = some result := by
   cases stmt <;> try exact took
-  case prim op yes no =>
+  case step op yes no =>
     cases op with
     | inr _ => exact took
     | inl op =>

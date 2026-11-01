@@ -36,15 +36,15 @@ theorem scaleWord (b : Bound) (x k : UInt64) (hx : x.toNat ≤ b.limit row) :
   simpa [Bound.limit, Bound.scale, Nat.add_mul, Nat.mul_assoc] using Nat.mul_le_mul_right k.toNat hx
 
 theorem shiftWord (b : Bound) (x k : UInt64) (hx : x.toNat ≤ b.limit row) :
-    (Bin.shl.eval x k).toNat ≤ (b.scale (2^(k.toNat%64))).limit row := by
-  simp only [Bin.eval, UInt64.toNat_shiftLeft, UInt64.toNat_mod, UInt64.reduceToNat,
+    ((.shl : Bin).eval x k).toNat ≤ (b.scale (2^(k.toNat%64))).limit row := by
+  simp only [IR.Bin.eval, UInt64.toNat_shiftLeft, UInt64.toNat_mod, UInt64.reduceToNat,
     Nat.mod_mod, Nat.shiftLeft_eq]
   refine Nat.le_trans (Nat.mod_le ..) ?_
   simpa [Bound.limit, Bound.scale, Nat.add_mul, Nat.mul_assoc] using
     Nat.mul_le_mul_right (2^(k.toNat%64)) hx
 
-theorem maskWord (x mask : UInt64) : (Bin.band.eval x mask).toNat ≤ mask.toNat := by
-  simp only [Bin.eval, UInt64.toNat_and]
+theorem maskWord (x mask : UInt64) : ((.band : Bin).eval x mask).toNat ≤ mask.toNat := by
+  simp only [IR.Bin.eval, UInt64.toNat_and]
   exact Nat.and_le_right
 
 /-- Checking the number of whole rows suffices for any field contained
@@ -137,7 +137,7 @@ theorem arithmetic_sound (valid : Valid facts slots row)
       cases x with
       | reg i => simp [arithmetic] at hit
       | lit k =>
-        simpa [Bin.eval,actual,UInt64.mul_comm] using
+        simpa [IR.Bin.eval,actual,UInt64.mul_comm] using
           (product_sound (x := .reg j) (k := k) valid (by simpa [arithmetic] using hit))
   | shl =>
     cases y with
@@ -161,7 +161,7 @@ theorem arithmetic_sound (valid : Valid facts slots row)
       | lit mask =>
         simp [arithmetic] at hit
         subst out
-        simpa [Bin.eval,actual,Bound.limit,UInt64.and_comm] using maskWord (slots j) mask
+        simpa [IR.Bin.eval,actual,Bound.limit,UInt64.and_comm] using maskWord (slots j) mask
   | sub | mulHi | xor | shr | bor | order | ashr _ =>
     cases x <;> cases y <;> simp [arithmetic] at hit
 

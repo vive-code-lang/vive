@@ -86,9 +86,9 @@ private theorem smaller_comm (x y : UInt64) : smaller x y = smaller y x := by
 private theorem ordered_min (t : OrderTest) (x y : UInt64) :
     (if t.cmp.eval x y then x else y) = smaller x y := by
   cases t with
-  | strict => simp [OrderTest.cmp,Cmp.eval,smaller]
+  | strict => simp [OrderTest.cmp,IR.Cmp.eval,smaller]
   | inclusive =>
-    simp only [OrderTest.cmp,Cmp.eval,decide_eq_true_eq,smaller,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt]
+    simp only [OrderTest.cmp,IR.Cmp.eval,decide_eq_true_eq,smaller,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt]
     split <;> split <;> first | rfl | exact UInt64.toNat_inj.mp (by omega)
 
 private theorem select_result {s : Slots} (raw : runOp policy s m (.select cmp d a b a b) = .ok out)
@@ -148,6 +148,6 @@ theorem actual_advance {s : Slots} {base cap room dst : Nat} {width : Arg}
     | lit => rfl
     | reg i => exact unchanged sub (changed := [room]) rfl (by simpa using widthRoom)
   rw [kept] at wRead
-  exact ⟨b,w,c,oldRead,wRead,cRead,by simpa [advance,smaller,Bin.eval,stepValue,gapValue] using finalValue⟩
+  exact ⟨b,w,c,oldRead,wRead,cRead,by simpa [advance,smaller,IR.Bin.eval,stepValue,gapValue] using finalValue⟩
 
 end Vive.Values.Clamped

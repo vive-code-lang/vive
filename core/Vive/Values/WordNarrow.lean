@@ -12,18 +12,18 @@ abbrev Fits (x : UInt64) := x.toNat < 2^32
 /-- The C emitter uses the reduced literal count directly. Both word sizes
     therefore shift by exactly the same number, including counts above 63. -/
 theorem shift_eq (fit : Fits x) (count : k.toNat % 64 < 32) :
-    Bin.shr.eval x k = (x.toUInt32 >>> (k.toNat % 64).toUInt32).toUInt64 := by
+    (.shr : Bin).eval x k = (x.toUInt32 >>> (k.toNat % 64).toUInt32).toUInt64 := by
   apply UInt64.toNat_inj.mp
-  simp [Bin.eval, UInt64.toNat_shiftRight, UInt32.toNat_shiftRight,
+  simp [IR.Bin.eval, UInt64.toNat_shiftRight, UInt32.toNat_shiftRight,
         Nat.mod_eq_of_lt fit, Nat.mod_eq_of_lt count]
 
-private theorem shift_zero (fit : Fits v) (high : 32 ≤ k.toNat % 64) : Bin.shr.eval v k = 0 := by
+private theorem shift_zero (fit : Fits v) (high : 32 ≤ k.toNat % 64) : (.shr : Bin).eval v k = 0 := by
   apply UInt64.toNat_inj.mp
-  simp only [Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftRight_eq_div_pow]
+  simp only [IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftRight_eq_div_pow]
   exact Nat.div_eq_of_lt (Nat.lt_of_lt_of_le fit (Nat.pow_le_pow_right (by decide) high))
 
-private theorem high_fits (x k : UInt64) (high : 32 ≤ k.toNat % 64) : Fits (Bin.shr.eval x k) := by
-  simp only [Fits,Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftRight_eq_div_pow]
+private theorem high_fits (x k : UInt64) (high : 32 ≤ k.toNat % 64) : Fits ((.shr : Bin).eval x k) := by
+  simp only [Fits,IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftRight_eq_div_pow]
   apply (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).2
   apply Nat.lt_of_lt_of_le (UInt64.toNat_lt x)
   calc
@@ -93,7 +93,7 @@ private theorem bin_fits (h : Holds s narrow) (known : bin narrow op a b = true)
       | lit k => change Except.ok k = _ at rb; cases rb; exact high_fits _ _ (of_decide_eq_true right)
       | reg => contradiction
   case order =>
-    simp only [Bin.eval]
+    simp only [IR.Bin.eval]
     split <;> first | decide | (split <;> decide)
 
 private theorem set_preserves (keep : At s i) (assign : i = d → Fits v) :
@@ -444,8 +444,8 @@ theorem reference_shift (reach : Reachable p policy root args initial proc pc s)
     (arity : incomingArity p proc = true) (read : readArg s (.reg i) = .ok v)
     (hit : shift? (select p proc) i k = some rule) :
     match rule with
-    | .word32 n => n < 32 ∧ Bin.shr.eval v k = (v.toUInt32 >>> n.toUInt32).toUInt64
-    | .zero => Bin.shr.eval v k = 0 := by
+    | .word32 n => n < 32 ∧ (.shr : Bin).eval v k = (v.toUInt32 >>> n.toUInt32).toUInt64
+    | .zero => (.shr : Bin).eval v k = 0 := by
   unfold shift? at hit
   split at hit <;> try contradiction
   rename_i mark

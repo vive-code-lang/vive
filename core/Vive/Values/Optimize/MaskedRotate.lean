@@ -23,7 +23,7 @@ def afterShift? (p : CheckedProc) (op : Bin) (first : Nat) (source count : Arg) 
   let leftFirst ← match op with | .shl => some true | .shr => some false | _ => none
   let .step (.bin .sub complement (.lit size) n) atSecond _ ← p.code[next]? | none
   let width ← match size.toNat with
-    | 8 => some WordWidth.u8 | 16 => some WordWidth.u16 | 32 => some WordWidth.u32 | _ => none
+    | 8 => some IR.WordWidth.u8 | 16 => some IR.WordWidth.u16 | 32 => some IR.WordWidth.u32 | _ => none
   guard (n == count && n != .reg first && source != .reg first && source != .reg complement &&
     first != complement)
   let .step (.bin nextOp second input shift) atMerge _ ← p.code[atSecond]? | none

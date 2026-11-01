@@ -4,10 +4,9 @@ import Vive.Values.IR
 namespace Vive.Values.Check
 
 def wordBin : String → Option Bin
-  | "add" => some .add | "sub" => some .sub | "mul" => some .mul | "mulhi" => some .mulHi
-  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | "or" => some .bor | _ => none
+  | "mulhi" => some .mulHi
+  | name => IR.Bin.common? name
 
-def wordCmp : String → Option Cmp
-  | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
+abbrev wordCmp := IR.Cmp.parse?
 
 end Vive.Values.Check

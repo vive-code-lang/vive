@@ -41,7 +41,7 @@ def changeOp (ok : Bool) : Op → Change
   | _ => .forgetAll
 
 private theorem put_value (hit : x[d]? = some r) (v : Word) : value (putWord x d v) (.reg d) = v := by
-  simp [value, Arg.eval, getWord?, putWord, hit]
+  simp [value, IR.Arg.eval, getWord?, putWord, hit]
 
 private theorem bin_value (step : exec (.bin f d a b) x env = some (ok,y)) :
     value y (.reg d) = f.eval (value x a) (value x b) := by
@@ -100,11 +100,11 @@ theorem changeOp_sound {op : Op} (step : exec op x env = some (ok,y)) :
     split
     · rename_i rhs
       subst b
-      exact ⟨other, by simpa [Bin.eval, value, Arg.eval] using bin_value step⟩
+      exact ⟨other, by simpa [IR.Bin.eval, value, IR.Arg.eval] using bin_value step⟩
     · split
       · rename_i lhs
         subst a
-        exact ⟨other, by simpa [Bin.eval, value, Arg.eval, UInt64.add_comm] using bin_value step⟩
+        exact ⟨other, by simpa [IR.Bin.eval, value, IR.Arg.eval, UInt64.add_comm] using bin_value step⟩
       · exact other
   | test c a b =>
     simp only [exec, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,

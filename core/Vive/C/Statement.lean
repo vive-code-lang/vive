@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashMap
 
-namespace Vive.Values.Native
+namespace Vive.C
 
 /-- Keep jumps and target alternatives until all labels in this C function
     are known. Plain statement text carries no control-flow edges. -/
@@ -176,4 +176,19 @@ theorem targets_exact (features : String → Bool) (name : String) (lines : List
   simp [enabled]
 
 end Statement
-end Vive.Values.Native
+
+def label (pc : Nat) := "L" ++ toString pc
+
+def go (pc : Nat) := Statement.jump (label pc)
+
+/-- Evaluate the condition even if both edges reach the same block. -/
+def branch (condition : String) (yes no : Nat) : Statement :=
+  "if (" ++ condition ++ ") " ++ go yes ++ " " ++ go no
+
+def mark (pc : Nat) := Statement.mark (label pc)
+
+/-- Labels are resolved over the entire function, including target-specific blocks. -/
+def function (signature : String) (body : List Statement) : String :=
+  signature ++ " {\n" ++ Statement.renderLines body ++ "\n}"
+
+end Vive.C

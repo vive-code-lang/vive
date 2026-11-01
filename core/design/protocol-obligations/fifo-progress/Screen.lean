@@ -1,3 +1,4 @@
+import Vive.Compiler.Program
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import GroupEmit
 import Vive.SourceFiles
@@ -15,12 +16,11 @@ def main (args : List String) : IO UInt32 := do
     return (2 : UInt32)
   try
     for file in files do
-      let src ← Values.readInput file
-      if src.usesStorage then
-        if emit then throw <| IO.userError s!"{file} is outside the System progress profile"
+      let program ← Compiler.load file
+      let .partitioned p ← IO.ofExcept (program.entry "main") | do
+        if emit then throw <| IO.userError "outside the System progress profile"
         IO.println s!"{file}\toutside the System progress profile"
         continue
-      let p ← IO.ofExcept <| LowLevel.compileDocument (← readSource file src.texts)
       let e ← IO.ofExcept <| LowLevel.checkExecutable p
       if emit then
         let result := if group then FifoGroup.emitGroup p e n else FifoProgress.emitBounded p e n

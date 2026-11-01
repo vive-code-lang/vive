@@ -113,9 +113,9 @@ theorem Loop.counters (loop : Loop p head)
     have size : loop.count < advanced.size := by simpa [advanced] using present counter
     simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt size,
       bind,pure,Except.bind,Except.pure]
-  exact ⟨by simp only [runOp,cursor,literal,Bin.eval,bind,pure,Except.bind,Except.pure],
-    by change runOp _ advanced _ _ = _; simp only [runOp,same,literal,Bin.eval,bind,pure,Except.bind,Except.pure]; rfl,
-    by change runOp _ (advanced.set! _ _) _ _ = _; simp only [runOp,last,literal,Cmp.eval,bind,pure,Except.bind,Except.pure]; rfl⟩
+  exact ⟨by simp only [runOp,cursor,literal,IR.Bin.eval,bind,pure,Except.bind,Except.pure],
+    by change runOp _ advanced _ _ = _; simp only [runOp,same,literal,IR.Bin.eval,bind,pure,Except.bind,Except.pure]; rfl,
+    by change runOp _ (advanced.set! _ _) _ _ = _; simp only [runOp,last,literal,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]; rfl⟩
 
 /-- Neither counter write can replace the descriptor or the value used by
     the next store, including a value held in a different mutable word slot. -/

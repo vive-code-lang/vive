@@ -35,7 +35,7 @@ private theorem relative_value {facts slots origin} (h : agrees origin slots fac
       cases a <;> cases b <;> simp [RowOp.resultOffset] at rel
       all_goals
         obtain ⟨d,prior,rfl⟩ := rel
-        simp only [value,arg,Bin.eval,h _ _ prior,UInt64.ofNat_add,UInt64.ofNat_toNat]
+        simp only [value,arg,IR.Bin.eval,h _ _ prior,UInt64.ofNat_add,UInt64.ofNat_toNat]
         ac_rfl
 
 private theorem step_agrees {origin slots facts} (h : agrees origin slots facts) (op : RowOp) (view : View) :

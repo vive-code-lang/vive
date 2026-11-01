@@ -102,7 +102,7 @@ def localTypes (proc : CheckedProc) (site : Site) : List Ty :=
 def requiredTypes (known : Requirements) (proc : CheckedProc) (site : Site) : Result (List Ty) := do
   let here := localTypes proc site
   match instruction site with
-  | .step (.call name ..) .. =>
+  | .step (.call name _ _ _) .. =>
     let some bindings := bindings site | throw s!"unknown procedure '{name}'"
     let required := (known.lookup name).getD []
     return here ++ bindings.filterMap fun (n,t) =>

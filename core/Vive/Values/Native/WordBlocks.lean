@@ -1,5 +1,7 @@
 import Vive.Values.Native.Sha256
 
+open Vive.C (Statement)
+
 namespace Vive.Values.Native
 
 open Instructions Target

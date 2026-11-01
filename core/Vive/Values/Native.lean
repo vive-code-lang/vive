@@ -1,3 +1,5 @@
+import Vive.C.Export
+import Vive.C.TranslationUnit
 import Vive.Values.KeyLower
 import Vive.Values.CLayout
 import Vive.Values.Native.HostABI
@@ -13,7 +15,7 @@ namespace Native
 private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
   let bits := width.bits
   String.intercalate "\n" [
-    "static inline uint64_t " ++ signedName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",
+    "static inline uint64_t " ++ C.signedShiftName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",
     s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
     s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
     "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
@@ -52,7 +54,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
       if fpEnvironment && fpRuntimeSymbol symbol then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
-          widths.any (fun width => signedName namePrefix width == symbol) ||
+          widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
           (symbol.startsWith namePrefix && generated.any fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape ← proc.decl.args.mapM (fun s => Foreign.checkedParam proc.decl s p.records)
@@ -103,25 +105,12 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (
 
 end Native
 
-/-- C definition and reachable provider declarations from a single checked entry. -/
-structure RenderedExport where
-  symbol : String
-  code : String
-  providers : List (String × List Foreign.Param)
-  fpEnvironment : Bool
-  header : Option String := none
-  valueSignature : Option Native.HostABI.ValueSignature := none
-
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
 def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
 
-inductive ExportPlacement where
-  | external
-  | embedded (inlineRoot : Bool)
-
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (placement : ExportPlacement) (tables : PreparedTables := .empty)
-    (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result RenderedExport := do
+    (placement : C.Placement) (tables : PreparedTables := .empty)
+    (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result C.Export := do
   checkForeignOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
@@ -145,22 +134,21 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
-  let code := String.intercalate "\n\n"
-    (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
-     (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
-     sections ++ [wrapper.code]) ++ "\n"
-  return { symbol, code, providers, fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }
+  let declarations := header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
+    (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns])
+  let unit : C.TranslationUnit := ⟨declarations, sections ++ [wrapper.code]⟩
+  return { symbol, unit, providers, fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
 def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (placement : ExportPlacement) : Result RenderedExport := do
+    (placement : C.Placement) : Result C.Export := do
   renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
-def prepareSourceExports (p : Program) (trusted : List String) (shareTables := false) (valueRoots : List String := []) :
-    Result (String → String → ExportPlacement → Result RenderedExport) := do
-  let (lower, tables) ← withSourceLowering p (multipleEntries := shareTables) fun source lower =>
+def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := []) :
+    Result (String → String → C.Placement → Result C.Export) := do
+  let (lower, tables) := withCheckedLowering p (multipleEntries := shareTables) fun source lower =>
     (lower, if shareTables then PreparedTables.ofSource source lower else .empty)
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   return fun proc symbol placement => do
@@ -172,7 +160,7 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
 /-- Successful native export authorizes every foreign leaf in the reachable
     specialization by the leaf's own module identity. The host supplies the
     module identities for programmatic inputs and the foreign ABI itself. -/
-theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {placement : ExportPlacement} {unit : RenderedExport}
+theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : String} {placement : C.Placement} {unit : C.Export}
     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
     (emitted : renderExport p proc symbol trusted placement = .ok unit) {leaf : CheckedProc}
     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :

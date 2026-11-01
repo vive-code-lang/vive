@@ -327,7 +327,7 @@ private theorem dispatch_edge {g : Standard.Shared bits} (accepted : edges (some
     (took : dispatch (Standard.runtime cap tk) turn fn pc x g ins = some (.active fn dst y,h)) :
     (dst = pc ∧ y.1.1 = x.1.1) ∨ ∃ e, (dst,e) ∈ es ∧ e.permits x.1.1 y.1.1 := by
   cases ins with
-  | prim op yes no =>
+  | step op yes no =>
     cases ran : (Standard.runtime cap tk).prim op x g turn.env with
     | none => simp [dispatch,ran] at took
     | some eff =>

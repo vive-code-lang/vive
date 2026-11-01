@@ -157,7 +157,7 @@ theorem binary_result (bounds : StoredWord.Plan p)
   | shl =>
     have eq : [(a,Need.result dst)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
-    simp only [Bin.eval,count_eq]
+    simp only [IR.Bin.eval,count_eq]
     apply low_result (shl_low (low_operand mask a x))
     intro wide
     rw [exact_operand bounds (need := .result dst) reach left (ok _ (by simp)) wide]
@@ -165,14 +165,14 @@ theorem binary_result (bounds : StoredWord.Plan p)
     have eq : [(a,Need.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
     rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial]
-    simp only [Bin.eval,count_eq]
+    simp only [IR.Bin.eval,count_eq]
   | ashr width =>
     cases width <;> first | exact False.elim (signed rfl) | skip
     have eq : [(a,Need.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
     rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial]
     have count := LowWord.mod_congr (low_operand mask b y) (show 64 ∣ 2^32 by decide)
-    simp only [Bin.eval,WordWidth.signedShift,Id.run,WordWidth.bits,count]
+    simp only [IR.Bin.eval,IR.WordWidth.signedShift,Id.run,IR.WordWidth.bits,count]
   | mulHi | order =>
     have eq : [(a,Need.full),(b,.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses

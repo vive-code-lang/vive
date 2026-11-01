@@ -84,7 +84,7 @@ private def Dropped (proc : CheckedProc) (site : Analysis.Site) (t : Ty) : Prop 
 
 private theorem dropped_member {proc : CheckedProc} {site : Analysis.Site} (h : Dropped proc site t) :
     t ∈ (match Analysis.instruction site with
-      | .step (.drop i) .. => [proc.decl.slots[i]!.ty]
+      | .step (Op.drop i) .. => [proc.decl.slots[i]!.ty]
       | _ => []) := by
   obtain ⟨i,yes,no,ins,ty⟩ := h
   rw [ins]

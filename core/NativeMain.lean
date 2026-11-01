@@ -1,38 +1,24 @@
-import Vive.SourceFiles
-import Vive.Native
-import Vive.LowLevelRun
-import Vive.Values.CLI.LocalExports
-import Vive.Values.CLI.TableExports
+import Vive.Compiler.Reference
+import Vive.Compiler.Native
+import Vive.Compiler.LocalExports
 import Vive.Values.Native.RustBindings
 
 open Vive
 
-private def process (path : String) (sources : Values.SourceTexts)
-    (action : LowLevel.Checked → Frontend.Result String) : IO UInt32 := do
-  let doc ← readSource path sources
-  let result : Frontend.Result String := do
-    action (← LowLevel.compileDocument doc)
-  match result with
-  | .ok out => IO.println out; return 0
-  | .error err => IO.eprintln s!"{path}: {err}"; return 1
+private def process (path : String) (action : Compiler.Program → Frontend.Result String) : IO UInt32 := do
+  try
+    IO.println (← IO.ofExcept (action (← Compiler.load path)))
+    return (0 : UInt32)
+  catch err => IO.eprintln (toString err); return (1 : UInt32)
 
 private def withExports (path : String) (symbols flags : List String)
-    (write : (String → String → Frontend.Result Values.RenderedExport) → IO Unit) : IO UInt32 := do
+    (write : (String → String → Frontend.Result C.Export) → IO Unit) : IO UInt32 := do
   try
-    let input ← Values.readInput path
-    if input.usesStorage then
-      write (← Values.CLI.exporter input.texts symbols flags)
-    else
-      unless flags.isEmpty do
-        IO.eprintln s!"{path}: add `import storage` to use export flags, or omit the flags for a low-level export"
-        return 2
-      let atPath := fun (msg : String) => s!"{path}: {msg}"
-      let p ← IO.ofExcept <| (LowLevel.compileDocument (← readSource path input.texts)).mapError atPath
-      write fun proc symbol => (do
-        let code ← Native.emitExport p (← BufferExport.check p proc) symbol
-        return ({ symbol, code, providers := [], fpEnvironment := false } : Values.RenderedExport)).mapError atPath
-    return 0
-  catch e => IO.eprintln (toString e); return 1
+    let (trusted, valueRoots) ← Compiler.exportOptions symbols flags
+    let emit ← IO.ofExcept ((← Compiler.load path).exporter symbols trusted valueRoots)
+    write fun proc symbol => emit proc symbol .external
+    return (0 : UInt32)
+  catch e => IO.eprintln s!"{path}: {e}"; return (1 : UInt32)
 
 private def writeCompanion (path : System.FilePath) (opening : String) (contents : Option String) : IO Unit := do
   if let some source := contents then
@@ -45,7 +31,7 @@ private def writeCompanion (path : System.FilePath) (opening : String) (contents
 
 private def exportMany (path : String) (out : System.FilePath) (args : List String) (rust := false) : IO UInt32 := do
   let (entries, flags) := args.span (!·.startsWith "--")
-  let .ok pairs := Values.CLI.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
+  let .ok pairs := Compiler.exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
   if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
   let filenames := pairs.map fun (_, symbol) => symbol.toLower
   unless filenames.eraseDups.length == filenames.length do
@@ -55,7 +41,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
       (out / (symbol ++ ".c"), Task.spawn (fun _ => emit proc symbol))
     let units ← jobs.mapM fun (file, task) => do
       return (file, ← IO.ofExcept task.get)
-    IO.ofExcept (Values.CLI.checkExternalProviders (units.map Prod.snd))
+    IO.ofExcept (Compiler.checkExternalProviders (units.map Prod.snd))
     IO.FS.createDirAll out
     for (file, unit) in units do
       IO.FS.writeFile file (unit.code ++ "\n")
@@ -66,18 +52,10 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
       writeCompanion (file.withExtension "rs") (Values.Native.RustBindings.opening unit.symbol) binding
 
 def main : List String → IO UInt32
-  | "export-local" :: args => Values.CLI.exportLocal args
-  | [path] => do
-    let input ← Values.readInput path
-    if input.usesStorage then return ← Values.CLI.native input.texts
-    process path input.texts fun p => do Native.emit p (← LowLevel.checkExecutable p)
-  | ["tables", path] => do
-    let input ← Values.readInput path
-    Values.CLI.withCheckedProgram input.texts Values.CLI.tableRows
-  | "reference" :: path :: flags => do
-    let input ← Values.readInput path
-    if input.usesStorage then return ← Values.CLI.front "run" input.texts flags
-    process path input.texts fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
+  | "export-local" :: args => Compiler.exportLocal args
+  | [path] => process path fun p => C.TranslationUnit.render <$> p.executable
+  | ["tables", path] => process path Compiler.Program.tableRows
+  | "reference" :: path :: flags => process path fun p => p.reference flags
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path [symbol] flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol).code
   | "export-many" :: "--rust-bindings" :: path :: out :: args => exportMany path out args true

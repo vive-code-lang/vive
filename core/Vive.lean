@@ -1,3 +1,5 @@
+import Vive.Compiler.Native
+import Vive.Compiler.Reference
 import Vive.Arena
 import Vive.Builder
 import Vive.OwnedStorage

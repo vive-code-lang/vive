@@ -1,0 +1,135 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std
+
+namespace Vive.Source
+
+structure Line where
+  number : Nat
+  words : List String
+  file : Option String := none
+  deriving Inhabited, Repr
+
+def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"line {ln.number}"
+
+def Line.problem (ln : Line) (message : String) : Except String α :=
+  .error s!"{ln.location}: {message}"
+
+private def tokens (s : String) : List String := scan 0 0 0 false false []
+where
+  keep (start pos : String.Pos) (words : List String) : List String :=
+    if start == pos then words else s.extract start pos :: words
+
+  scan (start pos : String.Pos) (depth : Nat) (quoted escaped : Bool) (words : List String) : List String :=
+    if h : s.atEnd pos then (keep start pos words).reverse
+    else
+      have := Nat.sub_lt_sub_left (Nat.gt_of_not_le (mt decide_eq_true h)) (s.lt_next pos)
+      let c := s.get pos
+      let next := s.next pos
+      if quoted then
+        scan start next depth (escaped || c != '"') (!escaped && c == '\\') words
+      else if c == '"' then scan start next depth true false words
+      else if c == '#' then (keep start pos words).reverse
+      else if depth == 0 && (c == '(' || c == ')') then
+        scan next next depth false false (String.singleton c :: keep start pos words)
+      else if c.isWhitespace && depth == 0 then
+        scan next next depth false false (keep start pos words)
+      else
+        let depth := if c == '<' then depth + 1 else if c == '>' then depth - 1 else depth
+        scan start next depth false false words
+  termination_by s.endPos.byteIdx - pos.byteIdx
+
+/-- One complete top-level declaration. Block bodies retain their lexical
+    lines; interpretation of a table row, frame field or instruction belongs
+    to the declaration which owns it. -/
+structure Declaration where
+  header : Line
+  body : Array Line := #[]
+  deriving Inhabited
+
+def Declaration.words (d : Declaration) : List String :=
+  match d.header.words with
+  | "private" :: rest => rest
+  | words => words
+
+def Declaration.isPrivate (d : Declaration) := d.header.words.head? == some "private"
+
+structure Module where
+  file : Option String
+  declarations : Array Declaration := #[]
+  dependencies : List String := []
+  deriving Inhabited
+
+def Module.imports (m : Module) : List String :=
+  m.declarations.toList.filterMap fun d => match d.header.words with
+    | ["import", name] => some name
+    | _ => none
+
+def parse (source : String) (file : Option String := none) : Except String Module := do
+  let mut result : Module := { file }
+  let mut current : Option Declaration := none
+  for (text, number) in (source.splitOn "\n").zipIdx 1 do
+    let words := tokens text
+    if words.isEmpty then continue
+    let line := { number, words, file : Line }
+    if let some d := current then
+      if words == ["end"] then
+        result := { result with declarations := result.declarations.push d }
+        current := none
+      else current := some { d with body := d.body.push line }
+    else
+      let d : Declaration := { header := line }
+      match d.words with
+      | "proc" :: _ | "frame" :: _ | "table" :: _ => current := some d
+      | _ => result := { result with declarations := result.declarations.push d }
+  if let some d := current then
+    let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!
+    d.header.problem s!"{kind} '{d.words[1]?.getD ""}' has no 'end'"
+  return result
+
+private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
+  try action catch e =>
+    throw <| IO.userError ((site.map (· ++ ": ") |>.getD "") ++ s!"cannot load {path}: {e}")
+
+abbrev Texts := List (String × String)
+
+structure Files where
+  texts : Texts := []
+  dependencies : Std.HashMap String (List String) := {}
+
+private partial def visit (path : System.FilePath) (input : Files) (supplied : Texts)
+    (site : Option String := none) : IO Files := do
+  if (input.texts.lookup path.toString).isSome then return input
+  let source ← match supplied.lookup path.toString with
+    | some text => pure text
+    | none => readAt path site (IO.FS.readFile path)
+  let mut input := { input with texts := (path.toString, source) :: input.texts }
+  let mut start : String.Pos := 0
+  let mut number := 1
+  while !source.atEnd start do
+    let stop := source.nextUntil (· == '\n') start
+    let line : Substring := ⟨source, start, stop⟩
+    if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
+      if let ["import", dep] := tokens line.toString then
+        if dep.endsWith ".vive" || dep.contains '/' then
+          let target := (path.parent.getD ".") / dep
+          let atLine := some s!"{path}:{number}"
+          let child ← readAt target atLine (IO.FS.realPath target)
+          let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
+          input := {input with dependencies := deps}
+          input ← visit child input supplied atLine
+    if source.atEnd stop then break
+    start := source.next stop
+    number := number + 1
+  return input
+
+/-- Keep canonical origins and source order, even around an import cycle. -/
+def load (path : System.FilePath) (supplied : Texts := []) : IO Files := do
+  let path ← readAt path none (IO.FS.realPath path)
+  let input ← visit path {} supplied
+  return { input with texts := input.texts.reverse }
+
+def Files.modules (files : Files) : Except String (List Module) :=
+  files.texts.mapM fun (path, text) => do
+    return { (← parse text (some path)) with dependencies := files.dependencies[path]?.getD [] }
+
+end Vive.Source
