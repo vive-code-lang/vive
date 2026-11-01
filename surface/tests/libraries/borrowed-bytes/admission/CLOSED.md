@@ -1,7 +1,8 @@
 # Closed normal-byte tool baseline
 
-The [contract](closed.json) is frozen before clean receiver qualification or
-enabling normal byte admission. Two complete Source forms exercise a read-only
+The [contract](closed.json) was frozen at `fa0b40a2` before clean receiver
+qualification or normal byte admission. The clean receiver `dc3324d2`, with
+Core tools built from the same revision, now passes all twenty commands. Two complete Source forms exercise a read-only
 root and a call-local half-open window. Each uses eight actual normal routes:
 check, selected API, structured context, inline/shared export, edit inspection,
 edit application and checked Core projection.
@@ -20,8 +21,11 @@ The complete receiver should retain twenty commands: sixteen public operations,
 provider checking/query and two tool-version commands. No provider runtime runs
 in this gate. Missing/failed/partial work cannot count as a pass.
 
-The private calibration established existing behavior; it is not clean frozen
-qualification. Retain the later clean source/tool pins and all commands/replies.
+The [complete retained receipts](../../../../../docs/research/results/borrowed-byte-calls/admission/closed-tools.json)
+record actual provider checking/query, all sixteen operations and their exact
+source/tool pins. Four independent corruption groups reject missing work, changed
+Source/modes, forbidden products, wrong edit tokens and invented Source/runtime
+authority. The earlier private calibration remains separate from this clean run.
 Once byte admission changes, preserve this baseline at its original revision
 rather than rerunning the closed receiver and relabeling its results.
 

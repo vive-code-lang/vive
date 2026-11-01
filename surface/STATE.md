@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: migration reconciled; freeze the byte baseline
+## Current: closed byte tools qualified; freeze the normal candidate
 
 The historical closed baseline remains at `5be1d804`. The loader at `113c634a`
 selects the same bounded named-word profile across CLI/context/provider edits and
@@ -73,6 +73,16 @@ The [byte identity controls](tests/libraries/borrowed-bytes/admission/COMPATIBIL
 at `af590e17` preserve domains and copyable sums named `Bytes`, including with
 an unused provider. Normal byte admission remains closed: the next public slice
 is its closed tool baseline and independent lifetime/window/alias/grant contract.
+
+The [closed byte-tool baseline](tests/libraries/borrowed-bytes/admission/CLOSED.md)
+now qualifies at `dc3324d2`, using Core tools built from that same revision and
+contract `fa0b40a2`. Twenty commands retain sixteen public operations: thirteen
+refusals, one failed-but-repairable inspection and two checked Core projections.
+Source bytes/modes and absent products stay intact. Four evidence groups pass.
+No byte Source is admitted or executed; no guarded campaign remains active.
+Next freeze the normal candidate's declaration identity, root lifetime, checked
+windows, outcome guards, host aliases/publication, revisions and exact grants.
+Preserve the original header literals and all historical receipts.
 
 ## Retained earlier qualification checkpoints
 

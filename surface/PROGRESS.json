@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-word-admission-qualified-continue-byte-contract",
-    "summary": "Normal bounded named word admission and paired draft73/contract84 qualify with complete behavior/refusal evidence and broad regression/reader checks;publish and continue the independent borrowed-byte contract.",
+    "status": "closed-byte-baseline-qualified-freeze-normal-candidate",
+    "summary": "Closed normal-byte tools qualify atdc3324d2 with20complete commands and4evidence groups;Source byte admission remains disabled. Next freeze candidate type identity,lifetime/window/alias/outcome/freshness/grant contracts.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -312,13 +312,13 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Finish site-link validation,fetch/reconcile and publish focused Conventional Commits with verified board notification.",
-      "Freeze normal borrowed-byte lifetime/window/aliasing/outcome/freshness/grant expectations before loader changes.",
-      "Preserve word/owner controls and continue whole-agent efficiency beyond the minimum2x target."
+      "Freeze independent normal byte source/declaration/API/tool/grant expectations while preserving value types named Bytes.",
+      "Reuse unchanged AV1/header/window/manual/mutant controls in actual normal Source-to-Core-to-output qualification before enabling the byte loader.",
+      "Keep all resource profiles and whole-agent minimum2x/improvement beyond it open and independently measured."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "848a88014ad896648e29c9996acdec10126821c6",
+    "published_checkpoint": "c4f04d5fdb4e5efc5651e2d988aba5f085a12aeb",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2020,6 +2020,26 @@
       "stale_authored_test_links_repaired": 6,
       "link_repair_commit": "584a66ed",
       "normal_byte_admission": false
+    },
+    "byte_admission": {
+      "status": "closed-tool-baseline-qualified-candidate-unimplemented",
+      "normal_admission": false,
+      "guide": "surface/tests/libraries/borrowed-bytes/admission/CLOSED.md",
+      "corpus": "surface/tests/libraries/borrowed-bytes/admission/closed.json",
+      "contract_freeze": "fa0b40a2ab1a71ea1f3b9eca97b057343e68b10b",
+      "receiver": "surface/tests/cross_layer/byte_closed_tools.py",
+      "source_revision": "dc3324d2e0e733162716b658426a4657037643fd",
+      "core_tools_built_from": "dc3324d2e0e733162716b658426a4657037643fd",
+      "evidence": "docs/research/results/borrowed-byte-calls/admission/closed-tools.json",
+      "commands": 20,
+      "public_operations": 16,
+      "refusals": 13,
+      "repair_inspections": 1,
+      "checked_core_projections": 2,
+      "runtime_execution": "not-run",
+      "evidence_groups": 4,
+      "identity_controls": "surface/tests/libraries/borrowed-bytes/admission/compatibility.json",
+      "scope": "Normal-byte prechange tools only;no new grammar,byte authority,host grant,native proof or deployment-size result"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
