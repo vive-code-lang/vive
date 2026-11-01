@@ -4,55 +4,37 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-### Qualify the remaining word-call admission boundaries
+### Publish bounded named word-library admission
 
-Published `1a3d560d` finishes the bounded normal cleanup-loop slice. The
-[arity matrix](tests/libraries/multi-output/arities/README.md), published at
-`4d156c37`, closes the earlier numeric 3/0-only execution gap: 8,320 Reference /
-24,960 native observations, independent manual controls and 150 normal CLI
-refusals. The six frozen wrong translations now also execute at `d24a4fd0`:
-36 Reference / 108 native observations detect each admitted change. Preserve
-the literal oracles and these source/tool pins.
+The [normal word bridge](tests/libraries/multi-output/admission/CANDIDATE.md)
+now passes its independent behavior gates. Source `968b73c7` / Core tools
+`76574402` qualify 916 artifacts, 1,092 admissions, 13,696 Reference / 41,088
+native observations and all 9,098 commands. Separate actual tools/freshness,
+exact host authority and malformed-declaration/legacy gates retain their own
+pins and complete corruption-checked reports. Original control freezes and the
+576 deferred wide raw-Source cases are intact. The loader change is bounded to
+private explicit named `Ok`/`Err` results with zero to three scalar fields per
+exit, through existing callable word transport; Core implementation is unchanged.
 
-The [bounded32 Bool/zero-input profile](tests/libraries/multi-output/edge-values/README.md)
-now passes at `51457288` / tools `76574402`: 17,290 Reference / 51,870 native,
-980 Core admissions and 210 normal refusals. The original full-word candidate
-stays separate with 576 deferred raw-source cases; its answers are unchanged.
-The five predictions frozen at `f66f1e3f` now pass at `e11f62c6`:30 Reference/
-90 native detections after actual Core admission. Next review a distinct bounded
-[normal word contract](tests/libraries/multi-output/ADMISSION.md) with malformed
-prototypes, provider/edit/grant freshness and host/Fault controls. Whole-agent
-minimum 2× and the broader byte/host/resource/concurrency gates remain separate;
-no normal admission follows from these internal matrices. The next
-[argument/snapshot corpus](tests/libraries/multi-output/admission/ARGUMENTS.md)
-now passes at32d5198b/tools76574402:9,124 Reference/27,372 native observations,
-600 Core admissions and90 normal refusals,with116 old-route comparisons. The
-initiale199027f timeout remains failed. The four scope-distinct mutations frozen at `fa551ea1` now pass at `a9d6c13c`:
-24 Reference / 72 native detections after actual Core admission. The
-[declaration acceptance contract](tests/libraries/multi-output/admission/DECLARATIONS.md)
-now qualifies at `395ad0b4` / tools `76574402`: 24 actual Core admissions and
-queries, three internal acceptances, 21 exact diagnostic refusals, 72 normal
-CLI refusals without publication and 18 emitted Core admissions. Complete
-receipts and four corruption-control groups preserve the frozen contract.
-The separate [Fault/publication gate](tests/libraries/multi-output/admission/FAULTS.md)
-now qualifies at `82dfb22b` / tools `76574402`: 840 Reference and 2,520 native
-observations, 240 Core admissions and 48 normal CLI refusals. Full Reference
-messages retain exact source anchors and specialized symbols; native observes
-its narrower boolean ABI and untouched outputs on false. The first `7e8ca6d6`
-diagnostic-name failure stays failed, with frozen behavior unchanged. Next
-freeze provider/edit/grant freshness and foreign-authority cases before a
-normal-loader candidate. These internal qualifications change neither language.
-The [actual tool baseline](tests/libraries/multi-output/admission/TOOLS.md) now
-passes at `b9a8e551`: 96 refusals, sixteen failed-but-repairable inspections and
-sixteen checked Core projections across eight public routes. All 162 commands
-are retained; source bytes/modes and output absence remain intact. Candidate
-freshness and host-grant expectations are the next separate slice.
-The [candidate contract](tests/libraries/multi-output/admission/CANDIDATE.md)
-now freezes 27 literal edit/freshness/grant cases, both alternative orders and
-independent changed-body/host-counter histories. Five actual Core fixture/query
-preflights pass; candidate Source admission/receivers are unimplemented. Review
-its paired delta before selecting the normal profile, then execute the real
-tool/runtime gates and retain the closed baseline unchanged.
+Paired draft.73/contract84 and both generated readers are composed. Complete
+broad regression, affected Core conformance and browser/site checks before
+publishing the focused commits on `main`. GitHub issue reconciliation remains
+separate until actual issue/PR text arrives through authorized access or relay.
+Historical closed-profile refusals belong to their recorded old pins.
+
+Next freeze a distinct normal borrowed-byte admission contract around the
+[qualified internal byte caller](tests/libraries/borrowed-bytes/PLAN.md).
+Define root/window validity, synchronous borrow/no retention, aliasing,
+empty/overflowing ranges, ordinary outcomes/Fault/publication and exact foreign
+authority before enabling a loader. Preserve word/owner and standalone profiles,
+then qualify actual normal tools, edits and full Source → Core → output cases.
+Do not infer byte authority from passing word results or the historical AV1 run.
+
+Whole-agent minimum 2× and improvement beyond it remain active goals. The source
+ratio and unchanged kernel artifacts do not meet that gate. Charge setup, context,
+provider/glue, repair and independent verification; compare the strongest equivalent
+Core control. Borrowed bytes, richer host/resource/concurrency and complete
+application-size/performance comparisons retain their own acceptance gates.
 
 ### Published bounded normal cleanup-loop release
 
@@ -67,8 +49,8 @@ units stay outside this slice. Unchanged 16,336-byte ELF files establish no
 complete deployment gain. Source/compiler/runtime pins remain in the receipts.
 
 The following byte/cost studies are retained completed experiments. Normal
-structured-word/borrowed-byte admission and whole-agent efficiency remain
-separate outcomes after this release; no paid cohort is currently running.
+borrowed-byte admission and whole-agent efficiency remain
+separate outcomes after the bounded word release; no paid cohort is currently running.
 
 ### Actual byte-library caller qualified; reduce measured setup costs
 

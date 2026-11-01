@@ -1,12 +1,13 @@
 # Normal structured-word admission: next gates
 
-**Candidate contract; normal admission remains closed.** The
-[numeric matrix](arities/README.md) and [bounded Bool/zero-input profile](edge-values/README.md)
-qualify their finite internal cases. Their counts do not authorize a general
-connector. Complete the gates below before changing the default loader or CLI.
-Keep the original full-word candidate and its 576 deferred source cases intact.
+**Bounded normal behavior qualified; paired release checks are pending.** The
+[current qualification](admission/CANDIDATE.md) records actual public tools,
+normal Source-to-Core-to-output behavior, refusal neighbors and exact host grants.
+The requirements below retain the acceptance obligations. Earlier private
+matrices and closed baselines keep their original pins. The original full-word
+candidate and its 576 deferred Source cases remain intact.
 
-## Proposed first boundary
+## Bounded contract
 
 Reuse existing named sums and private explicit prototypes. Bind exactly `Ok`
 and `Err`, each with zero to three admitted numeric-domain/Bool payloads, to a

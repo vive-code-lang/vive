@@ -400,3 +400,23 @@ mutation controls retained; D36/C35 documents the boundary. Complete source
 and whole-agent efficiency accounting remain separate open gates. The independent consultation's alternative
 of deriving provider domains is not supported by the current checked word/custody
 query. Numeric bounds and nominal error roles remain explicit semantic contracts.
+
+## Bounded named word-library admission
+
+The normal Source loader now selects the existing bounded named-word plan across
+CLI, context, provider-bound edits and explicit lexical module bindings. Keep
+the raw private constructor's original closed default for historical controls.
+No new source spelling or public optimization switch is introduced.
+
+Private named results contain exactly `Ok` and `Err`, each with zero to three
+scalar fields and exact Core output arity. Preserve scalar Result singleton
+reconstruction separately. Independent snapshots, every active guard, canonical
+padding, Fault/refusal distinctions, final Core admission and exact foreign grants
+remain mandatory. Existing resource/view/generic/visibility checks are unchanged.
+
+The [qualification](tests/libraries/multi-output/admission/CANDIDATE.md) retains
+normal runtime, tool/edit freshness, host counters/grants and malformed/legacy
+controls, including failed receiver attempts and explicit fixture corrections.
+Paired draft.73/contract84 documents this additive admission without changing Core
+implementation or its source-review pin. Whole-task token efficiency and normal
+borrowed-byte admission remain separate next gates.

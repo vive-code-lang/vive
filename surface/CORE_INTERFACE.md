@@ -181,20 +181,31 @@ The [synchronous exit control](tests/resources/README.md#early-returns-and-model
 
 ### Experimental checked word-library calls
 
-S-LIBRARY-001 uses private bodyless scalar Result declarations and one
-`--core-library` to bind public Core procedures. Exact input names identify
-ordered Core actuals; arguments are copied under Surface value semantics.
-Ordinary word-only callees may mutate or consume those distinct snapshots on
-either exit without changing the caller. Consumed input slots are not result
-roles; vacant temporaries are restored before the result guards. Owner and
-transition profiles retain their separate both-exit scalar-input requirement.
-See the [consumed-copy qualification](tests/libraries/consumed-words/README.md).
-Unambiguous ordinary-exit output slots become guarded Result payloads. Both
-strategies pass the [independent bridge corpus](tests/libraries/README.md).
-Generated relative imports retain source privacy and foreign authority; final
-Core admission/export remain required. The query is not an immutable dependency
-snapshot. Core Fault bypasses ordinary error mapping. General resource payloads,
-cleanup and standalone System imports remain outside this bridge.
+S-LIBRARY-001 uses one `--core-library` for private explicit scalar Result or
+named `Ok`/`Err` declarations. The named profile has zero to three scalar fields
+per exit, in Core formal order; empty alternatives carry no payload word.
+Named field arity is exact. Existing scalar Result singleton reconstruction
+remains separate. Named explicit instances, generics, loans and views retain
+their separate profiles.
+
+Exact input names identify Core actuals. Arguments are copied in Source order
+into distinct snapshots, including repeated bindings. Ordinary word callees may
+mutate or consume these copies without changing caller bindings. Every selected
+output is captured before restoration/drop, active domains are guarded even for
+ignored results and inactive padding is zero. Owner/transition profiles retain
+their narrower scalar-retention rule. Core refusal becomes Source `Err`; Fault
+unwinds, and invalid inputs/payloads trap without native result publication.
+
+Normal CLI/context/edit routes and bounded module bindings select the same word
+profile. Public type closure, nominal identities and private provider provenance
+remain checked. Relative imports require final Core admission/export. API
+fingerprints describe contracts; provider-bound revisions include loaded closure
+text and canonical targets. Neither freezes dependencies or grants host access.
+Exact declaring-module foreign grants remain required; Reference foreign
+execution remains unsupported. The [normal qualification](tests/libraries/multi-output/admission/CANDIDATE.md)
+retains complete behavior/refusal receipts at their actual pins. Core source,
+ABI and theorems are unchanged. Standalone System, richer host transport,
+borrowed bytes and general resource/concurrency remain outside this bridge.
 
 ## Experimental opaque-owner connector
 

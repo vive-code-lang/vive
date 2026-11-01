@@ -1,5 +1,11 @@
 # Checked Core word calls
 
+The [current normal word profile](multi-output/admission/CANDIDATE.md) also
+admits bounded named `Ok`/`Err` results. The initial scalar contract below is
+retained as historical design context. The later
+[consumed-copy qualification](consumed-words/README.md) permits private word
+snapshots to be consumed; owner/transition profiles keep their separate rules.
+
 This is an experimental bridge contract, frozen before implementation. A
 bodyless private Surface declaration supplies explicit scalar domains:
 

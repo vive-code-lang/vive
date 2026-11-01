@@ -35,7 +35,7 @@ and owning host exports remain outside this profile.
 /tmp/vive-sum
 ```
 
-`run` and `build` require Core's pinned `lake build vive nativeC`; native builds also need a system C compiler. The example returns 210. Inputs are bound during emission; the native executable prints Core observation JSON. Read the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
+`run` and `build` require Core's pinned `lake build vive nativeC declarations`; native builds also need a system C compiler. The example returns 210. Inputs are bound during emission; the native executable prints Core observation JSON. Read the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
 
 For runtime scalar arguments, emit a direct-word Core entry instead:
 
@@ -75,7 +75,19 @@ For several callable modules, add `--export-name NAME` to `emit-core-export`.
 Named shared helpers stay private; source APIs and the default `surface_export`
 remain unchanged. See the [composition guide](tests/named-exports/README.md).
 
-The experimental `--core-library FILE` bridge binds private bodyless `Result` declarations to checked public Core word procedures. It keeps explicit Surface domains, copies input values and checks both output domains. Use `emit-core-export` with `--output`; general module linking remains pending. See the [library guide](tests/libraries/README.md).
+The experimental `--core-library FILE` bridge binds private explicit scalar
+`Result` or named `Ok`/`Err` declarations to checked public Core word procedures.
+Named alternatives carry zero to three scalar fields with exact per-exit arity.
+Input snapshots, active-domain guards, ordinary refusal/Fault distinctions and
+native publication remain explicit. Use `emit-core-export` with `--output`;
+borrowed bytes and richer host/resource profiles remain separate.
+[Contract and independent qualification](tests/libraries/multi-output/admission/CANDIDATE.md)
+
+```sh
+./surface/vive check surface/tests/libraries/multi-output/program.vive \
+  --core-library surface/tests/libraries/multi-output/provider.vive \
+  --core-query compiled
+```
 
 The first [opaque-owner slice](tests/resources/owned/README.md) binds an existing Core resource, matches acquisition, and checks explicit `edit`/`take` calls. Ordinary finalization and error policy stay in source; modeled Surface traps run the selected finalizer once. It is tested through Core/reference/native execution. Anchored loans, Core/native faults, cancellation and general resource scopes remain outside this connector.
 

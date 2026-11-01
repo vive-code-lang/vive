@@ -1,5 +1,10 @@
 # Word-only structured library results
 
+**Current status:** the bounded normal word profile now passes its behavior and
+refusal gates; paired release checks are pending. See the
+[current qualification](admission/CANDIDATE.md). The internal plan and earlier
+counts below describe their retained historical revisions.
+
 **Internal numeric matrix qualified; normal admission remains closed.** The
 [arity extension](arities/README.md) at `2e3cccb3` executes all 16 numeric arity
 pairs, both tag orders and separate/shared exit slots: 8,320 Reference / 24,960
