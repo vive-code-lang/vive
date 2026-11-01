@@ -29,4 +29,13 @@ def read():
     assert comment['after'] == '\n// same-interface external edit\n'
     case['text'] = comment['after']
     data['source_comment_profile'] = 'surface-comment-spelling-v1'
+    diagnostic = json.loads((HERE / 'candidate-diagnostics.json').read_text())
+    assert diagnostic['status'] == 'reviewed-existing-outcome-diagnostic-before-qualification'
+    assert diagnostic['base_freeze'] == 'fb5e040c' and diagnostic['case'] == 'wrong-return-type'
+    case = next(c for c in data['cases'] if c['id'] == diagnostic['case'])
+    assert case['body'] == diagnostic['body'] == '{ return true; }'
+    assert case['expected'] == diagnostic['before'] == 'S_TYPE'
+    assert diagnostic['after'] == 'S_RESULT'
+    case['expected'] = diagnostic['after']
+    data['source_diagnostic_profile'] = 'existing-outcome-shape-diagnostic-v1'
     return data

@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-candidate-tool-protocol-recovery-ready-unrun",
-    "summary": "First clean tools receiver4542589f remains failed after12 commands: harness incorrectly decoded silent successful emission as JSON. Actual checker/API/contexts/inspection and first emission succeeded;no freshness cases qualified. Test wrapper now accepts empty success and validates emitted files,with unchanged CLI/protos/literals. Fresh receiver retry unrun;host/runtime/paired release pending. Published5be1d804 remains prior closed baseline;candidate code113c634a is unpublished.",
+    "status": "word-candidate-existing-diagnostic-review-ready-retry",
+    "summary": "Tools retry384da8a6 remains failed after17 freshness cases/80 commands:original bare-Bool outcome diagnostic expectedS_TYPE but existing unchanged no-provider checker requiresS_RESULT. Explicit reviewed correction preserves strict rejection/originalfixture/runtimeanswers;compilerdiagnostics unchanged. Fresh full retry unrun;candidate host/runtime/paired publication pending. Loader113c634a remainslocal/unpublished;published5be baselineclosed.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "tool-protocol-recovery-ready-retry-unrun",
+      "status": "reviewed-existing-diagnostic-retry-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1916,7 +1916,10 @@
       "planned_freshness_cases": 42,
       "planned_emitted_admissions": 4,
       "failed_tool_source": "4542589fbb37fee7df2657eba13d0a0e659fc7f5",
-      "failed_tool_reason": "Test wrapper decoded empty successful emit-core-export stdout as JSON;production protocol unchanged"
+      "failed_tool_reason": "Test wrapper decoded empty successful emit-core-export stdout as JSON;production protocol unchanged",
+      "second_failed_tool_source": "384da8a60729a7a62bbdd49cfc8f526cd4160613",
+      "second_failed_tool_case": "wrong-return-type: existing S_RESULT rather than planned S_TYPE",
+      "source_diagnostic_profile": "surface/tests/libraries/multi-output/admission/candidate-diagnostics.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

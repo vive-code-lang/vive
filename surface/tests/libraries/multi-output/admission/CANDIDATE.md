@@ -25,6 +25,13 @@ mtime Source case. [candidate-comments.json](candidate-comments.json) separately
 corrects that one comment to Surface's existing `//` spelling, retaining
 `E_STALE`, all other cases and every runtime answer. The Core-provider comment
 still uses `#`. No lexer or language rule is changed to accommodate a fixture.
+The subsequent `384da8a6` tool run stays failed after 17 freshness cases: its
+bare-Bool return fixture expected `S_TYPE`. Reviewed existing checker code and
+an unchanged no-provider control both require `S_RESULT` for a non-outcome
+expression. [candidate-diagnostics.json](candidate-diagnostics.json) records that
+one exact category correction while preserving the original, strict rejection,
+no-publication requirement and all runtime answers. The compiler's diagnostics
+are unchanged; this is not permission to weaken arbitrary oracle mismatches.
 
 ## Review and implementation boundary
 
@@ -64,8 +71,8 @@ The literal cases require:
   a fresh Source check reject `S_LIBRARY`. Rename the identifier token, not every
   character `n`. Invalid Core source reports `S_CORE_REJECTED` before metadata
   can authorize anything. Query/build failures must never reuse stale facts.
-- Injected, unbound and wrong-return bodies reject `S_SYNTAX`, `S_NAME` and
-  `S_TYPE`; source-only/API revisions reject `E_STALE`; selecting the bodyless
+- Injected, unbound and bare-Bool outcome bodies reject `S_SYNTAX`, `S_NAME` and
+  the explicitly reviewed `S_RESULT`; source-only/API revisions reject `E_STALE`; selecting the bodyless
   prototype rejects `E_ENTRY`. Keep source and output artifacts unchanged.
 
 Some operations can fail before a revision comparison. Preserve these frozen

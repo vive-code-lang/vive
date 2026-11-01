@@ -1,0 +1,9 @@
+{
+  "status": "reviewed-existing-outcome-diagnostic-before-qualification",
+  "base_freeze": "fb5e040c",
+  "case": "wrong-return-type",
+  "body": "{ return true; }",
+  "before": "S_TYPE",
+  "after": "S_RESULT",
+  "reason": "A bare Bool is not an outcome constructor/local/helper value. The existing no-provider checker reports S_RESULT for that shape; S_TYPE covers incompatible outcome or payload types. Retain strict rejection/publication rules, the original expectation and both failed runs."
+}

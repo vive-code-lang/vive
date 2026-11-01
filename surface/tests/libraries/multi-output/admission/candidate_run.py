@@ -32,6 +32,7 @@ class CandidateRun:
             source_profile=self.corpus['source_profile'], normal_loader_candidate=True, qualified_release=False,
             source_comment_profile=self.corpus['source_comment_profile'],
             source_comment_profile_freeze='1096fa7b',
+            source_diagnostic_profile=self.corpus['source_diagnostic_profile'],
             commands=[], cases=[], artifacts=[], scope=description)
 
     @staticmethod
