@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-candidate-tools-qualified-host-receiver-ready",
-    "summary": "Candidate tools/freshness passes at clean f2ba2ff4 / Core76574402:180 commands,2 actual normal orders,42 independent cases and4 emitted Core admissions. First454/384/dee attempts retain failed status;explicit fixture corrections retained. Host receiver now implemented but unrun,with independent bad-writer/schema observer preflight. Full normal runtime/legacy/control replay,evidence validators and paired specs remain pending. Local candidate code113 remainsunpublished;main remote5be baselineclosed;GitHubrelaypending.",
+    "status": "word-candidate-host-qualified-runtime-receiver-ready",
+    "summary": "Local candidate tools f2ba2ff4 qualify180 commands/42cases;host d262e6aa qualifies148 commands,16 refused grants/4 exact grants/4 Reference foreign refusals/96 native observations. Full normal runtime receiver now implemented but unrun:176 families,750 Source+166 manual artifacts,1092 admissions,13696 Reference/41088 native observations,9098commands. Original corpora/deferred576 preserved;2 plan groups pass. Evidence validators,normal declaration neighbors and paired specs/release pending;all candidate commits unpublished;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "tools-qualified-host-receiver-unrun",
+      "status": "host-qualified-normal-runtime-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1932,7 +1932,24 @@
       "planned_host_refused_grants": 16,
       "planned_host_exact_grants": 4,
       "planned_host_reference_refusals": 4,
-      "planned_host_native_observations": 96
+      "planned_host_native_observations": 96,
+      "host_source": "d262e6aa5e4ecaae317c6defda6a27a01880c477",
+      "host_commands": 148,
+      "host_refused_grants": 16,
+      "host_exact_grants": 4,
+      "host_reference_refusals": 4,
+      "host_native_observations": 96,
+      "runtime_receiver": "surface/tests/cross_layer/word_candidate_runtime.py",
+      "runtime_plan": "surface/tests/libraries/multi-output/admission/NORMAL_RUNTIME.md",
+      "runtime_families": 176,
+      "planned_runtime_artifacts": 916,
+      "planned_runtime_source_emissions": 750,
+      "planned_runtime_manual_controls": 166,
+      "planned_runtime_core_admissions": 1092,
+      "planned_runtime_reference_observations": 13696,
+      "planned_runtime_native_observations": 41088,
+      "planned_runtime_commands": 9098,
+      "runtime_plan_groups": 2
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

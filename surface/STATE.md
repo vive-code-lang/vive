@@ -50,6 +50,14 @@ observer rejects a false writer and verifies counters. Full normal runtime,
 legacy/control replay, retained evidence validation and paired publication remain
 pending. All candidate commits remain local/unpublished.
 
+Host qualification passes at `d262e6aa` / Core `76574402`: 148 commands, 16
+refused grants, four exact grants, four Reference foreign refusals and 96 native
+observations. The full normal runtime receiver is implemented/unrun: 176 families,
+916 artifacts, 13,696 Reference / 41,088 native observations and 9,098 commands
+planned. Original corpus freezes and deferred wide cases are intact. Evidence
+validation, normal declaration neighbors and paired publication remain pending;
+keep candidate commits unpublished until those gates pass.
+
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
 commits. Paired draft.72/contract83 is at `095277d2`, finite loop qualification
