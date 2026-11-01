@@ -145,12 +145,16 @@ grant freshness and host-authority cases; actual normal tool flows, scalar
 controls, paired publication and whole-task costs remain open.
 
 Fault evidence is published at `7b870bef`; verified board receipt
-`1566324075293581324`. The [tool/authority contract](tests/libraries/multi-output/admission/TOOLS.md)
-now freezes eight actual routes across sixteen existing literal modules: 128
-public operations and 162 total commands. Two contract groups and 44 unit tests
-pass. Its closed-loader receiver is implemented but unrun; execute and retain
-this frozen baseline before any candidate loader change. Candidate freshness/grant literals
-and actual normal admission remain separate next slices.
+`1566324075293581324`. The [tool/authority baseline](tests/libraries/multi-output/admission/TOOLS.md)
+now qualifies at clean `b9a8e551` / tools `76574402`: 128 actual public operations,
+96 refusals, sixteen repairable failed inspections and sixteen checked Core
+projections. All 162 commands, complete source/mode/reply/interface and output
+absence records are retained in
+`docs/research/results/structured-word-calls/admission/closed-tools.json`.
+Three evidence groups and all 1,004 Python tests pass, with paired contract 83,
+20 focused Chromium layouts and 417 atlas pages / 74,006 links. Candidate
+freshness/edit/grant literals, actual normal admission and paired publication
+remain the next independent slice.
 
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access

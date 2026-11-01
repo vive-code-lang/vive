@@ -42,6 +42,11 @@ its narrower boolean ABI and untouched outputs on false. The first `7e8ca6d6`
 diagnostic-name failure stays failed, with frozen behavior unchanged. Next
 freeze provider/edit/grant freshness and foreign-authority cases before a
 normal-loader candidate. These internal qualifications change neither language.
+The [actual tool baseline](tests/libraries/multi-output/admission/TOOLS.md) now
+passes at `b9a8e551`: 96 refusals, sixteen failed-but-repairable inspections and
+sixteen checked Core projections across eight public routes. All 162 commands
+are retained; source bytes/modes and output absence remain intact. Candidate
+freshness and host-grant expectations are the next separate slice.
 
 ### Published bounded normal cleanup-loop release
 

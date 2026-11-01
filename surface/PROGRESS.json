@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-closed-tool-receiver-ready-unrun",
-    "summary": "Tool contract bfb16fa1 is frozen: eight actual routes across sixteen unchanged literal modules,128 public operations and162 commands. Closed public-tool receiver implemented with atomic receipts, source/mode preservation, output absence and timeout cleanup; actual receiver remains unrun. Two contract groups/44 units pass; production compiler/Core/spec and normal admission unchanged. Published7b870bef retains full Fault qualification; GitHub relay pending.",
+    "status": "word-closed-tools-qualified-next-candidate-contract",
+    "summary": "Closed public-tool baseline qualifies at clean b9a8e551 / Core tools76574402 against contract bfb16fa1 and unchanged literal corpus3ee094f8:128 public operations,96 refusals,16 semantic-failure inspections,16 checked Core projections and162 commands. Complete source/mode/output/reply receipts retained with three evidence groups. Candidate freshness/grant matrix and normal admission remain unqualified. Published7b870bef retains Fault qualification;Core/compiler/spec unchanged;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,7 +311,7 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Execute the committed closed public-tool receiver at a clean source pin; require96 refusals,16 failed inspections,16 checked Core projections,source/mode preservation and no output publication.",
+      "Freeze exact candidate freshness/edit/grant literals and paired-rule obligations before a normal-loader change;retain the qualified closed baseline unchanged.",
       "Cover private/provider/body/signature/import/symlink changes, stale and invalid edits, exact declaring-module grants and unauthorized host export; no ABI fingerprint substitutes for source/dependency identity.",
       "Qualify the bounded normal-loader candidate only after these gates, replay existing finite controls and review both specs/VC mappings before paired publication; reconcile GitHub acceptance through authorized relay."
     ],
@@ -1852,7 +1852,7 @@
       "report": "docs/research/results/structured-word-calls/admission/faults.json"
     },
     "word_tool_gate": {
-      "status": "closed-receiver-implemented-unrun",
+      "status": "qualified-closed-baseline",
       "plan": "surface/tests/libraries/multi-output/admission/TOOLS.md",
       "manifest": "surface/tests/libraries/multi-output/admission/tools.json",
       "corpus_freeze": "3ee094f8",
@@ -1866,7 +1866,23 @@
       "unit_tests": 44,
       "normal_admission": false,
       "contract_freeze": "bfb16fa1",
-      "receiver": "surface/tests/cross_layer/word_closed_tools.py"
+      "receiver": "surface/tests/cross_layer/word_closed_tools.py",
+      "source_revision": "b9a8e55187407e99bac8e71294e90c632e90e6fe",
+      "core_tools_built_from": "765744029d50f126464c476913c4dae9939cb795",
+      "tool_operations": 128,
+      "refusals": 96,
+      "semantic_failure_inspections": 16,
+      "core_projections": 16,
+      "commands": 162,
+      "evidence_groups": 3,
+      "report": "docs/research/results/structured-word-calls/admission/closed-tools.json",
+      "full_python_tests": 1004,
+      "reader_layouts": 20,
+      "static_docs": {
+        "pages": 417,
+        "links": 74006
+      },
+      "paired_contract_revision": 83
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

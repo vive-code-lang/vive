@@ -1,6 +1,6 @@
 # Word-call tools, freshness and authority
 
-**Frozen next-gate contract; normal admission stays closed.** The independent
+**Closed public-tool baseline qualified; normal admission stays closed.** The independent
 [declaration](DECLARATIONS.md), [argument](ARGUMENTS.md) and [Fault](FAULTS.md)
 qualifications establish finite internal behavior. They do not qualify normal
 authoring tools, provider freshness or trusted foreign execution.
@@ -31,8 +31,8 @@ JSON cannot supply the baseline. The planned 128 public operations comprise
 projections. Sixteen provider checks, sixteen queries and two version commands
 bring the complete receiver to 162 commands. A partial run is not qualification.
 
-The [closed receiver](../../../cross_layer/word_closed_tools.py) is implemented
-but unrun. It preserves source bytes/modes and absent exports after every route,
+The [closed receiver](../../../cross_layer/word_closed_tools.py) preserves source
+bytes/modes and absent exports after every route,
 with atomic progress, complete command receipts and owned timeout cleanup.
 Run it from its clean committed pin into a fresh ignored directory:
 
@@ -42,6 +42,25 @@ Run it from its clean committed pin into a fresh ignored directory:
   --core-tools-built-from 765744029d50f126464c476913c4dae9939cb795 \
   --artifacts .local/word-tools/closed
 ```
+
+### Actual closed qualification
+
+Clean receiver `b9a8e55187407e99bac8e71294e90c632e90e6fe`, with unchanged Core
+tools built from `765744029d50f126464c476913c4dae9939cb795`, passes contract
+`bfb16fa1` over the unchanged source corpus `3ee094f8`: all 128 public operations,
+96 refusals, sixteen semantic-failure inspections and sixteen checked Core
+projections. Sixteen independent provider checks and queries bring the complete
+run to 162 commands. No source bytes, permissions, exports or edit temporaries
+are changed/published.
+
+The [complete report](../../../../../docs/research/results/structured-word-calls/admission/closed-tools.json)
+retains every command/reply, Source/provider text, actual Core interface,
+inspection revision/body, source modes and absent output paths. The receiver
+normalizes machine paths to `$VIVE_ROOT`, `$RUNS` and `$LAKE`; the public archive
+changes JSON formatting only. Three validation groups reject missing work,
+changed source/modes/publication, erased Core facts and false Source/admission
+claims. This is a closed-loader baseline, not qualification of candidate edits,
+freshness, host execution, performance or normal admission.
 
 ## Then review one bounded normal candidate
 
