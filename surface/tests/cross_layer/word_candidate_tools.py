@@ -158,7 +158,11 @@ def main():
                     facts['fresh_check'] = fresh
                 elif code == 'E_STALE':
                     fresh = run.inspect(prefix + '-fresh-inspect', source, provider)
-                    assert fresh['revision'] != before['revision']
+                    assert fresh['revision'] != expected
+                    if kind == 'wrong-revision':
+                        assert fresh['revision'] == before['revision']
+                    else:
+                        assert fresh['revision'] != before['revision']
                     current_api = run.cli(prefix + '-fresh-api', ['api'], source, provider, ['--entry', 'run'])
                     assert current_api['fingerprint'] == api['fingerprint']
                     facts.update(after=fresh, before_api=api, after_api=current_api)

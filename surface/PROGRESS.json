@@ -295,7 +295,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-candidate-existing-diagnostic-review-ready-retry",
+    "status": "word-candidate-wrong-token-assertion-recovery",
     "summary": "Tools retry384da8a6 remains failed after17 freshness cases/80 commands:original bare-Bool outcome diagnostic expectedS_TYPE but existing unchanged no-provider checker requiresS_RESULT. Explicit reviewed correction preserves strict rejection/originalfixture/runtimeanswers;compilerdiagnostics unchanged. Fresh full retry unrun;candidate host/runtime/paired publication pending. Loader113c634a remainslocal/unpublished;published5be baselineclosed.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "reviewed-existing-diagnostic-retry-unrun",
+      "status": "wrong-token-harness-recovery-retry-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1919,7 +1919,9 @@
       "failed_tool_reason": "Test wrapper decoded empty successful emit-core-export stdout as JSON;production protocol unchanged",
       "second_failed_tool_source": "384da8a60729a7a62bbdd49cfc8f526cd4160613",
       "second_failed_tool_case": "wrong-return-type: existing S_RESULT rather than planned S_TYPE",
-      "source_diagnostic_profile": "surface/tests/libraries/multi-output/admission/candidate-diagnostics.json"
+      "source_diagnostic_profile": "surface/tests/libraries/multi-output/admission/candidate-diagnostics.json",
+      "third_failed_tool_source": "dee33aa03ac70f4847a04289aa1788872fb54807",
+      "third_failed_tool_reason": "Test wrapper expected changed source revision after intentionally supplying a wrong token without changing source"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

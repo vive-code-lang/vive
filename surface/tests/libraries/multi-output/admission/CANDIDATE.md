@@ -118,6 +118,11 @@ expected JSON from silent successful `emit-core-export`. The receiver now checks
 that established empty response and the actual Core/map artifacts instead of
 changing the CLI protocol. No program behavior answer changed. The fresh full
 tool retry remains unrun.
+The `dee33aa0` retry also stays failed: after 18 freshness cases, its test wrapper
+mistook an intentionally wrong revision token for changed source. A fresh
+inspection of unchanged bytes must keep the original correct revision while
+rejecting the supplied wrong token. That assertion is now explicit; neither
+editor behavior nor the frozen refusal expectation changed.
 The host/runtime receivers and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
 regenerate their readers before public release; link actual issue acceptance
 only when the authenticated GitHub relay supplies it.
