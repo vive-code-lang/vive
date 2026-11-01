@@ -27,16 +27,35 @@ private def reachable (edges : Std.HashMap String (List String)) (roots : List S
     work := edges[node]?.getD [] ++ work
   return seen
 
+/-- Syntax that requires the storage vocabulary. Linked library files can
+    use it without repeating the builtin import. A protocol exit or capability
+    still identifies a partitioned frame even in a file with storage declarations. -/
+private def storageSyntax (d : Source.Declaration) : Bool :=
+  match d.words with
+  | "proc" :: name :: "in" :: signature =>
+    let (args, exits) := signature.span (· != "ok")
+    if signature.any (fun token => token.startsWith "@" || token.startsWith "%") || exits.any (·.contains ':') then false
+    else name.contains '<' || args.any (fun a =>
+      a == "val" || a.contains '?' || (a.contains ':' && ![":word", ":owner", ":vacant"].any (a.endsWith ·))) ||
+      d.body.any (fun ln => match WordCall.instruction ln.words with
+        | "locals" :: _ | "parallel" :: _ => true
+        | "call" :: _ :: arg :: _ => !["with", "else", "->"].contains arg
+        | ws => ws.getLast? == some "?")
+  | first :: _ => ["record", "resource", "mobile", "opaque", "type", "layouts", "bytefields",
+      "map", "table", "foreign", "method", "bind"].contains first
+  | [] => false
+
 /-- A module can import storage through a dependency or supply storage to a
     library it imports. A sibling's imports grant no vocabulary to this file. -/
 private def storageModules (modules : List Source.Module) : Std.HashSet String := Id.run do
+  unless modules.any (fun m => m.imports.contains "storage") do return {}
   let mut imports := {}
   let mut callers : Std.HashMap String (List String) := {}
   let mut roots := []
   for m in modules do
     let name := m.file.getD ""
     imports := imports.insert name m.dependencies
-    if m.imports.contains "storage" then roots := name :: roots
+    if m.imports.contains "storage" || m.declarations.any storageSyntax then roots := name :: roots
     for dep in m.dependencies do
       callers := callers.alter dep fun names => some (name :: names.getD [])
   return (reachable imports roots).union (reachable callers roots)
@@ -50,7 +69,7 @@ private def convention (storage protocol : Bool) (d : Source.Declaration) : IR.F
     let (args, exits) := signature.span (· != "ok")
     if signature.any (·.startsWith "@") || exits.any (·.contains ':') then return .partitioned
     if args.any (fun a => a.endsWith ":vacant" || (a != "-" && a != "val" && !a.contains ':')) then return .partitioned
-    if args.any (fun a => a.contains '?' || a == "val") then return .localSlots
+    if storageSyntax d then return .localSlots
     let needsPartition := d.body.any fun line => match WordCall.instruction line.words with
       | "branch" :: _ | "fork" :: _ | "tail" :: _ | "dispatch" :: _ | "taildispatch" :: _ => true
       | "call" :: _ :: "with" :: _ => true

@@ -61,11 +61,17 @@ def main():
 
         (work / "main.vive").write_text(ROOT.read_text())
         leaves = (FIXTURES / "words.vive").read_text()
+        byte_leaf = (
+            "import storage\nproc increment in input:bytes out?:word ok = out err =\n"
+            "  bytes.len out input\n  return ok\nend\n"
+        )
         for source, reason in [
             (leaves.replace("proc increment", "private proc increment"), "increment"),
-            (leaves.replace("val input:word", "input:bytes", 1), "matching frame"),
+            (byte_leaf, "matching frame"),
+            (leaves.replace("add out input 1", "set input 0\n  add out input 1"), "matching frame"),
         ]:
             (work / "words.vive").write_text(source)
+            run(vive, "check", work / "words.vive")
             refused = subprocess.run([vive, "check", work / "main.vive"], capture_output=True, text=True)
             assert refused.returncode == 1 and reason in refused.stderr, refused.stderr
 
