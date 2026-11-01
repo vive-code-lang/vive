@@ -295,17 +295,17 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-loop-unpublished-draft-syncing-issues-and-upstream",
-    "summary": "Unpublished bounded-loader draft passes934 tests before upstream module refactor. Shared specs/HTML/manifest are untouched; normal runtime/public-tool/freshness and paired admission gates remain pending. User requested Discord/GitHub sync: collector restart in progress,issues15/21 and shared5/6/7 need inventory; GitHub API/CLI lack authentication. Preserve draft and reconcile current main before further implementation.",
+    "status": "normal-loop-reconciled-qualifying-public-pipeline",
+    "summary": "Saved bounded-loader draft359fd813 is preserved with upstream c9719289 in a9a2756d. Post-refactor checks pass18 unit,35 component,and937 total Python tests. Shared specs/HTML/manifest remain untouched; normal runtime/public-tool/freshness and paired admission gates remain pending. REST collector and inbox catch-up are verified; GitHub API/CLI lack authentication and issue15/21/shared5/6/7 relay is requested.",
     "paths": [
       "surface/tests/resources/failure-scope/loops/admission/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Preserve the tested draft,read latest repository architecture/AGENTS,merge main without losing either team work,and reconcile the new parser/checking/lowering split.",
-      "Complete issue15/21/shared-spec inventory via GitHub when authenticated or authorized board relay; report exact saved source and remaining gates.",
-      "Resume normal runtime/public-tool/freshness and paired spec gates before publishing admission; do not treat934 pre-refactor tests as current post-refactor execution."
+      "Execute frozen normal runtime/public-tool receivers against current rebuilt Core; preserve independent outcomes,malformed provider and wrong-tail controls.",
+      "Complete issue15/21/shared5/6/7 synchronization through authenticated GitHub or authorized board relay; exact inventory and local recovery pins are in STATE.md.",
+      "Qualify freshness,refusal and matched artifact gates; compose both specs/compatibility/HTML before publishing normal admission."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1482,7 +1482,18 @@
     "normal_loop_manifest": "surface/tests/resources/failure-scope/loops/admission/cases.json",
     "normal_loop_receiver": "16819160",
     "normal_loop_prechange": "docs/research/results/module-failure-loops/normal-prechange.json",
-    "draft_delta": "surface/tests/resources/failure-scope/loops/admission/SPEC_DELTA.md"
+    "draft_delta": "surface/tests/resources/failure-scope/loops/admission/SPEC_DELTA.md",
+    "issue_inventory": "surface/STATE.md#issue-intake-and-recovery",
+    "normal_loop_integration": {
+      "source": "a9a2756dfa9881cc97173f9b8dc70b9df9e3245f",
+      "upstream": "c971928969039ad100d0a27e6819c4122228bc4c",
+      "draft": "359fd813",
+      "unit_tests": 18,
+      "component_tests": 35,
+      "python_tests": 937,
+      "normal_runtime_qualified": false,
+      "shared_specs_changed": false
+    }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
