@@ -1,0 +1,149 @@
+{
+  "status": "frozen-before-edge-mutator-implementation",
+  "candidate_freeze": "04cf8ada",
+  "bounded_profile_freeze": "a34cc032",
+  "mutants": [
+    {
+      "id": "ignored-bool-guard",
+      "kind": "bool-guard",
+      "family": "bool-B-shared-err",
+      "entry": "ignore",
+      "case": "ignore-m0-f0-v2",
+      "intended": {
+        "inputs": [
+          2,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [
+          2,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          2
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "truthy-normalization",
+      "kind": "truthy",
+      "family": "bool-B-shared-err",
+      "entry": "run",
+      "case": "run-m0-f0-v2",
+      "intended": {
+        "inputs": [
+          2,
+          0,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [
+          2,
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          1
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "ignored-zero-call-elision",
+      "kind": "elision",
+      "family": "zero-invalid-middle-err",
+      "entry": "ignore",
+      "case": "ignore-fixed",
+      "intended": {
+        "inputs": [],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [],
+        "ok": true,
+        "words": [
+          7
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "empty-zero-padding",
+      "kind": "padding",
+      "family": "zero-empty-ok-err",
+      "entry": "run",
+      "case": "run-fixed",
+      "intended": {
+        "inputs": [],
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [],
+        "ok": true,
+        "words": [
+          1,
+          7,
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "id": "valid-bool-field-swap",
+      "kind": "fields",
+      "family": "zero-mixed-ok-err",
+      "entry": "run",
+      "case": "run-fixed",
+      "intended": {
+        "inputs": [],
+        "ok": true,
+        "words": [
+          1,
+          0,
+          19,
+          1
+        ],
+        "fault": null
+      },
+      "mutated": {
+        "inputs": [],
+        "ok": true,
+        "words": [
+          1,
+          1,
+          19,
+          0
+        ],
+        "fault": null
+      }
+    }
+  ],
+  "planned_programs": 30,
+  "planned_reference_observations": 30,
+  "planned_native_observations": 90,
+  "limits": "Unrun predicted wrong programs; require actual Core admission and divergence from unchanged literals in all six storage/call forms. No normal admission or general proof."
+}

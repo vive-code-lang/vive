@@ -67,6 +67,20 @@ def validate(data):
 
 
 class WordEdgeOracle(unittest.TestCase):
+    def test_mutant_predictions_remain_distinct_from_original_literals(self):
+        families = {f['id']: f for f in json.loads(CORPUS.read_text())['families']}
+        manifest = json.loads(CORPUS.with_name('mutants.json').read_text())
+        self.assertEqual(len(manifest['mutants']), 5)
+        self.assertEqual(manifest['planned_programs'], 30)
+        self.assertEqual(manifest['planned_reference_observations'], 30)
+        self.assertEqual(manifest['planned_native_observations'], 90)
+        for mutation in manifest['mutants']:
+            case = next(c for c in families[mutation['family']]['cases'] if c['id'] == mutation['case'])
+            self.assertEqual(mutation['intended'], dict(inputs=case['inputs'], ok=not case.get('trap', False),
+                                                      words=case.get('words', []), fault=None))
+            self.assertNotEqual(mutation['intended'], mutation['mutated'])
+            self.assertEqual(mutation['intended']['inputs'], mutation['mutated']['inputs'])
+
     def test_bounded_profile_preserves_candidate_literals_and_defers_wide_inputs(self):
         data = json.loads(CORPUS.read_text())
         profile = json.loads(CORPUS.with_name('bounded32.json').read_text())
