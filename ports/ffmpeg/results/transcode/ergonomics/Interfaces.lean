@@ -1,4 +1,4 @@
-import Vive.Values.Syntax
+import Vive.Frontend
 
 open Vive.Values
 

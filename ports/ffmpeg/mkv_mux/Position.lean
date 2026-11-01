@@ -1,4 +1,4 @@
-import Vive.Values.Syntax
+import Vive.Compiler.Program
 import Vive.Values.Run
 
 /-! The declaration is parsed and checked from the same Vive module used by the
@@ -9,7 +9,9 @@ namespace Vive.Values.MatroskaPosition
 open Reference
 
 private def checked : Checked :=
-  (parseProgram [("position.vive", include_str "position.vive")] >>= check).toOption.get!
+  (do
+    let source ← Source.parse (include_str "position.vive") (some "position.vive")
+    return (← Compiler.check [source]).graph).toOption.get!
 
 private def body : Array Instr := #[
   .step (.cmp .le (.reg 0) (.reg 1)) 1 5,
@@ -42,11 +44,11 @@ theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
             Machine.Stop.returned true (slots at_ target (some (target-at_-8)) (some (target-at_)))
           else Machine.Stop.returned false (slots at_ target none (some (target-at_)))
         else Machine.Stop.returned false (slots at_ target)), m) := by
-  rcases d with ⟨decl, code, unwind⟩
+  rcases d with ⟨⟨decl, code⟩, unwind⟩
   change code = body at h
   subst code
   by_cases first : at_ ≤ target <;> by_cases second : (8 : UInt64) ≤ target-at_ <;>
-    simp [Machine.exec, Machine.advance, body, runOp, slots, readArg, liveAt, Cmp.eval, Bin.eval,
+    simp [Machine.exec, Machine.advance, body, runOp, slots, readArg, liveAt, Vive.IR.Cmp.eval, Vive.IR.Bin.eval,
       first, second, bind, Except.bind, pure, Except.pure]
 
 /-- The machine's guards succeed exactly when the target is in the payload,

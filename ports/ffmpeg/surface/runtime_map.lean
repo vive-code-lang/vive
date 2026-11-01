@@ -1,5 +1,4 @@
-import Vive.Values.KeyLower
-import Vive.Values.Syntax
+import Vive.Compiler.Program
 
 open Vive.Values
 
@@ -7,8 +6,8 @@ open Vive.Values
     Use that same list for the diagnostic build's function-entry probe. -/
 def main : List String → IO Unit
   | [file, entry, leaf] => do
-    let src ← readProgram file
-    let p ← IO.ofExcept (check src >>= (lowerKeys · entry))
+    let program ← Vive.Compiler.load file
+    let p ← IO.ofExcept (program.reachable entry)
     for (proc, index) in p.procs.zipIdx do
       if proc.decl.origin == leaf then
         IO.println s!"vv_p_{index}"
