@@ -42,7 +42,9 @@ metadata failure is a failed setup run, followed by the qualified repair.
 
 The [six wrong-translation cases](tests/libraries/multi-output/arities/mutants.json)
 freeze 36 changed programs / 36 Reference / 108 native planned observations.
-Implement and execute their mutator/receiver next; those counts are unrun. The main matrix alone does not
+Their [mutator/receiver](tests/libraries/multi-output/arities/mutations.py) is now
+implemented. Preflight applies all 36 changes uniquely and actual Core admits
+every changed program. Execute the 36/108 behavior gate next; it remains unrun. The main matrix alone does not
 complete that mutation gate. Bool fields, zero-input prototypes and broader
 normal word/byte contracts remain separate; normal admission stays closed.
 Core and paired specifications were not changed by this internal qualification.

@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-arity-published-mutant-cases-frozen",
-    "summary": "Published4d156c37 and verified board receipt1566282829720060005 retain the qualified numeric matrix (8320 Reference/24960 native),948 Python tests and selected reader/site checks. Six additional wrong-translation cases now freeze36 program/36 Reference/108 native planned observations against existing fc514362 literals. Mutator/receiver still unimplemented. Normal word/byte admission stays closed; Core/paired specs unchanged. GitHub issue/PR information still awaits the authorized Discord relay or connector.",
+    "status": "word-arity-mutator-ready-unrun",
+    "summary": "Published4d156c37 retains the qualified numeric matrix. Frozen counterexamples08788874 now have an implemented mutator/receiver; all36 changed programs apply uniquely and pass actual Core admission in preflight. Their36 Reference/108 native behavior gate is unrun. Frozen intended and predicted mutant answers remain unchanged. Normal word/byte admission is closed; Core and paired specs unchanged; Discord relay for current GitHub issue/PR information remains pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -305,9 +305,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Retain and validate the numeric matrix receipts; execute admitted wrong-tag,field-selection and missing-guard controls against unchanged literal cases.",
-      "Run the affected Python and documentation checks,fetch/reconcile main,publish focused commits,and verify the mandatory board receipt.",
-      "Reconcile issue/PR information through the authorized Discord relay or GitHub connection; broader Bool/zero-input/normal word/byte admission keeps separate gates."
+      "Execute the saved mutation receiver from clean source into a fresh ignored directory; require actual Core admission and exact predicted divergence from unchanged source literals.",
+      "Retain and validate the mutation evidence,run affected checks,publish focused commits,and verify the board receipt.",
+      "Reconcile GitHub issues/PRs through the authorized Discord relay or connected plugin; plan Bool/zero-input gates before any normal word/byte admission."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1582,7 +1582,9 @@
         "message_id": "1566282829720060005",
         "delivery_confirmed": true
       },
-      "mutant_manifest": "surface/tests/libraries/multi-output/arities/mutants.json"
+      "mutant_manifest": "surface/tests/libraries/multi-output/arities/mutants.json",
+      "mutant_receiver": "surface/tests/libraries/multi-output/arities/mutations.py",
+      "mutant_preflight_admissions": 36
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
