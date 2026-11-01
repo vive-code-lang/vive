@@ -41,6 +41,9 @@ selected cases and profile must always accompany those numbers.
 The full-word candidate remains unimplemented. Passing the bounded selection
 will not qualify the deferred cases. Fixture preflight also needs Core's `-`
 list marker for a provider with no formal words; this does not invent an input.
+Call operand lists instead stay empty: `call deliver -> selected refused`.
+An initial suspected rendering bug was disproved by actual Core admission;
+adding `-` there invents an argument. Production rendering stays unchanged.
 
 [cases.json](cases.json) contains literal observations prepared before fixtures
 or receiver implementation. Its 48 input-bearing modules cover all eleven

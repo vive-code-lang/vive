@@ -56,7 +56,11 @@ and literal answers now cover 70 modules, 840 source consumers and 70 manual
 controls. The original full-word candidate `04cf8ada` exceeds the explicit scalar-0
 domain bound. Preserve its literals. A separately frozen bounded32 profile selects
 2,084 original and 576 new boundary cases, deferring 576 full-range source cases.
-Its 17,290 Reference / 51,870 native observations are planned and unrun. Implement separate fixtures/observers, then execute and retain the full
+Its 17,290 Reference / 51,870 native observations are planned and unrun. Bounded fixtures and an exact0/3-input native observer are implemented. The
+zero-formal preflight passes8 Reference/24 native observations. Core headers use
+`in -`; calls have empty operand lists. The suspected rendering bug was disproved
+and the temporary edit reverted before commit; production compilation is unchanged.
+Implement the full receiver, then execute and retain the full
 behavior gate before defining a bounded normal word contract.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the

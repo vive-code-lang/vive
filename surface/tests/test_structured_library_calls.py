@@ -30,6 +30,24 @@ def source():
 
 
 class StructuredLibraryCalls(unittest.TestCase):
+    def test_empty_provider_formals_keep_a_real_zero_argument_call(self):
+        data = interface()
+        data['procedures'][0]['formals'] = []
+        text = 'module empty; sum Answer { Err, Ok } triple()->Answer; pub run()->Answer{return triple();}'
+        checked = Checked(text, library(data))
+        self.assertEqual(checked.externals['triple'].inputs, ())
+        self.assertEqual(checked.externals['triple'].formals, ())
+        self.assertEqual(checked.api('run')['functions']['run']['parameters'], [])
+        for storage in ('ordinary', 'temporary', 'lazy'):
+            options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
+            for calls in ('inline', 'shared'):
+                emitted, _ = (Emitter(checked, **options).program_export('run') if calls == 'inline'
+                              else emit_shared(checked, 'run', **options))
+                self.assertRegex(emitted, r'call triple +-> \w+ \w+')
+        with self.assertRaises(Diagnostic) as caught:
+            Checked(text, library(data, enabled=False))
+        self.assertEqual(caught.exception.code, 'S_LIBRARY')
+
     def refusal(self, text=None, data=None, code='S_LIBRARY'):
         with self.assertRaises(Diagnostic) as caught:
             Checked(source() if text is None else text, library(data))
