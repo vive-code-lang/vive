@@ -17,7 +17,7 @@ def accessor? (p : CheckedProc) : Option (Accessor p) := do
   guard (slot.live && slot.ty == .word && p.code.size == 3 &&
     p.decl.foreignSymbol.isNone && p.decl.tabulate.isNone)
   match load : (p.code[0]? : Option Instr) with
-  | some (Instr.step (Op.lookup 0 table) yes no) =>
+  | some (IR.Instruction.step (Op.lookup 0 table) yes no) =>
     match w : table.width with
     | .u8 =>
       match hit : p.code[yes]?, miss : p.code[no]? with

@@ -107,7 +107,7 @@ inductive Op where
   | smoveWithin (table : Nat) (first stop dest : Arg)
   | srotate (table : Nat) (first cut stop : Arg)
   | hash (dst key : Nat) | hashRef (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
-  | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow := [])
+  | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow)
   deriving Repr, Inhabited
 
 /-- Only these operations require the source to name both continuations. -/
@@ -129,9 +129,6 @@ def Op.canTakeFailure (op : Op) : Bool := match op with
   | _ => op.mayFail
 
 abbrev Instr := IR.Instruction Op Empty .localSlots
-
-@[match_pattern, inline] abbrev Instr.step (op : Op) (yes no : Nat) : Instr :=
-  IR.Instruction.step op yes no
 
 namespace Instr
 export IR.Instruction (jump ret fault)

@@ -272,7 +272,7 @@ theorem selected_call_obligations (selected : preservesOnRefusal program name sl
     ∃ keys : List Key, (name,slot) ∈ keys ∧
       ∀ key ∈ keys, ∀ (p : CheckedProc), program.findProc? key.1 = some p →
         p.decl.foreignSymbol.isSome = false → ∀ callee params args yes no,
-        Instr.step (.call callee params args []) yes no ∈ p.code.toList → key.2 ∈ args →
+        IR.Instruction.step (Op.call callee params args []) yes no ∈ p.code.toList → key.2 ∈ args →
         returnsOk p yes p.code.size = true ∧ args.count key.2 = 1 ∧
           ∃ pos, args.findIdx? (· == key.2) = some pos ∧ (callee,pos) ∈ keys := by
   obtain ⟨keys,root,closed⟩ := preservesOnRefusal_closed selected

@@ -168,7 +168,7 @@ private inductive Step (p : Checked) (policy : RunPolicy) (proc : CheckedProc) :
   | jump (atPC : proc.code[pc]? = some (.jump dst)) : Step p policy proc pc s dst s
   | op (atPC : proc.code[pc]? = some (.step op yes no)) (raw : runOp policy s m op = .ok out) :
       Step p policy proc pc s (if out.ok then yes else no) out.slots
-  | call (atPC : proc.code[pc]? = some (.step (.call name types args) yes no))
+  | call (atPC : proc.code[pc]? = some (.step (.call name types args []) yes no))
       (found : p.procs.find? (·.decl.name == name) = some callee)
       (body : History p policy callee (entrySlots callee (args.map (fun i => s[i]!)).toArray) ret returned)
       (ok : Bool) : Step p policy proc pc s (if ok then yes else no) (restoreArgs (moveArgs s args) args returned)

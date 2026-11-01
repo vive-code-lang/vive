@@ -36,7 +36,7 @@ private theorem mem_dedup {v : Nat} (xs seen : List Nat) :
 
 theorem Loop.readAt (loop : Loop p) (read : Statement.read dst view layout ∈ loop.body) :
     view ∈ loop.views ∧ layout.bytes = loop.stride.toNat ∧
-    ∃ (pc no : Nat), p.code[pc]? = some (Instr.step (.byteLoad dst view (.reg loop.counter) layout) (pc+1) no) := by
+    ∃ (pc no : Nat), p.code[pc]? = some (IR.Instruction.step (Op.byteLoad dst view (.reg loop.counter) layout) (pc+1) no) := by
   obtain ⟨pc,_,atPC⟩ := loop.steps.member read
   obtain ⟨no,edge⟩ := atPC.edge
   refine ⟨?_,atPC.readFits.2,pc,no,edge⟩
@@ -141,7 +141,7 @@ theorem Loop.selected_load (loop : Loop p) (hit : Statement.read dst src layout 
       loop.stride.toNat ≤ desc.length ∧ last ≤ desc.length-loop.stride.toNat)
     (address : atWord.toNat = first+j*loop.stride.toNat)
     (descriptor : readByteView s src = .ok view) (index : readArg s (.reg loop.counter) = .ok atWord) :
-    ∃ (pc no : Nat), p.code[pc]? = some (Instr.step (.byteLoad dst src (.reg loop.counter) layout) (pc+1) no) ∧
+    ∃ (pc no : Nat), p.code[pc]? = some (IR.Instruction.step (Op.byteLoad dst src (.reg loop.counter) layout) (pc+1) no) ∧
       runOp policy s mem (.byteLoad dst src (.reg loop.counter) layout) =
         .ok ⟨true,s.set! dst (some (.word (view.wordAt mem atWord.toNat layout))),mem⟩ := by
   obtain ⟨member,width,pc,no,edge⟩ := loop.readAt hit
