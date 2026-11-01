@@ -8,7 +8,7 @@ namespace Vive.Values
 
 export IR (Arg Cmp)
 
-abbrev Bin := IR.Bin .localSlots
+abbrev Bin := IR.Bin
 
 /-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
 structure CallWindow where
@@ -51,6 +51,9 @@ def ScalarInstr.arithmetic : ScalarInstr → Bool
 inductive Op where
   /-- Dispatch admission for an elaborated pair of checked, disjoint worker calls. -/
   | joinStart
+  | protocol (op : Standard.Op)
+  | bank (op : System.Op)
+  | choice
   | scalar (dst : Nat) (instr : ScalarInstr)
   | set (dst : Nat) (a : Arg)
   | countZeros (side : BitEnd) (dst : Nat) (value : Arg)
@@ -115,7 +118,10 @@ def Op.mayFail : Op → Bool
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
-  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .byteStore ..
+  | .protocol (.inl (.channel (.close _))) | .protocol (.inr (.inl .read))
+  | .protocol (.inr (.inr (.finish _))) | .protocol (.inr (.inr (.invoke .abandon))) => false
+  | .bank (.restore ..) | .bank (.views ..) | .bank (.copy ..) => true
+  | .protocol .. | .choice | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve .. | .shrinkTo ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
@@ -128,7 +134,7 @@ def Op.canTakeFailure (op : Op) : Bool := match op with
   | .divmod _ _ _ (.lit divisor) => divisor == 0
   | _ => op.mayFail
 
-abbrev Instr := IR.Instruction Op Empty .localSlots
+abbrev Instr := IR.Instruction Op Empty .unwind
 
 namespace Instr
 export IR.Instruction (jump ret fault)
@@ -136,7 +142,7 @@ export IR.Instruction (jump ret fault)
   IR.Instruction.mapEdges i unchanged step
 end Instr
 
-structure CheckedProc extends IR.Procedure Proc Op Empty .localSlots where
+structure CheckedProc extends IR.Procedure Proc Op Empty .unwind where
   /-- Live owning slots before each instruction; an exceptional call releases
       only the caller's unpassed slots because its callee owns the rest. -/
   unwind : Array (List Nat) := #[]

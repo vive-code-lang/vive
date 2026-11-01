@@ -17,7 +17,13 @@ def splitRunArgs (args : List String) : Result (List String × List (String × N
       split positionals ((arg,n) :: limits) rest
   split [] [] args
 
-def runEntry (p : Checked) (flags : List String) : Result String := do
+structure WordRequest where
+  name : String
+  inputs : List UInt64
+  policy : RunPolicy
+  fuel : Nat
+
+def WordRequest.parse (flags : List String) : Result WordRequest := do
   let (positionals, limits) ← splitRunArgs flags
   let (name, words) := match positionals with
     | [] => ("main", [])
@@ -29,14 +35,19 @@ def runEntry (p : Checked) (flags : List String) : Result String := do
   let policy : RunPolicy := {
     maxElements := (limits.lookup "--max-elements").getD ({} : RunPolicy).maxElements,
     denyAttempt := limits.lookup "--deny-allocation" }
-  let report ← match limits.lookup "--fuel" with
-    | some fuel => runWordsObserved p name inputs fuel policy
-    | none => runWordsObserved p name inputs (policy := policy)
-  let (ok, word) ← report.returned
+  return ⟨name, inputs, policy, (limits.lookup "--fuel").getD 100000⟩
+
+def wordResult (ok : Bool) (word : Option UInt64) : Result String := do
   if ok then
     let some n := word | throw "successful word entry returned no result"
     return "{\"status\":\"ok\",\"result\":" ++ toString n ++ "}"
   return "{\"status\":\"err\",\"result\":null}"
+
+def runEntry (p : Checked) (flags : List String) : Result String := do
+  let request ← WordRequest.parse flags
+  let report ← runWordsObserved p request.name request.inputs request.fuel request.policy
+  let (ok,word) ← report.returned
+  wordResult ok word
 
 def checkMain (p : Checked) : Result Unit := do
   let some entry := p.procs.find? (·.decl.name == "main") | throw "expected a main procedure"

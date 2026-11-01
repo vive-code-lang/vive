@@ -87,7 +87,7 @@ private def receiptJson (r : Resource.Receipt) : String :=
   let action := match r.action with | .abort => "abort" | .finish => "finish" | .dispose => "dispose"
   jsonObject [("id", toString r.id), ("action", token action)]
 
-private def observe (a : Grants) (ok : Bool) (x : Local) (g : Shared 3) : String := Id.run do
+def observe (a : Grants) (ok : Bool) (x : Local) (g : Shared 3) : String := Id.run do
   let mut fields := []
   if a.ends.tx || a.ends.rx then
     let values := jsonArray (toString ∘ UInt64.toNat ∘ Protocol.Value.bits)

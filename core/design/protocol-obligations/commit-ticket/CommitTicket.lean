@@ -1,7 +1,7 @@
 import Vive.Interface
 import Vive.Values.Check
 import Vive.Values.Reference.Machine
-import Vive.Values.Syntax
+import Vive.Frontend
 
 namespace CommitTicket
 open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine

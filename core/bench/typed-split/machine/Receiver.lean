@@ -1,6 +1,6 @@
 import ExchangeMachine
 import Vive.Values.Check
-import Vive.Values.Syntax
+import Vive.Frontend
 
 open Vive.Values TypedSplit.MachineWorker
 

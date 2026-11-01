@@ -1,4 +1,4 @@
-import Vive.Values.Syntax
+import Vive.Frontend
 import Vive.Values.Run
 
 /-! The executable guard obtains the instruction witness from the imported library source.

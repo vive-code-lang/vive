@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std
+import Vive.Source.Signature
 
 namespace Vive.Source
 
@@ -38,12 +39,26 @@ where
         scan start next depth false false words
   termination_by s.endPos.byteIdx - pos.byteIdx
 
+structure Procedure where
+  name : String
+  frame : Signature
+  cold : Bool
+  deriving Repr, Inhabited
+
+/-- Labels name the following instruction, including an instruction written
+    on the same line. PC assignment happens after the owning lowering expands it. -/
+def statement (words : List String) : Option String × List String :=
+  match words with
+  | head :: tail => if head.endsWith ":" then (some (head.dropRight 1),tail) else (none,words)
+  | [] => (none,[])
+
 /-- One complete top-level declaration. Block bodies retain their lexical
     lines; interpretation of a table row, frame field or instruction belongs
     to the declaration which owns it. -/
 structure Declaration where
   header : Line
   body : Array Line := #[]
+  procedure : Option Procedure := none
   deriving Inhabited
 
 def Declaration.words (d : Declaration) : List String :=
@@ -79,7 +94,12 @@ def parse (source : String) (file : Option String := none) : Except String Modul
     else
       let d : Declaration := { header := line }
       match d.words with
-      | "proc" :: _ | "frame" :: _ | "table" :: _ => current := some d
+      | "proc" :: name :: raw =>
+        let cold := raw.head? == some "cold"
+        let signature := if cold then raw.drop 1 else raw
+        let frame ← (Signature.parse signature).mapError fun e => s!"{line.location}: {name}: {e}"
+        current := some {d with procedure := some ⟨name, frame, cold⟩}
+      | "frame" :: _ | "table" :: _ => current := some d
       | _ => result := { result with declarations := result.declarations.push d }
   if let some d := current then
     let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!

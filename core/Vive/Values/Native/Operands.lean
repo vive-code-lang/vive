@@ -25,6 +25,12 @@ def Emitter.place (e : Emitter) (i : Nat) : String :=
     "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
   else "s" ++ toString i
 
+def Emitter.bank (_ : Emitter) (i : Nat) : String := s!"banks[{i}]"
+
+def Emitter.bankActuals (e : Emitter) (args : List Nat) : List String :=
+  if !e.layout.banks then [] else if args.isEmpty then ["NULL"] else
+    ["(struct vive_row *[]){" ++ String.intercalate ", " (args.map e.bank) ++ "}"]
+
 def Emitter.arg (e : Emitter) : Arg → String :=
   C.word fun i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i
 

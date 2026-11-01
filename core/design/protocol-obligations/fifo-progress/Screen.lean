@@ -15,7 +15,7 @@ def main (args : List String) : IO UInt32 := do
   try
     for file in files do
       let program ← Compiler.load file
-      let .ok (.partitioned p) := program.entry "main" | do
+      let some p := ← IO.ofExcept (program.bankEntry? "main") | do
         if emit then throw <| IO.userError "outside the System progress profile"
         IO.println s!"{file}\toutside the System progress profile"
         continue

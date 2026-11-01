@@ -19,9 +19,16 @@ end
 proc bump in data:owner result ok data:owner result:word err data:owner result:word
   set result 0
   load result data 0 else refused
-  add result result 1
+  call successor result else refused
   store data 0 result else refused
   return ok
 refused:
   return err
+end
+
+private proc successor in value:word ok = err =
+  locals original:word
+  set original value
+  add value original 1
+  return ok
 end

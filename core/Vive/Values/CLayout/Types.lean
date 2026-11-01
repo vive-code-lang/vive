@@ -41,6 +41,7 @@ structure Layout where
   hosts : List (Ty × HostOwnedBinding) := []
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
+  banks : Bool := false
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   let order ← roots.foldlM (visitType (typeDependencies p) []) {}

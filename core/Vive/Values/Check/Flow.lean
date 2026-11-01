@@ -86,6 +86,7 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
       -- A direct call with no windows enters its callee unconditionally.
       -- Faults unwind the stack separately from an ordinary return err.
       let canRefuse := match op with
+        | .joinStart => !d.body[pc]!.totalFork
         | .call name _ _ [] => !withoutErr.contains name
         | _ => op.canTakeFailure
       if canRefuse && !vacancies.any (·.provesPut pc op) then

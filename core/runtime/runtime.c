@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "allocation.h"
+#include <stdatomic.h>
 #include <errno.h>
 #include <inttypes.h>
 #include <pthread.h>
@@ -72,26 +73,48 @@ static void discard(struct vive_node **head) {
     }
 }
 
-static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+bool vive_heap_enabled(void) { return !fail_allocations; }
+
+bool vive_allocation_allowed(const struct vive_row *row, uint64_t count) {
     return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
         && count <= SIZE_MAX / sizeof(uint64_t);
 }
 
-bool vive_allocate(struct vive_row *row, uint64_t count) {
-    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
-    uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
-    if (count && !cells) return false;
-    row->v.owner.cells = cells;
-    row->v.owner.length = count;
+void vive_issue(struct vive_row *row) {
 #if VIVE_OBSERVE
     row->v.owner.epoch = row->next;
 #endif
     row->next++;
+}
+
+void vive_retire(struct vive_row *row) {
+#if VIVE_OBSERVE
+    push(&row->receipts, row->v.owner.epoch);
+#endif
+#if !VIVE_OBSERVE
+    (void)row;
+#endif
+}
+
+void vive_init_private(struct vive_row *rows, size_t count) {
+    static _Atomic uint64_t next = UINT64_C(1) << 63;
+    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+    for (size_t i = 0; i < count; ++i)
+        rows[i].bank = first + i;
+}
+
+bool vive_allocate(struct vive_row *row, uint64_t count) {
+    if (!vive_allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
+    uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
+    if (count && !cells) return false;
+    row->v.owner.cells = cells;
+    row->v.owner.length = count;
+    vive_issue(row);
     return true;
 }
 
 bool vive_grow(struct vive_row *row, uint64_t count) {
-    if (!allocation_allowed(row, count)) return false;
+    if (!vive_allocation_allowed(row, count)) return false;
     uint64_t old = row->v.owner.length;
     if (count <= old) return true;
     uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
@@ -104,9 +127,7 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
 
 void vive_release(struct vive_row *row) {
     free(row->v.owner.cells);
-#if VIVE_OBSERVE
-    push(&row->receipts, row->v.owner.epoch);
-#endif
+    vive_retire(row);
     row->v.word = 0;
 }
 

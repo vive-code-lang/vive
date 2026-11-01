@@ -9,7 +9,7 @@ namespace Vive.Language
 
 def pick (v : α × α) (b : Bool) : α := if b then v.1 else v.2
 
-abbrev Instr (Op Cut : Type) := IR.Instruction Op Cut .partitioned
+abbrev Instr (Op Cut : Type) := IR.Instruction Op Cut .tasks
 
 @[match_pattern, inline] abbrev Instr.prim (op : Op) (yes no : Nat) : Instr Op Cut :=
   .step op yes no

@@ -1,4 +1,4 @@
-import Vive.Values.Syntax
+import Vive.Frontend
 import Vive.Values.Check
 import Vive.Values.ScalarForwarding
 

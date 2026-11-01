@@ -1,5 +1,5 @@
 import Vive.Std.Model
-import Vive.Frontend
+import Vive.Frontend.Model
 
 /-! Lower the operations and frame syntax of the linked standard libraries to
 the same typed instruction vocabulary used by the checker and interpreter. -/

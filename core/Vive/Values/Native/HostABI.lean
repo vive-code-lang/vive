@@ -115,11 +115,48 @@ private def resultIncludes := "#include <stdbool.h>\n#include <stddef.h>\n#inclu
 
 def resultHeaderStart (symbol : String) : String := resultIncludes ++ resultTypeStart symbol
 
+private def bankFrame (n : Nat) : List String × String :=
+  let banks := if n == 0 then "NULL" else "(struct vive_row *[]){" ++
+    String.intercalate ", " ((List.range n).map fun i => s!"&rows[{i}]") ++ "}"
+  ([s!"  struct vive_row rows[{max 1 n}]" ++ " = {0};",s!"  vive_init(rows, {n});"], banks)
+
+/-- The copied-owner ABI lends a private word buffer to the procedure and
+    publishes its word only on success. Either ordinary exit returns custody. -/
+private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
+    (mayFault ieee embedded byValue : Bool) : Result Wrapper := do
+  if byValue then throw "copied-buffer exports publish one word through a result pointer"
+  if entry.isPrivate then throw "a private procedure cannot be a host entry"
+  if (entry.args.take 2).any (·.brand.isSome) then throw "host arguments and results must be raw slots"
+  let owner :: result :: scratch := entry.args | throw "buffer export needs an owner and a vacant word result"
+  unless entry.params.isEmpty && owner.live && owner.ty == .owner && !result.live && result.ty == .word &&
+    scratch.all (!·.live) do throw "buffer export needs an owner, a vacant word and vacant scratch"
+  for ok in [true,false] do
+    unless entry.liveOnExit ok owner && entry.liveOnExit ok result && scratch.all (!entry.liveOnExit ok ·) do
+      throw "both exits of a buffer export must return its owner and result with vacant scratch"
+  let args := entry.args.zipIdx
+  let (bankInit, banks) := bankFrame args.length
+  let init := if layout.banks then bankInit else []
+  let actuals := (if layout.banks then [banks] else []) ++ args.map (fun (_,i) => s!"&x{i}")
+  let invoke := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
+  let lines := ["  if (!result || (count && !data)) return false;"] ++
+    (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ init ++
+    args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};") ++
+    ["  if (!vv_owner_from(&x0, data, count)) return false;"] ++
+    (if layout.banks then ["  vive_issue(&rows[0]);"] else []) ++
+    ["  int status = " ++ invoke ++ ";",
+     (if mayFault then "  if (status >= 0) " else "  ") ++ "vv_owner_drop(&x0);"] ++
+    (if layout.banks then [s!"  vive_dispose(rows, {args.length});"] else []) ++
+    ["  if (status != 1) return false;", "  *result = x1;", "  return true;"]
+  let signature := (if embedded then "static inline " else "") ++ s!"bool {symbol}(const uint64_t *data, size_t count, uint64_t *result)"
+  return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}"}
+
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
     (mayFault fixedReads fpEnvironment : Bool) (valueInputs : List Nat) (protectCancellation embedded byValue : Bool) : Result Wrapper := do
   let entry := proc.decl
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
+  if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
+    return ← copiedBuffer layout entry symbol target mayFault fpEnvironment embedded byValue
   let outputs ← entry.hostEntryResults
   let single := outputs.length == 1
   let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
@@ -131,7 +168,8 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
     "  " ++ layout.ctype s.ty ++
       " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };"
   let passed := args.map fun (_,i) => (if valueInputs.contains i then "x" else "&x") ++ toString i
-  let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
+  let (bankInit,banks) := bankFrame args.length
+  let invocation := target ++ "(" ++ String.intercalate ", " ((if layout.banks then [banks] else []) ++ passed) ++ ")"
   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
   let pointers := if byValue then [] else results
@@ -147,17 +185,20 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
   let success := if byValue then
     "(" ++ ret ++ "){ " ++ String.intercalate ", " (".ok = true" :: (fields.zip outputs).map
       (fun (f, (_, i)) => "." ++ f ++ " = x" ++ toString i)) ++ " }" else "true"
+  let dispose := if layout.banks then [s!"  vive_dispose(rows, {args.length});"] else []
   let finish := if protectCancellation then
     let publish := if byValue then [] else ["  if (ok) {"] ++ stores.map ("  " ++ ·) ++ ["  }"]
     String.intercalate "\n" (["  int prior;", "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return " ++ failure ++ ";",
-      "  bool ok = !(" ++ failed ++ ");"] ++ publish ++
+      "  bool ok = !(" ++ failed ++ ");"] ++ dispose ++ publish ++
       ["  if (pthread_setcancelstate(prior, NULL)) abort();",
        "  return " ++ (if byValue then "ok ? " ++ success ++ " : " ++ failure else "ok") ++ ";", "}"])
+    else if layout.banks then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
+      ["  if (!ok) return " ++ failure ++ ";"] ++ stores ++ ["  return " ++ success ++ ";","}"])
     else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
   let guards := (if fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
     guardHostRanges views pointers fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) failure
   let code := typeDecl ++ (if embedded then "static inline " else "") ++ signature ++ " {\n" ++
-    String.intercalate "\n" (guards ++ descriptors ++ locals) ++ "\n" ++ finish
+    String.intercalate "\n" (guards ++ (if layout.banks then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
   let header := if byValue && !embedded then some (resultIncludes ++
       typeDecl ++ signature ++ ";\n") else none
   return { code, header, valueSignature := if header.isSome then some ⟨inputs, fields⟩ else none }

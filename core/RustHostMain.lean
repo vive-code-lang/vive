@@ -1,36 +1,24 @@
 import Vive.RustHost
 import Vive.Values.Check
-import Vive.Compiler.Scope
 import Vive.Values.Rust
 
 open Vive
 
 private abbrev RustEmitter := String → Frontend.Result String
 
-private def prepareScope (scope : Compiler.Scope) (multipleEntries : Bool) :
-    Frontend.Result (List (String × String) × RustEmitter) := do
-  match scope.frame with
-  | .partitioned =>
-    let names := scope.modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
-      match d.words with
-      | "proc" :: name :: _ => some (m.file.getD "", name)
-      | _ => none
-    let prepare := Thunk.mk fun _ => RustHost.prepareModules scope.modules
-    return (names, fun name => do (← prepare.get).2 name)
-  | .localSlots =>
-    let p ← Values.check (← Values.parseModulesForCheck scope.modules)
-    return (p.procs.map (fun s => (s.decl.origin, s.decl.name)), Values.Rust.prepareChecked p multipleEntries)
-
 private def exporter (file : String) (multipleEntries := false) : IO RustEmitter := do
   let modules ← IO.ofExcept (← Source.load file).modules
   let prepared : Frontend.Result (Std.HashMap String RustEmitter) := do
+    let (host,ordinary) := RustHost.splitModules modules
     let mut entries := {}
-    for scope in ← Compiler.scopes modules do
-      let (names, emit) ← prepareScope scope multipleEntries
-      for (origin, name) in names do
-        if scope.isInstance origin name then continue
-        if entries.contains name then throw s!"duplicate procedure '{name}'"
-        entries := entries.insert name emit
+    if host.any (fun m => m.declarations.any (·.procedure.isSome)) then
+      let (names,emit) ← RustHost.prepareModules host
+      entries := Std.HashMap.ofList (names.map fun name => (name,emit))
+    let p ← Values.check (← Frontend.program ordinary)
+    let emit := Values.Rust.prepareChecked p multipleEntries
+    for q in p.procs do
+      if entries.contains q.decl.name then throw s!"duplicate procedure '{q.decl.name}'"
+      entries := entries.insert q.decl.name emit
     return entries
   let atFile := fun (err : String) => s!"{file}: {err}"
   let entries ← IO.ofExcept (prepared.mapError atFile)

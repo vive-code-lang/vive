@@ -13,6 +13,8 @@ structure RawProc where
   header : Line
   name : String
   sig : List String
+  frame : Option Vive.Source.Signature := none
+  cold : Bool := false
   isPrivate : Bool
   body : Array Line := #[]
   byteMap : Option MapSpec := none

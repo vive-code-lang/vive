@@ -1,4 +1,4 @@
-import Vive.Compiler.Declarations
+import Vive.Frontend
 import Vive.Values.HostOwnedExport
 
 open Vive.Values
@@ -20,8 +20,8 @@ private def grants (p : Program) (source : String) : Result (List HostOwned.Gran
 def main : List String → IO UInt32
   | [source, config, metadata, output] => do
     try
-      let some (parsed, _) ← IO.ofExcept (Vive.Compiler.storageDeclarations (← Vive.Source.load source)) |
-        throw <| IO.userError "owning host entries require typed storage declarations"
+      let modules ← IO.ofExcept (← Vive.Source.load source).modules
+      let parsed ← IO.ofExcept (Vive.Frontend.declarations modules)
       let p := parsed.program
       let gs ← IO.ofExcept <| grants p (← IO.FS.readFile metadata)
       let p ← IO.ofExcept <| HostOwned.bind p gs >>= check

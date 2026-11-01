@@ -1,0 +1,17 @@
+import channel
+import workers.vive
+
+proc main in result?:word @tx @rx ok result err result
+  locals packet:word
+  set packet 7
+  set result 0
+  parallel produce packet | consume result -> done refused refused refused unstarted
+done:
+  return ok
+refused:
+  return err
+unstarted:
+  channel.close-tx
+  channel.close-rx
+  return err
+end

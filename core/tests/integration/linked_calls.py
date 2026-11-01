@@ -1,4 +1,4 @@
-"""Exercise mixed Core calls through admission, reference execution and the native ABIs."""
+"""Exercise linked Core procedures, service grants, and callable host ABIs."""
 import ctypes
 import json
 import os
@@ -29,17 +29,37 @@ def main():
         assert json.loads(run(vive, "run", ROOT, name, str(arg))) == result
         assert json.loads(run(native, "reference", ROOT, name, str(arg))) == result
     interface = json.loads(run(TOOLS / "declarations", ROOT))
-    assert {entry["name"] for entry in interface["procedures"]} == {"increment", "run_twice"}
+    assert {entry["name"] for entry in interface["procedures"]} == {"main", "bump", "increment", "run_twice", "twice"}
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"
-        program = work / "main.c"
-        program.write_text(run(native, ROOT))
-        run(cc, *flags, "-DVIVE_OBSERVE=1", program, runtime, "-o", work / "main")
-        assert json.loads(run(work / "main")) == observed
+        def service(source, cases):
+            run(vive, "check-exe", source)
+            program = work / "main.c"
+            program.write_text(run(native, source))
+            run(cc, *flags, "-DVIVE_OBSERVE=1", program, runtime, "-o", work / "main")
+            for options, status, words in cases:
+                reference = json.loads(run(vive, "run", source, *options))
+                assert reference["status"] == status and [row["word"] for row in reference["rows"]] == words, reference
+                assert json.loads(run(work / "main", *options)) == reference, (source, options, reference)
+                if "channel" in reference:
+                    sent = [8] if status == "ok" else []
+                    assert reference["channel"]["sent"] == sent and reference["channel"]["received"] == sent
+
+        service(ROOT, [([], "ok", [7, 8])])
+        service(FIXTURES / "banks.vive", [([], "ok", [33, 31])])
+        exchanges = [([], "ok", [8]), (["--channel-io-error"], "err", [0]), (["--allocation-fails"], "err", [0])]
+        service(FIXTURES / "service.vive", exchanges)
+        (work / "workers.vive").write_text((FIXTURES / "workers.vive").read_text())
+        fork = (FIXTURES / "service.vive").read_text().replace(
+            "parallel produce packet | consume result -> done refused refused refused unstarted",
+            "fork produce consume with packet @tx -> done refused",
+        ).split("unstarted:")[0] + "end\n"
+        (work / "fork.vive").write_text(fork)
+        service(work / "fork.vive", exchanges)
 
         units = work / "exports"
         run(native, "export-many", ROOT, units, "bump", "vive_bump", "run_twice", "vive_twice")
@@ -65,15 +85,25 @@ def main():
             "import storage\nproc increment in input:bytes out?:word ok = out err =\n"
             "  bytes.len out input\n  return ok\nend\n"
         )
+        def reject(path, reason):
+            result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+            assert result.returncode == 1 and reason in result.stderr, result.stderr
+
         for source, reason in [
             (leaves.replace("proc increment", "private proc increment"), "increment"),
-            (byte_leaf, "matching frame"),
-            (leaves.replace("add out input 1", "set input 0\n  add out input 1"), "matching frame"),
+            (leaves.replace(leaves[:leaves.index("proc twice")], byte_leaf), "bytes"),
         ]:
             (work / "words.vive").write_text(source)
             run(vive, "check", work / "words.vive")
-            refused = subprocess.run([vive, "check", work / "main.vive"], capture_output=True, text=True)
-            assert refused.returncode == 1 and reason in refused.stderr, refused.stderr
+            reject(work / "main.vive", reason)
+
+        mutated = leaves.replace("add out input 1", "add input input 1\n  add out input 1")
+        (work / "words.vive").write_text(mutated)
+        service(work / "main.vive", [([], "ok", [7, 9])])
+        (work / "workers.vive").write_text((FIXTURES / "workers.vive").read_text().replace(
+            "result:word @rx ok result", "result:word ok result",
+        ))
+        reject(work / "fork.vive", "grant")
 
         # An import in a sibling file cannot change an unannotated frame's vocabulary.
         (work / "words.vive").write_text(leaves)
@@ -88,7 +118,7 @@ def main():
         (work / "choice.vive").write_text("import nonexistent\n")
         bad_import = subprocess.run([vive, "check", work / "main.vive"], capture_output=True, text=True)
         assert bad_import.returncode == 1 and "nonexistent" in bad_import.stderr, bad_import.stderr
-    print("Mixed calls matched the reference, executable and both C export ABIs.")
+    print("Linked calls, private copies, bank state and FIFO workers matched the reference and native ABIs.")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import Vive.Values.Reference.FiniteWorker
 import Vive.Values.FiniteWorker.Captures
-import Vive.Values.Syntax
+import Vive.Frontend
 import Vive.Values.KeyLower
 import Vive.Values.Parallel
 import Vive.Deadlock.Effects

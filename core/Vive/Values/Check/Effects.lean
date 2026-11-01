@@ -1,3 +1,4 @@
+import Vive.Values.ValueInputs
 import Vive.Values.Check.ChildLoans
 import Vive.Values.Check.Operands
 
@@ -21,7 +22,7 @@ private def newValue (d : Proc) (s : Live) (i : Nat) : Result Unit := do
 
 private def readWord (d : Proc) (s : Live) : Arg → Result Unit
   | .lit _ => pure ()
-  | .reg i => requireState d s i true
+  | .reg i => do expectTy (slotAt d i) .word; requireState d s i true
 
 private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
@@ -85,7 +86,33 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
-  | .joinStart => pure (s, s)
+  | .bank op =>
+    match op with
+    | .save _ value => unchanged do word value; pure s
+    | .restore dst _ => unchanged do
+      expectTy (slotAt d dst) .word; fresh dst; pure (mark s dst true)
+    | .clear src => unchanged do
+      expectTy (slotAt d src) .word; available src; pure (mark s src false)
+    | .copy dst offset src start count => unchanged do
+      expectTy (slotAt d dst) .owner; expectTy (slotAt d src) .owner
+      need dst; read src; [offset,start,count].forM word; pure s
+    | .views src body => unchanged do
+      expectTy (slotAt d src) .owner; need src
+      unless System.viewStructuralOK body do throw "overlapping or invalid child views"
+      pure s
+    | .cleanup => unchanged do
+      let mut cleared := s
+      for (slot,i) in d.slots.zipIdx do
+        if !ValueInputs.retained d i && (slot.ty == .word || slot.ty == .owner) then
+          available i
+          cleared := mark cleared i false
+      pure cleared
+    | _ => throw "expected a bank operation"
+  | .protocol (.inl (.sendWord _ i)) => unchanged do expectTy (slotAt d i) .word; word (.reg i); pure s
+  | .protocol (.inl (.recvWord _ i)) => unchanged do
+    unless (slotAt d i).ty == .word do throw "channel receive requires a word destination"
+    fresh i; pure (mark s i true)
+  | .protocol _ | .choice | .joinStart => pure (s, s)
   | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
   | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)

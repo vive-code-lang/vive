@@ -1,4 +1,4 @@
-proc probe in data:owner result scratch ok data:owner result:word scratch err data:owner result:word scratch
+proc probe in data:owner result scratch ok data:owner result:word scratch:vacant err data:owner result:word scratch:vacant
   alloc scratch 2 else allocate_refused
   release scratch
   alloc scratch 0 else allocate_refused

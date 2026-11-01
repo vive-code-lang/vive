@@ -69,6 +69,7 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
   if let some foreign := p.procs.find? (·.decl.foreignSymbol.isSome) then
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
+  if proc.decl.capabilities.used then throw "host word and view entries do not supply protocol grants"
   let outputs ← proc.decl.hostEntryResults
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length⟩
 

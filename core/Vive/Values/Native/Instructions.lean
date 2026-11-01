@@ -1,3 +1,6 @@
+import Vive.Values.ValueInputs
+import Vive.NativeViews
+import Vive.Std.Native
 import Vive.Values.Native.CallOperands
 import Vive.Values.CallEffects
 import Vive.Values.Parallel.Site
@@ -130,25 +133,41 @@ def Emitter.joinTrampoline (e : Emitter) (p : Checked) (s : Parallel.Site) : Res
   let name := e.joinName s.gate
   let callee ← lookupProc p s.left.name
   let values := e.inputsByName[s.left.name]?.getD []
+  let channel := p.procs.any fun q => q.code.any fun
+    | .step (.protocol (.inl _)) .. => true
+    | _ => false
   let fields := callee.decl.args.zipIdx.map fun (formal,j) =>
     let field := if values.contains j then " s" else " *s"
     let qual := if !values.contains j && formal.ty.isBorrowed && formal.live then "const " else ""
     "  " ++ qual ++ e.layout.ctype formal.ty ++ field ++ toString j ++ ";"
   let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
-  let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
-  return String.intercalate "\n" (["typedef struct {"] ++ fields ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+  let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", "
+    ((if e.layout.banks then ["frame->banks"] else []) ++ args) ++ ")"
+  return String.intercalate "\n" (["typedef struct {"] ++ (if e.layout.banks then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
     "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
     "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
-    "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
+    (if channel then "  vive_channel_local = frame->channel;\n" else "") ++ "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
 
 def Emitter.joined (e : Emitter) (p : Checked) (s : Parallel.Site) : Result Statement := do
   let name := e.joinName s.gate
-  let fields := String.intercalate ", " ((← e.joinActuals p s.left) ++ ["false"])
+  let channel := p.procs.any fun q => q.code.any fun
+    | .step (.protocol (.inl _)) .. => true
+    | _ => false
+  let fields := String.intercalate ", " (e.bankActuals s.left.slots ++ (← e.joinActuals p s.left) ++
+    (if channel then ["vive_channel_local"] else []) ++ ["false"])
   let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++
-    String.intercalate ", " (← e.joinActuals p s.right) ++ ")"
-  return Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
-    "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ go s.unstarted,
-    "  bool right_ok = " ++ right ++ ";", "  if (pthread_join(thread, NULL)) abort();",
+    String.intercalate ", " (e.bankActuals s.right.slots ++ (← e.joinActuals p s.right)) ++ ")"
+  let total := e.proc.decl.body[s.gate]!.totalFork
+  let mayWait := p.procs.any fun q => q.code.any fun
+    | .step (.protocol (.inl (.recvWord true _))) .. | .step (.protocol (.inl (.sendWord true _))) ..
+    | .step (.protocol (.inl (.channel (.send true _)))) .. | .step (.protocol (.inl (.channel (.recv true _)))) ..
+    | .step (.protocol (.inr (.inl .poll))) .. => true
+    | _ => false
+  let failed := if !total then go s.unstarted else if mayWait then "_Exit(70);" else
+    Statement.text ("{ " ++ name ++ "(&frame); " ++ (if channel then "vive_channel_local = frame.channel; " else "") ++ "thread_started = false; }")
+  return Statement.join "\n" ["{", "  bool thread_started = true;", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
+    "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ failed,
+    "  bool right_ok = " ++ right ++ ";", "  if (thread_started && pthread_join(thread, NULL)) abort();",
     "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
     "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
 
@@ -238,6 +257,26 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     if writes.isEmpty then return guarded (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       guarded "d != 0" (String.intercalate " " writes) ++ " }"
+  | .bank op =>
+    match op with
+    | .save i value => return success s!"vive_save({e.bank i}, {a value});"
+    | .restore dst i => return cond s!"vive_restore({e.bank i}, &{r dst})" yes no
+    | .clear _ => return go yes
+    | .copy dst offset src start count =>
+      return cond s!"vive_copy_cells({r dst}.data, {r dst}.len, {a offset}, {r src}.data, {r src}.len, {a start}, {a count}, false)" yes no
+    | .views i body => return Statement.join " " (NativeViews.emitCells (r i ++ ".data") (r i ++ ".len") yes no body)
+    | .cleanup =>
+      let owners := e.proc.unwind[pc]!.filter fun i => e.proc.decl.slots[i]!.ty == .owner
+      let drops := owners.map fun i => (if e.layout.banks then s!"vive_retire({e.bank i}); " else "") ++ e.layout.drop .owner (r i)
+      let forget := if e.layout.banks then ((List.range e.proc.decl.slots.length).filter (!ValueInputs.retained e.proc.decl ·)).map fun i => s!"vive_forget_saved({e.bank i});" else []
+      return success (String.intercalate " " (drops ++ forget))
+    | _ => throw "expected a bank operation"
+  | .choice => return cond "vive_branch" yes no
+  | .protocol op =>
+    match ← Vive.Std.Native.lower op r with
+    | .test expr => return cond expr yes no
+    | .step code ok => return Statement.join " " (code.map Statement.text ++ [go (if ok then yes else no)])
+    | .system _ => throw "expected a library operation"
   | .joinStart => e.joined p (← Parallel.site e.proc pc)
   | .cmp f x y =>
     let test := C.compare f (a x) (a y)
@@ -257,8 +296,13 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let i := r index
     return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
       guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
-  | .move src dst => return success (e.layout.transfer (← e.typeAt src) (r dst) (r src))
-  | .drop i => return success (e.layout.drop (← e.typeAt i) (r i))
+  | .move src dst =>
+    let exchange := if e.layout.banks then s!"vive_swap_banks({e.bank src}, {e.bank dst}); " else ""
+    return success (exchange ++ e.layout.transfer (← e.typeAt src) (r dst) (r src))
+  | .drop i =>
+    let type ← e.typeAt i
+    let retire := if e.layout.banks && type == .owner then s!"vive_retire({e.bank i}); " else ""
+    return success (retire ++ e.layout.drop type (r i))
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
@@ -269,11 +313,16 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
       return e.layout.transfer (← e.typeAt i) (r i) (r src ++ ".f" ++ toString f)
     return success (String.intercalate " " assigns)
-  | .alloc i n => return cond ("vv_owner_new(&" ++ r i ++ ", " ++ a n ++ ")") yes no
+  | .alloc i n =>
+    let allocate := s!"vv_owner_new(&{r i}, {a n})"
+    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vive_issue({e.bank i});"
+    return cond allocate yes no
   | .fromWords i words =>
     let initial := if words.isEmpty then "NULL" else
       "(const uint64_t[]){" ++ String.intercalate ", " (words.map a) ++ "}"
-    return cond ("vv_owner_from(&" ++ r i ++ ", " ++ initial ++ ", " ++ toString words.length ++ ")") yes no
+    let allocate := s!"vv_owner_from(&{r i}, {initial}, {words.length})"
+    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vive_issue({e.bank i});"
+    return cond allocate yes no
   | .store i idx val =>
     let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
     return if ranges.admits hot pc i idx || e.stores.any (·.admits pc i idx) then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
@@ -370,7 +419,9 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     return guarded (c ++ ".kept != 0") (r dst ++ " = &" ++ cell ++ ";")
   | .init i n | .reserve i n =>
     let args := "(&" ++ r i ++ ", " ++ a n
-    if (← e.typeAt i) == .owner then return cond ("vv_owner_grow" ++ args ++ ")") yes no
+    if (← e.typeAt i) == .owner then
+      let gate := if e.layout.banks then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
+      return cond (gate ++ "vv_owner_grow" ++ args ++ ")") yes no
     let elem ← elemType e i
     let operation := match op, ← e.typeAt i with
       | .init .., _ => "buffer_init" | _, .slots _ => "slots_reserve" | _, _ => "buffer_reserve"
@@ -473,11 +524,17 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let (actuals, guards) ← e.callActuals name callee.decl.args args windows
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
-    let arguments := "(" ++ String.intercalate ", " actuals.toList ++ ")"
+    let arguments := "(" ++ String.intercalate ", " (e.bankActuals args ++ actuals.toList) ++ ")"
     let invocation := target ++ arguments
     if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
       let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
       return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
+    let channel := callee.decl.capabilities.entry.1.2
+    if !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx) then
+      let fault : Statement ← if e.faulty.contains name then do
+        pure (" if (status < 0) " ++ (← e.faultJump plans pc args)) else pure ""
+      return check ++ "{ struct vive_channel_observation saved = vive_channel_local; int status = " ++
+        invocation ++ "; vive_channel_local = saved;" ++ fault ++ " " ++ cond "status" yes no ++ " }"
     unless e.faulty.contains name do
       let call := cond invocation yes no
       if !e.direct.contains pc && (e.inlineCalls.contains pc || FixedTripCalls.selects e.proc callee args) then

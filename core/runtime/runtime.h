@@ -39,20 +39,36 @@ static inline uint64_t vive_ctz(uint64_t word) {
 /* Both offsets may equal the end for an empty copy. Subtract after testing
    the offset so a wrapping sum cannot pass the check. The emitter supplies
    disjoint as a constant from the checked owners and ranges. */
-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
-                             const struct vive_row *src, uint64_t s, uint64_t n,
-                             bool disjoint) {
-    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
-        s > src->v.owner.length || n > src->v.owner.length - s)
+static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+                                   uint64_t n, bool disjoint) {
+    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
         return false;
     if (n) {
-        uint64_t *to = dst->v.owner.cells + d;
-        const uint64_t *from = src->v.owner.cells + s;
-        if (disjoint) memcpy(to, from, n * sizeof *to);
-        else memmove(to, from, n * sizeof *to);
+        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+        else memmove(dst + d, src + s, n * sizeof *dst);
     }
     return true;
 }
+
+static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+                             const struct vive_row *src, uint64_t s, uint64_t n,
+                             bool disjoint) {
+    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+}
+
+static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+    struct vive_row tmp = *a;
+    *a = *b;
+    *b = tmp;
+}
+
+bool vive_heap_enabled(void);
+bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+void vive_issue(struct vive_row *row);
+void vive_retire(struct vive_row *row);
+void vive_init_private(struct vive_row *rows, size_t count);
 
 void vive_init(struct vive_row *rows, size_t count);
 void vive_dispose(struct vive_row *rows, size_t count);

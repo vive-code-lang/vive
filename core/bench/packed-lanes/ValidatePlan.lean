@@ -1,6 +1,6 @@
 import Vive.Values.Check
 import Vive.Values.PackedLane
-import Vive.Values.Syntax
+import Vive.Frontend
 open Vive.Values
 
 private def checkEntry (p : Checked) (f : CheckedProc) (plan : PackedLane.Plan p f) : IO Nat := do

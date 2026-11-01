@@ -25,7 +25,7 @@ def Emitter.foreignBody (e : Emitter) (name symbol : String) (records : List Rec
         (if e.valueInputs.contains i then "" else "*") ++ arg i
     else e.layout.ctype s.ty ++ (if e.valueInputs.contains i then " " else " *restrict ") ++ arg i
   let signature := "static inline bool " ++ name ++ "(" ++
-    HostABI.cParameters params ++ ")"
+    HostABI.cParameters ((if e.layout.banks then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";"
   let actuals := args.flatMap fun (s, i) =>
     if s.ty.isByteView then

@@ -1,6 +1,6 @@
 import SplitWrapper
 import Vive.Values.Check
-import Vive.Values.Syntax
+import Vive.Frontend
 
 open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine TypedSplit.SplitWrapper
 

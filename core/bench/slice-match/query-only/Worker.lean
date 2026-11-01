@@ -1,6 +1,6 @@
 import Vive.Values.Check
 import Vive.Values.KeyLower
-import Vive.Values.Syntax
+import Vive.Frontend
 
 open Vive.Values
 

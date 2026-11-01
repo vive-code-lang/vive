@@ -1,0 +1,30 @@
+proc main in left?:word right?:word ok left right err left right
+  set left 10
+  set right 30
+  call remember with right left else refused
+  call erase right else refused
+  restore left left else refused
+  add right right 1
+  return ok
+refused:
+  return err
+end
+
+private proc remember in val input:word mark:word ok = err =
+  add input input 2
+  call increment else refused
+  save mark input
+  return ok
+refused:
+  return err
+end
+
+private proc increment in value:word ok = err =
+  add value value 1
+  return ok
+end
+
+private proc erase in val value:word ok = err =
+  cleanup
+  return ok
+end

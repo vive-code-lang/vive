@@ -1,4 +1,4 @@
-import Vive.Values.Syntax
+import Vive.Frontend
 import Vive.Values.Run
 
 open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine

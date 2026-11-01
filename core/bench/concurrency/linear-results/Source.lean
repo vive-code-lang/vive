@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Syntax
+import Vive.Frontend
 import Vive.Values.Run
 
 namespace Vive.Values.LinearResult

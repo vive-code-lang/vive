@@ -15,7 +15,7 @@ def initial (n : Nat) : State := (List.range n).map Row.empty
 
 export IR (Arg Cmp)
 
-abbrev Bin := IR.Bin .partitioned
+abbrev Bin := IR.Bin
 
 def trailingZeros (v : Word) : Word :=
   BitEnd.low.count v

@@ -264,6 +264,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let d ← readArg slots b
     if d == 0 then return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
+  | .bank _ | .protocol _ | .choice => throw "protocol operation requires an executable schedule"
   | .joinStart => return ⟨policy.admitParallel, slots, mem⟩
   | .cmp fn a b => do return ⟨fn.eval (← readArg slots a) (← readArg slots b), slots, mem⟩
   | .lookup index table => do

@@ -1,4 +1,4 @@
-import Vive.Frontend
+import Vive.Frontend.Model
 import Vive.System
 
 namespace Vive.Frontend

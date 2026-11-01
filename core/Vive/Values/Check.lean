@@ -1,3 +1,5 @@
+import Vive.Values.Check.Dispatch
+import Vive.Values.Check.Capabilities
 import Vive.Values.ByteMap
 import Vive.Values.Check.Flow
 import Vive.Values.Check.Resolve
@@ -58,6 +60,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
   let resolved := p.procs.map fun d => show Result (CheckedProc × Proc) from do
     if d.foreignSymbol.isSome || d.isMethod then
       return ({ decl := d, code := #[] }, d)
+    let d ← Check.dispatch bodyCalls d
     let d ← ScalarInputs.expandLiterals d
     let d ← ScalarOutputs.expand bodyCalls d
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
@@ -91,6 +94,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
   checkDisposal safety instances
   Parallel.check safety instances
   checkTables checked
+  Capabilities.check checked
   return finish sourceScope sourceMethods checked
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/

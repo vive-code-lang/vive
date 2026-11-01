@@ -1,3 +1,4 @@
+import Vive.Frontend.Layouts
 import Vive.Source.Module
 import Vive.Frontend.Frames
 import Vive.Std.Manifest
@@ -14,7 +15,7 @@ abbrev Line := Source.Line
 structure Procedure where
   header : Line
   name : String
-  signature : List String
+  signature : Source.Signature
   cold : Bool := false
   isPrivate : Bool := false
   imports : List Library := []
@@ -29,28 +30,22 @@ structure Document where
   deriving Inhabited, Repr
 
 private def addStatement (p : Procedure) (ln : Line) : Result Procedure := do
-  let first := ln.words.head!
-  if first.endsWith ":" then
-    let name ← (SourceSlots.identifier (first.dropRight 1)).mapError (fun e => s!"{ln.location}: {e}")
-    if p.labels.any (fun l => l.1 == name) then
-      ln.problem s!"duplicate label '{name}' in {p.name}"
-    let p := { p with labels := p.labels ++ [(name, p.body.size)] }
-    let rest := ln.words.tail!
-    if rest.isEmpty then return p
-    return { p with body := p.body.push { ln with words := rest } }
+  let (label, words) := Source.statement ln.words
+  if let some label := label then
+    let name ← (SourceSlots.identifier label).mapError (fun e => s!"{ln.location}: {e}")
+    if p.labels.any (fun l => l.1 == name) then ln.problem s!"duplicate label '{name}' in {p.name}"
+    let p := {p with labels := p.labels ++ [(name, p.body.size)]}
+    if words.isEmpty then return p
+    return {p with body := p.body.push {ln with words}}
   return { p with body := p.body.push ln }
 
 def parseModule (module : Source.Module) : Result Document := do
-  let mut program : Document := {}
+  let mut program : Document := {frames := (← Layouts.frames [module]).toArray}
   let mut imports : List Library := []
   for d in module.declarations do
     let ln := d.header
     match d.words with
-    | "frame" :: name :: fields =>
-      if d.isPrivate then ln.problem "expected an import, frame, or procedure declaration"
-      let frame ← (FrameSyntax.declare (module.file.getD "") name fields).mapError fun e => s!"{ln.location}: {e}"
-      let frame ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") frame
-      program := { program with frames := program.frames.push frame }
+    | "frame" :: _ => pure ()
     | ["import", name] =>
       if d.isPrivate then ln.problem "expected an import, frame, or procedure declaration"
       unless program.procs.isEmpty && program.frames.isEmpty do ln.problem "imports must precede declarations"
@@ -59,12 +54,11 @@ def parseModule (module : Source.Module) : Result Document := do
       else
         let lib ← (Library.resolve name).mapError (fun e => s!"{ln.location}: {e}")
         imports := lib :: imports
-    | "proc" :: rawName :: sig =>
-      let name ← (SourceSlots.identifier rawName).mapError (fun e => s!"{ln.location}: {e}")
-      let (cold, signature) := match sig with
-        | "cold" :: rest => (true, rest)
-        | _ => (false, sig)
-      let proc ← d.body.foldlM addStatement { header := ln, name, signature, imports, cold, isPrivate := d.isPrivate }
+    | "proc" :: _ =>
+      let some source := d.procedure | ln.problem "expected a procedure signature"
+      let name ← (SourceSlots.identifier source.name).mapError (fun e => s!"{ln.location}: {e}")
+      let proc ← d.body.foldlM addStatement {
+        header := ln, name, signature := source.frame, imports, cold := source.cold, isPrivate := d.isPrivate }
       if proc.body.isEmpty then ln.problem s!"empty procedure {name}"
       if proc.labels.any (fun l => l.2 ≥ proc.body.size) then
         ln.problem s!"label without an instruction at end of {name}"

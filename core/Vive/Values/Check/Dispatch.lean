@@ -1,0 +1,40 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Values.Methods
+import Vive.Source.Call
+
+namespace Vive.Values.Check
+
+/-- Add a comparison and a checked call for each arm. Authored PCs keep their
+    labels, and every added block carries the dispatch site's source location. -/
+def dispatch (scope : ProcedureScope) (p : Proc) : Result Proc := do
+  let mut code := p.body
+  let mut labels := p.labels
+  for (line,pc) in p.body.toList.zipIdx do
+    let op :: tag :: "in" :: rest := line.words | continue
+    if op != "dispatch" && op != "taildispatch" then continue
+    let (arms,tail) ← if op == "dispatch" then Vive.Source.splitClause "with" rest else
+      pure (rest.takeWhile (· != "->"),rest.dropWhile (· != "->"))
+    let (args,edges) ← Vive.Source.splitClause "->" tail
+    let (ok,no,bad) ← match op,edges with
+      | "dispatch",[yes,no] => pure (yes,no,no)
+      | "dispatch",[yes,no,bad] => pure (yes,no,bad)
+      | "taildispatch",[bad] => pure (s!"dispatch {pc} ok",s!"dispatch {pc} err",bad)
+      | _,_ => throw s!"{line.location}: invalid dispatch continuations"
+    let first :: _ := arms | throw s!"{line.location}: dispatch needs at least one target"
+    let original ← scope.resolve p.origin first
+    let name := fun (n : Nat) => s!"dispatch {pc} test {n}"
+    code := code.set! pc {line with words := ["jump",name 0]}
+    for (target,i) in arms.zipIdx do
+      let callee ← scope.resolve p.origin target
+      unless Methods.sameFrame original [] callee do throw s!"{line.location}: dispatch targets must have the same input and output slot types"
+      let arm := s!"dispatch {pc} arm {i}"
+      let next := if i+1 == arms.length then bad else name (i+1)
+      labels := labels ++ [(name i,code.size),(arm,code.size+1)]
+      code := code.push {line with words := ["eq",tag,toString i,"->",arm,next]}
+      code := code.push {line with words := ["call",target] ++ args ++ ["->",ok,no], grants := (Vive.Source.Call.parse args).grants, tailCall := op == "taildispatch"}
+    if op == "taildispatch" then
+      labels := labels ++ [(ok,code.size),(no,code.size+1)]
+      code := code ++ #[{line with words := ["return","ok"]},{line with words := ["return","err"]}]
+  return {p with body := code,labels}
+
+end Vive.Values.Check

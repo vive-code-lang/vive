@@ -1,3 +1,5 @@
+import Vive.Source.Call
+import Vive.Values.ValueInputs
 import Vive.Values.Aliases
 import Vive.Values.Check.Operands
 import Vive.Values.SourceScope
@@ -137,8 +139,8 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTa
     | some ts => pure ts
     | none => spellings.mapM (parseTy d.params)
   let readActuals := fun () => do
-    unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
-    names.zipIdx.mapM fun (token, i) => callActual d token i
+    let actuals ← (Vive.Source.Call.parse names).bind name (ValueInputs.bindings d) callee.args.length
+    actuals.zipIdx.mapM fun (token, i) => callActual d token i
   let inferredActuals ← if !callee.params.isEmpty && types.isEmpty && spellings.isEmpty then
     some <$> readActuals () else pure none
   let types ← match inferredActuals with
@@ -156,6 +158,11 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTa
   let actuals ← match inferredActuals with
     | some actuals => pure actuals
     | none => readActuals ()
+  for ((i,_), formal) in actuals.zip callee.args do
+    let actual := (slotAt d i).brand
+    let owned := fun (b : Option Vive.Source.Brand) => b.all (·.owner == d.origin)
+    unless actual == formal.brand || (d.origin == callee.origin && owned actual && owned formal.brand) do
+      throw s!"frame mismatch calling '{name}' at '{formal.name}'"
   let indices := actuals.map Prod.fst
   let windows := actuals.filterMap Prod.snd
   if windows.isEmpty then

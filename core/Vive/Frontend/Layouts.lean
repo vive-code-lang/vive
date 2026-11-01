@@ -1,0 +1,168 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.FrameSyntax
+import Vive.Source.Module
+import Vive.Source.Call
+
+namespace Vive.Frontend.Layouts
+
+open Source (Formal Signature)
+
+/-- Resolve named layouts in their defining file. Hidden fields receive an
+    internal binding that an instruction in another file cannot spell. -/
+def frames (modules : List Source.Module) : Except String (List FrameSyntax.Frame) := do
+  let mut frames := []
+  for m in modules do
+    for d in m.declarations do
+      if let "frame" :: name :: fields := d.words then
+        if frames.any (fun f : FrameSyntax.Frame => f.name == name) then d.header.problem s!"duplicate frame '{name}'"
+        if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
+        let f ← (FrameSyntax.declare (m.file.getD "") name fields).mapError fun e => s!"{d.header.location}: {e}"
+        let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
+        f.checkLayouts
+        frames := f :: frames
+  return frames.reverse
+
+private def nameOf (field : FrameCalls.Slot) (visible : String) :=
+  if visible.isEmpty then s!"(private field {field.name})" else field.name
+
+private def groups (frames : List FrameSyntax.Frame) (origin : String) (p : Source.Procedure) :
+    Except String (Source.Procedure × List (String × String)) := do
+  unless p.frame.entry.any (fun f => f matches .group _) ||
+      (p.frame.ok.fields ++ p.frame.err.fields).any (·.startsWith "%") do return (p,[])
+  let layout ← FrameSyntax.entry frames (p.frame.entry.map (·.entryToken))
+  let symbol : FrameCalls.Proc := ⟨p.name,origin,false,layout.slots⟩
+  let fields := layout.slots.zip (FrameSyntax.visible frames symbol)
+  let names := fields.map fun (f,visible) => (f.name,nameOf f visible)
+  let rename := fun token =>
+    match token.splitOn ":" with
+    | name :: rest => String.intercalate ":" ((names.lookup name |>.getD name) :: rest)
+    | [] => token
+  let mut entry : List Source.Field := []
+  for field in p.frame.entry do
+    match field with
+    | .slot f => entry := entry ++ [.slot f]
+    | .capability token => entry := entry ++ [.capability token]
+    | .group token =>
+      let members ← FrameSyntax.entry frames [token]
+      for (member,state) in members.slots.zip members.tokens do
+        let some (name,k) := member.brand | throw "missing layout field"
+        let some group := frames.find? (·.name == name) | throw s!"unknown frame '{name}'"
+        let some f := group.fields[k]? | throw "missing layout member"
+        let kind := match f.kind with | .word => some "word" | .owner => some "owner" | .vacant => none
+        let field : Formal := {
+          name := (names.lookup f.name).getD f.name, type := kind
+          live := state.contains ':', brand := some ⟨name,k,group.origin⟩ }
+        entry := entry ++ [.slot field]
+  let exit := fun (e : Source.Exit) => do
+    let tokens ← e.fields.flatMapM fun token => do
+      let ws ← FrameSyntax.exitTokens frames symbol [token]
+      if token.startsWith "%" then return (ws.filter (·.contains ':')).map rename
+      return ws.map rename
+    return {e with fields := tokens}
+  return ({p with frame := ⟨entry,← exit p.frame.ok,← exit p.frame.err⟩}, names)
+
+private def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
+    (line : Source.Line) : Except String Source.Line := do
+  let (label,words) := Source.statement line.words
+  let expand := fun (args : List String) => args.flatMapM fun token => do
+    if token.startsWith "%" then
+      return (← FrameSyntax.cutTokens frames [token]).map fun name => (names.lookup name).getD name
+    return [token]
+  let words ← match words with
+    | op :: rest =>
+      if ["call","tail","fork","dispatch","taildispatch","parallel"].contains op then pure (op :: (← expand rest))
+      else pure words
+    | [] => pure []
+  return {line with words := (label.map (· ++ ":")).toList ++ words}
+
+abbrev Site := String × String
+private abbrev SlotId := Site × String
+
+/-- A bare formal has no declared type. Word/owner uses constrain its type
+    across ordinary calls, including a recursive cycle and a fork. -/
+private def infer (modules : List Source.Module) : Except String (List Source.Module) := do
+  let mut declarations : Std.HashMap Site Source.Procedure := {}
+  let mut publicNames : Std.HashMap String Site := {}
+  let mut facts : Std.HashMap SlotId String := {}
+  let mut adjacent : Std.HashMap SlotId (List SlotId) := {}
+  let mut unresolved := false
+  for m in modules do
+    let file := m.file.getD ""
+    for d in m.declarations do
+      let some p := d.procedure | continue
+      let name := (p.name.splitOn "<").head!
+      let site := (file,name)
+      declarations := declarations.insert site p
+      unless d.isPrivate do publicNames := publicNames.insert name site
+      for f in p.frame.formals do
+        if let some type := f.type <|> p.frame.resultType f.name then facts := facts.insert (site,f.name) type
+        else unresolved := true
+  unless unresolved do return modules
+  for m in modules do
+    let file := m.file.getD ""
+    for d in m.declarations do
+      let some p := d.procedure | continue
+      let site := (file,(p.name.splitOn "<").head!)
+      let formals := p.frame.formals.map (·.name)
+      for line in d.body do
+        let words := (Source.statement line.words).2
+        let args := words.takeWhile fun w => w != "else" && w != "->" && w != "?"
+        let owners := match args with
+          | op :: slot :: _ => match op with
+            | "alloc" | "grow" | "release" | "store" | "views" | "owner.new" | "owner.grow"
+            | "owner.from" | "owner.store" => [slot]
+            | "load" | "owner.load" | "owner.len" => (args[2]?).toList
+            | "copy" => slot :: (args[3]?).toList
+            | _ => []
+          | _ => []
+        for name in owners do
+          if formals.contains name && !facts.contains (site,name) then facts := facts.insert (site,name) "owner"
+        let mut equal := []
+        let calls := match args with
+          | "call" :: name :: xs | "tail" :: name :: xs => [(name,Source.Call.parse xs)]
+          | "fork" :: left :: right :: "with" :: xs =>
+            let first := Source.Call.parse ("with" :: xs)
+            [(left,first),(right,⟨some (formals.filter (!(first.operands.getD []).contains ·)),[]⟩)]
+          | _ => []
+        for (raw,call) in calls do
+          let name := (raw.splitOn "<").head!
+          let target := if declarations.contains (file,name) then some (file,name) else publicNames[name]?
+          let some callee := target | continue
+          let inputs := declarations[callee]!.frame.formals
+          let xs := call.operands.getD (formals.take inputs.length)
+          for (x,f) in xs.zip inputs do
+            if formals.contains x then equal := ((site,x),(callee,f.name)) :: equal
+        if let ["move",x,y] := args then
+          if formals.contains x && formals.contains y then equal := ((site,x),(site,y)) :: equal
+        for (x,y) in equal do
+          adjacent := adjacent.alter x (fun v => some (y :: v.getD []))
+          adjacent := adjacent.alter y (fun v => some (x :: v.getD []))
+  let mut work := facts.toList
+  while !work.isEmpty do
+    let (id,type) := work.head!
+    work := work.tail!
+    if type != "word" && type != "owner" then continue
+    for other in adjacent[id]?.getD [] do
+      unless facts.contains other do
+        facts := facts.insert other type
+        work := (other,type) :: work
+  return modules.map fun m => {m with declarations := m.declarations.map fun d => Id.run do
+    let some p := d.procedure | return d
+    let site := (m.file.getD "",(p.name.splitOn "<").head!)
+    let entry := p.frame.entry.map fun
+      | .slot f => Source.Field.slot {f with type := f.type.orElse (fun _ => facts[(site,f.name)]?)}
+      | field => field
+    return {d with procedure := some {p with frame := {p.frame with entry}}}}
+
+def resolve (modules : List Source.Module) : Except String (List Source.Module) := do
+  let schemas ← frames modules
+  if schemas.isEmpty then return ← infer modules
+  let expanded ← modules.mapM fun m => do
+    let declarations ← m.declarations.mapM fun d => do
+      let some p := d.procedure | return d
+      let (p,names) ← (groups schemas (m.file.getD "") p).mapError fun e => s!"{d.header.location}: {e}"
+      return {d with procedure := some p, body := ← d.body.mapM (bindingLines schemas names)}
+    return {m with declarations}
+  infer expanded
+
+end Vive.Frontend.Layouts

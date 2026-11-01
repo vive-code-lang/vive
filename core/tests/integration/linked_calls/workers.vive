@@ -1,0 +1,40 @@
+import channel
+
+proc produce in val packet:word @tx ok packet err packet
+  locals data:owner out:word
+  owner.from data packet else close_failed
+  call increment_owner with data out else release_failed
+  drop data
+  channel.send out else close_failed
+  channel.close-tx
+  return ok
+release_failed:
+  drop data
+close_failed:
+  channel.close-tx
+  return err
+end
+
+private proc increment_owner in source:owner out?:word ok = out err =
+  owner.load out source 0 else refused
+  call increment_word out else refused_after_read
+  return ok
+refused_after_read:
+  drop out
+refused:
+  return err
+end
+
+private proc increment_word in w:word ok = err =
+  add w w 1
+  return ok
+end
+
+proc consume in result:word @rx ok result err result
+  channel.recv result else refused
+  channel.close-rx
+  return ok
+refused:
+  channel.close-rx
+  return err
+end

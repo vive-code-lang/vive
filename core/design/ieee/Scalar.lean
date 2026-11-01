@@ -1,5 +1,5 @@
 import Reference
-import Vive.Values.Syntax
+import Vive.Frontend
 
 /-! A checked, straight-line scalar region. A register's type is part of its
     index. A typed instruction cannot read a word or a different precision

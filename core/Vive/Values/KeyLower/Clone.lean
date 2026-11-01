@@ -62,6 +62,7 @@ def clone (p : Checked) (named : List (ProcInstance Ã— String)) (nameAt : Nat â†
             pure ([["set", temp, slot key], ["set", slot dst, "0"], ["call", keyName .hash t, temp, slot dst] ++ targets],
               some ({ name := temp, ty := .word } : Slot))
           else pure ([["set", slot dst, "0"], ["call", keyName .hash t, slot key, slot dst] ++ targets], none)
+        | .choice => pure ([["branch", blockName yes, blockName no]], none)
         | .equal left right =>
           if left == right then pure ([["jump", blockName yes]], none)
           else

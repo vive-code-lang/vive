@@ -251,19 +251,25 @@ private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel
     if scratch.mayHold id i then some s!"    vive_forget_saved(&rows[{i}]);" else none
   let wrapper ← host libs forget
   let includes := (["#include \"runtime.h\""] ++ libs.linked.map (fun lib => s!"#include \"{lib.name}.h\""))
+  let product := ops.any fun | .inl (.system (.bin .mulHi ..)) => true | _ => false
+  let shifts := ops.filterMap fun | .inl (.system (.bin (.ashr width) ..)) => some width | _ => none
+  let includes := includes ++ (if product then ["#include \"values.h\""] else []) ++ shifts.eraseDups.map (C.signedHelper "")
   let promoted := Optimize.ScalarFrame.analyze procedures scratch entryReturns
   let definitions ← procedures.mapM fun proc =>
     procedure libs entryReturns scratch (promoted.contains proc.id) proc
   return ⟨includes ++ declarations p procedures, definitions ++ [String.intercalate "\n" wrapper]⟩
+
+def observation (libs : Std.Native.Libraries) (count : Nat) : List String :=
+  if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
+    [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
+    libs.reported.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
 
 /-- Both the executable boundary and the instructions below come from the
     admitted core program. C source printing and the C toolchain remain trusted. -/
 def lowerExecutable (p : LowLevel.Checked) (entry : LowLevel.Executable p) : Frontend.Result C.TranslationUnit :=
   translationUnit p entry.mainId entry.grants fun libs forget => do
     let count := entry.grants.slots
-    let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
-      [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
-      libs.reported.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
+    let report := observation libs count
     return ["int main(int argc, char **argv) {",
       "    if (!vive_config(argc, argv)) return 2;",
       s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",

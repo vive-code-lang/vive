@@ -47,6 +47,7 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
       obtain ⟨instances,enumerated,h⟩ := bind_success h
       obtain ⟨_,disposed,h⟩ := bind_success h
       obtain ⟨_,parallel,h⟩ := bind_success h
+      obtain ⟨_,_,h⟩ := bind_success h
       obtain ⟨_,_,returned⟩ := bind_success h
       have output : raw = checked := Except.ok.inj returned
       subst checked
@@ -59,6 +60,7 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
       obtain ⟨_,_,h⟩ := bind_success h
       obtain ⟨_,disposed,h⟩ := bind_success h
       obtain ⟨_,parallel,h⟩ := bind_success h
+      obtain ⟨_,_,h⟩ := bind_success h
       obtain ⟨_,_,returned⟩ := bind_success h
       have output : raw = checked := Except.ok.inj returned
       subst checked

@@ -129,14 +129,17 @@ theorem row_refines (owned : r.val = .owner epoch old) (width : old.size < 2^64)
     rfl
   · rw [if_neg h, if_neg (fun accepted => h ((permits_iff width).mpr accepted))]
 
-private def Access.emit (slot : Nat) : Access → String
-  | .load i => s!"(void)r[{slot}].v.owner.cells[UINT64_C({i})];"
-  | .store i v => s!"r[{slot}].v.owner.cells[UINT64_C({i})] = UINT64_C({v});"
+private def Access.emit (cells : String) : Access → String
+  | .load i => s!"(void){cells}[UINT64_C({i})];"
+  | .store i v => s!"{cells}[UINT64_C({i})] = UINT64_C({v});"
 
-def emit (slot yes no : Nat) (body : Memory.Program) : List C.Statement := Id.run do
+def emitCells (cells length : String) (yes no : Nat) (body : Memory.Program) : List C.Statement := Id.run do
   let needed := requiredCells body
   if !viewStructuralOK body || needed ≥ 2^64 then return [C.go no]
-  let guard := if needed = 0 then [] else [s!"if (r[{slot}].v.owner.length < UINT64_C({needed})) " ++ C.go no]
-  return guard ++ (lower body).map (C.Statement.text ∘ Access.emit slot) ++ [C.go yes]
+  let guard := if needed = 0 then [] else [s!"if ({length} < UINT64_C({needed})) " ++ C.go no]
+  return guard ++ (lower body).map (C.Statement.text ∘ Access.emit cells) ++ [C.go yes]
+
+def emit (slot yes no : Nat) (body : Memory.Program) :=
+  emitCells s!"r[{slot}].v.owner.cells" s!"r[{slot}].v.owner.length" yes no body
 
 end Vive.NativeViews

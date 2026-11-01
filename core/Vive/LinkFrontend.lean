@@ -1,4 +1,4 @@
-import Vive.Frontend
+import Vive.Frontend.Model
 import Vive.LinkProgram
 
 /-! The executable theorem here describes a host that supplies both FIFO ends. -/

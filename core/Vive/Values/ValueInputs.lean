@@ -51,16 +51,28 @@ def bodyScope (d : Proc) : Proc := Id.run do
     | some name => { s with name }
     | none => s
   return { d with
-    args := d.args.map (fun s => { s with name := formal s.name })
+    args := d.args.map (fun s =>
+      let binding := if d.valueInputs.contains s.name then some (.value s.name)
+        else if d.stagedResults.contains s.name then some (.result s.name) else s.binding
+      {s with name := formal s.name, binding})
     locals
     yes := d.yes.map formal
     no := d.no.map formal }
+
+/-- The caller's retained word sits outside the body-visible copies. -/
+def retained (d : Proc) (i : Nat) := d.args[i]?.any fun s =>
+  (s.binding matches some (.value _)) || d.valueInputs.contains s.name
+
+/-- Omitted operands bind source formals in declaration order, including a
+    private by-value copy or staged result when checking its body. -/
+def bindings (d : Proc) : List String := d.args.map fun s =>
+  (s.binding.map FormalBinding.name).getD s.name
 
 /-- Restore the source names after a specialized body has been rechecked.
     Its concrete slot types, generated locals and instruction indices stay intact. -/
 def publicScope (specialized source : Proc) : Proc :=
   { specialized with
-    args := (specialized.args.zip source.args).map fun (arg, formal) => { arg with name := formal.name }
+    args := (specialized.args.zip source.args).map fun (arg, formal) => { arg with name := formal.name, binding := formal.binding }
     locals := specialized.locals.map fun s =>
       if source.valueInputs.contains s.name then { s with name := copySlot s.name }
       else if source.stagedResults.contains s.name then { s with name := StagedResults.workingSlot s.name }

@@ -75,6 +75,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   let buffer := bufferSlot d
   if let name :: target :: args := words then
     if name.startsWith "fp." then return ← resolveScalar d name target args
+  if let name :: _ := words then
+    if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
+      return .protocol (← Vive.Std.Primitives.lower d.imports (d.slots.map (·.name)) words)
+  if ["save","restore","copy","views","cleanup","clear"].contains (words.headD "") then
+    return .bank (← Frontend.systemPrimitive (d.slots.map (·.name)) words)
   match words with
   | ["parallel dispatch"] => return .joinStart
   | ["set", x, a] => return .set (← dst x) (← w a)
@@ -91,6 +96,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
     if (slotAt d src).ty.isBorrowed then throw "borrowed values cannot be moved"
     expectTy (slotAt d target) (slotAt d src).ty
     return .move src target
+  | ["release", name] => return .drop (← typedSlot d name .owner)
   | ["drop", name] =>
     let src ← i name
     if (slotAt d src).ty.isBorrowed && src < d.args.length && (slotAt d src).loanFrom.isNone then
@@ -99,11 +105,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
   | "call" :: spec :: names => resolveCall p scope methods d spec names callTypes
-  | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
-  | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
+  | ["alloc", a, b] | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
+  | ["grow", a, b] | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
-  | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
-  | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
+  | ["store", a, b, c] | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
+  | ["load", a, b, c] | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
   | ["owner.len", a, b] => return .len (← dst a) (← typedSlot d b .owner)
   | ["ref.local", a, b] =>
     let src ← i b
@@ -214,6 +220,7 @@ def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTa
   | ["return", "ok"] => return .ret true
   | ["return", "err"] => return .ret false
   | ["fault"] => return .fault
+  | ["branch", yes, no] => return .step .choice (← label yes) (← label no)
   | ["jump", target] => return .jump (← label target)
   | ws =>
     let (words, suffix) := ws.span (fun s => s != "->" && s != "else")
@@ -227,11 +234,12 @@ def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTa
     | [] =>
       if op.mayFail then throw "a fallible operation requires a failure edge"
       let n ← next; return .step op n n
+    | ["->", target] =>
+      if let .call .. := op then return .step op (← label target) (← label target)
+      throw "expected two continuations"
     | ["->", yes, no] =>
-      unless op.mayFail do throw "an infallible operation cannot branch"
       return .step op (← label yes) (← label no)
     | ["else", no] =>
-      unless op.mayFail do throw "an infallible operation cannot branch"
       return .step op (← next) (← label no)
     | _ => throw "expected '-> success failure' or 'else failure'"
 

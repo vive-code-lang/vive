@@ -1,5 +1,5 @@
 import Vive.Values.Keys.Kind
-import Vive.Values.Syntax
+import Vive.Frontend
 
 /-! Specialize the Vive key library and derive concrete record traversal.
     Every resulting body uses ordinary instructions and the usual checker. -/

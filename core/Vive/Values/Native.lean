@@ -5,28 +5,11 @@ import Vive.Values.CLayout
 import Vive.Values.Native.HostABI
 import Vive.Values.Native.Inputs
 import Vive.Values.Native.WorkerEmission
+import Vive.Values.Native.FrameWorkers
 
 /-! Prepare checked roots, validate export symbols and assemble C units. -/
 namespace Vive.Values
 namespace Native
-
-/-- GCC and Clang implement arithmetic right shift for negative signed integers.
-    Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
-private def signedHelper (namePrefix : String) (width : WordWidth) : String :=
-  let bits := width.bits
-  String.intercalate "\n" [
-    "static inline uint64_t " ++ C.signedShiftName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",
-    s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
-    s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
-    "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
-    s!"  int{bits}_t value;",
-    "  (memcpy)(&value, &bits, sizeof value);",
-    "  return (uint64_t)(int64_t)(value >> k);",
-    "#else",
-    s!"  const uint64_t sign = UINT64_C({(2 ^ (bits - 1) : Nat)});",
-    "  return (((uint64_t)bits ^ sign) >> k) - (sign >> k);",
-    "#endif",
-    "}"]
 
 private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
   if symbol == base then return true
@@ -67,7 +50,7 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
 
 /-- Collect the symbol widths and fixed-read policy in the same pass over the
     specialized procedures. Dynamic-only span searches retain their usual ABI code. -/
-private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) := do
+def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) := do
   let mut widths := #[]
   let mut fixedReads := false
   let mut fpEnvironment := false
@@ -100,7 +83,7 @@ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (
   discard <| checkForeignSymbols p layout.namePrefix names widths symbol workers fpEnvironment
   let sections ← emitWorkers p layout names [] fpEnvironment workers inputsByName
   return String.intercalate "\n\n"
-    (["#include \"own_layout.h\"" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else "")] ++ widths.map (signedHelper layout.namePrefix) ++
+    (["#include \"own_layout.h\"" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else "")] ++ widths.map (C.signedHelper layout.namePrefix) ++
      sections ++ [wrapper])
 
 end Native
@@ -112,6 +95,8 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result C.Export := do
   checkForeignOrigins p trustedModules
+  if p.procs.any (fun q => q.decl.capabilities.used || q.code.any (fun ins => ins matches .step (.protocol _) ..)) then
+    throw "a callable host entry cannot supply protocol grants"
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
@@ -123,18 +108,19 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment
   let faulty ← p.faultingProcs
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
-  let layout := { layout with namePrefix }
+  let banks := p.procs.any fun q => q.code.any fun ins => ins matches .step (.bank _) .. | .step .choice ..
+  let layout := { layout with namePrefix, banks }
   let inputsByName := Native.inputPlan p
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
     (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent embedded byValue
   let types ← layout.emit p
-  let sections ← Native.renderWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot
-    true (tables.words p) prepared
+  let sections ← if banks then Native.emitFrameWorkers p layout names faulty fpEnvironment inputsByName else
+    Native.renderWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot true (tables.words p) prepared
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
-  let declarations := header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
+  let declarations := (if banks then ["#include \"runtime.h\""] else []) ++ header ++ [types] ++ widths.map (C.signedHelper namePrefix) ++
     (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns])
   let unit : C.TranslationUnit := ⟨declarations, sections ++ [wrapper.code]⟩
   return { symbol, unit, providers, fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }

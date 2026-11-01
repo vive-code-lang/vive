@@ -1,7 +1,7 @@
-import Vive.Compiler.Declarations
+import Vive.Frontend
 import Vive.Values.Check
 import Vive.JsonOutput
-import Vive.Values.Syntax
+import Vive.Frontend
 
 /-! Caller-visible declarations of a checked source program. No native specialization,
     host layout or cleanup policy participates in this projection. -/
@@ -139,11 +139,9 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/
-def ofProgram (p : Program) (callerOrigin : Option String := none)
-    (instances : Std.HashSet (String × String) := {}) : Result Interface :=
+def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
   withCheckedBindings p fun scope methods _ =>
     let procedures := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
-      guard (!instances.contains (source.origin, source.name))
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
         | some origin => (scope.resolve origin source.name).toOption
@@ -158,11 +156,10 @@ def ofSource (sources : SourceTexts) (callerOrigin : Option String := none) : Re
   let parsed ← parseSourceDeclarations sources
   return { (← ofProgram parsed.program callerOrigin) with byteLayouts := parsed.byteLayouts }
 
-/-- Project the typed host interface of a linked program. Frame instances
-    used by internal calls have no independent host declaration. -/
+/-- Project the host-visible declarations of the linked source. -/
 def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none) : Result Interface := do
-  let some (parsed, instances) ← Compiler.storageDeclarations input | return ⟨[], [], []⟩
-  return { (← ofProgram parsed.program callerOrigin instances) with byteLayouts := parsed.byteLayouts }
+  let parsed ← Vive.Frontend.declarations (← input.modules)
+  return { (← ofProgram parsed.program callerOrigin) with byteLayouts := parsed.byteLayouts }
 
 private def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
   let origin ← if within then some <$> IO.FS.realPath path else pure none

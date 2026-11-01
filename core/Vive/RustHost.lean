@@ -1,5 +1,5 @@
 import Vive.SourceFiles
-import Vive.Frontend
+import Vive.Frontend.Model
 import Vive.RustControl
 
 /-! Read-only Rust host leaves. One call-scoped region, scalar-only
@@ -156,6 +156,9 @@ private def expression (ctx : Ctx) (s : Schema) (pc yes no : Nat) (op : Op) : Re
     let z := match f with
       | .add => s!"{x}.wrapping_add({y})" | .sub => s!"{x}.wrapping_sub({y})" | .mul => s!"{x}.wrapping_mul({y})"
       | .band => s!"{x} & {y}" | .bor => s!"{x} | {y}" | .xor => s!"{x} ^ {y}" | .shl => s!"{x}.wrapping_shl({y} as u32)" | .shr => s!"{x}.wrapping_shr({y} as u32)"
+      | .mulHi => s!"((({x} as u128) * ({y} as u128)) >> 64) as u64"
+      | .order => "if " ++ x ++ " < " ++ y ++ " { 0 } else if " ++ x ++ " == " ++ y ++ " { 1 } else { 2 }"
+      | .ashr width => s!"({x} as i{width.bits}).wrapping_shr({y} as u32) as u64"
     return next (assign d .word z)
   | .scalar (.test cmp a b) =>
     let sign := match cmp with | .eq => "==" | .lt => "<" | .le => "<="
@@ -200,6 +203,18 @@ private def emit (s : Schema) (p : Compiled (rules s)) (name : String) : Result 
     | _ => throw "host leaves cannot call, fork or observe external branch state"
   let body ← RustControl.emit (f.blocks.map fun (_,ins) => successors ins) code
   return String.intercalate "\n" (lines ++ [body,"}"])
+/-- Select read-only Rust leaves by the host types in their declared ABI.
+    Ordinary Core workers can share the same file or import graph. -/
+def splitModules (modules : List Source.Module) : List Source.Module × List Source.Module := Id.run do
+  let types := modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
+    match d.words with | "host" :: name :: _ => some name | _ => none
+  let hostType := fun (t : String) => types.contains t || t == "str" || t == "bool" || t.startsWith "slice."
+  let isHost := fun (d : Source.Declaration) => d.words.head? == some "host" || d.procedure.any (fun p =>
+    p.frame.formals.any (fun f => f.type.any hostType) ||
+    (p.frame.ok.fields ++ p.frame.err.fields).any (fun f => (f.splitOn ":")[1]?.any hostType))
+  return (modules.map fun m => {m with declarations := m.declarations.filter isHost},
+          modules.map fun m => {m with declarations := m.declarations.filter (!isHost ·)})
+
 def prepareModules (modules : List Source.Module) : Result (List String × (String → Result String)) := do
   let (s,doc) ← parseModules modules
   let p ← Frontend.elaborate (rules s) (fun _ => resolver) doc

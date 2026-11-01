@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IR.Instruction
+import Std
 
 namespace Vive.IR
 
@@ -34,23 +34,12 @@ def WordWidth.signedShift (width : WordWidth) (raw count : UInt64) : UInt64 := I
   let shifted := signed / Int.ofNat (2 ^ (count.toNat % width.bits))
   return (shifted % Int.ofNat (2^64)).toNat.toUInt64
 
-inductive Bin : Frame → Type where
-  | add {frame} : Bin frame
-  | sub {frame} : Bin frame
-  | mul {frame} : Bin frame
-  | band {frame} : Bin frame
-  | bor {frame} : Bin frame
-  | xor {frame} : Bin frame
-  | shl {frame} : Bin frame
-  | shr {frame} : Bin frame
-  | mulHi : Bin .localSlots
-  | order : Bin .localSlots
-  | ashr (width : WordWidth) : Bin .localSlots
-  deriving Repr
+inductive Bin where
+  | add | sub | mul | band | bor | xor | shl | shr | mulHi | order
+  | ashr (width : WordWidth)
+  deriving Repr, Inhabited
 
-instance : Inhabited (Bin frame) := ⟨.add⟩
-
-def Bin.common? : String → Option (Bin frame)
+def Bin.common? : String → Option Bin
   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
   | "and" => some .band | "or" => some .bor | "xor" => some .xor
   | "shl" => some .shl | "shr" => some .shr | _ => none
@@ -58,7 +47,7 @@ def Bin.common? : String → Option (Bin frame)
 def Cmp.parse? : String → Option Cmp
   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
 
-def Bin.eval (f : Bin frame) (a b : UInt64) : UInt64 := match f with
+def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .add => a + b | .sub => a - b | .mul => a * b
   | .band => a &&& b | .bor => a ||| b | .xor => a ^^^ b
   | .shl => a <<< (b % 64) | .shr => a >>> (b % 64)

@@ -13,6 +13,7 @@ private structure Formal where
   value : Bool
   roots : List Nat
   second : Option Nat
+  brand : Option Vive.Source.Brand
   deriving BEq
 
 /-- Names belong to each declaration. Returned loans and both exit masks are
@@ -21,7 +22,13 @@ private def formals (d : Proc) (bindings : List (String × Ty)) : List Formal :=
   let index := (d.args.map (·.name)).idxOf
   d.args.map fun s => ⟨s.ty.subst bindings, s.live, d.liveOnExit true s, d.liveOnExit false s,
     d.valueInputs.contains s.name, ((s.loanFrom.toList ++ s.otherOrigins).map index).mergeSort,
-    s.secondView.map index⟩
+    s.secondView.map index, s.brand⟩
+
+/-- Alternate call targets agree on slot types, copies, loan origins, brands
+    and the grant states visible on each ordinary outcome. -/
+def sameFrame (a : Proc) (bindings : List (String × Ty)) (b : Proc) :=
+  formals a bindings == formals b [] && a.capabilities.entry == b.capabilities.entry &&
+  a.capabilities.yes == b.capabilities.yes && a.capabilities.no == b.capabilities.no
 
 def link (p : Program) (scope : ProcedureScope) : Result MethodTable := do
   let mut table : MethodTable := scope.procs.filterMap fun d =>
@@ -48,7 +55,7 @@ def link (p : Program) (scope : ProcedureScope) : Result MethodTable := do
         Check.validTy p [] false ty
         if m.keyParams.contains param then Check.requireKey p dest ty
         if m.orderParams.contains param then Check.requireOrder p dest ty
-      unless formals m bindings == formals dest [] do
+      unless sameFrame m bindings dest do
         throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
       let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
       if current.targets.any (fun x => x.1 == b.types) then

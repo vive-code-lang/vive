@@ -13,24 +13,24 @@ abbrev Checked := StandardFrontend.Checked
 def compile := StandardFrontend.compile
 def compileDocument := StandardFrontend.compileDocument
 
-/-- A frontend can resolve procedure and block numbers itself, then submit its
-named procedure table directly. These raw procedures have no source-level frame
-visibility; their physical types are still checked. Cold hints affect native code placement only. -/
+/-- Certify a resolved scheduler graph with the model's block invariants. -/
+def certify (symbols : Array FrameCalls.Proc) (cold : Array Bool) (source : Source) : Frontend.Result Checked := do
+  match accepted : Elaborate.infer Standard.rules source with
+  | .ok core => return (Frontend.Compiled.ofModel symbols cold (source.map Elaborate.SourceProc.blocks)
+      core (Elaborate.infer_checked _ _ accepted) (Elaborate.infer_erases _ _ accepted))
+  | .error err =>
+    let name := (symbols[err.proc]?.map (·.name)).getD s!"procedure {err.proc}"
+    let block := err.block.elim "" fun pc => s!" block {pc}"
+    throw s!"{name}{block}: {err.reason}"
+
+/-- Submit a resolved procedure table with raw slots and optional cold hints. -/
 def compileSource (procs : List (String × Procedure))
-    (isCold : String → Bool := fun _ => false) :
-    Frontend.Result Checked := do
+    (isCold : String → Bool := fun _ => false) : Frontend.Result Checked := do
   if procs.isEmpty then throw "no procedures"
   let names := procs.map Prod.fst
   unless names.Nodup do throw "duplicate procedure name"
-  let source : Source := procs.map Prod.snd
   let symbols := names.toArray.map fun name => ({name, origin := "", slots := []} : FrameCalls.Proc)
-  match accepted : Elaborate.infer Standard.rules source with
-  | .ok core => return (Frontend.Compiled.ofModel symbols (names.map isCold).toArray (source.map Elaborate.SourceProc.blocks)
-      core (Elaborate.infer_checked _ _ accepted) (Elaborate.infer_erases _ _ accepted))
-  | .error err =>
-    let name := names[err.proc]?.getD s!"procedure {err.proc}"
-    let block := err.block.elim "" fun pc => s!" block {pc}"
-    throw s!"{name}{block}: {err.reason}"
+  certify symbols (names.map isCold).toArray (procs.map Prod.snd)
 
 /-- Resources supplied by the host of a closed program. Each named FIFO end
 starts open on the same empty FIFO. An omitted end starts closed. -/

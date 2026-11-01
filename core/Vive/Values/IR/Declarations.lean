@@ -1,4 +1,5 @@
 import Vive.IR.Word
+import Vive.Frontend.Capabilities
 import Vive.IEEE.Format
 
 /-! Value types and source declarations before instruction resolution. -/
@@ -199,7 +200,19 @@ inductive ByteSource where
   | input (index : Nat)
   deriving Repr, Inhabited
 
+/-- A physical formal can back a distinct body-visible binding. This identity
+    survives specialization after the entry copy has already been emitted. -/
+inductive FormalBinding where
+  | value (source : String)
+  | result (source : String)
+  deriving Repr, Inhabited
+
+def FormalBinding.name : FormalBinding → String
+  | .value source | .result source => source
+
 structure Slot extends Field where
+  binding : Option FormalBinding := none
+  brand : Option Vive.Source.Brand := none
   live : Bool := false
   loanFrom : Option String := none
   /-- Further possible origins of a returned shared loan. Each stays live. -/
@@ -231,6 +244,9 @@ structure Line where
       record and a procedure parameter can collapse to the same spelling. -/
   resolvedCall : Option (List Ty) := none
   literalTable : Option WordTable := none
+  grants : List String := []
+  totalFork : Bool := false
+  tailCall : Bool := false
   deriving Repr, Inhabited
 
 /-- Native code may cache the ordinary result for inputs `0 .. count - 1`.
@@ -322,6 +338,9 @@ structure Proc where
   /-- A source signature whose implementation is selected by concrete type arguments. -/
   isMethod : Bool := false
   childWindows : List ChildWindow := []
+  imports : List Vive.Std.Library := []
+  capabilities : Frontend.Capabilities := {}
+  cold : Bool := false
   deriving Repr, Inhabited
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
@@ -348,6 +367,7 @@ def Proc.isFreshSuccessResult (d : Proc) (s : Slot) : Bool :=
     on success, in declaration order. An empty result list exposes the status alone. -/
 def Proc.hostEntryResults (d : Proc) : Result (List (Slot × Nat)) := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
+  if d.args.any (·.brand.isSome) then throw "host arguments and results must be raw slots; wrap the frame in a public procedure"
   unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || (a.ty.isHostView && a.live)) do
     throw "value entry needs a non-generic procedure with word or borrowed word/byte views"
   let outputs := vacantParams d.args.zipIdx
@@ -361,6 +381,7 @@ def Proc.hostEntryResult (d : Proc) : Result Nat := do
 
 def Proc.wordEntryResult (d : Proc) : Result Nat := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
+  if d.args.any (·.brand.isSome) then throw "host arguments and results must be raw slots; wrap the frame in a public procedure"
   unless d.params.isEmpty && d.args.all (·.ty == .word) do
     throw "value entry needs a non-generic procedure with only word arguments"
   d.hostEntryResult
