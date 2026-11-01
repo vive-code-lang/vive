@@ -296,7 +296,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "word-edge-oracle-frozen-receiver-unimplemented",
-    "summary": "Published0181ebae completes numeric arity runtime and admitted mutation qualification. The next Bool/zero-input plan and literal corpus cover70 modules/840 source consumers/70 manual controls with17290 Reference/51870 native planned observations. Three independent oracle groups pass; actual edge execution remains unrun. Core, paired specs and normal word/byte admission are unchanged. GitHub relay pending.",
+    "summary": "Numeric arities are published0181ebae. Edge candidate04cf8ada remains unimplemented beyond scalar-0 numeric bounds; its independent literals stay unchanged. Bounded32 selection freezes2084 original+576 new boundary literals, deferring576 wide-source cases. Four oracle groups/26 unit tests pass. Actual edge execution remains unrun. Empty-formal Core serialization requires a focused repair. Core/spec/normal gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1613,7 +1613,7 @@
       }
     },
     "word_edge_values": {
-      "status": "frozen-receiver-unimplemented",
+      "status": "bounded32-oracle-frozen-before-runtime",
       "plan": "surface/tests/libraries/multi-output/edge-values/PLAN.md",
       "corpus": "surface/tests/libraries/multi-output/edge-values/cases.json",
       "modules": 70,
@@ -1621,9 +1621,15 @@
       "manual_controls": 70,
       "planned_reference": 17290,
       "planned_native": 51870,
-      "oracle_groups": 3,
-      "unit_tests": 25,
-      "normal_admission": false
+      "oracle_groups": 4,
+      "unit_tests": 26,
+      "normal_admission": false,
+      "candidate_freeze": "04cf8ada",
+      "bounded_profile": "surface/tests/libraries/multi-output/edge-values/bounded32.json",
+      "selected_original_literals": 2084,
+      "deferred_original_literals": 576,
+      "additional_bounded_literals": 576,
+      "preflight_failure": "Candidate full-word domain exceeds explicit scalar-0 bound; candidate literals preserved. Bounded32 profile frozen separately before runtime."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

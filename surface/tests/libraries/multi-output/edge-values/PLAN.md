@@ -1,6 +1,6 @@
 # Bool payloads and calls without inputs
 
-**Frozen internal qualification plan; execution unrun.** Numeric arities and
+**Frozen candidate plan; bounded32 profile selected, execution unrun.** Numeric arities and
 their admitted wrong translations pass at their own [recorded pins](../arities/README.md).
 This adds no normal Surface admission or new syntax. Core and paired specs need
 no change: their existing word-call boundary carries these finite controls.
@@ -25,6 +25,22 @@ zero-input consumer instead returns seven after the call passes all guards.
 A scalar trap publishes no host output and leaves distinct sentinels untouched.
 
 ## Frozen evidence matrix
+
+Preflight of the original candidate stopped at the explicit scalar-0 domain
+limit: declaring `Word=0..18446744073709551615` is unsupported. This is a plan
+error, not a request to widen numeric admission or change independent answers.
+The original `04cf8ada` literals stay unchanged. The separate
+[bounded32 selection](bounded32.json) retains 2,084 original cases, defers 576
+full-range raw source inputs and freezes 576 additional cases at 4,294,967,295.
+The bounded source uses the existing `0..4294967295` domain. Zero-input
+providers still return the largest transport word as an invalid Bool, so that
+payload boundary is exercised without widening source arithmetic. The planned
+counts happen to remain 17,290 Reference / 51,870 native observations; the
+selected cases and profile must always accompany those numbers.
+
+The full-word candidate remains unimplemented. Passing the bounded selection
+will not qualify the deferred cases. Fixture preflight also needs Core's `-`
+list marker for a provider with no formal words; this does not invent an input.
 
 [cases.json](cases.json) contains literal observations prepared before fixtures
 or receiver implementation. Its 48 input-bearing modules cover all eleven

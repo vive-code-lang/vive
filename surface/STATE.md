@@ -53,8 +53,10 @@ remain `fc514362` and `08788874`; no production compiler or Core change was need
 The mutation evidence is published at `0181ebae`; verified board receipt
 `1566285669624586373` records the push. The next [Bool/zero-input plan](tests/libraries/multi-output/edge-values/PLAN.md)
 and literal answers now cover 70 modules, 840 source consumers and 70 manual
-controls. Their 17,290 Reference / 51,870 native observations are planned and
-unrun. Implement separate fixtures/observers, then execute and retain the full
+controls. The original full-word candidate `04cf8ada` exceeds the explicit scalar-0
+domain bound. Preserve its literals. A separately frozen bounded32 profile selects
+2,084 original and 576 new boundary cases, deferring 576 full-range source cases.
+Its 17,290 Reference / 51,870 native observations are planned and unrun. Implement separate fixtures/observers, then execute and retain the full
 behavior gate before defining a bounded normal word contract.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the

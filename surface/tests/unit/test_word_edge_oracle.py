@@ -67,6 +67,35 @@ def validate(data):
 
 
 class WordEdgeOracle(unittest.TestCase):
+    def test_bounded_profile_preserves_candidate_literals_and_defers_wide_inputs(self):
+        data = json.loads(CORPUS.read_text())
+        profile = json.loads(CORPUS.with_name('bounded32.json').read_text())
+        self.assertEqual(profile['word_domain'], [0, 2**32-1])
+        self.assertEqual(profile['candidate_freeze'], '04cf8ada')
+        rows = {r['family']: r for r in profile['families']}
+        selected = deferred = added = total = manual = 0
+        for family in data['families']:
+            row = rows.pop(family['id'])
+            keep = [c for c in family['cases'] if not c['inputs'] or c['inputs'][0] <= 2**32-1]
+            self.assertEqual(row['selected_case_ids'], [c['id'] for c in keep])
+            selected += len(keep)
+            deferred += len(family['cases'])-len(keep)
+            added += len(row['additional_literals'])
+            family['cases'] = keep + row['additional_literals']
+            total += len(family['cases'])*6
+            manual += sum(c['entry'] == 'run' for c in family['cases'])
+            self.assertTrue(all(not c['inputs'] or c['inputs'][0] <= 2**32-1 for c in family['cases']))
+        self.assertFalse(rows)
+        self.assertEqual((selected, deferred, added), (profile['selected_original_literals'],
+                         profile['deferred_original_literals'], profile['additional_literals']))
+        self.assertGreater(deferred, 0)
+        self.assertEqual(added, 576)
+        data['planned_reference_observations'] = total+manual
+        data['planned_native_observations'] = 3*(total+manual)
+        self.assertEqual(profile['planned_reference_observations'], total+manual)
+        self.assertEqual(profile['planned_native_observations'], 3*(total+manual))
+        validate(data)
+
     def test_literals_cover_bool_patterns_empty_arguments_and_both_consumers(self):
         validate(json.loads(CORPUS.read_text()))
 
