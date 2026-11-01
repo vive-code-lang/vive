@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "normal-word-library-admission",
+  "phase": "normal-borrowed-byte-admission",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -296,20 +296,15 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "closed-byte-baseline-qualified-freeze-normal-candidate",
-    "summary": "Closed normal-byte tools qualify atdc3324d2 with20complete commands and4evidence groups;Source byte admission remains disabled. Next freeze candidate type identity,lifetime/window/alias/outcome/freshness/grant contracts.",
+    "status": "internal-window-outcomes-qualified-freeze-normal-byte-candidate",
+    "summary": "Closed byte tools and internal window/error-payload repair are qualified. Normal bytes remain closed;next freeze Source/API/module/edit/host and declaration-identity expectations.",
     "paths": [
-      "surface/tests/libraries/multi-output/arities/",
-      "surface/tests/unit/test_word_arity_oracle.py",
+      "surface/compiler/",
+      "surface/tests/libraries/borrowed-bytes/",
       "surface/tests/cross_layer/",
+      "surface/tests/retained_evidence/",
       "surface/STATE.md",
-      "surface/PROGRESS.json",
-      "docs/research/results/structured-word-calls/arities/admitted-mutations.json",
-      "surface/tests/test_word_arity_mutation_evidence.py",
-      "surface/tests/libraries/multi-output/edge-values/",
-      "surface/tests/unit/test_word_edge_oracle.py",
-      "surface/tests/libraries/multi-output/admission/",
-      "surface/tests/unit/test_word_argument_oracle.py"
+      "surface/PROGRESS.json"
     ],
     "next": [
       "Freeze independent normal byte source/declaration/API/tool/grant expectations while preserving value types named Bytes.",
@@ -318,7 +313,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "c4f04d5fdb4e5efc5651e2d988aba5f085a12aeb",
+    "published_checkpoint": "77c42238b8243a159e4fb0374700f10c727685bd",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2049,9 +2044,32 @@
         "focused_doc_layouts": 20,
         "site_pages": 422,
         "site_local_links": 74876,
-        "latest_full_discovery": 1029,
-        "new_retained_evidence_groups_since_full_discovery": 4
+        "latest_full_discovery": 1037,
+        "new_retained_evidence_groups_since_full_discovery": 0
       }
+    },
+    "byte_window_outcomes": {
+      "status": "internal-only-qualified",
+      "normal_byte_admission": false,
+      "implementation": "3b2c9775",
+      "contract_freeze": "58f08975",
+      "guard_freeze": "f6b485bd",
+      "source_revision": "0054bab2",
+      "core_tools_built_from": "dc3324d2",
+      "guide": "surface/tests/libraries/borrowed-bytes/window-outcomes/README.md",
+      "evidence": "docs/research/results/borrowed-byte-calls/window-outcomes.json",
+      "source_artifacts": 24,
+      "manual_controls": 1,
+      "wrong_controls": 2,
+      "reference_observations": 225,
+      "native_observations": 1350,
+      "wrong_reference_observations": 18,
+      "wrong_native_observations": 108,
+      "commands": 1642,
+      "full_python_groups": 1037,
+      "new_evidence_groups": 4,
+      "core_implementation_changes": false,
+      "scope": "Private checked adapters for window calls with ordinary error payloads;no normal admission,ABI,grant,native proof or performance claim."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

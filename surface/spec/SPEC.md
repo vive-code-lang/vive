@@ -1785,6 +1785,18 @@ oracles; they establish no general native-refinement theorem. Earlier
 [consumed-copy](../tests/libraries/consumed-words/README.md) qualifications retain
 their own narrower historical pins.
 
+**Internal byte-control note.** The separately gated read-only byte experiment
+uses a private Core adapter when a call-local window targets a provider whose
+ordinary error carries scalar fields. The adapter receives a named whole byte
+descriptor and transports either provider outcome through success-only carriers.
+Before-entry window refusal follows the caller's trap edge without inventing an
+ordinary error payload. Scalar snapshots, selected-domain checks, inactive zero
+padding, Fault unwinding and host publication retain their existing meanings.
+The [frozen regression and finite execution evidence](../tests/libraries/borrowed-bytes/window-outcomes/README.md)
+cover both ordinary outcomes and ignored invalid payloads. This repairs internal
+lowering; normal Source byte admission remains closed. Core VC-002/003/005 and
+VC-013 need no semantic change, new instruction, grant or ABI.
+
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

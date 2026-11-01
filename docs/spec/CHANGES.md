@@ -1,5 +1,23 @@
 # Specification changes
 
+## Editorial - internal byte-window outcome lowering
+
+The internal Surface byte experiment now preserves the existing distinction
+between before-entry window refusal and an ordinary provider `Err` with scalar
+payloads. A bounded private adapter calls the provider with a named whole byte
+descriptor and returns either ordinary outcome through success-only carriers.
+The caller retains snapshots and guards every active payload, even when ignored.
+Normal byte admission remains closed; this is not a new source profile.
+
+Both companion references were reviewed against VC-002/003/005/013. Core already
+defines the preflight inventory and direct success-only body rule; its authored
+rules, implementation, ABI and grants require no change. Draft.73/contract84 and
+the reviewed Core source pin remain unchanged. Both HTML editions are rebuilt.
+The [independent qualification](../../surface/tests/libraries/borrowed-bytes/window-outcomes/README.md)
+retains 225 Reference / 1,350 native observations plus 18/108 observations of two
+admitted wrong controls, with exact distinct freezes and tool/source pins. This
+establishes no native-refinement theorem or performance improvement.
+
 
 ## 0.1-draft.73 - bounded named word-library outcomes
 

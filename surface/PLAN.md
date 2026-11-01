@@ -4,6 +4,24 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The closed normal-byte baseline is published at `77c42238`. A new independent
+window/error-payload regression found and repaired an internal lowering gap:
+before-entry refusal cannot supply the provider's ordinary `Err` words. Private
+adapter `3b2c9775`, clean receiver `0054bab2` and Core tools `dc3324d2` now pass
+225 Reference / 1,350 native observations, plus 18/108 observations detecting two
+admitted wrong translations. Invalid payloads still trap when ignored. All 1,037
+existing Python tests and four new evidence groups pass. See the
+[frozen controls and complete receipts](tests/libraries/borrowed-bytes/window-outcomes/README.md).
+No normal byte loader, Core implementation, ABI or grant changes follow.
+
+Next freeze the normal candidate's source/API/module/edit/host expectations.
+Resolve declaration identity before builtin `Bytes`; existing domains and sums
+with that spelling must retain their behavior. Source feature availability and
+explicit provider binding are separate decisions: a read-only input need not
+select an unused provider, while a Core prototype still requires checked binding.
+Keep raw controls and the historical internal profile distinct. Qualify normal
+tools, imported graphs, output publication and exact grants before publication.
+
 ### Qualified bounded named word-library admission
 
 The [normal word bridge](tests/libraries/multi-output/admission/CANDIDATE.md)
@@ -18,7 +36,7 @@ exit, through existing callable word transport; Core implementation is unchanged
 
 Paired draft.73/contract84 and both generated readers are composed. All 1,027
 Python tests, affected Core conformance and paired/documentation browser checks
-pass. Publish the focused commits on `main` after the final site-link gate. GitHub issue reconciliation remains
+pass at their historical pins. The word release is published at `848a8801`. GitHub issue reconciliation remains
 separate until actual issue/PR text arrives through authorized access or relay.
 Historical closed-profile refusals belong to their recorded old pins.
 

@@ -20,7 +20,28 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: closed byte tools qualified; freeze the normal candidate
+## Current: internal window outcomes qualified; normal bytes still closed
+
+The closed byte-tool baseline is published at `77c42238`. Frozen controls at
+`58f08975` exposed a before-entry window-refusal inventory that cannot be read as
+an ordinary provider error payload. Additional invalid-payload literals were
+frozen at `f6b485bd` before clean qualification. The Surface-only repair at
+`3b2c9775` uses bounded private Core adapters. Clean receiver `0054bab2` with
+Core tools built from `dc3324d2` passes 24 Source forms plus the manual control:
+225 Reference / 1,350 guarded native observations. Two admitted wrong controls
+are detected in another 18/108 observations. All 1,037 existing Python tests and
+four new evidence checks pass. The [complete receipts](tests/libraries/borrowed-bytes/window-outcomes/README.md)
+preserve every command and the unchanged literal expectations. No campaign or
+Source/HEAD guard is active.
+
+Normal byte admission remains closed. Next freeze its type-identity, API, module,
+tool/edit, lifetime/window, alias/publication and exact-grant expectations before
+enabling a loader. Preserve ordinary domains/sums named `Bytes` and separate
+Source feature availability from provider-binding permission. Jeff's active Core
+architecture scope remains untouched. GitHub relay is delivered, but actual
+issue-comment URL receipts are still pending. Continue after this checkpoint.
+
+## Retained word release and closed byte baseline
 
 The historical closed baseline remains at `5be1d804`. The loader at `113c634a`
 selects the same bounded named-word profile across CLI/context/provider edits and
@@ -54,8 +75,8 @@ Chromium passes sixteen paired reader layouts plus reader/motion/offline/keyboar
 flows and twenty focused documentation layouts in both themes. These selected
 checks establish no complete accessibility or Safari audit.
 
-Publish the focused Conventional Commits on `main` after the final site-link
-check and mandatory verified board notification. Then freeze a separate normal
+The focused word release was published at `848a8801` with a verified board
+notification. Freeze a separate normal
 borrowed-byte admission contract before enabling its loader. Whole-agent minimum
 token efficiency and broader resource/concurrency/host work remain open. GitHub
 issue reconciliation awaits the authorized Discord relay.

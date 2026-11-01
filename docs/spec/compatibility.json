@@ -95,6 +95,16 @@
         "declarations_evidence": "normal-declarations.json",
         "qualification": "916 artifacts;13696 Reference/41088 native normal observations;42 freshness/edit cases;16 wrong/no-grant refusals/4 exact grants/4 Reference foreign refusals/96 host observations;24 declaration queries/12 accepted and84 refused tools/12 singleton refusals. Each receipt retains its actual source/tool pins. 576 wide raw-Source cases remain deferred.",
         "limits": "Private explicit named Ok/Err results,0..3 scalar fields per exit;no new Core instruction/ABI/grant/theorem,no borrowed bytes or general resource/concurrency/host admission."
+      },
+      "internal_byte_window_outcomes": {
+        "guide": "surface/tests/libraries/borrowed-bytes/window-outcomes/README.md",
+        "corpus": "surface/tests/libraries/borrowed-bytes/window-outcomes/cases.json",
+        "guards": "surface/tests/libraries/borrowed-bytes/window-outcomes/guards.json",
+        "receiver": "surface/tests/cross_layer/byte_window_outcomes.py",
+        "evidence": "docs/research/results/borrowed-byte-calls/window-outcomes.json",
+        "status": "internal-only-qualified-normal-byte-admission-closed",
+        "qualification": "225 Reference/1350 guarded native observations;18/108 admitted wrong-control observations;1642 commands at receiver0054bab2/toolsdc3324d2. Distinct freezes58f08975 andf6b485bd remain unchanged.",
+        "companion_review": "VC-002/003/005/013 already distinguish before-entry window refusal,direct success-only provider calls,Fault and host publication. Existing Core implementation,ABI,grants,source-review pin and contract84 unchanged."
       }
     },
     {
