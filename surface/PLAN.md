@@ -4,6 +4,15 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The explicit private Source profile now qualifies at receiver `dff3f2cf` with
+Core tools `dc3324d2`: 48 candidate artifacts, fifteen exact Source refusals,
+48 unchanged legacy products, 99 Core admissions and 216 Reference / 1,296
+guarded native observations. All 1,047 prior Python tests and four new evidence
+groups pass. See the [candidate contract and receipts](tests/libraries/borrowed-bytes/admission/CANDIDATE.md).
+Normal tools still select the closed profile. Next independently freeze and
+qualify actual normal tools, provider-bound edits, dependency revisions,
+unsupported targets, host aliases/publication and exact grants before activation.
+
 The closed normal-byte baseline is published at `77c42238`. A new independent
 window/error-payload regression found and repaired an internal lowering gap:
 before-entry refusal cannot supply the provider's ordinary `Err` words. Private

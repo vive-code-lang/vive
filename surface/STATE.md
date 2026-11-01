@@ -20,7 +20,26 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: internal window outcomes qualified; normal bytes still closed
+## Current: private byte profile qualified; normal tools still closed
+
+Candidate contract `a735e660`, identity/correction controls `fb0f83b3` and runtime
+literals `20d8c784` now qualify with explicit private profile `0ba82a15`.
+Clean anchored receiver `dff3f2cf` / Core tools `dc3324d2` passes 48 candidate
+artifacts, 15 exact Source refusals, 48 unchanged legacy Core/map products and
+99 Core admissions. Independent literals match 216 Reference / 1,296 guarded
+native observations. All 1,047 prior Python tests and four additional retained
+evidence groups pass. [Complete scope and receipts](tests/libraries/borrowed-bytes/admission/CANDIDATE.md).
+No Source/HEAD guard is active. The earlier receiver's import-reanchoring
+limitation is retained and superseded by this fresh anchored run.
+
+Normal tools and raw controls remain closed. Next freeze and qualify actual
+normal CLI/API/context/inline/shared/edit paths, dependency freshness, unsupported
+targets, aliases/publication and exact foreign grants before selecting the new
+default. Preserve all literal cases and the historical control profiles. Jeff's
+Core implementation is untouched. The GitHub relay has no returned comment URLs
+yet. Continue development after this checkpoint.
+
+## Published internal window outcomes
 
 The closed byte-tool baseline is published at `77c42238`. Frozen controls at
 `58f08975` exposed a before-entry window-refusal inventory that cannot be read as

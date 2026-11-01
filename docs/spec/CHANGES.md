@@ -18,6 +18,14 @@ retains 225 Reference / 1,350 native observations plus 18/108 observations of tw
 admitted wrong controls, with exact distinct freezes and tool/source pins. This
 establishes no native-refinement theorem or performance improvement.
 
+The later explicit private Source-profile candidate recognizes actual read-only
+inputs independently of provider selection, preserves declared `Bytes` types
+and carries checked bindings through bounded modules. Its 216 Reference /
+1,296 native observations and 48 exact legacy-product comparisons remain private
+profile evidence; normal defaults stay closed. Core's existing byte/call/host
+rules need no changes. This is editorial tracking within draft.73/contract84,
+not a normal Source admission or a new target/grant.
+
 
 ## 0.1-draft.73 - bounded named word-library outcomes
 

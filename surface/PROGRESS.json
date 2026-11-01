@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "internal-window-outcomes-qualified-freeze-normal-byte-candidate",
-    "summary": "Closed byte tools and internal window/error-payload repair are qualified. Normal bytes remain closed;next freeze Source/API/module/edit/host and declaration-identity expectations.",
+    "status": "private-byte-profile-qualified-normal-tool-gates-next",
+    "summary": "Explicit private Source profiles now qualify read-only roots and bounded module/provider paths independently of provider selection;normal defaults remain closed. Next freeze and qualify actual normal tool/edit/host boundaries.",
     "paths": [
       "surface/compiler/",
       "surface/tests/libraries/borrowed-bytes/",
@@ -313,7 +313,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "77c42238b8243a159e4fb0374700f10c727685bd",
+    "published_checkpoint": "301d7adaaeaf31f906470327adb374d0c73b9106",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2081,6 +2081,28 @@
         "site_local_links": 75054,
         "scope": "Selected Chromium reader/offline/motion/keyboard/navigation and static paths;no complete accessibility or Safari claim."
       }
+    },
+    "private_byte_candidate": {
+      "status": "private-profile-qualified-normal-tools-closed",
+      "implementation": "0ba82a15",
+      "source_revision": "dff3f2cf",
+      "core_tools_built_from": "dc3324d2",
+      "candidate_freeze": "a735e660",
+      "identity_freeze": "fb0f83b3",
+      "runtime_freeze": "20d8c784",
+      "guide": "surface/tests/libraries/borrowed-bytes/admission/CANDIDATE.md",
+      "evidence": "docs/research/results/borrowed-byte-calls/admission/candidate-runtime.json",
+      "normal_byte_admission": false,
+      "artifacts": 48,
+      "exact_source_refusals": 15,
+      "legacy_exact_products": 48,
+      "core_admissions": 99,
+      "reference_observations": 216,
+      "native_observations": 1296,
+      "commands": 1550,
+      "full_python_groups": 1047,
+      "new_evidence_groups": 4,
+      "limits": "Explicit private Source selection only;normal CLI/context/edit/host gates remain pending;no new Core semantics,ABI,grant,native proof or performance claim."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -1797,6 +1797,13 @@ cover both ordinary outcomes and ignored invalid payloads. This repairs internal
 lowering; normal Source byte admission remains closed. Core VC-002/003/005 and
 VC-013 need no semantic change, new instruction, grant or ABI.
 
+An [explicit private Source-profile candidate](../tests/libraries/borrowed-bytes/admission/CANDIDATE.md)
+additionally separates builtin read-only inputs from provider selection and
+resolves declared domain/sum/resource identities named `Bytes` first. Its bounded
+module and callable paths have finite Reference/native evidence. Normal tool
+defaults and raw controls remain closed; normal CLI/context/edit/host gates are
+separate pending work. This candidate does not widen the companion Core rules.
+
 
 <a id="s-library-002"></a>
 **S-LIBRARY-002 - Explicit private Core instances.** A private, explicitly typed

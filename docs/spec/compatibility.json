@@ -244,7 +244,29 @@
       "reversal_example": "core/spec/examples/storage-reverse-range.vive",
       "reversal_custody": "core/bench/typed-slice-loans/lexical/check_ranges.py",
       "scoped_child_view_example": "core/spec/examples/storage-mutable-child-view.vive",
-      "nested_split_example": "core/spec/examples/storage-nested-split.vive"
+      "nested_split_example": "core/spec/examples/storage-nested-split.vive",
+      "private_byte_candidate": {
+        "status": "private-profile-qualified-normal-tools-closed",
+        "implementation": "0ba82a15",
+        "source_revision": "dff3f2cf",
+        "core_tools_built_from": "dc3324d2",
+        "candidate_freeze": "a735e660",
+        "identity_freeze": "fb0f83b3",
+        "runtime_freeze": "20d8c784",
+        "guide": "surface/tests/libraries/borrowed-bytes/admission/CANDIDATE.md",
+        "evidence": "docs/research/results/borrowed-byte-calls/admission/candidate-runtime.json",
+        "normal_byte_admission": false,
+        "artifacts": 48,
+        "exact_source_refusals": 15,
+        "legacy_exact_products": 48,
+        "core_admissions": 99,
+        "reference_observations": 216,
+        "native_observations": 1296,
+        "commands": 1550,
+        "full_python_groups": 1047,
+        "new_evidence_groups": 4,
+        "limits": "Explicit private Source selection only;normal CLI/context/edit/host gates remain pending;no new Core semantics,ABI,grant,native proof or performance claim."
+      }
     },
     {
       "id": "VC-006",
