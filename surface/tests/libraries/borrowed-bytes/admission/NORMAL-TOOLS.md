@@ -1,16 +1,38 @@
 # Normal byte tools and host gate
 
-This [frozen tool/host contract](normal-tools.json) precedes selecting the private
-byte candidate as the normal Source default. The [candidate](CANDIDATE.md) has
-finite private runtime evidence. Normal selection is now implemented locally;
-**clean normal qualification and publication are still pending**.
+The [frozen tool/host contract](normal-tools.json) preceded normal selection.
+The bounded read-only profile is now qualified through actual CLI/API/context,
+body editors, Core admission and Reference/native execution. Raw controls remain
+closed. The [earlier private candidate](CANDIDATE.md) keeps its original receipts.
+
+| Gate | Clean receiver | Commands | Retained result |
+| --- | --- | ---: | --- |
+| [Tools and revisions](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-tools.json) | `2473887e` | 286 | 88 accepted operations, 75 refusals, 15 repair inspections, 32 Core admissions and 17 stale-token refusals across nine dependency changes |
+| [Host authority and publication](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-host.json) | `e69add1c` | 414 | 24 refused grants, six exact exports, six Reference foreign refusals, 252 guarded histories, 60 alias observations and 12 null/empty-window observations |
+| [Original and edited runtime](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-runtime.json) | `085c377b` | 2,308 | 46 artifacts and Core admissions; 9,266 Reference / 28,734 native observations, including the unchanged 4,381-header AV1 tape |
+| [Declaration neighbors](../../../../../docs/research/results/borrowed-byte-calls/admission/normal-declarations.json) | `bd8e157e` | 118 | Ten Core-valid and six Core-invalid signatures; nine binding refusals, 75 refused normal operations, nine repair inspections and two emitted admissions |
+
+Every campaign used actual Core tools built from clean `5508eec4`. Receivers and
+reports retain full revisions, frozen expectations and all command receipts.
+Six Core-invalid declarations are rejected dependencies, not admitted binding
+controls. The nine Core-valid neighboring interfaces test the narrower Source
+binder. Independent retained-evidence checks reject corrupted reports. The full
+Python suite passes 1,072 tests; paired Core conformance passes 225 fixtures,
+23 bounded oracle inputs, 47 native storage programs and four Rust-host inputs.
+
+The earlier normal-tools attempt remains failed: the compiler correctly refused
+a stale edit with top-level `E_STALE`, while its receiver expected a nested code.
+The corrected receiver changes that envelope assertion only. Host calibration
+also preserves Core's actual exact-grant diagnostic. No frozen behavior oracle
+or compiler rule was weakened. Public report path normalization removes machine
+locations without relabeling executions; private raw receipts remain unchanged.
 
 The implementation shares one Source profile across loading, checking, context
 and editors. Provider selection enables the checked byte binding plan without
-changing raw type universes. The editors parse window bodies through this same
-Source selection before semantic checking. Pure export groups explicitly reject
-byte inputs. Thirty focused groups and an uncommitted 64-command preflight pass;
-those are not the clean normal/host qualification promised below.
+changing raw type universes. Editors parse windows before semantic checking;
+pure export groups explicitly reject byte inputs. This qualifies a finite
+synchronous connector, not general resources, mutable or escaping views, a
+native-refinement theorem, a whole-agent token win or a performance/size result.
 
 Use the original eight accepted forms, explicit module-path correction, fifteen
 exact refusals and ordinary `Bytes` identities. Check actual CLI, API/context,

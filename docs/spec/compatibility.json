@@ -268,13 +268,33 @@
         "limits": "Explicit private Source selection only;normal CLI/context/edit/host gates remain pending;no new Core semantics,ABI,grant,native proof or performance claim."
       },
       "normal_byte_scope": {
-        "status": "implemented-normal-qualification-in-progress",
+        "status": "finite-normal-tool-host-runtime-declaration-qualification-passed",
         "rule": "surface/spec/SPEC.md#s-library-003",
         "guide": "surface/tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md",
         "tools": "surface/tests/libraries/borrowed-bytes/admission/normal-tools.json",
         "host": "surface/tests/libraries/borrowed-bytes/admission/host/cases.json",
         "source_profile": "scalar-0-readonly-bytes",
-        "limits": "One explicit synchronous read-only root,whole-root Source helpers and half-open Core call windows;no mutable/stored/escaping view,resource mixture,standalone/pure-batch byte target,new Core implementation,ABI,grant or native proof."
+        "limits": "One explicit synchronous read-only root,whole-root Source helpers and half-open Core call windows;no mutable/stored/escaping view,resource mixture,standalone/pure-batch byte target,new Core implementation,ABI,grant or native proof.",
+        "implementation": "56aa972a",
+        "core_tools_built_from": "5508eec41086b44c298c620df7b46a78d163ac7d",
+        "qualification": {
+          "tools": {
+            "receiver": "2473887e282215f6fada0bc44f08430e0279535c",
+            "evidence": "docs/research/results/borrowed-byte-calls/admission/normal-tools.json"
+          },
+          "host": {
+            "receiver": "e69add1c47cdd64ece2f7e5e110a59579b17447c",
+            "evidence": "docs/research/results/borrowed-byte-calls/admission/normal-host.json"
+          },
+          "runtime": {
+            "receiver": "085c377b9981d04c2392a1ccdc290b2bd19933bf",
+            "evidence": "docs/research/results/borrowed-byte-calls/admission/normal-runtime.json"
+          },
+          "declarations": {
+            "receiver": "bd8e157ed65f86762451a65d7d879a06e78193c3",
+            "evidence": "docs/research/results/borrowed-byte-calls/admission/normal-declarations.json"
+          }
+        }
       }
     },
     {

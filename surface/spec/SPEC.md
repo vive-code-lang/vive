@@ -33,7 +33,8 @@ For scalar-only signatures, `emit-core-export` emits a typed-storage procedure n
 S-LIBRARY-003 adds one synchronous incoming read-only `Bytes` root, optional
 checked Core bindings and call-local half-open windows to callable emission.
 The normal Source/API/context/editor routes select the same profile; raw controls
-remain separate. Its normal qualification is in progress in this draft. Mutable,
+remain separate. Its finite normal qualification passes the
+[tool, host, runtime and declaration gates](../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md). Mutable,
 stored or escaping views, resource mixtures and standalone byte execution are
 outside this bounded connector.
 
@@ -1873,7 +1874,8 @@ Source selection. Complete dependency revisions and atomic edit obligations are
 unchanged. Standalone System byte entries and the current pure export-group tool
 reject. Raw `Checked`/`Parser` controls and the historical internal byte mode
 retain their explicit defaults. The [normal tool and host gates](../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
-are in progress; the earlier private evidence remains finite and separate. No
+pass at their recorded normal-profile revisions; the earlier private evidence
+remains finite and separate. No
 Core implementation, ABI, grant or theorem change is required.
 
 

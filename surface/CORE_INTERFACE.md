@@ -112,7 +112,7 @@ The [retained actual-query integration](../core/bench/defradb-ordering/integrati
 
 `Vive.ScopedTraversal` admits mutable traversal plans; its model connects chunk splits and indexed single-cell write loans to the memory model. Completed traversals preserve original logical indices and exact visitation under stated conditions. The Rust adapter adds scoped execution, serial thresholds and spawn-refusal recovery, with separate host/panic/compiler boundaries. The ordinary `.vive` parser does not yet produce this traversal. Surface should map a high-level slice operation and callback contract into the admitted Plan rather than invent unchecked pointer splitting. See the [recovered traversal section](../docs/vive/20-vive-2-design.md#implemented-scoped-slice-traversal) and [K-means integration](../core/bench/defradb-slices/README.md).
 
-The [owned-record vector slice](../core/std/owned-vector.md) uses separate typed storage with nominal records/resources, finite generic specialization, deques/maps/sets and scoped read references. A failed push returns the original item. The separate typed C export admits live read-only word spans and call-scoped byte views, but no `ref<T>` values. A word span borrows initialized words through a const pointer and element count, with checked alignment, representable extent and conflicting aliases; it does not copy or retain the input. Stable key sorting admits an independent nondisposable payload, while the full-key heap retains its own disposal requirements. Core also admits literal word tables, unaligned packed-byte reads and writes, packed-byte maps with 24-bit layouts, in-place maps with an optional captured word, and checked two-result word division. Typed `sext` and `sar` interpret explicit 8/16/32/64-bit signed values and return full words; they do not choose Surface numeric defaults. Typed C exports publish one or more named word results only on success, in formal declaration order; all result words are disjoint from each other and nonempty byte views. The reference host API exposes the named outputs, while the word-only CLI remains a single-result path. These do not add corresponding Surface syntax or a connector. Custom destructors, escaping/mutable references and common concurrent-resource mixing remain unsupported. These source/runtime results do not prove checker or C-renderer refinement. Preserve their limits when planning compositional Surface values.
+The [owned-record vector slice](../core/std/owned-vector.md) uses separate typed storage with nominal records/resources, finite generic specialization, deques/maps/sets and scoped read references. A failed push returns the original item. The separate typed C export admits live read-only word spans and call-scoped byte views, but no `ref<T>` values. A word span borrows initialized words through a const pointer and element count, with checked alignment, representable extent and conflicting aliases; it does not copy or retain the input. Stable key sorting admits an independent nondisposable payload, while the full-key heap retains its own disposal requirements. Core also admits literal word tables, unaligned packed-byte reads and writes, packed-byte maps with 24-bit layouts, in-place maps with an optional captured word, and checked two-result word division. Typed `sext` and `sar` interpret explicit 8/16/32/64-bit signed values and return full words; they do not choose Surface numeric defaults. Typed C exports publish one or more named word results only on success, in formal declaration order; all result words are disjoint from each other and nonempty byte views. The reference host API exposes the named outputs, while the word-only CLI remains a single-result path. These do not add general Surface collection or mutable-view syntax. The separate S-LIBRARY-003 connector admits one explicit synchronous read-only byte input and call-local windows; it does not connect word spans, collection references or returned loans. Custom destructors, escaping/mutable references and common concurrent-resource mixing remain unsupported. These source/runtime results do not prove checker or C-renderer refinement. Preserve their limits when planning compositional Surface values.
 
 Typed storage also supports private, synchronous, word-only foreign leaves. Native export requires an explicit host grant for each declaring module; importing the module or accepting its declaration does not grant execution authority. The origin theorem covers membership in the host-supplied grant list, while source provenance, ABI behavior, output initialization and no unwinding remain host/provider duties. The [cursor adapter](../core/std/resource.md#synchronous-foreign-adapters) illustrates resource custody across ordinary success and error outcomes. It does not implement a Surface foreign connector.
 
@@ -154,7 +154,7 @@ Typed `owner.grow` and `slots.reserve` reuse the checked reserve effect. They pr
 
 The later `JoinPlan` study at `08ad40e` checks heap-only workers and four continuations, selecting only the outcome bits needed by their destination identities. Its theorem assumes ordinary child returns represented in a common valid world. This separately scoped experiment does not add a production fork instruction or Surface fork connector; faults, progress and emitted-C refinement remain separate.
 
-Typed Core calls may pass byte-view actuals as `view[offset,count]`. All bounds are read and checked before argument transfer, with the preflight failure and callee refusal sharing one admitted edge. Normal returns restore complete parent descriptors. Existing parent authority and host-entry alias checks remain; disjoint windows do not permit duplicating a mutable actual. Containment and loan-compatibility theorems have explicit parent-validity/bounds premises; native/interpreter correspondence is exercised separately. The C ABI is unchanged and there is no Surface slice connector.
+Typed Core calls may pass byte-view actuals as `view[offset,count]`. All bounds are read and checked before argument transfer, with the preflight failure and callee refusal sharing one admitted edge. Normal returns restore complete parent descriptors. Existing parent authority and host-entry alias checks remain; disjoint windows do not permit duplicating a mutable actual. Containment and loan-compatibility theorems have explicit parent-validity/bounds premises; native/interpreter correspondence is exercised separately. The C ABI is unchanged. Surface S-LIBRARY-003 now connects one explicit read-only byte root and half-open call windows; mutable, stored and returned slices remain outside it.
 
 A typed private record or resource may prefix a field with `read` to permit a scoped immutable `ref.field` projection outside its defining module. Each nested projection needs its own grant or ordinary visibility. Packing, unpacking, mutation and reference escape keep their existing restrictions. This supports resident-key inspection without adding a Surface reference connector.
 
@@ -205,7 +205,26 @@ Exact declaring-module foreign grants remain required; Reference foreign
 execution remains unsupported. The [normal qualification](tests/libraries/multi-output/admission/CANDIDATE.md)
 retains complete behavior/refusal receipts at their actual pins. Core source,
 ABI and theorems are unchanged. Standalone System, richer host transport,
-borrowed bytes and general resource/concurrency remain outside this bridge.
+borrowed bytes and general resource/concurrency remain outside this word-only bridge.
+
+## Bounded read-only byte connector
+
+[S-LIBRARY-003](spec/SPEC.md#s-library-003) separately admits one explicit
+`view input:Bytes` per function, whole-root Source helper forwarding and
+half-open windows into checked private Core prototypes. Declared types named
+`Bytes` retain their identities. Core bindings retain the root on both ordinary
+exits and transport only bounded named scalar outcomes. Before-entry window
+refusal cannot invent a provider error payload; invalid returned fields trap
+even when ignored.
+
+The native entry uses Core's existing pointer/count ABI and disjoint result
+words. The host keeps input storage live for the complete call. Empty views,
+invalid extents, aliases and exact declaring-module foreign grants retain Core's admission/publication rules. Reference foreign execution remains unsupported.
+The [normal qualification](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
+records actual tools, edits, dependency revisions, declaration neighbors and
+Reference/native observations. No Core implementation, grant or ABI changed.
+Mutable/stored/escaping views, resource mixtures, standalone byte entries and
+pure export groups remain outside this connector.
 
 ## Experimental opaque-owner connector
 

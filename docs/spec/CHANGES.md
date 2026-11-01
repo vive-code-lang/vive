@@ -13,8 +13,12 @@ Normal CLI/context/edit routes share one selection. Both editors parse window
 bodies before ordinary checking; invalid aliases remain rejected. Raw controls
 stay closed. Standalone byte entries and current pure export groups reject.
 The [frozen normal tool/host gates](../../surface/tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
-are in progress. Earlier 216 Reference / 1,296 native candidate observations keep
-their private-profile pins; they are not relabeled as normal tool qualification.
+pass at their recorded normal-profile revisions: 286 tool commands, 414 host
+commands, 46 original/edited runtime artifacts with 9,266 Reference / 28,734
+native observations, and 118 declaration-neighbor commands. All 1,072 Python
+tests and the affected Core conformance suite pass. Earlier 216 Reference /
+1,296 native candidate observations keep their private-profile pins; they are
+not relabeled as normal tool qualification.
 
 The shared contract advances to85. Existing accepted scalar/value/owner clients
 need no migration. Both references were reviewed against VC-002/003/005/007/011/

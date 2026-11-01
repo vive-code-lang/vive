@@ -1,6 +1,7 @@
 # Normal read-only byte candidate
 
-This is a qualified private candidate, **not admitted normal Source**. The
+This records the qualified **private profile at its historical revision**.
+The later [normal qualification](NORMAL-TOOLS.md) is separate. The
 [closed baseline](CLOSED.md) and [existing value identities](COMPATIBILITY.md)
 remain historical controls. [Literal sources and expectations](candidate.json)
 precede normal-profile implementation. Preserve the AV1 header and independent

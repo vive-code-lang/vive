@@ -20,23 +20,41 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: normal byte selection implemented; qualification in progress
+## Current: normal read-only byte connector qualified
 
-Normal Source loading, API/context and both editors now select read-only byte
-inputs consistently. Checked Core byte binding remains separate; raw controls
-stay closed and declared `Bytes` identities retain their meaning. Window-aware
-edit parsing and explicit pure-batch rejection accompany the selector. Thirty
-focused groups and a 64-command uncommitted preflight pass; neither is clean
-normal qualification. Paired draft.74/contract85 describes S-LIBRARY-003 with
-unchanged Core implementation and reviewed source pin. See the
-[frozen normal tool/host gate](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md).
+Normal Source check/API/context, both body editors and callable emission share
+one read-only profile. Declaration identity precedes builtin `Bytes`; raw
+controls remain closed. Paired draft.74/contract85 documents S-LIBRARY-003.
+The [qualification guide](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
+links complete receipts and frozen expectations:
 
-Next commit the normal selection and paired contract, rebuild actual Core tools
-from that clean revision, then run actual normal CLI/context/edit, freshness,
-declaration, alias/publication, exact-grant and runtime gates. Keep the original
-private reports at their original pins. Publish only after the relevant checks
-pass. No campaign or Source/HEAD guard is active yet; the GitHub relay still
-awaits actual comment URLs. Continue after this checkpoint.
+- Tools `2473887e`: 286 commands, 32 Core admissions, 17 stale refusals and
+  nine complete dependency changes.
+- Host `e69add1c`: 414 commands, 24 refused grants, six exact exports,
+  252 guarded histories, 60 alias and twelve null/empty observations.
+- Runtime `085c377b`: 46 original/edited artifacts, 9,266 Reference / 28,734
+  native observations, including the unchanged 4,381-header AV1 tape.
+- Declarations `bd8e157e`: 118 commands, ten Core-valid/six Core-invalid
+  neighbors, nine Source binding refusals and two emitted admissions.
+
+All campaigns used actual Core tools built from clean `5508eec4`; Core
+implementation and the reviewed `b5c39cf5` inventory remain unchanged. All
+1,072 Python tests pass. Paired conformance passes 225 fixtures, 23 bounded
+oracle inputs, 47 native storage programs and four Rust-host inputs. Failed
+receiver attempts remain failed, with their corrections and limits recorded.
+
+No Source/HEAD guard is active. Complete the reader/site release checks,
+publish focused commits and verify the board notification. Then continue S4
+syntax-cost work: first freeze independent behavior cases for redundant view
+annotations and domain-independent literal window positions, compare Core
+controls, and admit only independently qualified changes. These are research
+leads, not adopted syntax. General mutable/escaping views, resource/concurrency
+connectors, native refinement, whole-agent minimum 2x and complete application
+performance/deployment gates remain open. GitHub relay awaits actual issue
+comment URLs; no issue closure is claimed.
+
+Historical sections below describe their recorded revisions, including closed
+normal defaults at those earlier checkpoints. They do not override this state.
 
 ## Published private byte profile
 

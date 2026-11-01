@@ -1005,9 +1005,9 @@ resolves declared types before builtin spelling, preserves its synchronous root,
 guards half-open windows and separates before-entry refusal from ordinary error
 payloads using private checked helpers. Core's public declarations, direct-call
 and window inventories, Fault, host pointer/count transport, alias/publication
-checks and exact foreign grants are unchanged. Its normal tool/host qualification
-is in progress; the earlier private Source profile retains its own finite
-evidence. This is additive Surface admission in contract85, not a new Core type,
+checks and exact foreign grants are unchanged. Its finite normal qualification
+passes the [tool, host, runtime and declaration gates](../../surface/tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md);
+the earlier private Source profile retains its own evidence and revisions. This is additive Surface admission in contract85, not a new Core type,
 instruction, host permission, implementation or native-refinement theorem.
 
 The S-LIBRARY-001 evidence qualifies a Surface consumer of existing checked word calls; Core

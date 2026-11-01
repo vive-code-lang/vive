@@ -4,7 +4,7 @@
 
 Surface work covers source syntax, parsing, names, elaboration/inference, diagnostics and lowering through an agreed Core interface. `parser` and `frontend` may describe compiler components; they are not alternative names for this top-level layer.
 
-This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the development compiler and decision record. The **scalar-0** profile checks and lowers a bounded scalar subset into Core and its native C path. The experimental opaque-owner connector adds explicit finalization, immediately matched owner transitions and modeled-trap cleanup. Broader S0, resource/concurrency integration and production syntax remain open. Root `./vive` is still the separate numeric research frontend.
+This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the development compiler and decision record. The **scalar-0** profile checks and lowers a bounded scalar subset into Core and its native C path. One explicit read-only `Bytes` input can flow through Source helpers and checked Core call windows; see the [bounded byte guide](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md). The experimental opaque-owner connector adds explicit finalization, immediately matched owner transitions and modeled-trap cleanup. Broader S0, resource/concurrency integration and production syntax remain open. Root `./vive` is still the separate numeric research frontend.
 
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
@@ -80,7 +80,7 @@ The experimental `--core-library FILE` bridge binds private explicit scalar
 Named alternatives carry zero to three scalar fields with exact per-exit arity.
 Input snapshots, active-domain guards, ordinary refusal/Fault distinctions and
 native publication remain explicit. Use `emit-core-export` with `--output`;
-borrowed bytes and richer host/resource profiles remain separate.
+the separate [read-only byte connector](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md) adds one synchronous input and checked windows. Richer host/resource profiles remain separate.
 [Contract and independent qualification](tests/libraries/multi-output/admission/CANDIDATE.md)
 
 ```sh
@@ -93,7 +93,8 @@ The first [opaque-owner slice](tests/resources/owned/README.md) binds an existin
 
 The [isolated failure-scope experiment](tests/resources/failure-scope/README.md)
 qualifies explicit keep/replace failure cleanup through actual Core/native and
-scripted Reference execution. It remains closed in the normal CLI; see the
+scripted Reference execution. Its broader experiment remains distinct from the
+[qualified bounded normal cleanup loops](tests/resources/failure-scope/loops/admission/README.md); see the
 [admission review](tests/resources/failure-scope/ADMISSION.md) and
 [complete cost limits](tests/resources/failure-scope/COSTS.md).
 

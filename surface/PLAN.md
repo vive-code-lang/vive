@@ -4,6 +4,28 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
+The [bounded normal read-only byte connector](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
+is qualified: tools `2473887e`, host `e69add1c`, runtime `085c377b` and declaration
+neighbors `bd8e157e` retain separate clean receivers using Core tools `5508eec4`.
+Normal runtime passes 46 original/edited artifacts and 9,266 Reference / 28,734
+native observations. All 1,072 Python tests and affected Core conformance pass.
+Draft.74/contract85 adds Surface admission over unchanged Core semantics.
+Finish reader/site checks, publish focused commits and continue after publication.
+
+Next S4 research should reduce required syntax without weakening checked access.
+Independently freeze controls for (a) deriving read-only access from an explicit
+builtin `Bytes` annotation and (b) interpreting literal window positions without
+accidentally borrowing another operand's nominal application domain. Keep current
+explicit forms accepted, declared type identities intact and private-parameter
+inference separate. These are unselected hypotheses: require cost comparisons,
+independent refusal tests and full Source/Core/native execution before changing
+the language. No whole-agent token or runtime-size gain follows from this release.
+
+### Historical private candidate and prerequisites
+
+The following checkpoints retain their original pins and evidence. Their closed
+normal defaults describe those revisions, not the qualified current connector.
+
 The explicit private Source profile now qualifies at receiver `dff3f2cf` with
 Core tools `dc3324d2`: 48 candidate artifacts, fifteen exact Source refusals,
 48 unchanged legacy products, 99 Core admissions and 216 Reference / 1,296
@@ -60,7 +82,7 @@ Do not infer byte authority from passing word results or the historical AV1 run.
 Whole-agent minimum 2× and improvement beyond it remain active goals. The source
 ratio and unchanged kernel artifacts do not meet that gate. Charge setup, context,
 provider/glue, repair and independent verification; compare the strongest equivalent
-Core control. Borrowed bytes, richer host/resource/concurrency and complete
+Core control. Broader byte views, richer host/resource/concurrency and complete
 application-size/performance comparisons retain their own acceptance gates.
 
 ### Published bounded normal cleanup-loop release

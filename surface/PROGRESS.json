@@ -223,7 +223,7 @@
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 values/outcomes and experimental opaque synchronous owners; explicit ordinary finalization and modeled Surface-trap cleanup only; broader S0/resource/concurrency/host-view/traversal pending; explicit private word instances with finalizer-derived buffer/opaque storage; bounded standalone private synchronous failure-cleanup loops under S-OWNER-012",
+    "status": "scalar-0 values/outcomes, bounded named-word and read-only byte Core calls, and bounded experimental synchronous owner/cleanup connectors; one explicit incoming byte root with whole-root helpers and Core call windows; broader S0/resources/concurrency/mutable-or-escaping-host-views/traversal pending",
     "reviewed_core_revision": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-byte-default-implemented-qualification-in-progress",
-    "summary": "Normal Source selection,checked provider byte bindings,window-aware editors and pure-batch exclusions are implemented locally. Actual clean tool/edit/alias/grant/runtime qualification remains in progress.",
+    "status": "normal-readonly-byte-qualified-release-checks",
+    "summary": "Normal readonly byte Source selection and checked Core binding pass separate tools/freshness, exact-host-grant/alias/publication, original/edited runtime and declaration-neighbor campaigns. Core implementation is unchanged.",
     "paths": [
       "surface/compiler/",
       "surface/tests/libraries/borrowed-bytes/",
@@ -307,13 +307,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze independent normal byte source/declaration/API/tool/grant expectations while preserving value types named Bytes.",
-      "Reuse unchanged AV1/header/window/manual/mutant controls in actual normal Source-to-Core-to-output qualification before enabling the byte loader.",
-      "Keep all resource profiles and whole-agent minimum2x/improvement beyond it open and independently measured."
+      "Finish reader/site checks, publish focused commits and verify the mandatory board notification.",
+      "Continue S4 syntax-cost research with independent controls for explicit Bytes access annotations and nominal-domain-independent literal window positions; no syntax change selected.",
+      "Keep all resource profiles, whole-agent minimum 2x and improvement beyond it independently measured."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "301d7adaaeaf31f906470327adb374d0c73b9106",
+    "published_checkpoint": "e18723bf54334fb8ed5837b3c92d57d22ee96211",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2116,13 +2116,56 @@
       }
     },
     "normal_byte_scope": {
-      "status": "implemented-unqualified-unpublished",
+      "status": "finite-normal-qualification-passed-release-checks",
       "tools_freeze": "9405f570",
       "host_freeze": "79d8c78d",
       "focused_groups": 30,
       "actual_uncommitted_preflight_commands": 64,
       "core_implementation_changes": false,
-      "normal_qualification": "pending"
+      "normal_qualification": "passed",
+      "implementation": "56aa972a",
+      "core_tools_built_from": "5508eec41086b44c298c620df7b46a78d163ac7d",
+      "full_python_tests": 1072,
+      "retained_evidence_groups": 16,
+      "gates": {
+        "tools": {
+          "status": "passed",
+          "receiver": "2473887e282215f6fada0bc44f08430e0279535c",
+          "report": "docs/research/results/borrowed-byte-calls/admission/normal-tools.json",
+          "commands": 286
+        },
+        "host": {
+          "status": "passed",
+          "receiver": "e69add1c47cdd64ece2f7e5e110a59579b17447c",
+          "report": "docs/research/results/borrowed-byte-calls/admission/normal-host.json",
+          "commands": 414
+        },
+        "runtime": {
+          "status": "passed",
+          "receiver": "085c377b9981d04c2392a1ccdc290b2bd19933bf",
+          "report": "docs/research/results/borrowed-byte-calls/admission/normal-runtime.json",
+          "commands": 2308,
+          "artifacts": 46,
+          "reference": 9266,
+          "native": 28734
+        },
+        "declarations": {
+          "status": "passed",
+          "receiver": "bd8e157ed65f86762451a65d7d879a06e78193c3",
+          "report": "docs/research/results/borrowed-byte-calls/admission/normal-declarations.json",
+          "commands": 118
+        }
+      },
+      "release_checks": {
+        "full_python_tests": 1072,
+        "core_conformance": "docs/spec/results/conformance.json",
+        "core_fixtures": 225,
+        "bounded_oracle_inputs": 23,
+        "native_storage_programs": 47,
+        "rust_host_inputs": 4,
+        "paired_static": "passed",
+        "reader_site": "pending"
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
