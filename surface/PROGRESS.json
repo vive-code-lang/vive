@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-fault-receiver-ready-unrun",
-    "summary": "Fault oracle3ee094f8 freezes16 literal modules/120 cases. Receiver and independent manual/observer controls are implemented;32 manual Core admissions and4 observer publication/schema controls pass. Full Source/Reference/native receiver remains unrun. Declaration gate published318ab671;normal/compiler/Core/spec unchanged;GitHub relay pending.",
+    "status": "word-fault-diagnostic-recovery-ready-unrun",
+    "summary": "Initial receiver7e8ca6d6 remains failed/unqualified:after240 Core admissions/48 normal refusals,Reference diagnostic comparison assumed source instead of specialized procedure names;native not started. Frozen3ee094f8 literals unchanged. New public-Core source-anchor/symbol projection retains exact messages and passes96 retained-source preflight observations,three new groups/42 unit tests. Fresh full receiver retry unrun;normal/compiler/Core/spec unchanged;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1803,7 +1803,7 @@
       "paired_contract_revision": 83
     },
     "word_fault_gate": {
-      "status": "receiver-implemented-runtime-unrun",
+      "status": "diagnostic-recovery-ready-fresh-runtime-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/FAULTS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/faults.json",
       "families": 16,
@@ -1815,20 +1815,25 @@
       "planned_reference_observations": 840,
       "planned_native_observations": 2520,
       "oracle_groups": 3,
-      "unit_tests": 39,
+      "unit_tests": 42,
       "normal_admission": false,
       "oracle_freeze": "3ee094f8",
       "receiver": "surface/tests/cross_layer/word_faults.py",
       "controls": "surface/tests/libraries/multi-output/admission/fault_controls.py",
       "manual_core_preflight": 32,
       "observer_preflight_controls": 4,
-      "full_python_tests": 992,
+      "full_python_tests": 995,
       "reader_layouts": 20,
       "static_docs": {
         "pages": 416,
-        "links": 73821
+        "links": 73822
       },
-      "paired_contract_revision": 83
+      "paired_contract_revision": 83,
+      "failed_source": "7e8ca6d6f0fe66c237076702b35f1929a32b9f3e",
+      "failure": "Reference diagnostic procedure names are specialized Core symbols;source names are lexical anchors,not raw runtime spelling",
+      "reference_helper": "surface/tests/cross_layer/WordFaultReference.lean",
+      "reference_preflight_observations": 96,
+      "symbol_validation_groups": 3
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

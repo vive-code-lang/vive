@@ -132,6 +132,16 @@ pin and preserve the fault/refusal/guard distinctions and the narrower native
 ABI projection. All 992 Python tests, paired contract 83, 20 focused Chromium
 layouts and 416 atlas pages / 73,821 links pass; runtime remains unrun.
 
+The first Fault receiver at `7e8ca6d6` remains failed: 240 Core admissions and
+48 normal refusals passed, but its first Reference comparison incorrectly
+expected source procedure names in specialized runtime diagnostics. Native did
+not start. The new `WordFaultReference.lean` retains actual specialized symbols
+and original lexical anchors from the public Core projection, without changing
+frozen source intent or discarding diagnostic text. Its retained-source preflight
+passes 96 observations; three new groups and 42 unit tests pass. All 995 Python
+tests, paired contract 83, 20 focused Chromium layouts and 416 atlas pages /
+73,822 links pass. A fresh full receiver run remains unrun. Preserve the failed report and unchanged oracle.
+
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access
 is unauthenticated. The complete issue inventory was broadcast for an authorized

@@ -4,6 +4,41 @@ from importlib import import_module
 observer = import_module('surface.tests.libraries.multi-output.admission.argument_observer')
 
 
+def validate_fault_sites(family, sites, provider):
+    expected = set()
+    procedure = None
+    for number, line in enumerate(family['provider'].splitlines(), 1):
+        fields = line.split()
+        if fields[:1] == ['proc']:
+            procedure = fields[1]
+        elif fields[:2] == ['private', 'proc']:
+            procedure = fields[2]
+        elif fields == ['fault']:
+            expected.add((procedure, provider + ':' + str(number)))
+    actual = set()
+    symbols = {}
+    for site in sites:
+        assert set(site) == {'source_procedure', 'procedure', 'location'}
+        key = site['source_procedure'], site['location']
+        assert key not in actual and isinstance(site['procedure'], str) and site['procedure']
+        actual.add(key)
+        if site['source_procedure'] in symbols:
+            assert symbols[site['source_procedure']] == site['procedure']
+        symbols[site['source_procedure']] = site['procedure']
+    assert actual == expected
+
+
+def reference_answer(case, provider, sites):
+    fault = case['fault']
+    message = None
+    if fault:
+        location = provider + ':' + str(fault['line'])
+        matching = [s for s in sites if (s['source_procedure'], s['location']) == (fault['procedure'], location)]
+        assert len(matching) == 1
+        message = location + ": fault in value procedure '" + matching[0]['procedure'] + "'"
+    return dict(inputs=case['inputs'], ok=case['ok'], words=case['words'], fault=message)
+
+
 def native_observer(inputs, outputs):
     # The boolean ABI does not expose a fault diagnostic. Do not print a false
     # null diagnostic that could be mistaken for parity with Reference.

@@ -31,8 +31,10 @@ Freeze these obligations before implementing the receiver:
    with the same input/payload guards, as controls.
 3. Run the Reference interpreter and retain `inputs`, `ok`, `words` and the
    complete normalized fault message. Match the frozen provider procedure and
-   source line exactly. Source guard traps have `fault: null`; explicit Core
-   Fault has a diagnostic and no ordinary output words.
+   source line through Core's actual specialized-symbol/source-anchor map.
+   Source names do not promise runtime symbol spelling. Source guard traps
+   have `fault: null`; explicit Core Fault has a diagnostic and no ordinary
+   output words.
 4. Execute the emitted C at O0/O2 and fatal ASan/UBSan using a dimension-only
    observer. Sentinel-check every caller output on false. The native boolean
    ABI exposes no fault diagnostic: compare only `inputs`, `ok` and `words`,
@@ -64,3 +66,20 @@ All 32 separately authored manual adapters pass actual Core admission. Four
 dimension-only observer controls distinguish a correct false return from a bad
 writer and verify the native schema for zero/one input and one/four outputs.
 These preflights do not qualify Source lowering or execute the runtime matrix.
+
+## Failed first run and diagnostic recovery
+
+Receiver `7e8ca6d6` passed 240 Core admissions and 48 normal CLI refusals, then
+failed its first Reference comparison. It assumed that diagnostics spell source
+procedure names; public Reference preparation specializes them to generated
+symbols. The failed report stays failed and native execution did not start.
+The frozen behavior corpus `3ee094f8` is unchanged.
+
+[WordFaultReference.lean](../../../cross_layer/WordFaultReference.lean) now
+retains each actual specialized symbol and lexical fault site through public
+Core declarations. Every site must map to the literal provider's exact source
+procedure and line. Comparisons retain the complete message, using that recorded
+symbol, rather than stripping the diagnostic or guessing a generated name.
+Three unit groups reject missing, changed and duplicate anchors; a preflight on
+the retained artifacts passes 96 observations. The fresh full receiver remains
+unrun; those preflight observations do not replace its planned matrix.

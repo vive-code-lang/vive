@@ -19,13 +19,6 @@ MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
     '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']}
 
 
-def expected(case, provider):
-    fault = case['fault']
-    message = (provider + ':' + str(fault['line']) + ": fault in value procedure '" + fault['procedure'] + "'"
-               if fault else None)
-    return dict(inputs=case['inputs'], ok=case['ok'], words=case['words'], fault=message)
-
-
 def projection(row):
     return {name: row[name] for name in ('inputs', 'ok', 'words')}
 
@@ -44,13 +37,14 @@ def main():
 
     pin, built = git('rev-parse', 'HEAD'), git('rev-parse', args.core_tools_built_from)
     guarded = ['core', 'surface/compiler', 'surface/tools', str(HERE.relative_to(ROOT)),
-               str(Path(__file__).relative_to(ROOT)), 'surface/tests/cross_layer/WordArgumentReference.lean',
+               str(Path(__file__).relative_to(ROOT)), 'surface/tests/cross_layer/WordFaultReference.lean',
                'surface/tests/cross_layer/processes.py']
     assert not git('status', '--porcelain', '--', *guarded) and not git('diff', built, pin, '--', 'core')
     corpus = json.loads((HERE / 'faults.json').read_text())
     data = dict(status='running', route='internal-word-fault-publication-v1', source_revision=pin,
         core_tools_built_from=built, source_dirty=False, oracle_freeze='3ee094f8', normal_admission=False,
-        native_projection=['inputs', 'ok', 'words'], reference_chunk_subjects=8, commands=[], providers=[],
+        native_projection=['inputs', 'ok', 'words'], reference_chunk_subjects=8,
+        reference_route='source-anchored-specialized-fault-symbols', commands=[], providers=[],
         subjects=[], runs=[], core_admissions=0, normal_refusals=0, reference_observations=0, native_observations=0,
         scope='Finite Fault/refusal/guard/publication gate. Native boolean ABI has no fault diagnostic. No normal admission, native proof, runtime performance or deployment claim.')
 
@@ -157,12 +151,15 @@ def main():
             manifest.write_text(json.dumps([dict(subject=s['subject'], path=str(p), entry=s['procedure'],
                 cases=[c['inputs'] for c in s['cases']]) for s, p in chunk], indent=2) + '\n')
             rows = [json.loads(line) for line in run('reference-' + str(offset // 8), [lake, 'env', 'lean', '--run',
-                ROOT / 'surface/tests/cross_layer/WordArgumentReference.lean', manifest], cwd=CORE).splitlines()]
+                ROOT / 'surface/tests/cross_layer/WordFaultReference.lean', manifest], cwd=CORE).splitlines()]
             assert [row['subject'] for row in rows] == [s['subject'] for s, _ in chunk]
             for (subject, _), row in zip(chunk, rows):
                 provider = '$RUNS/' + subject['family'] + '/provider.vive'
-                assert row['observed'] == [expected(c, provider) for c in subject['cases']], (subject['subject'], row)
-                receipt = dict(subject=subject['subject'], receiver='reference', observed=row['observed'])
+                family = next(f for f in corpus['families'] if f['id'] == subject['family'])
+                controls.validate_fault_sites(family, row['fault_sites'], provider)
+                assert row['observed'] == [controls.reference_answer(c, provider, row['fault_sites'])
+                                          for c in subject['cases']], (subject['subject'], row)
+                receipt = dict(subject=subject['subject'], receiver='reference', fault_sites=row['fault_sites'], observed=row['observed'])
                 data['runs'].append(receipt)
                 append('runs', receipt)
                 data['reference_observations'] += len(row['observed'])
