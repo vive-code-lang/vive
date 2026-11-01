@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-declaration-qualified-next-fault-contract",
-    "summary": "Declaration oracle e18e9f34 qualifies at clean395ad0b4 / Core tools76574402:24 actual provider admissions/queries,3 internal acceptances,21 exact refusals,72 normal CLI refusals without publication and18 emitted Core admissions. All179 commands/source/providers/interfaces/APIs/maps/Core retained with four evidence groups. No runtime execution in this gate; compiler/Core/spec/normal admission unchanged. Continue Fault/publication, then freshness/grant/host gates; GitHub relay pending.",
+    "status": "word-fault-contract-frozen-receiver-unimplemented",
+    "summary": "Declaration gate is published318ab671, verified receipt1566319500851290173. Next Fault/publication corpus freezes16 literal providers/modules and120 cases,192 Source/32 manual artifacts planned;Core fixture/query preflights pass16/16,three oracle groups and39 unit tests pass. Source/runtime receiver unimplemented/unrun. Normal gates/Core/spec/compiler unchanged;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -317,7 +317,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "91ce1c6a",
+    "published_checkpoint": "318ab671",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1801,6 +1801,22 @@
       "report": "docs/research/results/structured-word-calls/admission/declarations.json",
       "runtime_executed": false,
       "paired_contract_revision": 83
+    },
+    "word_fault_gate": {
+      "status": "frozen-receiver-unimplemented-runtime-unrun",
+      "plan": "surface/tests/libraries/multi-output/admission/FAULTS.md",
+      "corpus": "surface/tests/libraries/multi-output/admission/faults.json",
+      "families": 16,
+      "cases": 120,
+      "core_fixture_preflight": 16,
+      "actual_query_preflight": 16,
+      "planned_source_artifacts": 192,
+      "planned_manual_controls": 32,
+      "planned_reference_observations": 840,
+      "planned_native_observations": 2520,
+      "oracle_groups": 3,
+      "unit_tests": 39,
+      "normal_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

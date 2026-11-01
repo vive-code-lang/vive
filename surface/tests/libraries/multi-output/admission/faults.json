@@ -1,0 +1,319 @@
+{
+  "status": "frozen-before-fault-receiver-implementation",
+  "admission": "normal-closed",
+  "native_projection": "inputs/ok/words only; false means no caller output publication, native ABI exposes no fault diagnostic",
+  "families": [
+    {
+      "id": "dynamic-separate-err-first",
+      "kind": "dynamic",
+      "layout": "separate",
+      "order": ["Err", "Ok"],
+      "inputs": 1,
+      "width": 4,
+      "provider": "import storage\nprivate proc interrupt in - ok - err -\n  fault\nend\nproc deliver in mode:word flag?:word a?:word b?:word code?:word ok mode flag a b err mode code\n  eq mode 0 -> refuse4 next0\nnext0:\n  eq mode 1 -> valid next1\nnext1:\n  eq mode 2 -> crash next2\nnext2:\n  eq mode 3 -> partial next3\nnext3:\n  eq mode 4 -> bad_bool next4\nnext4:\n  eq mode 5 -> bad_err next5\nnext5:\n  eq mode 6 -> bad_last next6\nnext6:\n  eq mode 7 -> false_ok next7\nnext7:\n  eq mode 8 -> filled_crash next8\nnext8:\n  jump refuse9\nvalid:\n  set flag 1\n  set a 2\n  set b 3\n  return ok\nbad_bool:\n  set flag 2\n  set a 2\n  set b 3\n  return ok\nbad_last:\n  set flag 1\n  set a 2\n  set b 10\n  return ok\nfalse_ok:\n  set flag 0\n  set a 9\n  set b 0\n  return ok\nrefuse4:\n  set code 4\n  return err\nbad_err:\n  set code 10\n  return err\nrefuse9:\n  set code 9\n  return err\ncrash:\n  fault\npartial:\n  set flag 1\n  call interrupt -> resumed resumed\nresumed:\n  set a 2\n  set b 3\n  return ok\nfilled_crash:\n  set flag 1\n  set a 2\n  set b 3\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain Mode=0..9; domain N=0..9;\nsum Answer { Err(N), Ok(Bool,N,N) }\ndeliver(mode:Mode)->Answer;\npub run(mode:Mode)->Answer { return deliver(mode); }\npub ignore(mode:Mode)->N { ignored:=deliver(mode); return 7; }\n",
+      "cases": [
+        {"id":"run-mode0","entry":"run","inputs":[0],"ok":true,"words":[0,4,0,0],"fault":null},
+        {"id":"run-mode1","entry":"run","inputs":[1],"ok":true,"words":[1,1,2,3],"fault":null},
+        {"id":"run-mode2","entry":"run","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"run-mode3","entry":"run","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"run-mode4","entry":"run","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode5","entry":"run","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode6","entry":"run","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode7","entry":"run","inputs":[7],"ok":true,"words":[1,0,9,0],"fault":null},
+        {"id":"run-mode8","entry":"run","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"run-mode9","entry":"run","inputs":[9],"ok":true,"words":[0,9,0,0],"fault":null},
+        {"id":"run-mode10","entry":"run","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode18446744073709551615","entry":"run","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode0","entry":"ignore","inputs":[0],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode1","entry":"ignore","inputs":[1],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode2","entry":"ignore","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"ignore-mode3","entry":"ignore","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"ignore-mode4","entry":"ignore","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode5","entry":"ignore","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode6","entry":"ignore","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode7","entry":"ignore","inputs":[7],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode8","entry":"ignore","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"ignore-mode9","entry":"ignore","inputs":[9],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode10","entry":"ignore","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode18446744073709551615","entry":"ignore","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null}
+      ]
+    },
+    {
+      "id": "dynamic-shared-err-first",
+      "kind": "dynamic",
+      "layout": "shared",
+      "order": ["Err", "Ok"],
+      "inputs": 1,
+      "width": 4,
+      "provider": "import storage\nprivate proc interrupt in - ok - err -\n  fault\nend\nproc deliver in mode:word flag?:word a?:word b?:word ok mode flag a b err mode a\n  eq mode 0 -> refuse4 next0\nnext0:\n  eq mode 1 -> valid next1\nnext1:\n  eq mode 2 -> crash next2\nnext2:\n  eq mode 3 -> partial next3\nnext3:\n  eq mode 4 -> bad_bool next4\nnext4:\n  eq mode 5 -> bad_err next5\nnext5:\n  eq mode 6 -> bad_last next6\nnext6:\n  eq mode 7 -> false_ok next7\nnext7:\n  eq mode 8 -> filled_crash next8\nnext8:\n  jump refuse9\nvalid:\n  set flag 1\n  set a 2\n  set b 3\n  return ok\nbad_bool:\n  set flag 2\n  set a 2\n  set b 3\n  return ok\nbad_last:\n  set flag 1\n  set a 2\n  set b 10\n  return ok\nfalse_ok:\n  set flag 0\n  set a 9\n  set b 0\n  return ok\nrefuse4:\n  set a 4\n  return err\nbad_err:\n  set a 10\n  return err\nrefuse9:\n  set a 9\n  return err\ncrash:\n  fault\npartial:\n  set flag 1\n  call interrupt -> resumed resumed\nresumed:\n  set a 2\n  set b 3\n  return ok\nfilled_crash:\n  set flag 1\n  set a 2\n  set b 3\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain Mode=0..9; domain N=0..9;\nsum Answer { Err(N), Ok(Bool,N,N) }\ndeliver(mode:Mode)->Answer;\npub run(mode:Mode)->Answer { return deliver(mode); }\npub ignore(mode:Mode)->N { ignored:=deliver(mode); return 7; }\n",
+      "cases": [
+        {"id":"run-mode0","entry":"run","inputs":[0],"ok":true,"words":[0,4,0,0],"fault":null},
+        {"id":"run-mode1","entry":"run","inputs":[1],"ok":true,"words":[1,1,2,3],"fault":null},
+        {"id":"run-mode2","entry":"run","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"run-mode3","entry":"run","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"run-mode4","entry":"run","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode5","entry":"run","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode6","entry":"run","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode7","entry":"run","inputs":[7],"ok":true,"words":[1,0,9,0],"fault":null},
+        {"id":"run-mode8","entry":"run","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"run-mode9","entry":"run","inputs":[9],"ok":true,"words":[0,9,0,0],"fault":null},
+        {"id":"run-mode10","entry":"run","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode18446744073709551615","entry":"run","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode0","entry":"ignore","inputs":[0],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode1","entry":"ignore","inputs":[1],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode2","entry":"ignore","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"ignore-mode3","entry":"ignore","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"ignore-mode4","entry":"ignore","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode5","entry":"ignore","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode6","entry":"ignore","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode7","entry":"ignore","inputs":[7],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode8","entry":"ignore","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"ignore-mode9","entry":"ignore","inputs":[9],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode10","entry":"ignore","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode18446744073709551615","entry":"ignore","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-ok-err-first",
+      "kind": "ok",
+      "layout": "separate",
+      "order": ["Err", "Ok"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set flag 1\n  set a 2\n  set b 3\n  return ok\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Err(N), Ok(Bool,N,N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-ok","entry":"run","inputs":[],"ok":true,"words":[1,1,2,3],"fault":null},
+        {"id":"ignore-ok","entry":"ignore","inputs":[],"ok":true,"words":[7],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-err-err-first",
+      "kind": "err",
+      "layout": "separate",
+      "order": ["Err", "Ok"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set code 4\n  return err\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Err(N), Ok(Bool,N,N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-err","entry":"run","inputs":[],"ok":true,"words":[0,4,0,0],"fault":null},
+        {"id":"ignore-err","entry":"ignore","inputs":[],"ok":true,"words":[7],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-fault-err-first",
+      "kind": "fault",
+      "layout": "separate",
+      "order": ["Err", "Ok"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set flag 1\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Err(N), Ok(Bool,N,N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-fault","entry":"run","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":4}},
+        {"id":"ignore-fault","entry":"ignore","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":4}}
+      ]
+    },
+    {
+      "id": "zero-invalid-err-first",
+      "kind": "invalid",
+      "layout": "separate",
+      "order": ["Err", "Ok"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set flag 2\n  set a 2\n  set b 3\n  return ok\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Err(N), Ok(Bool,N,N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-invalid","entry":"run","inputs":[],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-invalid","entry":"ignore","inputs":[],"ok":false,"words":[],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-empty-fault-err-first",
+      "kind": "empty-fault",
+      "layout": "separate",
+      "order": ["Err", "Ok"],
+      "inputs": 0,
+      "width": 1,
+      "provider": "import storage\nproc deliver in - ok - err -\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Err, Ok }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-empty-fault","entry":"run","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":3}},
+        {"id":"ignore-empty-fault","entry":"ignore","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":3}}
+      ]
+    },
+    {
+      "id": "zero-empty-err-err-first",
+      "kind": "empty-err",
+      "layout": "separate",
+      "order": ["Err", "Ok"],
+      "inputs": 0,
+      "width": 1,
+      "provider": "import storage\nproc deliver in - ok - err -\n  return err\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Err, Ok }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-empty-err","entry":"run","inputs":[],"ok":true,"words":[0],"fault":null},
+        {"id":"ignore-empty-err","entry":"ignore","inputs":[],"ok":true,"words":[7],"fault":null}
+      ]
+    },
+    {
+      "id": "dynamic-separate-ok-first",
+      "kind": "dynamic",
+      "layout": "separate",
+      "order": ["Ok", "Err"],
+      "inputs": 1,
+      "width": 4,
+      "provider": "import storage\nprivate proc interrupt in - ok - err -\n  fault\nend\nproc deliver in mode:word flag?:word a?:word b?:word code?:word ok mode flag a b err mode code\n  eq mode 0 -> refuse4 next0\nnext0:\n  eq mode 1 -> valid next1\nnext1:\n  eq mode 2 -> crash next2\nnext2:\n  eq mode 3 -> partial next3\nnext3:\n  eq mode 4 -> bad_bool next4\nnext4:\n  eq mode 5 -> bad_err next5\nnext5:\n  eq mode 6 -> bad_last next6\nnext6:\n  eq mode 7 -> false_ok next7\nnext7:\n  eq mode 8 -> filled_crash next8\nnext8:\n  jump refuse9\nvalid:\n  set flag 1\n  set a 2\n  set b 3\n  return ok\nbad_bool:\n  set flag 2\n  set a 2\n  set b 3\n  return ok\nbad_last:\n  set flag 1\n  set a 2\n  set b 10\n  return ok\nfalse_ok:\n  set flag 0\n  set a 9\n  set b 0\n  return ok\nrefuse4:\n  set code 4\n  return err\nbad_err:\n  set code 10\n  return err\nrefuse9:\n  set code 9\n  return err\ncrash:\n  fault\npartial:\n  set flag 1\n  call interrupt -> resumed resumed\nresumed:\n  set a 2\n  set b 3\n  return ok\nfilled_crash:\n  set flag 1\n  set a 2\n  set b 3\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain Mode=0..9; domain N=0..9;\nsum Answer { Ok(Bool,N,N), Err(N) }\ndeliver(mode:Mode)->Answer;\npub run(mode:Mode)->Answer { return deliver(mode); }\npub ignore(mode:Mode)->N { ignored:=deliver(mode); return 7; }\n",
+      "cases": [
+        {"id":"run-mode0","entry":"run","inputs":[0],"ok":true,"words":[1,4,0,0],"fault":null},
+        {"id":"run-mode1","entry":"run","inputs":[1],"ok":true,"words":[0,1,2,3],"fault":null},
+        {"id":"run-mode2","entry":"run","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"run-mode3","entry":"run","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"run-mode4","entry":"run","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode5","entry":"run","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode6","entry":"run","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode7","entry":"run","inputs":[7],"ok":true,"words":[0,0,9,0],"fault":null},
+        {"id":"run-mode8","entry":"run","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"run-mode9","entry":"run","inputs":[9],"ok":true,"words":[1,9,0,0],"fault":null},
+        {"id":"run-mode10","entry":"run","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode18446744073709551615","entry":"run","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode0","entry":"ignore","inputs":[0],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode1","entry":"ignore","inputs":[1],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode2","entry":"ignore","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"ignore-mode3","entry":"ignore","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"ignore-mode4","entry":"ignore","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode5","entry":"ignore","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode6","entry":"ignore","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode7","entry":"ignore","inputs":[7],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode8","entry":"ignore","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"ignore-mode9","entry":"ignore","inputs":[9],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode10","entry":"ignore","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode18446744073709551615","entry":"ignore","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null}
+      ]
+    },
+    {
+      "id": "dynamic-shared-ok-first",
+      "kind": "dynamic",
+      "layout": "shared",
+      "order": ["Ok", "Err"],
+      "inputs": 1,
+      "width": 4,
+      "provider": "import storage\nprivate proc interrupt in - ok - err -\n  fault\nend\nproc deliver in mode:word flag?:word a?:word b?:word ok mode flag a b err mode a\n  eq mode 0 -> refuse4 next0\nnext0:\n  eq mode 1 -> valid next1\nnext1:\n  eq mode 2 -> crash next2\nnext2:\n  eq mode 3 -> partial next3\nnext3:\n  eq mode 4 -> bad_bool next4\nnext4:\n  eq mode 5 -> bad_err next5\nnext5:\n  eq mode 6 -> bad_last next6\nnext6:\n  eq mode 7 -> false_ok next7\nnext7:\n  eq mode 8 -> filled_crash next8\nnext8:\n  jump refuse9\nvalid:\n  set flag 1\n  set a 2\n  set b 3\n  return ok\nbad_bool:\n  set flag 2\n  set a 2\n  set b 3\n  return ok\nbad_last:\n  set flag 1\n  set a 2\n  set b 10\n  return ok\nfalse_ok:\n  set flag 0\n  set a 9\n  set b 0\n  return ok\nrefuse4:\n  set a 4\n  return err\nbad_err:\n  set a 10\n  return err\nrefuse9:\n  set a 9\n  return err\ncrash:\n  fault\npartial:\n  set flag 1\n  call interrupt -> resumed resumed\nresumed:\n  set a 2\n  set b 3\n  return ok\nfilled_crash:\n  set flag 1\n  set a 2\n  set b 3\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain Mode=0..9; domain N=0..9;\nsum Answer { Ok(Bool,N,N), Err(N) }\ndeliver(mode:Mode)->Answer;\npub run(mode:Mode)->Answer { return deliver(mode); }\npub ignore(mode:Mode)->N { ignored:=deliver(mode); return 7; }\n",
+      "cases": [
+        {"id":"run-mode0","entry":"run","inputs":[0],"ok":true,"words":[1,4,0,0],"fault":null},
+        {"id":"run-mode1","entry":"run","inputs":[1],"ok":true,"words":[0,1,2,3],"fault":null},
+        {"id":"run-mode2","entry":"run","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"run-mode3","entry":"run","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"run-mode4","entry":"run","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode5","entry":"run","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode6","entry":"run","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode7","entry":"run","inputs":[7],"ok":true,"words":[0,0,9,0],"fault":null},
+        {"id":"run-mode8","entry":"run","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"run-mode9","entry":"run","inputs":[9],"ok":true,"words":[1,9,0,0],"fault":null},
+        {"id":"run-mode10","entry":"run","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"run-mode18446744073709551615","entry":"run","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode0","entry":"ignore","inputs":[0],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode1","entry":"ignore","inputs":[1],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode2","entry":"ignore","inputs":[2],"ok":false,"words":[],"fault":{"procedure":"deliver","line":55}},
+        {"id":"ignore-mode3","entry":"ignore","inputs":[3],"ok":false,"words":[],"fault":{"procedure":"interrupt","line":3}},
+        {"id":"ignore-mode4","entry":"ignore","inputs":[4],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode5","entry":"ignore","inputs":[5],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode6","entry":"ignore","inputs":[6],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode7","entry":"ignore","inputs":[7],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode8","entry":"ignore","inputs":[8],"ok":false,"words":[],"fault":{"procedure":"deliver","line":67}},
+        {"id":"ignore-mode9","entry":"ignore","inputs":[9],"ok":true,"words":[7],"fault":null},
+        {"id":"ignore-mode10","entry":"ignore","inputs":[10],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-mode18446744073709551615","entry":"ignore","inputs":[18446744073709551615],"ok":false,"words":[],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-ok-ok-first",
+      "kind": "ok",
+      "layout": "separate",
+      "order": ["Ok", "Err"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set flag 1\n  set a 2\n  set b 3\n  return ok\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Ok(Bool,N,N), Err(N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-ok","entry":"run","inputs":[],"ok":true,"words":[0,1,2,3],"fault":null},
+        {"id":"ignore-ok","entry":"ignore","inputs":[],"ok":true,"words":[7],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-err-ok-first",
+      "kind": "err",
+      "layout": "separate",
+      "order": ["Ok", "Err"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set code 4\n  return err\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Ok(Bool,N,N), Err(N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-err","entry":"run","inputs":[],"ok":true,"words":[1,4,0,0],"fault":null},
+        {"id":"ignore-err","entry":"ignore","inputs":[],"ok":true,"words":[7],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-fault-ok-first",
+      "kind": "fault",
+      "layout": "separate",
+      "order": ["Ok", "Err"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set flag 1\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Ok(Bool,N,N), Err(N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-fault","entry":"run","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":4}},
+        {"id":"ignore-fault","entry":"ignore","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":4}}
+      ]
+    },
+    {
+      "id": "zero-invalid-ok-first",
+      "kind": "invalid",
+      "layout": "separate",
+      "order": ["Ok", "Err"],
+      "inputs": 0,
+      "width": 4,
+      "provider": "import storage\nproc deliver in flag?:word a?:word b?:word code?:word ok flag a b err code\n  set flag 2\n  set a 2\n  set b 3\n  return ok\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Ok(Bool,N,N), Err(N) }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-invalid","entry":"run","inputs":[],"ok":false,"words":[],"fault":null},
+        {"id":"ignore-invalid","entry":"ignore","inputs":[],"ok":false,"words":[],"fault":null}
+      ]
+    },
+    {
+      "id": "zero-empty-fault-ok-first",
+      "kind": "empty-fault",
+      "layout": "separate",
+      "order": ["Ok", "Err"],
+      "inputs": 0,
+      "width": 1,
+      "provider": "import storage\nproc deliver in - ok - err -\n  fault\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Ok, Err }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-empty-fault","entry":"run","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":3}},
+        {"id":"ignore-empty-fault","entry":"ignore","inputs":[],"ok":false,"words":[],"fault":{"procedure":"deliver","line":3}}
+      ]
+    },
+    {
+      "id": "zero-empty-err-ok-first",
+      "kind": "empty-err",
+      "layout": "separate",
+      "order": ["Ok", "Err"],
+      "inputs": 0,
+      "width": 1,
+      "provider": "import storage\nproc deliver in - ok - err -\n  return err\nend\n",
+      "source": "module word_fault_candidate; domain N=0..9;\nsum Answer { Ok, Err }\ndeliver()->Answer;\npub run()->Answer { return deliver(); }\npub ignore()->N { ignored:=deliver(); return 7; }\n",
+      "cases": [
+        {"id":"run-empty-err","entry":"run","inputs":[],"ok":true,"words":[1],"fault":null},
+        {"id":"ignore-empty-err","entry":"ignore","inputs":[],"ok":true,"words":[7],"fault":null}
+      ]
+    }
+  ]
+}
