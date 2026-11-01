@@ -118,3 +118,5 @@ Raw benchmark tables, captured C/assembly/IR and experiment diffs are preserved
 unchanged and retain their original labels; they are historical measurements,
 not new measurements of this import. The parent repository's Python numeric
 frontend and research atlas remain available through `../vive`.
+
+For scoped byte-read and standard-library tests, see the [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points).

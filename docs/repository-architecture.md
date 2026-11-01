@@ -8,7 +8,7 @@ The paths below locate the current implementations. The last column defines the 
 
 | Responsibility | Current home | Interface and dependency direction |
 | --- | --- | --- |
-| Agent commands | [Surface tools](../surface/tools/), [CLI](../surface/compiler/cli.py) | One command module per operation, such as inspecting context, applying an edit or exporting a group. Commands consume compiler diagnostics, declarations, revisions and source maps. Use the [Core query transport](../surface/compiler/core_interface.py) to read a projection and the [declaration API](../surface/compiler/declarations.py) to select from it. Keep argument parsing and output formatting at the edge. |
+| Agent commands | [Surface tools](../surface/tools/), [CLI](../surface/compiler/cli.py) and [native build driver](../surface/compiler/native_driver.py) | One command module per operation, such as inspecting context, applying an edit or exporting a group. Commands consume compiler diagnostics, declarations, revisions and source maps. Use the [Core query transport](../surface/compiler/core_interface.py) from the [core-api command](../surface/tools/core_api.py) to read a projection and the [declaration API](../surface/compiler/declarations.py) to select from it. Keep argument parsing and output formatting at the edge. |
 | Surface syntax | [parser](../surface/compiler/parser.py), [source model](../surface/compiler/model.py) | Source text and a source name produce located tokens, declarations and syntax nodes. The parser owns precedence, syntax diagnostics and parsing limits. |
 | Surface semantics | [checker](../surface/compiler/checking.py), [inference](../surface/compiler/inference.py), [module resolution](../surface/compiler/modules.py), [ownership](../surface/compiler/ownership.py) | Resolve names and local types, validate calls and account for duties on each exit. Hand a checked program to lowering. Agent tools use the compiler's answers for the same source. |
 | Surface lowering | [Core emitter](../surface/compiler/lowering.py), [compiler entry points](../surface/compiler/frontend.py) | A checked program and an entry produce Core procedures and a source map. Emission stops at Core's public interface. Core independently checks the result. |
@@ -35,47 +35,28 @@ For example, a fixed-width byte read belongs to the storage interface. A pass ca
 
 A port can have all three executable scopes. A pure packet-oracle test is a port unit. Comparing the port's Vive routine with the oracle through Core is an integration test. Running the routine inside an upstream decoder is an application test. The same distinction applies to a DefraDB policy function and its transaction or HTTP behavior.
 
-## Target test layout
+## Test locations and entry points
 
-Use these homes for new work. Move an existing suite when its live callers and fixture paths can move together.
+Run these targets from the repository root. The Python suites use the environment from `make setup`. Surface evidence also uses `surface/authoring/requirements.txt` and its token encodings. Core integrations need the Lake toolchain pinned in `core/lean-toolchain` and a C compiler. The callable Surface gate also needs rustc.
 
-```text
-surface/tests/unit/                  parser, inference rules, individual tools and oracles
-surface/tests/component/             Surface module loader, checker, lowering and command integration
-surface/tests/                       existing Surface-to-Core runners, evidence and feature corpora
-core/tests/unit/                     checker rules, reference primitives and individual pass decisions
-core/tests/integration/              admission to reference, or a named pass through one emitter
-core/std/tests/<library>/            library model and scoped reference/native comparison
-ports/<app>/tests/unit/              isolated port logic and independent expected results
-ports/<app>/tests/bindings/          Vive entry called through the application's host interface
-ports/<app>/tests/upstream/          original versus ported application on matched inputs
-```
+| Owner and location | Command | What a pass establishes |
+| --- | --- | --- |
+| [Surface units](../surface/tests/unit/) | `make test-surface-unit` | The parser, declaration selector and individual independent models handle their own inputs. |
+| [Surface components](../surface/tests/component/) | `make test-surface-component` | Real Surface components work together, including module loading, checking, lowering and tool commands. |
+| [Surface retained evidence](../surface/tests/retained_evidence/) | `make test-surface-evidence` | Recorded results and frozen corpora satisfy their validators. |
+| [Surface Python discovery](../surface/tests/) | `make test-surface-python` | Runs the three preceding scopes together. |
+| [Surface cross-layer runners](../surface/tests/cross_layer/) | `make test-surface-core`, `make test-surface-exports` | Standalone scalar inputs reach Core admission, reference execution and native C. Callable exports also pass values and failures back to a Rust caller. Each target writes fresh artifacts outside the checkout. |
+| [Core byte-read units](../core/tests/unit/FixedByteReads.lean) | `make test-core-byte-unit` | Transfer and join compute the expected bounds on small literal inputs. |
+| [Core byte-read integration](../core/tests/integration/fixed_byte_reads.py) | `make test-core-byte-integration` | Reference execution and emitted C agree with independent expectations for literal and dynamic offsets, including refusal and destination canaries. |
+| [Standard-library collections](../core/std/tests/collections/check.py) | `make test-stdlib-collections` | Python lists, dictionaries and literal set expectations model the operations. The checked machine and native runtime exercise mutation, growth, refusal and cleanup. |
+| [FFmpeg QOI suites](../ports/ffmpeg/tests/) | `make test-ffmpeg-unit`, `make test-ffmpeg-bindings`, `make test-ffmpeg-upstream` | Decode a literal packet in memory, exercise the exported Vive ABI, then run registered FFmpeg callbacks and FATE on matched stock and substituted builds. Pass nondefault build paths in `FFMPEG_TEST_ARGS="--stock-build ... --vive-build ..."`. |
+| [DefraDB query suites](../ports/defradb/tests/) | `make test-defradb-unit`, `make test-defradb-bindings`, `make test-defradb-upstream` | Check query-policy decisions in memory, compare native frames against those decisions, then compare public cursor pages on matched servers. Set `DEFRA_ORIGINAL` and `DEFRA_CANDIDATE` to the two built CLI paths for the upstream target. |
+| [Root prototype](../experiments/compiler.py), [paired specs](../docs/spec/README.md) | `make test-root`, `make verify`, `make spec-conformance` | Run root Python regressions, numeric native/Wasm verification and the paired spec's conformance fixtures respectively. |
 
-The Core and port directories in this tree are migration destinations. Today their executable checks largely live under `core/bench/` and beside individual port features. Keep a cross-layer suite with the producer or application that owns its end-to-end claim. For a new Surface-to-native profile, give it a named runner under `surface/tests/cross_layer/`; the existing scalar and export entry points already have users. Keep benchmark timing separate even when it uses the same fixtures.
+The port targets above cover QOI and query policy. Other feature owners list their executable checks, pinned builds and matched inputs in the [FFmpeg guide](../ports/ffmpeg/README.md) and [DefraDB guide](../ports/defradb/README.md). Rust tests installed into the pinned DefraDB checkout live with its upstream suites. Feature-specific source corpora and their independent expectations stay together. Recorded measurements retain the paths and revisions that produced them.
 
-## Run by scope
+## Following a byte read across the compiler
 
-Run from a full developer checkout. The Python suites use the project environment from `make setup`. The evidence and broad Surface suites also use `.venv/bin/python -m pip install -r surface/authoring/requirements.txt` and the token encodings used by those fixtures.
+Core admission establishes operand types and which backing a procedure can read. The actual byte length can still depend on the caller. The [fact transfer](../core/Vive/Values/Optimize/FixedByteFacts.lean) tracks the minimum length known for a view and how much space remains after a known offset. At a join it keeps the weaker guarantee. An operation that invalidates the known length drops that fact. The [planner](../core/Vive/Values/FixedBytePlan.lean) solves those facts over an admitted procedure and answers whether a particular access fits. The [soundness argument](../core/Vive/Values/FixedByteBounds.lean) connects the answer to the modeled machine. When the planner cannot establish the extent, native execution keeps the ordinary bounds check.
 
-| Command | What executes |
-| --- | --- |
-| `make test-surface-unit` | Tests in `surface/tests/unit/`, currently parsing, declaration selection and independent scalar/outcome oracles. |
-| `make test-surface-component` | Tests in `surface/tests/component/`, currently the scalar and outcome frontend pipelines. |
-| `make test-surface-evidence` | The explicitly named `test_*_evidence.py` validators. Additional historical validators remain in the broad suite. |
-| `make test-surface-python` | All Python-discovered Surface regressions, including legacy mixed tests. |
-| `make test-root` / `make verify` | Root prototype and operation-model Python tests / the separate numeric native and Wasm verification runner. |
-| `make test-surface-core` | The standalone scalar corpus through actual Core admission, reference execution and native C. |
-| `make test-surface-exports` | Callable scalar exports through Core, C and a Rust caller. |
-| `make spec-conformance` | The paired spec check and its declared Core conformance fixtures. |
-| `cd core && python3 bench/optimizer/bounds/check.py` | The optimizer's bounds cases, independent outcomes and emitted guard counts. |
-| `cd core && python3 bench/collections/check.py` | Selected standard-library collections through the native harness. |
-
-The native gates require the pinned Core Lake toolchain on `PATH` and a system C compiler. Callable exports also require rustc. Each Surface native target prints its fresh report or artifact directory. Port owners maintain the exact checkout, build and test commands in the [FFmpeg guide](../ports/ffmpeg/README.md#check-the-port) and [DefraDB guide](../ports/defradb/README.md#run).
-
-## Migration order
-
-1. **Surface and agent tools.** The scalar parser, checker and lowering modules now have separate implementation homes. Existing tools can call the public frontend API. Put new parser tests in `unit/` and source-through-emission tests in `component/`. When touching an older mixed file, split by the code it executes. Declaration selection now has a pure metadata API shared by the query and inspection paths. Move the remaining CLI dispatch into the command that owns each behavior as those commands change.
-2. **Core and native targets.** Migrate one operation family with its caller, reference semantics, optimization facts and target tests. Start with bounds facts for checked byte reads. Record which facts admission guarantees and which ones an optional optimization establishes. Keep the existing System and Values entry points and audit the relevant proof imports when moving Lean modules.
-3. **Standard library.** Group tests by library API, such as byte spans, vectors or ordered maps. Keep a small independent model beside the library test. Give reference/native agreement its own integration command. Preserve the benchmark driver, input sizes and historical measurements under their original revisions.
-4. **Ports.** Work one vertical slice at a time. For FFmpeg, start with a codec that already has an isolated leaf check and a registered callback test. For DefraDB, start with a query-policy routine and its host test. Separate routine, binding and upstream tests before relocating source, patches or pinned fixtures.
-5. **Shared suites and history.** Keep broad discovery available while migrating. Move a fixture with its consumers and update live report producers in the same change. Retained reports continue to describe the revision that produced them. A targeted run should have an owner, an entry point and a stated scope before the old route is retired.
+This division gives each change a test home. A comparison-edge change belongs with the fact unit. A change in how an emitter consumes a proof belongs with the reference/native comparison. An FFmpeg packet that exercises that read through a registered callback belongs to the port. Timing the resulting codec stays with its benchmark and records the input, build and revision separately.

@@ -65,7 +65,7 @@ yuzu-assets:
 	$(MAKE) brand
 	$(MAKE) mascot-motion
 
-# Scope names describe what executes. The broad Python sweep includes legacy mixed tests.
+# Scope names describe what executes. Broad discovery includes the unit, component and evidence suites.
 SURFACE_TESTS := test-surface-unit test-surface-component test-surface-evidence test-surface-python test-surface-core test-surface-exports
 
 .PHONY: test-root $(SURFACE_TESTS)
@@ -81,7 +81,7 @@ test-surface-component:
 	$(PYTHON) -m unittest discover -s surface/tests/component
 
 test-surface-evidence:
-	$(PYTHON) -m unittest discover -s surface/tests -p 'test_*_evidence.py'
+	$(PYTHON) -m unittest discover -s surface/tests/retained_evidence
 
 test-surface-python:
 	$(PYTHON) -m unittest discover -s surface/tests -p 'test_*.py'
@@ -89,10 +89,45 @@ test-surface-python:
 test-surface-core:
 	@work=$$(mktemp -d "$${TMPDIR:-/tmp}/vive-scalar.XXXXXX") && \
 	  echo "Scalar report in $$work/report.json" && \
-	  $(PYTHON) surface/tests/integration.py --report "$$work/report.json"
+	  $(PYTHON) surface/tests/cross_layer/integration.py --report "$$work/report.json"
 
 test-surface-exports:
 	cd core && lake build nativeC
 	@work=$$(mktemp -d "$${TMPDIR:-/tmp}/vive-exports.XXXXXX") && \
 	  echo "Export artifacts in $$work" && \
-	  $(PYTHON) surface/tests/exports.py --artifacts "$$work/run"
+	  $(PYTHON) surface/tests/cross_layer/exports.py --artifacts "$$work/run"
+
+.PHONY: test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
+
+test-core-byte-unit:
+	cd core && lake build Vive.Values.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean
+
+test-core-byte-integration:
+	cd core && lake build nativeC
+	$(PYTHON) core/tests/integration/fixed_byte_reads.py
+
+test-stdlib-collections:
+	$(PYTHON) core/std/tests/collections/check.py
+
+test-ffmpeg-unit:
+	$(PYTHON) -m unittest discover -s ports/ffmpeg/tests/unit
+
+test-ffmpeg-bindings:
+	cd core && lake build nativeC
+	$(PYTHON) ports/ffmpeg/tests/bindings/qoi_codec.py
+
+test-ffmpeg-upstream:
+	$(PYTHON) ports/ffmpeg/tests/upstream/qoi_callbacks.py $(FFMPEG_TEST_ARGS)
+
+test-defradb-unit:
+	$(PYTHON) -m unittest discover -s ports/defradb/tests/unit
+
+test-defradb-bindings:
+	cd core && lake build nativeC
+	PYTHONPATH="$(CURDIR)" $(PYTHON) -m ports.defradb.tests.bindings.borrowed_query core
+	PYTHONPATH="$(CURDIR)" $(PYTHON) -m ports.defradb.tests.bindings.native_limit core
+	PYTHONPATH="$(CURDIR)" $(PYTHON) -m ports.defradb.tests.bindings.native_cursor core
+
+test-defradb-upstream:
+	@test -n "$(DEFRA_ORIGINAL)" && test -n "$(DEFRA_CANDIDATE)" || { echo "Set DEFRA_ORIGINAL and DEFRA_CANDIDATE to the matched defra binaries." >&2; exit 2; }
+	PYTHONPATH=ports/defradb/tests/upstream $(PYTHON) ports/defradb/tests/upstream/cursor_pages.py "$(DEFRA_ORIGINAL)" "$(DEFRA_CANDIDATE)"
