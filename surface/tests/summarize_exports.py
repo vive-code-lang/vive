@@ -55,7 +55,8 @@ def main():
         legacy_sources = ['surface/compiler/frontend.py', 'surface/compiler/cli.py']
         if result['call_strategy'] == 'shared':
             legacy_sources.append('surface/compiler/shared.py')
-        sources = record.get('compiler_sources', legacy_sources)
+        sources = [*record.get('compiler_sources', legacy_sources), 'surface/vive',
+                   record.get('runner_source', 'surface/tests/exports.py')]
         result.setdefault('source_paths', sources)
         assert result['source_paths'] == sources
     for case in cases:
@@ -70,8 +71,7 @@ def main():
         assert all(value == case['expected'] for value in outcomes.values()), case['id']
         result['cases'].append({**case, 'outcomes': outcomes})
     result.update(expected_cases=len(cases), exports=sorted({case['entry'] for case in cases}),
-        source_paths=result['source_paths'] + ['surface/vive',
-            'surface/tests/cross_layer/exports.py', 'surface/tests/summarize_exports.py', 'surface/tests/oracles.py',
+        source_paths=result['source_paths'] + ['surface/tests/summarize_exports.py', 'surface/tests/oracles.py',
             'surface/tests/programs/scalars.vive', 'surface/tests/programs/export_zero.vive',
             'surface/spec/examples/sum.vive'],
         controls={'zero_argument_success': 3, 'zero_argument_trap': 'false; result unchanged',

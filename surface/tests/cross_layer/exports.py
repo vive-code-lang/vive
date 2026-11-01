@@ -70,6 +70,7 @@ def main():
         core = args.core.resolve()
         report['source_repository'] = git_provenance(ROOT)
         report['compiler_sources'] = compiler_sources(ROOT)
+        report['runner_source'] = Path(__file__).resolve().relative_to(ROOT).as_posix()
         report['core_source'] = {'path': str(core), 'repository': git_provenance(core.parent),
                                  'supplied_revision': args.core_revision,
                                  'supplied_revision_authenticated': False}
