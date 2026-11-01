@@ -1,6 +1,6 @@
 # Normal word-call runtime replay
 
-**Receiver implemented; actual clean replay unrun.** This is the normal-route
+**Clean normal replay passed at `968b73c7` / Core tools `76574402`.** This is the normal-route
 counterpart to the retained private matrices and [candidate tools/host gates](CANDIDATE.md).
 The Source profile is a local unpublished candidate; neither a test builder nor
 an editorial check qualifies release.
@@ -14,7 +14,7 @@ existing singleton corpus. No runtime expectation is regenerated from emission.
 The 576 wide raw-source cases remain deferred. The bounded profile's selected
 original and additional literals are unchanged.
 
-| Planned coverage | Count |
+| Actual retained coverage | Count |
 | --- | ---: |
 | Provider/source families | 176 |
 | Actual normal Source artifacts, inline/shared | 750 |
@@ -42,6 +42,7 @@ text, flags and actual observations; temporary C/binaries stay ignored.
 
 Two independent plan groups pass: fixed coverage/consumer dimensions and
 preservation of the bounded selection plus original files. They do not execute
-the replay. After a clean pass, add complete evidence-validation controls and
-the normal declaration/refusal neighbors before paired publication. This is no
+the replay. The complete actual report passes the private receipt validator. Retain that
+evidence and its corruption controls, then execute the normal declaration/refusal
+neighbors before paired publication. This is no
 native proof, whole-task token result, speed or deployment-size claim.

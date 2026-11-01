@@ -20,43 +20,37 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualify the local word-loader candidate
+## Current: normal word runtime passed; qualify refusal neighbors
 
-Published `5be1d804` retains closed normal word admission. Local work now includes
-the frozen candidate `fb5e040c`, explicit-public profile `704f8194` and a loader
-draft using one Source profile across CLI/context/provider-bound edits and its
-module adapter. Four component groups accept three/reject 21 frozen shapes,
-preserving the raw private control and existing public type visibility.
-The original imported source fixture fails `S_VISIBILITY`; keep that failure.
-Its separate explicit-public-contract profile changes only domain/sum publicity,
-leaving all behavior answers intact. Two correction groups and 48 unit tests pass.
-Corrected uncommitted check/API/context/inspect and both emitted Core admissions
-pass in both orders (16 commands); all 1,012 Python tests pass. Clean candidate
-freshness/grant/runtime and paired publication remain pending; this is a local
-candidate, not a qualified release. No Core source changed.
+Published `5be1d804` retains the closed baseline. The local loader at `113c634a`
+selects the same bounded named-word profile across CLI/context/provider edits and
+explicit module bindings. Core implementation is unchanged. Original frozen
+contracts and the separate public-contract/comment/diagnostic corrections remain
+intact; the previous failed receiver attempts stay failed.
 
-The local loader is saved at `113c634a`; comment correction at `1096fa7b` keeps
-the original fixture immutable. The actual tool/freshness receiver is implemented
-but unrun: 21 independent non-host/non-legacy cases in both orders, two normal
-tool baselines, 42 expected freshness cases and four Core emissions. Execute it
-from a clean committed pin; host/runtime and paired shared references remain
-pending. Do not publish these local candidate commits before those gates.
+Actual tools/freshness pass at `f2ba2ff4` / tools `76574402`: 180 commands,
+42 cases and four emitted Core admissions. Exact host qualification at
+`d262e6aa` passes 148 commands, sixteen refused grants, four exact grants,
+four Reference foreign refusals and 96 native observations. Invalid Source
+inputs make no host call; traps preserve caller outputs.
 
-Candidate tools now qualify at `f2ba2ff4` / Core `76574402`: 180 commands, two
-normal tool orders, 42 independent freshness/edit cases and four emitted Core
-admissions. Preserve all three prior failed receiver attempts and explicit
-fixture corrections. The host receiver is implemented/unrun; its independent
-observer rejects a false writer and verifies counters. Full normal runtime,
-legacy/control replay, retained evidence validation and paired publication remain
-pending. All candidate commits remain local/unpublished.
+The clean full normal replay at `968b73c7` / tools `76574402` now passes
+916 artifacts, 1,092 Core admissions, 13,696 Reference / 41,088 native
+observations and 9,098 commands. The complete report passes independent
+literal/receipt validation. Append-only private receipts preserve crash recovery.
+The 576 wide raw-Source cases remain deferred.
 
-Host qualification passes at `d262e6aa` / Core `76574402`: 148 commands, 16
-refused grants, four exact grants, four Reference foreign refusals and 96 native
-observations. The full normal runtime receiver is implemented/unrun: 176 families,
-916 artifacts, 13,696 Reference / 41,088 native observations and 9,098 commands
-planned. Original corpus freezes and deferred wide cases are intact. Evidence
-validation, normal declaration neighbors and paired publication remain pending;
-keep candidate commits unpublished until those gates pass.
+Next run `surface/tests/cross_layer/word_normal_declarations.py` from its clean
+committed revision. It reuses the original 24-provider declaration boundaries
+and legacy singleton refusals, expecting twelve accepted / 84 refused public
+operations, six emitted admissions and twelve singleton refusals. Then retain
+all complete evidence with corruption tests, compose draft.73/contract84 in both
+specs, regenerate the readers and run release checks before pushing the candidate.
+These commits remain local/unpublished until those gates pass. Whole-agent
+minimum token efficiency, borrowed bytes and broader resource/concurrency/host
+work remain open. GitHub issue reconciliation awaits the authorized Discord relay.
+
+## Retained earlier qualification checkpoints
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested

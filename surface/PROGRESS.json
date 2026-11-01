@@ -296,7 +296,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "word-candidate-host-qualified-runtime-receiver-ready",
-    "summary": "Local candidate tools f2ba2ff4 qualify180 commands/42cases;host d262e6aa qualifies148 commands,16 refused grants/4 exact grants/4 Reference foreign refusals/96 native observations. Full normal runtime receiver now implemented but unrun:176 families,750 Source+166 manual artifacts,1092 admissions,13696 Reference/41088 native observations,9098commands. Original corpora/deferred576 preserved;2 plan groups pass. Evidence validators,normal declaration neighbors and paired specs/release pending;all candidate commits unpublished;GitHub relay pending.",
+    "summary": "Local named-word candidate passes tools,exact host grants and full normal runtime;normal refusal neighbors,retained evidence and paired release checks remain.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,9 +311,9 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Review the narrow S-LIBRARY-001 paired delta and frozen27 cases before selecting the admitted word profile in actual normal CLI/context/provider-bound editor paths;preserve historical private controls and closed receipts.",
-      "Implement actual candidate tools/freshness/grants and Source-to-Core-to-Reference/native receivers;require independent literals,source/mode/output nonpublication and exact declaring-module grants.",
-      "Replay legacy and frozen declaration/arity/bounded-Bool/argument/Fault controls;compose both specs/VC mappings and generated readers only after qualification. GitHub acceptance still requires authorized relay."
+      "Run clean normal declaration/refusal and legacy singleton neighbors.",
+      "Retain full tools,host,runtime and neighbor receipts with independent corruption controls.",
+      "Compose paired draft.73/contract84,regenerate readers and qualify release before publication."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "host-qualified-normal-runtime-unrun",
+      "status": "normal-runtime-qualified-declaration-neighbors-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1949,7 +1949,17 @@
       "planned_runtime_reference_observations": 13696,
       "planned_runtime_native_observations": 41088,
       "planned_runtime_commands": 9098,
-      "runtime_plan_groups": 2
+      "runtime_plan_groups": 2,
+      "runtime_source": "968b73c7a96a332a2f06607ecfdbb80e9a083d9f",
+      "runtime_artifacts": 916,
+      "runtime_source_emissions": 750,
+      "runtime_manual_controls": 166,
+      "runtime_core_admissions": 1092,
+      "runtime_reference_observations": 13696,
+      "runtime_native_observations": 41088,
+      "runtime_commands": 9098,
+      "normal_declaration_receiver": "surface/tests/cross_layer/word_normal_declarations.py",
+      "runtime_receipt_validation": "complete-private-report-passed;public-retention-and-corruption-controls-pending"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
