@@ -1,6 +1,7 @@
 # Bool payloads and calls without inputs
 
-**Frozen candidate plan; bounded32 profile selected, execution unrun.** Numeric arities and
+**Historical candidate plan; bounded32 execution now [qualified](README.md).
+The admitted wrong-translation gate remains pending.** Numeric arities and
 their admitted wrong translations pass at their own [recorded pins](../arities/README.md).
 This adds no normal Surface admission or new syntax. Core and paired specs need
 no change: their existing word-call boundary carries these finite controls.

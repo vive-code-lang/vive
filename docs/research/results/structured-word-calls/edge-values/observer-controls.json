@@ -1,0 +1,524 @@
+{
+  "status": "passed",
+  "source_revision": "51457288b3b93852538dee431e43af4df21b673c",
+  "route": "word-edge-native-observer-controls-v1",
+  "commands": [
+    {
+      "label": "in0-out1-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=0",
+        "-DOUTPUTS=1",
+        "$RUNS/in0-out1.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in0-out1"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out1-publication",
+      "argv": [
+        "$RUNS/in0-out1"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out1-batch-publication",
+      "argv": [
+        "$RUNS/in0-out1",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "\n"
+    },
+    {
+      "label": "in0-out1-wrong-arity",
+      "argv": [
+        "$RUNS/in0-out1",
+        "0"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out1-malformed-batch",
+      "argv": [
+        "$RUNS/in0-out1",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0\n"
+    },
+    {
+      "label": "in0-out2-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=0",
+        "-DOUTPUTS=2",
+        "$RUNS/in0-out2.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in0-out2"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out2-publication",
+      "argv": [
+        "$RUNS/in0-out2"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out2-batch-publication",
+      "argv": [
+        "$RUNS/in0-out2",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "\n"
+    },
+    {
+      "label": "in0-out2-wrong-arity",
+      "argv": [
+        "$RUNS/in0-out2",
+        "0"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out2-malformed-batch",
+      "argv": [
+        "$RUNS/in0-out2",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0\n"
+    },
+    {
+      "label": "in0-out3-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=0",
+        "-DOUTPUTS=3",
+        "$RUNS/in0-out3.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in0-out3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out3-publication",
+      "argv": [
+        "$RUNS/in0-out3"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out3-batch-publication",
+      "argv": [
+        "$RUNS/in0-out3",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "\n"
+    },
+    {
+      "label": "in0-out3-wrong-arity",
+      "argv": [
+        "$RUNS/in0-out3",
+        "0"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out3-malformed-batch",
+      "argv": [
+        "$RUNS/in0-out3",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0\n"
+    },
+    {
+      "label": "in0-out4-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=0",
+        "-DOUTPUTS=4",
+        "$RUNS/in0-out4.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in0-out4"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out4-publication",
+      "argv": [
+        "$RUNS/in0-out4"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out4-batch-publication",
+      "argv": [
+        "$RUNS/in0-out4",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "\n"
+    },
+    {
+      "label": "in0-out4-wrong-arity",
+      "argv": [
+        "$RUNS/in0-out4",
+        "0"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in0-out4-malformed-batch",
+      "argv": [
+        "$RUNS/in0-out4",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0\n"
+    },
+    {
+      "label": "in3-out1-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=3",
+        "-DOUTPUTS=1",
+        "$RUNS/in3-out1.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in3-out1"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out1-publication",
+      "argv": [
+        "$RUNS/in3-out1",
+        "0",
+        "1",
+        "2"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out1-batch-publication",
+      "argv": [
+        "$RUNS/in3-out1",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1 2\n"
+    },
+    {
+      "label": "in3-out1-wrong-arity",
+      "argv": [
+        "$RUNS/in3-out1"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out1-malformed-batch",
+      "argv": [
+        "$RUNS/in3-out1",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1\n"
+    },
+    {
+      "label": "in3-out2-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=3",
+        "-DOUTPUTS=2",
+        "$RUNS/in3-out2.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in3-out2"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out2-publication",
+      "argv": [
+        "$RUNS/in3-out2",
+        "0",
+        "1",
+        "2"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out2-batch-publication",
+      "argv": [
+        "$RUNS/in3-out2",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1 2\n"
+    },
+    {
+      "label": "in3-out2-wrong-arity",
+      "argv": [
+        "$RUNS/in3-out2"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out2-malformed-batch",
+      "argv": [
+        "$RUNS/in3-out2",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1\n"
+    },
+    {
+      "label": "in3-out3-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=3",
+        "-DOUTPUTS=3",
+        "$RUNS/in3-out3.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in3-out3"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out3-publication",
+      "argv": [
+        "$RUNS/in3-out3",
+        "0",
+        "1",
+        "2"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out3-batch-publication",
+      "argv": [
+        "$RUNS/in3-out3",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1 2\n"
+    },
+    {
+      "label": "in3-out3-wrong-arity",
+      "argv": [
+        "$RUNS/in3-out3"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out3-malformed-batch",
+      "argv": [
+        "$RUNS/in3-out3",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1\n"
+    },
+    {
+      "label": "in3-out4-build",
+      "argv": [
+        "clang-18",
+        "-O2",
+        "-DINPUTS=3",
+        "-DOUTPUTS=4",
+        "$RUNS/in3-out4.c",
+        "$VIVE_ROOT/surface/tests/libraries/multi-output/edge-values/observer.c",
+        "-o",
+        "$RUNS/in3-out4"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out4-publication",
+      "argv": [
+        "$RUNS/in3-out4",
+        "0",
+        "1",
+        "2"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out4-batch-publication",
+      "argv": [
+        "$RUNS/in3-out4",
+        "--batch"
+      ],
+      "exit_code": 4,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1 2\n"
+    },
+    {
+      "label": "in3-out4-wrong-arity",
+      "argv": [
+        "$RUNS/in3-out4"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "label": "in3-out4-malformed-batch",
+      "argv": [
+        "$RUNS/in3-out4",
+        "--batch"
+      ],
+      "exit_code": 3,
+      "stdout": "",
+      "stderr": "",
+      "stdin": "0 1\n"
+    }
+  ],
+  "builds": 8,
+  "checks": 32,
+  "scope": "Eight deliberately publishing-on-false C controls detected in both runtime argv/batch routes; exact argument arity and malformed batches refused. No language capability, native proof or sanitizer claim.",
+  "subjects": [
+    {
+      "subject": "in0-out1",
+      "inputs": 0,
+      "outputs": 1,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t *out0){*out0=0;return false;}\n"
+    },
+    {
+      "subject": "in0-out2",
+      "inputs": 0,
+      "outputs": 2,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t *out0,uint64_t *out1){*out0=0;return false;}\n"
+    },
+    {
+      "subject": "in0-out3",
+      "inputs": 0,
+      "outputs": 3,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t *out0,uint64_t *out1,uint64_t *out2){*out0=0;return false;}\n"
+    },
+    {
+      "subject": "in0-out4",
+      "inputs": 0,
+      "outputs": 4,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t *out0,uint64_t *out1,uint64_t *out2,uint64_t *out3){*out0=0;return false;}\n"
+    },
+    {
+      "subject": "in3-out1",
+      "inputs": 3,
+      "outputs": 1,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t in0,uint64_t in1,uint64_t in2,uint64_t *out0){*out0=0;return false;}\n"
+    },
+    {
+      "subject": "in3-out2",
+      "inputs": 3,
+      "outputs": 2,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t in0,uint64_t in1,uint64_t in2,uint64_t *out0,uint64_t *out1){*out0=0;return false;}\n"
+    },
+    {
+      "subject": "in3-out3",
+      "inputs": 3,
+      "outputs": 3,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t in0,uint64_t in1,uint64_t in2,uint64_t *out0,uint64_t *out1,uint64_t *out2){*out0=0;return false;}\n"
+    },
+    {
+      "subject": "in3-out4",
+      "inputs": 3,
+      "outputs": 4,
+      "source": "#include <stdint.h>\n#include <stdbool.h>\nbool vive_arity(uint64_t in0,uint64_t in1,uint64_t in2,uint64_t *out0,uint64_t *out1,uint64_t *out2,uint64_t *out3){*out0=0;return false;}\n"
+    }
+  ]
+}

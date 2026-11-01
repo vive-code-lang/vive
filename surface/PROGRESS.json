@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-edge-receiver-ready-unrun",
-    "summary": "Bounded32 edge receiver implemented, actual full execution unrun. All959 Python tests and20 focused reader layouts pass;411 pages/72938 links checked. Candidate04cf8ada keeps its576 deferred full-range source cases; bounded profilea34cc032 freezes2084 original+576 new literals. Independent fixtures and0-input observer pass8 Reference/24 native preflight controls; production compiler/Core/specs and normal word/byte gates unchanged. Authorized GitHub relay remains pending.",
+    "status": "word-edge-runtime-qualified-mutation-gate-pending",
+    "summary": "Bounded32 edge source51457288/tools76574402 passes17290 Reference/51870 native,980 Core admissions/210 normal CLI refusals,50 original-route comparisons. Complete receipts retained;32 observer controls and five evidence groups pass. Candidate04cf8ada keeps576 deferred wide raw-source cases. Five frozen wrong translationsf66f1e3f pass30 Core-admission preflights but30 Reference/90 native behavior execution is unrun. Core/compiler/spec/normal gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -309,9 +309,9 @@
       "surface/tests/unit/test_word_edge_oracle.py"
     ],
     "next": [
-      "Execute the bounded32 full receiver from a clean pin into a fresh ignored directory; preserve the576 deferred broad-candidate cases.",
-      "Retain and independently validate every selected source/manual/Core/Reference/native receipt and normal CLI refusal; implement the frozen admitted wrong-program gate.",
-      "Reconcile current GitHub issues/PR bodies and comments through the authorized Discord relay or connected plugin; continue beyond checkpoints."
+      "Implement and execute the frozen Bool/empty-call mutator from a clean pin; require actual Core admission and exact divergence from unchanged literals.",
+      "Retain corruption-tested mutation evidence and publish focused checkpoint with verified board receipt; keep deferred raw64 cases unqualified.",
+      "Review a bounded normal word admission contract with declaration/freshness/grant/host/Fault controls; reconcile GitHub acceptance through the authorized Discord relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1613,7 +1613,7 @@
       }
     },
     "word_edge_values": {
-      "status": "bounded32-receiver-implemented-unrun",
+      "status": "bounded32-runtime-qualified-mutations-pending",
       "plan": "surface/tests/libraries/multi-output/edge-values/PLAN.md",
       "corpus": "surface/tests/libraries/multi-output/edge-values/cases.json",
       "modules": 70,
@@ -1640,12 +1640,27 @@
       "mutant_freeze": "f66f1e3f",
       "planned_mutant_reference": 30,
       "planned_mutant_native": 90,
-      "full_python_tests": 959,
+      "full_python_tests": 964,
       "static_docs": {
-        "pages": 411,
-        "links": 72938
+        "pages": 412,
+        "links": 73117
       },
-      "reader_layouts": 20
+      "reader_layouts": 20,
+      "source": "51457288b3b93852538dee431e43af4df21b673c",
+      "core_tools_built_from": "765744029d50f126464c476913c4dae9939cb795",
+      "reference_observations": 17290,
+      "native_observations": 51870,
+      "core_admissions": 980,
+      "normal_cli_refusals": 210,
+      "reference_compatibility_observations": 50,
+      "commands": 8479,
+      "subjects": 910,
+      "qualification": "docs/research/results/structured-word-calls/edge-values/qualification.json",
+      "observer_checks": 32,
+      "observer_builds": 8,
+      "evidence_groups": 5,
+      "admitted_mutations_qualified": false,
+      "mutant_preflight_admissions": 30
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

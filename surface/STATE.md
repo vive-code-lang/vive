@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualify Bool and zero-input contracts after numeric arities
+## Current: execute admitted Bool and empty-call counterexamples
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -51,19 +51,28 @@ and false admission/map authority. The original literal and mutant freezes
 remain `fc514362` and `08788874`; no production compiler or Core change was needed.
 
 The mutation evidence is published at `0181ebae`; verified board receipt
-`1566285669624586373` records the push. The next [Bool/zero-input plan](tests/libraries/multi-output/edge-values/PLAN.md)
-and literal answers now cover 70 modules, 840 source consumers and 70 manual
-controls. The original full-word candidate `04cf8ada` exceeds the explicit scalar-0
-domain bound. Preserve its literals. A separately frozen bounded32 profile selects
-2,084 original and 576 new boundary cases, deferring 576 full-range source cases.
-Its 17,290 Reference / 51,870 native observations are planned and unrun. Bounded fixtures and an exact0/3-input native observer are implemented. The
-zero-formal preflight passes8 Reference/24 native observations. Core headers use
-`in -`; calls have empty operand lists. The suspected rendering bug was disproved
-and the temporary edit reverted before commit; production compilation is unchanged.
-The full receiver is implemented at `surface/tests/cross_layer/word_edges.py`.
-Five wrong-translation predictions are separately frozen at `f66f1e3f`; their
-30 Reference/90 native executions remain unrun. Execute and retain the full
-behavior gate before defining a bounded normal word contract.
+`1566285669624586373` records the push. The [bounded32 Bool/zero-input qualification](tests/libraries/multi-output/edge-values/README.md)
+now passes at source `51457288` / tools `76574402`: 70 providers, 840 Surface
+consumers and 70 manual controls; 980 Core admissions, 210 normal CLI refusals,
+17,290 Reference / 51,870 native observations and 50 original-route comparisons.
+Its 8,479 commands and all provider/emitted/manual Core, source/APIs/maps and
+observations are retained losslessly. The native observer separately passes
+32 negative publication/framing checks across eight exact ABI shapes. Five
+receipt-validation groups pass. All964 Python tests and20 focused Chromium
+layouts pass; the atlas checks412 pages/73,117 local links.
+
+The original full-word candidate `04cf8ada` exceeds scalar-0's explicit domain
+bound. Its literals stay unchanged. Bounded profile `a34cc032` selects 2,084
+original and 576 new boundary cases, deferring 576 wide raw-source cases. The
+same observation counts do not qualify that broader candidate. Header lists
+use `in -`; zero-operand call lists stay empty. Actual Core admission disproved
+an initial rendering hypothesis; production compilation is unchanged.
+
+Next implement and execute the five wrong translations frozen at `f66f1e3f`:
+30 changed programs / 30 Reference / 90 native planned observations. Their actual
+Core-admission preflight passes, but behavioral execution remains unrun. Then
+review a separate normal word contract with malformed/stale-provider/grant/host
+and Fault controls before changing admission.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.

@@ -14,13 +14,15 @@ refusals. The six frozen wrong translations now also execute at `d24a4fd0`:
 36 Reference / 108 native observations detect each admitted change. Preserve
 the literal oracles and these source/tool pins.
 
-The next [Bool/zero-input corpus](tests/libraries/multi-output/edge-values/PLAN.md)
-freezes 70 modules before receiver implementation, including noncanonical values,
-empty arguments, ignored outcomes, guards and publication. Its 17,290 Reference /
-51,870 native observations remain planned and unrun.
-Qualify them independently before proposing any normal structured-word or byte
-admission. Whole-agent minimum 2× and the broader byte/host/resource/concurrency
-gates remain separate; no normal admission follows from the numeric matrix.
+The [bounded32 Bool/zero-input profile](tests/libraries/multi-output/edge-values/README.md)
+now passes at `51457288` / tools `76574402`: 17,290 Reference / 51,870 native,
+980 Core admissions and 210 normal refusals. The original full-word candidate
+stays separate with 576 deferred raw-source cases; its answers are unchanged.
+Next execute the five admitted wrong-translation predictions frozen at
+`f66f1e3f`, then review a distinct bounded normal word contract with malformed
+prototypes, provider/edit/grant freshness and host/Fault controls. Whole-agent
+minimum 2× and the broader byte/host/resource/concurrency gates remain separate;
+no normal admission follows from these internal matrices.
 
 ### Published bounded normal cleanup-loop release
 

@@ -5,8 +5,10 @@
 pairs, both tag orders and separate/shared exit slots: 8,320 Reference / 24,960
 native observations plus 75 original-route comparisons. Six admitted wrong
 translations are also detected in 36 Reference / 108 native observations at
-`d24a4fd0`. Bool fields, zero-input prototypes and any normal word/byte admission
-remain separate. The earlier 3/0 evidence below retains its original
+`d24a4fd0`. The separate [bounded32 Bool/zero-input profile](edge-values/README.md)
+now passes17,290 Reference/51,870 native observations at `51457288`. Its admitted
+wrong-translation gate and any normal word/byte admission remain separate; the
+broader full-word candidate stays deferred. The earlier 3/0 evidence below retains its original
 pins; a fresh replay separately repeats 160/480.
 
 The real AV1 caller needs
