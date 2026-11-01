@@ -296,7 +296,7 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "word-candidate-host-qualified-runtime-receiver-ready",
-    "summary": "Local named-word candidate passes tools,exact host grants and full normal runtime;normal refusal neighbors,retained evidence and paired release checks remain.",
+    "summary": "Local named-word candidate passes normal runtime,tools/freshness,exact grants and declaration neighbors with complete retained corruption-checked evidence;paired release checks remain.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,9 +311,9 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Run clean normal declaration/refusal and legacy singleton neighbors.",
-      "Retain full tools,host,runtime and neighbor receipts with independent corruption controls.",
-      "Compose paired draft.73/contract84,regenerate readers and qualify release before publication."
+      "Compose paired draft.73/contract84 with unchanged Core implementation and preserved source-review pin.",
+      "Regenerate both readers and run affected executable,Python,reader and atlas checks.",
+      "Fetch/reconcile main,publish focused Conventional Commits and verify push notification;continue borrowed-byte admission separately."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "normal-runtime-qualified-declaration-neighbors-unrun",
+      "status": "normal-behavior-and-evidence-qualified-paired-release-pending",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1959,7 +1959,19 @@
       "runtime_native_observations": 41088,
       "runtime_commands": 9098,
       "normal_declaration_receiver": "surface/tests/cross_layer/word_normal_declarations.py",
-      "runtime_receipt_validation": "complete-private-report-passed;public-retention-and-corruption-controls-pending"
+      "runtime_receipt_validation": "retained-complete-report-and-four-corruption-groups-passed",
+      "tool_evidence": "docs/research/results/structured-word-calls/admission/candidate-tools.json",
+      "host_evidence": "docs/research/results/structured-word-calls/admission/candidate-host.json",
+      "runtime_evidence": "docs/research/results/structured-word-calls/admission/normal-runtime.json",
+      "normal_declaration_evidence": "docs/research/results/structured-word-calls/admission/normal-declarations.json",
+      "normal_declaration_source": "cbed120a28e8b14af4ca0f39c4d3f88352375ba7",
+      "normal_declaration_commands": 164,
+      "normal_declaration_queries": 24,
+      "normal_declaration_accepted_tools": 12,
+      "normal_declaration_refused_tools": 84,
+      "normal_declaration_artifacts": 6,
+      "legacy_singleton_refusals": 12,
+      "evidence_groups": 13
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

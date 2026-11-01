@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: normal word runtime passed; qualify refusal neighbors
+## Current: word behavior qualified; compose paired release
 
 Published `5be1d804` retains the closed baseline. The local loader at `113c634a`
 selects the same bounded named-word profile across CLI/context/provider edits and
@@ -40,15 +40,18 @@ observations and 9,098 commands. The complete report passes independent
 literal/receipt validation. Append-only private receipts preserve crash recovery.
 The 576 wide raw-Source cases remain deferred.
 
-Next run `surface/tests/cross_layer/word_normal_declarations.py` from its clean
-committed revision. It reuses the original 24-provider declaration boundaries
-and legacy singleton refusals, expecting twelve accepted / 84 refused public
-operations, six emitted admissions and twelve singleton refusals. Then retain
-all complete evidence with corruption tests, compose draft.73/contract84 in both
-specs, regenerate the readers and run release checks before pushing the candidate.
-These commits remain local/unpublished until those gates pass. Whole-agent
-minimum token efficiency, borrowed bytes and broader resource/concurrency/host
-work remain open. GitHub issue reconciliation awaits the authorized Discord relay.
+Normal declaration neighbors now pass at `cbed120a`: 24 actual provider
+checks/queries, twelve accepted / 84 refused public operations, six emitted
+admissions and twelve singleton refusals. Complete tool/host/runtime/neighbor
+reports are retained under `docs/research/results/structured-word-calls/admission/`.
+Thirteen independent evidence groups pass, including lossless runtime receipt
+expansion. No campaign or Source/HEAD guard is active.
+
+Next compose draft.73/contract84 in both specs and shared mappings, regenerate
+both readers and run release checks before pushing the candidate. These commits
+remain local/unpublished until that qualification. Whole-agent minimum token
+efficiency, borrowed bytes and broader resource/concurrency/host work remain open.
+GitHub issue reconciliation awaits the authorized Discord relay.
 
 ## Retained earlier qualification checkpoints
 

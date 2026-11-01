@@ -42,7 +42,9 @@ text, flags and actual observations; temporary C/binaries stay ignored.
 
 Two independent plan groups pass: fixed coverage/consumer dimensions and
 preservation of the bounded selection plus original files. They do not execute
-the replay. The complete actual report passes the private receipt validator. Retain that
-evidence and its corruption controls, then execute the normal declaration/refusal
-neighbors before paired publication. This is no
+the replay. The [complete retained report](../../../../../docs/research/results/structured-word-calls/admission/normal-runtime.json)
+passes lossless expansion and all literal/receipt checks. Four corruption groups
+reject lost rows, altered answers/ABI/maps, weaker sanitizers, a weakened false-
+publication observer and invented native fault diagnostics. The separate normal
+declaration/refusal neighbors also pass; paired release checks remain pending. This is no
 native proof, whole-task token result, speed or deployment-size claim.
