@@ -157,18 +157,18 @@ def main():
             for strategy in ('inline', 'shared'):
                 for storage in ('ordinary', 'temporary', 'lazy'):
                     label = row['id'] + '-' + strategy + '-' + storage
-                    options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-                    text, mapping = (Emitter(checked, **options).program_export(row['entry']) if strategy == 'inline'
-                                     else emit_shared(checked, row['entry'], **options))
                     product_dir = directory / (strategy + '-' + storage)
                     product_dir.mkdir()
+                    # Anchor the actual emitter at its final output directory.
+                    # Never repair or rewrite generated Core after emission.
+                    emission_provider = library(row['provider'], product_dir) if row['provider'] else None
+                    emission = load(directory / candidate['entry_file'], emission_provider,
+                                    source_profile=SourceProfile.READONLY_BYTES)
+                    assert emission.api(row['entry']) == api
+                    options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
+                    text, mapping = (Emitter(emission, **options).program_export(row['entry']) if strategy == 'inline'
+                                     else emit_shared(emission, row['entry'], **options))
                     program = product_dir / 'program.vive'
-                    # Reanchor a provider import without changing its checked plan.
-                    if provider:
-                        old = provider.import_path
-                        provider.import_path = os.path.relpath(provider.path, product_dir)
-                        text = text.replace('import ' + old + '\n', 'import ' + provider.import_path + '\n', 1)
-                        provider.import_path = old
                     program.write_text(text)
                     data['artifacts'].append(dict(subject=label, files=files, api=api, core=norm(text), mapping=mapping))
                     admit(label, program)
