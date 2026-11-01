@@ -2069,7 +2069,18 @@
       "full_python_groups": 1037,
       "new_evidence_groups": 4,
       "core_implementation_changes": false,
-      "scope": "Private checked adapters for window calls with ordinary error payloads;no normal admission,ABI,grant,native proof or performance claim."
+      "scope": "Private checked adapters for window calls with ordinary error payloads;no normal admission,ABI,grant,native proof or performance claim.",
+      "validation": {
+        "paired_contracts": 20,
+        "retained_features": 42,
+        "resource_profiles": 24,
+        "reviewed_source_paths": 677,
+        "paired_reader_layouts": 16,
+        "focused_doc_layouts": 20,
+        "site_pages": 423,
+        "site_local_links": 75054,
+        "scope": "Selected Chromium reader/offline/motion/keyboard/navigation and static paths;no complete accessibility or Safari claim."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
