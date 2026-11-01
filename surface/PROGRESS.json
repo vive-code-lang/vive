@@ -295,7 +295,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-edge-runtime-qualified-mutation-gate-pending",
+    "status": "word-edge-runtime-qualified-mutator-ready-unrun",
     "summary": "Bounded32 edge source51457288/tools76574402 passes17290 Reference/51870 native,980 Core admissions/210 normal CLI refusals,50 original-route comparisons. Complete receipts retained;32 observer controls and five evidence groups pass. Candidate04cf8ada keeps576 deferred wide raw-source cases. Five frozen wrong translationsf66f1e3f pass30 Core-admission preflights but30 Reference/90 native behavior execution is unrun. Core/compiler/spec/normal gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
@@ -309,7 +309,7 @@
       "surface/tests/unit/test_word_edge_oracle.py"
     ],
     "next": [
-      "Implement and execute the frozen Bool/empty-call mutator from a clean pin; require actual Core admission and exact divergence from unchanged literals.",
+      "Execute the committed Bool/empty-call mutator from a clean pin; require30 actual Core admissions and exact predicted divergence in30 Reference/90 native observations.",
       "Retain corruption-tested mutation evidence and publish focused checkpoint with verified board receipt; keep deferred raw64 cases unqualified.",
       "Review a bounded normal word admission contract with declaration/freshness/grant/host/Fault controls; reconcile GitHub acceptance through the authorized Discord relay."
     ],
@@ -1660,7 +1660,9 @@
       "observer_builds": 8,
       "evidence_groups": 5,
       "admitted_mutations_qualified": false,
-      "mutant_preflight_admissions": 30
+      "mutant_preflight_admissions": 30,
+      "mutant_receiver": "surface/tests/libraries/multi-output/edge-values/mutations.py",
+      "mutant_implementation_status": "implemented-behavior-unrun"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

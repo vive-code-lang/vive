@@ -68,7 +68,8 @@ same observation counts do not qualify that broader candidate. Header lists
 use `in -`; zero-operand call lists stay empty. Actual Core admission disproved
 an initial rendering hypothesis; production compilation is unchanged.
 
-Next implement and execute the five wrong translations frozen at `f66f1e3f`:
+The mutator/receiver is implemented in `edge-values/mutations.py`. Next execute
+the five wrong translations frozen at `f66f1e3f`:
 30 changed programs / 30 Reference / 90 native planned observations. Their actual
 Core-admission preflight passes, but behavioral execution remains unrun. Then
 review a separate normal word contract with malformed/stale-provider/grant/host
