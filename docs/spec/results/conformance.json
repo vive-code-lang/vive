@@ -3,8 +3,8 @@
   "edition": "0.1-draft.73",
   "contract_revision": 84,
   "passed": true,
-  "git_base": "7f47c86f47b7c750ec6c61bf75c158da97017353",
-  "reviewed_core_revision": "6a7b7a56d0106a1ab79e573733b0815f32204149",
+  "git_base": "0a3e0dd62dff080c9e0650daf728110f9c5b2abd",
+  "reviewed_core_revision": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -1666,7 +1666,7 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "cc (GCC) 14.2.1 20240910",
+    "c": "clang version 18.1.8",
     "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "borrowed_rust_fields": "both six-byte orders, declaration-order tuple, short slice and maximal offset",

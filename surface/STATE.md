@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: bounded word admission qualified; freeze the byte boundary
+## Current: migration reconciled; freeze the byte baseline
 
 The historical closed baseline remains at `5be1d804`. The loader at `113c634a`
 selects the same bounded named-word profile across CLI/context/provider edits and
@@ -59,6 +59,20 @@ check and mandatory verified board notification. Then freeze a separate normal
 borrowed-byte admission contract before enabling its loader. Whole-agent minimum
 token efficiency and broader resource/concurrency/host work remain open. GitHub
 issue reconciliation awaits the authorized Discord relay.
+
+The test-layout handoff through `a3fb141a` is reconciled without rewriting either
+team's history. Review `0a3e0dd6` records the exact Core fact extraction and adds
+four direct implementation/test paths to the 677-path inventory. Contract84 is
+unchanged. At that revision all 1,029 Python tests and the 225-fixture Core
+conformance gate pass. Both readers pass sixteen layouts and the focused docs
+pass twenty. Six stale test links are repaired; 421 pages / 74,703 local links
+pass. The moved byte suite additionally matches 3,884 Reference /
+11,652 native frames; collection models and three closed Lean examples pass.
+
+The [byte identity controls](tests/libraries/borrowed-bytes/admission/COMPATIBILITY.md)
+at `af590e17` preserve domains and copyable sums named `Bytes`, including with
+an unused provider. Normal byte admission remains closed: the next public slice
+is its closed tool baseline and independent lifetime/window/alias/grant contract.
 
 ## Retained earlier qualification checkpoints
 

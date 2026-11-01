@@ -1996,7 +1996,7 @@
     "migration_reconciliation": {
       "incoming_main": "a3fb141a593ec21423ffc2347634fb4bd2ec22dd",
       "reviewed_core_revision": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
-      "status": "reviewed-and-reconciled-affected-gates-passed-paired-recheck-pending",
+      "status": "qualified-ready-for-publication",
       "core_facts": "Exact transfer/join extraction;remaining graph solver unchanged",
       "retained_receipts": "Original source/tool pins and argv preserved",
       "component_and_evidence_tests": 22,
@@ -2006,7 +2006,20 @@
       "fixed_byte_reference_frames": 3884,
       "fixed_byte_native_frames": 11652,
       "core_collection_models": "passed with configured Lake and Clang18",
-      "byte_identity_controls": "af590e17;two admitted-name component groups passed;normal bytes remain closed"
+      "byte_identity_controls": "af590e17;two admitted-name component groups passed;normal bytes remain closed",
+      "validation_source": "0a3e0dd6",
+      "full_python_tests": 1029,
+      "core_fixtures": 225,
+      "core_oracle_inputs": 23,
+      "native_storage_programs": 47,
+      "rust_host_inputs": 4,
+      "paired_reader_layouts": 16,
+      "focused_docs_layouts": 20,
+      "site_pages": 421,
+      "site_local_links": 74703,
+      "stale_authored_test_links_repaired": 6,
+      "link_repair_commit": "584a66ed",
+      "normal_byte_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
