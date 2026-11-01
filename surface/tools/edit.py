@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.compiler.frontend import Diagnostic, Parser, Token, PROFILE
 from surface.compiler.modules import Graph
+from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
 
 
 class EditError(Exception):
@@ -66,7 +67,8 @@ def body_span(source, entry, *, experimental_failure_scopes=False):
     parser_type = Parser
     if experimental_failure_scopes:
         from surface.compiler.failure_scopes import _Parser as parser_type
-    parser = parser_type(source, allow_imports=True)
+    parser = parser_type(source, allow_imports=True,
+                         experimental_byte_views=DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES)
     _, _, functions = parser.parse()
     fn = functions.get(entry)
     if fn is None:
@@ -101,7 +103,8 @@ def inspect(path, entry):
     result = dict(profile=PROFILE, entry=entry, revision=source_revision(graph, root), body=source[start:end],
                   core_admission='not-run', **revision_scope(root))
     try:
-        graph.check(root)
+        checked = graph.check(root)
+        result['profile'] = checked.interface_profile((checked.functions[entry],))
         result['validation'] = 'surface-check-passed'
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
@@ -149,7 +152,8 @@ def publish(path, updated, info, verify):
 
 def apply(path, entry, expected, body):
     # Parsing one block to EOF prevents injecting sibling declarations.
-    fragment = Parser(body, allow_imports=True)
+    fragment = Parser(body, allow_imports=True,
+                      experimental_byte_views=DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES)
     fragment.block()
     fragment.take('<eof>')
     with edit_lock():

@@ -7,6 +7,6 @@ class SourceProfile(Enum):
     READONLY_BYTES = 'readonly-bytes'
 
 
-# The candidate must qualify before normal tools select it. Raw Checked/Parser
-# controls keep their own explicit defaults even after that public selection.
-DEFAULT_SOURCE_PROFILE = SourceProfile.CONTROL
+# Raw Checked/Parser controls keep their explicit defaults. Normal tools share
+# this selection; provider bindings and host authority remain independent gates.
+DEFAULT_SOURCE_PROFILE = SourceProfile.READONLY_BYTES

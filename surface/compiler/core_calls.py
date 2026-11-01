@@ -57,9 +57,11 @@ class CoreLibrary:
         """Select the bounded Source word profile consistently across tools.
 
         The raw constructor keeps the older control for pinned experiments.
-        Borrowed bytes, instances and owner transitions retain separate gates.
+        Read-only bytes use their separate checked binding plan. Instances and
+        owner transitions retain their own gates; this grants no host authority.
         """
-        return cls(path, interface, output_directory, experimental_word_outcomes=True)
+        return cls(path, interface, output_directory, experimental_word_outcomes=True,
+                   source_byte_bindings=True)
 
     def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False,
                  experimental_byte_views=False, source_byte_bindings=False):

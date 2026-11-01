@@ -2,7 +2,15 @@
 
 This [frozen tool/host contract](normal-tools.json) precedes selecting the private
 byte candidate as the normal Source default. The [candidate](CANDIDATE.md) has
-finite runtime evidence; **normal admission remains closed**.
+finite private runtime evidence. Normal selection is now implemented locally;
+**clean normal qualification and publication are still pending**.
+
+The implementation shares one Source profile across loading, checking, context
+and editors. Provider selection enables the checked byte binding plan without
+changing raw type universes. The editors parse window bodies through this same
+Source selection before semantic checking. Pure export groups explicitly reject
+byte inputs. Thirty focused groups and an uncommitted 64-command preflight pass;
+those are not the clean normal/host qualification promised below.
 
 Use the original eight accepted forms, explicit module-path correction, fifteen
 exact refusals and ordinary `Bytes` identities. Check actual CLI, API/context,

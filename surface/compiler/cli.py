@@ -68,7 +68,7 @@ def main(argv=None):
         if args.command == 'api':
             print(json.dumps(checked.api(args.entry), sort_keys=True)); return 0
         if args.command == 'check':
-            result = {'status': 'checked', 'profile': PROFILE,
+            result = {'status': 'checked', 'profile': checked.interface_profile(checked.functions.values()),
                       'functions': len(checked.functions), 'core_admission': 'not-run'}
             if hasattr(checked, 'operation_profile'):
                 result['private_unit_profile'] = checked.operation_profile

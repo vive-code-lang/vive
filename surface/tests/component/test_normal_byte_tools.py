@@ -1,0 +1,71 @@
+"""Normal byte context/edit routes retain source checks and target boundaries."""
+from pathlib import Path
+import tempfile
+import unittest
+
+from surface.compiler.frontend import Diagnostic, Emitter
+from surface.compiler.modules import load
+from surface.tools import context, edit, export_groups
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = ROOT / 'surface/tests/libraries/borrowed-bytes'
+SOURCE = 'module byte_tools;pub run(view input:Bytes)->Bool{return true;}\n'
+
+
+class NormalByteTools(unittest.TestCase):
+    def test_context_reports_exact_readonly_access_for_public_and_private_entries(self):
+        source = ('module byte_tools;helper(view input:Bytes)->Bool{return true;}'
+                  'pub run(view input:Bytes)->Bool{return helper(input);}')
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'source.vive'
+            path.write_text(source)
+            for entry in ('run', 'helper'):
+                result = context.inspect(path, entry)
+                self.assertEqual(result['profile'], 'scalar-0-readonly-bytes')
+                self.assertEqual(result['functions'][entry]['parameters'], [['input', 'Bytes', 'view']])
+                self.assertEqual(result['boundaries']['core_admission'], 'not-run')
+            with self.assertRaises(edit.EditError) as error:
+                context.inspect(path, 'missing')
+            self.assertEqual(error.exception.code, 'E_ENTRY')
+
+    def test_ordinary_body_edits_preserve_view_signature_mode_and_stale_refusal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'source.vive'
+            path.write_text(SOURCE)
+            path.chmod(0o640)
+            original = edit.inspect(path, 'run')
+            self.assertEqual(original['profile'], 'scalar-0-readonly-bytes')
+            applied = edit.apply(path, 'run', original['revision'], '{return false;}')
+            self.assertNotEqual(applied['revision'], original['revision'])
+            current = path.read_bytes()
+            with self.assertRaises(edit.EditError) as error:
+                edit.apply(path, 'run', original['revision'], '{return true;}')
+            self.assertEqual(error.exception.code, 'E_STALE')
+            with self.assertRaises(Diagnostic) as error:
+                edit.apply(path, 'run', applied['revision'], '{saved:=input;return true;}')
+            self.assertEqual(error.exception.code, 'S_VIEW')
+            self.assertEqual(path.read_bytes(), current)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+            self.assertFalse(list(path.parent.glob('.*.tmp')))
+
+    def test_window_body_spans_do_not_reparse_through_the_closed_control(self):
+        source = (HERE / 'window-outcomes/source.vive').read_text()
+        opening, closing = edit.body_span(source, 'run')
+        self.assertTrue(source[opening:closing].startswith('{'))
+        self.assertTrue(source[opening:closing].endswith('}'))
+        self.assertIn('input[first..last]', source[opening:closing])
+
+    def test_standalone_and_pure_export_groups_refuse_byte_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'source.vive'
+            path.write_text(SOURCE)
+            with self.assertRaises(Diagnostic) as error:
+                Emitter(load(path)).program('run', [])
+            self.assertEqual(error.exception.code, 'S_VIEW')
+            with self.assertRaises(export_groups.ExportGroupError) as error:
+                export_groups.prepare(path, ['run'])
+            self.assertEqual(error.exception.code, 'S_EXPORT_GROUP')
+
+
+if __name__ == '__main__':
+    unittest.main()

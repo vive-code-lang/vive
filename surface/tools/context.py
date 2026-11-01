@@ -165,8 +165,10 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     graph, root = source_graph(path, data, experimental_lexical=experimental_lexical,
                                experimental_failure_scopes=experimental_failure_scopes)
     checked = graph.check(root, library)
-    result = dict(profile=PROFILE, revision=source_revision(graph, root), validation='surface-check-passed',
-                  **revision_scope(root), **describe(checked, entry, expand, dependencies))
+    description = describe(checked, entry, expand, dependencies)
+    result = dict(profile=checked.interface_profile((checked.functions[entry],)),
+                  revision=source_revision(graph, root), validation='surface-check-passed',
+                  **revision_scope(root), **description)
     if hasattr(checked, 'failure_scope_report'):
         result.update({key: checked.failure_scope_report[key]
                        for key in ('experimental', 'public_admission')})

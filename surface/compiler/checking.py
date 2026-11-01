@@ -584,6 +584,12 @@ class Checked:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
         return fn
 
+    def interface_profile(self, functions):
+        if any(is_byte_type(self, kind.root().name) for fn in functions for kind in fn.parameter_types):
+            return ('scalar-0-readonly-bytes' if self.source_profile is SourceProfile.READONLY_BYTES
+                    else 'scalar-0-internal-byte-views')
+        return PROFILE
+
     def api(self, entry=None):
         functions = {n: f for n, f in self.functions.items() if f.public or f.module_only}
         resources = self.api_resource_names
@@ -608,7 +614,7 @@ class Checked:
                     used.add(kind)
             domains = {name: bounds for name, bounds in domains.items() if name in used}
             resources = resources & used
-        contract = {'profile': PROFILE, 'module': self.module,
+        contract = {'profile': self.interface_profile(functions.values()), 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
                     'functions': {n: {'parameters': [[t.text, k.root().name.api() if isinstance(k.root().name, OutcomeType) else k.root().name]
                                                       for (t, _), k in zip(f.params, f.parameter_types)],
@@ -622,8 +628,6 @@ class Checked:
                 if fn.modes:
                     contract['functions'][name]['access'] = dict(fn.modes)
             if any(is_byte_type(self,kind.root().name) for kind in fn.parameter_types):
-                contract['profile']=('scalar-0-readonly-bytes' if self.source_profile is SourceProfile.READONLY_BYTES
-                                     else 'scalar-0-internal-byte-views')
                 contract['functions'][name]['access']=dict(fn.modes)
         if sums:
             contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]

@@ -80,7 +80,7 @@ class ByteSourceProfile(unittest.TestCase):
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
                 source = self.write(directory, row['files'])
-                control = load(source)
+                control = load(source, source_profile=SourceProfile.CONTROL)
                 for library in (None, self.library(directory)):
                     candidate = load(source, library, source_profile=SourceProfile.READONLY_BYTES)
                     self.assertEqual(control.api(row['entry']), candidate.api(row['entry']))
@@ -91,19 +91,20 @@ class ByteSourceProfile(unittest.TestCase):
         row = json.loads((HERE / 'resource-identity.json').read_text())
         library = CoreLibrary(HERE / row['provider'], resource_interface(),
                               experimental_word_outcomes=True, source_byte_bindings=True)
-        control = load(HERE / row['source'], library)
+        control = load(HERE / row['source'], library, source_profile=SourceProfile.CONTROL)
         candidate = load(HERE / row['source'], library, source_profile=SourceProfile.READONLY_BYTES)
         self.assertEqual(control.api(), candidate.api())
         self.assertEqual(candidate.api()['fingerprint'], row['expected_fingerprint'])
         self.assertEqual(Emitter(control).program_export(row['entry']), Emitter(candidate).program_export(row['entry']))
         self.assertEqual(emit_shared(control, row['entry']), emit_shared(candidate, row['entry']))
 
-    def test_raw_controls_and_public_default_are_still_closed(self):
+    def test_raw_controls_remain_closed_after_normal_profile_selection(self):
         source = 'module candidate;pub run(view input:Bytes)->Bool{return true;}'
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             path = self.write(directory, {'source.vive': source})
-            for check in (lambda: Checked(source), lambda: Checked(source, self.library(directory)), lambda: load(path)):
+            for check in (lambda: Checked(source), lambda: Checked(source, self.library(directory)),
+                          lambda: load(path, source_profile=SourceProfile.CONTROL)):
                 with self.assertRaises(Diagnostic):
                     check()
         with self.assertRaises(Diagnostic):
@@ -112,6 +113,22 @@ class ByteSourceProfile(unittest.TestCase):
             Checked(source, source_profile='readonly-bytes')
         with self.assertRaises(ValueError):
             CoreLibrary(HERE / 'resource-identity-provider.vive', {}, source_byte_bindings=True)
+
+    def test_normal_loader_and_explicit_profile_have_identical_closed_contracts(self):
+        corpus = json.loads((HERE / 'candidate.json').read_text())
+        correction = json.loads((HERE / 'candidate-corrections.json').read_text())
+        for row in corpus['accepted']:
+            with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                files = correction['files'] if row['id'] == correction['case'] else row['files']
+                source = self.write(directory, files)
+                provider = (CoreLibrary.for_source(HERE.parent / 'window-outcomes/provider.vive', interface(), directory)
+                            if row['provider'] else None)
+                normal = load(source, provider)
+                candidate = load(source, provider, source_profile=SourceProfile.READONLY_BYTES)
+                self.assertEqual(normal.api(row['entry']), candidate.api(row['entry']))
+                self.assertEqual(Emitter(normal).program_export(row['entry']),
+                                 Emitter(candidate).program_export(row['entry']))
 
     def test_selected_scalar_api_does_not_inherit_an_unrelated_view_profile(self):
         source = 'module mixed;pub domain N=0..9;pub bytes(view input:Bytes)->Bool{return true;}pub identity(n:N)->N{return n;}'

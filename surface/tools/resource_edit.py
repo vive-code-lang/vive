@@ -6,6 +6,7 @@ from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.failure_scopes import _Parser
 from surface.compiler.frontend import Diagnostic, Token, PROFILE
 from surface.compiler.modules import Graph
+from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
 from surface.tools import edit, provider_snapshot
 
 
@@ -50,6 +51,7 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
     try:
         checked = graph.check(root, CoreLibrary.for_source(captured.entry, captured.interface))
         result['validation'] = 'surface-check-passed'
+        result['profile'] = checked.interface_profile((checked.functions[entry],))
         if include_context:
             from surface.tools.context import describe
             selected = describe(checked, entry)
@@ -72,7 +74,8 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
     if core_query not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
     path = Path(path)
-    fragment = _Parser(body, allow_imports=True)
+    fragment = _Parser(body, allow_imports=True,
+                       experimental_byte_views=DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES)
     fragment.block()
     fragment.take('<eof>')
     with edit.edit_lock():
@@ -85,7 +88,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
         updated = (root.text[:start] + body + root.text[end:]).encode('utf-8')
         new_graph = Graph(path, source=updated.decode('utf-8'))
         new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
-        new_graph.check(new_root, CoreLibrary.for_source(captured.entry, captured.interface))
+        checked = new_graph.check(new_root, CoreLibrary.for_source(captured.entry, captured.interface))
         next_revision = bound_revision(new_graph, new_root, captured)
 
         def verify():
@@ -97,5 +100,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
                 raise edit.EditError('E_STALE', 'Surface source changed; edit not published')
 
         durability = edit.publish(path, updated, info, verify)
+        metadata = boundary(captured)
+        metadata['profile'] = checked.interface_profile((checked.functions[entry],))
         return dict(status='applied', revision=next_revision, validation='surface-check-passed',
-                    **boundary(captured), **durability)
+                    **metadata, **durability)
