@@ -1,0 +1,53 @@
+# Read-only access and window positions
+
+These are S4 development comparisons after the [qualified normal byte bridge](../admission/NORMAL-TOOLS.md).
+They change no admitted grammar, compiler behavior or paired contract. The eight
+clients are reused public examples, not an independent held-out agent cohort.
+
+## Derive access from an explicit type
+
+Today, `run(view input:Bytes)->Bool` explicitly states both a read-only type and
+its access. The proposed `run(input:Bytes)->Bool` would derive the same access
+from the resolved builtin type. Keep the longer spelling accepted, the explicit
+type mandatory and the canonical API's `view` permission visible. Ordinary
+declared types named `Bytes` must keep their existing value/owner meaning.
+
+The [frozen comparison](readonly-access.json) includes whole roots, Source
+helpers, imports, checked providers and three value-identity controls. Adoption
+would intentionally supersede the earlier `implicit-access` unsupported-profile
+refusal; its historical receipts must remain unchanged. Every other lifetime,
+storage, mutation, declaration and host restriction remains necessary. Inferred
+private byte parameters are a separate problem: late type resolution must not
+allow an earlier alias or stored use to bypass checking.
+
+Count each complete authored module set, without minifying either spelling:
+
+```sh
+.venv/bin/python surface/tests/libraries/borrowed-bytes/syntax/source_costs.py \
+  --report /tmp/vive-readonly-spellings.json
+```
+
+These source counts do not price teaching two spellings, API/context delivery,
+diagnostics, repairs, Core authoring, compiler time or deployment. The compact
+candidate is unimplemented. A small source saving alone does not pass the
+whole-agent minimum 2x gate or justify priority over larger missing capabilities.
+
+The separate `check_current.py --artifacts DIR --lake PATH` receiver checks both
+spellings through the actual CLI. It expects the current five candidate refusals
+and eleven accepted control/value cases; it does not claim to execute the new
+spelling. Use a fresh artifact directory so failed receipts remain preserved.
+
+## Separate positions from application domains
+
+At `04140d49`, `input[0..1]` fails because neither bound has a determined numeric
+domain. `input[0..last]` also fails when `last` has domain `2..9`: zero is inferred
+as that application domain. Explicit domain-valued bounds remain accepted.
+
+Explore exact compile-time positions with the existing `first <= last <= extent`
+obligation. Do not add an arbitrary default machine integer or silently widen
+nonliteral expressions. Before implementation, decide representable limits,
+static versus dynamic refusal, arithmetic bounds, source-order effects and empty
+end windows. Freeze independent literal answers, malformed cases, guard-page and
+publication observations. Include before-entry refusal versus provider `Err`,
+ignored invalid results and both actual Core/reference/native paths. This is an
+unselected research lead, not additional Surface syntax.

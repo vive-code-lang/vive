@@ -1,0 +1,157 @@
+{
+  "status": "source-cost-development-proposal-before-implementation",
+  "source_base": "04140d49",
+  "source_family": "admission/candidate.json at a735e660 with explicit module-path correction fb0f83b3",
+  "proposal": "Derive readonly view access only from an explicit resolved builtin Bytes parameter;retain explicit view as accepted spelling.",
+  "cases": [
+    {
+      "id": "no-provider-root",
+      "entry": "run",
+      "provider": null,
+      "profile": "scalar-0-readonly-bytes",
+      "control": {
+        "source.vive": "module byte_root; pub domain N=0..9; pub run(view input:Bytes,first:N,last:N)->Bool{return true;}\n"
+      },
+      "candidate": {
+        "source.vive": "module byte_root; pub domain N=0..9; pub run(input:Bytes,first:N,last:N)->Bool{return true;}\n"
+      },
+      "current_candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    },
+    {
+      "id": "no-provider-helper",
+      "entry": "run",
+      "provider": null,
+      "profile": "scalar-0-readonly-bytes",
+      "control": {
+        "source.vive": "module byte_helper; pub domain N=0..9; helper(view input:Bytes,first:N,last:N)->Bool{return true;} pub run(view input:Bytes,first:N,last:N)->Bool{return helper(input,first,last);}\n"
+      },
+      "candidate": {
+        "source.vive": "module byte_helper; pub domain N=0..9; helper(input:Bytes,first:N,last:N)->Bool{return true;} pub run(input:Bytes,first:N,last:N)->Bool{return helper(input,first,last);}\n"
+      },
+      "current_candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    },
+    {
+      "id": "module-view",
+      "entry": "run",
+      "provider": null,
+      "profile": "scalar-0-readonly-bytes",
+      "control": {
+        "source.vive": "module byte_client; import lib.reader as lib; pub domain N=0..9; pub run(view input:Bytes,first:N,last:N)->Bool{return lib.keep(input);}\n",
+        "lib/reader.vive": "module lib.reader; pub keep(view input:Bytes)->Bool{return true;}\n"
+      },
+      "candidate": {
+        "source.vive": "module byte_client; import lib.reader as lib; pub domain N=0..9; pub run(input:Bytes,first:N,last:N)->Bool{return lib.keep(input);}\n",
+        "lib/reader.vive": "module lib.reader; pub keep(input:Bytes)->Bool{return true;}\n"
+      },
+      "current_candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    },
+    {
+      "id": "module-value-Bytes",
+      "entry": "identity",
+      "provider": null,
+      "profile": "scalar-0",
+      "control": {
+        "source.vive": "module value_client; import lib.value as value; pub identity(input:value.Bytes)->value.Bytes{return input;}\n",
+        "lib/value.vive": "module lib.value; pub domain Bytes=0..9;\n"
+      },
+      "candidate": {
+        "source.vive": "module value_client; import lib.value as value; pub identity(input:value.Bytes)->value.Bytes{return input;}\n",
+        "lib/value.vive": "module lib.value; pub domain Bytes=0..9;\n"
+      },
+      "current_candidate": {
+        "status": "checked"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    },
+    {
+      "id": "provider-root",
+      "entry": "run",
+      "provider": "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive",
+      "profile": "scalar-0-readonly-bytes",
+      "control": {
+        "source.vive": "module root_probe; pub domain N=0..9; pub sum Reply{Err(N),Ok(N)} probe(last:N,view input:Bytes,first:N)->Reply; pub run(view input:Bytes,first:N,last:N)->Reply{return probe(last,input,first);}\n"
+      },
+      "candidate": {
+        "source.vive": "module root_probe; pub domain N=0..9; pub sum Reply{Err(N),Ok(N)} probe(last:N,input:Bytes,first:N)->Reply; pub run(input:Bytes,first:N,last:N)->Reply{return probe(last,input,first);}\n"
+      },
+      "current_candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    },
+    {
+      "id": "provider-module",
+      "entry": "run",
+      "provider": "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive",
+      "profile": "scalar-0-readonly-bytes",
+      "control": {
+        "source.vive": "module module_probe; import lib.probe as lib; pub run(view input:Bytes,first:lib.N,last:lib.N)->lib.Reply{return lib.run(input,first,last);}\n",
+        "lib/probe.vive": "module lib.probe; pub domain N=0..9; pub sum Reply{Err(N),Ok(N)} probe(last:N,view input:Bytes,first:N)->Reply; pub run(view input:Bytes,first:N,last:N)->Reply{return probe(last,input[first..last],first);}\n"
+      },
+      "candidate": {
+        "source.vive": "module module_probe; import lib.probe as lib; pub run(input:Bytes,first:lib.N,last:lib.N)->lib.Reply{return lib.run(input,first,last);}\n",
+        "lib/probe.vive": "module lib.probe; pub domain N=0..9; pub sum Reply{Err(N),Ok(N)} probe(last:N,input:Bytes,first:N)->Reply; pub run(input:Bytes,first:N,last:N)->Reply{return probe(last,input[first..last],first);}\n"
+      },
+      "current_candidate": {
+        "status": "rejected",
+        "code": "S_VIEW"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    },
+    {
+      "id": "domain-named-Bytes",
+      "entry": "identity",
+      "provider": null,
+      "profile": "scalar-0",
+      "control": {
+        "source.vive": "module byte_count_identity; domain Bytes=0..9; pub identity(value:Bytes)->Bytes {return value;}\n"
+      },
+      "candidate": {
+        "source.vive": "module byte_count_identity; domain Bytes=0..9; pub identity(value:Bytes)->Bytes {return value;}\n"
+      },
+      "current_candidate": {
+        "status": "checked"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    },
+    {
+      "id": "sum-named-Bytes",
+      "entry": "identity",
+      "provider": null,
+      "profile": "scalar-0",
+      "control": {
+        "source.vive": "module byte_sum_identity; pub domain N=0..9; pub sum Bytes { Err, Ok(N) } pub identity(value:Bytes)->Bytes {return value;}\n"
+      },
+      "candidate": {
+        "source.vive": "module byte_sum_identity; pub domain N=0..9; pub sum Bytes { Err, Ok(N) } pub identity(value:Bytes)->Bytes {return value;}\n"
+      },
+      "current_candidate": {
+        "status": "checked"
+      },
+      "proposed_candidate": "same checked interface and behavior as the control;not implemented"
+    }
+  ],
+  "must_preserve": [
+    "Declared Bytes domain,sum,resource and qualified module identity",
+    "Exactly one incoming root;no stored,rebound,returned,mutable or escaping view",
+    "No private byte parameter inference;no change to public explicit type requirement",
+    "Canonical access metadata/API fingerprint;source revisions still change",
+    "Raw Checked/Parser controls and historical byte profile remain unchanged",
+    "Exact provider declarations,ordinary outcomes,window preflight and foreign grants",
+    "All prior rejection controls except intentional supersession of implicit-access if this proposal is adopted"
+  ],
+  "limits": "Eight reused public development clients,not unseen tasks. Candidate syntax is unimplemented. Source counts omit whole-agent teaching,context,repairs,Core authoring and runtime/deployment costs;no efficiency gate or compatibility claim."
+}
