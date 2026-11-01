@@ -41,8 +41,11 @@ checks pass. Corpus `fc514362` and fixtures `76574402` are saved. Preflight admi
 Reference routes match 75 literal observations, and 48 native observer controls
 pass. The fresh old 3/0 control passes 160 Reference/480 native at `76574402`.
 The full [receiver](tests/cross_layer/word_arities.py) is implemented; its 8,320
-Reference/24,960 native campaign is **unrun**. Execute it from clean committed
-source, then qualify the admitted wrong transformations. Normal structured-word and byte admission stay
+Reference/24,960 native campaign is **not qualified**. Its first attempt at
+`e680db40` stopped before runtime on a private-emitter scalar metadata bug.
+The one-word scalar metadata repair passes actual private emission/Core admission;
+production code and frozen expectations are unchanged. Rerun in a fresh
+directory, then qualify the admitted wrong transformations. Normal structured-word and byte admission stay
 closed; no production compiler or paired spec edit is part of this step.
 
 The existing REST collector was restarted and verified by fresh status and a

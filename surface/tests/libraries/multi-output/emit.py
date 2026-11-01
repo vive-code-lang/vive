@@ -33,7 +33,8 @@ def main():
     args.output.with_suffix('.map.json').write_text(json.dumps(mappings, indent=2) + '\n')
     print(json.dumps(dict(status='experimental-structured-word-emission', public_admission=False,
         source=source, api=checked.api(args.entry), storage=args.storage,
-        inputs=len(checked.functions[args.entry].params), outputs=checked.functions[args.entry].result.width,
+        inputs=len(checked.functions[args.entry].params),
+        outputs=1 if isinstance(checked.functions[args.entry].result,str) else checked.functions[args.entry].result.width,
         mappings=mappings)))
 
 

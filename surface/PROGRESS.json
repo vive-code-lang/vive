@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "structured-word-arity-receiver-ready-unrun",
-    "summary": "Published normal loop release remains1a3d560d. Frozen arity corpusfc514362 and execution fixtures76574402 are saved. Preflight admits50 providers,50 manual controls and600 internal Source products; selected batch/original Reference matches75 literal observations;48 native observer controls pass. Fresh old3/0 control at76574402 passes160 Reference/480 native. The full8320/24960 matrix receiver is now implemented but unrun. Normal structured-word/byte admission stays closed; no Core or paired-spec implementation changes. Discord relay request for GitHub information is accepted; awaiting Jeff agents response.",
+    "status": "structured-word-arity-rerun-after-fixture-metadata-repair",
+    "summary": "The full arity attempt at e680db40 stopped before runtime because the private emitter metadata assumed a structured result. Scalar ignore consumers now report one output word; actual private CLI emission and Core admission pass. Frozen literals,production compiler and normal admission remain unchanged. Full8320/24960 qualification still pending; rerun in a fresh directory.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1536,7 +1536,7 @@
       "delivery_confirmed": true
     },
     "word_arity_matrix": {
-      "status": "receiver-ready-unrun",
+      "status": "first-run-failed-fixture-scalar-metadata-repaired",
       "guide": "surface/tests/libraries/multi-output/arities/PLAN.md",
       "corpus": "surface/tests/libraries/multi-output/arities/cases.json",
       "families": 50,
@@ -1556,7 +1556,9 @@
       "legacy_source": "76574402",
       "legacy_reference": 160,
       "legacy_native": 480,
-      "receiver": "surface/tests/cross_layer/word_arities.py"
+      "receiver": "surface/tests/cross_layer/word_arities.py",
+      "first_receiver": "e680db40",
+      "failure": "Private emit.py assumed every result had a width attribute; scalar ignore consumer stopped before runtime. Repaired scalar metadata to one word; expected corpus and production compiler unchanged."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
