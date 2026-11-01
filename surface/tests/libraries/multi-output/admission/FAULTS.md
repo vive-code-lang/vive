@@ -1,6 +1,6 @@
 # Structured-word faults and publication
 
-**Frozen behavior contract; Source/runtime receiver unrun.** This follows the
+**Frozen behavior contract; receiver implemented, Source/runtime unrun.** This follows the
 [declaration gate](DECLARATIONS.md) and remains an internal experiment under
 the [normal admission prerequisites](../ADMISSION.md). It changes neither
 language, the default loader nor the reviewed Core boundary.
@@ -47,3 +47,20 @@ The planned finite gate has 192 Source artifacts and 32 manual controls,
 count qualifies this corpus. Provider/edit/grant freshness, foreign authority,
 legacy replay, paired publication and whole-task costs remain separate gates.
 No runtime, speed, deployment-size or native-refinement result is claimed here.
+
+The receiver is [word_faults.py](../../../cross_layer/word_faults.py). It guards
+the source revision and writes atomic progress plus append-only command/subject/
+observation receipts into a new ignored artifact directory. Run from its clean
+committed pin, with Core tools built from the recorded unchanged revision:
+
+```sh
+.venv/bin/python surface/tests/cross_layer/word_faults.py \
+  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
+  --core-tools-built-from 765744029d50f126464c476913c4dae9939cb795 \
+  --artifacts .local/word-faults/qualification
+```
+
+All 32 separately authored manual adapters pass actual Core admission. Four
+dimension-only observer controls distinguish a correct false return from a bad
+writer and verify the native schema for zero/one input and one/four outputs.
+These preflights do not qualify Source lowering or execute the runtime matrix.

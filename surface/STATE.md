@@ -125,8 +125,12 @@ The declaration evidence is published at `318ab671`, with verified board receipt
 `1566319500851290173`. The separate [Fault/publication corpus](tests/libraries/multi-output/admission/FAULTS.md)
 now freezes 16 literal providers/modules and 120 behavior cases. Actual Core-only
 fixture/query preflights pass 16/16; three oracle groups and 39 unit tests pass.
-Source/runtime execution is unrun and its receiver is not implemented. Preserve
-the fault/refusal/guard distinctions and the narrower native ABI projection.
+The receiver and manual/observer controls are implemented; actual Source/runtime
+execution is unrun. All 32 manual adapters pass Core admission and four observer
+publication/schema controls pass. Execute the receiver from a clean committed
+pin and preserve the fault/refusal/guard distinctions and the narrower native
+ABI projection. All 992 Python tests, paired contract 83, 20 focused Chromium
+layouts and 416 atlas pages / 73,821 links pass; runtime remains unrun.
 
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access
