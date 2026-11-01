@@ -1,0 +1,61 @@
+import storage
+import provider.vive
+
+private proc lifted in input:bytes first:word last:word status?:word payload?:word ok input first last status payload err input first last
+  locals copyFirst:word copyLast:word value?:word
+  set copyFirst first
+  set copyLast last
+  call probe input copyFirst copyLast value -> selected refused
+selected:
+  set status 1
+  set payload value
+  drop value
+  set copyFirst 0
+  set copyLast 0
+  drop copyFirst
+  drop copyLast
+  return ok
+refused:
+  set status 0
+  set payload value
+  drop value
+  set copyFirst 0
+  set copyLast 0
+  drop copyFirst
+  drop copyLast
+  return ok
+end
+
+proc observe in input:bytes first:word last:word tag?:word payload?:word originalFirst?:word originalLast?:word ok input first last tag payload originalFirst originalLast err input first last
+  locals length:word extent:word status?:word value?:word
+  le first 9 ?
+  le last 9 ?
+  le first last ?
+  bytes.len extent input
+  le last extent ?
+  sub length last first
+  call lifted input[first,length] first last status value ?
+  eq status 0 -> refused selected
+selected:
+  le value 9 ?
+  set tag 1
+  set payload value
+  set originalFirst first
+  set originalLast last
+  drop value
+  drop status
+  drop extent
+  drop length
+  return ok
+refused:
+  le value 9 ?
+  set tag 0
+  set payload value
+  set originalFirst 0
+  set originalLast 0
+  drop value
+  drop status
+  drop extent
+  drop length
+  return ok
+end

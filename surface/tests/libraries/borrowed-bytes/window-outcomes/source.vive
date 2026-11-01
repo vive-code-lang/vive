@@ -1,0 +1,15 @@
+module byte_snapshot_candidate;
+pub domain N=0..9;
+sum Probe { Err(N), Ok(N) }
+pub sum Answer { Err(N), Ok(N,N,N) }
+probe(last:N,view input:Bytes,first:N)->Probe;
+pub run(view input:Bytes,first:N,last:N)->Answer {
+  match probe(last,input[first..last],first) {
+    Err(size)=>{return Err(size);}
+    Ok(size)=>{return Ok(size,first,last);}
+  }
+}
+pub ignore(view input:Bytes,first:N,last:N)->Bool {
+  ignored:=probe(last,input[first..last],first);
+  return true;
+}

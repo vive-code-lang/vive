@@ -1,0 +1,156 @@
+{
+  "status": "frozen-before-Surface-lowering-fix-and-normal-byte-admission",
+  "entry": "run",
+  "manual_entry": "observe",
+  "cases": [
+    {
+      "id": "empty",
+      "hex": "",
+      "inputs": [
+        0,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ordinary-refusal",
+      "hex": "01020304",
+      "inputs": [
+        0,
+        2
+      ],
+      "ok": true,
+      "words": [
+        0,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "selected",
+      "hex": "01020304",
+      "inputs": [
+        1,
+        3
+      ],
+      "ok": true,
+      "words": [
+        1,
+        2,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "empty-selected",
+      "hex": "01020304",
+      "inputs": [
+        2,
+        2
+      ],
+      "ok": true,
+      "words": [
+        1,
+        0,
+        2,
+        2
+      ]
+    },
+    {
+      "id": "empty-at-end",
+      "hex": "01020304",
+      "inputs": [
+        4,
+        4
+      ],
+      "ok": true,
+      "words": [
+        1,
+        0,
+        4,
+        4
+      ]
+    },
+    {
+      "id": "inverted",
+      "hex": "01020304",
+      "inputs": [
+        3,
+        1
+      ],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "outside",
+      "hex": "01020304",
+      "inputs": [
+        1,
+        5
+      ],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "bad-domain-first",
+      "hex": "01020304",
+      "inputs": [
+        10,
+        2
+      ],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "bad-domain-last",
+      "hex": "01020304",
+      "inputs": [
+        1,
+        10
+      ],
+      "ok": false,
+      "words": []
+    }
+  ],
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "storage": [
+    "ordinary",
+    "temporary",
+    "lazy"
+  ],
+  "source_entries": [
+    "run",
+    "ignore"
+  ],
+  "mutations": [
+    {
+      "id": "wrong-refusal-tag",
+      "replace": "  set tag 0\n",
+      "with_text": "  set tag 1\n",
+      "detections": [
+        "empty",
+        "ordinary-refusal"
+      ]
+    },
+    {
+      "id": "lost-selected-payload",
+      "replace": "  set payload value\n",
+      "with_text": "  set payload 0\n",
+      "detections": [
+        "ordinary-refusal",
+        "selected"
+      ]
+    }
+  ],
+  "scope": "Independent literal values and admitted wrong-Core controls;preflight is not clean Source/runtime qualification"
+}
