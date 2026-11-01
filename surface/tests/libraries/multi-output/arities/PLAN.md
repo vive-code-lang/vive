@@ -1,6 +1,11 @@
 # Structured word result arities
 
-**Frozen qualification plan; no new normal admission.** The earlier experiment
+**Historical plan frozen at `fc514362`; no new normal admission.** The numeric
+matrix now passes at its separate [qualification pin](README.md). The admitted
+wrong-translation gate remains pending. The expectations below retain their
+original scope and planned counts.
+
+The earlier experiment
 executes a three-word success and empty refusal. Its other zero-to-three field
 pairs have declaration-plan checks only. Complete those execution gaps before
 proposing a normal structured-word or borrowed-byte connector. Preserve the
@@ -9,7 +14,7 @@ older evidence and its source pins.
 ## Observable contract
 
 Each alternative of a closed `Ok`/`Err` sum has zero to three scalar fields.
-Core success selects `Ok`; ordinary refusal selects `Err`. Source tag numbers
+Core success selects `Ok`; ordinary refusal selects `Err`. Surface tag numbers
 follow the sum's declared alternative order, independently of that boolean.
 Within an exit, fields follow Core's formal declaration order. Input names,
 rather than their position in that declaration, bind the source arguments.
@@ -35,8 +40,8 @@ poisoned and discarded, not observed as active source payloads.
 | --- | --- |
 | Exit arity | All 16 `Ok 0..3` / `Err 0..3` pairs |
 | Physical output layout | Separate interleaved exit fields; shared output formals for the nine pairs where both alternatives have payloads |
-| Source tag assignment | `Err, Ok` and `Ok, Err` |
-| Source consumer | Return the complete outcome; ignore the complete outcome and return the caller’s original seed |
+| Surface tag assignment | `Err, Ok` and `Ok, Err` |
+| Surface consumer | Return the complete outcome; ignore the complete outcome and return the caller’s original seed |
 | Storage/calls | Ordinary, temporary and lazy locals, each inline and shared |
 | Values | Each exit's lower/upper boundaries, every selected invalid field, irrelevant corruption, invalid entry values and full-range input |
 | Native modes | Clang `-O0`, `-O2` and fatal ASan/UBSan |

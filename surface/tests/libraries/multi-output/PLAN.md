@@ -1,6 +1,14 @@
 # Word-only structured library results
 
-**Internal prototype qualified; normal admission remains closed.** The real AV1 caller needs
+**Internal numeric matrix qualified; normal admission remains closed.** The
+[arity extension](arities/README.md) at `2e3cccb3` executes all 16 numeric arity
+pairs, both tag orders and separate/shared exit slots: 8,320 Reference / 24,960
+native observations plus 75 original-route comparisons. Its admitted wrong
+translation gate, Bool fields, zero-input prototypes and any normal word/byte
+admission remain separate. The earlier 3/0 evidence below retains its original
+pins; a fresh replay separately repeats 160/480.
+
+The real AV1 caller needs
 three scalar success words and no refusal payload. Separate this ordinary outcome
 problem from borrowed byte arguments before widening the source profile.
 
@@ -43,8 +51,9 @@ At source `ac184c72` with Core tools `8341a339`, the actual receiver passes
 **160 Reference and 480 native observations**: 25 frozen histories through six
 storage/call combinations, plus ten independent manual-Core controls. Native
 modes are Clang 18 O0, O2 and fatal ASan/UBSan. This qualifies the tested three-word
-success/empty-refusal shape; the other zero-to-three arity pairs currently have
-plan-level checks, not this runtime result.
+success/empty-refusal shape; the other zero-to-three arity pairs had only
+plan-level checks at that revision. The later matrix above carries its own
+source/tool pins and does not relabel this earlier runtime result.
 
 The [retained receipts](../../../../docs/research/results/structured-word-calls/qualification.json)
 preserve every command, source, mapping, declared interface and observation.

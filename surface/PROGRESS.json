@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "structured-word-arity-rerun-after-fixture-metadata-repair",
-    "summary": "The full arity attempt at e680db40 stopped before runtime because the private emitter metadata assumed a structured result. Scalar ignore consumers now report one output word; actual private CLI emission and Core admission pass. Frozen literals,production compiler and normal admission remain unchanged. Full8320/24960 qualification still pending; rerun in a fresh directory.",
+    "status": "structured-word-arity-numeric-matrix-qualified-mutations-pending",
+    "summary": "At source2e3cccb3 with Core tools76574402, the internal numeric arity matrix passes8320 Reference/24960 native observations across600 Surface consumers and50 manual controls. All700 Core admissions,150 normal refusals,and75 original Reference comparisons pass. Frozen literals remain unchanged. Legacy control76574402 separately passes160/480. Retain validated exact receipts and qualify admitted wrong translations next. Normal structured-word/byte admission stays closed; GitHub issue/PR relay response remains pending. All 948 Python tests pass, including four new receipt/corruption groups.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -305,9 +305,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Execute the saved full arity receiver from a clean source into a fresh ignored directory; a running or incomplete report is not a pass.",
-      "Qualify admitted wrong tag/field/guard transformations against the unchanged corpus and retain complete finite evidence.",
-      "Reconcile issue/PR information through the authorized Discord relay or GitHub connection; normal structured-word/byte admission keeps its separate gates."
+      "Retain and validate the numeric matrix receipts; execute admitted wrong-tag,field-selection and missing-guard controls against unchanged literal cases.",
+      "Run the affected Python and documentation checks,fetch/reconcile main,publish focused commits,and verify the mandatory board receipt.",
+      "Reconcile issue/PR information through the authorized Discord relay or GitHub connection; broader Bool/zero-input/normal word/byte admission keeps separate gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1536,8 +1536,8 @@
       "delivery_confirmed": true
     },
     "word_arity_matrix": {
-      "status": "first-run-failed-fixture-scalar-metadata-repaired",
-      "guide": "surface/tests/libraries/multi-output/arities/PLAN.md",
+      "status": "numeric-runtime-qualified-mutation-gate-pending",
+      "guide": "surface/tests/libraries/multi-output/arities/README.md",
       "corpus": "surface/tests/libraries/multi-output/arities/cases.json",
       "families": 50,
       "literal_cases": 1280,
@@ -1558,7 +1558,25 @@
       "legacy_native": 480,
       "receiver": "surface/tests/cross_layer/word_arities.py",
       "first_receiver": "e680db40",
-      "failure": "Private emit.py assumed every result had a width attribute; scalar ignore consumer stopped before runtime. Repaired scalar metadata to one word; expected corpus and production compiler unchanged."
+      "failure": "Private emit.py assumed every result had a width attribute; scalar ignore consumer stopped before runtime. Repaired scalar metadata to one word; expected corpus and production compiler unchanged.",
+      "source": "2e3cccb352c85651380932bf56d9b6b63a2773e3",
+      "core_tools_built_from": "765744029d50f126464c476913c4dae9939cb795",
+      "reference_observations": 8320,
+      "native_observations": 24960,
+      "reference_compatibility_observations": 75,
+      "normal_cli_refusals": 150,
+      "core_admissions": 700,
+      "commands": 6059,
+      "subjects": 650,
+      "records": "docs/research/results/structured-word-calls/arities/qualification.json",
+      "admitted_mutations_qualified": false,
+      "python_tests": 948,
+      "documentation_checks": {
+        "chromium_layouts": 20,
+        "atlas_pages": 410,
+        "atlas_links": 72759,
+        "limits": "Selected reader/overflow/theme checks; no complete accessibility or Safari claim."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
