@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-arity-runtime-and-mutations-qualified",
-    "summary": "Numeric arities are published4d156c37; admitted wrong translations qualify at d24a4fd0/tools76574402:36 Core-admitted programs,36 Reference/108 native observations,368 commands. Frozen intended and predicted wrong answers are unchanged. Complete original/changed programs and receipts are retained with four corruption-test groups. Normal word/byte gates remain closed. Next freeze Bool/zero-input contracts. GitHub issue/PR relay via Discord remains pending.",
+    "status": "word-edge-oracle-frozen-receiver-unimplemented",
+    "summary": "Published0181ebae completes numeric arity runtime and admitted mutation qualification. The next Bool/zero-input plan and literal corpus cover70 modules/840 source consumers/70 manual controls with17290 Reference/51870 native planned observations. Three independent oracle groups pass; actual edge execution remains unrun. Core, paired specs and normal word/byte admission are unchanged. GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -304,12 +304,14 @@
       "surface/STATE.md",
       "surface/PROGRESS.json",
       "docs/research/results/structured-word-calls/arities/admitted-mutations.json",
-      "surface/tests/test_word_arity_mutation_evidence.py"
+      "surface/tests/test_word_arity_mutation_evidence.py",
+      "surface/tests/libraries/multi-output/edge-values/",
+      "surface/tests/unit/test_word_edge_oracle.py"
     ],
     "next": [
-      "Run affected evidence/Python/spec/reader checks, publish the focused mutation evidence and verify the mandatory board receipt.",
-      "Freeze independent Bool-payload and zero-input prototype contracts, then implement their bounded internal receiver before proposing normal word admission.",
-      "Reconcile current GitHub issue/PR bodies and acceptance through the authorized Discord relay or connected plugin."
+      "Implement independent provider/source/manual fixtures and an exact-arity native observer for the frozen Bool/zero-input corpus.",
+      "Execute actual Core/Reference/native qualification from a clean source pin; retain wrong-translation and unchanged-normal-refusal controls before proposing admission.",
+      "Reconcile current GitHub issues/PR discussions through the authorized Discord relay or connected GitHub plugin."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1609,6 +1611,19 @@
         "message_id": "1566285669624586373",
         "delivery_confirmed": true
       }
+    },
+    "word_edge_values": {
+      "status": "frozen-receiver-unimplemented",
+      "plan": "surface/tests/libraries/multi-output/edge-values/PLAN.md",
+      "corpus": "surface/tests/libraries/multi-output/edge-values/cases.json",
+      "modules": 70,
+      "source_consumers": 840,
+      "manual_controls": 70,
+      "planned_reference": 17290,
+      "planned_native": 51870,
+      "oracle_groups": 3,
+      "unit_tests": 25,
+      "normal_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

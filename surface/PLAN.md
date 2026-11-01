@@ -14,8 +14,10 @@ refusals. The six frozen wrong translations now also execute at `d24a4fd0`:
 36 Reference / 108 native observations detect each admitted change. Preserve
 the literal oracles and these source/tool pins.
 
-Next freeze bounded Bool-payload and zero-input prototype contracts, including
-noncanonical values, empty arguments, ignored outcomes, guards and publication.
+The next [Bool/zero-input corpus](tests/libraries/multi-output/edge-values/PLAN.md)
+freezes 70 modules before receiver implementation, including noncanonical values,
+empty arguments, ignored outcomes, guards and publication. Its 17,290 Reference /
+51,870 native observations remain planned and unrun.
 Qualify them independently before proposing any normal structured-word or byte
 admission. Whole-agent minimum 2× and the broader byte/host/resource/concurrency
 gates remain separate; no normal admission follows from the numeric matrix.

@@ -51,9 +51,11 @@ and false admission/map authority. The original literal and mutant freezes
 remain `fc514362` and `08788874`; no production compiler or Core change was needed.
 
 The mutation evidence is published at `0181ebae`; verified board receipt
-`1566285669624586373` records the push. Next freeze and qualify Bool fields
-and zero-input prototypes, then define a
-bounded public word contract with independent refusal/freshness/host controls.
+`1566285669624586373` records the push. The next [Bool/zero-input plan](tests/libraries/multi-output/edge-values/PLAN.md)
+and literal answers now cover 70 modules, 840 source consumers and 70 manual
+controls. Their 17,290 Reference / 51,870 native observations are planned and
+unrun. Implement separate fixtures/observers, then execute and retain the full
+behavior gate before defining a bounded normal word contract.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.
