@@ -130,7 +130,12 @@ def main():
     p.add_argument('--experimental-scope', action='store_true', help='qualify the separate internal loop probe')
     p.add_argument('--share-terminals', action='store_true')
     p.add_argument('--normal-scope', action='store_true', help='qualify the separate normal loop admission path')
+    p.add_argument('--admitted-explicit', action='store_true',
+        help='run the unchanged explicit baseline after normal marked-loop admission')
     args = p.parse_args()
+    if args.admitted_explicit and (args.normal_scope or args.experimental_scope or args.share_terminals
+            or args.source_suite != 'baseline'):
+        p.error('admitted explicit control requires only the baseline suite')
     if args.normal_scope and (args.experimental_scope or args.share_terminals):
         p.error('normal scope uses the public loader without internal flags')
     if args.source_suite == 'wrong-break' and not (args.experimental_scope or args.normal_scope):
@@ -168,6 +173,9 @@ def main():
     if args.normal_scope:
         data.update(route='normal-retained-reader-loop-scope-v1',normal_admission=True,surface=[],
             scope='Actual normal loader/API/emission through Core admission, scripted Reference and physical native files; bounded standalone profile only.')
+    if args.admitted_explicit:
+        data.update(normal_gate='admitted',
+            scope='Unchanged explicit source controls after marked-loop admission; actual Core, scripted Reference and physical native files. No token or deployment claim.')
     def norm(s):
         return str(s).replace(str(out), '$RUNS').replace(str(lake), '$LAKE').replace(str(ROOT), '$VIVE_ROOT')
     def save():
@@ -228,14 +236,16 @@ def main():
         run('compiler-version', [args.cc, '--version'])
         run('lean-version', [lake, 'env', 'lean', '--version'], cwd=CORE)
         cases = corpus(args.source_suite)
-        # The future source is still refused by the normal loader, before emission.
+        # Historical receivers preserve the closed gate. Later explicit controls
+        # check the admitted gate without changing the source they execute.
+        admitted_gate = args.normal_scope or args.admitted_explicit
         for policy in cases:
             source = out / ('marked-' + policy + '.surface.vive')
             source.write_text(scope_source(policy, args.source_suite))
-            admission = json.loads(run(('normal-admitted-' if args.normal_scope else 'normal-closed-') + policy, [ROOT / 'surface/vive',
+            admission = json.loads(run(('normal-admitted-' if admitted_gate else 'normal-closed-') + policy, [ROOT / 'surface/vive',
                 'check', source, '--core-library', BASE / 'provider.vive', '--core-query',
-                'compiled', '--lake', lake], expected=0 if args.normal_scope else 2))
-            if args.normal_scope:assert admission['status']=='checked'
+                'compiled', '--lake', lake], expected=0 if admitted_gate else 2))
+            if admitted_gate:assert admission['status']=='checked'
             else:
                 diagnostic=admission['diagnostic'];assert diagnostic['code']=='S_SCOPE' and 'loops' in diagnostic['message']
         for policy, rows in cases.items():
@@ -324,7 +334,7 @@ def main():
         data['status'] = 'passed'
         save()
         subject = 'normal scope' if args.normal_scope else 'internal scope' if args.experimental_scope else 'explicit'
-        boundary='normal bounded loops admitted' if args.normal_scope else 'normal loops refused'
+        boundary='normal bounded loops admitted' if admitted_gate else 'normal loops refused'
         print(f'PASS: {subject} {args.source_suite} controls {total} Reference / {total * 3} native observations; {boundary}')
     except BaseException:
         data['status'] = 'failed'

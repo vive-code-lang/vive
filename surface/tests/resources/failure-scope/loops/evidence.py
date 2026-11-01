@@ -22,7 +22,8 @@ def expand(data):
             row['stdout'] = fetch('stdout', row.pop('stdout_receipt'))
     for row in result.get('surface', []):
         for name in ('source', 'report', 'mappings'):
-            row[name] = fetch(name, row.pop(name + '_receipt'))
+            if name + '_receipt' in row:
+                row[name] = fetch(name, row.pop(name + '_receipt'))
     return result
 
 
@@ -41,7 +42,8 @@ def archive(data):
             row['stdout_receipt'] = intern('stdout', row.pop('stdout'))
     for row in result.get('surface', []):
         for name in ('source', 'report', 'mappings'):
-            row[name + '_receipt'] = intern(name, row.pop(name))
+            if name in row:
+                row[name + '_receipt'] = intern(name, row.pop(name))
     assert expand(result) == data
     return result
 
@@ -52,6 +54,9 @@ def validate(data):
     assert data['route'] in ('ordinary-explicit-reader-policy-controls-v1', 'internal-retained-reader-loop-scope-v1',
         'internal-shared-reader-loop-scope-v1','normal-retained-reader-loop-scope-v1')
     normal=data['route']=='normal-retained-reader-loop-scope-v1'
+    explicit_admitted=data.get('normal_gate')=='admitted'
+    if 'normal_gate' in data:
+        assert explicit_admitted and data['route']=='ordinary-explicit-reader-policy-controls-v1'
     internal = data['route'] in ('internal-retained-reader-loop-scope-v1','internal-shared-reader-loop-scope-v1')
     assert data.get('normal_admission',False) is normal
     sharing=data['route']=='internal-shared-reader-loop-scope-v1'
@@ -59,6 +64,7 @@ def validate(data):
     for name in ('source_revision', 'core_tools_built_from'):
         assert re.fullmatch('[0-9a-f]{40}', data[name])
     suite = data.get('source_suite', 'baseline')
+    if explicit_admitted:assert suite=='baseline'
     freezes = dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6')
     if suite != 'baseline':
         assert suite in ('malformed-cleanup', 'wrong-break','terminal-narrow','terminal-shadow','terminal-nested',
@@ -81,10 +87,10 @@ def validate(data):
         else:
             assert row['exit_code'] == 0 and not row['stderr']
     assert {k for k in commands if k.startswith('normal-closed-')} == {
-        *([] if normal else ['normal-closed-keep','normal-closed-replace'])}
+        *([] if normal or explicit_admitted else ['normal-closed-keep','normal-closed-replace'])}
     assert {k for k in commands if k.startswith('normal-admitted-')} == {
-        *(['normal-admitted-keep','normal-admitted-replace'] if normal else [])}
-    if normal:
+        *(['normal-admitted-keep','normal-admitted-replace'] if normal or explicit_admitted else [])}
+    if normal or explicit_admitted:
         for policy in ('keep','replace'):
             assert json.loads(commands['normal-admitted-'+policy]['stdout'])['status']=='checked'
     cases = {policy: {c['id']: c for c in rows} for policy, rows in corpus(suite).items()}
