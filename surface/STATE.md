@@ -50,7 +50,9 @@ receipt-validation groups reject missing work, changed answers, weaker builds
 and false admission/map authority. The original literal and mutant freezes
 remain `fc514362` and `08788874`; no production compiler or Core change was needed.
 
-Next freeze and qualify Bool fields and zero-input prototypes, then define a
+The mutation evidence is published at `0181ebae`; verified board receipt
+`1566285669624586373` records the push. Next freeze and qualify Bool fields
+and zero-input prototypes, then define a
 bounded public word contract with independent refusal/freshness/host controls.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the

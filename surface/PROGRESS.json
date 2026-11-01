@@ -313,7 +313,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "4d156c37",
+    "published_checkpoint": "0181ebae",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1603,6 +1603,11 @@
         "atlas_pages": 410,
         "atlas_links": 72762,
         "scope": "Selected light/dark 375/1440 reader, images, keyboard/navigation and overflow checks; no complete WCAG or Safari claim."
+      },
+      "mutation_publication": {
+        "checkpoint": "0181ebae",
+        "message_id": "1566285669624586373",
+        "delivery_confirmed": true
       }
     }
   },
