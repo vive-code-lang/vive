@@ -52,6 +52,15 @@ class TransitionCall(OwnerCall):
 
 
 class CoreLibrary:
+    @classmethod
+    def for_source(cls, path, interface, output_directory=None):
+        """Select the bounded Source word profile consistently across tools.
+
+        The raw constructor keeps the older control for pinned experiments.
+        Borrowed bytes, instances and owner transitions retain separate gates.
+        """
+        return cls(path, interface, output_directory, experimental_word_outcomes=True)
+
     def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False,
                  experimental_byte_views=False):
         self.path = Path(path).resolve(strict=True)

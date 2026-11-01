@@ -17,9 +17,13 @@ class ModuleLibrary:
     def __init__(self, library, bindings, resources):
         self.library, self.bindings, self.resources = library, bindings, resources
         self.names, self.import_path = library.names, library.import_path
+        self.experimental_word_outcomes = getattr(library, 'experimental_word_outcomes', False)
 
     def bind(self, name, parameters, singletons):
         return self.library.bind(self.bindings[name], parameters, singletons)
+
+    def bind_outcome(self, name, parameters, success_count, error_count):
+        return self.library.bind_outcome(self.bindings[name], parameters, success_count, error_count)
 
     def bind_owner(self, name, parameters, nominal, mode, owner, singletons):
         plan = self.library.bind_owner(self.bindings[name], parameters,

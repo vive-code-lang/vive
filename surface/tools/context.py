@@ -215,7 +215,7 @@ def main(argv=None):
         if args.core_library:
             from surface.compiler.core_interface import query
             from surface.compiler.core_calls import CoreLibrary
-            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake,
+            library = CoreLibrary.for_source(args.core_library, query(args.core_library, lake=args.lake,
                                                           engine=args.core_query or 'interpreted'))
         result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
         print(serialized(result))

@@ -23,14 +23,17 @@ recovery point, not an instruction to stop autonomous development.
 ## Current: qualify the local word-loader candidate
 
 Published `5be1d804` retains closed normal word admission. Local work now includes
-the frozen candidate `fb5e040c` and an uncommitted loader draft using one Source
-profile across CLI/context/provider-bound edits. Three component groups accept
-three/reject 21 frozen declaration shapes, preserving the raw private control.
+the frozen candidate `fb5e040c`, explicit-public profile `704f8194` and a loader
+draft using one Source profile across CLI/context/provider-bound edits and its
+module adapter. Four component groups accept three/reject 21 frozen shapes,
+preserving the raw private control and existing public type visibility.
 The original imported source fixture fails `S_VISIBILITY`; keep that failure.
 Its separate explicit-public-contract profile changes only domain/sum publicity,
 leaving all behavior answers intact. Two correction groups and 48 unit tests pass.
-Corrected actual-tool/freshness/grant/runtime and paired publication are pending;
-this is a local candidate, not a qualified release. No Core source changed.
+Corrected uncommitted check/API/context/inspect and both emitted Core admissions
+pass in both orders (16 commands); all 1,012 Python tests pass. Clean candidate
+freshness/grant/runtime and paired publication remain pending; this is a local
+candidate, not a qualified release. No Core source changed.
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested

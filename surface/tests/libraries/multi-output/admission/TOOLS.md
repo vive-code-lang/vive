@@ -72,7 +72,7 @@ padding, budgets and legacy scalar Result/singleton behavior. No generic,
 owner/loan/view, outcome-valued input or borrowed-byte admission follows.
 
 Before implementation, review Surface S-LIBRARY-001/S-OUTCOME rules and both
-specifications' VC-003/007/013/015/018/019 obligations. Coordinate shared spec
+specifications' VC-003/007/012/013/015/018/019/020 obligations. Coordinate shared spec
 paths, retain stable IDs and record why unchanged Core instructions/ABI suffice.
 Neither a flag flip nor an editorial parity check qualifies a connector.
 

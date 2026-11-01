@@ -104,7 +104,7 @@ def main(argv=None):
                 raise ValueError('library emission requires --output to anchor relative Core imports')
             from .core_interface import query
             from .core_calls import CoreLibrary
-            library = CoreLibrary(args.core_library, query(args.core_library, lake=args.lake,
+            library = CoreLibrary.for_source(args.core_library, query(args.core_library, lake=args.lake,
                                                          engine=args.core_query or 'interpreted'),
                                   args.output.resolve().parent if args.output else None)
         from .modules import load

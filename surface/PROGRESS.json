@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "normal-failure-scope-admission",
+  "phase": "normal-word-library-admission",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-loader-local-draft-public-source-correction",
-    "summary": "Frozen contract fb5e040c is saved locally; published checkpoint remains5be1d804. A local uncommitted shared word-profile factory is selected by CLI/context/provider editor;three module-checker groups accept3/reject21 frozen declaration shapes and retain raw private control. First actual tool preflight of original imported source fails existing S_VISIBILITY;preserved failed. Separate explicit-public-contract source profile changes only pub domain/sum qualifiers,not bodies/providers/27 cases/histories/control pins. Two correction groups/48 units pass. Corrected actual tools/full freshness/grants/runtime/shared specs remain unrun/unimplemented;no Core change or release.",
+    "status": "word-loader-candidate-implemented-unqualified",
+    "summary": "Local word-loader candidate selects one bounded Source profile across CLI/context/provider-bound edits and explicitly forwards it through the module adapter;raw private control remains closed. Four component groups accept3/reject21 frozen shapes and preserve public type visibility. Original imported fixture preflight stays failed S_VISIBILITY at fb5e040c;explicit-public profile704f8194 changes only qualifiers. Corrected uncommitted actual tools/Core preflight16 commands passes both orders. All1012 Python tests pass. Candidate freshness/grants/full runtime and paired specs remain pending;do not publish before those gates. Published checkpoint5be1d804 remains closed;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "local-loader-draft-unqualified-original-source-visibility-failure",
+      "status": "loader-candidate-implemented-qualification-pending",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1900,10 +1900,14 @@
       "source_profile": "surface/tests/libraries/multi-output/admission/candidate-public.json",
       "source_profile_reader": "surface/tests/libraries/multi-output/admission/candidate_sources.py",
       "original_preflight_failure": "S_VISIBILITY: imported graph public signatures require explicit public N and Reply contracts",
-      "module_checker_groups": 3,
+      "module_checker_groups": 4,
       "public_source_correction_groups": 2,
       "loader_candidate_enabled_in_worktree": true,
-      "qualification_complete": false
+      "qualification_complete": false,
+      "source_profile_freeze": "704f8194",
+      "full_python_tests": 1012,
+      "actual_tool_preflight_commands": 16,
+      "actual_tool_preflight_scope": "Uncommitted Source check/API/context/inspect and both emitted Core admissions for two corrected source orders;no provider execution or full qualification"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

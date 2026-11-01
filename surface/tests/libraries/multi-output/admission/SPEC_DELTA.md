@@ -55,10 +55,12 @@ declaring-module grants after any change.
 | --- | --- |
 | VC-003 | Preserve ordinary refusal, Fault and Source trap distinctions |
 | VC-007 | Existing checked word calls/exports carry independent snapshots and sum transport |
+| VC-012 | Preserve closed public types, module visibility, nominal identities and query scope |
 | VC-013 | Existing native admission, exact private foreign grants, no diagnostic parity claim |
-| VC-015 | Preserve module/privacy/nominal boundaries and actual public declaration scope |
-| VC-018 | Fresh query and complete dependency-bound revisions; fingerprints are not edit tokens |
-| VC-019 | Separate proposed, admitted, measured and unrun profiles; no general native-refinement proof |
+| VC-015 | Justify automatic translation, snapshots, payload guards and published carrier values |
+| VC-018 | Preserve source causes and distinguish tool/query/type failures from program Err/Fault |
+| VC-019 | Bound checking and retain fresh dependency/revision provenance; fingerprints are not edit tokens |
+| VC-020 | Compose both maintained references and mappings; editorial parity is not execution evidence |
 
 Core requires no new instruction, declaration form, representation, ABI, grant
 or theorem. Its companion change should explain the newly qualified Surface

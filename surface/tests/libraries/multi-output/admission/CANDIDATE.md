@@ -92,6 +92,12 @@ wide raw-source cases stay deferred. No cost, native proof or deployment win
 follows from admitting this feature.
 
 The consistent loader selection has a local, component-tested draft. The
-candidate receiver and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
+module adapter now forwards the same bounded word plan while retaining lexical
+Core procedure identities. Four component groups accept three and reject 21
+frozen boundaries, preserve the raw control and enforce existing public type
+visibility. An uncommitted corrected-source preflight passes actual check/API/
+context/inspection and both emitted Core admissions in both orders. All 1,012
+Python tests pass. This is not the clean candidate freshness/grant/runtime gate.
+The candidate receiver and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
 regenerate their readers before public release; link actual issue acceptance
 only when the authenticated GitHub relay supplies it.

@@ -48,7 +48,7 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
     result = dict(entry=entry, revision=bound_revision(graph, root, captured),
                   body=root.text[start:end], **boundary(captured))
     try:
-        checked = graph.check(root, CoreLibrary(captured.entry, captured.interface))
+        checked = graph.check(root, CoreLibrary.for_source(captured.entry, captured.interface))
         result['validation'] = 'surface-check-passed'
         if include_context:
             from surface.tools.context import describe
@@ -85,7 +85,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
         updated = (root.text[:start] + body + root.text[end:]).encode('utf-8')
         new_graph = Graph(path, source=updated.decode('utf-8'))
         new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
-        new_graph.check(new_root, CoreLibrary(captured.entry, captured.interface))
+        new_graph.check(new_root, CoreLibrary.for_source(captured.entry, captured.interface))
         next_revision = bound_revision(new_graph, new_root, captured)
 
         def verify():
