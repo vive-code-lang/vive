@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-loader-candidate-implemented-unqualified",
-    "summary": "Local word-loader candidate selects one bounded Source profile across CLI/context/provider-bound edits and explicitly forwards it through the module adapter;raw private control remains closed. Four component groups accept3/reject21 frozen shapes and preserve public type visibility. Original imported fixture preflight stays failed S_VISIBILITY at fb5e040c;explicit-public profile704f8194 changes only qualifiers. Corrected uncommitted actual tools/Core preflight16 commands passes both orders. All1012 Python tests pass. Candidate freshness/grants/full runtime and paired specs remain pending;do not publish before those gates. Published checkpoint5be1d804 remains closed;GitHub relay pending.",
+    "status": "word-candidate-tool-receiver-ready-unrun",
+    "summary": "Local loader113c634a passes1012 Python tests and16 uncommitted actual tool/Core preflight commands for corrected public source. Tool/freshness receiver now implemented:21 independent non-host/non-legacy cases in both orders,normal API/context/editor/emission baselines,42 expected freshness cases and4 emitted admissions. Full clean receiver is unrun;host/runtime and paired specs remain pending. Frozen basefb5e/public704/source-comment1096 corrections explicit;no Core change. Do not publish candidate before qualification and paired notes. Published5be1d804 remains prior closed baseline;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "loader-candidate-implemented-qualification-pending",
+      "status": "tool-receiver-implemented-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1907,7 +1907,14 @@
       "source_profile_freeze": "704f8194",
       "full_python_tests": 1012,
       "actual_tool_preflight_commands": 16,
-      "actual_tool_preflight_scope": "Uncommitted Source check/API/context/inspect and both emitted Core admissions for two corrected source orders;no provider execution or full qualification"
+      "actual_tool_preflight_scope": "Uncommitted Source check/API/context/inspect and both emitted Core admissions for two corrected source orders;no provider execution or full qualification",
+      "loader_source": "113c634a",
+      "comment_profile_freeze": "1096fa7b",
+      "tool_receiver": "surface/tests/cross_layer/word_candidate_tools.py",
+      "receiver_support": "surface/tests/libraries/multi-output/admission/candidate_run.py",
+      "planned_tool_orders": 2,
+      "planned_freshness_cases": 42,
+      "planned_emitted_admissions": 4
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

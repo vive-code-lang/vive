@@ -103,6 +103,9 @@ frozen boundaries, preserve the raw control and enforce existing public type
 visibility. An uncommitted corrected-source preflight passes actual check/API/
 context/inspection and both emitted Core admissions in both orders. All 1,012
 Python tests pass. This is not the clean candidate freshness/grant/runtime gate.
-The candidate receiver and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
+The [actual tool/freshness receiver](../../../cross_layer/word_candidate_tools.py)
+is implemented but unrun. It handles the 21 non-host/non-legacy cases separately
+in both orders, plus complete normal tool baselines and both Core emissions.
+The host/runtime receivers and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
 regenerate their readers before public release; link actual issue acceptance
 only when the authenticated GitHub relay supplies it.
