@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a150d7a896753fad8322ed65aad2440016a7fb4f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c8910768f30ffa5263e71ea4bf93d88b5a962e56`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -35,6 +35,8 @@ The reference separates source syntax, validation, execution, libraries and impl
 | Additional formal studies | Named Lean APIs/models | Retained references, sockets, reactor/device states, queue pools and other models; availability is per API, not implied ordinary source syntax |
 
 Core resolves ordinary procedures in one linked module graph. Each declaration supplies named slots, any protocol grants, and the states of its success and refusal exits. A bare input slot starts vacant and its type follows its declared exits and checked uses, defaulting to word. A typed input is live unless marked vacant. The frontend checks private names, frame brands, argument types, loan origins and held grants at their points of use. Protocol operations require a file-local library import. The requested host entry determines the executable or export ABI.
+
+The Core checker records resolved slot operands, block occupancy and fault cleanup once. Native lowering uses those facts to choose each procedure’s C frame. A procedure can receive read-only inputs by value and receive writable or owned slots by address. It also receives bank addresses when its own operations or a callee require them. Services and host exports call workers produced by the same C emitter. A copied-word-buffer host links the Core runtime for allocator admission and disposal. The scheduler certificate used by formal studies describes a projection of the checked graph. [Frame lowering](../Vive/Values/Native/Lowering.lean) · [Worker emission](../Vive/Values/Native/WorkerBody.lean)
 
 ## A complete ordinary program
 
@@ -1655,7 +1657,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/CursorReference.lean](../Vive/Values/CursorReference.lean) |
 | [core/Vive/Values/CursorVacancy.lean](../Vive/Values/CursorVacancy.lean) |
 | [core/Vive/Values/CursorClose.lean](../Vive/Values/CursorClose.lean) |
-| [core/Vive/Native.lean](../Vive/Native.lean) |
 | [core/design/protocol-obligations/fork/JoinPlan.lean](../design/protocol-obligations/fork/JoinPlan.lean) |
 | [core/std/owned_vector.vive](../std/owned_vector.vive) |
 | [core/Vive/OwnedSlots.lean](../Vive/OwnedSlots.lean) |
@@ -1899,7 +1900,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Check/Effects.lean](../Vive/Values/Check/Effects.lean) |
 | [core/Vive/Values/Native/Instructions.lean](../Vive/Values/Native/Instructions.lean) |
 | [core/Vive/Values/Native/Operands.lean](../Vive/Values/Native/Operands.lean) |
-| [core/Vive/Values/Native/WorkerEmission.lean](../Vive/Values/Native/WorkerEmission.lean) |
 | [core/bench/byte-inputs/aliases.vive](../bench/byte-inputs/aliases.vive) |
 | [core/bench/byte-inputs/host.c](../bench/byte-inputs/host.c) |
 | [core/Vive/Values/WordDemand.lean](../Vive/Values/WordDemand.lean) |
@@ -2255,8 +2255,14 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Compiler/ServiceC.lean](../Vive/Compiler/ServiceC.lean) |
 | [core/Vive/Values/Check/Capabilities.lean](../Vive/Values/Check/Capabilities.lean) |
 | [core/Vive/Values/Check/Dispatch.lean](../Vive/Values/Check/Dispatch.lean) |
-| [core/Vive/Values/Native/FrameWorkers.lean](../Vive/Values/Native/FrameWorkers.lean) |
 | [core/runtime/runtime.h](../runtime/runtime.h) |
 | [core/Vive/Values/Reference/Scheduler.lean](../Vive/Values/Reference/Scheduler.lean) |
 | [core/runtime/frame-values.h](../runtime/frame-values.h) |
+| [core/Vive/Compiler/RowAdapter.lean](../Vive/Compiler/RowAdapter.lean) |
+| [core/Vive/Frame/WordGraph.lean](../Vive/Frame/WordGraph.lean) |
+| [core/Vive/System/Cleanup.lean](../Vive/System/Cleanup.lean) |
+| [core/Vive/Values/Native/Frames.lean](../Vive/Values/Native/Frames.lean) |
+| [core/Vive/Values/Native/Lowering.lean](../Vive/Values/Native/Lowering.lean) |
+| [core/Vive/Values/Native/WordFlow.lean](../Vive/Values/Native/WordFlow.lean) |
+| [core/runtime/service-values.h](../runtime/service-values.h) |
 <!-- sources:end -->

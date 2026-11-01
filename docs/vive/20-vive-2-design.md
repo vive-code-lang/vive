@@ -205,7 +205,7 @@ children. An active sibling still runs when the idle sibling returns an error,
 and the combined outcome is preserved. This removes unnecessary threads for
 that known case without changing the source concurrency rule.
 [View lowering](../../core/Vive/NativeViews.lean),
-[fork lowering](../../core/Vive/Native.lean).
+[fork lowering](../../core/Vive/Values/Native/WorkerBody.lean).
 
 ## Lowering and performance policy
 

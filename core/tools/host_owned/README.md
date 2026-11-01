@@ -7,6 +7,8 @@ back according to each declared outcome. There is no arena, per-value Box or
 manual Rust field-layout cast. This is a separate experimental admission path
 from `nativeC` word/view exports and `nativeRust` borrowed host exports.
 
+The package contains one C unit per method. Each calls the shared Core worker emitter with the owning layout. When a method needs saved bank state, the generated package also includes its runtime unit.
+
 From `core/`, build the opt-in target with the pinned Lean toolchain:
 
 ```sh

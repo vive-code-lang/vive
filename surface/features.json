@@ -486,7 +486,7 @@
         "REQ-021"
       ],
       "evidence": [
-        "core/Vive/Native.lean"
+        "core/Vive/Values/Native/WorkerBody.lean"
       ],
       "acceptance": "Do not spawn known idle children; still run active siblings and preserve combined outcomes.",
       "limits": "Not permission to eliminate genuinely observable work or arbitrary scheduling semantics."

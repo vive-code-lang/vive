@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a150d7a896753fad8322ed65aad2440016a7fb4f",
+  "reviewed_commit": "c8910768f30ffa5263e71ea4bf93d88b5a962e56",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -290,9 +290,6 @@
     },
     {
       "path": "core/Vive/Values/CursorClose.lean"
-    },
-    {
-      "path": "core/Vive/Native.lean"
     },
     {
       "path": "core/design/protocol-obligations/fork/JoinPlan.lean"
@@ -1022,9 +1019,6 @@
     },
     {
       "path": "core/Vive/Values/Native/Operands.lean"
-    },
-    {
-      "path": "core/Vive/Values/Native/WorkerEmission.lean"
     },
     {
       "path": "core/bench/byte-inputs/aliases.vive"
@@ -2092,9 +2086,6 @@
       "path": "core/Vive/Values/Check/Dispatch.lean"
     },
     {
-      "path": "core/Vive/Values/Native/FrameWorkers.lean"
-    },
-    {
       "path": "core/runtime/runtime.h"
     },
     {
@@ -2102,7 +2093,28 @@
     },
     {
       "path": "core/runtime/frame-values.h"
+    },
+    {
+      "path": "core/Vive/Compiler/RowAdapter.lean"
+    },
+    {
+      "path": "core/Vive/Frame/WordGraph.lean"
+    },
+    {
+      "path": "core/Vive/System/Cleanup.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Frames.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/Lowering.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/WordFlow.lean"
+    },
+    {
+      "path": "core/runtime/service-values.h"
     }
   ],
-  "review_reason": "Reviewed canonical procedure syntax, nominal and value bindings, protocol grants, specialized scheduler and general worker lowering, host observations and source diagnostics. Verified previous admission across 946 inputs, all 48 service receipts, joined workers, aggregate-owner disposal, byte regions and callable ABI behavior."
+  "review_reason": "Reviewed checked occupancy, per-procedure frame and tail lowering, fork observations, saved-bank disposal, the shared C worker emitter and host packaging. Surface scalar and byte bindings retain their existing conventions."
 }

@@ -4,6 +4,8 @@
 
 VC-002 and VC-005 define the same operand binding for data and protocol procedures. Ordinary calls can reorder named locations, mutate a private by-value copy and pass owners, borrowed windows or grants through nested calls. The host signature selects a scalar result or a service report. A closed scalar main can request a full report with `--observe`. Surface continues to emit its declared word and byte-view interfaces.
 
+Core native lowering specializes each procedure’s frame before C emission. The same worker implementation serves closed services and callable host ABIs. Copied-word-buffer exports link the Core runtime. Surface’s scalar and byte bindings retain their existing argument and result conventions, so the paired language contracts keep revision 87.
+
 ## 0.1-draft.75 - linked Core procedures
 
 VC-002 admits partitioned and typed-slot declarations in one module graph. A caller can use a word-only leaf in either frame convention when its entry, both exits and operations are representable. Visibility and host grants still belong to the authored declaration. Surface syntax and host ABIs retain their existing contracts. The mixed-call integration checks both call directions, both C ABIs, refusal and private visibility.
@@ -1818,3 +1820,5 @@ Interface review at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`: Reviewed b5c39cf
 Interface review at `904b23f05ffc209610ec3ebcb64050443a7d44b6`: Reviewed linked storage vocabulary, shared checked procedures and word operations, call-window operands, frame admission, host grants and C export behavior. Compared all 944 pre-existing Core source cases with the previous compiler.
 
 Interface review at `a150d7a896753fad8322ed65aad2440016a7fb4f`: Reviewed canonical procedure syntax, nominal and value bindings, protocol grants, specialized scheduler and general worker lowering, host observations and source diagnostics. Verified previous admission across 946 inputs, all 48 service receipts, joined workers, aggregate-owner disposal, byte regions and callable ABI behavior.
+
+Interface review at `c8910768f30ffa5263e71ea4bf93d88b5a962e56`: Reviewed checked occupancy, per-procedure frame and tail lowering, fork observations, saved-bank disposal, the shared C worker emitter and host packaging. Surface scalar and byte bindings retain their existing conventions.
