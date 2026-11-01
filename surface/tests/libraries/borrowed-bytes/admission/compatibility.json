@@ -1,0 +1,24 @@
+{
+  "status": "existing-normal-value-contract-before-byte-admission",
+  "normal_bytes": "closed",
+  "api_profile": "scalar-0",
+  "entry": "identity",
+  "obligations": [
+    "normal checking remains admitted",
+    "selecting an unused Core library does not change value meaning or API fingerprint",
+    "word-only callable lowering stays word-only",
+    "declared type identity takes precedence over builtin spelling"
+  ],
+  "cases": [
+    {
+      "id": "domain-named-Bytes",
+      "source": "module byte_count_identity; domain Bytes=0..9; pub identity(value:Bytes)->Bytes {return value;}\n",
+      "kind": "nominal-numeric-domain"
+    },
+    {
+      "id": "sum-named-Bytes",
+      "source": "module byte_sum_identity; pub domain N=0..9; pub sum Bytes { Err, Ok(N) } pub identity(value:Bytes)->Bytes {return value;}\n",
+      "kind": "copyable-named-outcome"
+    }
+  ]
+}
