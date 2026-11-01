@@ -1,0 +1,12 @@
+{
+  "status": "explicit-fixture-authoring-correction-before-clean-qualification",
+  "original_freeze": "a735e660",
+  "case": "module-view",
+  "reason": "The path component view is already a reserved Source keyword. Preserve the original failed fixture;use the ordinary identifier reader without changing lexical rules or the expected behavior.",
+  "files": {
+    "source.vive": "module byte_client; import lib.reader as lib; pub domain N=0..9; pub run(view input:Bytes,first:N,last:N)->Bool{return lib.keep(input);}\n",
+    "lib/reader.vive": "module lib.reader; pub keep(view input:Bytes)->Bool{return true;}\n"
+  },
+  "expected_profile": "scalar-0-readonly-bytes",
+  "implementation_language_change": false
+}

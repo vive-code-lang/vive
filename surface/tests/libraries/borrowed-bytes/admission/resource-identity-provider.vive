@@ -1,0 +1,14 @@
+import storage
+resource Bytes handle:word
+proc acquire in owner?:Bytes code?:word ok owner err code
+  locals handle:word
+  set handle 7
+  pack owner handle
+  return ok
+end
+proc finish in owner:Bytes ok - err -
+  locals handle:word
+  unpack owner handle
+  drop handle
+  return ok
+end

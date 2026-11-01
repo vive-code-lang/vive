@@ -1,0 +1,15 @@
+{
+  "status": "existing-resource-identity-frozen-before-candidate-qualification",
+  "source": "resource-identity.vive",
+  "provider": "resource-identity-provider.vive",
+  "entry": "run",
+  "expected_profile": "scalar-0",
+  "expected_fingerprint": "767b4ca8e476decd6b14050dbe9badb1d55a6dbf2c7e3f516e42e99432d7b166",
+  "expected_output": 7,
+  "obligations": [
+    "Source resource named Bytes remains an opaque owner with explicit finalizer.",
+    "Declared resource identity precedes builtin spelling in normal checking.",
+    "API and inline/shared Core must equal the control profile under the same checked provider.",
+    "This control is not an admitted mixture of an actual byte view and a resource."
+  ]
+}

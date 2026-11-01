@@ -1,0 +1,11 @@
+module resource_byte_identity;
+domain N=0..9;domain Done=0..0;
+resource Bytes using finish;
+acquire()->Result[Bytes,N];
+finish(take owner:Bytes)->Result[Done,Done];
+pub run()->N{
+ match acquire(){
+  Ok(owner)=>{match finish(owner){Ok(done)=>{return 7;} Err(code)=>{return 8;}}}
+  Err(code)=>{return code;}
+ }
+}
