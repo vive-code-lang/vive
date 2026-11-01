@@ -11,6 +11,8 @@
 
 #if OUTPUT_WORDS == 1
 extern bool vive_window(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
+#elif OUTPUT_WORDS == 2
+extern bool vive_window(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 #elif OUTPUT_WORDS == 4
 extern bool vive_window(const uint8_t *, size_t, uint64_t, uint64_t,
                         uint64_t *, uint64_t *, uint64_t *, uint64_t *);
@@ -39,6 +41,8 @@ int main(int argc, char **argv) {
     for (unsigned i=0; i<OUTPUT_WORDS; i++) output[i] = UINT64_MAX-i;
 #if OUTPUT_WORDS == 1
     bool ok = vive_window(data, count, first, last, &output[0]);
+#elif OUTPUT_WORDS == 2
+    bool ok = vive_window(data, count, first, last, &output[0], &output[1]);
 #else
     bool ok = vive_window(data, count, first, last, &output[0], &output[1], &output[2], &output[3]);
 #endif
