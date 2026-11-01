@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "structured-word-arity-corpus-frozen-receiver-pending",
-    "summary": "Published 1a3d560d with verified board receipt 1566267789801558166 releases bounded normal cleanup loops and contract 83. Continuing the internal structured-word arity coverage gap: 50 families / 1,280 frozen literal cases and three independent oracle tests. The planned 600 Source consumers,50 manual controls,8,320 Reference and24,960 native observations are unrun. Implement the receiver next. Normal structured-word/byte admission stays closed; Core and paired specs remain untouched. GitHub API authentication / issue relay remains pending.",
+    "status": "structured-word-arity-receiver-ready-unrun",
+    "summary": "Published normal loop release remains1a3d560d. Frozen arity corpusfc514362 and execution fixtures76574402 are saved. Preflight admits50 providers,50 manual controls and600 internal Source products; selected batch/original Reference matches75 literal observations;48 native observer controls pass. Fresh old3/0 control at76574402 passes160 Reference/480 native. The full8320/24960 matrix receiver is now implemented but unrun. Normal structured-word/byte admission stays closed; no Core or paired-spec implementation changes. Discord relay request for GitHub information is accepted; awaiting Jeff agents response.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -305,9 +305,9 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Implement the frozen arity provider/source/manual/native receiver and compare batched Reference output with the existing one-file route.",
-      "Run every frozen arity/layout/tag/storage/call cell against literal expectations; retain actual commands/maps/APIs and admitted wrong-transformation controls.",
-      "Retain qualified evidence and reconcile the outcome through GitHub or authorized publisher relay; normal structured-word/byte admission requires its separate contract/gates."
+      "Execute the saved full arity receiver from a clean source into a fresh ignored directory; a running or incomplete report is not a pass.",
+      "Qualify admitted wrong tag/field/guard transformations against the unchanged corpus and retain complete finite evidence.",
+      "Reconcile issue/PR information through the authorized Discord relay or GitHub connection; normal structured-word/byte admission keeps its separate gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1536,7 +1536,7 @@
       "delivery_confirmed": true
     },
     "word_arity_matrix": {
-      "status": "frozen-unrun",
+      "status": "receiver-ready-unrun",
       "guide": "surface/tests/libraries/multi-output/arities/PLAN.md",
       "corpus": "surface/tests/libraries/multi-output/arities/cases.json",
       "families": 50,
@@ -1546,7 +1546,17 @@
       "planned_manual_controls": 50,
       "planned_reference_observations": 8320,
       "planned_native_observations": 24960,
-      "normal_admission": false
+      "normal_admission": false,
+      "corpus_revision": "fc514362",
+      "fixture_revision": "76574402",
+      "source_products_preflight": 600,
+      "provider_and_manual_preflight": 100,
+      "reference_compatibility_preflight": 75,
+      "native_observer_preflight": 48,
+      "legacy_source": "76574402",
+      "legacy_reference": 160,
+      "legacy_native": 480,
+      "receiver": "surface/tests/cross_layer/word_arities.py"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

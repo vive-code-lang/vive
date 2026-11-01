@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: published normal loops; freeze structured word arity coverage
+## Current: published normal loops; execute the frozen arity receiver
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -36,10 +36,13 @@ qualifies only 3/0 fields; the other arity pairs have metadata checks. The new
 [arity plan](tests/libraries/multi-output/arities/PLAN.md) freezes 50 families
 covering all 16 pairs, both tag orders, separate/shared exit formals and complete
 or ignored outcomes. It contains 1,280 literal cases. Three independent oracle
-checks pass. Its 600 Source consumers, 50 manual controls and 8,320 Reference /
-24,960 native observations are **planned, unrun**. Implement and qualify the
-receiver next, including comparison with the existing Reference route and
-admitted wrong transformations. Normal structured-word and byte admission stay
+checks pass. Corpus `fc514362` and fixtures `76574402` are saved. Preflight admits
+600 Source products plus 50 providers/50 manual controls; selected batch/original
+Reference routes match 75 literal observations, and 48 native observer controls
+pass. The fresh old 3/0 control passes 160 Reference/480 native at `76574402`.
+The full [receiver](tests/cross_layer/word_arities.py) is implemented; its 8,320
+Reference/24,960 native campaign is **unrun**. Execute it from clean committed
+source, then qualify the admitted wrong transformations. Normal structured-word and byte admission stay
 closed; no production compiler or paired spec edit is part of this step.
 
 The existing REST collector was restarted and verified by fresh status and a
@@ -65,9 +68,8 @@ authenticated GitHub or confirmation from the authorized publisher.
 
 There are no uncommitted branding, proof or research candidates in this checkout.
 Historical closed-loader receipts, failed receiver attempts and private-probe
-results keep their original provenance. Next executable step: implement the
-frozen arity receiver without editing its
-literal oracle to match the compiler.
+results keep their original provenance. Next executable step: run the
+frozen arity receiver without editing its literal oracle to match the compiler.
 
 
 The preceding phase is published in checkpoint `696cbf2f`. Private
