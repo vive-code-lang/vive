@@ -16,7 +16,6 @@ import Vive.Values.BytePrefix
 import Vive.Values.Check.CallAccess
 import Vive.Values.WindowBounds
 import Vive.Values.RangeBounds
-import Vive.Values.WordInputs.Select
 import Vive.Values.FixedBytePlan
 import Vive.Values.StoredWordPlan
 import Vive.Values.Optimize.CountedAccess
@@ -608,10 +607,9 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
       (if values.contains i && !ordinary.valueInputs.contains i then "*a" else "a") ++ toString i
     procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " ((if e.banked then ["banks"] else []) ++ args) ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
-  if !Range.outlinesFallback guards then
+  let some localWords := e.checkedInputs | do
     let body ← ordinary.emitBody p read code folds sites plans window plan false prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
-  let localWords := if e.proc.decl.body.any (·.tailCall) then [] else WordInputs.select e.proc
   let fallback := {ordinary with valueInputs := ordinary.valueInputs ++ localWords}
   let checked ← fallback.emitBody p read code folds sites plans window plan false (fallback.prototype "_checked" true)
   let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" localWords ++ ";\n}"

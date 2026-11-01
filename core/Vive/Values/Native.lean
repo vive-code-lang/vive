@@ -19,9 +19,8 @@ private def usesGeneratedSymbol (w : Emitter) (base symbol : String) : Bool := I
   if symbol == base ++ "_body" then return w.frames.privateBanks.contains w.proc.decl.name
   if symbol == base ++ "_finite" then return w.finiteRow.isSome
   if symbol == base ++ "_full" then return w.stores.isSome
-  let fast := symbol == base ++ "_range"
-  let fallback := symbol == base ++ "_checked"
-  return (fast || fallback) && !w.ranges.guarded.isEmpty && (fast || Range.outlinesFallback w.ranges.guards)
+  if symbol == base ++ "_checked" then return w.checkedInputs.isSome
+  return symbol == base ++ "_range" && !w.ranges.guarded.isEmpty
 
 /-- Check names after reachable specialization has fixed the generated symbols.
     Reused foreign symbols may vary their ordinary occupancy summary, but their

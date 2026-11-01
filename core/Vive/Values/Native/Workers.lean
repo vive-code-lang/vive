@@ -6,13 +6,14 @@ import Vive.Values.ReferenceHistory
 import Vive.Values.LowWordPlan
 import Vive.Values.WordDemand
 import Vive.Values.WordNarrow
+import Vive.Values.WordInputs.Select
 import Vive.Values.CallBounds.Plan
 
 /-! Assemble the plans used to render each specialized worker. -/
 namespace Vive.Values.Native
 
 def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
-    (fpEnvironment admittedByteLoans : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) (frames : Frames := {}) (flows : WordFlow.Plans := {}) : List Emitter :=
+    (fpEnvironment admittedByteLoans : Bool) (workers : List CallBounds.Worker) (inputsByName : InputPlan) (frames : Frames) (flows : WordFlow.Plans) : List Emitter :=
   let workers := workers.map fun w =>
     if (flows.getD w.proc.decl.name {}).version.isSome then {w with ranges := {}, stores := none}
     else if frames.banked w.proc.decl.name then {w with stores := none} else w
@@ -35,6 +36,9 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
     let cursors := CursorBounds.select w.proc
     let groups := FixedGroups.Preflight.analyze w.proc
     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
+    let checkedInputs := if !w.ranges.guarded.isEmpty && Range.outlinesFallback w.ranges.guards then
+      some (if w.proc.decl.body.any (·.tailCall) then [] else WordInputs.select w.proc)
+      else none
     let joined := Parallel.hasGate w.proc
     let low := if joined then [] else LowWord.select w.proc
     let storedWords := StoredWord.analyze w.proc
@@ -46,7 +50,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
       if calls.isEmpty then none else some { c with calls }
     ({ layout, frames, flow := flows.getD w.proc.decl.name {}, names, faulty, fpEnvironment, admittedByteLoans, inputsByName, proc := w.proc,
        finiteCaller := caller, finiteRow := eligible.find? (·.name == w.proc.decl.name),
-       valueInputs := inputsByName[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
+       checkedInputs, valueInputs := inputsByName[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
        storedWords,
        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,

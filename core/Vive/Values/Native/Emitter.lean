@@ -43,6 +43,8 @@ structure Emitter where
     | some (.input src) => some (argumentCount + j, src)
     | _ => none
   valueInputs : List Nat := []
+  /-- Additional by-value slots for a separately outlined checked fallback. -/
+  checkedInputs : Option (List Nat) := none
   inputsByName : InputPlan := {}
   inlineCalls : List Nat := []
   finiteCaller : Option FiniteFma.Caller := none
