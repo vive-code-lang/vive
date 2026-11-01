@@ -1,0 +1,18 @@
+import storage
+import leaf.vive
+
+proc probe in input:bytes first:word last:word value?:word ok input value err input value
+  locals size:word
+  bytes.len size input
+  call byte_leaf size first value -> selected refused
+selected:
+  drop size
+  drop first
+  drop last
+  return ok
+refused:
+  drop size
+  drop first
+  drop last
+  return err
+end

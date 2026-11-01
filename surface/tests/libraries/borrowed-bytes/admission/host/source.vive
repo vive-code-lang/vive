@@ -1,0 +1,14 @@
+module byte_foreign_candidate;
+pub domain N=0..9;
+pub sum Reply{Err(N),Ok(N)}
+probe(last:N,view input:Bytes,first:N)->Reply;
+pub run(view input:Bytes,first:N,last:N)->Reply{
+  return probe(last,input[first..last],first);
+}
+pub whole(view input:Bytes,first:N,last:N)->Reply{
+  return probe(last,input,first);
+}
+pub ignore(view input:Bytes,first:N,last:N)->Bool{
+  ignored:=probe(last,input[first..last],first);
+  return true;
+}

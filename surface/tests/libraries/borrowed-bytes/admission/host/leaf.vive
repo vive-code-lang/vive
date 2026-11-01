@@ -1,0 +1,11 @@
+import storage
+
+private foreign trusted nounwind proc raw_probe c vive_byte_probe in size:word mode:word value?:word ok size mode value err size mode value
+
+proc byte_leaf in size:word mode:word value?:word ok size mode value err size mode value
+  call raw_probe size mode value -> selected refused
+selected:
+  return ok
+refused:
+  return err
+end

@@ -1,0 +1,315 @@
+{
+  "status": "frozen-before-normal-profile-host-qualification",
+  "source": "source.vive",
+  "provider": "provider.vive",
+  "foreign_declaration": "leaf.vive",
+  "host": "provider.c",
+  "call_strategies": [
+    "inline",
+    "shared"
+  ],
+  "grants": [
+    {
+      "id": "none",
+      "module": null,
+      "accepted": false
+    },
+    {
+      "id": "source",
+      "module": "source.vive",
+      "accepted": false
+    },
+    {
+      "id": "wrapper",
+      "module": "provider.vive",
+      "accepted": false
+    },
+    {
+      "id": "unrelated",
+      "module": "unrelated.vive",
+      "accepted": false
+    },
+    {
+      "id": "exact",
+      "module": "leaf.vive",
+      "accepted": true
+    }
+  ],
+  "histories": {
+    "run": [
+      {
+        "id": "empty",
+        "hex": "",
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "ordinary-error",
+        "hex": "01020304",
+        "inputs": [
+          0,
+          2
+        ],
+        "ok": true,
+        "words": [
+          0,
+          2
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "selected",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          3
+        ],
+        "ok": true,
+        "words": [
+          1,
+          2
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "inverted",
+        "hex": "01020304",
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "outside",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          5
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "bad-first",
+        "hex": "01020304",
+        "inputs": [
+          10,
+          2
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "bad-last",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          10
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "bad-payload",
+        "hex": "00010203040506070809",
+        "inputs": [
+          9,
+          9
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 1
+      }
+    ],
+    "whole": [
+      {
+        "id": "whole-selected",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          3
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "whole-error",
+        "hex": "01020304",
+        "inputs": [
+          0,
+          2
+        ],
+        "ok": true,
+        "words": [
+          0,
+          4
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "whole-unused-inversion",
+        "hex": "01020304",
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "whole-bad-payload",
+        "hex": "00010203040506070809",
+        "inputs": [
+          1,
+          3
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 1
+      },
+      {
+        "id": "whole-bad-input",
+        "hex": "01020304",
+        "inputs": [
+          10,
+          2
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      }
+    ],
+    "ignore": [
+      {
+        "id": "empty",
+        "hex": "",
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "ordinary-error",
+        "hex": "01020304",
+        "inputs": [
+          0,
+          2
+        ],
+        "ok": true,
+        "words": [
+          1
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "selected",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          3
+        ],
+        "ok": true,
+        "words": [
+          1
+        ],
+        "host_calls": 1
+      },
+      {
+        "id": "inverted",
+        "hex": "01020304",
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "outside",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          5
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "bad-first",
+        "hex": "01020304",
+        "inputs": [
+          10,
+          2
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "bad-last",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          10
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 0
+      },
+      {
+        "id": "bad-payload",
+        "hex": "00010203040506070809",
+        "inputs": [
+          9,
+          9
+        ],
+        "ok": false,
+        "words": [],
+        "host_calls": 1
+      }
+    ]
+  },
+  "native_modes": [
+    "O0",
+    "O2",
+    "sanitized"
+  ],
+  "guard_placements": [
+    "left",
+    "right"
+  ],
+  "reference_foreign": "Valid calls reaching the foreign leaf must refuse unsupported foreign execution;do not interpret that as Source ordinary Err.",
+  "expected_native_observations": 252,
+  "expected_host_exports": 6,
+  "expected_wrong_or_missing_grants": 24,
+  "scope": "Only existing exact ordinary-word foreign grants;no borrowed byte pointer reaches C leaf. Source invalid inputs/windows call zero times;invalid active payload calls once and traps without publication."
+}
