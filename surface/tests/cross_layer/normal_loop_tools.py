@@ -35,7 +35,8 @@ def refusal_cases(source, provider):
         ('different-error-domain', 'S_SCOPE', source.replace('domain Code=0..63;',
             'domain Code=0..63; domain OtherCode=0..63;').replace(
             'close_reader(take reader:Reader)->Result[Done,Code];',
-            'close_reader(take reader:Reader)->Result[Done,OtherCode];'), provider),
+            'close_reader(take reader:Reader)->Result[Done,OtherCode];').replace(
+            'close_reader(h)?;', 'close_reader(h);'), provider),
     ]
 
 
