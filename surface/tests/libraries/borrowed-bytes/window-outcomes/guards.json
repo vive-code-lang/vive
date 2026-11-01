@@ -1,0 +1,17 @@
+{
+  "status": "frozen-before-clean-qualification",
+  "provider": "invalid-payload.vive",
+  "reason": "Both ordinary provider outcomes carry 10, outside Source N=0..9. Even ignored results must trap and publish no words. Invalid input/window cases still trap before the call.",
+  "source_entries": ["run", "ignore"],
+  "cases": [
+    {"id": "empty", "ok": false, "words": []},
+    {"id": "ordinary-refusal", "ok": false, "words": []},
+    {"id": "selected", "ok": false, "words": []},
+    {"id": "empty-selected", "ok": false, "words": []},
+    {"id": "empty-at-end", "ok": false, "words": []},
+    {"id": "inverted", "ok": false, "words": []},
+    {"id": "outside", "ok": false, "words": []},
+    {"id": "bad-domain-first", "ok": false, "words": []},
+    {"id": "bad-domain-last", "ok": false, "words": []}
+  ]
+}
