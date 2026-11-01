@@ -1,0 +1,2799 @@
+{
+  "status": "passed",
+  "source_revision": "f37c50a443d4eb73629e359c8194a94ca93070e8",
+  "core_tools_built_from": "a9a2756dfa9881cc97173f9b8dc70b9df9e3245f",
+  "source_dirty": false,
+  "route": "normal-retained-reader-loop-scope-v1",
+  "commands": [
+    {
+      "label": "compiler-version",
+      "argv": [
+        "clang-18",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 0
+    },
+    {
+      "label": "lean-version",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--version"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 1
+    },
+    {
+      "label": "normal-admitted-keep",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/marked-keep.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "normal-admitted-replace",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "check",
+        "$RUNS/marked-replace.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 2
+    },
+    {
+      "label": "keep-inline-nested-return-is-not-inner-break-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-keep.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/reference/keep-inline-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-inline-nested-return-is-not-inner-break-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-keep.surface.vive",
+        "--core-library",
+        "$RUNS/reference/keep-inline-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/reference/keep-inline-nested-return-is-not-inner-break/keep-inline-nested-return-is-not-inner-break.map.json",
+        "--output",
+        "$RUNS/reference/keep-inline-nested-return-is-not-inner-break/keep-inline-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-inline-nested-return-is-not-inner-break-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/keep-inline-nested-return-is-not-inner-break/keep-inline-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "keep-inline-nested-return-is-not-inner-break-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/keep-inline-nested-return-is-not-inner-break/keep-inline-nested-return-is-not-inner-break.vive",
+        "surface_export",
+        "1,0,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "keep-inline-run-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-keep.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-inline-run-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-keep.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/native/keep-inline-run/keep-inline-run.map.json",
+        "--output",
+        "$RUNS/native/keep-inline-run/keep-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/keep-inline-run/keep-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "keep-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/keep-inline-run/keep-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6684
+    },
+    {
+      "label": "keep-inline-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-inline-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-inline-O0-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/keep-inline-run/O0",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-inline-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-inline-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-inline-O2-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/keep-inline-run/O2",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-inline-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-inline-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-inline-sanitized-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/keep-inline-run/sanitized",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-shared-nested-return-is-not-inner-break-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-keep.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/reference/keep-shared-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-shared-nested-return-is-not-inner-break-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-keep.surface.vive",
+        "--core-library",
+        "$RUNS/reference/keep-shared-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/reference/keep-shared-nested-return-is-not-inner-break/keep-shared-nested-return-is-not-inner-break.map.json",
+        "--output",
+        "$RUNS/reference/keep-shared-nested-return-is-not-inner-break/keep-shared-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-shared-nested-return-is-not-inner-break-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/keep-shared-nested-return-is-not-inner-break/keep-shared-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "keep-shared-nested-return-is-not-inner-break-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/keep-shared-nested-return-is-not-inner-break/keep-shared-nested-return-is-not-inner-break.vive",
+        "surface_export",
+        "1,0,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "keep-shared-run-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-keep.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "keep-shared-run-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-keep.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/native/keep-shared-run/keep-shared-run.map.json",
+        "--output",
+        "$RUNS/native/keep-shared-run/keep-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/keep-shared-run/keep-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "keep-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/keep-shared-run/keep-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6684
+    },
+    {
+      "label": "keep-shared-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-shared-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-shared-O0-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/keep-shared-run/O0",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-shared-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-shared-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-shared-O2-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/keep-shared-run/O2",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "keep-shared-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/keep-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/keep-shared-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "keep-shared-sanitized-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/keep-shared-run/sanitized",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-inline-nested-return-is-not-inner-break-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-replace.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/reference/replace-inline-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-inline-nested-return-is-not-inner-break-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-replace.surface.vive",
+        "--core-library",
+        "$RUNS/reference/replace-inline-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/reference/replace-inline-nested-return-is-not-inner-break/replace-inline-nested-return-is-not-inner-break.map.json",
+        "--output",
+        "$RUNS/reference/replace-inline-nested-return-is-not-inner-break/replace-inline-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-inline-nested-return-is-not-inner-break-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/replace-inline-nested-return-is-not-inner-break/replace-inline-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "replace-inline-nested-return-is-not-inner-break-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/replace-inline-nested-return-is-not-inner-break/replace-inline-nested-return-is-not-inner-break.vive",
+        "surface_export",
+        "1,0,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "replace-inline-run-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-replace.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-inline-run-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-replace.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "inline",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/native/replace-inline-run/replace-inline-run.map.json",
+        "--output",
+        "$RUNS/native/replace-inline-run/replace-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-inline-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/replace-inline-run/replace-inline-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "replace-inline-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/replace-inline-run/replace-inline-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6684
+    },
+    {
+      "label": "replace-inline-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-inline-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-inline-O0-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/replace-inline-run/O0",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-inline-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-inline-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-inline-O2-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/replace-inline-run/O2",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-inline-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-inline-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-inline-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-inline-sanitized-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/replace-inline-run/sanitized",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-shared-nested-return-is-not-inner-break-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-replace.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$RUNS/reference/replace-shared-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-shared-nested-return-is-not-inner-break-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-replace.surface.vive",
+        "--core-library",
+        "$RUNS/reference/replace-shared-nested-return-is-not-inner-break/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/reference/replace-shared-nested-return-is-not-inner-break/replace-shared-nested-return-is-not-inner-break.map.json",
+        "--output",
+        "$RUNS/reference/replace-shared-nested-return-is-not-inner-break/replace-shared-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-shared-nested-return-is-not-inner-break-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/reference/replace-shared-nested-return-is-not-inner-break/replace-shared-nested-return-is-not-inner-break.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "replace-shared-nested-return-is-not-inner-break-reference",
+      "argv": [
+        "$LAKE",
+        "env",
+        "lean",
+        "--run",
+        "$VIVE_ROOT/surface/tests/results/Reference.lean",
+        "$RUNS/reference/replace-shared-nested-return-is-not-inner-break/replace-shared-nested-return-is-not-inner-break.vive",
+        "surface_export",
+        "1,0,0"
+      ],
+      "cwd": "$VIVE_ROOT/core",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 6
+    },
+    {
+      "label": "replace-shared-run-api",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "api",
+        "$RUNS/marked-replace.surface.vive",
+        "--entry",
+        "run",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 3
+    },
+    {
+      "label": "replace-shared-run-emit",
+      "argv": [
+        "$VIVE_ROOT/surface/vive",
+        "emit-core-export",
+        "$RUNS/marked-replace.surface.vive",
+        "--core-library",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$LAKE",
+        "--calls",
+        "shared",
+        "--entry",
+        "run",
+        "--map",
+        "$RUNS/native/replace-shared-run/replace-shared-run.map.json",
+        "--output",
+        "$RUNS/native/replace-shared-run/replace-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-shared-run-check",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$RUNS/native/replace-shared-run/replace-shared-run.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 5
+    },
+    {
+      "label": "replace-shared-run-export",
+      "argv": [
+        "$VIVE_ROOT/core/.lake/build/bin/nativeC",
+        "export",
+        "$RUNS/native/replace-shared-run/replace-shared-run.vive",
+        "surface_export",
+        "vive_loop",
+        "--trust-foreign-module",
+        "$VIVE_ROOT/surface/tests/resources/loops/provider.vive"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_bytes": 6684
+    },
+    {
+      "label": "replace-shared-run-O0-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O0",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-shared-run/O0"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-shared-O0-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/replace-shared-run/O0",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-shared-run-O2-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O2",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-shared-run/O2"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-shared-O2-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/replace-shared-run/O2",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    },
+    {
+      "label": "replace-shared-run-sanitized-build",
+      "argv": [
+        "clang-18",
+        "-std=c11",
+        "-O1",
+        "-g",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "$VIVE_ROOT/core/runtime",
+        "$RUNS/native/replace-shared-run/generated.c",
+        "$VIVE_ROOT/surface/tests/resources/failure-scope/loops/observer.c",
+        "-o",
+        "$RUNS/native/replace-shared-run/sanitized"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 4
+    },
+    {
+      "label": "replace-shared-sanitized-nested-return-is-not-inner-break",
+      "argv": [
+        "$RUNS/native/replace-shared-run/sanitized",
+        "1",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "3",
+        "2",
+        "3",
+        "5"
+      ],
+      "cwd": "$VIVE_ROOT",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_receipt": 7
+    }
+  ],
+  "runs": [
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "inline",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "inline",
+      "mode": "O0",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "inline",
+      "mode": "O2",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "inline",
+      "mode": "sanitized",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "reference",
+      "policy": "keep",
+      "strategy": "shared",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "shared",
+      "mode": "O0",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "shared",
+      "mode": "O2",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "keep",
+      "strategy": "shared",
+      "mode": "sanitized",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "inline",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "inline",
+      "mode": "O0",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "inline",
+      "mode": "O2",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "inline",
+      "mode": "sanitized",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "reference",
+      "policy": "replace",
+      "strategy": "shared",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "words": [
+          0,
+          0
+        ],
+        "ok": true,
+        "inputs": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "shared",
+      "mode": "O0",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "shared",
+      "mode": "O2",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    },
+    {
+      "receiver": "native",
+      "policy": "replace",
+      "strategy": "shared",
+      "mode": "sanitized",
+      "case": "nested-return-is-not-inner-break",
+      "observed": {
+        "status": "returned",
+        "variant": "Ok",
+        "value": 0,
+        "events": [
+          "open:ok",
+          "close:ok"
+        ],
+        "finalizations": 1,
+        "live": 0
+      }
+    }
+  ],
+  "controls": [],
+  "reference_observations": 4,
+  "native_observations": 12,
+  "oracle_freezes": {
+    "reader": "bc8d751",
+    "scalar_policies": "170ad41e",
+    "explicit_sources": "a03c7cd6",
+    "terminal_sharing": "a07b9a09"
+  },
+  "scope": "Actual normal loader/API/emission through Core admission, scripted Reference and physical native files; bounded standalone profile only.",
+  "source_suite": "terminal-nested",
+  "normal_admission": true,
+  "surface": [
+    {
+      "label": "keep-inline-nested-return-is-not-inner-break",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 0,
+      "mappings_receipt": 0
+    },
+    {
+      "label": "keep-inline-run",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 0,
+      "mappings_receipt": 0
+    },
+    {
+      "label": "keep-shared-nested-return-is-not-inner-break",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 0,
+      "mappings_receipt": 0
+    },
+    {
+      "label": "keep-shared-run",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-keep.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 0,
+      "mappings_receipt": 0
+    },
+    {
+      "label": "replace-inline-nested-return-is-not-inner-break",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 1,
+      "mappings_receipt": 1
+    },
+    {
+      "label": "replace-inline-run",
+      "strategy": "inline",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 1,
+      "mappings_receipt": 1
+    },
+    {
+      "label": "replace-shared-nested-return-is-not-inner-break",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 1,
+      "mappings_receipt": 1
+    },
+    {
+      "label": "replace-shared-run",
+      "strategy": "shared",
+      "entry": "run",
+      "path": "$RUNS/marked-replace.surface.vive",
+      "api": {
+        "domains": {
+          "Byte": [
+            0,
+            63
+          ],
+          "Code": [
+            0,
+            63
+          ],
+          "Count": [
+            0,
+            3
+          ],
+          "Mode": [
+            0,
+            5
+          ],
+          "Total": [
+            0,
+            255
+          ]
+        },
+        "fingerprint": "e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85",
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "limit",
+                "Count"
+              ],
+              [
+                "mode",
+                "Mode"
+              ],
+              [
+                "value",
+                "Byte"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Total",
+                "Code"
+              ]
+            }
+          }
+        },
+        "module": "nested_terminal",
+        "profile": "scalar-0"
+      },
+      "source_receipt": 1,
+      "mappings_receipt": 1
+    }
+  ],
+  "format": "reader-loop-scope-receipts-v1",
+  "receipt_pools": {
+    "stdout": [
+      "clang version 18.1.8\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/sbin\n",
+      "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)\n",
+      "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 4, \"core_admission\": \"not-run\"}\n",
+      "{\"domains\": {\"Byte\": [0, 63], \"Code\": [0, 63], \"Count\": [0, 3], \"Mode\": [0, 5], \"Total\": [0, 255]}, \"fingerprint\": \"e976fe9b965251cb8f10fdf673dccd6634ca00e112c6f960b5873c38b8906f85\", \"functions\": {\"run\": {\"parameters\": [[\"limit\", \"Count\"], [\"mode\", \"Mode\"], [\"value\", \"Byte\"]], \"result\": {\"Result\": [\"Total\", \"Code\"]}}}, \"module\": \"nested_terminal\", \"profile\": \"scalar-0\"}\n",
+      "",
+      "checked 7 typed procedures\n",
+      "{\"words\":[0,0],\"ok\":true,\"inputs\":[1,0,0],\"fault\":null}\n",
+      "{\"status\":\"returned\",\"variant\":\"Ok\",\"value\":0,\"events\":[\"open:ok\",\"close:ok\"],\"finalizations\":1,\"live\":0}\n"
+    ],
+    "source": [
+      "module nested_terminal;\ndomain Count=0..3;\ndomain Mode=0..5;\ndomain Byte=0..63;\ndomain Total=0..255;\ndomain Code=0..63;\ndomain Done=0..0;\nresource Reader using close_reader;\nopen_reader()->Result[Reader,Code];\nread_reader(edit reader:Reader)->Result[Byte,Code];\nclose_reader(take reader:Reader)->Result[Done,Code];\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n  using keep h:=open_reader();\n  total:Total:=0;\n  while limit>0 {\n    while true { done:=close_reader(h)?; return Ok(total); }\n    total=1;\n    break;\n  }\n  done:=close_reader(h)?;\n  return Ok(total);\n}\n",
+      "module nested_terminal;\ndomain Count=0..3;\ndomain Mode=0..5;\ndomain Byte=0..63;\ndomain Total=0..255;\ndomain Code=0..63;\ndomain Done=0..0;\nresource Reader using close_reader;\nopen_reader()->Result[Reader,Code];\nread_reader(edit reader:Reader)->Result[Byte,Code];\nclose_reader(take reader:Reader)->Result[Done,Code];\npub run(limit:Count,mode:Mode,value:Byte)->Result[Total,Code] {\n  using replace h:=open_reader();\n  total:Total:=0;\n  while limit>0 {\n    while true { done:=close_reader(h)?; return Ok(total); }\n    total=1;\n    break;\n  }\n  done:=close_reader(h)?;\n  return Ok(total);\n}\n"
+    ],
+    "report": [],
+    "mappings": [
+      {
+        "source": "marked-keep.surface.vive",
+        "mappings": [
+          {
+            "core_line": 27,
+            "line": 12,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 28,
+            "line": 12,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 29,
+            "line": 12,
+            "column": 21,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 30,
+            "line": 12,
+            "column": 21,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 31,
+            "line": 12,
+            "column": 31,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 32,
+            "line": 12,
+            "column": 31,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 33,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 34,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 36,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 37,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 38,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 39,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 40,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 41,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 43,
+            "line": 14,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 44,
+            "line": 14,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 47,
+            "line": 15,
+            "column": 14,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 55,
+            "line": 15,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 59,
+            "line": 16,
+            "column": 5,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 61,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 62,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 64,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 65,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 66,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 67,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 69,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 70,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 71,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 72,
+            "line": 16,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 74,
+            "line": 16,
+            "column": 39,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 76,
+            "line": 16,
+            "column": 39,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 77,
+            "line": 16,
+            "column": 39,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 78,
+            "line": 16,
+            "column": 39,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 80,
+            "line": 16,
+            "column": 39,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 81,
+            "line": 16,
+            "column": 18,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 82,
+            "line": 16,
+            "column": 18,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 83,
+            "line": 16,
+            "column": 52,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 84,
+            "line": 16,
+            "column": 49,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 85,
+            "line": 16,
+            "column": 49,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 86,
+            "line": 16,
+            "column": 42,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 88,
+            "line": 17,
+            "column": 5,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 89,
+            "line": 17,
+            "column": 5,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 90,
+            "line": 18,
+            "column": 5,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 92,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 93,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 95,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 96,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 97,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 98,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 100,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 101,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 102,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 103,
+            "line": 20,
+            "column": 9,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 105,
+            "line": 20,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 107,
+            "line": 20,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 108,
+            "line": 20,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 109,
+            "line": 20,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 111,
+            "line": 20,
+            "column": 24,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 112,
+            "line": 20,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 113,
+            "line": 20,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 114,
+            "line": 21,
+            "column": 13,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 115,
+            "line": 21,
+            "column": 10,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 116,
+            "line": 21,
+            "column": 10,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 117,
+            "line": 21,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 119,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 120,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 122,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          },
+          {
+            "core_line": 124,
+            "line": 13,
+            "column": 3,
+            "source": "marked-keep.surface.vive"
+          }
+        ]
+      },
+      {
+        "source": "marked-replace.surface.vive",
+        "mappings": [
+          {
+            "core_line": 27,
+            "line": 12,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 28,
+            "line": 12,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 29,
+            "line": 12,
+            "column": 21,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 30,
+            "line": 12,
+            "column": 21,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 31,
+            "line": 12,
+            "column": 31,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 32,
+            "line": 12,
+            "column": 31,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 33,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 34,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 36,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 37,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 38,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 39,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 40,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 41,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 43,
+            "line": 14,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 44,
+            "line": 14,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 47,
+            "line": 15,
+            "column": 14,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 55,
+            "line": 15,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 59,
+            "line": 16,
+            "column": 5,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 61,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 62,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 64,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 65,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 66,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 67,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 69,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 70,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 71,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 72,
+            "line": 16,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 74,
+            "line": 16,
+            "column": 39,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 76,
+            "line": 16,
+            "column": 39,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 77,
+            "line": 16,
+            "column": 39,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 78,
+            "line": 16,
+            "column": 39,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 80,
+            "line": 16,
+            "column": 39,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 81,
+            "line": 16,
+            "column": 18,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 82,
+            "line": 16,
+            "column": 18,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 83,
+            "line": 16,
+            "column": 52,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 84,
+            "line": 16,
+            "column": 49,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 85,
+            "line": 16,
+            "column": 49,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 86,
+            "line": 16,
+            "column": 42,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 88,
+            "line": 17,
+            "column": 5,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 89,
+            "line": 17,
+            "column": 5,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 90,
+            "line": 18,
+            "column": 5,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 92,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 93,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 95,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 96,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 97,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 98,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 100,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 101,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 102,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 103,
+            "line": 20,
+            "column": 9,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 105,
+            "line": 20,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 107,
+            "line": 20,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 108,
+            "line": 20,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 109,
+            "line": 20,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 111,
+            "line": 20,
+            "column": 24,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 112,
+            "line": 20,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 113,
+            "line": 20,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 114,
+            "line": 21,
+            "column": 13,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 115,
+            "line": 21,
+            "column": 10,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 116,
+            "line": 21,
+            "column": 10,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 117,
+            "line": 21,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 119,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 120,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 122,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          },
+          {
+            "core_line": 124,
+            "line": 13,
+            "column": 3,
+            "source": "marked-replace.surface.vive"
+          }
+        ]
+      }
+    ]
+  }
+}
