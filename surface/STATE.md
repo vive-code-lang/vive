@@ -20,19 +20,22 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: normal-loop prechange boundary qualified
+## Current: unpublished loop candidate preserved; sync issues and upstream
 
-Checkpoint `696cbf2f` is pushed and notified. Proposal `fcf17d09` and the current
-normal loader remain distinct. Receiver `16819160` now qualifies 96 actual
-prechange operations over twenty source groups: 86 `S_SCOPE` refusals and ten
-recoverable inspections explicitly marked `surface-check-failed`, with unchanged
-sources and no emitted output/maps. Earlier failed/aborted receiver attempts
-remain private failed logs, not passing evidence. The existing context script
-and editor recovery contract are preserved.
+Published checkpoint `696cbf2f` remains the last Surface release in this checkout.
+The bounded normal-loop loader draft and three component groups pass 934 Python
+tests against the pre-refactor local base. Its semantic delta is saved under
+[admission/SPEC_DELTA.md](tests/resources/failure-scope/loops/admission/SPEC_DELTA.md).
+No shared SPEC/HTML/manifest was edited. Full normal runtime/public-tool/freshness,
+post-refactor integration and paired-reference gates remain pending, so do not
+publish the candidate as an admitted release.
 
-Next freeze the normal public-tool/full-flow receivers and review both paired
-specs before a bounded loader change. No normal-loop admission change has yet
-occurred; preserve existing non-loop outputs and private-probe defaults.
+The owner requested Discord/GitHub synchronization. The board now tracks bounded
+loops in #21 and intake in #15; shared Core/spec outcomes include #5/#6/#7. Current
+GitHub API/CLI access is unauthenticated, and a board relay was requested. Preserve
+the draft before merging current main's parser/checking/lowering/declarations
+refactor, then provide a complete recoverable inventory and resume the gates.
+Old closed-loader receipts and failed receiver attempts remain distinct.
 
 
 The preceding phase is published in checkpoint `696cbf2f`. Private

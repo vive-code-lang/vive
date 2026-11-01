@@ -146,15 +146,25 @@ class Graph:
         if markers:
             module, marker = markers[0]
             modular = len(self.modules) != 1 or module is not entry or bool(entry.parser.imports)
+            marked_loops = [node for m in self.modules.values() for fn in m.functions.values()
+                if any(n.kind == 'failure_scope' for n in walk(fn.body))
+                for node in walk(fn.body) if node.kind == 'while']
             public_owner = any(not m.parser.public.isdisjoint(m.parser.resources) for m in self.modules.values())
             if public_owner:
                 fail('S_SCOPE', 'failure scopes require private resource bindings throughout the module graph', marker.token)
             if any(selects_provider(m) or has_bodies(m) or has_lexical(m) for m in self.modules.values()):
                 fail('S_SCOPE', 'failure scopes cannot mix with private operation units', marker.token)
+            if modular and marked_loops:
+                fail('S_SCOPE', 'marked loops currently require a standalone private resource module', marked_loops[0].token)
             if not modular:
-                checked = probe(entry.text, library, source_name=entry.path.name)
+                normal_loops = bool(marked_loops) and not (self.experimental_failure_scopes or self.experimental_module_failure_scopes)
+                checked = probe(entry.text, library, source_name=entry.path.name,
+                    experimental_loops=normal_loops, terminal_sharing=normal_loops)
                 checked.failure_scope_report.update(experimental=self.experimental_failure_scopes,
                     public_admission=not self.experimental_failure_scopes)
+                if normal_loops:
+                    checked.failure_scope_report['loop_profile']='standalone-private-one-marked-owner-v1'
+                    checked.failure_scope_report['terminal_sharing']['experimental']=False
                 if not self.unchanged():
                     fail('S_STALE', 'source changed during checking', entry.parser.token)
                 return checked

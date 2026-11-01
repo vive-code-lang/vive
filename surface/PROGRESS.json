@@ -294,16 +294,17 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-loop-prechange-qualified-admission-review-next",
-    "summary": "Prechange receiver16819160 qualifies96 actual operations:86 S_SCOPE refusals and10 non-admitting editor recovery inspections across20 source groups,no source edits or emitted output/maps. Earlier failed/aborted attempts remain distinct. The normal loader is unchanged; next freeze normal-path receivers and perform paired review before a bounded switch.",
+    "status": "normal-loop-unpublished-draft-syncing-issues-and-upstream",
+    "summary": "Unpublished bounded-loader draft passes934 tests before upstream module refactor. Shared specs/HTML/manifest are untouched; normal runtime/public-tool/freshness and paired admission gates remain pending. User requested Discord/GitHub sync: collector restart in progress,issues15/21 and shared5/6/7 need inventory; GitHub API/CLI lack authentication. Preserve draft and reconcile current main before further implementation.",
     "paths": [
       "surface/tests/resources/failure-scope/loops/admission/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Freeze normal public-tool/full-flow receiver expectations,review paired S-OWNER-012/VC contracts and coordinate shared paths,then implement the standalone one-owner loop profile without changing old non-loop output or private probe defaults.",
-      "Read Core feedback and claim paired specification paths before implementing the bounded standalone private-owner loop profile; retain old non-loop products,all source/provider freshness and closed unsupported profiles."
+      "Preserve the tested draft,read latest repository architecture/AGENTS,merge main without losing either team work,and reconcile the new parser/checking/lowering split.",
+      "Complete issue15/21/shared-spec inventory via GitHub when authenticated or authorized board relay; report exact saved source and remaining gates.",
+      "Resume normal runtime/public-tool/freshness and paired spec gates before publishing admission; do not treat934 pre-refactor tests as current post-refactor execution."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1479,7 +1480,8 @@
     "normal_loop_proposal": "surface/tests/resources/failure-scope/loops/admission/PLAN.md",
     "normal_loop_manifest": "surface/tests/resources/failure-scope/loops/admission/cases.json",
     "normal_loop_receiver": "16819160",
-    "normal_loop_prechange": "docs/research/results/module-failure-loops/normal-prechange.json"
+    "normal_loop_prechange": "docs/research/results/module-failure-loops/normal-prechange.json",
+    "draft_delta": "surface/tests/resources/failure-scope/loops/admission/SPEC_DELTA.md"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [

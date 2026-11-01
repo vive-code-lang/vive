@@ -62,11 +62,11 @@ class LoopFailureScopes(unittest.TestCase):
                     self.assertTrue(mapping)
                     self.assertTrue(all(m.get('source') == 'reader.vive' for m in mapping))
 
-    def test_normal_and_older_internal_module_flags_keep_loops_closed(self):
+    def test_older_internal_module_flags_keep_their_original_loop_gate(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'reader.vive'
             path.write_text(source())
-            for options in ({}, {'experimental_failure_scopes': True}, {'experimental_module_failure_scopes': True}):
+            for options in ({'experimental_failure_scopes': True}, {'experimental_module_failure_scopes': True}):
                 with self.subTest(options=options), self.assertRaises(Diagnostic) as caught:
                     load(path, library(), **options)
                 self.assertEqual(caught.exception.code, 'S_SCOPE')
