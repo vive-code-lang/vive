@@ -145,11 +145,10 @@ end
 
 # Updating a median divides a signed 32-bit numerator toward zero. Each
 # threshold has a power-of-two divisor (128, 64 or 32).
-private proc median in state:mutbytes channel:word index:word increase:word threshold?:word ok = threshold err =
+private proc median in channel:mutbytes index:word increase:word threshold?:word ok = threshold err =
   locals off:word raw:word shift:word divisor:word update:word sign:word v:word bias:word base:word
   shl off index 2
-  add off off channel
-  bytes.read raw state off u32le ?
+  bytes.read raw channel off u32le ?
   sar base raw 4 32
   add base base 1
   sub shift 7 index
@@ -169,27 +168,27 @@ subtract: shl update update 1
   jump store
 add_value: mul update update 5
   add v raw update
-store: bytes.write state off u32le v ?
+store: bytes.write channel off u32le v ?
   and threshold base 0xffffffff
   return ok
 end
 
-private proc wv_range in state:mutbytes channel:word symbol:word base?:word addition?:word ok = base addition err =
+private proc wv_range in channel:mutbytes symbol:word base?:word addition?:word ok = base addition err =
   locals m0?:word m1?:word m2?:word up:word low:word n:word span:word
   select.eq up symbol 0 0 1
-  call median state channel 0 up m0 ?
+  call median channel 0 up m0 ?
   eq symbol 0 -> zero second
 zero: set low 0
   set span m0
   jump end
 second: select.eq up symbol 1 0 1
-  call median state channel 1 up m1 ?
+  call median channel 1 up m1 ?
   eq symbol 1 -> one third
 one: set low m0
   set span m1
   jump end
 third: select.eq up symbol 2 0 1
-  call median state channel 2 up m2 ?
+  call median channel 2 up m2 ?
   add low m0 m1
   sub n symbol 2
   mul n n m2
@@ -234,8 +233,35 @@ done: set value mid
   return ok
 end
 
+# One channel keeps its three median estimates, level, error limit and bitrate in 28 bytes.
+private proc decode_channel in data:bytes channel:mutbytes pos:word limit:word symbol:word hybrid_rate:word sample?:word ok = sample err =
+  locals base?:word span?:word allowed:word value?:word ret:word sign?:word level:word decay?:word logarithm?:word
+  call wv_range channel symbol base span ?
+  bytes.read allowed channel 16 u32le ?
+  eq allowed 0 -> tail midpoint
+tail: call wv_tail data pos span value ?
+  add ret base value
+  and ret ret 0xffffffff
+  lt pos limit ?
+  jump sign
+midpoint: call wv_midpoint data pos limit base span allowed value ?
+  set ret value
+sign: call bits_read_le data pos 1 sign ?
+  eq hybrid_rate 0 -> sign_value slow
+slow: bytes.read level channel 12 u32le ?
+  call wv_log2 ret logarithm ?
+  call level_decay level decay ?
+  add level level logarithm
+  sub level level decay
+  bytes.write channel 12 u32le level ?
+sign_value: eq sign 0 -> done complement
+complement: xor ret ret 0xffffffff
+done: and sample ret 0xffffffff
+  return ok
+end
+
 proc wv_residual in data:bytes state:mutbytes start:word limit:word channel:word stereo:word hybrid:word hybrid_rate:word sample?:word next?:word last?:word ok = sample next last err =
-  locals pos:word at:word m0:word m1:word zero:word one:word zeros:word unary?:word extension?:word symbol:word bit:word base?:word span?:word allowed:word value?:word ret:word sign?:word off:word level:word decay?:word logarithm?:word i:word
+  locals pos:word at:word m0:word m1:word zero:word one:word zeros:word unary?:word extension?:word symbol:word bit:word off:word level:word decay?:word i:word
   set pos start
   le channel stereo else stop
   le stereo 1 else stop
@@ -271,8 +297,8 @@ zero_sample: add off at 12
   call level_decay level decay else stop
   sub level level decay
   bytes.write state off u32le level else stop
-  set ret 0
-  jump done
+  set sample 0
+  jump publish
 prefix: eq zero 0 -> unary_code already_zero
 already_zero: set symbol 0
   bytes.write state 56 u32le 0 else stop
@@ -295,30 +321,8 @@ parity: and bit symbol 1
 got_symbol: eq hybrid 0 -> range first_channel
 first_channel: eq channel 0 else range
   call wv_error_limits state stereo hybrid_rate else stop
-range: call wv_range state at symbol base span else stop
-  add off at 16
-  bytes.read allowed state off u32le else stop
-  eq allowed 0 -> tail midpoint
-tail: call wv_tail data pos span value else stop
-  add ret base value
-  and ret ret 0xffffffff
-  lt pos limit else stop
-  jump sign
-midpoint: call wv_midpoint data pos limit base span allowed value else stop
-  set ret value
-sign: call bits_read_le data pos 1 sign else stop
-  eq hybrid_rate 0 -> sign_value slow
-slow: add off at 12
-  bytes.read level state off u32le else stop
-  call wv_log2 ret logarithm else stop
-  call level_decay level decay else stop
-  add level level logarithm
-  sub level level decay
-  bytes.write state off u32le level else stop
-sign_value: eq sign 0 -> done complement
-complement: xor ret ret 0xffffffff
-done: and sample ret 0xffffffff
-  set next pos
+range: call decode_channel data state[at,28] pos limit symbol hybrid_rate sample else stop
+publish: set next pos
   set last 0
   return ok
 stop: set sample 0

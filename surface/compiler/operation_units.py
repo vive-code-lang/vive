@@ -1,7 +1,7 @@
 """Private one-view/one-duty bring-up; no automatic pending finalization."""
 from .core_calls import OwnerCall
 from .operation_calls import Slot, project
-from .frontend import ResultType, fail
+from .model import ResultType, fail
 
 
 def prepare(checked, parser):
@@ -113,7 +113,8 @@ def emit_unit(checked, entry):
     if hasattr(checked, 'operation_literal_units'):
         from .operation_forwarding import emit_unit as emit_forwarded
         return emit_forwarded(checked, entry)
-    from .frontend import Emitter, OutcomeType, Token
+    from .model import OutcomeType, Token
+    from .lowering import Emitter
     fn = checked.functions.get(entry)
     if fn is None or fn.public or entry not in checked.operation_functions:
         fail('S_OPERATION', 'typed-unit emission selects a private one-view/one-duty body',

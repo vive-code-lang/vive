@@ -1,11 +1,9 @@
 """Source contracts for copyable scalar-payload Results."""
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from compiler.frontend import Checked, Diagnostic, compile_source
-from compiler.shared import emit_shared
+from surface.compiler.frontend import Checked, Diagnostic, compile_source
+from surface.compiler.shared import emit_shared
 
 PREFIX = 'module t; domain N = 0..10; domain E = 0..2; domain Other = 0..10; '
 HELPER = 'g(n:N)->Result[N,E] { return Ok(n); } '
@@ -66,9 +64,9 @@ class ResultLocalContracts(unittest.TestCase):
         self.assertEqual(direct.api('f'), local.api('f'))
 
     def test_frozen_corpus_lowers_both_strategies_and_scalar_entry(self):
-        path = Path(__file__).parent / 'results' / 'locals.vive'
+        path = Path(__file__).resolve().parents[1] / 'results' / 'locals.vive'
         checked = Checked(path.read_text())
-        from compiler.frontend import Emitter
+        from surface.compiler.frontend import Emitter
         for name, fn in checked.functions.items():
             if fn.public:
                 for emitter in (lambda: Emitter(checked).program_export(name), lambda: emit_shared(checked, name)):

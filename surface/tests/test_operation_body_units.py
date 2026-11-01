@@ -134,7 +134,7 @@ class OperationBodyUnits(unittest.TestCase):
     def test_stale_source_and_hidden_frame_overflow_reject_in_module_loader(self):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory)
-            graph = Graph(path); root = graph.read(path, Token('',1,1))
+            graph = Graph(path); root = graph.read(graph.entry, Token('',1,1))
             path.write_text(self.base.replace('777','778'))
             with self.assertRaises(Diagnostic) as caught: graph.check(root, library)
             self.assertEqual(caught.exception.code, 'S_STALE')

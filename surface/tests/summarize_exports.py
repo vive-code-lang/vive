@@ -51,6 +51,13 @@ def main():
             'commands': len(record['commands']), 'all_commands_succeeded': True}
         result.setdefault('git_base', record['source_repository']['git_head'])
         assert result['git_base'] == record['source_repository']['git_head']
+        # Older runs recorded the frontend entry points in this summarizer.
+        legacy_sources = ['surface/compiler/frontend.py', 'surface/compiler/cli.py']
+        if result['call_strategy'] == 'shared':
+            legacy_sources.append('surface/compiler/shared.py')
+        sources = record.get('compiler_sources', legacy_sources)
+        result.setdefault('source_paths', sources)
+        assert result['source_paths'] == sources
     for case in cases:
         outcomes = {}
         for compiler, (reference, native) in reports.items():
@@ -63,7 +70,7 @@ def main():
         assert all(value == case['expected'] for value in outcomes.values()), case['id']
         result['cases'].append({**case, 'outcomes': outcomes})
     result.update(expected_cases=len(cases), exports=sorted({case['entry'] for case in cases}),
-        source_paths=['surface/compiler/frontend.py', 'surface/compiler/cli.py', 'surface/vive',
+        source_paths=result['source_paths'] + ['surface/vive',
             'surface/tests/exports.py', 'surface/tests/summarize_exports.py', 'surface/tests/oracles.py',
             'surface/tests/programs/scalars.vive', 'surface/tests/programs/export_zero.vive',
             'surface/spec/examples/sum.vive'],
@@ -73,8 +80,6 @@ def main():
             'Caller supplies a valid aligned writable result pointer; richer host/resource/traversal interfaces remain open.',
             'No deployment-size, performance or whole-agent cost claim.',
             'Git base alone does not certify uncommitted source; retain raw runs and publish with the implementation checkpoint.'])
-    if result['call_strategy'] == 'shared':
-        result['source_paths'].append('surface/compiler/shared.py')
     args.report.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.report.with_suffix('.json.tmp')
     temporary.write_text(json.dumps(result, indent=2)+'\n'); temporary.replace(args.report)

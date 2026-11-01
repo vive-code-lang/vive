@@ -1,5 +1,6 @@
 """Bounded standalone private operation bodies; Core admission remains required."""
-from .frontend import Checked, Token, fail
+from .model import Token, fail
+from .checking import Checked
 from .operation_bodies import elaborate
 
 

@@ -8,6 +8,7 @@ local research atlas and browser editions.
 | Area | Contents |
 | --- | --- |
 | [Research](research/README.md) | Cross-layer studies, prior art, experiments and deferred leads |
+| [Repository architecture](repository-architecture.md) | Module interfaces, test ownership, scoped commands and migration order |
 | [Surface plan](../surface/PLAN.md) | Current frontend work, acceptance gates and implementation sequence |
 | [Core guide](../core/README.md) | Systems language, compiler, libraries and verification entrypoints |
 | [Core plan](../core/PLAN.md) | Checked obligations, compiler phase costs, retained-code attribution and native/runtime validation gates |

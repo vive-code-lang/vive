@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 
+from compiler_sources import compiler_sources
 from oracles import corpus, expected, KNOWN
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -211,9 +212,9 @@ def main():
             seed=7823, expected_cases=len(cases),
             toolchains={'lean': version, 'python': sys.version.split()[0],
                         'c': run([cc, '--version']).splitlines()[0]},
-            source_paths=[p.relative_to(ROOT).as_posix() for p in [
+            source_paths=compiler_sources(ROOT) + [p.relative_to(ROOT).as_posix() for p in [
                 ROOT / 'surface/tests/oracles.py', Path(__file__),
-                ROOT / 'surface/compiler/frontend.py', ROOT / 'surface/compiler/cli.py', CLI,
+                CLI,
                 ROOT / 'surface/spec/examples/sum.vive',
                 ROOT / 'surface/tests/programs/scalars.vive',
                 ROOT / 'docs/spec/sources.lock.json']],

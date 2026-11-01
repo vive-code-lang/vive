@@ -64,3 +64,35 @@ mascot-motion:
 yuzu-assets:
 	$(MAKE) brand
 	$(MAKE) mascot-motion
+
+# Scope names describe what executes. The broad Python sweep includes legacy mixed tests.
+SURFACE_TESTS := test-surface-unit test-surface-component test-surface-evidence test-surface-python test-surface-core test-surface-exports
+
+.PHONY: test-root $(SURFACE_TESTS)
+test-root $(SURFACE_TESTS): export PYTHONPATH := $(CURDIR):$(CURDIR)/surface/tests$(if $(PYTHONPATH),:$(PYTHONPATH))
+
+test-root:
+	$(PYTHON) -m unittest discover -s tests
+
+test-surface-unit:
+	$(PYTHON) -m unittest discover -s surface/tests/unit
+
+test-surface-component:
+	$(PYTHON) -m unittest discover -s surface/tests/component
+
+test-surface-evidence:
+	$(PYTHON) -m unittest discover -s surface/tests -p 'test_*_evidence.py'
+
+test-surface-python:
+	$(PYTHON) -m unittest discover -s surface/tests -p 'test_*.py'
+
+test-surface-core:
+	@work=$$(mktemp -d "$${TMPDIR:-/tmp}/vive-scalar.XXXXXX") && \
+	  echo "Scalar report in $$work/report.json" && \
+	  $(PYTHON) surface/tests/integration.py --report "$$work/report.json"
+
+test-surface-exports:
+	cd core && lake build nativeC
+	@work=$$(mktemp -d "$${TMPDIR:-/tmp}/vive-exports.XXXXXX") && \
+	  echo "Export artifacts in $$work" && \
+	  $(PYTHON) surface/tests/exports.py --artifacts "$$work/run"

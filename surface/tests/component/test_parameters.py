@@ -1,14 +1,12 @@
 """Private outcome contracts, independent refusals and public API isolation."""
 import json
 from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from compiler.frontend import Checked, Diagnostic, Emitter, compile_source
-from compiler.shared import emit_shared
+from surface.compiler.frontend import Checked, Diagnostic, Emitter, compile_source
+from surface.compiler.shared import emit_shared
 
-HERE = Path(__file__).parent / 'parameters'
+HERE = Path(__file__).resolve().parents[1] / 'parameters'
 PREFIX = 'module t; domain N=0..3; '
 
 

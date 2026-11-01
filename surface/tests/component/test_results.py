@@ -1,10 +1,7 @@
 """Returned-result contracts, unsupported uses and closed public interfaces."""
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from compiler.frontend import Checked, Diagnostic, compile_source
+from surface.compiler.frontend import Checked, Diagnostic, compile_source
 
 PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
 

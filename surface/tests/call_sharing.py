@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 
+from compiler_sources import compiler_sources
+
 ROOT = Path(__file__).resolve().parents[2]
 LIMIT = 1_000_000
 SENTINEL = 0xDEADBEEFF00DFADE
@@ -86,8 +88,7 @@ def main():
         report.update(git_base=run('git', ['git', 'rev-parse', 'HEAD'])[0].strip(),
             compiler=run('cc-version', [cc, '--version'])[0].splitlines()[0],
             size_tool=run('size-version', [size, '--version'])[0].splitlines()[0],
-            sources=['surface/compiler/frontend.py', 'surface/compiler/shared.py', 'surface/compiler/cli.py',
-                     'surface/tests/call_sharing.py'],
+            sources=compiler_sources(ROOT) + ['surface/tests/call_sharing.py'],
             compile_flags=['-std=c11', '-ffunction-sections', '-fdata-sections'],
             link_flags=['-Wl,--gc-sections', '-Wl,--build-id=none', '-s'])
         assert expected(1, 0) == {'status': 'ok', 'value': 40}

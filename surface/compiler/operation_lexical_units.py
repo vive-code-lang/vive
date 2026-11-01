@@ -1,5 +1,6 @@
 """Bounded private lexical units; generated code still requires Core admission."""
-from .frontend import Checked, Token, fail
+from .model import Token, fail
+from .checking import Checked
 from .operation_lexical_source import elaborate
 
 

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from surface.compiler.core_interface import _run_query, _validate_interface
+from surface.compiler.core_interface import read_projection
+from surface.compiler.declarations import validate_interface
 from surface.tools.edit import EditError, revision
 
 SCRIPT = Path(__file__).with_suffix('.lean')
@@ -85,24 +86,24 @@ def decode_sources(requested, envelope):
 
 def decode(requested, envelope):
     closure = decode_sources(requested, envelope)
-    return ProviderSnapshot(**vars(closure), interface=_validate_interface(envelope.get('interface')))
+    return ProviderSnapshot(**vars(closure), interface=validate_interface(envelope.get('interface')))
 
 
 def capture(source, *, lake=None, engine='interpreted'):
     requested = Path(source).absolute()
     if engine == 'compiled':
-        return decode(requested, _run_query(requested, lake=lake, engine=engine, projection='snapshot'))
+        return decode(requested, read_projection(requested, lake=lake, engine=engine, projection='snapshot'))
     if engine != 'interpreted':
         raise ValueError('Core declaration engine must be interpreted or compiled')
-    return decode(requested, _run_query(requested, lake=lake, script=SCRIPT))
+    return decode(requested, read_projection(requested, lake=lake, script=SCRIPT))
 
 
 def capture_sources(source, *, lake=None, engine='interpreted'):
     """Identity evidence only; this result carries no checked declarations."""
     requested = Path(source).absolute()
     if engine == 'compiled':
-        return decode_sources(requested, _run_query(requested, lake=lake, engine=engine, projection='sources'))
+        return decode_sources(requested, read_projection(requested, lake=lake, engine=engine, projection='sources'))
     if engine != 'interpreted':
         raise ValueError('Core declaration engine must be interpreted or compiled')
-    return decode_sources(requested, _run_query(requested, lake=lake, script=SOURCE_SCRIPT,
+    return decode_sources(requested, read_projection(requested, lake=lake, script=SOURCE_SCRIPT,
                                                dependency='Vive.Values.Syntax'))

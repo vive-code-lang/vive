@@ -95,7 +95,7 @@ class OperationNestedModules(unittest.TestCase):
     def test_source_drift_and_new_provider_duties_cannot_reuse_prior_admission(self):
         with tempfile.TemporaryDirectory() as directory:
             path,library=self.prepared(directory)
-            graph=Graph(path,experimental_nested=True);root=graph.read(path,Token('',1,1))
+            graph=Graph(path,experimental_nested=True);root=graph.read(graph.entry,Token('',1,1))
             path.write_text(path.read_text().replace('777','778'))
             with self.assertRaises(Diagnostic) as caught:graph.check(root,library)
             self.assertEqual(caught.exception.code,'S_STALE')

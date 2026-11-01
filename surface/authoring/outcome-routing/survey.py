@@ -11,7 +11,8 @@ import tiktoken
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Node, Parser
+from surface.compiler.model import Node
+from surface.compiler.parser import Parser
 
 
 def walk(value):
@@ -32,7 +33,7 @@ def main():
     assert tiktoken.__version__ == '0.12.0'
     selection = json.loads((HERE/'sites.json').read_text())
     inputs = [HERE/'survey.py', HERE/'sites.json', HERE/'PROTOCOL.md',
-              ROOT/'surface/compiler/frontend.py',
+              ROOT/'surface/compiler/model.py', ROOT/'surface/compiler/parser.py',
               *(ROOT/site['path'] for site in selection['sites'])]
     relative = sorted(path.relative_to(ROOT).as_posix() for path in inputs)
     subprocess.check_output(['git', 'ls-files', '--error-unmatch', '--', *relative], cwd=ROOT)

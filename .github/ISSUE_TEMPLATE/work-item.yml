@@ -1,0 +1,27 @@
+name: Work item
+description: Report a defect, propose a change, or hand off unfinished Vive work.
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome and acceptance
+      description: What problem should this solve, and how will we know it is done? For a bug, include reproduction, expected behavior, and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Owner and scope
+      description: Name the responsible human and agent if known, the affected paths, and any shared interface that needs coordination.
+  - type: textarea
+    id: checkpoint
+    attributes:
+      label: Checkpoint and evidence
+      description: Give the base, recoverable source revision, relevant checks and results, and what remains unverified. Link evidence the next owner can access.
+  - type: textarea
+    id: next
+    attributes:
+      label: Next action and dependencies
+      description: Give the first action for the next owner, any prerequisite issue or decision, and who can clear it.
+    validations:
+      required: true

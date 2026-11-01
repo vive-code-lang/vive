@@ -30,12 +30,8 @@ end
 
 # Parse one declaration, emit its field block and append the matching slot.
 private proc mapped_field in sdl:bytes at:word bind:mutbytes binding_at:word records:mutbytes record_at:word scratch:mutbytes identity:mutbytes member:mutbytes next?:word bound?:word stored?:word ok = next bound stored err =
-  locals field_at:word field_width:word kind_at:word kind_width:word pos:word start:word scalar:word tag:word record_end:word name_at:word copied:word
-  call sdl_name sdl at field_at field_width ?
-  call sdl_available sdl[field_at,field_width] 128 ?
-  add pos field_at field_width
-  call sdl_punct sdl pos 58 start ?
-  call sdl_name sdl start kind_at kind_width ?
+  locals field_at:word field_width:word kind_at:word kind_width:word pos:word scalar:word tag:word record_end:word name_at:word copied:word
+  call sdl_field_tokens sdl at field_at field_width kind_at kind_width ?
   call sdl_scalar sdl[kind_at,kind_width] scalar tag ?
   call schema_field sdl[field_at,field_width] 1 scalar records record_at scratch identity member record_end ?
   bytes.store bind binding_at tag ?
@@ -53,18 +49,8 @@ end
 # collection definition. Scratch is 256 constructor bytes, 95 identity bytes,
 # three 36-byte member CIDs and the six literal bytes of the implicit name.
 private proc bind_collection in sdl:bytes bind:mutbytes records:mutbytes scratch:mutbytes identity:mutbytes member_cids:mutbytes docid_name:bytes written?:word record_bytes?:word ok = written record_bytes err =
-  locals word_at:word width:word pos:word key:word collection_at:word collection_width:word next:word bound:word stored:word count:word member_at:word record_at:word following:word binding_at:word copied:word input_size:word ch:word body:word cap:word space:word size:word layout_size:word frame_size:word packed_size:word
-  call sdl_name sdl 0 word_at width ?
-  eq width 4 ?
-  bytes.read key sdl word_at u32be ?
-  eq key 0x74797065 ?
-  add pos word_at width
-  call sdl_name sdl pos collection_at collection_width ?
-  call sdl_available sdl[collection_at,collection_width] 0 ?
-  add pos collection_at collection_width
-  call sdl_punct sdl pos 123 following ?
-  set pos following
-  drop following
+  locals pos:word collection_at:word collection_width:word next:word bound:word stored:word count:word member_at:word record_at:word following:word binding_at:word copied:word input_size:word ch:word body:word cap:word space:word size:word layout_size:word frame_size:word packed_size:word
+  call sdl_collection_header sdl 0 collection_at collection_width pos ?
   call schema_field docid_name 0 1 records 0 scratch identity member_cids[0,36] record_at ?
   bytes.write bind 1 u16be 0x0111 ?
   set binding_at 63

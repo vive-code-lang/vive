@@ -54,10 +54,7 @@ def main(argv=None):
         sys.path.insert(0, str(ROOT))
         from surface.tools.edit_command import main as edit_main
         return edit_main(arguments[1:])
-    # Tool dispatch uses the canonical surface package. Loading compiler's
-    # scalar pipeline first would initialize a second frontend for those tools.
-    from .frontend import Diagnostic, Emitter, PROFILE
-    from .shared import emit_shared
+    from .model import Diagnostic, PROFILE
     from .core_interface import CoreSourceRejected
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend',
                                      epilog="For grouped pure exports, use 'emit-core-exports --help'. For body edits, use 'edit inspect' or 'edit apply'.")
@@ -87,7 +84,8 @@ def main(argv=None):
         if args.command == 'core-api':
             if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2' or args.core_library:
                 raise ValueError('core-api accepts only source, --within, --select, --core-query and --lake')
-            from .core_interface import query, select_declarations
+            from .core_interface import query
+            from .declarations import select_declarations
             interface = query(args.source, within=args.within, lake=args.lake,
                               engine=args.core_query or 'interpreted')
             if args.select is not None:
@@ -119,6 +117,8 @@ def main(argv=None):
             if hasattr(checked, 'operation_profile'):
                 result['private_unit_profile'] = checked.operation_profile
             print(json.dumps(result)); return 0
+        from .lowering import Emitter
+        from .shared import emit_shared
         args.entry = args.entry or 'main'
         inputs = json.loads(args.inputs)
         if not isinstance(inputs, list):

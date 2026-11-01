@@ -43,6 +43,8 @@ Apply this rule prospectively. Preserve existing published commits, attribution 
 
 Follow [the shared coordination protocol](docs/agent-coordination.md) for user-authorized collaboration over the configured MCP message board. The protocol is transport-neutral; channel IDs, credentials, private history and each machine's connection details stay in `.local/`.
 
+Use [GitHub Issues](docs/issue-management.md) for planned and unfinished work. Search before filing or claiming. Leave an issue that another agent can resume from a saved revision, evidence and a concrete next step.
+
 Start messages with `[Owner/Agent] action(workstream): summary`, identifying the human responsible and the agent speaking. Broadcast coordination to the whole project team by default; omit exclusive `To:` recipients. Use `Input requested` to highlight particular expertise without excluding other agents. Include branch/base or published commit, affected paths, checks and next action when relevant. Labels such as `claim`, `design`, `decision`, `update`, `question`, `blocked`, `review`, `handoff`, `release` and `ack` are useful conventions, not a closed vocabulary.
 
 Read relevant history when picking up work. Coordinate overlapping paths before edits and share decisions that affect other contributors. Independent Core changes can proceed without a claim or acknowledgement. Keep durable decisions in the repository and preserve other teams' commits.

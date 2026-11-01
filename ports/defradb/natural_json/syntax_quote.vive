@@ -3,7 +3,7 @@ import syntax_print.vive
 import ../../../core/std/byte_copy.vive
 
 # Decode one scalar. Go quotes each bad input byte separately.
-private proc quote_rune in text:bytes at:word point?:word width?:word ok = point width err =
+proc quote_rune in text:bytes at:word point?:word width?:word ok = point width err =
   locals first:word pos:word scalar:word remaining:word minimum:word ch:word
   bytes.load first text at ?
   lt first 128 -> ascii multibyte

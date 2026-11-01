@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2003 Fabrice Bellard
+# Packet size and byte seek arithmetic from FFmpeg 8.1.1 libavformat/pcm.c.
+import ../../avutil/time/time.vive
+
+proc pcm_packet_size in align:word bits:word rate:word channels:word declared:word size?:word ok = size err =
+  locals bitrate:word product:word ceiling:word max_samples:word count:word rem:word positive:word zeros:word shift:word
+  lt 0 align ?
+  le align 0x7fffffff ?
+  divmod max_samples rem 0x7fffffff align ?
+  set bitrate declared
+  sub positive bits 1
+  lt positive 0x7fffffff -> sample_rate estimate
+sample_rate:
+  sub positive rate 1
+  lt positive 0x7fffffff -> channels_present estimate
+channels_present:
+  sub positive channels 1
+  lt positive 0x7fffffff -> calculate estimate
+calculate:
+  mul product rate channels
+  divmod ceiling rem 0x7fffffffffffffff bits ?
+  lt product ceiling -> known estimate
+known: mul bitrate bits product
+estimate:
+  sub positive bitrate 1
+  lt positive 0x7fffffffffffffff -> by_rate fallback
+by_rate:
+  divmod count rem bitrate 80 ?
+  divmod count rem count align ?
+  lt count 1 -> one upper
+upper:
+  lt max_samples count -> cap power
+cap: set count max_samples
+power:
+  clz zeros count
+  sub shift 63 zeros
+  shl count 1 shift
+  jump done
+fallback:
+  divmod count rem 4096 align ?
+  eq count 0 -> one done
+one: set count 1
+done: mul size count align
+  return ok
+end
+
+proc pcm_seek_position in align:word bits:word channels:word bitrate:word rate:word num:word den:word timestamp:word backward:word offset:word position?:word current?:word ok = position current err =
+  locals block:word bytes:word ceiling:word rem:word ts:word numerator:word denom:word mode:word count?:word pos:word room:word clock_denom:word
+  eq align 0 -> infer given
+infer:
+  mul block bits channels
+  shr block block 3
+  jump byte_rate
+given: set block align
+byte_rate:
+  lt 0 block ?
+  le block 0x7fffffff ?
+  eq bitrate 0 -> computed declared
+computed:
+  mul bytes block rate
+  jump limits
+declared: sar bytes bitrate 3 64
+limits:
+  lt 0 bytes ?
+  le bytes 0x7fffffffffffffff ?
+  divmod ceiling rem 0x7fffffffffffffff bytes ?
+  le num ceiling ?
+  le timestamp 0x7fffffffffffffff -> forward_ts origin
+origin: set ts 0
+  jump scale
+forward_ts:
+  le timestamp ceiling ?
+  set ts timestamp
+scale:
+  mul numerator ts bytes
+  mul denom den block
+  eq backward 0 -> up down
+up: set mode 3
+  jump seek
+down: set mode 2
+seek:
+  call av_rescale_rnd numerator num denom mode count ?
+  set room 0x7fffffffffffffff
+  le offset room -> positive_offset check
+positive_offset: sub room room offset
+check:
+  divmod ceiling rem room block ?
+  le count ceiling ?
+  mul pos count block
+  mul clock_denom bytes num
+  set mode 5
+  call av_rescale_rnd pos den clock_denom mode current ?
+  add position pos offset
+  return ok
+end

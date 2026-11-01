@@ -98,7 +98,7 @@ class LexicalReview(unittest.TestCase):
             other = Path(directory) / 'other.vive'; other.write_text(self.source)
             link = Path(directory) / 'alias.vive'; link.symlink_to(path.name)
             graph = Graph(path, experimental_lexical=True)
-            root = graph.read(link, Token('', 1, 1))
+            root = graph.read(graph.root / link.name, Token('', 1, 1))
             def changed(*args):
                 result = elaborate(*args); link.unlink(); link.symlink_to(other.name); return result
             with patch('surface.compiler.operation_lexical_units.elaborate', side_effect=changed):

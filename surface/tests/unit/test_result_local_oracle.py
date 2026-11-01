@@ -1,10 +1,7 @@
 """Literal controls for the preimplementation Result-local behavior corpus."""
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).parent / 'results'))
-import local_oracle as oracle
+from surface.tests.results import local_oracle as oracle
 
 
 class ResultLocalOracle(unittest.TestCase):

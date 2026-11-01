@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc round_rate c ff_vive_ircam_round_rate in bits:word rate?:word ok = rate err =
+private foreign trusted nounwind proc codec c ff_vive_ircam_codec in job:word little:word tag:word id?:word bits?:word ok = id bits err =
+private foreign trusted nounwind proc excessive_channels c ff_vive_ircam_excessive_channels in job:word ok = err =
+private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:word id:word channels:word rate:word bits:word alignment:word pad:word ok = err =
+
+proc ircam_open in job:word data:bytes little:word channel_limit:word ok = err =
+  locals rate_bits:word channels:word tag:word rate?:word id?:word bits?:word alignment:word
+  eq little 0 -> big small
+big:
+  bytes.read rate_bits data 0 u32be ?
+  bytes.read channels data 4 u32be ?
+  bytes.read tag data 8 u32be ?
+  jump stream
+small:
+  bytes.read rate_bits data 0 u32le ?
+  bytes.read channels data 4 u32le ?
+  bytes.read tag data 8 u32le ?
+stream:
+  # AVCodecParameters stores the rounded rate as a positive signed int.
+  # Positive binary32 encodings below 2^31 are all finite and round in range.
+  lt rate_bits 0x4f000000 ?
+  call round_rate rate_bits rate ?
+  lt 0 rate ?
+  lt 0 channels ?
+  le channels channel_limit -> encoding excessive
+excessive:
+  call excessive_channels job ?
+  return err
+encoding:
+  call codec job little tag id bits ?
+  mul alignment bits channels
+  shr alignment alignment 3
+  call publish job id channels rate bits alignment 1008 ?
+  return ok
+end

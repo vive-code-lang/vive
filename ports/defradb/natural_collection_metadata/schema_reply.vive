@@ -11,6 +11,12 @@ private table reply_octets u8
   # '{"error":"unsupported scalar SDL"}\n'
   123 34 101 114 114 111 114 34 58 34 117 110 115 117 112 112 111 114 116 101 100 32 115 99
   97 108 97 114 32 83 68 76 34 125 10
+  # '{"error":"no type found for given name. Field: '
+  123 34 101 114 114 111 114 34 58 34 110 111 32 116 121 112 101 32 102 111 117 110
+  100 32 102 111 114 32 103 105 118 101 110 32 110 97 109 101 46 32 70 105 101 108
+  100 58 32
+  # ', Kind: '
+  44 32 75 105 110 100 58 32
 end
 
 private proc reply_text in first:word end_at:word out:mutbytes at:word ok = err =
@@ -29,22 +35,32 @@ finish:
   return ok
 end
 
-# The directory calls this after matching a validated SDL against its stored name.
-proc natural_collection_duplicate in sdl:bytes out:mutbytes work:mutbytes status?:word written?:word ok = status written err =
-  locals bound:word records:word keyword:word width:word at:word name_at:word name_len:word cap:word copied:word after:word required:word
-  call natural_schema_binding sdl work[0,129] work[129,1024] work[1153,465] bound records ?
-  call sdl_name sdl 0 keyword width ?
-  add at keyword width
-  call sdl_name sdl at name_at name_len ?
-  add required name_len 46
+# A preflighted name can conflict even if its field kinds cannot be bound.
+proc natural_collection_name_conflict in name:bytes out:mutbytes status?:word written?:word ok = status written err =
+  locals size:word at:word width:word cap:word required:word copied:word after:word
+  bytes.len size name
+  call sdl_name name 0 at width ?
+  eq at 0 ?
+  eq width size ?
+  call sdl_available name 0 ?
+  add required width 46
   bytes.len cap out
   le required cap ?
   call reply_text 0 43 out 0 ?
-  call byte_copy sdl[name_at,name_len] out[43,name_len] copied ?
+  call byte_copy name out[43,width] copied ?
   add after copied 43
   call reply_text 43 46 out after ?
   set written required
   set status 409
+  return ok
+end
+
+# The single-collection route still requires a complete bindable declaration.
+proc natural_collection_duplicate in sdl:bytes out:mutbytes work:mutbytes status?:word written?:word ok = status written err =
+  locals bound:word records:word name_at:word name_len:word body:word
+  call natural_schema_binding sdl work[0,129] work[129,1024] work[1153,465] bound records ?
+  call sdl_collection_header sdl 0 name_at name_len body ?
+  call natural_collection_name_conflict sdl[name_at,name_len] out status written ?
   return ok
 end
 
@@ -101,5 +117,78 @@ append:
   sub span n 1
   call byte_copy singleton[1,span] out[at,span] copied ?
   add written at copied
+  return ok
+end
+
+# The host resolves user kinds against both proposed and existing collections.
+# Field spans also identify the original's per-declaration diagnostic order.
+proc natural_collection_unknown_type in text:bytes start:word field:word out:mutbytes field_at?:word field_len?:word kind_at?:word kind_len?:word status?:word written?:word ok = field_at field_len kind_at kind_len status written err =
+  locals next:word name_at:word name_len:word first:word second:word pos:word fa:word fw:word ka:word kw:word required:word cap:word copied:word
+  le field 1 ?
+  call sdl_declaration_layout text start next name_at name_len first second ?
+  select.eq pos field 0 first second
+  call sdl_field_tokens text pos fa fw ka kw ?
+  call sdl_unresolved_kind text[ka,kw] ?
+  add required fw kw
+  add required required 58
+  bytes.len cap out
+  le required cap ?
+  call reply_text 81 128 out 0 ?
+  call byte_copy text[fa,fw] out[47,fw] copied ?
+  add pos 47 copied
+  drop copied
+  call reply_text 128 136 out pos ?
+  add pos pos 8
+  call byte_copy text[ka,kw] out[pos,kw] copied ?
+  add pos pos copied
+  call reply_text 43 46 out pos ?
+  set field_at fa
+  set field_len fw
+  set kind_at ka
+  set kind_len kw
+  set status 400
+  set written required
+  return ok
+end
+
+private proc error_envelope in data:bytes ok = err =
+  locals size:word pos:word value:word
+  bytes.len size data
+  le 13 size ?
+  bytes.read value data 0 u64be ?
+  eq value 0x7b226572726f7222 ?
+  bytes.read value data 8 u16be ?
+  eq value 0x3a22 ?
+  sub pos size 3
+  bytes.read value data pos u16be ?
+  eq value 0x227d ?
+  sub pos size 1
+  bytes.load value data pos ?
+  eq value 10 ?
+  return ok
+end
+
+# Join previously escaped messages without decoding or re-escaping their text.
+proc natural_collection_error_append in entity:bytes out:mutbytes used:word written?:word ok = written err =
+  locals size:word cap:word pos:word after:word width:word room:word copied:word
+  bytes.len size entity
+  bytes.len cap out
+  call error_envelope entity ?
+  eq used 0 -> first append
+first:
+  le size cap ?
+  call byte_copy entity out[0,size] written ?
+  return ok
+append:
+  le used cap ?
+  call error_envelope out[0,used] ?
+  sub pos used 3
+  add after pos 2
+  sub width size 10
+  sub room cap after
+  le width room ?
+  bytes.write out pos u16be 0x5c6e ?
+  call byte_copy entity[10,width] out[after,width] copied ?
+  add written after copied
   return ok
 end

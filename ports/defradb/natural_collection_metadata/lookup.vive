@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../natural_json/syntax_quote.vive
+import ../natural_json_output/value.vive
+
+# Select the primary index. Name and version are also predicates on the
+# selected row; collection ID has an effect only when it selects the index.
+proc catalog_lookup_kind in name:word version:word collection:word inactive:word kind?:word ok = kind err =
+  eq name 0 -> by_version named
+named:
+  eq inactive 0 -> use_name by_version
+by_version:
+  eq version 0 -> by_collection use_version
+by_collection:
+  eq collection 0 -> any use_collection
+any:
+  eq name 0 -> all use_name
+all:
+  set kind 0
+  return ok
+use_name:
+  set kind 1
+  return ok
+use_version:
+  set kind 2
+  return ok
+use_collection:
+  set kind 3
+  return ok
+end
+
+private table version_missing_text u8
+  123 34 101 114 114 111 114 34 58 34 102 97 105 108 101 100 32 116 111 32 103 101 116 32 99 111 108 108 101 99 116 105 111 110 32 98 121 32 118 101 114 115 105 111 110 32 73 68 58 32 99 111 108 108 101 99 116 105 111 110 32 110 111 116 32 102 111 117 110 100 46 32 86 101 114 115 105 111 110 73 68 58 32
+end
+
+# encoding/json emits an escaped replacement for each malformed input byte.
+# Valid text, including an actual U+FFFD, follows the usual JSON string rules.
+proc catalog_version_missing in id:bytes out:mutbytes written?:word ok = written err =
+  locals n:word at:word start:word pos:word byte:word scalar:word width:word run:word next:word
+  set pos 0
+prefix:
+  lt pos 83 else begin
+  set byte pos
+  call version_missing_text byte ?
+  bytes.store out pos byte ?
+  add pos pos 1
+  jump prefix
+begin:
+  bytes.len n id
+  set at 0
+  set start 0
+scan:
+  lt at n else suffix
+  call quote_rune id at scalar width ?
+  eq width 0 -> invalid advance
+advance:
+  add at at width
+  drop scalar
+  drop width
+  jump scan
+invalid:
+  sub run at start
+  call json_string_content id[start,run] out pos next ?
+  bytes.write out next u32be 0x5c756666 ?
+  add pos next 4
+  bytes.write out pos u16be 0x6664 ?
+  add pos pos 2
+  add at at 1
+  set start at
+  drop next
+  drop scalar
+  drop width
+  jump scan
+suffix:
+  sub run n start
+  call json_string_content id[start,run] out pos next ?
+  bytes.write out next u16be 0x227d ?
+  add pos next 2
+  bytes.store out pos 10 ?
+  add written pos 1
+  return ok
+end

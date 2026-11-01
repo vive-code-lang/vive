@@ -17,8 +17,34 @@ private proc wv_field in src:bytes position:word width:word cap:word value?:word
   return ok
 end
 
+# Shift the block limits into the signed 32-bit sample domain.
+proc wv_shift_bounds in minimum:word maximum:word declared:word ok = err =
+  sar minimum minimum declared 32
+  sar maximum maximum declared 32
+  and minimum minimum 0xffffffff
+  and maximum maximum 0xffffffff
+  return ok
+end
+
+# Hybrid blocks clip the signed sample before its final output shift.
+proc wv_clip_shift in value:word hybrid:word minimum:word maximum:word post:word ok = err =
+  locals key:word bound:word
+  eq hybrid 0 -> scale clip
+clip: and key value 0xffffffff
+  xor key key 0x80000000
+  xor bound minimum 0x80000000
+  lt key bound -> low high
+low: set value minimum
+  jump scale
+high: xor bound maximum 0x80000000
+  select.lt value bound key maximum value
+scale: shl value value post
+  and value value 0xffffffff
+  return ok
+end
+
 proc wv_integer_sample in src:bytes position:word limit:word sample:word extra:word width:word mask_and:word mask_or:word shift:word hybrid:word minimum:word maximum:word post:word flags:word checksum:word value?:word next?:word crc?:word ok = value next crc err =
-  locals low?:word bit:word v:word room:word hi:word key:word bound:word declared:word align:word move:word stored:word
+  locals low?:word bit:word v:word room:word hi:word declared:word align:word move:word stored:word
   and sample sample 0xffffffff
   shr declared flags 13
   and declared declared 31
@@ -61,20 +87,11 @@ checksum_extra: and bit v 65535
   add checksum checksum bit
 trim: and declared declared 31
   add post align declared
-  eq hybrid 0 -> scale clip
-clip: sar minimum minimum declared 32
-  sar maximum maximum declared 32
-  and minimum minimum 0xffffffff
-  and maximum maximum 0xffffffff
-  xor key v 0x80000000
-  xor bound minimum 0x80000000
-  lt key bound -> low_clip high_clip
-low_clip: set v minimum
-  jump scale
-high_clip: xor bound maximum 0x80000000
-  select.lt v bound key maximum v
-scale: shl v v post
-  and value v 0xffffffff
+  eq hybrid 0 -> pack endpoints
+endpoints: call wv_shift_bounds minimum maximum declared ?
+pack:
+  call wv_clip_shift v hybrid minimum maximum post ?
+  set value v
   set next position
   and crc checksum 0xffffffff
   return ok

@@ -6,7 +6,8 @@ requires ordinary Core admission and independent behavior qualification.
 """
 from dataclasses import dataclass
 
-from .frontend import MAX_DOMAIN, Parser, Diagnostic, fail
+from .model import MAX_DOMAIN, Diagnostic, fail
+from .parser import Parser
 from .operation_calls import Slot, project
 from .operation_literals import specialize
 from .operation_trees import derive, emit_private

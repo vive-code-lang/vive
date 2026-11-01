@@ -291,6 +291,7 @@
     },
     "evidence": "docs/spec/results/surface-scalar.json"
   },
+  "repository_architecture": "docs/repository-architecture.md",
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {

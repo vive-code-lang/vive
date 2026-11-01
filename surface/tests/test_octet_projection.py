@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.core_interface import _validate_interface, select_declarations
+from surface.compiler.declarations import select_declarations, validate_interface
 
 PROVIDER = Path(__file__).resolve().parent/'libraries/octet-projection/provider.vive'
 
@@ -15,7 +15,7 @@ class OctetProjection(unittest.TestCase):
             dict(name='value', ty=kind, entry=True, ok=True, err=True, loanFrom=None)])
             for name, kind in zip(('byte_identity', 'byte_view'), types)]
         interface = dict(procedures=procedures, nominals=[])
-        self.assertIs(_validate_interface(interface), interface)
+        self.assertIs(validate_interface(interface), interface)
         library = CoreLibrary(PROVIDER, interface)
         for proc, kind in zip(procedures, types):
             selected = select_declarations(interface, [proc['name']])
