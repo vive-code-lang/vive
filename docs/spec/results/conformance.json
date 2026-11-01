@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.71",
-  "contract_revision": 82,
+  "edition": "0.1-draft.72",
+  "contract_revision": 83,
   "passed": true,
-  "git_base": "f4fb225966649bc1526cbb284b5f3c86687274b5",
+  "git_base": "095277d278c6fc09d56bb8be788d6a269e69a356",
   "reviewed_core_revision": "6a7b7a56d0106a1ab79e573733b0815f32204149",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",

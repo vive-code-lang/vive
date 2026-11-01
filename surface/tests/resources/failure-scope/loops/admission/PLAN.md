@@ -1,6 +1,9 @@
 # Bounded normal failure-cleanup loops
 
-**Proposal and preimplementation corpus. Normal admission remains closed.**
+**Historical proposal frozen before implementation at `fcf17d09`.** Normal
+admission was closed at that source. The bounded path now has its separate
+[normal qualification and paired rule](README.md); the proposal and literal
+expectations below retain their original scope.
 Checkpoint `696cbf2f` qualifies the private typed rewrite, its independent runtime
 and native text-size gates, and admitted wrong transformations. Public promotion
 is a separate change. Preserve the old closed-loader receipts with their original

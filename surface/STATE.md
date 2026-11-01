@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: normal loop qualification passed; finish paired release checks
+## Current: normal loop release verified; publish the checkpoint
 
 Published checkpoint `696cbf2f` remains the last Surface release in this checkout.
 The normal-loop loader `359fd813` is preserved with upstream `c9719289` in
@@ -32,11 +32,14 @@ The 96 public tool commands, 68 freshness/grant commands and eight matched
 artifacts pass. Complete ELF size remains 16,336 bytes. Read the
 [qualification guide](tests/resources/failure-scope/loops/admission/README.md).
 
-The paired sources now compose draft.72/contract83 for this narrow admission.
-Core implementation/ABI/grants and its reviewed C82 source remain unchanged.
-Regenerate/check both readers, run fresh affected cross-layer and browser/site
-gates, then fetch, publish the focused history and verify its board receipt.
-The local draft is not yet a published release.
+Paired draft.72/contract83 is saved at `095277d2`. Fresh verification passes
+391 standalone full-flow cases, 393 callable Reference/Rust cases and Core's
+225 fixtures / 23 oracle inputs / 47 native storage programs / four Rust-host
+inputs. The spec readers pass 16 layouts plus motion/offline/keyboard flows;
+focused documentation passes 40 layouts. Atlas fix `18e3ddc5` passes 408 pages
+and 72,406 local links. Core implementation/ABI/grants and its reviewed C82
+source remain unchanged. Fetch/reconcile, inspect outgoing commits, push and
+verify its board receipt. The checked local history still awaits publication.
 
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access
@@ -48,11 +51,11 @@ that does not establish their lifecycle state or resolve their discussions.
 
 This is a checkpoint for issue #15, not a replacement issue tracker. Saved local
 commits below are not remotely recoverable until published or explicitly handed
-off. The paired spec edit is now local and still awaits publication checks.
+off. The paired edit and all required checks pass locally; publication is next.
 
 | Outcome | Owner and state | Saved source, evidence and next action |
 | --- | --- | --- |
-| Bounded normal failure-cleanup loops, #21 | Shahzad/Codex; active, unpublished | Proposal `fcf17d09`, loader `359fd813`, integration `a9a2756d`. Frozen runtime/tool receivers `c81a7a19`/`f4fb2259`; 941 Python tests and all frozen normal runtime/tool/freshness/artifact gates pass at evidence checkpoint `b94668f3`. Finish the paired-reference, fresh cross-layer and reader checks, then publish the focused history. |
+| Bounded normal failure-cleanup loops, #21 | Shahzad/Codex; active, unpublished | Proposal `fcf17d09`, loader `359fd813`, integration `a9a2756d`. Frozen runtime/tool receivers `c81a7a19`/`f4fb2259`; 941 Python tests and all frozen normal runtime/tool/freshness/artifact gates pass at evidence checkpoint `b94668f3`. Paired draft `095277d2`, fresh cross-layer and reader checks now pass. Publish the focused history and reconcile the issue. |
 | Shared Core/spec outcomes #5/#6/#7 | Jeff/Core implementation; Surface compatibility review remains open | Exact issue bodies are requested through the authorized board relay. Core returned the paired-spec lane for #21. Do not claim these issues complete or edit their implementation from a chat summary. Review their actual source and acceptance conditions before composing any additional admission. |
 | Pure public export groups and optional bundles | Shahzad/Codex; published | `696cbf2f` includes the qualified normal products and backend study. See `tests/export-groups/README.md` and `BACKEND_COSTS.md`: actual 86 Reference/258 native bundle observations; matched 72-group/360-command costs. No outstanding implementation is hidden in this completed slice; fresh downstream compatibility remains a separate check. |
 | Structured word outcomes and borrowed-byte normal admission | Shahzad/Surface; deferred, separate outcome | Experimental source and independent qualification are retained in `PROGRESS.json` and the library/AV1 guides. Normal gates remain closed. Define a distinct bounded public contract and freeze its refusal/freshness/host cases before changing admission. This is not part of #21. |
@@ -61,7 +64,7 @@ off. The paired spec edit is now local and still awaits publication checks.
 There are no uncommitted branding, proof or research candidates in this checkout.
 Historical closed-loader receipts, failed receiver attempts and private-probe
 results keep their original provenance. Next executable step: qualify the saved
-paired draft and fresh cross-layer/readers without editing the frozen oracle.
+published ancestry and mandatory board receipt without editing the frozen oracle.
 
 
 The preceding phase is published in checkpoint `696cbf2f`. Private

@@ -1,13 +1,12 @@
-# Unpublished bounded loop admission delta
+# Bounded loop admission record
 
-This is the saved Surface semantic delta for issue #21. It is not the published
-language specification. The normal runtime, public-tool, freshness and artifact
-gates now pass at
-`b94668f3`. Both paired sources and the manifest are being composed for
-draft.72/contract83; publication still requires their generated-reader and
-affected cross-layer checks. See [qualification](README.md).
+This records the semantic delta for issue #21. The maintained rule is
+[S-OWNER-012](../../../../../spec/SPEC.md#s-owner-012), paired draft.72/contract83.
+Normal runtime, public-tool, freshness and artifact gates pass at `b94668f3`.
+The paired change is `095277d2`; fresh cross-layer and reader checks pass at
+their recorded pins. See [qualification](README.md).
 
-For S-OWNER-012, replace the blanket marked-loop exclusion with this exception:
+S-OWNER-012 replaces the blanket marked-loop exclusion with this exception:
 a standalone module with private synchronous resources may have one marked
 acquisition per loop-bearing function, outside every loop. That function has no
 incoming owner, chooses one policy, and returns its scalar Result with the exact
@@ -35,9 +34,7 @@ Saved candidate: the loader changes in `surface/compiler/modules.py`, three
 component groups now in `surface/tests/component/test_normal_loop_admission.py`, and deliberate
 updates to the older gate tests. All 934 Python tests passed before the upstream
 repository refactor. Normal runtime receiver `c81a7a19` and tool receiver
-`f4fb2259` were frozen before the loader change. Reconciliation and normal gates
-now pass, including 941 Python tests and the
-unchanged independent runtime oracles. Remaining work: generated paired readers,
-fresh affected cross-layer checks and publication. Historical closed-loader
-reports remain
-historical; editor recovery stays non-admitting until the source actually checks.
+`f4fb2259` were frozen before the loader change. Reconciliation, all 941 Python
+tests, unchanged independent oracles, paired readers and fresh cross-layer checks
+pass. Historical closed-loader reports remain historical; editor recovery stays
+non-admitting until the source actually checks.

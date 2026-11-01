@@ -1,10 +1,10 @@
 # Normal failure-cleanup loops
 
-The standalone/private loop candidate now passes its frozen public-tool,
-Reference/native, revision and artifact gates. The paired-reference update is
-still pending, so these records are **candidate qualification**, not a published
-language release. The [proposal](PLAN.md), [case manifest](cases.json) and
-[semantic delta](SPEC_DELTA.md) retain the narrow boundary and remaining work.
+The normal compiler admits the bounded standalone/private loop profile in
+[S-OWNER-012](../../../../../spec/SPEC.md#s-owner-012), paired draft.72/contract83.
+Its frozen public-tool, Reference/native, revision and artifact gates pass.
+The [original proposal](PLAN.md), [case manifest](cases.json) and
+[admission record](SPEC_DELTA.md) retain the narrow boundary and provenance.
 
 ## What ran
 

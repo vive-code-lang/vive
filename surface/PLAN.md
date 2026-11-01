@@ -8,8 +8,9 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 The [normal loop qualification](tests/resources/failure-scope/loops/admission/README.md)
 now passes the frozen runtime, public-tool, revision/grant and artifact gates.
-All 941 Python tests pass. Compose/check the paired draft.72/contract83, execute
-fresh affected cross-layer/readers, then publish and reconcile issue #21.
+All 941 Python tests and the paired draft.72/contract83 checks pass. Fresh
+standalone/callable/Core and reader/site gates pass; inspect and publish the
+focused history, then reconcile issue #21 against its acceptance conditions.
 Imported marked loops, public resources, pending duties and private operation
 units stay outside this slice. Unchanged 16,336-byte ELF files establish no
 complete deployment gain. Source/compiler/runtime pins remain in the receipts.
