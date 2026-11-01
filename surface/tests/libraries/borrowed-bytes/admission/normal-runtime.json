@@ -1,0 +1,32 @@
+{
+  "status": "frozen-before-clean-normal-runtime-qualification",
+  "accepted_sources": "candidate.json",
+  "source_correction": "candidate-corrections.json",
+  "accepted_edits": "normal-tools.json",
+  "accepted_runtime": "candidate-runtime.json",
+  "window_source": "../window-outcomes/source.vive",
+  "window_cases": "../window-outcomes/cases.json",
+  "window_guards": "../window-outcomes/guards.json",
+  "window_providers": [
+    "../window-outcomes/provider.vive",
+    "../window-outcomes/invalid-payload.vive"
+  ],
+  "window_bodies": {
+    "run": "{reply:=probe(last,input[first..last],first);match reply{Err(size)=>{return Err(size);}Ok(size)=>{return Ok(size,first,last);}}}",
+    "ignore": "{reply:=probe(last,input[first..last],first);copy:=reply;return true;}"
+  },
+  "av1_source": "../av1/program.vive",
+  "av1_oracle_freeze": "65255482",
+  "av1_entries": {
+    "header": 4,
+    "via": 4,
+    "window": 4,
+    "ignore": 2,
+    "repeated": 4
+  },
+  "new_and_edited_artifacts": 36,
+  "av1_artifacts": 10,
+  "expected_reference_observations": 9266,
+  "expected_native_observations": 28734,
+  "limits": "Actual normal CLI original/edited consumers and actual Core/reference/native paths. Preserve all earlier literal oracles and4381-header tape. Reuse original Source-tag projections,not compiler-generated answers. Three native modes;guard pages and false-output sentinels for window/ordinary consumers. No performance or native-proof claim."
+}
