@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f7ec09887579c2b9337562fef503a996f5a39c6e",
+  "reviewed_commit": "a150d7a896753fad8322ed65aad2440016a7fb4f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2104,5 +2104,5 @@
       "path": "core/runtime/frame-values.h"
     }
   ],
-  "review_reason": "Reviewed source-located flow and capability failures and refusal propagation on the common frontend. The linked service, collection misuse, propagated refusal and full Lean audit exercised this revision."
+  "review_reason": "Reviewed canonical procedure syntax, nominal and value bindings, protocol grants, specialized scheduler and general worker lowering, host observations and source diagnostics. Verified previous admission across 946 inputs, all 48 service receipts, joined workers, aggregate-owner disposal, byte regions and callable ABI behavior."
 }
