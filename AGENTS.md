@@ -55,7 +55,7 @@ On Jeff’s team, share one commit link when a change lands or needs review. Int
 
 ## Maintained language specifications
 
-The paired references are `surface/spec/SPEC.md` and `core/spec/SPEC.md`, with committed generated `SPEC.html` editions beside them. Read `docs/spec/README.md` before language/interface changes. Surface S0 remains a candidate beyond the implemented scalar-0 development subset, not a production syntax freeze. Keep Core's System, typed-storage, read-only Rust-host and traversal/model profiles distinct.
+The paired references are `surface/spec/SPEC.md` and `core/spec/SPEC.md`, with committed generated `SPEC.html` editions beside them. Read `docs/spec/README.md` before language/interface changes. Surface S0 remains a candidate beyond the implemented scalar-0 development subset, not a production syntax freeze. Keep Core's System, typed-storage, read-only Rust-host and traversal/model evidence distinct. Ordinary Core procedures use the common frontend and checked frame described in `core/DESIGN.md`. The scheduler model and host adapters have their own proof and ABI boundaries.
 
 Any semantic, grammar, custody, access, outcome, capability, visibility, ABI or admission change must review both specs and the shared `docs/spec/compatibility.json` contracts. Update both where affected; record why the companion remains compatible when only one side changes. Preserve stable VC/SF/RP IDs, feature guarantees and the SSH example. Never equate editorial parity with a working connector or a proof of native correctness.
 
