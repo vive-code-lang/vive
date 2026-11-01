@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: execute admitted Bool and empty-call counterexamples
+## Current: define the bounded normal word admission contract
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -68,12 +68,20 @@ same observation counts do not qualify that broader candidate. Header lists
 use `in -`; zero-operand call lists stay empty. Actual Core admission disproved
 an initial rendering hypothesis; production compilation is unchanged.
 
-The mutator/receiver is implemented in `edge-values/mutations.py`. Next execute
-the five wrong translations frozen at `f66f1e3f`:
-30 changed programs / 30 Reference / 90 native planned observations. Their actual
-Core-admission preflight passes, but behavioral execution remains unrun. Then
-review a separate normal word contract with malformed/stale-provider/grant/host
-and Fault controls before changing admission.
+The five wrong translations frozen at `f66f1e3f` now also pass at
+`e11f62c6` / tools `76574402`: all30 changed programs admit through actual
+Core, then differ from unchanged literals in30 Reference/90 native executions.
+The307 commands, original/changed Core and observations are retained. Four
+validation groups cover missing/altered evidence, weaker builds and false
+map/admission/input-arity authority. No original source map is claimed to describe
+changed Core. A three-input assumption in the copied receipt validator was
+corrected to the exact frozen case arity; original answers/runtime were unchanged.
+
+All968 Python tests, paired contract83 checks and20 focused Chromium layouts
+pass; the latest atlas checks413 pages/73,293 local links. Next execute the
+[normal word admission gates](tests/libraries/multi-output/ADMISSION.md),
+starting with independent declaration/ABI neighbors,
+provider/edit/grant freshness and host/Fault controls before changing admission.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.

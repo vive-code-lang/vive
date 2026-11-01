@@ -55,8 +55,16 @@ commit. Production Surface compilation, Core and paired specs are unchanged.
 
 This finite profile is not every mixed-pattern pair, a full-word arithmetic
 extension, stateful/provider-effect qualification, native proof, deployment-size
-win or whole-agent minimum 2× result. The [frozen wrong translations](mutants.json)
-have a separate execution gate; report-corruption tests cannot replace it.
+win or whole-agent minimum 2× result. The [five wrong translations](mutants.json), frozen at `f66f1e3f`, now also
+pass their separate gate at `e11f62c6` / tools `76574402`: all 30 changed programs
+pass Core admission and differ from the unchanged source oracle in 30 Reference /
+90 native observations. They remove an ignored Bool guard, normalize truthy
+values, skip an ignored invalid zero-input call, poison empty padding and swap
+valid Bool fields. Their [receipts](../../../../../docs/research/results/structured-word-calls/edge-values/admitted-mutations.json)
+retain all 307 commands, original/changed Core and observations. Original maps
+describe only the original programs. Four evidence groups reject altered or
+missing work, weaker builds and false map/admission/input-arity authority.
+Report-corruption tests remain distinct from executing the wrong programs.
 Normal admission additionally needs an independently reviewed public contract,
 malformed declarations, provider/edit/grant freshness and host/Fault controls.
 
@@ -68,6 +76,10 @@ Use a clean source pin, matching built Core tools and a fresh ignored directory:
 .venv/bin/python surface/tests/cross_layer/word_edges.py \
   --lake PATH_TO_CORE_LAKE --core-tools-built-from BUILD_REV \
   --artifacts .local/word-edge/replay
+
+.venv/bin/python surface/tests/libraries/multi-output/edge-values/mutations.py \
+  --lake PATH_TO_CORE_LAKE --core-tools-built-from BUILD_REV \
+  --artifacts .local/word-edge/counterexamples
 ```
 
 The runner appends receipts and atomically updates progress. Interrupted or

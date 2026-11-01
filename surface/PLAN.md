@@ -18,8 +18,9 @@ The [bounded32 Bool/zero-input profile](tests/libraries/multi-output/edge-values
 now passes at `51457288` / tools `76574402`: 17,290 Reference / 51,870 native,
 980 Core admissions and 210 normal refusals. The original full-word candidate
 stays separate with 576 deferred raw-source cases; its answers are unchanged.
-Next execute the five admitted wrong-translation predictions frozen at
-`f66f1e3f`, then review a distinct bounded normal word contract with malformed
+The five predictions frozen at `f66f1e3f` now pass at `e11f62c6`:30 Reference/
+90 native detections after actual Core admission. Next review a distinct bounded
+[normal word contract](tests/libraries/multi-output/ADMISSION.md) with malformed
 prototypes, provider/edit/grant freshness and host/Fault controls. Whole-agent
 minimum 2× and the broader byte/host/resource/concurrency gates remain separate;
 no normal admission follows from these internal matrices.

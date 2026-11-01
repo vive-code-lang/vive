@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-edge-runtime-qualified-mutator-ready-unrun",
-    "summary": "Bounded32 edge source51457288/tools76574402 passes17290 Reference/51870 native,980 Core admissions/210 normal CLI refusals,50 original-route comparisons. Complete receipts retained;32 observer controls and five evidence groups pass. Candidate04cf8ada keeps576 deferred wide raw-source cases. Five frozen wrong translationsf66f1e3f pass30 Core-admission preflights but30 Reference/90 native behavior execution is unrun. Core/compiler/spec/normal gates unchanged; GitHub relay pending.",
+    "status": "word-edge-runtime-and-admitted-mutations-qualified",
+    "summary": "Bounded32 edge source51457288/tools76574402 passes17290 Reference/51870 native,980 Core admissions,210 normal refusals and50 old-route comparisons. Frozen wrong programse11f62c6 pass30 Core admissions/30 Reference/90 native detections; all307 commands and changed/original programs retained with four corruption-test groups. Candidate04cf8ada still defers576 broad raw-source cases. Next review normal word admission declaration/ABI/freshness/grant/host/Fault gates. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -309,9 +309,9 @@
       "surface/tests/unit/test_word_edge_oracle.py"
     ],
     "next": [
-      "Execute the committed Bool/empty-call mutator from a clean pin; require30 actual Core admissions and exact predicted divergence in30 Reference/90 native observations.",
-      "Retain corruption-tested mutation evidence and publish focused checkpoint with verified board receipt; keep deferred raw64 cases unqualified.",
-      "Review a bounded normal word admission contract with declaration/freshness/grant/host/Fault controls; reconcile GitHub acceptance through the authorized Discord relay."
+      "Run affected evidence/Python/docs checks and publish the focused result with verified mandatory board receipt.",
+      "Execute the bounded normal structured-word ADMISSION.md gates one at a time, starting with frozen independent declaration/ABI neighbors; keep default admission closed.",
+      "Reconcile actual GitHub issue/PR bodies and acceptance via the authorized Discord relay; do not claim comments or closure without confirmation."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1613,7 +1613,7 @@
       }
     },
     "word_edge_values": {
-      "status": "bounded32-runtime-qualified-mutations-pending",
+      "status": "bounded32-runtime-and-admitted-mutations-qualified",
       "plan": "surface/tests/libraries/multi-output/edge-values/PLAN.md",
       "corpus": "surface/tests/libraries/multi-output/edge-values/cases.json",
       "modules": 70,
@@ -1640,7 +1640,7 @@
       "mutant_freeze": "f66f1e3f",
       "planned_mutant_reference": 30,
       "planned_mutant_native": 90,
-      "full_python_tests": 964,
+      "full_python_tests": 968,
       "static_docs": {
         "pages": 412,
         "links": 73117
@@ -1659,10 +1659,22 @@
       "observer_checks": 32,
       "observer_builds": 8,
       "evidence_groups": 5,
-      "admitted_mutations_qualified": false,
+      "admitted_mutations_qualified": true,
       "mutant_preflight_admissions": 30,
       "mutant_receiver": "surface/tests/libraries/multi-output/edge-values/mutations.py",
-      "mutant_implementation_status": "implemented-behavior-unrun"
+      "mutant_implementation_status": "behavior-qualified",
+      "mutant_source": "e11f62c65e071fa175775924d1698f4bd6c960f6",
+      "mutant_reference": 30,
+      "mutant_native": 90,
+      "mutant_commands": 307,
+      "mutant_evidence_groups": 4,
+      "mutant_records": "docs/research/results/structured-word-calls/edge-values/admitted-mutations.json",
+      "next_admission_plan": "surface/tests/libraries/multi-output/ADMISSION.md",
+      "final_static_docs": {
+        "pages": 413,
+        "links": 73293
+      },
+      "final_reader_layouts": 20
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
