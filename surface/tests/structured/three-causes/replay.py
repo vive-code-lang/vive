@@ -16,7 +16,7 @@ TESTS = ROOT / 'surface/tests'
 sys.path.insert(0, str(TESTS))
 from parameters.replay import wanted
 from propagation.transport import caller
-from test_outcome_inference import reverse_functions
+from component.test_outcome_inference import reverse_functions
 
 
 def main():

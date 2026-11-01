@@ -102,7 +102,7 @@ def main():
             changed[profile] = dict(compared=len(bad), different=differences)
         drift.append(dict(mutant=mutant, identical_complete_query=True, differing_observations=changed))
     changes = subprocess.check_output(['git', 'status', '--porcelain', '--',
-        'surface/authoring/operations', 'surface/tests/test_operation_context.py'], cwd=ROOT, text=True).splitlines()
+        'surface/authoring/operations', 'surface/tests/component/test_operation_context.py'], cwd=ROOT, text=True).splitlines()
     result = dict(status='dirty-preflight' if changes else 'counted-offline-checked-context',
         accounting_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         working_changes=changes, tokenizer='tiktoken '+tiktoken.__version__,

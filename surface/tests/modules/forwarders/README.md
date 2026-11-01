@@ -26,7 +26,7 @@ an admitted mutation that changes a bound literal. Candidate resource/provider
 graphs remain unsupported. Existing resource modules and ordinary explicit
 signatures retain their separate qualified behavior.
 
-`surface/tests/test_forwarders.py` checks the authored APIs, located refusals,
+`surface/tests/component/test_forwarders.py` checks the authored APIs, located refusals,
 source maps, dependency changes, declaration context and editor refusal. The
 linker caps synthesized formal/argument positions at 8,192 across the complete
 graph before building forwarding bodies, including unused declarations.

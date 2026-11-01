@@ -121,7 +121,7 @@ def run(args):
         core_tools_built_from=built,
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
             'core', 'surface/compiler', 'surface/tools', 'surface/tests/editing/provider-snapshot',
-            'surface/tests/test_provider_snapshot.py'], cwd=ROOT, text=True).strip()),
+            'surface/tests/component/test_provider_snapshot.py'], cwd=ROOT, text=True).strip()),
         scope='Eight real-loader controls; transport/budget/refresh controls run separately as unit tests',
         cases=records, status='pass', source_identity='Local canonical paths plus exact UTF-8; raw paths excluded from receipt')
     args.report.write_text(json.dumps(report, indent=2)+'\n')

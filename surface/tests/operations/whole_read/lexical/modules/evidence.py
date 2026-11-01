@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 import re
 
-from surface.tests.test_operation_lexical_module_evidence import module_replay
+from surface.tests.retained_evidence.test_operation_lexical_module_evidence import module_replay
 from surface.tests.operations.whole_read.lexical.evidence import source_contract, validate
-from surface.tests.test_operation_lexical_provider_edits import validate as validate_edits
+from surface.tests.retained_evidence.test_operation_lexical_provider_edits import validate as validate_edits
 from surface.tests.operations.retire.evidence import commands, passed
 
 ROOT = Path(__file__).resolve().parents[6]

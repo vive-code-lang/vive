@@ -10,7 +10,7 @@ from surface.compiler.frontend import Diagnostic,Emitter
 from surface.compiler.modules import load
 from surface.compiler.ownership import check_ownership
 from surface.compiler.shared import emit_shared
-from surface.tests.test_loop_failure_scopes import HERE,library,source
+from surface.tests.component.test_loop_failure_scopes import HERE,library,source
 from surface.tools import context
 
 closed=importlib.import_module('surface.tests.resources.failure-scope.loops.admission.closed')
@@ -48,7 +48,7 @@ class NormalLoopAdmission(unittest.TestCase):
                 self.assertEqual(caught.exception.code,case['code'],str(caught.exception))
 
     def test_existing_non_loop_scope_and_explicit_loops_keep_exact_products(self):
-        from surface.tests.test_failure_scope_loader import library as choices,HERE as choice_dir
+        from surface.tests.component.test_failure_scope_loader import library as choices,HERE as choice_dir
         texts=[((choice_dir/'client.vive.in').read_text().replace('@POLICY@','keep'),choices())]
         texts += [((HERE/('manual-'+policy+'.vive')).read_text(),library()) for policy in ('keep','replace')]
         for text,provider in texts:

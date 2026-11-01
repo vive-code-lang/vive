@@ -71,7 +71,7 @@ def main():
         result['cases'].append({**case, 'outcomes': outcomes})
     result.update(expected_cases=len(cases), exports=sorted({case['entry'] for case in cases}),
         source_paths=result['source_paths'] + ['surface/vive',
-            'surface/tests/exports.py', 'surface/tests/summarize_exports.py', 'surface/tests/oracles.py',
+            'surface/tests/cross_layer/exports.py', 'surface/tests/summarize_exports.py', 'surface/tests/oracles.py',
             'surface/tests/programs/scalars.vive', 'surface/tests/programs/export_zero.vive',
             'surface/spec/examples/sum.vive'],
         controls={'zero_argument_success': 3, 'zero_argument_trap': 'false; result unchanged',

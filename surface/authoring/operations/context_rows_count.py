@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from surface.authoring.operations.context_cards import tabulate, untabulate, TABLE_LEGEND
 from surface.authoring.operations.context_rows import pack, unpack, LEGEND
-from surface.tests.test_operation_lexical_direct import expand
+from surface.tests.retained_evidence.test_operation_lexical_direct import expand
 from surface.tests.operations.whole_read.lexical.evidence import validate
 
 serialize = lambda value: json.dumps(value, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
