@@ -60,7 +60,9 @@ Its 17,290 Reference / 51,870 native observations are planned and unrun. Bounded
 zero-formal preflight passes8 Reference/24 native observations. Core headers use
 `in -`; calls have empty operand lists. The suspected rendering bug was disproved
 and the temporary edit reverted before commit; production compilation is unchanged.
-Implement the full receiver, then execute and retain the full
+The full receiver is implemented at `surface/tests/cross_layer/word_edges.py`.
+Five wrong-translation predictions are separately frozen at `f66f1e3f`; their
+30 Reference/90 native executions remain unrun. Execute and retain the full
 behavior gate before defining a bounded normal word contract.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the

@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-edge-fixtures-ready-full-receiver-unrun",
-    "summary": "Numeric arities are published0181ebae. Edge candidate04cf8ada remains unimplemented beyond scalar-0 numeric bounds; its independent literals stay unchanged. Bounded32 selection freezes2084 original+576 new boundary literals, deferring576 wide-source cases. Four oracle groups/26 unit tests pass. Actual edge execution remains unrun. Empty-formal Core serialization requires a focused repair. Core/spec/normal gates unchanged; GitHub relay pending.",
+    "status": "word-edge-receiver-ready-unrun",
+    "summary": "Bounded32 edge receiver implemented, actual full execution unrun. All959 Python tests and20 focused reader layouts pass;411 pages/72938 links checked. Candidate04cf8ada keeps its576 deferred full-range source cases; bounded profilea34cc032 freezes2084 original+576 new literals. Independent fixtures and0-input observer pass8 Reference/24 native preflight controls; production compiler/Core/specs and normal word/byte gates unchanged. Authorized GitHub relay remains pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -309,9 +309,9 @@
       "surface/tests/unit/test_word_edge_oracle.py"
     ],
     "next": [
-      "Implement independent provider/source/manual fixtures and an exact-arity native observer for the frozen Bool/zero-input corpus.",
-      "Execute actual Core/Reference/native qualification from a clean source pin; retain wrong-translation and unchanged-normal-refusal controls before proposing admission.",
-      "Reconcile current GitHub issues/PR discussions through the authorized Discord relay or connected GitHub plugin."
+      "Execute the bounded32 full receiver from a clean pin into a fresh ignored directory; preserve the576 deferred broad-candidate cases.",
+      "Retain and independently validate every selected source/manual/Core/Reference/native receipt and normal CLI refusal; implement the frozen admitted wrong-program gate.",
+      "Reconcile current GitHub issues/PR bodies and comments through the authorized Discord relay or connected plugin; continue beyond checkpoints."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1613,7 +1613,7 @@
       }
     },
     "word_edge_values": {
-      "status": "bounded32-oracle-frozen-before-runtime",
+      "status": "bounded32-receiver-implemented-unrun",
       "plan": "surface/tests/libraries/multi-output/edge-values/PLAN.md",
       "corpus": "surface/tests/libraries/multi-output/edge-values/cases.json",
       "modules": 70,
@@ -1622,7 +1622,7 @@
       "planned_reference": 17290,
       "planned_native": 51870,
       "oracle_groups": 4,
-      "unit_tests": 26,
+      "unit_tests": 27,
       "normal_admission": false,
       "candidate_freeze": "04cf8ada",
       "bounded_profile": "surface/tests/libraries/multi-output/edge-values/bounded32.json",
@@ -1634,7 +1634,18 @@
       "zero_formal_reference_preflight": 8,
       "zero_formal_native_preflight": 24,
       "structured_component_tests": 8,
-      "preflight_correction": "Core headers use in - for an empty formal list; call operand lists remain empty. Suspected production rendering bug disproved by actual admission; temporary edit reverted before commit. Core/production compiler unchanged."
+      "preflight_correction": "Core headers use in - for an empty formal list; call operand lists remain empty. Suspected production rendering bug disproved by actual admission; temporary edit reverted before commit. Core/production compiler unchanged.",
+      "receiver": "surface/tests/cross_layer/word_edges.py",
+      "mutant_manifest": "surface/tests/libraries/multi-output/edge-values/mutants.json",
+      "mutant_freeze": "f66f1e3f",
+      "planned_mutant_reference": 30,
+      "planned_mutant_native": 90,
+      "full_python_tests": 959,
+      "static_docs": {
+        "pages": 411,
+        "links": 72938
+      },
+      "reader_layouts": 20
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
