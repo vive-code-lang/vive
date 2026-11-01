@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frame.WordGraph
+import Vive.Values.KeyLower.SourceGraph
 import Vive.Optimize.Plan
 import Vive.Optimize.SilentReturns
 import Vive.Optimize.LoopVersion
@@ -87,8 +88,11 @@ def lower (graph : Checked) (root : String) (freshBanks : Bool) : Result (Checke
     let q ← worker table[p.id]! p
     replacements := replacements.insert q.decl.name q
     facts := facts.insert q.decl.name {bounded := p.bounded, saved := saved.mayHold p.id, version := version p}
-  let procs := if views.all Option.isSome then kept.map (fun p => replacements.get! table[p.id]!.decl.name)
-    else graph.procs.map fun q => replacements.getD q.decl.name q
-  return ({graph with procs},facts)
+  if views.all Option.isSome then
+    return ({graph with procs := kept.map fun p => replacements.get! table[p.id]!.decl.name}, facts)
+  if kept.isEmpty then return (graph, facts)
+  let graph := {graph with procs := graph.procs.map fun q => replacements.getD q.decl.name q}
+  let reachable := Std.HashSet.ofList ((← KeyLower.instances graph root).map (·.name))
+  return ({graph with procs := graph.procs.filter fun q => reachable.contains q.decl.name}, facts)
 
 end Vive.Values.Native.WordFlow

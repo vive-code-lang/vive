@@ -66,7 +66,8 @@ def main():
         deep.write_text(tails.read_text().replace("set count 16", "set count 250000"))
         program = work / "deep.c"
         program.write_text(run(native, "--observe", deep))
-        run(shutil.which("clang") or cc, *flags, "-O0", "-DVIVE_OBSERVE=1", program, runtime, "-o", work / "deep")
+        clang = cc if "clang" in run(cc, "--version").lower() else shutil.which("clang", path=os.defpath)
+        run(clang or cc, *flags, *(["-O0"] if clang else []), "-DVIVE_OBSERVE=1", program, runtime, "-o", work / "deep")
         assert json.loads(run(work / "deep"))["rows"][2]["word"] == 73
         service(FIXTURES / "aggregate.vive",
                 [([], "ok", [None, None, 4]), (["--deny", "0", "0"], "err", [None, None, 0])],

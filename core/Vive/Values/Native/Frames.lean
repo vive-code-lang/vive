@@ -13,6 +13,8 @@ inductive Tail where
 structure Frames where
   banks : Std.HashSet String := {}
   runtime : Bool := false
+  channel : Bool := false
+  mayWait : Bool := false
   silent : Std.HashMap String Bool := {}
   privateBanks : Std.HashMap String Nat := {}
   tails : Std.HashMap (String × Nat) Tail := {}
@@ -22,6 +24,7 @@ def Frames.banked (frames : Frames) (name : String) := frames.banks.contains nam
 
 def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true) : Frames := Id.run do
   let saves := !freshBanks || graph.procs.any fun p => p.code.any fun i => i matches .step (.bank (.save ..)) ..
+  let procedures := Std.HashMap.ofList (graph.procs.map fun p => (p.decl.name,p))
   let mut frames : Frames := {}
   let mut callers : Std.HashMap String (List String) := {}
   for p in graph.procs do
@@ -34,8 +37,16 @@ def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (
           | .bank .cleanup => saves
           | .alloc .. | .fromWords .. | .reserve .. | .move .. => observe || saves
           | _ => false
+        match op with
+        | .protocol (.inl (.recvWord wait _)) | .protocol (.inl (.sendWord wait _))
+        | .protocol (.inl (.channel (.send wait _))) | .protocol (.inl (.channel (.recv wait _))) =>
+          frames := {frames with channel := true, mayWait := frames.mayWait || wait}
+        | .protocol (.inl (.channel _)) => frames := {frames with channel := true}
+        | .protocol (.inr (.inl .poll)) => frames := {frames with mayWait := true}
+        | _ => pure ()
         if needsBank then frames := {frames with banks := frames.banks.insert p.decl.name}
-        if needsBank || (op matches .bank _ | .choice | .protocol _) then frames := {frames with runtime := true}
+        let callsRuntime := op matches .bank (.copy ..) | .bank (.views ..) | .choice | .protocol _
+        if needsBank || callsRuntime then frames := {frames with runtime := true}
   let mut pending := frames.banks.toList
   for _ in [:graph.procs.length] do
     let name :: rest := pending | break
@@ -51,7 +62,7 @@ def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (
     for (ins,pc) in p.code.toList.zipIdx do
       let .step (.call name _ actuals []) .. := ins | continue
       unless p.decl.body[pc]!.tailCall && actuals == List.range p.decl.args.length do continue
-      let some callee := graph.findProc? name | continue
+      let some callee := procedures[name]? | continue
       let signature := fun (q : CheckedProc) => q.decl.args.map fun s => (s.ty, s.live && s.ty.isBorrowed)
       let same := frames.banked p.decl.name == frames.banked name &&
         inputs.getD p.decl.name [] == inputs.getD name [] && signature p == signature callee &&
@@ -69,7 +80,7 @@ def Frames.lower (graph : Checked) (inputs : InputPlan) (faulty : List String) (
         | some (.jump dst) => pc := dst
         | some (.step (.call name _ _ []) ..) =>
           if !q.decl.body[pc]!.tailCall then break
-          let some callee := graph.findProc? name | break
+          let some callee := procedures[name]? | break
           q := callee
           pc := 0
         | _ => break

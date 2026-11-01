@@ -28,8 +28,12 @@ def Emitter.place (e : Emitter) (i : Nat) : String :=
 def Emitter.bank (_ : Emitter) (i : Nat) : String := s!"banks[{i}]"
 
 def Emitter.bankActuals (e : Emitter) (target : String) (args : List Nat) : List String :=
-  if !e.frames.banked target then [] else if args.isEmpty then ["NULL"] else
-    ["(struct vive_row *[]){" ++ String.intercalate ", " (args.map e.bank) ++ "}"]
+  if !e.frames.banked target then [] else
+    match args with
+    | [] => ["NULL"]
+    | first :: _ =>
+      if args == List.range' first args.length then [if first == 0 then "banks" else s!"(banks + {first})"]
+      else ["(struct vive_row *[]){" ++ String.intercalate ", " (args.map e.bank) ++ "}"]
 
 def Emitter.arg (e : Emitter) : Arg → String :=
   C.word fun i => if e.lowWords.contains i then "((uint64_t)" ++ e.place i ++ ")" else e.place i

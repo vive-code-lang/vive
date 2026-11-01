@@ -304,7 +304,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     let l ← Lowering.prepare root.program root.decl.name layout.namePrefix false (hostLayout := some layout)
     let code ← l.owningUnit (symbol stem) (wrapper l root args stem)
     return ((stem ++ ".c", code), l.frames.runtime)
-  let runtime := if units.any (·.2) then [("frame_runtime.c", "#include \"runtime.c\"\n")] else []
+  let runtime := if units.any (·.2) then [("frame-runtime.c", "#include \"runtime.c\"\n")] else []
   let byteGeometry := if plans.any (fun (_,args,_) => args.any (·.caller == .sharedBytes)) then
     "  printf(\"@bytes %zu %zu\\n\", sizeof(vv_bytes), _Alignof(vv_bytes));\n" else ""
   let dropBodies := nativeOwners.map fun owner =>

@@ -131,58 +131,57 @@ private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
 
 def Emitter.joinTrampoline (e : Emitter) (p : Checked) (s : Parallel.Site) : Result String := do
   let name := e.joinName s.gate
-  let callee ← lookupProc p s.left.name
-  let values := e.inputsByName[s.left.name]?.getD []
-  let channel := p.procs.any fun q => q.code.any fun
-    | .step (.protocol (.inl _)) .. => true
-    | _ => false
+  let callee ← lookupProc p s.right.name
+  let values := e.inputsByName[s.right.name]?.getD []
+  let channel := e.frames.channel
   let fields := callee.decl.args.zipIdx.map fun (formal,j) =>
     let field := if values.contains j then " s" else " *s"
     let qual := if !values.contains j && formal.ty.isBorrowed && formal.live then "const " else ""
     "  " ++ qual ++ e.layout.ctype formal.ty ++ field ++ toString j ++ ";"
-  let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
-  let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", "
-    ((if e.frames.banked s.left.name then ["frame->banks"] else []) ++ args) ++ ")"
-  return String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.left.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+  let args := s.right.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
+  let invoke := procName e.layout.namePrefix e.names s.right.name ++ "(" ++ String.intercalate ", "
+    ((if e.frames.banked s.right.name then ["frame->banks"] else []) ++ args) ++ ")"
+  return String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
     "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
     "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
-    (if channel then "  vive_channel_local = frame->channel;\n" else "") ++ "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
+    (if channel then "  vive_channel_local = frame->channel;\n" else "") ++ "  frame->ok = " ++ invoke ++ ";"] ++ (if channel then ["  frame->channel = vive_channel_local;"] else []) ++ ["  return NULL;", "}"])
 
 def Emitter.joined (e : Emitter) (p : Checked) (s : Parallel.Site) : Result Statement := do
   let name := e.joinName s.gate
-  let channel := p.procs.any fun q => q.code.any fun
-    | .step (.protocol (.inl _)) .. => true
-    | _ => false
-  let fields := String.intercalate ", " (e.bankActuals s.left.name s.left.slots ++ (← e.joinActuals p s.left) ++
-    (if channel then ["vive_channel_local"] else []) ++ ["false"])
-  let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++
-    String.intercalate ", " (e.bankActuals s.right.name s.right.slots ++ (← e.joinActuals p s.right)) ++ ")"
+  let channel := e.frames.channel
+  let actuals := fun (arm : Parallel.Arm) => do
+    return e.bankActuals arm.name arm.slots ++ (← e.joinActuals p arm)
+  let call := fun (arm : Parallel.Arm) (args : List String) =>
+    procName e.layout.namePrefix e.names arm.name ++ "(" ++ String.intercalate ", " args ++ ")"
+  let left := call s.left (← actuals s.left)
+  let rightArgs ← actuals s.right
+  let right := call s.right rightArgs
   let total := e.proc.decl.body[s.gate]!.totalFork
   if total then
-    let left := e.frames.silent[s.left.name]?
+    let lhs := e.frames.silent[s.left.name]?
     let rhs := e.frames.silent[s.right.name]?
-    if let some l := left then
+    if let some l := lhs then
       if let some r := rhs then return go (s.continuation l r)
       return cond right (s.continuation l true) (s.continuation l false)
     if let some r := rhs then
-      let args := e.bankActuals s.left.name s.left.slots ++ (← e.joinActuals p s.left)
-      let call := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
       let edge := cond "ok" (s.continuation true r) (s.continuation false r)
       if channel then
-        return "{ struct vive_channel_observation saved = vive_channel_local; bool ok = " ++ call ++ "; vive_channel_local = saved; " ++ edge ++ " }"
-      return cond call (s.continuation true r) (s.continuation false r)
-  let mayWait := p.procs.any fun q => q.code.any fun
-    | .step (.protocol (.inl (.recvWord true _))) .. | .step (.protocol (.inl (.sendWord true _))) ..
-    | .step (.protocol (.inl (.channel (.send true _)))) .. | .step (.protocol (.inl (.channel (.recv true _)))) ..
-    | .step (.protocol (.inr (.inl .poll))) .. => true
-    | _ => false
-  let failed := if !total then go s.unstarted else if mayWait then "_Exit(70);" else
-    Statement.text ("{ " ++ name ++ "(&frame); " ++ (if channel then "vive_channel_local = frame.channel; " else "") ++ "thread_started = false; }")
-  return Statement.join "\n" ["{", "  bool thread_started = true;", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
-    "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ failed,
-    "  bool right_ok = " ++ right ++ ";", "  if (thread_started && pthread_join(thread, NULL)) abort();",
-    "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
-    "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
+        return "{ struct vive_channel_observation saved = vive_channel_local; bool ok = " ++ left ++ "; vive_channel_local = saved; " ++ edge ++ " }"
+      return cond left (s.continuation true r) (s.continuation false r)
+  let fields := String.intercalate ", " (rightArgs ++ (if channel then ["vive_channel_local"] else []) ++ ["false"])
+  let start := "pthread_create(&thread, NULL, " ++ name ++ ", &frame)"
+  let join := "if (pthread_join(thread, NULL)) abort();" ++ (if channel then " vive_channel_local = frame.channel;" else "")
+  let serial := total && !e.frames.mayWait
+  let failed : Statement := if total then "_Exit(70);" else go s.unstarted
+  let dispatch : Statement := if serial then "bool started = !" ++ start ++ ";"
+    else "if (" ++ start ++ ") " ++ failed
+  let finish := if serial then "if (started) { " ++ join ++ " } else { " ++
+      (if channel then "vive_channel_local = frame.channel; " else "") ++ "frame.ok = " ++ right ++ "; }"
+    else join
+  return Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
+    "  " ++ dispatch, "  bool left_ok = " ++ left ++ ";", "  " ++ finish,
+    "  if (left_ok) { " ++ cond "frame.ok" s.both s.leftOnly ++ " }",
+    "  " ++ cond "frame.ok" s.rightOnly s.neither, "}"]
 
 /-- Keep observable intermediate words, including aliases with the result.
     Keep the scalar path when the host cannot establish which side of the lane boundary the count falls on. -/
@@ -536,8 +535,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let (actuals, guards) ← e.callActuals name callee.decl.args args windows
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
-    let identity := args == List.range e.argumentCount
-    let banks := if identity && e.frames.banked name then ["banks"] else e.bankActuals name args
+    let banks := e.bankActuals name args
     let arguments := "(" ++ String.intercalate ", " (banks ++ actuals.toList) ++ ")"
     let invocation := target ++ arguments
     if let some tail := e.frames.tails[(e.proc.decl.name,pc)]? then

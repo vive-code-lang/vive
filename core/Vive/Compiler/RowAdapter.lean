@@ -15,7 +15,7 @@ def unit (program : Compiler.Program) (name symbol : String) (freshBanks : Bool)
   let unit ← l.render
   let args := q.decl.args.zipIdx
   let locals := args.map fun (s,i) =>
-    let initial := if !s.live then "{0}" else if s.ty == .owner then s!"lend_owner(&rows[{i}])" else s!"words[{i}]"
+    let initial := if !s.live then "{0}" else if s.ty == .owner then s!"take_owner(&rows[{i}])" else s!"words[{i}]"
     s!"  {l.layout.ctype s.ty} a{i} = {initial};"
   let rows := "(struct vive_row *[]){" ++ String.intercalate ", " (args.map fun (_,i) => s!"&rows[{i}]") ++ "}"
   let banks := if !l.frames.banked name then [] else [if args.isEmpty then "NULL" else rows]
@@ -26,7 +26,7 @@ def unit (program : Compiler.Program) (name symbol : String) (freshBanks : Bool)
   let outputs := args.filterMap fun (s,i) =>
     let yes := q.decl.liveOnExit true s
     let no := q.decl.liveOnExit false s
-    let assign := if s.ty == .owner then s!"return_owner(&rows[{i}], a{i});" else s!"words[{i}] = a{i};"
+    let assign := if s.ty == .owner then s!"put_owner(&rows[{i}], a{i});" else s!"words[{i}] = a{i};"
     if !yes && !no then none else some ("  " ++ (if yes && no then "" else if yes then "if (ok) " else "if (!ok) ") ++ assign)
   let wrapper := C.function ("static bool " ++ symbol ++ "(struct vive_row *rows, uint64_t *words)")
     ((locals ++ [invoke] ++ outputs ++ ["  return ok;"]).map C.Statement.text)
@@ -34,11 +34,11 @@ def unit (program : Compiler.Program) (name symbol : String) (freshBanks : Bool)
 
 def header := String.intercalate "\n" [
   "#include \"service-values.h\"",
-  "static vv_owner lend_owner(struct vive_row *r) {",
+  "static vv_owner take_owner(struct vive_row *r) {",
   "  vv_owner o = {.data = r->v.owner.cells, .len = r->v.owner.length};",
   "#if VIVE_OBSERVE", "  o.issued = true; o.bank = r->bank; o.epoch = r->v.owner.epoch;", "#endif",
-  "  return o;", "}",
-  "static void return_owner(struct vive_row *r, vv_owner o) {", "  r->v.owner.cells = o.data; r->v.owner.length = o.len;",
+  "  r->v.word = 0;", "  return o;", "}",
+  "static void put_owner(struct vive_row *r, vv_owner o) {", "  r->v.owner.cells = o.data; r->v.owner.length = o.len;",
   "#if VIVE_OBSERVE", "  r->v.owner.epoch = o.epoch;", "#endif", "}"]
 
 end Vive.Compiler.RowAdapter

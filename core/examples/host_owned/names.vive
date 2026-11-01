@@ -5,8 +5,11 @@ proc owners in plain:owner buffer:buffer<word> cells:slots<word> ok plain buffer
 end
 
 proc same in input:word result?:word ok input result err input
-  set result input
+  save input input
+  restore result input else missing
   return ok
+missing:
+  return err
 end
 
 proc successor in input:word result?:word ok input result err input
