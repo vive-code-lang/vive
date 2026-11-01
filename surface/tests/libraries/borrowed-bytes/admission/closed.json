@@ -1,0 +1,134 @@
+{
+  "status": "frozen-before-clean-byte-baseline-qualification-and-normal-byte-admission",
+  "normal_byte_admission": false,
+  "word_release": "848a8801",
+  "reconciled_checkpoint": "c4f04d5f",
+  "library": "ports/ffmpeg/av1_obu/header.vive",
+  "sources": {
+    "root": "module byte_admission_candidate;\ndomain Span=2..2147483647;\ndomain Payload=0..2147483647;\ndomain Kind=0..15;\ndomain Index=0..4294967295;\nsum Header { Err, Ok(Span,Payload,Kind) }\nav1_sized_obu_header(view input:Bytes)->Header;\npub run(view input:Bytes)->Header { return av1_sized_obu_header(input); }\n",
+    "window": "module byte_admission_candidate;\ndomain Span=2..2147483647;\ndomain Payload=0..2147483647;\ndomain Kind=0..15;\ndomain Index=0..4294967295;\nsum Header { Err, Ok(Span,Payload,Kind) }\nav1_sized_obu_header(view input:Bytes)->Header;\npub run(view input:Bytes,first:Index,last:Index)->Header { return av1_sized_obu_header(input[first..last]); }\n"
+  },
+  "routes": [
+    {
+      "id": "check",
+      "closed_exit": 2,
+      "root_expected": "S_RESOURCE",
+      "window_exit": 2,
+      "window_expected": "S_SYNTAX"
+    },
+    {
+      "id": "api",
+      "closed_exit": 2,
+      "root_expected": "S_RESOURCE",
+      "window_exit": 2,
+      "window_expected": "S_SYNTAX"
+    },
+    {
+      "id": "context",
+      "closed_exit": 2,
+      "root_expected": "S_RESOURCE",
+      "window_exit": 2,
+      "window_expected": "S_SYNTAX"
+    },
+    {
+      "id": "inline",
+      "closed_exit": 2,
+      "root_expected": "S_RESOURCE",
+      "window_exit": 2,
+      "window_expected": "S_SYNTAX"
+    },
+    {
+      "id": "shared",
+      "closed_exit": 2,
+      "root_expected": "S_RESOURCE",
+      "window_exit": 2,
+      "window_expected": "S_SYNTAX"
+    },
+    {
+      "id": "inspect",
+      "closed_exit": 0,
+      "root_expected": "surface-check-failed:S_RESOURCE",
+      "window_exit": 2,
+      "window_expected": "S_SYNTAX"
+    },
+    {
+      "id": "apply",
+      "closed_exit": 2,
+      "root_expected": "S_RESOURCE",
+      "window_exit": 2,
+      "window_expected": "S_SYNTAX"
+    },
+    {
+      "id": "core-api",
+      "closed_exit": 0,
+      "root_expected": "checked-Core-projection-only",
+      "window_exit": 0,
+      "window_expected": "checked-Core-projection-only"
+    }
+  ],
+  "expected": {
+    "operations": 16,
+    "refusals": 13,
+    "repair_inspections": 1,
+    "checked_queries": 2,
+    "published_outputs": 0
+  },
+  "query_contract": {
+    "name": "av1_sized_obu_header",
+    "params": [],
+    "keyParams": [],
+    "orderParams": [],
+    "formals": [
+      {
+        "name": "input",
+        "ty": {
+          "kind": "bytes"
+        },
+        "entry": true,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      },
+      {
+        "name": "span",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "payload",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "kind",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      }
+    ]
+  },
+  "scope": "Closed prechange public-tool behavior only;no byte Source admission,runtime,foreign authority or new proof",
+  "required": [
+    "actual checked Core public declarations",
+    "source bytes and0o640 mode preserved",
+    "noCore/map products or edit temporaries",
+    "root inspection is not Source admission",
+    "Core projection does not grant lowering or foreign execution",
+    "normal byte loader stays disabled",
+    "retain legacy header literals and actual source-tool pins"
+  ]
+}
