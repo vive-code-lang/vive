@@ -156,6 +156,15 @@ Three evidence groups and all 1,004 Python tests pass, with paired contract 83,
 freshness/edit/grant literals, actual normal admission and paired publication
 remain the next independent slice.
 
+Closed-tool evidence is published at `5be1d804`, verified board receipt
+`1566326283749691463`. The [candidate contract](tests/libraries/multi-output/admission/CANDIDATE.md)
+now freezes 27 edit/freshness/grant/legacy cases, both alternative orders and
+literal changed-body/runtime/host-counter histories. Five Core fixtures/queries
+pass preflight; two contract groups and 46 unit tests pass. The loader, actual
+candidate receiver and shared-spec changes remain unimplemented/unrun. Review
+the proposed paired delta before admission; retain all original corpus pins and
+the historical closed baseline.
+
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access
 is unauthenticated. The complete issue inventory was broadcast for an authorized

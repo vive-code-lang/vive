@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-closed-tools-qualified-next-candidate-contract",
-    "summary": "Closed public-tool baseline qualifies at clean b9a8e551 / Core tools76574402 against contract bfb16fa1 and unchanged literal corpus3ee094f8:128 public operations,96 refusals,16 semantic-failure inspections,16 checked Core projections and162 commands. Complete source/mode/output/reply receipts retained with three evidence groups. Candidate freshness/grant matrix and normal admission remain unqualified. Published7b870bef retains Fault qualification;Core/compiler/spec unchanged;GitHub relay pending.",
+    "status": "word-candidate-contract-frozen-loader-unimplemented",
+    "summary": "Closed public-tool baseline is published5be1d804, verified receipt1566326283749691463. Candidate contract now freezes27 edit/freshness/grant/legacy cases,two source orders,literal body-change/runtime/host-counter histories and original control corpus pins. Five actual Core fixture/query preflights and two contract groups/46 units pass. Candidate loader/receiver/shared-spec edits remain unimplemented and unrun. No compiler/Core/spec change;normal admission closed;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,13 +311,13 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Freeze exact candidate freshness/edit/grant literals and paired-rule obligations before a normal-loader change;retain the qualified closed baseline unchanged.",
-      "Cover private/provider/body/signature/import/symlink changes, stale and invalid edits, exact declaring-module grants and unauthorized host export; no ABI fingerprint substitutes for source/dependency identity.",
-      "Qualify the bounded normal-loader candidate only after these gates, replay existing finite controls and review both specs/VC mappings before paired publication; reconcile GitHub acceptance through authorized relay."
+      "Review the narrow S-LIBRARY-001 paired delta and frozen27 cases before selecting the admitted word profile in actual normal CLI/context/provider-bound editor paths;preserve historical private controls and closed receipts.",
+      "Implement actual candidate tools/freshness/grants and Source-to-Core-to-Reference/native receivers;require independent literals,source/mode/output nonpublication and exact declaring-module grants.",
+      "Replay legacy and frozen declaration/arity/bounded-Bool/argument/Fault controls;compose both specs/VC mappings and generated readers only after qualification. GitHub acceptance still requires authorized relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "7b870bef",
+    "published_checkpoint": "5be1d804",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1883,6 +1883,19 @@
         "links": 74006
       },
       "paired_contract_revision": 83
+    },
+    "word_candidate_gate": {
+      "status": "contract-frozen-loader-receiver-unimplemented",
+      "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
+      "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
+      "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
+      "cases": 27,
+      "source_orders": 2,
+      "core_fixture_preflight": 5,
+      "actual_query_preflight": 5,
+      "contract_groups": 2,
+      "unit_tests": 46,
+      "normal_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

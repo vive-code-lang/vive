@@ -1,0 +1,87 @@
+# Bounded normal word-call candidate
+
+**Frozen before loader changes; implementation and candidate qualification are
+unrun.** Preserve the qualified [closed tool baseline](TOOLS.md), internal
+runtime matrices and their independent answers. A source flag change alone is
+not admission evidence.
+
+[candidate.json](candidate.json) contains two literal source modules with
+opposite `Ok`/`Err` declaration orders, their Source/Core dependencies, an
+independent host implementation, 27 tool/edit/grant cases and literal runtime
+histories. Five Core fixtures pass their actual checker and declaration query.
+No Source candidate probe or provider operation was executed in that preflight.
+
+## Review and implementation boundary
+
+The proposed [paired semantic delta](SPEC_DELTA.md) extends S-LIBRARY-001 with
+private explicit named `Ok`/`Err` prototypes, each carrying zero to three scalar
+fields per alternative. Reuse existing sum syntax, ABI transport and the
+qualified word emitter. Keep scalar Result/singleton reconstruction separate
+from exact named-sum field arity: an empty alternative invents no unit word.
+
+Normal check/API/emission, context retrieval and provider-bound edit validation
+must select the same admitted bounded profile. Keep the private opt-in/control
+available for historical experiments. Do not add another user-facing syntax or
+optimization flag, relax resource/view/generic checks, or change standalone
+System admission. Existing owner scalar-retention rules remain separate.
+
+## Frozen tool and freshness cases
+
+For both source orders, qualify actual `check`, selected API, context, inline/
+shared emission and provider-bound inspect/apply. Successful validation remains
+`core_admission: not-run` until emitted Core is independently admitted. Context
+is the existing script. Compare its structured/source/auto modes with complete
+signature closure; retain the ordinary scalar command controls.
+
+The literal cases require:
+
+- One valid body replacement, exact next revision, untouched siblings and mode,
+  followed by an `E_STALE` retry. The replacement is independently authored
+  `Ok(n,7)`, not a body generated from a compiler answer.
+- `E_STALE` for private/sibling/unused Source edits; provider body/private/unused/
+  transitive edits; source/provider edits with restored mtimes; and equal-byte
+  provider/import symlink retargets whose old targets remain intact. Reinitialize
+  each independent case. Preserve old bytes/modes and no temporaries on refusal.
+- Same API with a different body must produce a different provider-bound edit
+  revision. Fresh emission/runtime observes the literal changed body or
+  transitive helper, not a stale cached implementation.
+- An incompatible but valid Core input-name change makes an old edit stale and
+  a fresh Source check reject `S_LIBRARY`. Rename the identifier token, not every
+  character `n`. Invalid Core source reports `S_CORE_REJECTED` before metadata
+  can authorize anything. Query/build failures must never reuse stale facts.
+- Injected, unbound and wrong-return bodies reject `S_SYNTAX`, `S_NAME` and
+  `S_TYPE`; source-only/API revisions reject `E_STALE`; selecting the bodyless
+  prototype rejects `E_ENTRY`. Keep source and output artifacts unchanged.
+
+Some operations can fail before a revision comparison. Preserve these frozen
+categories rather than relabelling every failure stale. Existing editor
+single-file publication and final-verification race limits still apply.
+
+## Foreign boundary and runtime
+
+The foreign fixture uses an actual private `foreign trusted nounwind` leaf and
+an ordinary public Core wrapper. Source checking and declaration queries must
+not execute the leaf. Native export refuses with no grant, the Source/wrapper
+grant, or a different file containing identical provider bytes. Only the exact
+declaring-module grant admits it.
+
+Run the independent host at O0/O2/fatal ASan/UBSan with distinct output
+sentinels. Ordinary host refusal becomes a valid Source `Err`; invalid returned
+payloads trap without caller-output publication. The host counter verifies that
+invalid Source inputs never call the leaf. Its ordinary error still returns a
+Source value, distinct from an exported false/trap status. Reference cannot
+execute trusted foreign leaves; retain that refusal rather than inventing
+Reference/native parity for external code.
+
+Retain all tools, actual queries, source/provider dependencies, before/after
+bytes/modes, revisions/APIs, emitted Core/maps, grants, host/observer source and
+observations. Add corruption controls. Replay the named declaration neighbors,
+numeric arities, bounded Bool/zero-input, argument/snapshot, Fault and legacy
+scalar/singleton controls at their original corpus freezes. The 576 deferred
+wide raw-source cases stay deferred. No cost, native proof or deployment win
+follows from admitting this feature.
+
+The candidate receiver, loader selection and shared-spec edits remain
+unimplemented. After qualification, compose both references/VC mappings and
+regenerate their readers before public release; link actual issue acceptance
+only when the authenticated GitHub relay supplies it.

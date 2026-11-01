@@ -1,0 +1,61 @@
+{
+  "status": "frozen-before-normal-word-loader-change",
+  "admission": "candidate-unimplemented",
+  "sources": {
+    "err-first": "module word_candidate;\nimport extra;\ndomain N=0..9;\nsum Reply { Err(N), Ok(N,N) }\ndeliver(n:N)->Reply;\npub run(n:N)->Reply { return deliver(n); }\npub other(n:N)->N { return n; }\nhelper(n:N)->N { return n; }\n",
+    "ok-first": "module word_candidate;\nimport extra;\ndomain N=0..9;\nsum Reply { Ok(N,N), Err(N) }\ndeliver(n:N)->Reply;\npub run(n:N)->Reply { return deliver(n); }\npub other(n:N)->N { return n; }\nhelper(n:N)->N { return n; }\n"
+  },
+  "files": {
+    "provider.vive": "import storage\nimport helper.vive\nimport unused.vive\nprivate proc hidden in n:word out?:word ok n out err n\n  set out 0\n  return ok\nend\nproc deliver in n:word left?:word right?:word code?:word ok n left right err n code\n  eq n 0 -> refused selected\nselected:\n  call number n left else refused\n  set right n\n  return ok\nrefused:\n  set code 4\n  return err\nend\n",
+    "helper.vive": "import storage\nproc number in n:word out?:word ok n out err n\n  set out n\n  return ok\nend\n",
+    "unused.vive": "import storage\nproc unused in out?:word ok out err -\n  set out 1\n  return ok\nend\n",
+    "extra.vive": "module extra;\npub domain Small=0..9;\npub unused(n:Small)->Small { return n; }\n",
+    "foreign.vive": "import storage\nprivate foreign trusted nounwind proc raw c vive_word_candidate in n:word left?:word right?:word code?:word ok n left right err n code\nproc deliver in n:word left?:word right?:word code?:word ok n left right err n code\n  call raw n left right code -> selected refused\nselected:\n  return ok\nrefused:\n  return err\nend\n",
+    "legacy-provider.vive": "import storage\nproc legacy in n:word yes?:word no?:word ok n yes err n no\n  eq n 0 -> refused selected\nselected:\n  set yes n\n  return ok\nrefused:\n  set no 4\n  return err\nend\n",
+    "legacy.vive": "module legacy_word_candidate;domain N=0..9;\nlegacy(n:N)->Result[N,N];\npub run(n:N)->Result[N,N] { return legacy(n); }\n"
+  },
+  "host_source": "#include <stdbool.h>\n#include <stdint.h>\nunsigned vive_word_calls;\nbool vive_word_candidate(uint64_t n,uint64_t *left,uint64_t *right,uint64_t *code){\n  ++vive_word_calls;\n  if(n==0 || n==6){*code=n==6?10:4;return false;}\n  *left=n==7?10:n;*right=n;return true;\n}\n",
+  "cases": [
+    {"id":"valid-body-edit","kind":"apply","body":"{ return Ok(n,7); }","expected":"applied"},
+    {"id":"stale-retry","kind":"retry","expected":"E_STALE"},
+    {"id":"root-private-body","kind":"replace","path":"source.vive","before":"helper(n:N)->N { return n; }","after":"helper(n:N)->N { return 3; }","expected":"E_STALE"},
+    {"id":"root-public-sibling","kind":"replace","path":"source.vive","before":"pub other(n:N)->N { return n; }","after":"pub other(n:N)->N { return 2; }","expected":"E_STALE"},
+    {"id":"unused-source-import","kind":"replace","path":"extra.vive","before":"return n;","after":"return 2;","expected":"E_STALE"},
+    {"id":"provider-body","kind":"replace","path":"provider.vive","before":"set right n","after":"set right 7","expected":"E_STALE"},
+    {"id":"provider-private-body","kind":"replace","path":"provider.vive","before":"set out 0","after":"set out 3","expected":"E_STALE"},
+    {"id":"provider-unused-import","kind":"replace","path":"unused.vive","before":"set out 1","after":"set out 2","expected":"E_STALE"},
+    {"id":"provider-transitive-body","kind":"replace","path":"helper.vive","before":"set out n","after":"set out 6","expected":"E_STALE"},
+    {"id":"root-restored-mtime","kind":"append-restore-mtime","path":"source.vive","text":"\n# same-interface external edit\n","expected":"E_STALE"},
+    {"id":"provider-restored-mtime","kind":"append-restore-mtime","path":"provider.vive","text":"\n# same-interface external edit\n","expected":"E_STALE"},
+    {"id":"provider-retarget","kind":"equal-byte-symlink-retarget","path":"provider.vive","old_target_intact":true,"expected":"E_STALE"},
+    {"id":"transitive-retarget","kind":"equal-byte-symlink-retarget","path":"helper.vive","old_target_intact":true,"expected":"E_STALE"},
+    {"id":"wrong-provider-input-name","kind":"rename-input","path":"provider.vive","before":"n","after":"other","old_edit":"E_STALE","fresh_check":"S_LIBRARY"},
+    {"id":"invalid-provider","kind":"replace","path":"provider.vive","before":"set right n","after":"drop missing","expected":"S_CORE_REJECTED"},
+    {"id":"injected-body","kind":"invalid-body","body":"{ return Ok(n,7); } pub injected(n:N)->N{return n;}","expected":"S_SYNTAX"},
+    {"id":"unbound-body","kind":"invalid-body","body":"{ return missing; }","expected":"S_NAME"},
+    {"id":"wrong-return-type","kind":"invalid-body","body":"{ return true; }","expected":"S_TYPE"},
+    {"id":"source-only-revision","kind":"wrong-revision","revision":"source-blob","expected":"E_STALE"},
+    {"id":"api-as-revision","kind":"wrong-revision","revision":"api-fingerprint","expected":"E_STALE"},
+    {"id":"bodyless-selection","kind":"selection","entry":"deliver","expected":"E_ENTRY"},
+    {"id":"ungranted-host","kind":"native-export","grant":"none","expected":"requires host trust","exit_code":1},
+    {"id":"source-grant","kind":"native-export","grant":"source.vive","expected":"requires host trust","exit_code":1},
+    {"id":"wrapper-grant","kind":"native-export","grant":"emitted.vive","expected":"requires host trust","exit_code":1},
+    {"id":"same-bytes-wrong-grant","kind":"native-export","grant":"copied-foreign.vive","expected":"requires host trust","exit_code":1},
+    {"id":"exact-provider-grant","kind":"native-export","grant":"foreign.vive","expected":"admitted","exit_code":0},
+    {"id":"legacy-scalar-result","kind":"legacy","source":"legacy.vive","provider":"legacy-provider.vive","expected":"unchanged"}
+  ],
+  "histories": [
+    {"order":"err-first","baseline":[{"inputs":[0],"ok":true,"words":[0,4,0]},{"inputs":[1],"ok":true,"words":[1,1,1]},{"inputs":[9],"ok":true,"words":[1,9,9]},{"inputs":[10],"ok":false,"words":[]},{"inputs":[18446744073709551615],"ok":false,"words":[]}],"provider_body_changed":[{"inputs":[1],"ok":true,"words":[1,1,7]},{"inputs":[9],"ok":true,"words":[1,9,7]}],"transitive_body_changed":[{"inputs":[1],"ok":true,"words":[1,6,1]},{"inputs":[9],"ok":true,"words":[1,6,9]}],"edited_body":[{"inputs":[0],"ok":true,"words":[1,0,7]},{"inputs":[9],"ok":true,"words":[1,9,7]}],"host_extra":[{"inputs":[6],"ok":false,"words":[],"host_calls":1},{"inputs":[7],"ok":false,"words":[],"host_calls":1},{"inputs":[10],"ok":false,"words":[],"host_calls":0}]},
+    {"order":"ok-first","baseline":[{"inputs":[0],"ok":true,"words":[1,4,0]},{"inputs":[1],"ok":true,"words":[0,1,1]},{"inputs":[9],"ok":true,"words":[0,9,9]},{"inputs":[10],"ok":false,"words":[]},{"inputs":[18446744073709551615],"ok":false,"words":[]}],"provider_body_changed":[{"inputs":[1],"ok":true,"words":[0,1,7]},{"inputs":[9],"ok":true,"words":[0,9,7]}],"transitive_body_changed":[{"inputs":[1],"ok":true,"words":[0,6,1]},{"inputs":[9],"ok":true,"words":[0,6,9]}],"edited_body":[{"inputs":[0],"ok":true,"words":[0,0,7]},{"inputs":[9],"ok":true,"words":[0,9,7]}],"host_extra":[{"inputs":[6],"ok":false,"words":[],"host_calls":1},{"inputs":[7],"ok":false,"words":[],"host_calls":1},{"inputs":[10],"ok":false,"words":[],"host_calls":0}]}
+  ],
+  "case_count": 27,
+  "scope": "Actual normal tools, source/provider revisions and declaring-module grants. Fault/arity/Bool/argument cases retain their original independent corpus pins. No generic/owner/view/byte widening or performance claim.",
+  "controls": [
+    {"profile":"declaration-neighbors","corpus":"declarations.json","freeze":"e18e9f34"},
+    {"profile":"fault-publication","corpus":"faults.json","freeze":"3ee094f8"},
+    {"profile":"arguments","corpus":"arguments.json","freeze":"cc6a9b0a"},
+    {"profile":"bounded-bool-zero-input","corpus":"../edge-values/bounded32.json","freeze":"a34cc032","cases":"../edge-values/cases.json","deferred_wide_cases":576},
+    {"profile":"numeric-arities","corpus":"../arities/cases.json","freeze":"fc514362"},
+    {"profile":"legacy-singletons","guide":"../../singletons/README.md","expectation":"unchanged-existing-corpus"}
+  ]
+}

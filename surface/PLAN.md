@@ -47,6 +47,12 @@ passes at `b9a8e551`: 96 refusals, sixteen failed-but-repairable inspections and
 sixteen checked Core projections across eight public routes. All 162 commands
 are retained; source bytes/modes and output absence remain intact. Candidate
 freshness and host-grant expectations are the next separate slice.
+The [candidate contract](tests/libraries/multi-output/admission/CANDIDATE.md)
+now freezes 27 literal edit/freshness/grant cases, both alternative orders and
+independent changed-body/host-counter histories. Five actual Core fixture/query
+preflights pass; candidate Source admission/receivers are unimplemented. Review
+its paired delta before selecting the normal profile, then execute the real
+tool/runtime gates and retain the closed baseline unchanged.
 
 ### Published bounded normal cleanup-loop release
 
