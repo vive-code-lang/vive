@@ -1865,6 +1865,8 @@ use a null pointer or overlap a result; nonempty null or overflowing ranges
 refuse before entry. Core's existing target admission and exact declaring-module
 foreign grants still apply. Provider effects and trusted foreign lifetime/
 no-unwind promises remain Core/host obligations, not properties of an API hash.
+The host MUST keep the input storage live for the complete synchronous call;
+address-range checks do not establish allocation liveness.
 
 Normal check/API/context, inline/shared emission and body editors share this
 Source selection. Complete dependency revisions and atomic edit obligations are

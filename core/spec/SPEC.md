@@ -1010,7 +1010,7 @@ is in progress; the earlier private Source profile retains its own finite
 evidence. This is additive Surface admission in contract85, not a new Core type,
 instruction, host permission, implementation or native-refinement theorem.
 
-This qualifies another Surface consumer of existing checked word calls; Core
+The S-LIBRARY-001 evidence qualifies a Surface consumer of existing checked word calls; Core
 instructions, declarations, occupancy, representation, ABI, grants and theorems
 are unchanged. System, owning-host, read-only Rust-host and traversal/model
 profiles retain their own boundaries. The
