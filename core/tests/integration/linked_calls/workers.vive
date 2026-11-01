@@ -32,7 +32,7 @@ private proc increment_word in w:word ok = err =
   return ok
 end
 
-private proc first_byte in data:bytes out?:word ok = out err =
+private proc first_byte cold in data:bytes out?:word ok = out err =
   bytes.load out data 0 ?
   return ok
 end

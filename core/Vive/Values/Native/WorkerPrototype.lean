@@ -15,7 +15,8 @@ def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := 
       (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++ " a" ++ toString i else
     (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
-  let qualifier := if outlined then "static __attribute__((noinline)) "
+  let qualifier := if e.proc.decl.cold then "static __attribute__((cold, noinline)) "
+    else if outlined then "static __attribute__((noinline)) "
     else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
     else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
     else if !outlineTargets.isEmpty then "static\n#if " ++ String.intercalate " || " outlineTargets ++
