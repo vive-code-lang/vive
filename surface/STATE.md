@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: qualify Fault/publication after the declaration gate
+## Current: qualify provider freshness and foreign authority
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -123,24 +123,26 @@ focused evidence checkpoint is published.
 
 The declaration evidence is published at `318ab671`, with verified board receipt
 `1566319500851290173`. The separate [Fault/publication corpus](tests/libraries/multi-output/admission/FAULTS.md)
-now freezes 16 literal providers/modules and 120 behavior cases. Actual Core-only
-fixture/query preflights pass 16/16; three oracle groups and 39 unit tests pass.
-The receiver and manual/observer controls are implemented; actual Source/runtime
-execution is unrun. All 32 manual adapters pass Core admission and four observer
-publication/schema controls pass. Execute the receiver from a clean committed
-pin and preserve the fault/refusal/guard distinctions and the narrower native
-ABI projection. All 992 Python tests, paired contract 83, 20 focused Chromium
-layouts and 416 atlas pages / 73,821 links pass; runtime remains unrun.
+now qualifies at clean `82dfb22b` / tools `76574402`, with unchanged oracle
+`3ee094f8`: 192 Source exports, 32 manual controls, 240 Core admissions, 48 normal
+CLI refusals, 840 Reference and 2,520 native observations. All 2,094 commands and
+complete Source/provider/manual/emitted Core, APIs/maps, observer text and actual
+replies are retained at
+`docs/research/results/structured-word-calls/admission/faults.json`.
 
-The first Fault receiver at `7e8ca6d6` remains failed: 240 Core admissions and
-48 normal refusals passed, but its first Reference comparison incorrectly
-expected source procedure names in specialized runtime diagnostics. Native did
-not start. The new `WordFaultReference.lean` retains actual specialized symbols
-and original lexical anchors from the public Core projection, without changing
-frozen source intent or discarding diagnostic text. Its retained-source preflight
-passes 96 observations; three new groups and 42 unit tests pass. All 995 Python
-tests, paired contract 83, 20 focused Chromium layouts and 416 atlas pages /
-73,822 links pass. A fresh full receiver run remains unrun. Preserve the failed report and unchanged oracle.
+The first receiver `7e8ca6d6` stays failed: it assumed source procedure names in
+specialized runtime diagnostics; native did not start. `WordFaultReference.lean`
+now retains actual specialized symbols and exact lexical anchors through public
+Core declarations, preserving the full message and unchanged source intent.
+Its 96-observation preflight stays separate from the fresh full qualification.
+Four evidence groups reject incomplete work, false diagnostic parity, weakened
+builds and altered intent/API/map/ABI/publication records. Native false returns
+leave caller outputs untouched; its ABI has no fault diagnostic field. Normal
+word/byte gates, compiler, Core and paired contracts remain unchanged.
+All 999 Python tests and paired contract 83 checks pass, alongside 20 focused
+Chromium layouts and 416 atlas pages / 73,825 links. Next freeze provider/edit/
+grant freshness and host-authority cases; actual normal tool flows, scalar
+controls, paired publication and whole-task costs remain open.
 
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access

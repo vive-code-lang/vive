@@ -34,9 +34,14 @@ now qualifies at `395ad0b4` / tools `76574402`: 24 actual Core admissions and
 queries, three internal acceptances, 21 exact diagnostic refusals, 72 normal
 CLI refusals without publication and 18 emitted Core admissions. Complete
 receipts and four corruption-control groups preserve the frozen contract.
-Next freeze Fault/publication distinctions before implementing their receiver,
-then continue freshness, grant and host gates before normal admission. This
-declaration gate performs no runtime execution and changes neither language.
+The separate [Fault/publication gate](tests/libraries/multi-output/admission/FAULTS.md)
+now qualifies at `82dfb22b` / tools `76574402`: 840 Reference and 2,520 native
+observations, 240 Core admissions and 48 normal CLI refusals. Full Reference
+messages retain exact source anchors and specialized symbols; native observes
+its narrower boolean ABI and untouched outputs on false. The first `7e8ca6d6`
+diagnostic-name failure stays failed, with frozen behavior unchanged. Next
+freeze provider/edit/grant freshness and foreign-authority cases before a
+normal-loader candidate. These internal qualifications change neither language.
 
 ### Published bounded normal cleanup-loop release
 

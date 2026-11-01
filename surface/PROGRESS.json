@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-fault-diagnostic-recovery-ready-unrun",
-    "summary": "Initial receiver7e8ca6d6 remains failed/unqualified:after240 Core admissions/48 normal refusals,Reference diagnostic comparison assumed source instead of specialized procedure names;native not started. Frozen3ee094f8 literals unchanged. New public-Core source-anchor/symbol projection retains exact messages and passes96 retained-source preflight observations,three new groups/42 unit tests. Fresh full receiver retry unrun;normal/compiler/Core/spec unchanged;GitHub relay pending.",
+    "status": "word-fault-qualified-next-freshness-contract",
+    "summary": "Fault/publication gate qualifies at clean 82dfb22b / Core tools 76574402 against unchanged oracle 3ee094f8: 192 Source exports,32 manual controls,240 Core admissions,48 normal refusals,840 Reference/2520 native observations. Complete 2094-command evidence retained with four validation groups. Full Reference diagnostics use source-anchored specialized symbols; native compares only inputs/ok/words and untouched caller outputs on false. Initial 7e8ca6d6 stays failed. Next provider/edit/grant freshness and host-authority contract before normal admission. Compiler/Core/spec unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,9 +311,9 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Execute the committed Fault/publication receiver from a clean source pin;preserve exact frozen expectations and explicit native inputs/ok/words projection.",
-      "Execute and retain Reference observations plus the explicitly narrower native boolean/no-publication projection; do not manufacture unavailable native fault diagnostics.",
-      "Continue provider/edit/grant freshness and host authority gates before normal admission; reconcile actual issue/PR acceptance through the authorized Discord relay."
+      "Freeze independent actual-tool expectations for named-word prototypes: check/api/context/emission and provider-bound edit inspect/apply, with unchanged scalar controls.",
+      "Cover private/provider/body/signature/import/symlink changes, stale and invalid edits, exact declaring-module grants and unauthorized host export; no ABI fingerprint substitutes for source/dependency identity.",
+      "Qualify the bounded normal-loader candidate only after these gates, replay existing finite controls and review both specs/VC mappings before paired publication; reconcile GitHub acceptance through authorized relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1803,7 +1803,7 @@
       "paired_contract_revision": 83
     },
     "word_fault_gate": {
-      "status": "diagnostic-recovery-ready-fresh-runtime-unrun",
+      "status": "qualified-internal-normal-closed",
       "plan": "surface/tests/libraries/multi-output/admission/FAULTS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/faults.json",
       "families": 16,
@@ -1822,18 +1822,34 @@
       "controls": "surface/tests/libraries/multi-output/admission/fault_controls.py",
       "manual_core_preflight": 32,
       "observer_preflight_controls": 4,
-      "full_python_tests": 995,
+      "full_python_tests": 999,
       "reader_layouts": 20,
       "static_docs": {
         "pages": 416,
-        "links": 73822
+        "links": 73825
       },
       "paired_contract_revision": 83,
       "failed_source": "7e8ca6d6f0fe66c237076702b35f1929a32b9f3e",
       "failure": "Reference diagnostic procedure names are specialized Core symbols;source names are lexical anchors,not raw runtime spelling",
       "reference_helper": "surface/tests/cross_layer/WordFaultReference.lean",
       "reference_preflight_observations": 96,
-      "symbol_validation_groups": 3
+      "symbol_validation_groups": 3,
+      "source_revision": "82dfb22b4e6ed9ffb5bbff593468cc581fb11fc9",
+      "core_tools_built_from": "765744029d50f126464c476913c4dae9939cb795",
+      "source_artifacts": 192,
+      "manual_controls": 32,
+      "core_admissions": 240,
+      "normal_refusals": 48,
+      "reference_observations": 840,
+      "native_observations": 2520,
+      "commands": 2094,
+      "evidence_groups": 4,
+      "native_projection": [
+        "inputs",
+        "ok",
+        "words"
+      ],
+      "report": "docs/research/results/structured-word-calls/admission/faults.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

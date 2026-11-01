@@ -1,6 +1,6 @@
 # Structured-word faults and publication
 
-**Frozen behavior contract; receiver implemented, Source/runtime unrun.** This follows the
+**Qualified internal behavior gate; normal admission remains closed.** This follows the
 [declaration gate](DECLARATIONS.md) and remains an internal experiment under
 the [normal admission prerequisites](../ADMISSION.md). It changes neither
 language, the default loader nor the reviewed Core boundary.
@@ -44,11 +44,11 @@ Freeze these obligations before implementing the receiver:
    text and observations. Reject incomplete or altered evidence. A failed or
    interrupted run remains incomplete; preserve its original answers and pin.
 
-The planned finite gate has 192 Source artifacts and 32 manual controls,
-840 Reference observations and 2,520 native observations. No existing runtime
-count qualifies this corpus. Provider/edit/grant freshness, foreign authority,
-legacy replay, paired publication and whole-task costs remain separate gates.
-No runtime, speed, deployment-size or native-refinement result is claimed here.
+The finite gate has 192 Source artifacts and 32 manual controls,
+840 Reference observations and 2,520 native observations. Provider/edit/grant
+freshness, foreign authority, legacy replay, paired publication and whole-task
+costs remain separate gates. This is no speed, deployment-size or
+native-refinement result.
 
 The receiver is [word_faults.py](../../../cross_layer/word_faults.py). It guards
 the source revision and writes atomic progress plus append-only command/subject/
@@ -81,5 +81,35 @@ Core declarations. Every site must map to the literal provider's exact source
 procedure and line. Comparisons retain the complete message, using that recorded
 symbol, rather than stripping the diagnostic or guessing a generated name.
 Three unit groups reject missing, changed and duplicate anchors; a preflight on
-the retained artifacts passes 96 observations. The fresh full receiver remains
-unrun; those preflight observations do not replace its planned matrix.
+the retained artifacts passes 96 observations. That preflight is separate from
+the subsequent clean qualification below.
+
+## Actual qualification
+
+The fresh receiver at `82dfb22b4e6ed9ffb5bbff593468cc581fb11fc9`, with unchanged
+Core tools built from `765744029d50f126464c476913c4dae9939cb795`, passes the
+unchanged literal corpus frozen at `3ee094f8`:
+
+| Check | Actual result |
+| --- | ---: |
+| Source exports / independently authored Core controls | 192 / 32 |
+| Core admissions, including 16 providers | 240 |
+| Normal CLI refusals without Core/map publication | 48 |
+| Full Reference observations with source-anchored diagnostics | 840 |
+| Native observations across O0/O2/fatal ASan/UBSan | 2,520 |
+| Retained commands | 2,094 |
+
+The [complete report](../../../../../docs/research/results/structured-word-calls/admission/faults.json)
+retains all commands, provider/Source/manual/emitted Core, APIs/maps, observer
+text and actual replies. Native C generation records byte counts; its temporary
+C files and binaries stay outside Git. The receiver normalizes machine paths to
+`$VIVE_ROOT`, `$RUNS` and `$LAKE`. The public archive changes JSON formatting
+only; it is the same run, not another measurement.
+
+Four validation groups reject missing work, erased or invented diagnostics,
+incorrect source anchors, altered independent intent, weaker sanitizer builds,
+false publication/admission and inconsistent API/map/ABI/observer records.
+Every native false return preserves the caller output sentinels, including
+partial/full provider writes before Fault. Native results intentionally have
+no `fault` field. These finite observations do not prove all C rendering correct
+or grant foreign authority. Neither language nor normal admission changed.
