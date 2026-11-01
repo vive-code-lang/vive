@@ -49,7 +49,7 @@ def main():
                    Case(cascade, ("--allocation-fails",), "err", {}, {})])
         rejected(backend, incoming, "maybe", "cannot call library operations (channel)")
         rejected(backend, cascade, "seeded_cascade", "cannot call library operations (channel)")
-        rejected(backend, HERE / "invalid.vive", "invalid", "primitive requires different input slots or permissions")
+        rejected(backend, HERE / "invalid.vive", "invalid", "'data': expected word, found owner")
 
         # The remaining executables and direct exports need no channel adapter.
         (work / "channel.h").write_text('#error "dead channel dependency"\n')
