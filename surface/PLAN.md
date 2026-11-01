@@ -27,9 +27,10 @@ no normal admission follows from these internal matrices. The next
 [argument/snapshot corpus](tests/libraries/multi-output/admission/ARGUMENTS.md)
 now passes at32d5198b/tools76574402:9,124 Reference/27,372 native observations,
 600 Core admissions and90 normal refusals,with116 old-route comparisons. The
-initiale199027f timeout remains failed. Next execute the four scope-distinct
-wrapper/provider mutations frozen atfa551ea1 before continuing normal admission
-gates; their24 Reference/72 native observations remain unrun.
+initiale199027f timeout remains failed. The four scope-distinct mutations frozen at `fa551ea1` now pass at `a9d6c13c`:
+24 Reference / 72 native detections after actual Core admission. Next freeze
+authoritative declaration/refusal acceptance, then continue Fault, freshness,
+grant and host gates before changing normal admission.
 
 ### Published bounded normal cleanup-loop release
 

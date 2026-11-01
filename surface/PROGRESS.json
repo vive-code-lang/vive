@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-argument-runtime-qualified-mutator-ready-unrun",
-    "summary": "Argument replay32d5198b/tools76574402 passes9124 Reference/27372 native observations,600 actual Core admissions,90 normal refusals and116 original-route comparisons. Complete5330-command receipts retained with four evidence groups. Firste199027f attempt stays failed at4142 Reference observations. Frozenfa551ea1 mutations now have an implemented receiver;24 Core-admission preflights pass but24/72 behavior execution is unrun. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
+    "status": "word-argument-runtime-and-admitted-mutations-qualified",
+    "summary": "Argument runtime source 32d5198b/tools76574402 passes 9124 Reference/27372 native,600 Core admissions,90 normal refusals and116 old-route comparisons. The four scope-distinct mutations frozen fa551ea1 now pass at a9d6c13c:24 Core-admitted/24 Reference/72 native detections. All246 commands and original/changed wrappers/providers are retained with four evidence groups. No oracle or failed-run status changed. Next freeze actual declaration/refusal acceptance,then Fault/freshness/grant/host gates. Compiler/Core/spec/normal word/byte gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,13 +311,13 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Publish validated runtime receipts and save the mutation receiver,then execute24 actual Reference/72 native argument behavior detections from a clean pin.",
-      "Retain scope-distinct wrapper/provider mutation receipts and corruption checks; keep all original expectations and failed attempts intact.",
-      "Continue normal word declaration/Fault/freshness/grant/host acceptance and reconcile actual GitHub issue/PR discussions through the authorized Discord relay."
+      "Run final affected evidence/Python/docs checks,publish the focused mutation evidence and verify the board notification.",
+      "Freeze and execute actual declaration/visibility/refusal neighbors against Core queries before implementing any normal named-word gate.",
+      "Continue separate Fault,provider/edit/grant freshness and host acceptance; reconcile actual GitHub issue/PR bodies through the authorized Discord relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "b706d369",
+    "published_checkpoint": "a9d6c13c",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1684,7 +1684,7 @@
       }
     },
     "word_argument_gate": {
-      "status": "runtime-qualified-admitted-mutations-pending",
+      "status": "runtime-and-admitted-mutations-qualified",
       "plan": "surface/tests/libraries/multi-output/admission/ARGUMENTS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/arguments.json",
       "modules": 30,
@@ -1704,7 +1704,7 @@
       "native_observer_control_checks": 64,
       "receiver": "surface/tests/cross_layer/word_arguments.py",
       "reference_chunk_subjects": 8,
-      "full_python_tests": 978,
+      "full_python_tests": 982,
       "reader_layouts": 20,
       "static_docs": {
         "pages": 414,
@@ -1742,7 +1742,23 @@
       "mutant_preflight_admissions": 24,
       "planned_mutant_reference": 24,
       "planned_mutant_native": 72,
-      "admitted_mutations_qualified": false
+      "admitted_mutations_qualified": true,
+      "publication": {
+        "checkpoint": "a9d6c13c",
+        "message_id": "1566312068183892042",
+        "delivery_confirmed": true
+      },
+      "mutant_source": "a9d6c13ce6f8e4e06f07c381e3c65ef4541783df",
+      "mutant_reference": 24,
+      "mutant_native": 72,
+      "mutant_commands": 246,
+      "mutant_evidence_groups": 4,
+      "mutant_records": "docs/research/results/structured-word-calls/admission/argument-mutations.json",
+      "final_reader_layouts": 20,
+      "final_static_docs": {
+        "pages": 414,
+        "links": 73471
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

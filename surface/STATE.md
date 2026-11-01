@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: execute admitted argument behavior mutations
+## Current: freeze structured-word declaration acceptance
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -91,12 +91,19 @@ replies are retained losslessly. Four evidence groups pass. All 978 Python tests
 entries share no execution state between cases. The original `e199027f` attempt
 remains failed at4,142 observations after a batch timeout; no oracle was changed.
 
-The four counterexamples frozen at `fa551ea1` now have an implemented mutator.
-All24 changed wrapper/provider programs pass actual Core-admission preflight;
-24 Reference/72 native behavioral observations are unrun. Provider omission is
-a fixture-intent control,distinct from an incorrect wrapper translation. Execute
-that gate next,then continue declaration/Fault/freshness/grant/host acceptance
-before changing the normal word loader. Published edge gates retain their pins.
+The four counterexamples frozen at `fa551ea1` now pass at `a9d6c13c` / tools
+`76574402`: all 24 changed programs admit through Core, then differ from the
+unchanged literals in 24 Reference / 72 native observations. The 246 commands
+and original/changed wrappers/providers are retained with four evidence groups.
+Provider omission checks fixture intent; the three wrapper defects check
+translation. Original maps retain their original-wrapper scope.
+
+Next freeze actual declaration/visibility/refusal neighbors using authoritative
+Core queries, then continue Fault, provider/edit/grant freshness and host gates
+before changing the normal word loader. All 982 Python tests, paired contract 83
+checks and 20 focused reader layouts pass; the atlas checks 414 pages / 73,471
+links. The standalone numeric prototype,
+production compiler/Core and paired specifications are unchanged.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.

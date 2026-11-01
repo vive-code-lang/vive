@@ -1,6 +1,6 @@
 # Argument count, order and snapshot gate
 
-**Finite runtime qualification passes; admitted behavior mutations remain pending.** This
+**Finite runtime and admitted behavior-mutation gates pass. Normal admission stays closed.** This
 is one prerequisite of the [normal word admission plan](../ADMISSION.md), not
 permission to open the loader. Core and both paired specs remain unchanged.
 
@@ -18,10 +18,14 @@ weaker builds, wrong ABI dimensions and altered answers. This is finite argument
 acceptance; normal word/byte admission remains closed.
 
 The [four mutations](argument-mutants.json) were frozen at `fa551ea1` before
-mutator implementation. All24 changed wrapper/provider programs pass actual
-Core-admission preflight;24 Reference/72 native behavioral detections remain
-unrun. Provider omission tests fixture algorithm intent,not a compiler promise
-to infer provider meaning. Keep that scope distinct from wrapper translation.
+mutator implementation. At source `a9d6c13c` / tools `76574402`, all 24 changed wrapper/provider programs
+pass actual Core admission and are detected in 24 Reference / 72 native
+observations. Their [246-command receipts](../../../../../docs/research/results/structured-word-calls/admission/argument-mutations.json)
+retain original/changed wrappers and providers, source/APIs/maps and observations.
+Four evidence groups reject missing/changed work, weaker builds and false
+input-arity, map/admission or wrapper/provider authority. Provider omission tests
+fixture algorithm intent, not a compiler promise to infer provider meaning.
+Keep that scope distinct from wrapper translation.
 
 ## Frozen contract
 
