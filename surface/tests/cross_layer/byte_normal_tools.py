@@ -16,6 +16,8 @@ def main():
         data.update(accepted_operations=0, refused_operations=0, repair_inspections=0,
                     core_admissions=0, stale_refusals=0, invalid_body_refusals=0, target_refusals=0,
                     freshness=[], products=[])
+        run.run('python-version', [sys.executable, '--version'])
+        run.run('lean-version', [run.lake, 'env', 'lean', '--version'], cwd=ROOT / 'core')
 
         def emit(label, directory, source, provider, entry, calls):
             product, mapping = directory / (label + '.vive'), directory / (label + '.map.json')
