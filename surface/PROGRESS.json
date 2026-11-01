@@ -2191,7 +2191,15 @@
       "candidate_implemented": false,
       "whole_agent_or_core_efficiency_claim": false,
       "next": "Continue independent window-position contract review. Optional Opus max consultation timed out without a response; no external signoff or design adoption.",
-      "optional_review": "Opus 5.5 max request timed out after 240 seconds with no response; private attempt retained."
+      "optional_review": "Opus 5.5 max request timed out after 240 seconds with no response; private attempt retained.",
+      "documentation_checks": {
+        "source": "263831f132a5f0a711c11fbb703859f2d4f52d03",
+        "chromium_layouts": 4,
+        "html_pages": 426,
+        "local_links": 75603,
+        "report": "docs/research/results/borrowed-byte-calls/syntax/readers.json",
+        "paired_static": "passed unchanged draft.74/contract85; no language admission change"
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

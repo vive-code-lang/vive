@@ -1,0 +1,52 @@
+{
+  "status": "passed",
+  "git_base": "263831f132a5f0a711c11fbb703859f2d4f52d03",
+  "rows": [
+    {
+      "route": "/docs/surface/tests/libraries/borrowed-bytes/syntax/README.html",
+      "mode": "light",
+      "width": 375,
+      "info": {
+        "width": 375,
+        "scroll": 375,
+        "theme": "light",
+        "images": true
+      }
+    },
+    {
+      "route": "/docs/surface/tests/libraries/borrowed-bytes/syntax/README.html",
+      "mode": "light",
+      "width": 1440,
+      "info": {
+        "width": 1440,
+        "scroll": 1440,
+        "theme": "light",
+        "images": true
+      }
+    },
+    {
+      "route": "/docs/surface/tests/libraries/borrowed-bytes/syntax/README.html",
+      "mode": "dark",
+      "width": 375,
+      "info": {
+        "width": 375,
+        "scroll": 375,
+        "theme": "dark",
+        "images": true
+      }
+    },
+    {
+      "route": "/docs/surface/tests/libraries/borrowed-bytes/syntax/README.html",
+      "mode": "dark",
+      "width": 1440,
+      "info": {
+        "width": 1440,
+        "scroll": 1440,
+        "theme": "dark",
+        "images": true
+      }
+    }
+  ],
+  "errors": [],
+  "scope": "4 Chromium route/theme/width checks, images, overflow, keyboard and mobile navigation; selected reduced-motion preference, no complete WCAG or Safari claim."
+}
