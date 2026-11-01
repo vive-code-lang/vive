@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-argument-oracle-frozen-fixtures-unimplemented",
-    "summary": "Publishedb706d369 qualifies bounded edge runtime and admitted mutations, with968 full Python tests. Next argument gate freezes30 modules/540 consumers/30 manual controls at arities0..8,16,31,32,63,64, including name order and repeated-source snapshots. Independent literal corpus plans9124 Reference/27372 native observations; fixtures/receiver/runtime remain unimplemented/unrun. Three new oracle groups/30 total unit tests pass. Compiler/Core/spec/normal word/byte admission unchanged; GitHub relay pending.",
+    "status": "word-argument-fixtures-ready-receiver-unimplemented",
+    "summary": "Argument oraclecc6a9b0a is frozen. Independent fixtures now pass60 provider/manual and540 emitted Source actual Core admissions. A dimension-only0..64-input observer passes32 C control builds/64 direct,batch,positive and deliberately publishing-on-false checks. Full9124 Reference/27372 native argument receiver is unimplemented/unrun. Compiler/Core/spec/normal gates unchanged; publishedb706d369 retains completed edge gates. GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1684,7 +1684,7 @@
       }
     },
     "word_argument_gate": {
-      "status": "oracle-frozen-fixtures-unimplemented",
+      "status": "fixtures-ready-receiver-unimplemented",
       "plan": "surface/tests/libraries/multi-output/admission/ARGUMENTS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/arguments.json",
       "modules": 30,
@@ -1694,7 +1694,14 @@
       "planned_native": 27372,
       "oracle_groups": 3,
       "unit_tests": 30,
-      "normal_admission": false
+      "normal_admission": false,
+      "oracle_freeze": "cc6a9b0a",
+      "fixture": "surface/tests/libraries/multi-output/admission/argument_sources.py",
+      "observer": "surface/tests/libraries/multi-output/admission/argument_observer.py",
+      "provider_manual_preflight": 60,
+      "source_preflight": 540,
+      "native_observer_control_builds": 32,
+      "native_observer_control_checks": 64
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

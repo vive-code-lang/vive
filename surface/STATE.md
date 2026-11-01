@@ -86,8 +86,10 @@ freezes30 modules at provider arities0..8,16,31,32,63,64. It covers reversed
 name/formal order, weighted contributions from every input, register/stack
 boundaries, repeated source actuals and retained caller values. Literal answers
 plan9,124 Reference/27,372 native observations across540 Source consumers and30
-manual controls. Fixtures,dimension-only observer and full receiver are not yet
-implemented; runtime is unrun. Three independent oracle groups/30 total unit
+manual controls. Independent fixtures and a dimension-only0..64-input observer are implemented.
+Actual Core admits60 provider/manual controls and540 emitted Source consumers;
+32 C observer builds pass64 direct/batch positive and wrong-publication controls.
+The full receiver is not yet implemented; Source behavior execution remains unrun. Three independent oracle groups/30 total unit
 tests pass. Continue the [normal word gates](tests/libraries/multi-output/ADMISSION.md)
 one slice at a time; declaration/Fault/freshness/grant/host checks remain open.
 Normal structured-word and byte admission stay closed. Core and paired specs
