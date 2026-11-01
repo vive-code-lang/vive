@@ -1,0 +1,18 @@
+{
+  "status": "frozen-before-arity-mutator-implementation",
+  "oracle": "cases.json at fc514362",
+  "source": "Alter the emitted ordinary word operations only; actual Core must re-admit every changed program.",
+  "forms": "ordinary/temporary/lazy storage, each inline/shared",
+  "planned_programs": 36,
+  "planned_reference_observations": 36,
+  "planned_native_observations": 108,
+  "mutants": [
+    {"id":"empty-refusal-to-Ok-err-first","kind":"refusal-tag","family":"ok0-err0-separate-err-first","entry":"run","case":"run-mode0-seed0","intended":{"inputs":[0,0,0],"ok":true,"words":[0],"fault":null},"mutated":{"inputs":[0,0,0],"ok":true,"words":[1],"fault":null}},
+    {"id":"empty-refusal-to-Ok-ok-first","kind":"refusal-tag","family":"ok0-err0-separate-ok-first","entry":"run","case":"run-mode0-seed0","intended":{"inputs":[0,0,0],"ok":true,"words":[1],"fault":null},"mutated":{"inputs":[0,0,0],"ok":true,"words":[0],"fault":null}},
+    {"id":"shared-refusal-field-swap","kind":"refusal-fields","family":"ok3-err3-shared-err-first","entry":"run","case":"run-mode0-seed0","intended":{"inputs":[0,0,0],"ok":true,"words":[0,30,40,50],"fault":null},"mutated":{"inputs":[0,0,0],"ok":false,"words":[],"fault":null}},
+    {"id":"ignored-error-field-guard-loss","kind":"error-upper-guard","family":"ok1-err3-shared-err-first","entry":"ignore","case":"ignore-mode0-invalid-field2","intended":{"inputs":[0,0,3],"ok":false,"words":[],"fault":null},"mutated":{"inputs":[0,0,3],"ok":true,"words":[0],"fault":null}},
+    {"id":"ignored-success-field-guard-loss","kind":"success-upper-guard","family":"ok3-err1-shared-ok-first","entry":"ignore","case":"ignore-mode1-invalid-field1","intended":{"inputs":[0,1,2],"ok":false,"words":[],"fault":null},"mutated":{"inputs":[0,1,2],"ok":true,"words":[0],"fault":null}},
+    {"id":"empty-success-padding-poison","kind":"success-padding","family":"ok0-err3-separate-err-first","entry":"run","case":"run-mode1-seed1","intended":{"inputs":[1,1,0],"ok":true,"words":[1,0,0,0],"fault":null},"mutated":{"inputs":[1,1,0],"ok":true,"words":[1,7,0,0],"fault":null}}
+  ],
+  "limits": "Frozen predicted counterexamples, not executed evidence. Do not change intended answers to accept a mutant. Normal admission remains closed."
+}

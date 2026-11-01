@@ -31,7 +31,8 @@ Complete ELF remains 16,336 bytes. No whole-agent or complete deployment win
 is claimed. The shared spec lane was released.
 
 The [numeric word-arity matrix](tests/libraries/multi-output/arities/README.md)
-now passes at source `2e3cccb3` / Core tools `76574402`: 600 Surface consumers,
+is published at `4d156c37` (board receipt `1566282829720060005`),
+with runtime source `2e3cccb3` / Core tools `76574402`: 600 Surface consumers,
 50 manual controls, 700 Core admissions, 150 normal CLI refusals, 8,320 Reference
 and 24,960 native observations. The original Reference route repeats 75 selected
 observations. The fresh old 3/0 control separately passes 160/480 at `76574402`.
@@ -39,8 +40,9 @@ All 948 Python tests pass. Literal cases remain frozen at `fc514362`; exact rece
 `docs/research/results/structured-word-calls/arities/`. The earlier scalar-width
 metadata failure is a failed setup run, followed by the qualified repair.
 
-Next qualify admitted wrong tag/field/guard transformations, validate retained
-receipts and publish this bounded checkpoint. The main matrix alone does not
+The [six wrong-translation cases](tests/libraries/multi-output/arities/mutants.json)
+freeze 36 changed programs / 36 Reference / 108 native planned observations.
+Implement and execute their mutator/receiver next; those counts are unrun. The main matrix alone does not
 complete that mutation gate. Bool fields, zero-input prototypes and broader
 normal word/byte contracts remain separate; normal admission stays closed.
 Core and paired specifications were not changed by this internal qualification.

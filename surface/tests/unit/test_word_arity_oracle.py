@@ -80,5 +80,20 @@ class WordArityOracle(unittest.TestCase):
             with self.subTest(defect=defect),self.assertRaises((AssertionError,KeyError)):
                 validate(data)
 
+    def test_frozen_mutant_answers_use_existing_literals_and_are_distinct(self):
+        families={f['id']:f for f in json.loads(CORPUS.read_text())['families']}
+        data=json.loads(CORPUS.with_name('mutants.json').read_text())
+        self.assertEqual(data['planned_programs'],36)
+        self.assertEqual(data['planned_reference_observations'],36)
+        self.assertEqual(data['planned_native_observations'],108)
+        self.assertEqual(len({m['id'] for m in data['mutants']}),6)
+        for mutant in data['mutants']:
+            family=families[mutant['family']]
+            case=next(c for c in family['cases'] if c['id']==mutant['case'])
+            intended=dict(inputs=case['inputs'],ok=not case.get('trap',False),words=case.get('words',[]),fault=None)
+            self.assertEqual(mutant['intended'],intended)
+            self.assertNotEqual(mutant['mutated'],intended)
+            self.assertEqual(mutant['mutated']['inputs'],intended['inputs'])
+
 
 if __name__=='__main__':unittest.main()

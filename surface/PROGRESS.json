@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "structured-word-arity-numeric-matrix-qualified-mutations-pending",
-    "summary": "At source2e3cccb3 with Core tools76574402, the internal numeric arity matrix passes8320 Reference/24960 native observations across600 Surface consumers and50 manual controls. All700 Core admissions,150 normal refusals,and75 original Reference comparisons pass. Frozen literals remain unchanged. Legacy control76574402 separately passes160/480. Retain validated exact receipts and qualify admitted wrong translations next. Normal structured-word/byte admission stays closed; GitHub issue/PR relay response remains pending. All 948 Python tests pass, including four new receipt/corruption groups.",
+    "status": "word-arity-published-mutant-cases-frozen",
+    "summary": "Published4d156c37 and verified board receipt1566282829720060005 retain the qualified numeric matrix (8320 Reference/24960 native),948 Python tests and selected reader/site checks. Six additional wrong-translation cases now freeze36 program/36 Reference/108 native planned observations against existing fc514362 literals. Mutator/receiver still unimplemented. Normal word/byte admission stays closed; Core/paired specs unchanged. GitHub issue/PR information still awaits the authorized Discord relay or connector.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,7 +311,7 @@
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "1a3d560d",
+    "published_checkpoint": "4d156c37",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1576,7 +1576,13 @@
         "atlas_pages": 410,
         "atlas_links": 72759,
         "limits": "Selected reader/overflow/theme checks; no complete accessibility or Safari claim."
-      }
+      },
+      "publication": {
+        "checkpoint": "4d156c37",
+        "message_id": "1566282829720060005",
+        "delivery_confirmed": true
+      },
+      "mutant_manifest": "surface/tests/libraries/multi-output/arities/mutants.json"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
