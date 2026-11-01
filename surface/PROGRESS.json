@@ -2102,7 +2102,18 @@
       "commands": 1550,
       "full_python_groups": 1047,
       "new_evidence_groups": 4,
-      "limits": "Explicit private Source selection only;normal CLI/context/edit/host gates remain pending;no new Core semantics,ABI,grant,native proof or performance claim."
+      "limits": "Explicit private Source selection only;normal CLI/context/edit/host gates remain pending;no new Core semantics,ABI,grant,native proof or performance claim.",
+      "validation": {
+        "paired_contracts": 20,
+        "retained_features": 42,
+        "resource_profiles": 24,
+        "reviewed_core_paths": 677,
+        "paired_reader_layouts": 16,
+        "focused_doc_layouts": 20,
+        "site_pages": 424,
+        "site_local_links": 75233,
+        "limits": "Selected Chromium reader/offline/keyboard/motion/navigation and static links;no complete accessibility or Safari claim."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
