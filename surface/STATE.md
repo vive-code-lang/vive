@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: implement the frozen argument and snapshot gate
+## Current: execute admitted argument behavior mutations
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -81,25 +81,22 @@ Checkpoint `b706d369` is pushed with verified board receipt
 `1566294208547922021`. All968 Python tests, paired contract83 checks and20
 focused Chromium layouts pass; the atlas checks413 pages/73,293 links.
 
-The next [argument/snapshot gate](tests/libraries/multi-output/admission/ARGUMENTS.md)
-freezes30 modules at provider arities0..8,16,31,32,63,64. It covers reversed
-name/formal order, weighted contributions from every input, register/stack
-boundaries, repeated source actuals and retained caller values. Literal answers
-plan9,124 Reference/27,372 native observations across540 Source consumers and30
-manual controls. Independent fixtures and a dimension-only0..64-input observer are implemented.
-Actual Core admits60 provider/manual controls and540 emitted Source consumers;
-32 C observer builds pass64 direct/batch positive and wrong-publication controls.
-The full receiver is now `surface/tests/cross_layer/word_arguments.py`, with
-8-subject Reference chunks and append-only/atomic progress. The first `e199027f`
-attempt failed at chunk7 after4,142 Reference observations;600 Core admissions
-and90 normal refusals passed,native execution did not start. That report stays
-failed. The receiver now prepares the existing immutable checked HostEntry once
-per subject while each run creates fresh state. Owned process-group timeout
-cleanup retains partial diagnostics. The frozen oracle is unchanged; replay the
-full9,124/27,372 behavior gate from the new clean pin next. Three independent oracle groups/30 total unit
-tests pass. All971 Python tests,paired contract83,20 reader layouts and414
-atlas pages/73,466 links pass at the receiver implementation checkpoint. Continue the [normal word gates](tests/libraries/multi-output/ADMISSION.md)
-one slice at a time; declaration/Fault/freshness/grant/host checks remain open.
+The [argument/snapshot gate](tests/libraries/multi-output/admission/ARGUMENTS.md)
+now qualifies at `32d5198b` / tools `76574402`:30 modules,540 Source consumers
+and30 manual controls;600 Core admissions,90 normal CLI refusals,9,124 Reference/
+27,372 native observations,plus116 original-route comparisons. All5,330 commands
+and provider/emitted/manual Core,Source/APIs/maps,observer ABI text and observed
+replies are retained losslessly. Four evidence groups pass. All 978 Python tests, 20 reader layouts and the
+414-page/73,470-link atlas checks pass. Prepared checked
+entries share no execution state between cases. The original `e199027f` attempt
+remains failed at4,142 observations after a batch timeout; no oracle was changed.
+
+The four counterexamples frozen at `fa551ea1` now have an implemented mutator.
+All24 changed wrapper/provider programs pass actual Core-admission preflight;
+24 Reference/72 native behavioral observations are unrun. Provider omission is
+a fixture-intent control,distinct from an incorrect wrapper translation. Execute
+that gate next,then continue declaration/Fault/freshness/grant/host acceptance
+before changing the normal word loader. Published edge gates retain their pins.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.

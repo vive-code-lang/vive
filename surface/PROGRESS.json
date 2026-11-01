@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-argument-prepared-receiver-ready-replay-unrun",
-    "summary": "Initial e199027f argument campaign failed after4142 Reference observations at chunk7 timeout;600 Core admissions/90 normal refusals passed,native unrun. Frozen oraclecc6a9b0a is unchanged. Test-only receiver now reuses the existing checked HostEntry per subject with fresh state per call, uses8-subject chunks,and bounds owned process groups with retained timeout output.32 unit tests pass; clean full9124/27372 replay remains unrun. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
+    "status": "word-argument-runtime-qualified-mutator-ready-unrun",
+    "summary": "Argument replay32d5198b/tools76574402 passes9124 Reference/27372 native observations,600 actual Core admissions,90 normal refusals and116 original-route comparisons. Complete5330-command receipts retained with four evidence groups. Firste199027f attempt stays failed at4142 Reference observations. Frozenfa551ea1 mutations now have an implemented receiver;24 Core-admission preflights pass but24/72 behavior execution is unrun. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,9 +311,9 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Replay the repaired prepared-entry bytecode receiver from a clean committed pin into a fresh directory; retain the failed e199027f attempt and unchanged literals.",
-      "Execute actual Core/Reference/native argument acceptance and frozen wrong-program controls; preserve declaration/Fault/freshness/grant gates before any normal admission.",
-      "Reconcile actual GitHub issue/PR discussions through the authorized Discord relay or newly connected plugin; notify each push."
+      "Publish validated runtime receipts and save the mutation receiver,then execute24 actual Reference/72 native argument behavior detections from a clean pin.",
+      "Retain scope-distinct wrapper/provider mutation receipts and corruption checks; keep all original expectations and failed attempts intact.",
+      "Continue normal word declaration/Fault/freshness/grant/host acceptance and reconcile actual GitHub issue/PR discussions through the authorized Discord relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1684,7 +1684,7 @@
       }
     },
     "word_argument_gate": {
-      "status": "first-run-timeout-prepared-replay-unrun",
+      "status": "runtime-qualified-admitted-mutations-pending",
       "plan": "surface/tests/libraries/multi-output/admission/ARGUMENTS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/arguments.json",
       "modules": 30,
@@ -1693,7 +1693,7 @@
       "planned_reference": 9124,
       "planned_native": 27372,
       "oracle_groups": 3,
-      "unit_tests": 32,
+      "unit_tests": 33,
       "normal_admission": false,
       "oracle_freeze": "cc6a9b0a",
       "fixture": "surface/tests/libraries/multi-output/admission/argument_sources.py",
@@ -1704,11 +1704,11 @@
       "native_observer_control_checks": 64,
       "receiver": "surface/tests/cross_layer/word_arguments.py",
       "reference_chunk_subjects": 8,
-      "full_python_tests": 973,
+      "full_python_tests": 978,
       "reader_layouts": 20,
       "static_docs": {
         "pages": 414,
-        "links": 73466
+        "links": 73470
       },
       "first_attempt": {
         "source": "e199027fb56369d28752d21090a5de86035d4d7e",
@@ -1724,7 +1724,25 @@
       "prepared_probe_subjects": 64,
       "prepared_probe_original_observations": 2106,
       "prepared_reference": "surface/tests/cross_layer/WordArgumentReference.lean",
-      "prepared_probe_scope": "All 64 subjects/2106 observations from the timed-out chunk match the unchanged frozen literals and original native-compiled Reference API; diagnostic only, not full qualification."
+      "prepared_probe_scope": "All 64 subjects/2106 observations from the timed-out chunk match the unchanged frozen literals and original native-compiled Reference API; diagnostic only, not full qualification.",
+      "source": "32d5198b6285234da72d841ac40969fa27c9e4a5",
+      "core_tools_built_from": "765744029d50f126464c476913c4dae9939cb795",
+      "reference_observations": 9124,
+      "native_observations": 27372,
+      "reference_compatibility_observations": 116,
+      "commands": 5330,
+      "subjects": 570,
+      "core_admissions": 600,
+      "normal_cli_refusals": 90,
+      "qualification": "docs/research/results/structured-word-calls/admission/arguments.json",
+      "evidence_groups": 4,
+      "mutation_freeze": "fa551ea1",
+      "mutant_manifest": "surface/tests/libraries/multi-output/admission/argument-mutants.json",
+      "mutant_receiver": "surface/tests/libraries/multi-output/admission/argument_mutations.py",
+      "mutant_preflight_admissions": 24,
+      "planned_mutant_reference": 24,
+      "planned_mutant_native": 72,
+      "admitted_mutations_qualified": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
