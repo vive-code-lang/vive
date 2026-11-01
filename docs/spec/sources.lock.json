@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
+  "reviewed_commit": "904b23f05ffc209610ec3ebcb64050443a7d44b6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -109,7 +109,7 @@
       "path": "core/Vive/Values/Instantiation.lean"
     },
     {
-      "path": "core/Vive/Values/CLI.lean"
+      "path": "core/Vive/Compiler/Options.lean"
     },
     {
       "path": "core/Vive/Values/Run.lean"
@@ -385,7 +385,7 @@
       "path": "core/std/deque_into_iter.vive"
     },
     {
-      "path": "core/Vive/Values/CLI/Frontend.lean"
+      "path": "core/Vive/Values/Reference/WordEntry.lean"
     },
     {
       "path": "core/Vive/Values/OutputPlacement.lean"
@@ -403,10 +403,10 @@
       "path": "core/tools/declarations.lean"
     },
     {
-      "path": "core/Vive/Values/CLI/LocalExports.lean"
+      "path": "core/Vive/Compiler/LocalExports.lean"
     },
     {
-      "path": "core/Vive/Values/CLI/TableExports.lean"
+      "path": "core/Vive/Values/TableRows.lean"
     },
     {
       "path": "core/Vive/Values/RemainingPlan.lean"
@@ -865,7 +865,7 @@
       "path": "core/Vive/Values/IndexedFillBounds.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Statement.lean"
+      "path": "core/Vive/C/Statement.lean"
     },
     {
       "path": "core/Vive/Values/Optimize/IndexedFill.lean"
@@ -2033,7 +2033,46 @@
     },
     {
       "path": "core/std/tests/collections/check.py"
+    },
+    {
+      "path": "core/Vive/IR/Instruction.lean"
+    },
+    {
+      "path": "core/Vive/IR/Procedure.lean"
+    },
+    {
+      "path": "core/Vive/IR/Word.lean"
+    },
+    {
+      "path": "core/Vive/C/Export.lean"
+    },
+    {
+      "path": "core/Vive/C/TranslationUnit.lean"
+    },
+    {
+      "path": "core/Vive/C/Word.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Native.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Program.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Reference.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Scope.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/WordCall.lean"
+    },
+    {
+      "path": "core/Vive/Source/Module.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Declarations.lean"
     }
   ],
-  "review_reason": "Reviewed b5c39cf5: byte-view transfer/join definitions moved verbatim to FixedByteFacts with unchanged graph solver; fixed-byte and collection receivers preserve their algorithms and expectations with adjusted roots. Include direct definition/unit/integration/model paths. Public language contracts, grammar, native ABI and admission remain unchanged."
+  "review_reason": "Reviewed linked storage vocabulary, shared checked procedures and word operations, call-window operands, frame admission, host grants and C export behavior. Compared all 944 pre-existing Core source cases with the previous compiler."
 }

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.74",
+  "edition": "0.1-draft.75",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 85,
-  "core_reviewed_commit": "b5c39cf524371a22ba7f6c7179cfa6a43f317299",
+  "contract_revision": 86,
+  "core_reviewed_commit": "904b23f05ffc209610ec3ebcb64050443a7d44b6",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -29,7 +29,7 @@
       "id": "VC-002",
       "title": "Evaluation and control",
       "surface_status": "scalar-0-subset",
-      "core_status": "checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow",
+      "core_status": "checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow, including word-only leaf calls between partitioned and typed local frames",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -3845,6 +3845,21 @@
         "VC-008"
       ],
       "diagnostic": "parallel workers require disjoint actual slots"
+    },
+    {
+      "id": "linked-word-calls",
+      "path": "core/tests/integration/linked_calls/main.vive",
+      "profile": "system",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "note": "Partitioned main calls a typed word leaf. The integration test checks both result words, the reverse call and the native exports.",
+      "contracts": [
+        "VC-001",
+        "VC-002",
+        "VC-003",
+        "VC-005"
+      ]
     }
   ],
   "surface_development_profile": {

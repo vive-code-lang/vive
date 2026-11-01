@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.75 - linked Core procedures
+
+VC-002 admits partitioned and typed-slot declarations in one module graph. A caller can use a word-only leaf in either frame convention when its entry, both exits and operations are representable. Visibility and host grants still belong to the authored declaration. Surface syntax and host ABIs retain their existing contracts. The mixed-call integration checks both call directions, both C ABIs, refusal and private visibility.
+
 ## 0.1-draft.74 - bounded read-only Source byte inputs
 
 S-LIBRARY-003 adds one explicit synchronous incoming `view input:Bytes`, whole-root
@@ -1806,3 +1810,5 @@ Interface review at `3ae214c1ab5266326e75a55a4d4d1f7e6224d156`: Review the liter
 Interface review at `6a7b7a56d0106a1ab79e573733b0815f32204149`: Review C82 Core and its qualified codec callers alongside peer 696cbf2f. Retain the private Surface terminal-tail flag as default-off and preserve the distinct 225-case Core and 221-case peer issuers; normal scalar admission and grants remain compatible.
 
 Interface review at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`: Reviewed b5c39cf5: byte-view transfer/join definitions moved verbatim to FixedByteFacts with unchanged graph solver; fixed-byte and collection receivers preserve their algorithms and expectations with adjusted roots. Include direct definition/unit/integration/model paths. Public language contracts, grammar, native ABI and admission remain unchanged.
+
+Interface review at `904b23f05ffc209610ec3ebcb64050443a7d44b6`: Reviewed linked storage vocabulary, shared checked procedures and word operations, call-window operands, frame admission, host grants and C export behavior. Compared all 944 pre-existing Core source cases with the previous compiler.

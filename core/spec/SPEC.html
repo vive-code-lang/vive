@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.74 / contract 85<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b5c39cf524371a22ba7f6c7179cfa6a43f317299">b5c39cf</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.75 / contract 86<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/904b23f05ffc209610ec3ebcb64050443a7d44b6">904b23f</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -71,7 +71,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>No checker silently combines these value universes. A frontend selects a supported profile or obtains an agreed extension. This is essential to Surface/Core compatibility.</p>
+<p>A Core module graph may contain partitioned and typed-slot procedures together. The linker resolves declarations by name and preserves their file visibility. Slot declarations, control transfers and imported vocabulary determine the frame used to check each body. A linked <code>storage</code> import supplies the vocabulary to typed library declarations, including generic helpers. Protocol operations retain their declaring file’s import scope. The selected host entry determines the executable or export ABI.</p>
 </section><section class="chapter"><h2 id="a-complete-ordinary-program">A complete ordinary program</h2>
 <pre><code class="language-vive">proc main in buffer value ok value:word err -
   alloc buffer 2 else failed
@@ -136,6 +136,7 @@ access = &quot;read&quot; | &quot;write&quot; ;
 <p><a id="vc-002"></a></p>
 <h3 id="vc-002-evaluation-and-control"><a class="rule-id" href="#vc-002">VC-002</a>Evaluation and control</h3>
 <p>A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.</p>
+<p>Calls between frame conventions admit word-only leaves with ordinary success and refusal exits. Their bodies may use <code>set</code>, <code>ctz</code>, common binary word operations, unsigned comparisons, jumps and returns. A by-value input is eligible when the leaf reads it without assigning it. The caller supplies the checked entry slots in the order required by its call convention. Each exit must reestablish the callee's declared slot states. Resource transfers, waits, faults, and loans require a matching frame. <a href="../tests/integration/linked_calls/main.vive">Executable mixed-call fixture</a></p>
 <p>Slots occur in the physical order of the <code>in</code> list. An exit list declares the live slots at that return; every other slot is vacant. <code>-</code> denotes an empty list. <code>=</code> reuses the input slot types and capabilities. A slot in an exit must already exist in the frame. Frame and capability expansion precede graph inference.</p>
 <p>In typed storage, a marked word input retains its entry value on both ordinary exits. Its body works on a local copy under the rules in <a href="#vc-007">VC-007</a>.</p>
 <p><code>jump</code> transfers to a label. <code>branch yes no</code> is an external choice, unlike a word comparison. A primitive without a suffix continues to the next instruction. <code>else no</code> uses fallthrough for success and a label for failure. <code>-&gt; yes no</code> explicitly names both. The final instruction requires an explicit successor or return.</p>
@@ -1202,7 +1203,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-002">VC-002</a> - Evaluation and control</td>
 <td>scalar-0-subset</td>
-<td>checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow</td>
+<td>checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow, including word-only leaf calls between partitioned and typed local frames</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
@@ -1449,7 +1450,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Values/Instantiation.lean">core/Vive/Values/Instantiation.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/CLI.lean">core/Vive/Values/CLI.lean</a></td>
+<td><a href="../Vive/Compiler/Options.lean">core/Vive/Compiler/Options.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Values/Run.lean">core/Vive/Values/Run.lean</a></td>
@@ -1725,7 +1726,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../std/deque_into_iter.vive">core/std/deque_into_iter.vive</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/CLI/Frontend.lean">core/Vive/Values/CLI/Frontend.lean</a></td>
+<td><a href="../Vive/Values/Reference/WordEntry.lean">core/Vive/Values/Reference/WordEntry.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Values/OutputPlacement.lean">core/Vive/Values/OutputPlacement.lean</a></td>
@@ -1743,10 +1744,10 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../tools/declarations.lean">core/tools/declarations.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/CLI/LocalExports.lean">core/Vive/Values/CLI/LocalExports.lean</a></td>
+<td><a href="../Vive/Compiler/LocalExports.lean">core/Vive/Compiler/LocalExports.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/CLI/TableExports.lean">core/Vive/Values/CLI/TableExports.lean</a></td>
+<td><a href="../Vive/Values/TableRows.lean">core/Vive/Values/TableRows.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Values/RemainingPlan.lean">core/Vive/Values/RemainingPlan.lean</a></td>
@@ -2205,7 +2206,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Values/IndexedFillBounds.lean">core/Vive/Values/IndexedFillBounds.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/Native/Statement.lean">core/Vive/Values/Native/Statement.lean</a></td>
+<td><a href="../Vive/C/Statement.lean">core/Vive/C/Statement.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Values/Optimize/IndexedFill.lean">core/Vive/Values/Optimize/IndexedFill.lean</a></td>
@@ -3374,9 +3375,48 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <tr>
 <td><a href="../std/tests/collections/check.py">core/std/tests/collections/check.py</a></td>
 </tr>
+<tr>
+<td><a href="../Vive/IR/Instruction.lean">core/Vive/IR/Instruction.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/IR/Procedure.lean">core/Vive/IR/Procedure.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/IR/Word.lean">core/Vive/IR/Word.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/C/Export.lean">core/Vive/C/Export.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/C/TranslationUnit.lean">core/Vive/C/TranslationUnit.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/C/Word.lean">core/Vive/C/Word.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Compiler/Native.lean">core/Vive/Compiler/Native.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Compiler/Program.lean">core/Vive/Compiler/Program.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Compiler/Reference.lean">core/Vive/Compiler/Reference.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Compiler/Scope.lean">core/Vive/Compiler/Scope.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Compiler/WordCall.lean">core/Vive/Compiler/WordCall.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Source/Module.lean">core/Vive/Source/Module.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Compiler/Declarations.lean">core/Vive/Compiler/Declarations.lean</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end --></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b5c39cf524371a22ba7f6c7179cfa6a43f317299 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 904b23f05ffc209610ec3ebcb64050443a7d44b6 -->
 </body></html>
