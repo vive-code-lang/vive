@@ -1552,7 +1552,7 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 
 ## Interface source appendix
 
-Standalone Lean clients can import `Vive.Values.SourceScope` for procedure lookup and diagnostics or `Vive.Values.Syntax` for storage parsing. `Vive.Values.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Values.ByteRanges`.
+Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Values.SourceScope` for procedure lookup and diagnostics. `Vive.Values.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Values.ByteRanges`.
 
 The following source inventory is generated from the review record. Its Git revision and paths identify the implementation reviewed for this edition. They do not replace behavioral conformance.
 
