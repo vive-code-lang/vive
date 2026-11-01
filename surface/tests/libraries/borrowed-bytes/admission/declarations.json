@@ -1,0 +1,144 @@
+{
+  "status": "frozen-before-clean-normal-declaration-qualification",
+  "source": "surface/tests/libraries/borrowed-bytes/window-outcomes/source.vive",
+  "entry": "run",
+  "cases": [
+    {
+      "id": "valid",
+      "provider": "import storage\nproc probe in input:bytes first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 0,
+      "diagnostic": null,
+      "refusal_layer": "none"
+    },
+    {
+      "id": "ordinary-word-root",
+      "provider": "import storage\nproc probe in input:word first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "mutable-byte-root",
+      "provider": "import storage\nproc probe in input:mutbytes first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "two-byte-roots",
+      "provider": "import storage\nproc probe in input:bytes first:word last:word value?:word other:bytes ok input first last value other err input first last value other\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "root-consumed-on-ok",
+      "provider": "import storage\nproc probe in input:bytes first:word last:word value?:word  ok first last value err input first last value\n  drop input\n  set value 0\n  return ok\nend\n",
+      "core_exit": 1,
+      "source_exit": 2,
+      "diagnostic": "S_CORE_REJECTED",
+      "refusal_layer": "Core declaration"
+    },
+    {
+      "id": "root-consumed-on-err",
+      "provider": "import storage\nproc probe in input:bytes first:word last:word value?:word  ok input first last value err first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 1,
+      "source_exit": 2,
+      "diagnostic": "S_CORE_REJECTED",
+      "refusal_layer": "Core declaration"
+    },
+    {
+      "id": "loan-root",
+      "provider": "import storage\nproc probe in input:bytes@first first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 1,
+      "source_exit": 2,
+      "diagnostic": "S_CORE_REJECTED",
+      "refusal_layer": "Core declaration"
+    },
+    {
+      "id": "loan-any-root",
+      "provider": "import storage\nproc probe in input:bytes@first|last first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 1,
+      "source_exit": 2,
+      "diagnostic": "S_CORE_REJECTED",
+      "refusal_layer": "Core declaration"
+    },
+    {
+      "id": "paired-root",
+      "provider": "import storage\nproc probe in input:bytes@first&last first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 1,
+      "source_exit": 2,
+      "diagnostic": "S_CORE_REJECTED",
+      "refusal_layer": "Core declaration"
+    },
+    {
+      "id": "generic-type",
+      "provider": "import storage\nproc probe<T> in input:bytes first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "generic-key",
+      "provider": "import storage\nproc probe<T:key> in input:bytes first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "generic-order",
+      "provider": "import storage\nproc probe<T:ord> in input:bytes first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "wrong-output-count",
+      "provider": "import storage\nproc probe in input:bytes first:word last:word value?:word other?:word ok input first last value other err input first last value other\n  set value 0\n  set other 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "unaccounted-vacant-output",
+      "provider": "import storage\nproc probe in input:bytes first:word last:word value?:word unused?:word ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    },
+    {
+      "id": "view-output",
+      "provider": "import storage\nproc probe in input:bytes first:word last:word value?:word unused?:bytes ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 1,
+      "source_exit": 2,
+      "diagnostic": "S_CORE_REJECTED",
+      "refusal_layer": "Core declaration"
+    },
+    {
+      "id": "private-procedure",
+      "provider": "import storage\nprivate proc probe in input:bytes first:word last:word value?:word  ok input first last value err input first last value\n  set value 0\n  return ok\nend\n",
+      "core_exit": 0,
+      "source_exit": 2,
+      "diagnostic": "S_LIBRARY",
+      "refusal_layer": "Source binding"
+    }
+  ],
+  "expected": {
+    "core_admitted": 10,
+    "core_refused": 6,
+    "source_binding_refusals": 9,
+    "normal_refused_operations": 75,
+    "repair_inspections": 9,
+    "emitted_core_admissions": 2
+  },
+  "limits": "Six invalid borrowed-input signatures are refused by Core itself. Nine valid Core interfaces are refused by the bounded Source binder. Distinguish these layers;do not claim invalid Core forms as admitted neighbor controls."
+}
