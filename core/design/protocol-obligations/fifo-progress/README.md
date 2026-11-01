@@ -31,10 +31,10 @@ A small independent occupancy model predicts the outcome of all 341 sequences of
 
 On three admitted sources the command emitted the same C bytes as `nativeC`. The ordinary and proof-required send-first executables matched byte for byte under each toolchain, 22,584 bytes with Clang 18 and 22,280 with GCC 13 on the tested Linux host. Seven refusal cases produced zero bytes of C, including the full FIFO, allocation denial, an exhausted bound, a fork and a double release.
 
-Run on Linux from `core` with the pinned toolchain and readable child wait channels.
+Run on Linux from `core` with the pinned toolchain and readable child wait channels. The replay uses `nativeC --observe FILE` to compare both emitters with the same scheduler observation ABI.
 
 ```sh
-lake build nativeC Vive.LowLevelRun Vive.SourceFiles Vive.Values.Syntax
+lake build nativeC Vive.LowLevelRun
 python3 design/protocol-obligations/fifo-progress/replay.py --core . --lean "$(command -v lean)" --out /tmp/vive-fifo-progress
 LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean 16 design/protocol-obligations/fifo-progress/branch-full.vive
 LEAN_PATH=/tmp/vive-fifo-progress:.lake/build/lib/lean lean --run design/protocol-obligations/fifo-progress/Screen.lean emit 6 design/protocol-obligations/fifo-wait/send-first.vive > /tmp/bounded-client.c

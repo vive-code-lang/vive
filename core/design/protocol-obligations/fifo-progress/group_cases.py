@@ -103,13 +103,13 @@ def suite(core, here, out, lean, record):
 
     for source in (stream, nested, stuck):
         name = source.stem
-        ordinary, _ = record(f"ordinary/{name}", [native, source])
+        ordinary, _ = record(f"ordinary/{name}", [native, "--observe", source])
         unit = out / f"{name}.c"
         unit.write_text(ordinary)
         options = [("error", ["--channel-io-error"])]
         if source == stuck:
             options.append(("denial-error", ["--allocation-fails", "--channel-io-error"]))
-            _, message = record(f"reference-park/{name}", [native, "reference", source], expect=1)
+            _, message = record(f"reference-park/{name}", [native, "reference", source, "--observe"], expect=1)
             assert "has not returned after 100000 steps" in message
         else:
             required, _ = record(f"required/{name}", [*screen, "emit", "24", source], timeout=120)
@@ -118,7 +118,7 @@ def suite(core, here, out, lean, record):
             options.append(("normal", []))
         refs = {}
         for label, flags in options:
-            stdout, _ = record(f"reference/{name}/{label}", [native, "reference", source, *flags])
+            stdout, _ = record(f"reference/{name}/{label}", [native, "reference", source, "--observe", *flags])
             refs[label] = json.loads(stdout)
             assert refs[label]["status"] == ("ok" if label == "normal" else "err")
             if label == "normal":

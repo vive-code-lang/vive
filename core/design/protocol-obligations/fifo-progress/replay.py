@@ -103,15 +103,15 @@ def corpus():
 
 def native_cases(source, wait_flags, recover_flags):
     name = source.stem
-    code, _ = record(f"emit/{name}", [native, source])
+    code, _ = record(f"emit/{name}", [native, "--observe", source])
     cfile = out / (name + ".c")
     cfile.write_text(code)
     refs = {}
     for label, flags, want in (("success", [], "ok"), ("recovery", recover_flags, "err")):
-        stdout, _ = record(f"ref/{name}/{label}", [native, "reference", source, *flags])
+        stdout, _ = record(f"ref/{name}/{label}", [native, "reference", source, "--observe", *flags])
         refs[label] = json.loads(stdout)
         assert refs[label]["status"] == want
-    _, message = record(f"ref/{name}/wait", [native, "reference", source, *wait_flags], expect=1)
+    _, message = record(f"ref/{name}/wait", [native, "reference", source, "--observe", *wait_flags], expect=1)
     assert "has not returned after 100000 steps" in message
     for cc, flags in (("clang-18", ["-O3"]),
                       ("gcc-13", ["-O1", "-g", "-fsanitize=address,undefined",
@@ -133,7 +133,7 @@ def emit_cases(paths, prior):
     good = prior / "send-first.vive"
     sizes = {}
     for source in (good, paths[3], paths[6]):
-        stock, _ = record(f"ordinary/{source.stem}", [native, source])
+        stock, _ = record(f"ordinary/{source.stem}", [native, "--observe", source])
         gated, _ = emit(source.stem, 16, source)
         assert stock == gated
         if source != good:
