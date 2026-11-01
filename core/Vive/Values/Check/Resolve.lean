@@ -240,6 +240,7 @@ def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTa
     | ["->", yes, no] =>
       return .step op (← label yes) (← label no)
     | ["else", no] =>
+      if no == refusalLabel && !op.mayFail then throw "infallible operation cannot branch with '?'"
       return .step op (← next) (← label no)
     | _ => throw "expected '-> success failure' or 'else failure'"
 

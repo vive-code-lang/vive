@@ -7,9 +7,6 @@ namespace Vive.Values
 
 open Check
 
-/-- This label contains whitespace and cannot be spelled as a source token. -/
-private def refusalLabel := "return err"
-
 /-- A standalone final `?` branches to an ordinary refusal. Share one return
     block, including an existing source `return err` when one is present. -/
 def Check.expandRefusals (d : Proc) : Proc := Id.run do
@@ -62,23 +59,22 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
   while !work.isEmpty do
     let (pc, incoming) := work.head!
     work := work.tail!
-    let loc := d.body[pc]!.location
     let mut s := incoming
     if let some old := seen[pc]! then
-      let some joined ← atSource loc (joinLive slots old incoming) | continue
+      let some joined ← d.atInstruction pc (joinLive slots old incoming) | continue
       s := joined
     seen := seen.set! pc (some s)
     match code[pc]! with
-    | .ret ok => atSource loc (checkReturn d s ok)
+    | .ret ok => d.atInstruction pc (checkReturn d s ok)
     | .fault => pure ()
     | .jump dst => work := (dst, s) :: work
     | .step op yes no =>
-      let (onYes, onNo) ← atSource loc (effect p d s op)
+      let (onYes, onNo) ← d.atInstruction pc (effect p d s op)
       -- A failed window preflight hasn't transferred any arguments. The shared
       -- refusal edge must admit both that state and the callee's declared exit.
       let onNo ← match op with
         | .call _ _ _ (_ :: _) => do
-          let joined ← atSource loc ((joinLive slots s onNo).mapError
+          let joined ← d.atInstruction pc ((joinLive slots s onNo).mapError
             (fun e => "window preflight and call refusal: " ++ e))
           pure (joined.getD s)
         | _ => pure onNo
@@ -92,7 +88,7 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
       if canRefuse && !vacancies.any (·.provesPut pc op) then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
         if d.body[pc]!.words.getLast? == some refusalLabel then
-          atSource loc ((checkReturn d onNo false).mapError fun e =>
+          d.atInstruction pc ((checkReturn d onNo false).mapError fun e =>
             s!"{e} when '?' returns err from procedure '{d.name}'")
         work := (no, onNo) :: work
   return seen

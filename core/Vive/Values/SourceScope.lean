@@ -9,6 +9,17 @@ def problemAt (loc : String) (r : Result α) : Result α :=
 def Check.atSource (loc : String) (r : Result α) : Result α :=
   r.mapError fun msg => s!"{loc}: {msg}"
 
+/-- Internal continuation for the source refusal-propagation operator. -/
+def Check.refusalLabel := "return err"
+
+/-- Format the failing operation only on an error. A resolved label and the
+    actual call make ownership and grant diagnostics actionable at the source. -/
+def Proc.atInstruction (p : Proc) (pc : Nat) (result : Result α) : Result α :=
+  result.mapError fun msg =>
+    let line := p.body[pc]!
+    let label := (p.labels.find? (·.2 == pc)).map (·.1) |>.getD (toString pc)
+    s!"{line.location}: {p.name}/{label}: {String.intercalate " " line.words}: {msg}"
+
 /-- Source-order declarations with indexed module-local and public lookup. -/
 structure ProcedureScope where
   procs : List Proc

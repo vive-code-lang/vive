@@ -55,10 +55,7 @@ private partial def procedure (program : Checked) (faulty : List String) (p : Ch
   while !work.isEmpty do
     let (pc,state) :: rest := work | break
     work := rest
-    let line := p.decl.body[pc]!
-    let label := (p.decl.labels.find? (·.2 == pc)).map (·.1) |>.getD (toString pc)
-    let location := s!"{line.location}: {p.decl.name}/{label}: {String.intercalate " " line.words}"
-    let edges : List (Nat × Ctx) ← problemAt location do
+    let edges : List (Nat × Ctx) ← p.decl.atInstruction pc do
       if let some prior := seen[pc]? then require state prior; return []
       match p.code[pc]! with
       | .ret ok =>
