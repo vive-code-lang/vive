@@ -1,12 +1,12 @@
 import Vive.Values.Run
-import Vive.Values.Syntax
+import Vive.Compiler.Program
 import Lean
 
 open Vive.Values Lean
 
 def main (args : List String) : IO UInt32 := do
   let path :: words := args | IO.eprintln "expected source path and input words"; return 2
-  let program ← IO.ofExcept (check (← readProgram path))
+  let program := (← Vive.Compiler.load path).graph
   for word in words do
     let some n := word.toNat? | IO.eprintln "expected unsigned decimal input"; return 2
     if n ≥ 2 ^ 64 then IO.eprintln "input exceeds word transport"; return 2

@@ -1,5 +1,5 @@
 import Vive.Values.Run
-import Vive.Values.Syntax
+import Vive.Compiler.Program
 import Lean
 
 open Vive.Values Lean
@@ -13,7 +13,7 @@ def main (args : List String) : IO UInt32 := do
     let path ← IO.ofExcept (request.getObjValAs? String "path")
     let entry ← IO.ofExcept (request.getObjValAs? String "entry")
     let cases ← IO.ofExcept (request.getObjValAs? (Array (Array Nat)) "cases")
-    let program ← IO.ofExcept (check (← readProgram path))
+    let program := (← Vive.Compiler.load path).graph
     let mut observations : Array Json := #[]
     for fields in cases do
       let inputs ← fields.toList.mapM fun n => do

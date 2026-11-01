@@ -1,5 +1,5 @@
 import Vive.Values.Run
-import Vive.Values.Syntax
+import Vive.Compiler.Program
 import Lean
 
 open Vive.Values Lean
@@ -13,7 +13,7 @@ def main (args : List String) : IO UInt32 := do
     let path ← IO.ofExcept (request.getObjValAs? String "path")
     let entry ← IO.ofExcept (request.getObjValAs? String "entry")
     let cases ← IO.ofExcept (request.getObjValAs? (Array (Array Nat)) "cases")
-    let program ← IO.ofExcept (check (← readProgram path))
+    let program := (← Vive.Compiler.load path).graph
     -- Core specializes procedure names before preparing the public Reference
     -- entry. Preserve its exact symbol and original lexical source anchor.
     let lowered ← IO.ofExcept (lowerKeys program entry)

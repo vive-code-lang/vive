@@ -113,7 +113,7 @@ class ProviderSnapshots(unittest.TestCase):
         with patch.object(snapshot, 'read_projection', return_value=envelope) as run:
             self.assertEqual(snapshot.capture_sources(self.path, lake='pinned').revision, self.decode().revision)
             run.assert_called_once_with(self.path.absolute(), lake='pinned', script=snapshot.SOURCE_SCRIPT,
-                                        dependency='Vive.Values.Syntax')
+                                        dependency='Vive.Source.Module')
 
     def test_source_only_envelopes_preserve_bounds_and_exact_bytes(self):
         for changed in (dict(sources=[]), dict(version=True),

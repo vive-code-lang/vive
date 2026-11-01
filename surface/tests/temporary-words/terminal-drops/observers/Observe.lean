@@ -1,4 +1,4 @@
-import Vive.Values.Syntax
+import Vive.Compiler.Program
 import Vive.Values.Run
 
 open Vive.Values Vive.Values.Reference
@@ -17,6 +17,6 @@ def main (args : List String) : IO Unit := do
   let [a,b] := args | throw <| IO.userError "expected both Core programs"
   for src in [a,b] do
     IO.println src
-    let p ← IO.ofExcept <| check (← readProgram src)
+    let p := (← Vive.Compiler.load src).graph
     for entry in ["leaf","caller"] do
       for flag in ([0,1] : List UInt64) do runCase p entry flag

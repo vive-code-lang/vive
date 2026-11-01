@@ -5,7 +5,7 @@ provider captures. Two captures initially check declarations; two only need to
 establish that those same source facts are still current. Test a cheaper final
 recheck before making it the default.
 
-Use Core's existing `Vive.Values.readInput`, with a smaller `Syntax` import, to
+Use `Vive.Source.load` from `Vive.Source.Module` to
 reload **every** canonical path and exact source text in traversal order. Retain
 the accepted source-count/byte limits, immediate byte reread, domain-separated
 revision and full comparison with the original checked closure. Reuse the

@@ -106,4 +106,4 @@ def capture_sources(source, *, lake=None, engine='interpreted'):
     if engine != 'interpreted':
         raise ValueError('Core declaration engine must be interpreted or compiled')
     return decode_sources(requested, read_projection(requested, lake=lake, script=SOURCE_SCRIPT,
-                                               dependency='Vive.Values.Syntax'))
+                                               dependency='Vive.Source.Module'))

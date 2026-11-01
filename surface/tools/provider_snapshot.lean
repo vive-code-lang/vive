@@ -6,7 +6,7 @@ def main (args : List String) : IO UInt32 := do
   let [path] := args | IO.eprintln "usage: provider_snapshot FILE"; return 2
   try
     let origin ← IO.FS.realPath path
-    let input ← Vive.Values.readInput origin
+    let input ← Vive.Source.load origin
     match Vive.Values.Declarations.ofFiles input with
     | .error diagnostic => IO.eprintln diagnostic; return 65
     | .ok interface =>

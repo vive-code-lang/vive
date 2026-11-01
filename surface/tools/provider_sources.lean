@@ -1,4 +1,4 @@
-import Vive.Values.Syntax
+import Vive.Source.Module
 import Lean.Data.Json.FromToJson
 
 /- Identity evidence only. Checked declarations come from provider_snapshot;
@@ -7,7 +7,7 @@ def main (args : List String) : IO UInt32 := do
   let [path] := args | IO.eprintln "usage: provider_sources FILE"; return 2
   try
     let origin ← IO.FS.realPath path
-    let input ← Vive.Values.readInput origin
+    let input ← Vive.Source.load origin
     IO.println (Lean.Json.mkObj [
       ("version", Lean.toJson (1 : Nat)),
       ("entry", Lean.toJson origin.toString),
