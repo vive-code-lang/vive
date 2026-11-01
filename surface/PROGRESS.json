@@ -216,8 +216,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.73",
-    "contract_revision": 84,
+    "edition": "0.1-draft.74",
+    "contract_revision": 85,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "private-byte-profile-qualified-normal-tool-gates-next",
-    "summary": "Explicit private Source profiles now qualify read-only roots and bounded module/provider paths independently of provider selection;normal defaults remain closed. Next freeze and qualify actual normal tool/edit/host boundaries.",
+    "status": "normal-byte-default-implemented-qualification-in-progress",
+    "summary": "Normal Source selection,checked provider byte bindings,window-aware editors and pure-batch exclusions are implemented locally. Actual clean tool/edit/alias/grant/runtime qualification remains in progress.",
     "paths": [
       "surface/compiler/",
       "surface/tests/libraries/borrowed-bytes/",
@@ -2114,6 +2114,15 @@
         "site_local_links": 75233,
         "limits": "Selected Chromium reader/offline/keyboard/motion/navigation and static links;no complete accessibility or Safari claim."
       }
+    },
+    "normal_byte_scope": {
+      "status": "implemented-unqualified-unpublished",
+      "tools_freeze": "9405f570",
+      "host_freeze": "79d8c78d",
+      "focused_groups": 30,
+      "actual_uncommitted_preflight_commands": 64,
+      "core_implementation_changes": false,
+      "normal_qualification": "pending"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

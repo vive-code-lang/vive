@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.73 / contract 84.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.74 / contract 85.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -29,6 +29,13 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 `check` performs Surface semantic checks; with `--core-library` it also queries and checks that Core dependency, without admitting the generated client; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The compiler is Python development tooling; generated programs do not execute a Python runtime.
 
 For scalar-only signatures, `emit-core-export` emits a typed-storage procedure named `surface_export` by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
+
+S-LIBRARY-003 adds one synchronous incoming read-only `Bytes` root, optional
+checked Core bindings and call-local half-open windows to callable emission.
+The normal Source/API/context/editor routes select the same profile; raw controls
+remain separate. Its normal qualification is in progress in this draft. Mutable,
+stored or escaping views, resource mixtures and standalone byte execution are
+outside this bounded connector.
 
 S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits `emit-core-unit` for a private incoming view/duty pair. S-OWNER-008 forwards a complete closed operation contract with local literal bindings. S-OWNER-009 adds bounded private continuations, S-OWNER-010 nested calls, and S-OWNER-011 checked additional incoming roles with terminal handler forwarding. None grants native owning transport.
 
@@ -1136,7 +1143,7 @@ A child can hold a scoped exclusive or disjoint mutable loan only while the pare
 
 The separate Core typed-storage profile implements a synchronous read reborrow from `mutbytes` to one or more `bytes` parameters. The caller retains its original access after either normal return; whole-view writable arguments still require exclusive use; the projected call-window exception is described below. This is a Core admission rule consistent with shared reads, not an implemented Surface lowering or a general subtype conversion.
 
-The same Core target supports temporary byte windows at synchronous calls. It checks all bounds before transfer and restores the caller's complete view on a normal return. Several byte arguments may borrow one mutable parent. When any argument writes, Core requires a structurally disjoint range: literal half-open intervals or a prefix and suffix using the same resolved cut. Independent dynamic positions are not inferred disjoint. Parent bounds must still hold before any callee effect. These Core forms do not implement Surface slice expressions or a borrowed-view connector; a future lowering must also account for the shared preflight/callee refusal edge. See [Core's byte-view rules](../../core/spec/SPEC.md#vc-005).
+The same Core target supports temporary byte windows at synchronous calls. It checks all bounds before transfer and restores the caller's complete view on a normal return. Several byte arguments may borrow one mutable parent. When any argument writes, Core requires a structurally disjoint range: literal half-open intervals or a prefix and suffix using the same resolved cut. Independent dynamic positions are not inferred disjoint. Parent bounds must still hold before any callee effect. Surface S-LIBRARY-003 lowers the narrower one-root read-only call case and distinguishes preflight refusal from provider outcomes. Multiple or mutable roots, stored slices and general returned loans retain separate pending connectors. See [Core's byte-view rules](../../core/spec/SPEC.md#vc-005).
 
 Core's ordinary libraries provide borrowed `PackedBytes` lookups whose results remain tied to the collection, and checked sparse-storage gap growth. They add no Surface syntax; Surface lowering for these slices and collections remains pending. See [Core's storage library rules](../../core/spec/SPEC.md#vc-007).
 
@@ -1794,15 +1801,78 @@ ordinary error payload. Scalar snapshots, selected-domain checks, inactive zero
 padding, Fault unwinding and host publication retain their existing meanings.
 The [frozen regression and finite execution evidence](../tests/libraries/borrowed-bytes/window-outcomes/README.md)
 cover both ordinary outcomes and ignored invalid payloads. This repairs internal
-lowering; normal Source byte admission remains closed. Core VC-002/003/005 and
+lowering. Core VC-002/003/005 and
 VC-013 need no semantic change, new instruction, grant or ABI.
 
 An [explicit private Source-profile candidate](../tests/libraries/borrowed-bytes/admission/CANDIDATE.md)
 additionally separates builtin read-only inputs from provider selection and
 resolves declared domain/sum/resource identities named `Bytes` first. Its bounded
-module and callable paths have finite Reference/native evidence. Normal tool
-defaults and raw controls remain closed; normal CLI/context/edit/host gates are
-separate pending work. This candidate does not widen the companion Core rules.
+module and callable paths have finite Reference/native evidence. Those receipts
+retain their private-profile pins; they do not stand in for the later normal
+CLI/context/edit/host qualification. This candidate does not widen Core's rules.
+
+<a id="s-library-003"></a>
+**S-LIBRARY-003 - Synchronous read-only byte inputs.** Normal Source MAY declare
+one explicit `view input:Bytes` parameter per function without selecting a Core
+provider. `Bytes` is builtin only when no domain, sum or resource declaration
+resolves that spelling. Declared identities, qualified member lookup and module
+visibility take precedence. A selected value-only API retains `scalar-0`; an API
+exposing a builtin view uses `scalar-0-readonly-bytes` and records `view` access.
+No default integer representation, new source numeric domain or host authority
+is inferred from that profile.
+
+```vive
+module byte_bridge;
+pub domain N=0..9;
+pub sum Reply { Err(N), Ok(N) }
+probe(last:N,view input:Bytes,first:N)->Reply;
+pub run(view input:Bytes,first:N,last:N)->Reply {
+  return probe(last,input[first..last],first);
+}
+```
+
+The prototype requires an explicit checked provider with a public `probe`.
+There MUST be exactly one unborrowed Core `bytes` formal, live on entry and
+retained on both ordinary exits; every other formal MUST meet S-LIBRARY-001's
+ordinary-word, arity and accounting rules. Generic, mutable, loan-dependent,
+returned-view or private targets reject. The prototype MUST be private with an
+explicit named `Ok`/`Err` result containing zero to three scalar fields per exit. A Source-defined
+wrapper MAY expose that closed result publicly through a bounded module graph.
+Source parameter order determines evaluation; names determine Core placement.
+
+An incoming root MUST NOT be rebound, copied into a local, returned, stored in an
+outcome, converted, retained or mixed with Source resources in this profile.
+Source helpers receive the whole named root through explicit view signatures.
+A half-open `input[first..last]` MAY occur only as a Core prototype argument.
+Both bounds require determined numeric domains. Literal bounds can use the
+other bound's domain; two unconstrained literals do not choose a numeric default.
+Evaluate and snapshot bounds in order, check `first <= last <= input extent`,
+then derive the Core count. Empty windows, including at the end, are allowed.
+An unused root imposes no window constraint on unrelated numeric parameters.
+
+The bridge passes a call-scoped view without copying its bytes. Selected payload
+domains, inactive zero padding, independent scalar snapshots and ignored-result
+checks remain mandatory. A payload may describe a size beyond available input;
+the language adds no packet-completion condition. Before-entry window refusal
+MUST NOT invent a provider error payload. The private success-only adapter above
+preserves that distinction. Ordinary provider `Err`, Source traps and Core Fault
+keep their existing paths; native false publishes no result words.
+
+The callable C entry preserves Source parameter order, replacing its view with
+a pointer and byte count. Result words follow the parameters. They MUST be valid, aligned, writable and
+disjoint from one another and from every nonempty input range. Empty views may
+use a null pointer or overlap a result; nonempty null or overflowing ranges
+refuse before entry. Core's existing target admission and exact declaring-module
+foreign grants still apply. Provider effects and trusted foreign lifetime/
+no-unwind promises remain Core/host obligations, not properties of an API hash.
+
+Normal check/API/context, inline/shared emission and body editors share this
+Source selection. Complete dependency revisions and atomic edit obligations are
+unchanged. Standalone System byte entries and the current pure export-group tool
+reject. Raw `Checked`/`Parser` controls and the historical internal byte mode
+retain their explicit defaults. The [normal tool and host gates](../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
+are in progress; the earlier private evidence remains finite and separate. No
+Core implementation, ABI, grant or theorem change is required.
 
 
 <a id="s-library-002"></a>

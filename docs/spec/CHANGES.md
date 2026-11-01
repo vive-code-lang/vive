@@ -1,5 +1,28 @@
 # Specification changes
 
+## 0.1-draft.74 - bounded read-only Source byte inputs
+
+S-LIBRARY-003 adds one explicit synchronous incoming `view input:Bytes`, whole-root
+Source helper forwarding, checked private Core prototypes and call-local
+half-open windows. Source availability no longer requires a dummy provider;
+binding still requires Core's checked declaration. Declared domain/sum/resource
+identities named `Bytes` take precedence. Only APIs exposing an actual builtin
+view receive the read-only profile and access metadata.
+
+Normal CLI/context/edit routes share one selection. Both editors parse window
+bodies before ordinary checking; invalid aliases remain rejected. Raw controls
+stay closed. Standalone byte entries and current pure export groups reject.
+The [frozen normal tool/host gates](../../surface/tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
+are in progress. Earlier 216 Reference / 1,296 native candidate observations keep
+their private-profile pins; they are not relabeled as normal tool qualification.
+
+The shared contract advances to85. Existing accepted scalar/value/owner clients
+need no migration. Both references were reviewed against VC-002/003/005/007/011/
+012/013/015/018/019/020. Core already defines the required view/call/preflight/
+publication/grant rules, so its implementation, ABI, host permissions, reviewed
+source pin and theorem boundaries remain unchanged. Trusted provider/host promises
+and general resource/concurrency/returned-loan connectors remain separate.
+
 ## Editorial - internal byte-window outcome lowering
 
 The internal Surface byte experiment now preserves the existing distinction

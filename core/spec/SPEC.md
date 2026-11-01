@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.73 / contract 84.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.74 / contract 85.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -975,7 +975,7 @@ Surface exposes this existing projection through its query-only `core-api` tool;
 
 ## Host leaves and callable exports
 
-Surface's experimental [S-LIBRARY-001](../../surface/spec/SPEC.md#s-library-001)
+Surface's bounded [S-LIBRARY-001](../../surface/spec/SPEC.md#s-library-001)
 binds private explicit scalar Result or bounded named `Ok`/`Err` prototypes to
 public Core word procedures. The named profile admits zero to three scalar
 fields per ordinary exit in Core formal order, including empty alternatives and
@@ -998,6 +998,17 @@ fingerprints describe interfaces, while provider-bound revisions include loaded
 private/unused dependencies and canonical targets. Neither grants authority or
 freezes imports. Native foreign leaves still require the exact declaring-module
 grant, and Reference foreign execution remains unsupported.
+
+Surface [S-LIBRARY-003](../../surface/spec/SPEC.md#s-library-003) adds the narrower
+one-root read-only Source connector over existing Core `bytes` calls. Source
+resolves declared types before builtin spelling, preserves its synchronous root,
+guards half-open windows and separates before-entry refusal from ordinary error
+payloads using private checked helpers. Core's public declarations, direct-call
+and window inventories, Fault, host pointer/count transport, alias/publication
+checks and exact foreign grants are unchanged. Its normal tool/host qualification
+is in progress; the earlier private Source profile retains its own finite
+evidence. This is additive Surface admission in contract85, not a new Core type,
+instruction, host permission, implementation or native-refinement theorem.
 
 This qualifies another Surface consumer of existing checked word calls; Core
 instructions, declarations, occupancy, representation, ABI, grants and theorems

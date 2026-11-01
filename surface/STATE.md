@@ -20,7 +20,25 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: private byte profile qualified; normal tools still closed
+## Current: normal byte selection implemented; qualification in progress
+
+Normal Source loading, API/context and both editors now select read-only byte
+inputs consistently. Checked Core byte binding remains separate; raw controls
+stay closed and declared `Bytes` identities retain their meaning. Window-aware
+edit parsing and explicit pure-batch rejection accompany the selector. Thirty
+focused groups and a 64-command uncommitted preflight pass; neither is clean
+normal qualification. Paired draft.74/contract85 describes S-LIBRARY-003 with
+unchanged Core implementation and reviewed source pin. See the
+[frozen normal tool/host gate](tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md).
+
+Next commit the normal selection and paired contract, rebuild actual Core tools
+from that clean revision, then run actual normal CLI/context/edit, freshness,
+declaration, alias/publication, exact-grant and runtime gates. Keep the original
+private reports at their original pins. Publish only after the relevant checks
+pass. No campaign or Source/HEAD guard is active yet; the GitHub relay still
+awaits actual comment URLs. Continue after this checkpoint.
+
+## Published private byte profile
 
 Candidate contract `a735e660`, identity/correction controls `fb0f83b3` and runtime
 literals `20d8c784` now qualify with explicit private profile `0ba82a15`.

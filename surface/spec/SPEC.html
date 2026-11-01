@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.73 / contract 84<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b5c39cf524371a22ba7f6c7179cfa6a43f317299">b5c39cf</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.74 / contract 85<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b5c39cf524371a22ba7f6c7179cfa6a43f317299">b5c39cf</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
 <p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
@@ -28,6 +28,12 @@
 <p>Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core <code>main</code> binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal <code>err</code> path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including <code>status: err</code> for a trap, and exits zero after a completed observation. The Surface <code>run</code> command maps this to <code>status: trap</code> and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.</p>
 <p><code>check</code> performs Surface semantic checks; with <code>--core-library</code> it also queries and checks that Core dependency, without admitting the generated client; <code>emit-core</code> emits inspectable source and optional source maps. <code>run</code> and <code>build</code> require actual Core checking/admission. Native <code>build</code> uses the existing C renderer/runtime with observation support at <code>-O0</code> or <code>-O2</code>. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The compiler is Python development tooling; generated programs do not execute a Python runtime.</p>
 <p>For scalar-only signatures, <code>emit-core-export</code> emits a typed-storage procedure named <code>surface_export</code> by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's <code>nativeC export</code> checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable <code>uint64_t *result</code>. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no <code>runtime.c</code> linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.</p>
+<p>S-LIBRARY-003 adds one synchronous incoming read-only <code>Bytes</code> root, optional
+checked Core bindings and call-local half-open windows to callable emission.
+The normal Source/API/context/editor routes select the same profile; raw controls
+remain separate. Its normal qualification is in progress in this draft. Mutable,
+stored or escaping views, resource mixtures and standalone byte execution are
+outside this bounded connector.</p>
 <p>S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits <code>emit-core-unit</code> for a private incoming view/duty pair. S-OWNER-008 forwards a complete closed operation contract with local literal bindings. S-OWNER-009 adds bounded private continuations, S-OWNER-010 nested calls, and S-OWNER-011 checked additional incoming roles with terminal handler forwarding. None grants native owning transport.</p>
 <p><code>emit-core-export --calls shared</code> optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the <a href="../CALL_SHARING.md">experiment and evidence</a>.</p>
 <p>The bounded Result extension admits <code>Result[A,B]</code> results when both payloads are scalar contracts. <code>check</code>, <code>api</code> and <code>emit-core-export</code> support it; standalone <code>emit-core</code>, <code>run</code> and <code>build</code> reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with <code>return helper(args);</code> for identical Result contracts, exhaustive matching under S-RESULT-003, copyable Result locals under S-RESULT-004, and exact-error postfix propagation under S-RESULT-005. The callable signature has two distinct, valid, aligned, writable result pointers, in <strong>tag, payload</strong> order: true publishes <code>0,value</code> for <code>Ok(value)</code> or <code>1,error</code> for <code>Err(error)</code>. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The <a href="../tests/results/README.md">independent corpora</a> exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.</p>
@@ -933,7 +939,7 @@ and establishes neither termination nor native-fault cleanup.</p>
 <p>A Core provider can contract an exclusively owned initialized buffer with <code>buffer.shrink_to</code>. A resident loan must end before the call because the backing can move. The provider retains every initialized element on either ordinary exit and retains the old backing on refusal. Surface S0 has no direct contraction operation. Its private whole-operation forwarding profile continues to check the roles and exits of an explicitly supplied provider. <a href="../../core/spec/SPEC.html#buffer-contraction">Core buffer contraction</a></p>
 <p>A child can hold a scoped exclusive or disjoint mutable loan only while the parent remains live and its conflicting authority is suspended. Join returns authority after supported completion. Loans cannot escape into a longer-lived result, container, callback, task or foreign retention without an admitted dependency contract.</p>
 <p>The separate Core typed-storage profile implements a synchronous read reborrow from <code>mutbytes</code> to one or more <code>bytes</code> parameters. The caller retains its original access after either normal return; whole-view writable arguments still require exclusive use; the projected call-window exception is described below. This is a Core admission rule consistent with shared reads, not an implemented Surface lowering or a general subtype conversion.</p>
-<p>The same Core target supports temporary byte windows at synchronous calls. It checks all bounds before transfer and restores the caller's complete view on a normal return. Several byte arguments may borrow one mutable parent. When any argument writes, Core requires a structurally disjoint range: literal half-open intervals or a prefix and suffix using the same resolved cut. Independent dynamic positions are not inferred disjoint. Parent bounds must still hold before any callee effect. These Core forms do not implement Surface slice expressions or a borrowed-view connector; a future lowering must also account for the shared preflight/callee refusal edge. See <a href="../../core/spec/SPEC.html#vc-005">Core's byte-view rules</a>.</p>
+<p>The same Core target supports temporary byte windows at synchronous calls. It checks all bounds before transfer and restores the caller's complete view on a normal return. Several byte arguments may borrow one mutable parent. When any argument writes, Core requires a structurally disjoint range: literal half-open intervals or a prefix and suffix using the same resolved cut. Independent dynamic positions are not inferred disjoint. Parent bounds must still hold before any callee effect. Surface S-LIBRARY-003 lowers the narrower one-root read-only call case and distinguishes preflight refusal from provider outcomes. Multiple or mutable roots, stored slices and general returned loans retain separate pending connectors. See <a href="../../core/spec/SPEC.html#vc-005">Core's byte-view rules</a>.</p>
 <p>Core's ordinary libraries provide borrowed <code>PackedBytes</code> lookups whose results remain tied to the collection, and checked sparse-storage gap growth. They add no Surface syntax; Surface lowering for these slices and collections remains pending. See <a href="../../core/spec/SPEC.html#vc-007">Core's storage library rules</a>.</p>
 <p>Core can declare several possible input origins for a returned shared reference or typed slice. Every named input remains protected while the result is live, including after a local read-loan join. Separate output slots on distinct exits can retain only the selected input. A future Surface connector must preserve those dependencies and still respect Core's exact-view scoped dependencies and single-receiver owning-host limit. This adds no Surface syntax, borrowed-result lowering or new owner profile. <a href="../../core/spec/SPEC.html#vc-005">Core returned-loan rules</a></p>
 <p>Core also supports opening a compaction cursor at a checked initialized-prefix position, retaining the original backing and earlier residents. An invalid start retains the original buffer. The Core removal helper uses this cursor and explicit finishing. Core code can read the count of unread elements through an owned cursor or a shared reference to it. Surface collection and traversal lowering remain pending. The zero-based and positioned model/native boundaries are described in <a href="../../core/spec/SPEC.html#vc-007">Core VC-007</a>.</p>
@@ -1433,14 +1439,69 @@ ordinary error payload. Scalar snapshots, selected-domain checks, inactive zero
 padding, Fault unwinding and host publication retain their existing meanings.
 The <a href="../tests/libraries/borrowed-bytes/window-outcomes/README.md">frozen regression and finite execution evidence</a>
 cover both ordinary outcomes and ignored invalid payloads. This repairs internal
-lowering; normal Source byte admission remains closed. Core VC-002/003/005 and
+lowering. Core VC-002/003/005 and
 VC-013 need no semantic change, new instruction, grant or ABI.</p>
 <p>An <a href="../tests/libraries/borrowed-bytes/admission/CANDIDATE.md">explicit private Source-profile candidate</a>
 additionally separates builtin read-only inputs from provider selection and
 resolves declared domain/sum/resource identities named <code>Bytes</code> first. Its bounded
-module and callable paths have finite Reference/native evidence. Normal tool
-defaults and raw controls remain closed; normal CLI/context/edit/host gates are
-separate pending work. This candidate does not widen the companion Core rules.</p>
+module and callable paths have finite Reference/native evidence. Those receipts
+retain their private-profile pins; they do not stand in for the later normal
+CLI/context/edit/host qualification. This candidate does not widen Core's rules.</p>
+<p><a id="s-library-003"></a>
+<strong>S-LIBRARY-003 - Synchronous read-only byte inputs.</strong> Normal Source MAY declare
+one explicit <code>view input:Bytes</code> parameter per function without selecting a Core
+provider. <code>Bytes</code> is builtin only when no domain, sum or resource declaration
+resolves that spelling. Declared identities, qualified member lookup and module
+visibility take precedence. A selected value-only API retains <code>scalar-0</code>; an API
+exposing a builtin view uses <code>scalar-0-readonly-bytes</code> and records <code>view</code> access.
+No default integer representation, new source numeric domain or host authority
+is inferred from that profile.</p>
+<pre><code class="language-vive">module byte_bridge;
+pub domain N=0..9;
+pub sum Reply { Err(N), Ok(N) }
+probe(last:N,view input:Bytes,first:N)-&gt;Reply;
+pub run(view input:Bytes,first:N,last:N)-&gt;Reply {
+  return probe(last,input[first..last],first);
+}
+</code></pre>
+<p>The prototype requires an explicit checked provider with a public <code>probe</code>.
+There MUST be exactly one unborrowed Core <code>bytes</code> formal, live on entry and
+retained on both ordinary exits; every other formal MUST meet S-LIBRARY-001's
+ordinary-word, arity and accounting rules. Generic, mutable, loan-dependent,
+returned-view or private targets reject. The prototype MUST be private with an
+explicit named <code>Ok</code>/<code>Err</code> result containing zero to three scalar fields per exit. A Source-defined
+wrapper MAY expose that closed result publicly through a bounded module graph.
+Source parameter order determines evaluation; names determine Core placement.</p>
+<p>An incoming root MUST NOT be rebound, copied into a local, returned, stored in an
+outcome, converted, retained or mixed with Source resources in this profile.
+Source helpers receive the whole named root through explicit view signatures.
+A half-open <code>input[first..last]</code> MAY occur only as a Core prototype argument.
+Both bounds require determined numeric domains. Literal bounds can use the
+other bound's domain; two unconstrained literals do not choose a numeric default.
+Evaluate and snapshot bounds in order, check <code>first &lt;= last &lt;= input extent</code>,
+then derive the Core count. Empty windows, including at the end, are allowed.
+An unused root imposes no window constraint on unrelated numeric parameters.</p>
+<p>The bridge passes a call-scoped view without copying its bytes. Selected payload
+domains, inactive zero padding, independent scalar snapshots and ignored-result
+checks remain mandatory. A payload may describe a size beyond available input;
+the language adds no packet-completion condition. Before-entry window refusal
+MUST NOT invent a provider error payload. The private success-only adapter above
+preserves that distinction. Ordinary provider <code>Err</code>, Source traps and Core Fault
+keep their existing paths; native false publishes no result words.</p>
+<p>The callable C entry preserves Source parameter order, replacing its view with
+a pointer and byte count. Result words follow the parameters. They MUST be valid, aligned, writable and
+disjoint from one another and from every nonempty input range. Empty views may
+use a null pointer or overlap a result; nonempty null or overflowing ranges
+refuse before entry. Core's existing target admission and exact declaring-module
+foreign grants still apply. Provider effects and trusted foreign lifetime/
+no-unwind promises remain Core/host obligations, not properties of an API hash.</p>
+<p>Normal check/API/context, inline/shared emission and body editors share this
+Source selection. Complete dependency revisions and atomic edit obligations are
+unchanged. Standalone System byte entries and the current pure export-group tool
+reject. Raw <code>Checked</code>/<code>Parser</code> controls and the historical internal byte mode
+retain their explicit defaults. The <a href="../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md">normal tool and host gates</a>
+are in progress; the earlier private evidence remains finite and separate. No
+Core implementation, ABI, grant or theorem change is required.</p>
 <p><a id="s-library-002"></a>
 <strong>S-LIBRARY-002 - Explicit private Core instances.</strong> A private, explicitly typed
 prototype MAY select a public procedure in the supplied checked provider:</p>
