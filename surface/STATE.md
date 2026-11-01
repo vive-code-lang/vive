@@ -20,7 +20,25 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: normal read-only byte connector qualified
+## Current: S4 syntax-cost controls
+
+The normal byte release is published on `main` at `04140d49`. The next
+[development comparison](tests/libraries/borrowed-bytes/syntax/README.md) is frozen
+at `a072a871`: sixteen actual current Source checks pass, with eleven accepted
+forms and five expected missing-access refusals. Removing redundant `view` from
+an explicit builtin type would save only twelve of 370 source tokens (3.24%)
+in both measured tokenizers. That candidate remains unimplemented; it is not a
+Core comparison or a whole-agent efficiency result.
+
+Prioritize a careful review of nominal-domain-independent literal window
+positions. Fix their representability and evaluation/refusal obligations before
+freezing implementation tests. A bounded read-only Opus review is pending; do
+not assume a missing reply is agreement. No Core implementation or paired
+contract changes are part of this study. GitHub issue/comment URLs remain
+pending through the authorized Discord relay. Continue from `active_work` in
+`PROGRESS.json` after a crash.
+
+## Qualified normal read-only byte connector
 
 Normal Source check/API/context, both body editors and callable emission share
 one read-only profile. Declaration identity precedes builtin `Bytes`; raw
@@ -45,8 +63,8 @@ receiver attempts remain failed, with their corrections and limits recorded.
 
 No Source/HEAD guard is active. Chromium passes sixteen paired reader layouts
 and twenty focused documentation layouts; the atlas checks 425 pages and
-75,422 links. Publish focused commits and verify the board notification, then
-continue S4 syntax-cost work: first freeze independent behavior cases for redundant view
+75,422 links. The focused release is published at `04140d49` with a verified
+board notification. Continue S4 syntax-cost work: first freeze independent behavior cases for redundant view
 annotations and domain-independent literal window positions, compare Core
 controls, and admit only independently qualified changes. These are research
 leads, not adopted syntax. General mutable/escaping views, resource/concurrency

@@ -37,6 +37,21 @@ spellings through the actual CLI. It expects the current five candidate refusals
 and eleven accepted control/value cases; it does not claim to execute the new
 spelling. Use a fresh artifact directory so failed receipts remain preserved.
 
+## Measured scope
+
+Clean receiver `a072a871` passes all sixteen current Source checks: eleven
+accepted forms and five expected missing-access refusals. The proposed spelling
+still does not compile. [Complete checks](../../../../../docs/research/results/borrowed-byte-calls/syntax/current-checks.json)
+and [token counts](../../../../../docs/research/results/borrowed-byte-calls/syntax/source-counts.json)
+retain their actual revision and tool receipts.
+
+Both `cl100k_base` and `o200k_base` count 370 control tokens and 358 candidate
+tokens across the eight authored module sets: twelve tokens, or 3.24%, saved.
+This supports keeping access derivation as a small ergonomic candidate. It does
+not support making it the main token-efficiency strategy. Prioritize removing
+unnecessary domain scaffolding and improving real task completion; measure those
+separately before adopting either rule.
+
 ## Separate positions from application domains
 
 At `04140d49`, `input[0..1]` fails because neither bound has a determined numeric

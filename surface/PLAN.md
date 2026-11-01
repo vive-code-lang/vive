@@ -19,7 +19,10 @@ accidentally borrowing another operand's nominal application domain. Keep curren
 explicit forms accepted, declared type identities intact and private-parameter
 inference separate. These are unselected hypotheses: require cost comparisons,
 independent refusal tests and full Source/Core/native execution before changing
-the language. No whole-agent token or runtime-size gain follows from this release.
+the language. The first [read-only spelling comparison](tests/libraries/borrowed-bytes/syntax/README.md)
+saves only 12/370 source tokens (3.24%) across eight reused clients. Its sixteen
+current-admission checks pass, but the compact candidate is unimplemented. Keep
+this as a small ergonomic option; it cannot carry the whole-agent target. No whole-agent token or runtime-size gain follows from this release.
 
 ### Historical private candidate and prerequisites
 

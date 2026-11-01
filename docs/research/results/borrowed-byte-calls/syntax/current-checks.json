@@ -1,0 +1,224 @@
+{
+  "status": "passed-current-admission-only",
+  "git_base": "a072a8718f8b24d411d1e93515cdee87e15b00f6",
+  "source_dirty": false,
+  "receipts": [
+    {
+      "case": "no-provider-root",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/no-provider-root/control/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0-readonly-bytes\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "no-provider-root",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/no-provider-root/candidate/source.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_VIEW\", \"message\": \"byte roots require explicit view access\", \"line\": 1, \"column\": 46}}\n"
+    },
+    {
+      "case": "no-provider-helper",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/no-provider-helper/control/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0-readonly-bytes\", \"functions\": 2, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "no-provider-helper",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/no-provider-helper/candidate/source.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_VIEW\", \"message\": \"byte roots require explicit view access\", \"line\": 1, \"column\": 47}}\n"
+    },
+    {
+      "case": "module-view",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/module-view/control/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0-readonly-bytes\", \"functions\": 2, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "module-view",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/module-view/candidate/source.vive"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_VIEW\", \"message\": \"byte roots require explicit view access\", \"line\": 1, \"column\": 74, \"source\": \"source.vive\"}}\n"
+    },
+    {
+      "case": "module-value-Bytes",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/module-value-Bytes/control/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "module-value-Bytes",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/module-value-Bytes/candidate/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "provider-root",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/provider-root/control/source.vive",
+        "--core-library",
+        "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0-readonly-bytes\", \"functions\": 2, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "provider-root",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/provider-root/candidate/source.vive",
+        "--core-library",
+        "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_VIEW\", \"message\": \"byte roots require explicit view access\", \"line\": 1, \"column\": 80}}\n"
+    },
+    {
+      "case": "provider-module",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/provider-module/control/source.vive",
+        "--core-library",
+        "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0-readonly-bytes\", \"functions\": 3, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "provider-module",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/provider-module/candidate/source.vive",
+        "--core-library",
+        "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive",
+        "--core-query",
+        "compiled",
+        "--lake",
+        "$VIVE_ROOT/.local/spec-tools/lean-4.19.0-linux/bin/lake"
+      ],
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "{\"status\": \"rejected\", \"diagnostic\": {\"code\": \"S_VIEW\", \"message\": \"byte roots require explicit view access\", \"line\": 1, \"column\": 55, \"source\": \"source.vive\"}}\n"
+    },
+    {
+      "case": "domain-named-Bytes",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/domain-named-Bytes/control/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "domain-named-Bytes",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/domain-named-Bytes/candidate/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "sum-named-Bytes",
+      "spelling": "control",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/sum-named-Bytes/control/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    },
+    {
+      "case": "sum-named-Bytes",
+      "spelling": "candidate",
+      "argv": [
+        "./surface/vive",
+        "check",
+        "$ARTIFACTS/sum-named-Bytes/candidate/source.vive"
+      ],
+      "exit_code": 0,
+      "stdout": "{\"status\": \"checked\", \"profile\": \"scalar-0\", \"functions\": 1, \"core_admission\": \"not-run\"}\n",
+      "stderr": ""
+    }
+  ],
+  "limits": "Public Source checks and checked provider queries only; no generated client admission, runtime or proposed syntax implementation."
+}

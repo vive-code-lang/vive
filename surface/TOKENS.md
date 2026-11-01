@@ -71,6 +71,15 @@ The [PCM24 authoring pilot](../ports/ffmpeg/authoring/README.md) is a reusable d
 
 The [PNG Paeth pilot](../ports/ffmpeg/authoring/paeth/README.md) adds a second frozen, one-operation comparison. Both first submissions compiled and passed the row and predictor checks without repairs. C11 used 275 `o200k_base` source tokens and Core used 358; the corresponding `cl100k_base` counts were 272 and 352. These are source counts and two authors' reported experience, not complete model-token costs or a Surface result. The frozen submissions and published tests are development evidence for designing fresh held-out tasks.
 
+The [read-only access spelling comparison](tests/libraries/borrowed-bytes/syntax/README.md)
+counts eight reused development module sets at `a072a871`. Deriving access from
+an explicit builtin type would save twelve of 370 source tokens (3.24%) in both
+measured tokenizers. Sixteen current CLI checks confirm the old admission
+boundary; the proposed spelling remains unimplemented. This small Surface-only
+comparison does not count Core authoring or whole-agent work and passes no
+minimum-efficiency gate. Keep larger semantic/task-completion improvements ahead
+of punctuation savings.
+
 ## Runtime and compile-time guardrails
 
 The [private operation forwarding diagnostic](authoring/operations/README.md)

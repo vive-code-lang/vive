@@ -1,0 +1,128 @@
+{
+  "status": "source-spelling-counts-only",
+  "git_base": "a072a8718f8b24d411d1e93515cdee87e15b00f6",
+  "source_dirty": false,
+  "tiktoken_version": "0.12.0",
+  "cases": [
+    {
+      "case": "no-provider-root",
+      "counts": {
+        "cl100k_base": {
+          "control": 28,
+          "candidate": 27
+        },
+        "o200k_base": {
+          "control": 28,
+          "candidate": 27
+        }
+      }
+    },
+    {
+      "case": "no-provider-helper",
+      "counts": {
+        "cl100k_base": {
+          "control": 47,
+          "candidate": 45
+        },
+        "o200k_base": {
+          "control": 47,
+          "candidate": 45
+        }
+      }
+    },
+    {
+      "case": "module-view",
+      "counts": {
+        "cl100k_base": {
+          "control": 51,
+          "candidate": 49
+        },
+        "o200k_base": {
+          "control": 51,
+          "candidate": 49
+        }
+      }
+    },
+    {
+      "case": "module-value-Bytes",
+      "counts": {
+        "cl100k_base": {
+          "control": 33,
+          "candidate": 33
+        },
+        "o200k_base": {
+          "control": 33,
+          "candidate": 33
+        }
+      }
+    },
+    {
+      "case": "provider-root",
+      "counts": {
+        "cl100k_base": {
+          "control": 56,
+          "candidate": 53
+        },
+        "o200k_base": {
+          "control": 56,
+          "candidate": 53
+        }
+      }
+    },
+    {
+      "case": "provider-module",
+      "counts": {
+        "cl100k_base": {
+          "control": 98,
+          "candidate": 94
+        },
+        "o200k_base": {
+          "control": 98,
+          "candidate": 94
+        }
+      }
+    },
+    {
+      "case": "domain-named-Bytes",
+      "counts": {
+        "cl100k_base": {
+          "control": 23,
+          "candidate": 23
+        },
+        "o200k_base": {
+          "control": 23,
+          "candidate": 23
+        }
+      }
+    },
+    {
+      "case": "sum-named-Bytes",
+      "counts": {
+        "cl100k_base": {
+          "control": 34,
+          "candidate": 34
+        },
+        "o200k_base": {
+          "control": 34,
+          "candidate": 34
+        }
+      }
+    }
+  ],
+  "totals": {
+    "cl100k_base": {
+      "control": 370,
+      "candidate": 358,
+      "saved": 12,
+      "fraction_saved": 0.032432432432432434
+    },
+    "o200k_base": {
+      "control": 370,
+      "candidate": 358,
+      "saved": 12,
+      "fraction_saved": 0.032432432432432434
+    }
+  },
+  "candidate_compiles": "not established; proposal is unimplemented",
+  "limits": "Eight reused public development clients,not unseen tasks. Candidate syntax is unimplemented. Source counts omit whole-agent teaching,context,repairs,Core authoring and runtime/deployment costs;no efficiency gate or compatibility claim."
+}

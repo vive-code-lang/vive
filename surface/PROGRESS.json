@@ -296,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-readonly-byte-qualified-ready-to-publish",
-    "summary": "Normal readonly byte Source selection and checked Core binding pass separate tools/freshness, exact-host-grant/alias/publication, original/edited runtime and declaration-neighbor campaigns. Core implementation is unchanged.",
+    "status": "S4-independent-syntax-cost-research",
+    "summary": "Normal read-only byte release 04140d49 is published. The independent S4 development comparison finds only 3.24% source savings from deriving read-only access; the candidate remains unimplemented. Window-literal nominal-domain coupling is a separate research lead.",
     "paths": [
       "surface/compiler/",
       "surface/tests/libraries/borrowed-bytes/",
@@ -307,13 +307,13 @@
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Publish the qualified normal byte release, verify its board notification, then continue S4 independent syntax-cost research.",
-      "Continue S4 syntax-cost research with independent controls for explicit Bytes access annotations and nominal-domain-independent literal window positions; no syntax change selected.",
-      "Keep all resource profiles, whole-agent minimum 2x and improvement beyond it independently measured."
+      "Critique and freeze domain-independent literal position semantics, representability and effect/failure order before implementation.",
+      "Keep readonly-access derivation as a small unselected candidate;require API/edit/freshness and actual runtime parity if adopted.",
+      "Reconcile #15/#21 and other actionable GitHub issue/PR comments through the authorized Discord relay when actual URLs arrive."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "e18723bf54334fb8ed5837b3c92d57d22ee96211",
+    "published_checkpoint": "04140d499031faf499b4ecc84cb72f70dbe9fd14",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -2118,7 +2118,7 @@
       }
     },
     "normal_byte_scope": {
-      "status": "finite-normal-qualification-and-release-checks-passed",
+      "status": "published-qualified",
       "tools_freeze": "9405f570",
       "host_freeze": "79d8c78d",
       "focused_groups": 30,
@@ -2171,7 +2171,26 @@
         "focused_documentation_layouts": 20,
         "html_pages": 425,
         "local_links": 75422
-      }
+      },
+      "published_checkpoint": "04140d499031faf499b4ecc84cb72f70dbe9fd14"
+    },
+    "syntax_cost_study": {
+      "receiver": "a072a871",
+      "guide": "surface/tests/libraries/borrowed-bytes/syntax/README.md",
+      "cases": 8,
+      "current_source_checks": 16,
+      "source_tokens": {
+        "control": 370,
+        "candidate": 358,
+        "saved": 12,
+        "tokenizers": [
+          "cl100k_base",
+          "o200k_base"
+        ]
+      },
+      "candidate_implemented": false,
+      "whole_agent_or_core_efficiency_claim": false,
+      "next": "Bounded independent Opus review of window literal semantics; no rule selected."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
