@@ -10,6 +10,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT))
+from surface.tests.cross_layer.processes import run_process
 HERE=ROOT/'surface/tests/libraries/multi-output/admission'
 CORE=ROOT/'core'
 factory=importlib.import_module('surface.tests.libraries.multi-output.admission.argument_sources')
@@ -41,13 +42,15 @@ def main():
     def git(*argv):return subprocess.check_output(['git',*argv],cwd=ROOT,text=True).strip()
     pin=git('rev-parse','HEAD');built=git('rev-parse',args.core_tools_built_from)
     guarded=['core','surface/compiler','surface/tools',str(HERE.relative_to(ROOT)),
-        str(Path(__file__).relative_to(ROOT)),'surface/tests/cross_layer/WordArityReference.lean']
+        str(Path(__file__).relative_to(ROOT)),'surface/tests/cross_layer/WordArgumentReference.lean',
+        'surface/tests/cross_layer/processes.py']
     assert not git('status','--porcelain','--',*guarded)
     assert not git('diff',built,pin,'--','core')
     corpus=json.loads((HERE/'arguments.json').read_text())
     assert len(corpus['families'])==30
     data=dict(status='running',route='internal-word-argument-acceptance-v1',source_revision=pin,
         core_tools_built_from=built,source_dirty=False,oracle_freeze='cc6a9b0a',normal_admission=False,
+        reference_mode='prepared-entry-bytecode',reference_chunk_subjects=8,
         commands=[],providers=[],surface=[],subjects=[],runs=[],reference_observations=0,native_observations=0,
         normal_refusals=0,core_admissions=0,reference_compatibility_observations=0,
         scope='Finite argument-count/order/value-snapshot gate with exact host ABI dimensions. Source domains0..9 and0..20000. Internal acceptance only; no normal word/byte admission, native proof, performance or deployment claim.')
@@ -73,10 +76,11 @@ def main():
 
     def run(label,argv,*,cwd=ROOT,code=0,stdin=None,emission=False):
         try:
-            result=subprocess.run(list(map(str,argv)),cwd=cwd,capture_output=True,text=True,input=stdin,
+            result=run_process(argv,cwd=cwd,stdin=stdin,
                 timeout=180,env={**os.environ,'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'})
-        except subprocess.TimeoutExpired:
-            row=dict(label=label,argv=[norm(a) for a in argv],outcome='timeout')
+        except subprocess.TimeoutExpired as error:
+            row=dict(label=label,argv=[norm(a) for a in argv],outcome='timeout',
+                partial_stdout=norm(error.stdout or ''),partial_stderr=norm(error.stderr or ''))
             data['commands'].append(row);append('commands',row);raise
         row=dict(label=label,argv=[norm(a) for a in argv],cwd=norm(cwd),exit_code=result.returncode,
             stderr=norm(result.stderr))
@@ -139,19 +143,19 @@ def main():
         assert len(subjects)==570 and len(data['surface'])==540 and data['normal_refusals']==90 and data['core_admissions']==600
         progress('reference')
         requests=[dict(subject=s['subject'],path=str(s['path']),entry=s['procedure'],cases=[c['inputs'] for c in s['cases']]) for s in subjects]
-        for offset in range(0,len(requests),64):
-            chunk=requests[offset:offset+64]
-            manifest=out/('reference-'+str(offset//64)+'.json')
+        for offset in range(0,len(requests),8):
+            chunk=requests[offset:offset+8]
+            manifest=out/('reference-'+str(offset//8)+'.json')
             manifest.write_text(json.dumps(chunk,indent=2)+'\n')
-            raw=run('reference-matrix-'+str(offset//64),[lake,'env','lean','--run',ROOT/'surface/tests/cross_layer/WordArityReference.lean',manifest],cwd=CORE)
+            raw=run('reference-matrix-'+str(offset//8),[lake,'env','lean','--run',ROOT/'surface/tests/cross_layer/WordArgumentReference.lean',manifest],cwd=CORE)
             observed=[json.loads(line) for line in raw.splitlines()]
-            selected=subjects[offset:offset+64]
+            selected=subjects[offset:offset+8]
             assert [r['subject'] for r in observed]==[subject['subject'] for subject in selected]
             for subject,row in zip(selected,observed):
                 assert row['observed']==[expected(c) for c in subject['cases']],(subject['subject'],row)
                 receipt=dict(receiver='reference',**row);data['runs'].append(receipt);append('runs',receipt)
                 data['reference_observations']+=len(row['observed'])
-            progress('reference','chunk-'+str(offset//64))
+            progress('reference','chunk-'+str(offset//8))
         assert data['reference_observations']==corpus['planned_reference_observations']==9124
         for family,suffix in COMPATIBILITY:
             name=family+'-'+suffix;subject=next(s for s in subjects if s['subject']==name)

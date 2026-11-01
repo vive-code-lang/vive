@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-argument-receiver-ready-unrun",
-    "summary": "Argument oraclecc6a9b0a is frozen; fixtures pass600 actual Core admissions and64 native observer controls. Full9124 Reference/27372 native receiver is implemented but unrun, with64-subject Reference chunks and append-only/atomic recovery. Compiler/Core/spec/normal gates unchanged. Publishedb706d369 retains completed edge qualification; authorized GitHub relay pending.",
+    "status": "word-argument-prepared-receiver-ready-replay-unrun",
+    "summary": "Initial e199027f argument campaign failed after4142 Reference observations at chunk7 timeout;600 Core admissions/90 normal refusals passed,native unrun. Frozen oraclecc6a9b0a is unchanged. Test-only receiver now reuses the existing checked HostEntry per subject with fresh state per call, uses8-subject chunks,and bounds owned process groups with retained timeout output.32 unit tests pass; clean full9124/27372 replay remains unrun. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,7 +311,7 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Execute the committed argument-count/order/snapshot receiver from a clean source pin with matching Core tools; retain each64-subject Reference chunk and all native/public-refusal receipts.",
+      "Replay the repaired prepared-entry bytecode receiver from a clean committed pin into a fresh directory; retain the failed e199027f attempt and unchanged literals.",
       "Execute actual Core/Reference/native argument acceptance and frozen wrong-program controls; preserve declaration/Fault/freshness/grant gates before any normal admission.",
       "Reconcile actual GitHub issue/PR discussions through the authorized Discord relay or newly connected plugin; notify each push."
     ],
@@ -1684,7 +1684,7 @@
       }
     },
     "word_argument_gate": {
-      "status": "receiver-implemented-unrun",
+      "status": "first-run-timeout-prepared-replay-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/ARGUMENTS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/arguments.json",
       "modules": 30,
@@ -1693,7 +1693,7 @@
       "planned_reference": 9124,
       "planned_native": 27372,
       "oracle_groups": 3,
-      "unit_tests": 30,
+      "unit_tests": 32,
       "normal_admission": false,
       "oracle_freeze": "cc6a9b0a",
       "fixture": "surface/tests/libraries/multi-output/admission/argument_sources.py",
@@ -1703,13 +1703,28 @@
       "native_observer_control_builds": 32,
       "native_observer_control_checks": 64,
       "receiver": "surface/tests/cross_layer/word_arguments.py",
-      "reference_chunk_subjects": 64,
-      "full_python_tests": 971,
+      "reference_chunk_subjects": 8,
+      "full_python_tests": 973,
       "reader_layouts": 20,
       "static_docs": {
         "pages": 414,
         "links": 73466
-      }
+      },
+      "first_attempt": {
+        "source": "e199027fb56369d28752d21090a5de86035d4d7e",
+        "status": "failed",
+        "completed_reference": 4142,
+        "native": 0,
+        "core_admissions": 600,
+        "normal_refusals": 90,
+        "reason": "64-subject Reference chunk7 exceeded180s; failed/incomplete, no oracle changes"
+      },
+      "reference_mode": "prepared-entry-bytecode",
+      "process_group_timeout_cleanup": true,
+      "prepared_probe_subjects": 64,
+      "prepared_probe_original_observations": 2106,
+      "prepared_reference": "surface/tests/cross_layer/WordArgumentReference.lean",
+      "prepared_probe_scope": "All 64 subjects/2106 observations from the timed-out chunk match the unchanged frozen literals and original native-compiled Reference API; diagnostic only, not full qualification."
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

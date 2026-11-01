@@ -90,8 +90,13 @@ manual controls. Independent fixtures and a dimension-only0..64-input observer a
 Actual Core admits60 provider/manual controls and540 emitted Source consumers;
 32 C observer builds pass64 direct/batch positive and wrong-publication controls.
 The full receiver is now `surface/tests/cross_layer/word_arguments.py`, with
-64-subject Reference chunks and append-only/atomic progress. Source behavior
-execution remains unrun; execute it from the clean committed pin next. Three independent oracle groups/30 total unit
+8-subject Reference chunks and append-only/atomic progress. The first `e199027f`
+attempt failed at chunk7 after4,142 Reference observations;600 Core admissions
+and90 normal refusals passed,native execution did not start. That report stays
+failed. The receiver now prepares the existing immutable checked HostEntry once
+per subject while each run creates fresh state. Owned process-group timeout
+cleanup retains partial diagnostics. The frozen oracle is unchanged; replay the
+full9,124/27,372 behavior gate from the new clean pin next. Three independent oracle groups/30 total unit
 tests pass. All971 Python tests,paired contract83,20 reader layouts and414
 atlas pages/73,466 links pass at the receiver implementation checkpoint. Continue the [normal word gates](tests/libraries/multi-output/ADMISSION.md)
 one slice at a time; declaration/Fault/freshness/grant/host checks remain open.

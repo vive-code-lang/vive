@@ -1,6 +1,6 @@
 # Argument count, order and snapshot gate
 
-**Frozen internal acceptance plan; implementation and execution unrun.** This
+**Frozen internal acceptance contract; prepared-entry replay pending.** This
 is one prerequisite of the [normal word admission plan](../ADMISSION.md), not
 permission to open the loader. Core and both paired specs remain unchanged.
 
@@ -49,3 +49,16 @@ that Core admits. Do not turn a budget refusal into a runtime pass.
 Declaration/visibility neighbors, Fault, provider/edit/grant freshness and paired
 normal publication remain later gates. This finite matrix supplies no native
 proof, binary-size/speed improvement or whole-agent minimum 2× result.
+
+## Reference runner recovery
+
+The first receiver `e199027f` passed 600 actual admissions / 90 normal CLI refusals
+and 4,142 Reference observations, then a 64-subject batch exceeded180 seconds.
+Its report remains failed; native execution had not started. No expected answer
+changed. The repaired test facade uses the existing public `prepareHostEntry`
+once per subject and `HostEntry.runObserved` with fresh frame/regions/policy/fuel
+for each case. The original `runHostObserved` is defined by those same calls.
+The original one-file route remains a selected compatibility control. Batches
+now contain at most 8 subjects, and owned process groups are killed on timeout
+with partial diagnostics retained. This is test-harness recovery, not a language
+performance claim or a bypass of Core admission. Full replay remains unrun.
