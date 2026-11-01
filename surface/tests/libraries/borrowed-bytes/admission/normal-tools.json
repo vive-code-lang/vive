@@ -1,0 +1,208 @@
+{
+  "status": "frozen-before-normal-default-selection",
+  "candidate_contract": "candidate.json",
+  "fixture_correction": "candidate-corrections.json",
+  "resource_identity": "resource-identity.json",
+  "accepted_routes": [
+    "check",
+    "api",
+    "context",
+    "inline",
+    "shared",
+    "inspect",
+    "apply"
+  ],
+  "rejected_routes": [
+    "check",
+    "api",
+    "context",
+    "inline",
+    "shared",
+    "inspect"
+  ],
+  "expected_inspect": "surface-check-passed;core_admission=not-run",
+  "expected_failed_inspect": "surface-check-failed;core_admission=not-run;repair allowed",
+  "replacements": [
+    {
+      "id": "no-provider-root",
+      "body": "{answer:=true;return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    },
+    {
+      "id": "no-provider-helper",
+      "body": "{answer:=helper(input,first,last);return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    },
+    {
+      "id": "module-view",
+      "body": "{answer:=lib.keep(input);return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    },
+    {
+      "id": "module-value-Bytes",
+      "body": "{answer:=input;return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    },
+    {
+      "id": "provider-root",
+      "body": "{answer:=probe(last,input,first);return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    },
+    {
+      "id": "provider-module",
+      "body": "{answer:=lib.run(input,first,last);return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    },
+    {
+      "id": "domain-named-Bytes",
+      "body": "{answer:=value;return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    },
+    {
+      "id": "sum-named-Bytes",
+      "body": "{answer:=value;return answer;}",
+      "api": "unchanged",
+      "source_revision": "changes",
+      "core_admission": "required-for-both-call-strategies"
+    }
+  ],
+  "bad_byte_body": "{saved:=input;return true;}",
+  "bad_byte_body_diagnostic": "S_VIEW",
+  "stale_edit_diagnostic": "E_STALE",
+  "file_mode": 416,
+  "freshness": [
+    "root-body",
+    "private-unused-body",
+    "used-import-body",
+    "unused-import-body",
+    "source-symlink-target",
+    "Core-private-body",
+    "Core-unused-text",
+    "Core-import-target",
+    "foreign-declaring-module"
+  ],
+  "freshness_rule": "Changes cover exact complete source/Core closure,including unused/private text and canonical targets. Reject old tokens even when the API is unchanged. Restore each independent case;preserve source bytes,mode and no edit temporaries on refusal.",
+  "unsupported_targets": [
+    {
+      "command": "emit-core",
+      "without_provider": "S_VIEW",
+      "with_provider": "S_UNSUPPORTED"
+    },
+    {
+      "command": "run",
+      "without_provider": "S_VIEW",
+      "with_provider": "S_UNSUPPORTED"
+    },
+    {
+      "command": "build",
+      "without_provider": "S_VIEW",
+      "with_provider": "S_UNSUPPORTED"
+    },
+    {
+      "command": "emit-core-exports",
+      "without_provider": "S_EXPORT_GROUP"
+    }
+  ],
+  "declaration_neighbors": [
+    "ordinary-word-root",
+    "mutable-byte-root",
+    "two-byte-roots",
+    "root-consumed-on-ok",
+    "root-consumed-on-err",
+    "loan-root",
+    "loan-any-root",
+    "paired-root",
+    "generic-type",
+    "generic-key",
+    "generic-order",
+    "wrong-output-count",
+    "unaccounted-vacant-output",
+    "view-output",
+    "private-procedure"
+  ],
+  "declaration_rule": "Core query/check remain authority. Refuse source binding before emission for unavailable or incompatible public shapes;source outputs/maps stay absent.",
+  "host_aliases": [
+    {
+      "id": "distinct",
+      "ok": true,
+      "words": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": "same-output-pointer",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "first-output-inside-input",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "second-output-inside-input",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "null-first-output",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "null-second-output",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "null-nonempty-input",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "null-empty-input",
+      "ok": true,
+      "words": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "output-overlaps-empty-input",
+      "ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "overflowing-input-range",
+      "ok": false,
+      "words": []
+    }
+  ],
+  "host_alias_rule": "Use the whole-root probe Source/provider,first=1/last=3 for distinct,first=0/last=0 for null-empty,first=1/last=1 for empty overlap. Reject invalid host ranges/null outputs and any overlap between output words or nonempty input. Guard memory and false output sentinels in O0/O2/fatal sanitizers. Do not construct misaligned word pointers.",
+  "grants": [
+    "none",
+    "wrong-source-wrapper",
+    "wrong-unrelated-module",
+    "exact-foreign-declaring-module"
+  ],
+  "grant_rule": "A checked public byte wrapper may reach a private ordinary-word foreign leaf. Only the existing exact declaring-module grant permits native export. Reference still refuses the foreign operation. Invalid Source domains/windows make no foreign call;active payload violations may call once and then trap without publication.",
+  "limits": "Freeze defines intended normal tools/host behavior only. Public defaults remain closed until implementation and independent actual gates pass;no new Core ABI,host authority,native proof or performance claim."
+}
