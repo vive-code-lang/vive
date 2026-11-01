@@ -50,7 +50,14 @@ end
                 body += [f'  field temp x{i} {name}.{field}','  mul result result 10','  add result result temp']
         body+=['  return ok','end']
         path.write_text('\n'.join(body)+'\n')
-        generated=subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'),'export',str(path),'names'],cwd=CORE,text=True)
+        with path.open('a') as mixed:
+            mixed.write("\nproc successor in val x:word out?:word ok = out err =\n  add out x 1\n  return ok\nend\n")
+        scalar = subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'), 'export', str(path), 'successor'], text=True)
+        rust = Path(tmp)/'ordinary.rs'
+        rust.write_text(scalar + "\nfn main() { assert_eq!(evaluate(41), Some(42)); }\n")
+        subprocess.run(['rustc','--edition=2021','-Awarnings',str(rust),'-o',str(rust.with_suffix(''))],check=True)
+        subprocess.run([str(rust.with_suffix(''))],check=True)
+        generated = subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'),'export',str(path),'names'],cwd=CORE,text=True)
         types=re.findall(r'^type (\w+);$',generated,re.M)
         methods=re.findall(r'^fn (\w+)<\x27call>\(x: &\x27call Self::(\w+)\) -> u64;$',generated,re.M)
         implementation=['struct Binding;','impl Host for Binding {']
