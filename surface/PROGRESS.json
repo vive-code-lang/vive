@@ -295,21 +295,23 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "normal-loop-release-verified-awaiting-publication",
-    "summary": "Contract 83 / draft.72 normal loop release is verified. All 941 Python tests, 391 standalone full-flow cases, 393 callable Reference/Rust cases, and 225/23/47/4 Core fixture/oracle/native/Rust-host gates pass. Both spec readers pass 16 layouts and selected motion/offline/keyboard flows; documentation passes 40 layouts. Atlas fix 18e3ddc5 passes 408 pages / 72406 links. Runtime qualification remains pinned in b94668f3; complete ELF remains 16,336 bytes. Fetch/reconcile, publish focused history, and send a verified board receipt. GitHub API authentication / issue relay remains pending.",
+    "status": "structured-word-arity-corpus-frozen-receiver-pending",
+    "summary": "Published 1a3d560d with verified board receipt 1566267789801558166 releases bounded normal cleanup loops and contract 83. Continuing the internal structured-word arity coverage gap: 50 families / 1,280 frozen literal cases and three independent oracle tests. The planned 600 Source consumers,50 manual controls,8,320 Reference and24,960 native observations are unrun. Implement the receiver next. Normal structured-word/byte admission stays closed; Core and paired specs remain untouched. GitHub API authentication / issue relay remains pending.",
     "paths": [
-      "surface/tests/resources/failure-scope/loops/admission/",
+      "surface/tests/libraries/multi-output/arities/",
+      "surface/tests/unit/test_word_arity_oracle.py",
+      "surface/tests/cross_layer/",
       "surface/STATE.md",
       "surface/PROGRESS.json"
     ],
     "next": [
-      "Fetch/reconcile main,verify every outgoing Conventional Commit and intended path,publish the qualified contract83 history,and verify its board receipt.",
-      "Update issue21/15 via authenticated GitHub or authorized relay without claiming closure before actual issue acceptance is reviewed.",
-      "Continue the next bounded Surface admission outcome from retained structured-word/borrowed-byte evidence; whole-agent minimum2x remains unproven."
+      "Implement the frozen arity provider/source/manual/native receiver and compare batched Reference output with the existing one-file route.",
+      "Run every frozen arity/layout/tag/storage/call cell against literal expectations; retain actual commands/maps/APIs and admitted wrong-transformation controls.",
+      "Retain qualified evidence and reconcile the outcome through GitHub or authorized publisher relay; normal structured-word/byte admission requires its separate contract/gates."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "696cbf2f",
+    "published_checkpoint": "1a3d560d",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1508,7 +1510,7 @@
       "freshness_commands": 68,
       "artifact_rows": 8,
       "complete_elf_bytes": 16336,
-      "published": false
+      "published": true
     },
     "normal_loop_release_checks": {
       "semantic_source": "095277d278c6fc09d56bb8be788d6a269e69a356",
@@ -1526,6 +1528,25 @@
       "atlas_pages": 408,
       "atlas_links": 72406,
       "limits": "Finite independent execution and selected browser/site checks; no general native-refinement,complete WCAG,Safari,whole-agent efficiency or complete deployment claim."
+    },
+    "normal_loop_publication": {
+      "checkpoint": "1a3d560d",
+      "message_id": "1566267789801558166",
+      "branch": "main",
+      "delivery_confirmed": true
+    },
+    "word_arity_matrix": {
+      "status": "frozen-unrun",
+      "guide": "surface/tests/libraries/multi-output/arities/PLAN.md",
+      "corpus": "surface/tests/libraries/multi-output/arities/cases.json",
+      "families": 50,
+      "literal_cases": 1280,
+      "oracle_tests": 3,
+      "planned_source_consumers": 600,
+      "planned_manual_controls": 50,
+      "planned_reference_observations": 8320,
+      "planned_native_observations": 24960,
+      "normal_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

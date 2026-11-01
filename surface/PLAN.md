@@ -4,13 +4,25 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-### Finish the bounded normal cleanup-loop release
+### Qualify structured word result arities before widening admission
+
+Published `1a3d560d` finishes the bounded normal cleanup-loop slice. The next
+[arity matrix](tests/libraries/multi-output/arities/PLAN.md) addresses the known
+3/0-only runtime coverage in the internal structured-word binder. Freeze and
+execute all arity pairs, tag orders, both-exit slot layouts, active guards and
+inactive padding with independent native/manual controls. Normal structured-word
+and byte admission remain closed. The matrix's 8,320 Reference / 24,960 native
+observations are planned counts, not measured results. Whole-agent minimum 2×
+and the broader byte/host/resource/concurrency gates remain separate.
+
+### Published bounded normal cleanup-loop release
 
 The [normal loop qualification](tests/resources/failure-scope/loops/admission/README.md)
 now passes the frozen runtime, public-tool, revision/grant and artifact gates.
 All 941 Python tests and the paired draft.72/contract83 checks pass. Fresh
-standalone/callable/Core and reader/site gates pass; inspect and publish the
-focused history, then reconcile issue #21 against its acceptance conditions.
+standalone/callable/Core and reader/site gates pass; the focused history is
+published at `1a3d560d`. Reconcile issue #21 against its actual acceptance
+conditions when GitHub access or a publisher relay is available.
 Imported marked loops, public resources, pending duties and private operation
 units stay outside this slice. Unchanged 16,336-byte ELF files establish no
 complete deployment gain. Source/compiler/runtime pins remain in the receipts.
@@ -76,7 +88,7 @@ pattern ignores its value. Complete the other structured
 arity pairs and public-tool/module refusal gates before any normal admission;
 review both specifications and shared contracts deliberately. The loop
 terminal-sharing experiment and its normal admission qualification
-are now complete; their paired release checks are the immediate priority above.
+and paired release checks are now complete. The arity gap above is next.
 
 Core C80's new `stage results` can shorten a matched direct-Core control. Recount
 that stronger control before future token claims; preserve the earlier C79
