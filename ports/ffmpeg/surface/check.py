@@ -19,7 +19,7 @@ ROOT = PORT.parents[1]
 SURFACE = ROOT / "surface"
 sys.path.insert(0, str(PORT))
 sys.path.insert(0, str(SURFACE))
-from compiler.cli import observe
+from compiler.native_driver import observe
 from fixtures import execute, verify_reference
 from png_check import chunk
 from reference import REVISION

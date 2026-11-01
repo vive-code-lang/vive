@@ -1,56 +1,20 @@
 """Development CLI. Core remains the public checked execution boundary."""
 import argparse
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-CORE = ROOT / 'core'
-
-
-def tool(name):
-    path = CORE / '.lake/build/bin' / name
-    if not path.is_file():
-        raise RuntimeError(f'Core tool {name} is unavailable; build the pinned core toolchain first')
-    return str(path)
-
-
-def command(args, *, timeout=60):
-    result = subprocess.run([str(x) for x in args], cwd=CORE, capture_output=True,
-                            text=True, timeout=timeout)
-    if result.returncode:
-        raise RuntimeError(f'tool failed ({result.returncode}): {args[0]}\n{result.stderr[-3000:]}')
-    return result.stdout
-
-
-def observe(text, result_type):
-    data = json.loads(text)
-    if data.get('status') == 'err':
-        return {'status': 'trap'}
-    if data.get('status') != 'ok':
-        raise RuntimeError('unexpected Core result status')
-    values = [r['word'] for r in data['rows'] if r.get('word') is not None]
-    if len(values) != 1:
-        raise RuntimeError('unexpected Core result shape')
-    if result_type == 'Bool' and values[0] not in (0, 1):
-        raise RuntimeError('invalid Bool result from Core')
-    return {'status': 'ok', 'value': bool(values[0]) if result_type == 'Bool' else values[0]}
 
 
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments and arguments[0] == 'emit-core-exports':
-        # The standalone launcher exposes compiler/, while tools use the
-        # repository's canonical surface package, just like edit dispatch.
         sys.path.insert(0, str(ROOT))
         from surface.tools.export_groups import main as export_main
         return export_main(arguments[1:])
     if arguments and arguments[0] == 'edit':
-        # The command owns its diagnostics and canonical Surface module types.
         sys.path.insert(0, str(ROOT))
         from surface.tools.edit_command import main as edit_main
         return edit_main(arguments[1:])
@@ -82,16 +46,8 @@ def main(argv=None):
         if args.export_name is not None and args.command != 'emit-core-export':
             raise ValueError('--export-name is supported only by emit-core-export')
         if args.command == 'core-api':
-            if args.entry or args.output or args.source_map or args.inputs != '[]' or args.calls != 'inline' or args.opt != '2' or args.core_library:
-                raise ValueError('core-api accepts only source, --within, --select, --core-query and --lake')
-            from .core_interface import query
-            from .declarations import select_declarations
-            interface = query(args.source, within=args.within, lake=args.lake,
-                              engine=args.core_query or 'interpreted')
-            if args.select is not None:
-                interface = select_declarations(interface, args.select)
-            print(json.dumps(interface))
-            return 0
+            from surface.tools.core_api import run
+            return run(args)
         if args.within or (args.lake and not args.core_library):
             raise ValueError('--within requires core-api; --lake requires core-api or --core-library')
         if args.core_query and not args.core_library:
@@ -144,35 +100,8 @@ def main(argv=None):
             else:
                 print(generated, end='')
             return 0
-        if args.command == 'build' and not args.output:
-            raise ValueError('build requires --output')
-        with tempfile.TemporaryDirectory(prefix='vive-surface-') as directory:
-            directory = Path(directory)
-            core = directory / 'program.vive'; core.write_text(generated)
-            command([tool('vive'), 'check-exe', core])
-            if args.command == 'run':
-                result = observe(command([tool('vive'), 'run', core]), checked.functions[args.entry].result)
-                print(json.dumps(result)); return 0 if result['status'] == 'ok' else 1
-            c = directory / 'program.c'; c.write_text(command([tool('nativeC'), core]))
-            cc = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
-            if not cc:
-                raise RuntimeError('C compiler unavailable; native stage cannot be skipped')
-            # Fresh temporary binary: a failed build never publishes partial output.
-            binary = directory / 'program'
-            command([cc, '-std=c11', '-O'+args.opt, '-DVIVE_OBSERVE=1', '-pthread',
-                     '-I', CORE / 'runtime', c, CORE / 'runtime/runtime.c', '-o', binary])
-            output = args.output.resolve()
-            with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as temp:
-                temporary = Path(temp.name)
-            try:
-                shutil.copyfile(binary, temporary); temporary.chmod(0o755)
-                os.replace(temporary, output)
-            finally:
-                temporary.unlink(missing_ok=True)
-            print(json.dumps({'status': 'built', 'profile': PROFILE,
-                              'format': 'Core observation JSON executable',
-                              'bytes': output.stat().st_size}))
-            return 0
+        from .native_driver import execute
+        return execute(args, generated, checked.functions[args.entry].result)
     except (Diagnostic, CoreSourceRejected) as error:
         print(json.dumps({'status': 'rejected', 'diagnostic': error.record()}), file=sys.stderr)
         return 2
