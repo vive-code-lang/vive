@@ -1,0 +1,230 @@
+{
+  "status": "frozen-before-clean-candidate-runtime-qualification",
+  "candidate_freeze": "a735e660",
+  "reason": "The whole-root provider reads the complete input length and does not evaluate a window. The module window provider reads its selected extent. Both Source tag orders are Err=0/Ok=1. Only bad declared input domains trap on the whole-root route.",
+  "cases": {
+    "whole-root-probe": [
+      {
+        "id": "empty",
+        "hex": "",
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      },
+      {
+        "id": "ordinary-refusal",
+        "hex": "01020304",
+        "inputs": [
+          0,
+          2
+        ],
+        "ok": true,
+        "words": [
+          0,
+          4
+        ]
+      },
+      {
+        "id": "selected",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          3
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ]
+      },
+      {
+        "id": "empty-selected",
+        "hex": "01020304",
+        "inputs": [
+          2,
+          2
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ]
+      },
+      {
+        "id": "empty-at-end",
+        "hex": "01020304",
+        "inputs": [
+          4,
+          4
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ]
+      },
+      {
+        "id": "inverted",
+        "hex": "01020304",
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ]
+      },
+      {
+        "id": "outside",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          5
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ]
+      },
+      {
+        "id": "bad-domain-first",
+        "hex": "01020304",
+        "inputs": [
+          10,
+          2
+        ],
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "bad-domain-last",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          10
+        ],
+        "ok": false,
+        "words": []
+      }
+    ],
+    "window-probe": [
+      {
+        "id": "empty",
+        "hex": "",
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ]
+      },
+      {
+        "id": "ordinary-refusal",
+        "hex": "01020304",
+        "inputs": [
+          0,
+          2
+        ],
+        "ok": true,
+        "words": [
+          0,
+          2
+        ]
+      },
+      {
+        "id": "selected",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          3
+        ],
+        "ok": true,
+        "words": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "empty-selected",
+        "hex": "01020304",
+        "inputs": [
+          2,
+          2
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "empty-at-end",
+        "hex": "01020304",
+        "inputs": [
+          4,
+          4
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "inverted",
+        "hex": "01020304",
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "outside",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          5
+        ],
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "bad-domain-first",
+        "hex": "01020304",
+        "inputs": [
+          10,
+          2
+        ],
+        "ok": false,
+        "words": []
+      },
+      {
+        "id": "bad-domain-last",
+        "hex": "01020304",
+        "inputs": [
+          1,
+          10
+        ],
+        "ok": false,
+        "words": []
+      }
+    ]
+  },
+  "expected_reference_observations": 216,
+  "expected_native_observations": 1296,
+  "normal_byte_admission": false
+}
