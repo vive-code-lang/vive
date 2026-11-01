@@ -1,0 +1,206 @@
+"""Exercise fixed extents on joined branches, changed witnesses and mutating refusals."""
+import argparse
+import ctypes as C
+import itertools
+from pathlib import Path
+import random
+import subprocess
+import tempfile
+
+CORE = Path(__file__).resolve().parents[2]
+HERE = CORE / "bench/optimizer/fixed-byte-bounds"
+MAX = 2**64 - 1
+SENTINEL = 0xface879abc218567
+
+def cases():
+    rng = random.Random(581)
+    for name,n,mode,value in itertools.product(("fields","joined","clobbered","threshold","projected"),
+                                               (0,1,2,5,7,8,9,10,16,32),(0,1,7,MAX),(0,255,65535,65536,MAX)):
+        original = rng.randbytes(n)
+        after = bytearray(original)
+        out = None
+        if name == "fields":
+            if n:
+                after[0] = 93
+                if n < 9:
+                    out = n
+                elif value < 65536:
+                    out = int.from_bytes(after[1:9],"little")
+                    after[2:4] = value.to_bytes(2,"big")
+        elif name == "threshold":
+            out = int.from_bytes(after[5:8],"big") if n >= 8 else value
+        elif name == "projected":
+            if n == 8:
+                out = after[7]
+                if mode < n:
+                    after[mode] = value if value <= 255 else 121
+                    if value <= 255:
+                        out = after[7]
+        elif n >= 8:
+            out = int.from_bytes(after[:8],"big" if name == "joined" else "little")
+        yield name,original,mode,value,out,bytes(after)
+
+def suffix_cases():
+    rng = random.Random(981)
+    for name,n,mode,value in itertools.product(("last_field","tail_bypass","joined_margin","overwritten_tail"),
+            (0,1,2,3,4,7,8,9,16,17),(0,1),(0,1,2**24-1,2**24,MAX)):
+        data = rng.randbytes(n)
+        out = None
+        after = data
+        if name == "last_field" and n >= 3 and value < 2**24:
+            after = data[:-3] + value.to_bytes(3,"big")
+            out = value
+        elif name == "tail_bypass" and n >= 8:
+            out = int.from_bytes(data[-8:],"little")
+        elif name == "joined_margin" and mode and n >= 8:
+            out = int.from_bytes(data[n-8:n-4],"little")
+        elif name == "overwritten_tail" and n >= 8 and value + 8 <= n:
+            out = int.from_bytes(data[value:value+8],"little")
+        yield name,data,mode,value,out,after
+
+def word_cases():
+    rng = random.Random(847)
+    for mode,value in itertools.product((0,1,2), (0, 2**32-1, 2**32+7, MAX)):
+        argument = value & (2**32-1) if mode == 0 else value
+        yield "word_call_operand",b"",mode,value,(argument+1) & MAX,b""
+    for name,n,mode,value in itertools.product(("word_octet","word_field","word_bypass","word_call","word_24"),
+            (0,1,2,3,4,7,12),(0,1,2,3,MAX),(0,17,255,256,65535,65536,2**24-1,2**24,MAX)):
+        original = rng.randbytes(n)
+        after = bytearray(original)
+        out = value
+        if name == "word_24":
+            if value < 2**24:
+                if mode+3 > n:
+                    out = None
+                else:
+                    after[mode:mode+3] = value.to_bytes(3,"little")
+        elif not n:
+            out = None
+        else:
+            after[0] = 93
+            if name == "word_field" and value <= 65535:
+                if n < 3:
+                    out = None
+                else:
+                    after[1:3] = value.to_bytes(2,"big")
+            elif (name == "word_octet" and (value == 255 if mode == 0 else value <= 255) or
+                  name == "word_bypass" and (mode == 3 or value <= 255)):
+                if mode >= n or value > 255:
+                    out = None
+                else:
+                    after[mode] = value
+            elif name == "word_call":
+                out = None
+                if value <= 255 and mode == 1 and n >= 2:
+                    after[1] = out = 17
+        yield name,original,mode,value,out,bytes(after)
+
+    for n, mode, value in itertools.product((0, 1, 2, 3), (0, 1), (0, 255, 256, 65535, MAX)):
+        original = rng.randbytes(n)
+        after = bytearray(original)
+        out = None
+        if n:
+            after[0] = value & 255
+            if mode == 0:
+                out = after[0]
+            elif n >= 2 and value <= 255:
+                after[1] = out = value
+        yield "word_defined",original,mode,value,out,bytes(after)
+
+    for n, count, seed in itertools.product((0,3,4,7,8,11,12,15,16,17), (0,1,2,4,5), (0,1,2,3,MAX)):
+        original = rng.randbytes(n)
+        after = bytearray(original)
+        total = 0
+        for i in range(count):
+            offset = 4 * ((i + seed) & 3)
+            if offset + 4 > n:
+                total = None
+                break
+            total ^= int.from_bytes(after[offset:offset+4],"big")
+            after[0] = total & 255
+        yield "indexed_lanes",original,count,seed,total,bytes(after)
+
+    for n, count, stop in itertools.product((0,1,2,4,8), (0,1,2,4,9), (0,1,3,255,MAX)):
+        original = (bytes((0,2,255,254))*2)[:n]
+        for name in ("called_lanes","called_cursor"):
+            after = bytearray(original)
+            total = at = 0
+            for _ in range(count):
+                if at >= n:
+                    total = None
+                    break
+                if name == "called_lanes":
+                    after[at] = changed = (after[at]+1) & 255
+                else:
+                    after[at] ^= 255
+                    changed = at+1
+                total += after[at]
+                if changed == stop:
+                    total = None
+                    break
+                at += 1 if name == "called_lanes" else 2
+            yield name,original,count,stop,total,bytes(after)
+
+    for n, count, seed in itertools.product((0,2,3,5,6,14,15,17,18), (0,1,2,4,8), (0,1,4,5,MAX)):
+        data = rng.randbytes(n)
+        total = 0
+        for i in range(count):
+            offset = 3 * ((seed + i) & 5) + 1
+            if offset + 2 > n:
+                total = None
+                break
+            total += int.from_bytes(data[offset:offset+2],"big")
+        yield "lookup_sum",data,count,seed,total,data
+
+    for n,offset,seed in itertools.product((0,2,3,4,7,8), (0,1,3,MAX), (0,0x10000000f,MAX)):
+        data = rng.randbytes(n)
+        result = int.from_bytes(data[offset:offset+3],"big") if offset+3 <= n else seed >> 32
+        yield "read_or_high",data,offset,seed,result,data
+
+    for n,rounds,seed in itertools.product((0,4,7,8,11), (0,1,3,32), (0,0x100000003,MAX)):
+        data = rng.randbytes(n)
+        result = None
+        if n >= 8:
+            a, b = int.from_bytes(data[:4],"big"), int.from_bytes(data[4:8],"little")
+            for _ in range(rounds):
+                b = (b + ((a << 5) ^ (a >> 7))) & 0xffffffff
+                a = (a + (b ^ seed)) & 0xffffffff
+            result = (a+b) & 0xffffffff
+        yield "mix_words",data,rounds,seed,result,data
+
+def check(core,cc,work,source,rows):
+    encode = lambda data: ",".join(map(str,data)) or "-"
+    record = work/"cases"
+    record.write_text("".join(f"{name} {encode(data)} {mode} {v} {out if out is not None else '-'} {encode(after)}\n"
+                              for name,data,mode,v,out,after in rows))
+    subprocess.run(["lake","env","lean","--run",HERE/"Reference.lean",source,record],cwd=core,check=True)
+    calls = 0
+    for name, group in itertools.groupby(rows,lambda row:row[0]):
+        emitted = work/(name+".c")
+        with emitted.open("w") as f:
+            subprocess.run([core/".lake/build/bin/nativeC","export",source,name,"vive_probe"],
+                           check=True,stdout=f)
+        lib = work/(name+".so")
+        subprocess.run([cc,"-std=c11","-O2","-shared","-fPIC","-I",core/"runtime",emitted,"-o",lib],check=True)
+        fn = C.CDLL(str(lib)).vive_probe
+        fn.argtypes = [C.c_void_p,C.c_size_t,C.c_uint64,C.c_uint64,C.POINTER(C.c_uint64)]
+        fn.restype = C.c_bool
+        for _,data,mode,v,out,after in group:
+            for pad in (0,1,7):
+                initial = b"\xA5"*pad + data + b"\xB7"*11
+                storage = C.create_string_buffer(initial)
+                result = C.c_uint64(SENTINEL)
+                ok = fn(C.byref(storage,pad),len(data),mode,v,C.byref(result))
+                assert (ok,result.value,storage.raw) == (out is not None,out if out is not None else SENTINEL,
+                                                         initial[:pad]+after+initial[pad+len(data):]+b"\0")
+                calls += 1
+    print(f"{calls} native return, region and canary frames matched")
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--core",type=Path,default=CORE)
+    ap.add_argument("--cc",default="cc")
+    args=ap.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        for source,rows in (("fields.vive",cases()),("words.vive",word_cases()),("suffix.vive",suffix_cases())):
+            check(args.core.resolve(),args.cc,Path(tmp),HERE/source,list(rows))
