@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-closed-tools-contract-frozen-receiver-unimplemented",
-    "summary": "Qualified Fault/publication evidence is published at 7b870bef. Next tool/authority contract freezes eight real routes across sixteen existing literal modules:128 public operations,96 refusals,16 semantic-failure inspections and16 Core projections;162 commands including independent provider preflights/versions. Two contract groups and44 units pass;closed receiver unimplemented/unrun. Candidate freshness/grant manifest and normal admission remain separate next slices. Core/compiler/spec unchanged;GitHub relay pending.",
+    "status": "word-closed-tool-receiver-ready-unrun",
+    "summary": "Tool contract bfb16fa1 is frozen: eight actual routes across sixteen unchanged literal modules,128 public operations and162 commands. Closed public-tool receiver implemented with atomic receipts, source/mode preservation, output absence and timeout cleanup; actual receiver remains unrun. Two contract groups/44 units pass; production compiler/Core/spec and normal admission unchanged. Published7b870bef retains full Fault qualification; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,7 +311,7 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Implement and execute the frozen closed public-tool receiver before any loader change; preserve semantic-failure inspection versus actual checked Core projections.",
+      "Execute the committed closed public-tool receiver at a clean source pin; require96 refusals,16 failed inspections,16 checked Core projections,source/mode preservation and no output publication.",
       "Cover private/provider/body/signature/import/symlink changes, stale and invalid edits, exact declaring-module grants and unauthorized host export; no ABI fingerprint substitutes for source/dependency identity.",
       "Qualify the bounded normal-loader candidate only after these gates, replay existing finite controls and review both specs/VC mappings before paired publication; reconcile GitHub acceptance through authorized relay."
     ],
@@ -1852,7 +1852,7 @@
       "report": "docs/research/results/structured-word-calls/admission/faults.json"
     },
     "word_tool_gate": {
-      "status": "frozen-closed-receiver-unimplemented",
+      "status": "closed-receiver-implemented-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/TOOLS.md",
       "manifest": "surface/tests/libraries/multi-output/admission/tools.json",
       "corpus_freeze": "3ee094f8",
@@ -1864,7 +1864,9 @@
       "planned_commands": 162,
       "contract_groups": 2,
       "unit_tests": 44,
-      "normal_admission": false
+      "normal_admission": false,
+      "contract_freeze": "bfb16fa1",
+      "receiver": "surface/tests/cross_layer/word_closed_tools.py"
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

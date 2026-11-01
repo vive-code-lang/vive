@@ -31,6 +31,18 @@ JSON cannot supply the baseline. The planned 128 public operations comprise
 projections. Sixteen provider checks, sixteen queries and two version commands
 bring the complete receiver to 162 commands. A partial run is not qualification.
 
+The [closed receiver](../../../cross_layer/word_closed_tools.py) is implemented
+but unrun. It preserves source bytes/modes and absent exports after every route,
+with atomic progress, complete command receipts and owned timeout cleanup.
+Run it from its clean committed pin into a fresh ignored directory:
+
+```sh
+.venv/bin/python surface/tests/cross_layer/word_closed_tools.py \
+  --lake .local/spec-tools/lean-4.19.0-linux/bin/lake \
+  --core-tools-built-from 765744029d50f126464c476913c4dae9939cb795 \
+  --artifacts .local/word-tools/closed
+```
+
 ## Then review one bounded normal candidate
 
 The proposed S-LIBRARY-001 extension keeps private explicit prototypes and
