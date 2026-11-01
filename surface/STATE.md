@@ -42,6 +42,14 @@ tool baselines, 42 expected freshness cases and four Core emissions. Execute it
 from a clean committed pin; host/runtime and paired shared references remain
 pending. Do not publish these local candidate commits before those gates.
 
+Candidate tools now qualify at `f2ba2ff4` / Core `76574402`: 180 commands, two
+normal tool orders, 42 independent freshness/edit cases and four emitted Core
+admissions. Preserve all three prior failed receiver attempts and explicit
+fixture corrections. The host receiver is implemented/unrun; its independent
+observer rejects a false writer and verifies counters. Full normal runtime,
+legacy/control replay, retained evidence validation and paired publication remain
+pending. All candidate commits remain local/unpublished.
+
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
 commits. Paired draft.72/contract83 is at `095277d2`, finite loop qualification

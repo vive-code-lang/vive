@@ -123,6 +123,21 @@ mistook an intentionally wrong revision token for changed source. A fresh
 inspection of unchanged bytes must keep the original correct revision while
 rejecting the supplied wrong token. That assertion is now explicit; neither
 editor behavior nor the frozen refusal expectation changed.
-The host/runtime receivers and shared-spec edits remain unimplemented. After qualification, compose both references/VC mappings and
+The full runtime receiver and shared-spec edits remain unimplemented; the host
+receiver status is recorded below. After qualification, compose both references/VC mappings and
 regenerate their readers before public release; link actual issue acceptance
 only when the authenticated GitHub relay supplies it.
+
+## Current actual gates
+
+The tool/freshness receiver now passes at `f2ba2ff4` with unchanged Core tools
+`76574402`: 180 commands, both normal tool orders, 42 independent cases and four
+emitted Core admissions. The three earlier receiver attempts remain failed at
+their original pins. This gate executes no provider runtime and grants no release.
+
+The [host receiver](../../../cross_layer/word_candidate_host.py) is implemented
+but unrun. It requires sixteen refused grant attempts, four exact grants, four
+Reference foreign-execution refusals and 96 native observations across both
+orders, both call strategies and O0/O2/fatal ASan/UBSan. Its observer independently
+rejects a false writer and verifies the explicit host-counter schema. Full normal
+runtime replay, evidence validation and paired publication remain pending.

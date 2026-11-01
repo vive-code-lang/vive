@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-candidate-wrong-token-assertion-recovery",
-    "summary": "Tools retry384da8a6 remains failed after17 freshness cases/80 commands:original bare-Bool outcome diagnostic expectedS_TYPE but existing unchanged no-provider checker requiresS_RESULT. Explicit reviewed correction preserves strict rejection/originalfixture/runtimeanswers;compilerdiagnostics unchanged. Fresh full retry unrun;candidate host/runtime/paired publication pending. Loader113c634a remainslocal/unpublished;published5be baselineclosed.",
+    "status": "word-candidate-tools-qualified-host-receiver-ready",
+    "summary": "Candidate tools/freshness passes at clean f2ba2ff4 / Core76574402:180 commands,2 actual normal orders,42 independent cases and4 emitted Core admissions. First454/384/dee attempts retain failed status;explicit fixture corrections retained. Host receiver now implemented but unrun,with independent bad-writer/schema observer preflight. Full normal runtime/legacy/control replay,evidence validators and paired specs remain pending. Local candidate code113 remainsunpublished;main remote5be baselineclosed;GitHubrelaypending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "wrong-token-harness-recovery-retry-unrun",
+      "status": "tools-qualified-host-receiver-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1921,7 +1921,18 @@
       "second_failed_tool_case": "wrong-return-type: existing S_RESULT rather than planned S_TYPE",
       "source_diagnostic_profile": "surface/tests/libraries/multi-output/admission/candidate-diagnostics.json",
       "third_failed_tool_source": "dee33aa03ac70f4847a04289aa1788872fb54807",
-      "third_failed_tool_reason": "Test wrapper expected changed source revision after intentionally supplying a wrong token without changing source"
+      "third_failed_tool_reason": "Test wrapper expected changed source revision after intentionally supplying a wrong token without changing source",
+      "tool_source": "f2ba2ff4bdcd181e3f3bd6c6e7d36fe2d1d1469f",
+      "tool_commands": 180,
+      "public_tool_orders": 2,
+      "freshness_cases": 42,
+      "emitted_admissions": 4,
+      "host_receiver": "surface/tests/cross_layer/word_candidate_host.py",
+      "host_observer_preflight": 2,
+      "planned_host_refused_grants": 16,
+      "planned_host_exact_grants": 4,
+      "planned_host_reference_refusals": 4,
+      "planned_host_native_observations": 96
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
