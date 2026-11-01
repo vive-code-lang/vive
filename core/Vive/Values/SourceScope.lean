@@ -18,7 +18,7 @@ def Proc.atInstruction (p : Proc) (pc : Nat) (result : Result α) : Result α :=
   result.mapError fun msg =>
     let line := p.body[pc]!
     let label := (p.labels.find? (·.2 == pc)).map (·.1) |>.getD (toString pc)
-    s!"{line.location}: {p.name}/{label}: {String.intercalate " " line.words}: {msg}"
+    s!"{line.location}: {msg} ({p.name}/{label}: {String.intercalate " " line.words})"
 
 /-- Source-order declarations with indexed module-local and public lookup. -/
 structure ProcedureScope where
