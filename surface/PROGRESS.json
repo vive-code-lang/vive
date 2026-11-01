@@ -2039,7 +2039,19 @@
       "runtime_execution": "not-run",
       "evidence_groups": 4,
       "identity_controls": "surface/tests/libraries/borrowed-bytes/admission/compatibility.json",
-      "scope": "Normal-byte prechange tools only;no new grammar,byte authority,host grant,native proof or deployment-size result"
+      "scope": "Normal-byte prechange tools only;no new grammar,byte authority,host grant,native proof or deployment-size result",
+      "validation": {
+        "targeted_groups": 6,
+        "paired_contracts": 20,
+        "retained_features": 42,
+        "resource_profiles": 24,
+        "reviewed_source_paths": 677,
+        "focused_doc_layouts": 20,
+        "site_pages": 422,
+        "site_local_links": 74876,
+        "latest_full_discovery": 1029,
+        "new_retained_evidence_groups_since_full_discovery": 4
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
