@@ -55,6 +55,8 @@ Legacy scalar Result/singleton behavior must remain unchanged.
    grants. An ABI fingerprint is not a body revision or dependency snapshot.
    Reuse the existing checked-query and revision/grant rules; do not create a
    cache whose success bypasses current Core admission.
+   The [tool/authority contract](admission/TOOLS.md) freezes the closed public
+   baseline first, then sequences the separate candidate freshness/grant cases.
 5. **Foreign authority.** Recheck both ungranted refusal and exact authorized
    export using the existing Core host gate. Neither a prototype nor a successful
    declaration query authorizes execution. Keep trusted host behavior and the

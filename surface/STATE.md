@@ -144,6 +144,14 @@ Chromium layouts and 416 atlas pages / 73,825 links. Next freeze provider/edit/
 grant freshness and host-authority cases; actual normal tool flows, scalar
 controls, paired publication and whole-task costs remain open.
 
+Fault evidence is published at `7b870bef`; verified board receipt
+`1566324075293581324`. The [tool/authority contract](tests/libraries/multi-output/admission/TOOLS.md)
+now freezes eight actual routes across sixteen existing literal modules: 128
+public operations and 162 total commands. Two contract groups and 44 unit tests
+pass. Its closed-loader receiver is unimplemented/unrun; freeze and retain this
+baseline before any candidate loader change. Candidate freshness/grant literals
+and actual normal admission remain separate next slices.
+
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access
 is unauthenticated. The complete issue inventory was broadcast for an authorized

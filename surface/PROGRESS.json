@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-fault-qualified-next-freshness-contract",
-    "summary": "Fault/publication gate qualifies at clean 82dfb22b / Core tools 76574402 against unchanged oracle 3ee094f8: 192 Source exports,32 manual controls,240 Core admissions,48 normal refusals,840 Reference/2520 native observations. Complete 2094-command evidence retained with four validation groups. Full Reference diagnostics use source-anchored specialized symbols; native compares only inputs/ok/words and untouched caller outputs on false. Initial 7e8ca6d6 stays failed. Next provider/edit/grant freshness and host-authority contract before normal admission. Compiler/Core/spec unchanged; GitHub relay pending.",
+    "status": "word-closed-tools-contract-frozen-receiver-unimplemented",
+    "summary": "Qualified Fault/publication evidence is published at 7b870bef. Next tool/authority contract freezes eight real routes across sixteen existing literal modules:128 public operations,96 refusals,16 semantic-failure inspections and16 Core projections;162 commands including independent provider preflights/versions. Two contract groups and44 units pass;closed receiver unimplemented/unrun. Candidate freshness/grant manifest and normal admission remain separate next slices. Core/compiler/spec unchanged;GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,13 +311,13 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Freeze independent actual-tool expectations for named-word prototypes: check/api/context/emission and provider-bound edit inspect/apply, with unchanged scalar controls.",
+      "Implement and execute the frozen closed public-tool receiver before any loader change; preserve semantic-failure inspection versus actual checked Core projections.",
       "Cover private/provider/body/signature/import/symlink changes, stale and invalid edits, exact declaring-module grants and unauthorized host export; no ABI fingerprint substitutes for source/dependency identity.",
       "Qualify the bounded normal-loader candidate only after these gates, replay existing finite controls and review both specs/VC mappings before paired publication; reconcile GitHub acceptance through authorized relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "318ab671",
+    "published_checkpoint": "7b870bef",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1850,6 +1850,21 @@
         "words"
       ],
       "report": "docs/research/results/structured-word-calls/admission/faults.json"
+    },
+    "word_tool_gate": {
+      "status": "frozen-closed-receiver-unimplemented",
+      "plan": "surface/tests/libraries/multi-output/admission/TOOLS.md",
+      "manifest": "surface/tests/libraries/multi-output/admission/tools.json",
+      "corpus_freeze": "3ee094f8",
+      "modules": 16,
+      "planned_public_operations": 128,
+      "planned_refusals": 96,
+      "planned_semantic_failure_inspections": 16,
+      "planned_core_projections": 16,
+      "planned_commands": 162,
+      "contract_groups": 2,
+      "unit_tests": 44,
+      "normal_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -1,0 +1,27 @@
+{
+  "status": "frozen-before-closed-tool-receiver",
+  "admission": "normal-closed",
+  "corpus": "faults.json",
+  "corpus_freeze": "3ee094f8",
+  "modules": 16,
+  "routes": [
+    {"id":"check","exit_code":2,"status":"rejected","diagnostic":"S_LIBRARY"},
+    {"id":"api","exit_code":2,"status":"rejected","diagnostic":"S_LIBRARY"},
+    {"id":"context","exit_code":2,"status":"rejected","diagnostic":"S_LIBRARY"},
+    {"id":"inline","exit_code":2,"status":"rejected","diagnostic":"S_LIBRARY"},
+    {"id":"shared","exit_code":2,"status":"rejected","diagnostic":"S_LIBRARY"},
+    {"id":"edit-inspect","exit_code":0,"validation":"surface-check-failed","diagnostic":"S_LIBRARY","core_admission":"not-run"},
+    {"id":"edit-apply","exit_code":2,"status":"rejected","diagnostic":"S_LIBRARY"},
+    {"id":"core-api","exit_code":0,"projection":"actual-visible-deliver-only","source_admission":false,"execution_authority":false}
+  ],
+  "planned": {
+    "tool_operations": 128,
+    "refusals": 96,
+    "semantic_failure_inspections": 16,
+    "core_projections": 16,
+    "provider_checks": 16,
+    "provider_queries": 16,
+    "version_commands": 2,
+    "commands": 162
+  }
+}
