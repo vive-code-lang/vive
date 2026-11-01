@@ -11,10 +11,10 @@ void matched_release(struct vive_row *rows) {
 }
 
 bool collection(size_t n, uint64_t *digest) {
-    struct vive_row rows[SLOTS];
-    vive_init(rows, SLOTS);
+    struct vive_row row;
+    vive_init(&row, 1);
     vive_branch = n == 32;
-    bool ok = matched_map(vive_branch ? 32 : 65536, rows, digest);
-    vive_dispose(rows, SLOTS);
+    bool ok = matched_map(vive_branch ? 32 : 65536, &row, digest);
+    vive_dispose(&row, 1);
     return ok;
 }

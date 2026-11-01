@@ -22,7 +22,7 @@ CASES = {
 def shape(root):
     exe = root / "run"
     symbols = output("nm", "-S", "--defined-only", exe)
-    sizes = {name: int(n, 16) for n, name in re.findall(r"^[0-9a-f]+ ([0-9a-f]+) [Tt] (vive_transform_frame|transform|procedure_\d+)$", symbols, re.M)}
+    sizes = {name: int(n, 16) for n, name in re.findall(r"^[0-9a-f]+ ([0-9a-f]+) [Tt] (vive_transform_frame|transform|vv_\w*p_\d+)$", symbols, re.M)}
     asm = "\n".join(output("objdump", "-drw", "-Mintel", f"--disassemble={name}", exe) for name in sizes)
     (root / "transform.asm").write_text(asm)
     return dict(symbol_bytes=sizes, packed_adds=len(re.findall(r"\bvpaddq\b", asm)))

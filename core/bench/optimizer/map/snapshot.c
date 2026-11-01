@@ -6,11 +6,14 @@
 /* Inspect all words at the normal release site, including stale erased pairs. */
 void __real_vive_release(struct vive_row *);
 
-void __wrap_vive_release(struct vive_row *row) {
+void snapshot_cells(const uint64_t *cells, size_t n) {
     FILE *f = fopen(getenv("MAP_DUMP"), "wb");
     if (!f) abort();
-    size_t n = row->v.owner.length;
-    if (fwrite(row->v.owner.cells, sizeof(uint64_t), n, f) != n || fclose(f)) abort();
+    if (fwrite(cells, sizeof(uint64_t), n, f) != n || fclose(f)) abort();
+}
+
+void __wrap_vive_release(struct vive_row *row) {
+    snapshot_cells(row->v.owner.cells, row->v.owner.length);
     __real_vive_release(row);
 }
 

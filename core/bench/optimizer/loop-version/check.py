@@ -13,7 +13,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))
-from bench import CFLAGS, output, run
+from bench import CFLAGS, frame_source, output, run
 from containers import RUSTFLAGS
 
 Word = ctypes.c_uint64
@@ -51,7 +51,7 @@ def build(root, name, compiler, runtime, source=HERE / "transform.vive"):
     root.mkdir(parents=True, exist_ok=True)
     if compiler:
         c = root / "program.c"
-        c.write_text(output(compiler, source) + (HERE / "adapter.c").read_text())
+        c.write_text(frame_source(compiler, source, "transform") + (HERE / "adapter.c").read_text())
         full = native(root, c, "transform.o", runtime, "-Dmain=vive_example_main")
         obj = root / "application.o"
         run("ld", "-r", "--gc-sections", "-u", "transform", full, "-o", obj)
@@ -152,7 +152,7 @@ def exceptional(backend, runtime, root):
     verify(load(lib), 2, 2, 2, after_store)
     emitted = (root / "residual/program.c").read_text()
     assert "__builtin_assume_separate_storage" in emitted
-    assert len(re.findall(r"if \(w\[2\] >= length_1\)", emitted)) == 2
+    assert len(re.findall(r"if \(!\(a2 < \(\*a1\)\.len\)\)", emitted)) == 2
 
     changed = root / "changed.vive"
     changed.write_text(source.replace("  set copied 0", "  add request request 1\n  set copied 0"))
@@ -255,7 +255,7 @@ def owned_prefix(backend, runtime, root):
     lib = build_frame(root / "owned", "vive", backend, runtime, source)
     cases = verify_frame(lib)
     emitted = (root / "owned/program.c").read_text()
-    assert "__builtin_assume_separate_storage(cells_2, cells_3)" in emitted
+    assert "__builtin_assume_separate_storage((*a2).data, (*a3).data)" in emitted
     directed = FRAME_DIRECTED
     assert frame_raw(source, directed) == [frame_result(w) for w in directed]
 

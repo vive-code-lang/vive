@@ -37,6 +37,13 @@ def output(*args):
     return subprocess.check_output(args, text=True)
 
 
+def frame_source(backend, source, procedure):
+    tool = Path(backend).resolve().with_name("optimizerFrame")
+    if not tool.is_file():
+        subprocess.run(["lake", "build", "optimizerFrame"], cwd=tool.parents[3], check=True)
+    return output(tool, source, procedure)
+
+
 def run(*args):
     subprocess.run(args, check=True)
 
@@ -49,7 +56,7 @@ def build(name, compiler, runtime, out):
         run("clang", *CFLAGS, "-std=c11", "-I", runtime, "-I", root, *flags, "-c", src, "-o", root / obj)
 
     if compiler:
-        (root / "walk.c").write_text(output(compiler, WALK / "walk.vive"))
+        (root / "walk.c").write_text(frame_source(compiler, WALK / "walk.vive", "main"))
         (root / "prefix.c").write_text(output(compiler, "export", WORK / "prefix.vive", "prefix_digest", "vive_prefix"))
         compile_c(WORK / "walk-adapter.c", "walk.o", "-DVIVE_WALK")
         compile_c(root / "prefix.c", "prefix.o")

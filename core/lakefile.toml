@@ -65,6 +65,11 @@ srcDir = "bench/optimizer"
 root = "«word-narrow».Reference"
 
 [[lean_exe]]
+name = "optimizerFrame"
+srcDir = "bench/optimizer"
+root = "FrameEntry"
+
+[[lean_exe]]
 name = "optimizerBufferReference"
 srcDir = "bench/optimizer"
 root = "BufferReference"

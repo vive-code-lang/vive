@@ -6,13 +6,13 @@
 #undef main
 
 bool collection(size_t n, uint64_t *digest) {
-    struct vive_row rows[SLOTS];
-    uint64_t words[SLOTS];
-    vive_init(rows, SLOTS);
+    struct vive_row rows[BENCH_SLOTS];
+    uint64_t words[BENCH_SLOTS];
+    vive_init(rows, BENCH_SLOTS);
     vive_branch = n == 32;
-    bool ok = ENTRY(rows, words);
-    if (ok) *digest = words[DIGEST];
-    vive_dispose(rows, SLOTS);
+    bool ok = bench_frame(rows, words);
+    if (ok) *digest = words[bench_outputs[0]];
+    vive_dispose(rows, BENCH_SLOTS);
     return ok;
 }
 #else

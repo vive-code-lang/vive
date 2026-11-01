@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parents[3])]
-from containers import CFLAGS, MASK, RUSTFLAGS, WORK, oracle, run, source
+from containers import frame_source, CFLAGS, MASK, RUSTFLAGS, WORK, oracle, run, source
 from core.bench.collections import check as collections_check
 
 
@@ -26,15 +26,10 @@ def build(compiler, runtime, out):
     run(*cc, "-c", HERE / "snapshot.c", "-o", out / "snapshot.o")
     run(*cc, "-DSNAPSHOT_MAIN", "-c", HERE / "snapshot.c", "-o", out / "driver.o")
 
-    emitted = output(compiler, source(out, "map_reserved"))
+    emitted = frame_source(compiler, source(out, "map_reserved"), "main")
     (out / "collection.c").write_text(emitted)
-    entry = re.search(r"bool ok = (procedure_\d+)\(rows, words\)", emitted)[1]
-    slots = re.search(r"uint64_t words\[(\d+)\];", emitted)[1]
-    mask = re.search(r"char yes\[\] = \{([^}]+)\}", emitted)[1].split(", ")
-    digest, = (i for i, bit in enumerate(mask) if bit == "1")
-    run(*cc, "-DVIVE_COLLECTION", f"-DENTRY={entry}", f"-DSLOTS={slots}", f"-DDIGEST={digest}",
-        "-c", WORK / "collection-adapter.c", "-o", out / "vive.o")
-    run(*cc, "-c", HERE / "adapter.c", f"-DSLOTS={slots}", "-o", out / "rust.o")
+    run(*cc, "-include", HERE / "snapshot-owner.h", "-DVIVE_COLLECTION", "-c", WORK / "collection-adapter.c", "-o", out / "vive.o")
+    run(*cc, "-c", HERE / "adapter.c", "-o", out / "rust.o")
     run("rustc", *RUSTFLAGS, HERE / "map.rs", "-o", out / "libmap.a")
     for name, objects in [("vive", [out / "vive.o"]), ("rust", [out / "rust.o", out / "libmap.a"])]:
         run("clang", out / "driver.o", *objects, out / "runtime.o", *link, "-o", out / name)
@@ -123,7 +118,7 @@ def check_traces(compiler, out, cc, link):
         assert json.loads(output(compiler, "reference", program))["status"] == "ok", name
         c, exe = out / (name + ".c"), out / name
         c.write_text(output(compiler, program))
-        run(*cc, c, out / "snapshot.o", out / "runtime.o", *link, "-o", exe)
+        run(*cc, "-include", HERE / "snapshot-owner.h", c, out / "snapshot.o", out / "runtime.o", *link, "-o", exe)
         orig, matched = out / (name + "-vive.cells"), out / (name + "-rust.cells")
         output(exe, dump=orig)  # The generated trace checks every return edge and value.
         assert output(out / "trace", data=inputs, dump=matched).splitlines() == expected, name

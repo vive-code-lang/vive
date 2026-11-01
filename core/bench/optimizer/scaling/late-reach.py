@@ -85,7 +85,7 @@ def main():
                         for name, exe in compilers.items()}
             output[case] = {
                 "emitted_bytes": {k: len(c) for k,c in contents.items()},
-                "defined_procedures": {k: len(re.findall(rb"^static [^;\n]*procedure_\d+\([^;\n]*\) \{$",
+                "defined_procedures": {k: len(re.findall(rb"^static [^;\n]*vv_p_\d+\([^;\n]*\) \{$",
                                                           c, re.M)) for k,c in contents.items()},
                 "identical_c": contents["before"] == contents["after"],
             }

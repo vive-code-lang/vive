@@ -12,7 +12,7 @@ import random
 import re
 import sys
 
-from bench import CFLAGS, CORE, MASK, WORK, balanced_orders, host, output, record, run, summarize
+from bench import frame_source, CFLAGS, CORE, MASK, WORK, balanced_orders, host, output, record, run, summarize
 
 SUITE = CORE / "bench/collections"
 sys.path.insert(0, str(SUITE))
@@ -42,16 +42,9 @@ def build(name, compiler, runtime, out, cases=CASES):
         case_dir.mkdir(exist_ok=True)
         adapter = case_dir / "adapter.o"
         if compiler:
-            emitted = output(compiler, source(case_dir, case))
+            emitted = frame_source(compiler, source(case_dir, case), "main")
             (case_dir / "collection.c").write_text(emitted)
-            # Select the exact entry, frame and returned digest from the CLI's
-            # own layout. The adapter uses them with VIVE_OBSERVE=0.
-            entry = re.search(r"bool ok = (procedure_\d+)\(rows, words\)", emitted)[1]
-            sizestr = re.search(r"uint64_t words\[(\d+)\];", emitted)[1]
-            mask = re.search(r"char yes\[\] = \{([^}]+)\}", emitted)[1].split(", ")
-            digest, = (i for i, bit in enumerate(mask) if bit == "1")
-            cc(WORK / "collection-adapter.c", adapter, "-I", case_dir, "-DVIVE_COLLECTION",
-               f"-DENTRY={entry}", f"-DSLOTS={sizestr}", f"-DDIGEST={digest}")
+            cc(WORK / "collection-adapter.c", adapter, "-I", case_dir, "-DVIVE_COLLECTION")
             core_obj = case_dir / "core-application.o"
             run("ld", "-r", "--gc-sections", "-u", "collection", adapter, "-o", core_obj)
             core_sizes[case] = sum(map(int, re.findall(r"^\.text\S*\s+(\d+)",
