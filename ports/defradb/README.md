@@ -50,7 +50,7 @@ Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
 
-Run `python3 ports/defradb/tests/field_order.py /path/to/defra` against the built CLI to exercise stable ties, missing values and both sort directions before and after creating and reopening an index.
+Run `python3 ports/defradb/tests/upstream/field_order.py /path/to/defra` against the built CLI to exercise stable ties, missing values and both sort directions before and after creating and reopening an index.
 
 To use native C for limit, backward cursor and unique-index decisions, build `nativeC` and pass its Core directory when creating the checkout. The materializer uses Clang and `ar` to build static archives for the query, DB and storage crates. On a refused query call the adapter evaluates the same checked RustHost procedure.
 
@@ -58,7 +58,7 @@ When concurrent live documents claim the same unique value, pinned Rust assigns 
 
 ```sh
 (cd core && lake build nativeRust nativeC)
-python3 ports/defradb/tests/borrowed_query.py core
+python3 -m ports.defradb.tests.bindings.borrowed_query core
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query storage db
 (cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)
 ```
@@ -82,7 +82,7 @@ The public probe checks the affected view, a sibling and the source before and a
 ```sh
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-views --go-view-truncate
 (cd /path/to/new/defradb-views && cargo build --locked --profile super-dev -p cli --bin defra)
-python3 ports/defradb/tests/view_truncate.py /path/to/new/defradb-views/target/super-dev/defra
+python3 ports/defradb/tests/upstream/view_truncate.py /path/to/new/defradb-views/target/super-dev/defra
 ```
 
 Add `--go-create-status` to return HTTP 400 when a named-collection REST create encounters a deleted document with the same ID. Pinned Rust returns 500 for this error. Both Go pins return 400 and preserve the tombstone. A duplicate live document returns 409 in all three products.
@@ -92,12 +92,12 @@ Add `--go-upsert` to record every supplied update field in the matched documentâ
 ```sh
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-upsert --go-upsert
 (cd /path/to/new/defradb-upsert && cargo build --locked --profile super-dev -p cli --bin defra)
-python3 ports/defradb/tests/upsert_go.py /path/to/new/defradb-upsert/target/super-dev/defra
+python3 ports/defradb/tests/upstream/upsert_go.py /path/to/new/defradb-upsert/target/super-dev/defra
 ```
 
-Add `--go-operation-names` to execute the chosen mutation inside an explicit transaction and reject unknown names on ordinary GraphQL documents. The HTTP regression selects one of two writes, then checks that only the chosen row survives commit and restart. Run `python3 ports/defradb/tests/operation_names.py /path/to/defra` against the resulting CLI.
+Add `--go-operation-names` to execute the chosen mutation inside an explicit transaction and reject unknown names on ordinary GraphQL documents. The HTTP regression selects one of two writes, then checks that only the chosen row survives commit and restart. Run `python3 ports/defradb/tests/upstream/operation_names.py /path/to/defra` against the resulting CLI.
 
-Add `--go-operation-explain` to include ordinary operation-name selection and run `@explain` for the selected query or mutation with its variables. Execute mode uses the request's transaction, so an explained write can be committed or discarded with other writes. For reads governed by a document policy or an application validator, the result omits physical scan and join counters. This also applies when a related collection may supply protected rows. Simple and debug modes use the Rust plan rendering. Run `python3 ports/defradb/tests/operation_names.py /path/to/defra --explain` to exercise an explained update, discard and reopen.
+Add `--go-operation-explain` to include ordinary operation-name selection and run `@explain` for the selected query or mutation with its variables. Execute mode uses the request's transaction, so an explained write can be committed or discarded with other writes. For reads governed by a document policy or an application validator, the result omits physical scan and join counters. This also applies when a related collection may supply protected rows. Simple and debug modes use the Rust plan rendering. Run `python3 ports/defradb/tests/upstream/operation_names.py /path/to/defra --explain` to exercise an explained update, discard and reopen.
 
 Add `--guard-ffi-delete` to make the singular C `delete_collection` export use the same active-version deletion operation as `delete_collections(..., true)`. It refuses a populated active collection even when another local version exists. For an ordinary collection, truncate its documents before removing the active version. To clear a populated materialized view first, also enable `--go-view-truncate`. The upstream Rust helper used by the original export removes schema metadata and leaves document bodies on disk, so installing the same schema again can expose the old documents.
 
@@ -110,8 +110,8 @@ Build the C emitter and run the two standalone ABI probes with Clang. This also 
 
 ```sh
 (cd core && lake build nativeC)
-python3 ports/defradb/tests/native_limit.py core
-python3 ports/defradb/tests/native_cursor.py core
+python3 -m ports.defradb.tests.bindings.native_limit core
+python3 -m ports.defradb.tests.bindings.native_cursor core
 ```
 
 The two positional arguments to `port.py` are a local Git repository containing the Rust pin and the path for the new checkout. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.
@@ -124,14 +124,14 @@ To exercise HTTP and replication, build the CLI in the original and ported trees
 
 ```sh
 cargo build --locked --profile super-dev -p cli --bin defra
-python3 ports/defradb/tests/http_replication.py /path/to/original/defra /path/to/ported/defra
-python3 ports/defradb/tests/storage_reopen.py /path/to/original/defra /path/to/ported/defra
-python3 ports/defradb/tests/cursor_pages.py /path/to/original/defra /path/to/ported/defra
-python3 ports/defradb/tests/docid_crud.py /path/to/original/defra /path/to/ported/defra
-python3 ports/defradb/tests/create_admission.py /path/to/ported/defra --reader /path/to/original/defra
-python3 ports/defradb/tests/upsert.py /path/to/ported/defra --reader /path/to/original/defra
-python3 ports/defradb/tests/stale_unique.py /path/to/ported/defra --reader /path/to/original/defra
-python3 ports/defradb/tests/indexed_like.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/upstream/http_replication.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/upstream/storage_reopen.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/upstream/cursor_pages.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/upstream/docid_crud.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/upstream/create_admission.py /path/to/ported/defra --reader /path/to/original/defra
+python3 ports/defradb/tests/upstream/upsert.py /path/to/ported/defra --reader /path/to/original/defra
+python3 ports/defradb/tests/upstream/stale_unique.py /path/to/ported/defra --reader /path/to/original/defra
+python3 ports/defradb/tests/upstream/indexed_like.py /path/to/original/defra /path/to/ported/defra
 ```
 
 The probe starts a writer and a replica on loopback for each pairing of original and ported binaries. It compares document IDs, replicated values and ordered pages before and after an update to the writer.

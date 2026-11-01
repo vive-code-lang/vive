@@ -6,7 +6,7 @@ import subprocess
 
 def build_export(core, work, source, entry, symbol):
     generated = work / f"{symbol}.c"
-    source = Path(__file__).resolve().parents[1] / source
+    source = Path(__file__).resolve().parents[2] / source
     with generated.open("w") as output:
         subprocess.run([core / ".lake/build/bin/nativeC", "export", source,
                         entry, symbol], stdout=output, check=True)

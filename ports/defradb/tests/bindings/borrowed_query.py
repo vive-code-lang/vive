@@ -4,27 +4,9 @@ from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from native_words import build_export, check_frame
+from .native_words import build_export, check_frame
 
-MAX = 2**64 - 1
-
-
-def limit(frame):
-    bounded, count, offset, row, returned = frame
-    if bounded and returned >= count:
-        return 0
-    return 1 if ((row + 1) & MAX) <= offset else 2
-
-
-def backward(frame):
-    populated, state, indexed, count = frame
-    if not populated:
-        return 0 if indexed else 1
-    if state == 1:
-        return 3
-    if state == 0:
-        return 2 if count else 3
-    return None
+from ..unit.query_policy import MAX, backward, limit
 
 
 def main():

@@ -283,7 +283,7 @@ def install(checkout: Path, compiler: Path, surface: Path, native: bool = False)
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
         ("cursor/backward.rs", plan / "vive_cursor_backward_binding.rs"),
-        ("tests/cursor_node.rs", checkout / "crates/query/tests/vive_cursor.rs"),
+        ("tests/upstream/cursor_node.rs", checkout / "crates/query/tests/vive_cursor.rs"),
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
@@ -383,16 +383,16 @@ def main() -> None:
         cwd=checkout, check=True,
     )
     subprocess.run(["git", "checkout", "--detach", PIN], cwd=checkout, check=True)
-    shutil.copyfile(HERE / "tests/vive_query_port.rs", checkout / "crates/db/tests/vive_query_port.rs")
-    shutil.copyfile(HERE / "tests/head_priority.rs", checkout / "crates/db/tests/vive_head_priority.rs")
-    shutil.copyfile(HERE / "tests/field_validation.rs", checkout / "crates/db/tests/vive_field_validation.rs")
+    shutil.copyfile(HERE / "tests/upstream/vive_query_port.rs", checkout / "crates/db/tests/vive_query_port.rs")
+    shutil.copyfile(HERE / "tests/upstream/head_priority.rs", checkout / "crates/db/tests/vive_head_priority.rs")
+    shutil.copyfile(HERE / "tests/upstream/field_validation.rs", checkout / "crates/db/tests/vive_field_validation.rs")
     shutil.copyfile(HERE / "lww/transactions.rs", checkout / "crates/crdt/tests/vive_lww.rs")
-    shutil.copyfile(HERE / "tests/counter_delta.rs", checkout / "crates/crdt/tests/vive_counter_delta.rs")
-    shutil.copyfile(HERE / "tests/uvarint.rs", checkout / "crates/storage/tests/vive_uvarint.rs")
-    shutil.copyfile(HERE / "tests/unique_delete.rs", checkout / "crates/storage/tests/vive_unique_delete.rs")
-    shutil.copyfile(HERE / "tests/docid.rs", checkout / "crates/defra-core/tests/vive_docid.rs")
+    shutil.copyfile(HERE / "tests/upstream/counter_delta.rs", checkout / "crates/crdt/tests/vive_counter_delta.rs")
+    shutil.copyfile(HERE / "tests/upstream/uvarint.rs", checkout / "crates/storage/tests/vive_uvarint.rs")
+    shutil.copyfile(HERE / "tests/upstream/unique_delete.rs", checkout / "crates/storage/tests/vive_unique_delete.rs")
+    shutil.copyfile(HERE / "tests/upstream/docid.rs", checkout / "crates/defra-core/tests/vive_docid.rs")
     if args.surface:
-        shutil.copyfile(HERE / "tests/doc_stream.rs", checkout / "crates/db/tests/vive_doc_stream.rs")
+        shutil.copyfile(HERE / "tests/upstream/doc_stream.rs", checkout / "crates/db/tests/vive_doc_stream.rs")
     if args.check:
         test(checkout, args.check, ported=False, surface=bool(args.surface))
     surface = args.surface.resolve() if args.surface else HERE.parents[1] / "surface"
@@ -409,7 +409,7 @@ def main() -> None:
         install_native_storage(checkout, core)
     if args.go_view_truncate:
         subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)
-        shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
+        shutil.copyfile(HERE / "tests/upstream/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
     if args.go_create_status:
         subprocess.run(["git", "apply", HERE / "create_admission/rest_status.patch"], cwd=checkout, check=True)
     if args.go_upsert:

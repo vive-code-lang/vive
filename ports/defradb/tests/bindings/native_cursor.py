@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from native_words import build_export, check_copy_refusal, check_frame
+from .native_words import build_export, check_copy_refusal, check_frame
 
 
 def check(core, work):
