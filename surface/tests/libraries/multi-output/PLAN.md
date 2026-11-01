@@ -3,9 +3,10 @@
 **Internal numeric matrix qualified; normal admission remains closed.** The
 [arity extension](arities/README.md) at `2e3cccb3` executes all 16 numeric arity
 pairs, both tag orders and separate/shared exit slots: 8,320 Reference / 24,960
-native observations plus 75 original-route comparisons. Its admitted wrong
-translation gate, Bool fields, zero-input prototypes and any normal word/byte
-admission remain separate. The earlier 3/0 evidence below retains its original
+native observations plus 75 original-route comparisons. Six admitted wrong
+translations are also detected in 36 Reference / 108 native observations at
+`d24a4fd0`. Bool fields, zero-input prototypes and any normal word/byte admission
+remain separate. The earlier 3/0 evidence below retains its original
 pins; a fresh replay separately repeats 160/480.
 
 The real AV1 caller needs

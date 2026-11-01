@@ -1,8 +1,8 @@
 # Structured word result arities
 
 **Historical plan frozen at `fc514362`; no new normal admission.** The numeric
-matrix now passes at its separate [qualification pin](README.md). The admitted
-wrong-translation gate remains pending. The expectations below retain their
+matrix and admitted wrong-translation gate now pass at their separate
+[qualification pins](README.md). The expectations below retain their
 original scope and planned counts.
 
 The earlier experiment

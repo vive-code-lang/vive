@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: published normal loops; execute the frozen arity receiver
+## Current: qualify Bool and zero-input contracts after numeric arities
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -41,13 +41,20 @@ All 948 Python tests pass. Literal cases remain frozen at `fc514362`; exact rece
 metadata failure is a failed setup run, followed by the qualified repair.
 
 The [six wrong-translation cases](tests/libraries/multi-output/arities/mutants.json)
-freeze 36 changed programs / 36 Reference / 108 native planned observations.
-Their [mutator/receiver](tests/libraries/multi-output/arities/mutations.py) is now
-implemented. Preflight applies all 36 changes uniquely and actual Core admits
-every changed program. Execute the 36/108 behavior gate next; it remains unrun. The main matrix alone does not
-complete that mutation gate. Bool fields, zero-input prototypes and broader
-normal word/byte contracts remain separate; normal admission stays closed.
-Core and paired specifications were not changed by this internal qualification.
+now pass at receiver `d24a4fd0` / tools `76574402`: all 36 changed programs
+pass actual Core admission, then differ from the unchanged source oracle in
+36 Reference / 108 native observations. The retained report includes every
+original/changed Core program, original map, command and observation. All 953 Python tests and the paired-spec check pass; the atlas checks 410 pages
+and 72,762 local links. Four
+receipt-validation groups reject missing work, changed answers, weaker builds
+and false admission/map authority. The original literal and mutant freezes
+remain `fc514362` and `08788874`; no production compiler or Core change was needed.
+
+Next freeze and qualify Bool fields and zero-input prototypes, then define a
+bounded public word contract with independent refusal/freshness/host controls.
+Normal structured-word and byte admission stay closed. Core and paired specs
+are unchanged by this internal qualification. Continue development after the
+focused evidence checkpoint is published.
 
 The existing REST collector was restarted and verified by fresh status and a
 live process; explicit inbox processing remains separate. GitHub API/CLI access
@@ -67,13 +74,13 @@ authenticated GitHub or confirmation from the authorized publisher.
 | Bounded normal failure-cleanup loops, #21 | Shahzad/Codex; published, issue acceptance review pending | Proposal `fcf17d09`, loader `359fd813`, integration `a9a2756d`. Frozen runtime/tool receivers `c81a7a19`/`f4fb2259`; 941 Python tests and all frozen normal runtime/tool/freshness/artifact gates pass at evidence checkpoint `b94668f3`. Paired draft `095277d2`, fresh cross-layer and reader checks now pass. Published in `1a3d560d`; reconcile actual issue acceptance before claiming closure. |
 | Shared Core/spec outcomes #5/#6/#7 | Jeff/Core implementation; Surface compatibility review remains open | Exact issue bodies are requested through the authorized board relay. Core returned the paired-spec lane for #21. Do not claim these issues complete or edit their implementation from a chat summary. Review their actual source and acceptance conditions before composing any additional admission. |
 | Pure public export groups and optional bundles | Shahzad/Codex; published | `696cbf2f` includes the qualified normal products and backend study. See `tests/export-groups/README.md` and `BACKEND_COSTS.md`: actual 86 Reference/258 native bundle observations; matched 72-group/360-command costs. No outstanding implementation is hidden in this completed slice; fresh downstream compatibility remains a separate check. |
-| Structured word outcomes and borrowed-byte normal admission | Shahzad/Surface; arity coverage active, normal admission deferred | Experimental source and independent qualification are retained in `PROGRESS.json` and the library/AV1 guides. Normal gates remain closed. Complete the frozen arity execution gap, then define a distinct bounded public contract and its refusal/freshness/host cases before changing admission. This is not part of #21. |
+| Structured word outcomes and borrowed-byte normal admission | Shahzad/Surface; arity coverage active, normal admission deferred | Experimental source and independent qualification are retained in `PROGRESS.json` and the library/AV1 guides. Normal gates remain closed. Numeric arities and admitted wrong translations now pass. Qualify Bool/zero-input contracts, then define a distinct bounded public contract and its refusal/freshness/host cases before changing admission. This is not part of #21. |
 | Whole-agent token/task-success gate and remaining S0 features | Shahzad/Surface with Core dependencies; planned | `TOKENS.md`, `PLAN.md`, `FEATURES.md` and `RESOURCES.md` retain the targets and resource/concurrency coverage. Minimum 2× whole-task efficiency remains unproven. No paid authoring cohort or general async/runtime implementation is running. Select independently testable follow-ups after #21; preserve SSH among all resource profiles. |
 
 There are no uncommitted branding, proof or research candidates in this checkout.
 Historical closed-loader receipts, failed receiver attempts and private-probe
-results keep their original provenance. Next executable step: qualify admitted
-wrong transformations against the unchanged literal oracle.
+results keep their original provenance. Next executable step: freeze independent
+Bool-payload and zero-input prototype contracts before extending the receiver.
 
 
 The preceding phase is published in checkpoint `696cbf2f`. Private

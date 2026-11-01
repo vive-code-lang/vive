@@ -295,19 +295,21 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-arity-mutator-ready-unrun",
-    "summary": "Published4d156c37 retains the qualified numeric matrix. Frozen counterexamples08788874 now have an implemented mutator/receiver; all36 changed programs apply uniquely and pass actual Core admission in preflight. Their36 Reference/108 native behavior gate is unrun. Frozen intended and predicted mutant answers remain unchanged. Normal word/byte admission is closed; Core and paired specs unchanged; Discord relay for current GitHub issue/PR information remains pending.",
+    "status": "word-arity-runtime-and-mutations-qualified",
+    "summary": "Numeric arities are published4d156c37; admitted wrong translations qualify at d24a4fd0/tools76574402:36 Core-admitted programs,36 Reference/108 native observations,368 commands. Frozen intended and predicted wrong answers are unchanged. Complete original/changed programs and receipts are retained with four corruption-test groups. Normal word/byte gates remain closed. Next freeze Bool/zero-input contracts. GitHub issue/PR relay via Discord remains pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
       "surface/tests/cross_layer/",
       "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "surface/PROGRESS.json",
+      "docs/research/results/structured-word-calls/arities/admitted-mutations.json",
+      "surface/tests/test_word_arity_mutation_evidence.py"
     ],
     "next": [
-      "Execute the saved mutation receiver from clean source into a fresh ignored directory; require actual Core admission and exact predicted divergence from unchanged source literals.",
-      "Retain and validate the mutation evidence,run affected checks,publish focused commits,and verify the board receipt.",
-      "Reconcile GitHub issues/PRs through the authorized Discord relay or connected plugin; plan Bool/zero-input gates before any normal word/byte admission."
+      "Run affected evidence/Python/spec/reader checks, publish the focused mutation evidence and verify the mandatory board receipt.",
+      "Freeze independent Bool-payload and zero-input prototype contracts, then implement their bounded internal receiver before proposing normal word admission.",
+      "Reconcile current GitHub issue/PR bodies and acceptance through the authorized Discord relay or connected plugin."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1536,12 +1538,12 @@
       "delivery_confirmed": true
     },
     "word_arity_matrix": {
-      "status": "numeric-runtime-qualified-mutation-gate-pending",
+      "status": "numeric-runtime-and-admitted-mutations-qualified",
       "guide": "surface/tests/libraries/multi-output/arities/README.md",
       "corpus": "surface/tests/libraries/multi-output/arities/cases.json",
       "families": 50,
       "literal_cases": 1280,
-      "oracle_tests": 3,
+      "oracle_tests": 4,
       "planned_source_consumers": 600,
       "planned_manual_controls": 50,
       "planned_reference_observations": 8320,
@@ -1569,7 +1571,7 @@
       "commands": 6059,
       "subjects": 650,
       "records": "docs/research/results/structured-word-calls/arities/qualification.json",
-      "admitted_mutations_qualified": false,
+      "admitted_mutations_qualified": true,
       "python_tests": 948,
       "documentation_checks": {
         "chromium_layouts": 20,
@@ -1584,7 +1586,24 @@
       },
       "mutant_manifest": "surface/tests/libraries/multi-output/arities/mutants.json",
       "mutant_receiver": "surface/tests/libraries/multi-output/arities/mutations.py",
-      "mutant_preflight_admissions": 36
+      "mutant_preflight_admissions": 36,
+      "mutant_source": "d24a4fd0e8fe269959943342dcadcaf32a7589a1",
+      "mutant_reference": 36,
+      "mutant_native": 108,
+      "mutant_commands": 368,
+      "mutant_records": "docs/research/results/structured-word-calls/arities/admitted-mutations.json",
+      "mutant_evidence_groups": 4,
+      "latest_python_tests": 953,
+      "latest_static_docs": {
+        "atlas_pages": 410,
+        "atlas_links": 72762
+      },
+      "mutation_reader_validation": {
+        "chromium_layouts": 20,
+        "atlas_pages": 410,
+        "atlas_links": 72762,
+        "scope": "Selected light/dark 375/1440 reader, images, keyboard/navigation and overflow checks; no complete WCAG or Safari claim."
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -3399,7 +3418,7 @@
     "focused_groups": 7,
     "full_units": 846,
     "normal_gate": "unchanged-rejected",
-    "limits": "Only the three-success/zero-refusal shape is runtime qualified; other arities have plan tests only. Normal prototypes and borrowed byte gate remain closed. No native proof or token/deployment result.",
+    "limits": "All numeric zero-to-three arity pairs, tag orders and separate/shared outputs are runtime-qualified at2e3cccb3; admitted mutation controls qualify at d24a4fd0. Earlier3/0 records retain their original pins. Bool fields, zero-input prototypes and normal word/byte admission remain separate. No native proof, whole-agent token or deployment result.",
     "qualification": "docs/research/results/structured-word-calls/qualification.json",
     "qualification_source": "ac184c72",
     "core_tools": "8341a339",
@@ -3415,7 +3434,8 @@
     "reconciled_core_tools": "4fd3233b",
     "reconciled_admissions": 61,
     "reconciled_exact_c": 61,
-    "reconciled_declarations": 2
+    "reconciled_declarations": 2,
+    "arity_guide": "surface/tests/libraries/multi-output/arities/README.md"
   },
   "bounded_export_batch": {
     "status": "internal-integration-and-cost-qualified",

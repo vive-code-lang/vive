@@ -4,16 +4,21 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-### Qualify structured word result arities before widening admission
+### Define Bool and zero-input contracts before widening admission
 
-Published `1a3d560d` finishes the bounded normal cleanup-loop slice. The next
-[arity matrix](tests/libraries/multi-output/arities/PLAN.md) addresses the known
-3/0-only runtime coverage in the internal structured-word binder. Freeze and
-execute all arity pairs, tag orders, both-exit slot layouts, active guards and
-inactive padding with independent native/manual controls. Normal structured-word
-and byte admission remain closed. The matrix's 8,320 Reference / 24,960 native
-observations are planned counts, not measured results. Whole-agent minimum 2×
-and the broader byte/host/resource/concurrency gates remain separate.
+Published `1a3d560d` finishes the bounded normal cleanup-loop slice. The
+[arity matrix](tests/libraries/multi-output/arities/README.md), published at
+`4d156c37`, closes the earlier numeric 3/0-only execution gap: 8,320 Reference /
+24,960 native observations, independent manual controls and 150 normal CLI
+refusals. The six frozen wrong translations now also execute at `d24a4fd0`:
+36 Reference / 108 native observations detect each admitted change. Preserve
+the literal oracles and these source/tool pins.
+
+Next freeze bounded Bool-payload and zero-input prototype contracts, including
+noncanonical values, empty arguments, ignored outcomes, guards and publication.
+Qualify them independently before proposing any normal structured-word or byte
+admission. Whole-agent minimum 2× and the broader byte/host/resource/concurrency
+gates remain separate; no normal admission follows from the numeric matrix.
 
 ### Published bounded normal cleanup-loop release
 
