@@ -28,7 +28,7 @@ private def exporter (file : String) (multipleEntries := false) : IO RustEmitter
     for scope in ← Compiler.scopes modules do
       let (names, emit) ← prepareScope scope multipleEntries
       for (origin, name) in names do
-        if scope.instances.contains (origin, name) then continue
+        if scope.isInstance origin name then continue
         if entries.contains name then throw s!"duplicate procedure '{name}'"
         entries := entries.insert name emit
     return entries

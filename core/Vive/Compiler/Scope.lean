@@ -11,6 +11,11 @@ structure Scope where
   modules : List Source.Module
   instances : Std.HashSet (String × String) := {}
 
+/-- Private declarations with the same spelling are qualified by the storage
+    checker. Instance membership follows the authored name and canonical file. -/
+def Scope.isInstance (scope : Scope) (origin name : String) : Bool :=
+  scope.instances.contains (origin, (name.splitOn "@").head!)
+
 private def reachable (edges : Std.HashMap String (List String)) (roots : List String) : Std.HashSet String := Id.run do
   let mut work := roots
   let mut seen := {}
@@ -46,8 +51,11 @@ private def convention (storage protocol : Bool) (d : Source.Declaration) : IR.F
     if signature.any (·.startsWith "@") || exits.any (·.contains ':') then return .partitioned
     if args.any (fun a => a.endsWith ":vacant" || (a != "-" && a != "val" && !a.contains ':')) then return .partitioned
     if args.any (fun a => a.contains '?' || a == "val") then return .localSlots
-    if protocol then
-      return .partitioned
+    let needsPartition := d.body.any fun line => match WordCall.instruction line.words with
+      | "branch" :: _ | "fork" :: _ | "tail" :: _ | "dispatch" :: _ | "taildispatch" :: _ => true
+      | "call" :: _ :: "with" :: _ => true
+      | _ => false
+    if protocol || needsPartition then return .partitioned
     return .localSlots
   | _ => return .localSlots
 
@@ -97,6 +105,8 @@ def scopes (modules : List Source.Module) : Except String (List Scope) := do
       frames := frames.insert binding.site frame
       if frame == .partitioned then hasPartition := true else hasSlots := true
       if let "proc" :: name :: _ := d.words then
+        if let some prior := locals[(origin, name)]? then
+          if prior.frame != frame then d.header.problem s!"duplicate procedure '{name}' in one module"
         locals := locals.insert (origin, name) binding
         if !d.isPrivate then
           if let some prior := publics[name]? then

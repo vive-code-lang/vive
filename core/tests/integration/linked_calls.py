@@ -13,7 +13,10 @@ ROOT = FIXTURES / "main.vive"
 
 
 def run(*args):
-    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+    result = subprocess.run(args, capture_output=True, text=True)
+    if result.returncode:
+        raise AssertionError(f"{args} failed with {result.returncode}\n{result.stderr}")
+    return result.stdout
 
 
 def main():
@@ -73,6 +76,9 @@ def main():
         )
         (work / "main.vive").write_text("import choice.vive\n" + ROOT.read_text())
         run(vive, "check", work / "main.vive")
+        (work / "main.vive").write_text(ROOT.read_text() + (work / "choice.vive").read_text())
+        run(vive, "check", work / "main.vive")
+        (work / "main.vive").write_text("import choice.vive\n" + ROOT.read_text())
         (work / "choice.vive").write_text("import nonexistent\n")
         bad_import = subprocess.run([vive, "check", work / "main.vive"], capture_output=True, text=True)
         assert bad_import.returncode == 1 and "nonexistent" in bad_import.stderr, bad_import.stderr

@@ -1,8 +1,6 @@
-import Vive.Compiler.Program
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import GroupEmit
-import Vive.SourceFiles
-import Vive.Values.Syntax
+import Vive.Compiler.Program
 
 open Vive
 
@@ -17,7 +15,7 @@ def main (args : List String) : IO UInt32 := do
   try
     for file in files do
       let program ← Compiler.load file
-      let .partitioned p ← IO.ofExcept (program.entry "main") | do
+      let .ok (.partitioned p) := program.entry "main" | do
         if emit then throw <| IO.userError "outside the System progress profile"
         IO.println s!"{file}\toutside the System progress profile"
         continue

@@ -38,7 +38,7 @@ def check (modules : List Source.Module) : Frontend.Result Program := do
   for index in List.finRange scopes.size do
     let scope := scopes[index]
     for (origin, name, isPrivate) in sections[index].symbols do
-      if scope.instances.contains (origin, name) then continue
+      if scope.isInstance origin name then continue
       count := count + 1
       if let some prior := entries[name]? then
         if isPrivate then continue

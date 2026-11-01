@@ -1,6 +1,4 @@
-import Vive.Compiler.Scope
-import Vive.LowLevel
-import Vive.SourceFiles
+import Vive.Compiler.Declarations
 import Vive.Values.Check
 import Vive.JsonOutput
 import Vive.Values.Syntax
@@ -163,14 +161,8 @@ def ofSource (sources : SourceTexts) (callerOrigin : Option String := none) : Re
 /-- Project the typed host interface of a linked program. Frame instances
     used by internal calls have no independent host declaration. -/
 def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none) : Result Interface := do
-  let mut interface : Interface := ⟨[], [], []⟩
-  for scope in ← Compiler.scopes (← input.modules) do
-    match scope.frame with
-    | .partitioned => discard <| LowLevel.compileDocument (← Frontend.linkModules scope.modules)
-    | .localSlots =>
-      let parsed ← parseModuleDeclarations scope.modules
-      interface := { (← ofProgram parsed.program callerOrigin scope.instances) with byteLayouts := parsed.byteLayouts }
-  return interface
+  let some (parsed, instances) ← Compiler.storageDeclarations input | return ⟨[], [], []⟩
+  return { (← ofProgram parsed.program callerOrigin instances) with byteLayouts := parsed.byteLayouts }
 
 private def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
   let origin ← if within then some <$> IO.FS.realPath path else pure none
