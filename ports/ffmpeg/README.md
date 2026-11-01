@@ -47,6 +47,8 @@ app=.research-cache/ffmpeg/vive/vive-ffmpeg
 
 ## Check the port
 
+For QOI, use `make test-ffmpeg-unit` for the packet oracle, `make test-ffmpeg-bindings` for the Vive exports and `make test-ffmpeg-upstream` for the registered callbacks. The upstream target accepts the two build directories through `FFMPEG_TEST_ARGS`.
+
 ```sh
 python3 ports/ffmpeg/check.py --fate
 python3 ports/ffmpeg/qoi_check.py
