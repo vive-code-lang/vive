@@ -425,6 +425,17 @@ def check():
             assert rule['loop_failure_scope']==loop_scope, rule['id']
     for key in ('failure_scope_runtime_evidence', 'failure_scope_neighbors_evidence'):
         scope_runtime.validate_normal(read_json(ROOT / manifest['surface_development_profile'][key]))
+    word_scope = development['named_word_scope']
+    for key in ('guide', 'corpus', 'source_profile', 'tools_receiver', 'host_receiver', 'runtime_receiver', 'declarations_receiver'):
+        assert (ROOT / word_scope[key]).is_file(), key
+    word_records = ROOT / word_scope['records']
+    for module, key in (('candidate_tool_evidence', 'tools_evidence'), ('candidate_host_evidence', 'host_evidence'),
+                        ('normal_runtime_evidence', 'runtime_evidence'), ('normal_declaration_evidence', 'declarations_evidence')):
+        receiver = importlib.import_module('surface.tests.libraries.multi-output.admission.' + module)
+        receiver.validate(read_json(word_records / word_scope[key]))
+    for rule in manifest['contracts']:
+        if rule['id'] in ('VC-003','VC-007','VC-011','VC-012','VC-013','VC-015','VC-018','VC-019','VC-020'):
+            assert rule['named_word_scope'] == word_scope, rule['id']
     unit = manifest['surface_development_profile']
     for key in ('private_unit_guide', 'private_unit_receiver', 'private_unit_peer_receiver'):
         assert (ROOT / unit[key]).is_file(), key

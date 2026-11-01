@@ -215,8 +215,8 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.72",
-    "contract_revision": 83,
+    "edition": "0.1-draft.73",
+    "contract_revision": 84,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -1885,7 +1885,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "normal-behavior-and-evidence-qualified-paired-release-pending",
+      "status": "paired-draft73-contract84-release-checks-pending",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1971,7 +1971,11 @@
       "normal_declaration_refused_tools": 84,
       "normal_declaration_artifacts": 6,
       "legacy_singleton_refusals": 12,
-      "evidence_groups": 13
+      "evidence_groups": 13,
+      "paired_edition": "0.1-draft.73",
+      "paired_contract_revision": 84,
+      "core_implementation_changed": false,
+      "core_source_review_pin_retained": true
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

@@ -1,149 +1,108 @@
-# Bounded normal word-call candidate
+# Bounded named word-library admission
 
-**Frozen before loader changes; a local loader draft exists, full candidate
-qualification is unrun.** Preserve the qualified [closed tool baseline](TOOLS.md), internal
-runtime matrices and their independent answers. A source flag change alone is
-not admission evidence.
+**Normal behavior gates passed; paired release checks are pending.** Surface's
+normal check/API/context/edit and callable emission routes now select one bounded
+word profile. This adds private explicit named `Ok`/`Err` results, with zero to
+three scalar fields per alternative, using existing syntax and Core transport.
+The production language, richer host transport and general resource/concurrency
+connectors remain open. [Paired rule](../../../../spec/SPEC.md#s-library-001)
 
-[candidate.json](candidate.json) contains two literal source modules with
-opposite `Ok`/`Err` declaration orders, their Source/Core dependencies, an
-independent host implementation, 27 tool/edit/grant cases and literal runtime
-histories. Five Core fixtures pass their actual checker and declaration query.
-No Source candidate probe or provider operation was executed in that preflight.
+## Actual qualification
 
-The first actual uncommitted tool preflight rejected the original source at
-`S_VISIBILITY`: its imported module graph exported private domain/sum contracts.
-That fixture omission is preserved at `fb5e040c`; its preflight remains failed.
-[candidate-public.json](candidate-public.json) records a separate source profile
-with explicit `pub domain N` and `pub sum Reply`. Its strict reader permits those
-qualifiers only. All bodies, providers, 27 cases, runtime histories and control
-pins stay unchanged. Preserve the visibility rule; do not relabel the original
-source accepted or silently rewrite its freeze. Full candidate qualification
-must record both the original contract and this explicit source profile.
-Static grammar review also found Core's `#` comment spelling in the restored-
-mtime Source case. [candidate-comments.json](candidate-comments.json) separately
-corrects that one comment to Surface's existing `//` spelling, retaining
-`E_STALE`, all other cases and every runtime answer. The Core-provider comment
-still uses `#`. No lexer or language rule is changed to accommodate a fixture.
-The subsequent `384da8a6` tool run stays failed after 17 freshness cases: its
-bare-Bool return fixture expected `S_TYPE`. Reviewed existing checker code and
-an unchanged no-provider control both require `S_RESULT` for a non-outcome
-expression. [candidate-diagnostics.json](candidate-diagnostics.json) records that
-one exact category correction while preserving the original, strict rejection,
-no-publication requirement and all runtime answers. The compiler's diagnostics
-are unchanged; this is not permission to weaken arbitrary oracle mismatches.
+Every row retains its own clean Source revision and unchanged Core tools
+`76574402`. These are distinct finite campaigns, not one relabeled run.
 
-## Review and implementation boundary
+| Gate | Source | Actual retained result |
+| --- | --- | --- |
+| [Tools and freshness](../../../../../docs/research/results/structured-word-calls/admission/candidate-tools.json) | `f2ba2ff4` | 180 commands, two Source orders, 42 edit/dependency cases, four emitted admissions |
+| [Exact host authority](../../../../../docs/research/results/structured-word-calls/admission/candidate-host.json) | `d262e6aa` | 148 commands, sixteen wrong/no grants refused, four exact grants, four Reference foreign refusals, 96 native observations |
+| [Normal runtime](../../../../../docs/research/results/structured-word-calls/admission/normal-runtime.json) | `968b73c7` | 9,098 commands, 916 artifacts, 1,092 admissions, 13,696 Reference / 41,088 native observations |
+| [Declaration neighbors](../../../../../docs/research/results/structured-word-calls/admission/normal-declarations.json) | `cbed120a` | 164 commands, 24 provider checks/queries, twelve accepted / 84 refused tool operations, six emitted admissions and twelve singleton refusals |
 
-The proposed [paired semantic delta](SPEC_DELTA.md) extends S-LIBRARY-001 with
-private explicit named `Ok`/`Err` prototypes, each carrying zero to three scalar
-fields per alternative. Reuse existing sum syntax, ABI transport and the
-qualified word emitter. Keep scalar Result/singleton reconstruction separate
-from exact named-sum field arity: an empty alternative invents no unit word.
+The runtime includes 750 actual normal Source emissions and 166 independently
+authored manual Core controls. Both alternative orders and inline/shared calls
+cover numeric arities, bounded Bool/zero-input calls, argument permutations,
+repeated/consumed inputs, Fault/publication, changed provider/transitive bodies,
+scalar Result and singleton behavior. The 576 wide raw-Source cases stay deferred.
+[Coverage and receiver](NORMAL_RUNTIME.md)
 
-Normal check/API/emission, context retrieval and provider-bound edit validation
-must select the same admitted bounded profile. Keep the private opt-in/control
-available for historical experiments. Do not add another user-facing syntax or
-optimization flag, relax resource/view/generic checks, or change standalone
-System admission. Existing owner scalar-retention rules remain separate.
+The complete reports preserve commands, original sources/dependencies, actual
+queries, APIs/maps, generated Core, observers, grants, flags and observations.
+Lossless pools in the runtime report reduce repeated stored values without
+removing fields; expansion must exactly recover the original report. Thirteen
+independent evidence groups reject missing receipts, changed literals or source,
+false authority, weaker sanitizers, stale-token confusion and fabricated native
+diagnostics. Raw `qualified_release: false` records the prepublication campaign;
+publication status is maintained separately in the Surface checkpoint.
 
-## Frozen tool and freshness cases
+## Admitted boundary
 
-For both source orders, qualify actual `check`, selected API, context, inline/
-shared emission and provider-bound inspect/apply. Successful validation remains
-`core_admission: not-run` until emitted Core is independently admitted. Context
-is the existing script. Compare its structured/source/auto modes with complete
-signature closure; retain the ordinary scalar command controls.
+Private prototypes require explicit scalar parameters and a public nongeneric
+Core word procedure. Input names match exactly; Source order determines argument
+evaluation and Core order determines placement. All initially vacant output
+formals must be accounted for. Named fields have exact per-exit arity, including
+zero-field alternatives; scalar Result's existing singleton reconstruction is
+unchanged. No input occupancy is mistaken for a payload result.
 
-The literal cases require:
+Calls copy actuals left to right into distinct snapshots. Selected outputs are
+captured before temporary restoration/drop. Every active payload is guarded,
+including ignored results; inactive carrier words are zero. Core success and
+refusal choose `Ok` and `Err` independently of Source alternative-order tags.
+Fault unwinds, and invalid inputs/payloads trap. Native false preserves caller
+outputs. Empty-input and ignored calls still execute.
 
-- One valid body replacement, exact next revision, untouched siblings and mode,
-  followed by an `E_STALE` retry. The replacement is independently authored
-  `Ok(n,7)`, not a body generated from a compiler answer.
-- `E_STALE` for private/sibling/unused Source edits; provider body/private/unused/
-  transitive edits; source/provider edits with restored mtimes; and equal-byte
-  provider/import symlink retargets whose old targets remain intact. Reinitialize
-  each independent case. Preserve old bytes/modes and no temporaries on refusal.
-- Same API with a different body must produce a different provider-bound edit
-  revision. Fresh emission/runtime observes the literal changed body or
-  transitive helper, not a stale cached implementation.
-- An incompatible but valid Core input-name change makes an old edit stale and
-  a fresh Source check reject `S_LIBRARY`. Rename the identifier token, not every
-  character `n`. Invalid Core source reports `S_CORE_REJECTED` before metadata
-  can authorize anything. Query/build failures must never reuse stale facts.
-- Injected, unbound and bare-Bool outcome bodies reject `S_SYNTAX`, `S_NAME` and
-  the explicitly reviewed `S_RESULT`; source-only/API revisions reject `E_STALE`; selecting the bodyless
-  prototype rejects `E_ENTRY`. Keep source and output artifacts unchanged.
+The normal module adapter preserves lexical Core bindings, nominal identity,
+visibility and explicit public type closure. Owner/transition scalar retention,
+bytes, loans, generics and standalone System admission retain their separate
+profiles. This bridge adds no Core instruction, representation, ABI or theorem.
 
-Some operations can fail before a revision comparison. Preserve these frozen
-categories rather than relabelling every failure stale. Existing editor
-single-file publication and final-verification race limits still apply.
+## Tools, edits and foreign authority
 
-## Foreign boundary and runtime
+Checking, APIs, structured/source/auto context and provider-bound inspect/apply
+use the same profile. An inspection can succeed as a tool while reporting
+invalid repairable Source; its `core_admission: not-run` grants no execution.
+API fingerprints describe interfaces. Full edit revisions include loaded
+Source/Core closures and canonical targets, including private/unused text.
 
-The foreign fixture uses an actual private `foreign trusted nounwind` leaf and
-an ordinary public Core wrapper. Source checking and declaration queries must
-not execute the leaf. Native export refuses with no grant, the Source/wrapper
-grant, or a different file containing identical provider bytes. Only the exact
-declaring-module grant admits it.
+Frozen edits cover valid replacement and stale retry, private/sibling/unused
+Source changes, provider/private/transitive changes, restored mtimes, equal-byte
+symlink retargets with intact old targets, invalid Core, renamed input formals,
+invalid replacement bodies, wrong revision kinds and bodyless selection.
+Refused edits preserve bytes/modes and publish no products or edit temporaries.
+A wrong token on unchanged Source preserves the original correct fresh token.
+Changed bodies preserve their API while actual fresh runtime observes the
+independently authored changed behavior.
 
-Run the independent host at O0/O2/fatal ASan/UBSan with distinct output
-sentinels. Ordinary host refusal becomes a valid Source `Err`; invalid returned
-payloads trap without caller-output publication. The host counter verifies that
-invalid Source inputs never call the leaf. Its ordinary error still returns a
-Source value, distinct from an exported false/trap status. Reference cannot
-execute trusted foreign leaves; retain that refusal rather than inventing
-Reference/native parity for external code.
+The host fixture uses a private `foreign trusted nounwind` leaf and an ordinary
+public wrapper. No grant, a Source/wrapper grant or identical bytes in another
+file refuses. Only the exact declaring-module grant admits native export.
+O0/O2/fatal ASan/UBSan check ordinary host refusal, invalid active payloads and
+untouched caller sentinels. An invalid Source input makes zero host calls.
+Reference's unsupported foreign-execution refusal remains explicit; native
+booleans expose no Reference fault diagnostic channel.
 
-Retain all tools, actual queries, source/provider dependencies, before/after
-bytes/modes, revisions/APIs, emitted Core/maps, grants, host/observer source and
-observations. Add corruption controls. Replay the named declaration neighbors,
-numeric arities, bounded Bool/zero-input, argument/snapshot, Fault and legacy
-scalar/singleton controls at their original corpus freezes. The 576 deferred
-wide raw-source cases stay deferred. No cost, native proof or deployment win
-follows from admitting this feature.
+## Preserved freezes and failed attempts
 
-The consistent loader selection has a local, component-tested draft. The
-module adapter now forwards the same bounded word plan while retaining lexical
-Core procedure identities. Four component groups accept three and reject 21
-frozen boundaries, preserve the raw control and enforce existing public type
-visibility. An uncommitted corrected-source preflight passes actual check/API/
-context/inspection and both emitted Core admissions in both orders. All 1,012
-Python tests pass. This is not the clean candidate freshness/grant/runtime gate.
-The [actual tool/freshness receiver](../../../cross_layer/word_candidate_tools.py)
-is implemented but unrun. It handles the 21 non-host/non-legacy cases separately
-in both orders, plus complete normal tool baselines and both Core emissions.
-Its first clean run at `4542589f` stays failed: the test wrapper incorrectly
-expected JSON from silent successful `emit-core-export`. The receiver now checks
-that established empty response and the actual Core/map artifacts instead of
-changing the CLI protocol. No program behavior answer changed. The fresh full
-tool retry remains unrun.
-The `dee33aa0` retry also stays failed: after 18 freshness cases, its test wrapper
-mistook an intentionally wrong revision token for changed source. A fresh
-inspection of unchanged bytes must keep the original correct revision while
-rejecting the supplied wrong token. That assertion is now explicit; neither
-editor behavior nor the frozen refusal expectation changed.
-The full runtime/host receiver status is recorded below; shared-spec edits
-remain unimplemented. After qualification, compose both references/VC mappings and
-regenerate their readers before public release; link actual issue acceptance
-only when the authenticated GitHub relay supplies it.
+[candidate.json](candidate.json) retains `fb5e040c` and all 27 original cases.
+The original imported Source correctly fails `S_VISIBILITY`. The explicit
+[candidate-public.json](candidate-public.json) profile at `704f8194` adds only
+public domain/sum declarations, keeping behavior expectations intact.
+[candidate-comments.json](candidate-comments.json), frozen at `1096fa7b`, changes
+one Source fixture's Core-style comment to existing Surface `//` spelling.
+[candidate-diagnostics.json](candidate-diagnostics.json), retained at `dee33aa0`,
+changes a bare-Bool outcome's expected category to the existing `S_RESULT`;
+rejection, output absence and every runtime answer stay unchanged.
+[candidate_sources.py](candidate_sources.py) permits only these exact corrections.
 
-## Current actual gates
+Three clean tool receiver attempts remain failed: `4542589f` assumed JSON from
+silent successful emission; `384da8a6` reached the incorrectly specified return
+diagnostic; `dee33aa0` demanded a changed revision after only supplying a wrong
+token. The receiver corrections preserve established public behavior and the
+original failures. The old [closed baseline](TOOLS.md) belongs to `b9a8e551`; its
+96 normal refusals are historical observations. Do not rerun that closed-profile
+receiver on this newly admitted source and relabel its result.
 
-The tool/freshness receiver now passes at `f2ba2ff4` with unchanged Core tools
-`76574402`: 180 commands, both normal tool orders, 42 independent cases and four
-emitted Core admissions. The three earlier receiver attempts remain failed at
-their original pins. This gate executes no provider runtime and grants no release.
-
-The [host receiver](../../../cross_layer/word_candidate_host.py) now passes at
-`d262e6aa` / Core `76574402`: sixteen refused grant attempts, four exact grants,
-four Reference foreign-execution refusals and 96 native observations across
-both orders, both call strategies and O0/O2/fatal ASan/UBSan. Its 148 commands
-retain the exact grants and independent host/observer records. Caller outputs
-stay untouched on traps and invalid Source inputs make no host call. Its
-observer separately rejects a false writer and verifies the counter schema.
-
-The [normal runtime replay](NORMAL_RUNTIME.md) is implemented but unrun:
-916 artifacts, 13,696 Reference and 41,088 native observations are planned from
-the original corpus freezes. Complete evidence validation, normal declaration
-neighbors and paired publication remain pending.
+Both specs, shared mappings and HTML editions must agree before publication.
+[Delta review](SPEC_DELTA.md) records the intended compatibility boundary.
+No cost, native proof, whole-task token result or deployment-size win follows
+from admitting these finite cases. Borrowed-byte admission is a separate next gate.

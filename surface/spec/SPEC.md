@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.72 / contract 83.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.73 / contract 84.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -1698,15 +1698,92 @@ Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `
 ## Host data and foreign calls
 
 <a id="s-library-001"></a>
-**S-LIBRARY-001 - Explicit checked Core word bindings.** The experimental `--core-library FILE` option gives private bodyless declarations such as `probe(n:Input) -> Result[Value,Error];` a concrete binding source. Every prototype, including unused ones, MUST have explicit scalar parameter domains, a scalar `Result[A,E]` result and an identically named public Core procedure. Missing bindings, public prototypes, inferred parameters, scalar-only or named-sum results reject. `surface_export` is reserved for the generated entry. This is a bounded bridge, not a general module system or production FFI syntax freeze.
+**S-LIBRARY-001 - Explicit checked Core word bindings.** The experimental
+`--core-library FILE` option binds private bodyless declarations to public Core
+word procedures. An unqualified prototype binds the identically named public
+Core procedure. Explicit scalar Result instances follow S-LIBRARY-002; explicit
+instances for named outcomes remain outside this profile. Every prototype,
+including unused ones, MUST have explicit scalar parameter domains and either a scalar `Result[A,E]` or a named sum with
+exactly the alternatives `Ok` and `Err`. Each named alternative contains zero
+to three admitted numeric-domain or Bool fields. Public prototypes, inferred
+signatures, scalar-only results, other alternatives and outcome-valued inputs
+reject. The generated entry name `surface_export` is reserved. This is a bounded
+callable bridge; general FFI syntax and a production language freeze remain open.
 
-The compiler queries the public checked Core interface afresh. Core formals MUST be plain words without loans or generic parameters. Surface input names MUST match exactly the live-on-entry formals. An ordinary word-only callee MAY retain or consume each private input copy on either ordinary exit; it MUST NOT change the caller's binding. Input occupancy does not make an input into a result slot. The Surface signature determines argument evaluation order; names determine placement in Core's declared formal order. Each ordinary exit MUST produce one unambiguous initially vacant word, or its explicit Surface payload domain MUST contain exactly one value. A missing word reconstructs that unique value, including nonzero singleton values; Bool is not a singleton. The success and error outputs may share one word. If a word is present, it MUST be guarded even for a singleton domain, never silently replaced by the constant. Ambiguous or unaccounted formals reject. Names such as `value` and `error` do not determine output roles.
+```vive
+module word_client;
+pub domain N = 0..9;
+pub sum Answer { Err(N), Ok(N,N) }
+deliver(n:N) -> Answer;
+pub run(n:N) -> Answer { return deliver(n); }
+```
 
-Scalar arguments are copied left to right into distinct snapshots, preserving Surface value semantics even if Core mutates or consumes an input word. Repeated occurrences of one caller binding receive separate copies. Vacant scalar temporaries are restored before the selected payload is guarded. Implicit S-OWNER-001 and owner-transition bindings retain their separate requirement that scalar inputs remain present on both ordinary exits; this word-only extension MUST NOT widen those profiles. Transport is the unsigned numeric value; Bool is guarded to 0 or 1. Core's ordinary success becomes `Ok` and ordinary refusal becomes `Err`. The selected output is guarded against its own Surface payload domain on each exit; a violation traps rather than becoming another error. Core Fault retains its whole-program unwinding path and never becomes an ordinary Result error. Native false leaves the caller's outputs untouched and does not expose the reference interpreter's fault message.
+The compiler queries the checked public Core interface afresh. Core formals
+MUST be plain words without loans or generic parameters. Surface input names
+MUST match exactly the live-on-entry formals; Surface declaration order determines
+argument evaluation, and names determine placement in Core's formal order.
+An ordinary callee MAY retain, mutate or consume each private input copy on either
+ordinary exit. Input occupancy never makes an input into a payload result slot.
+Unaccounted vacant formals reject. Formal names such as `value` and `error` have
+no special output meaning.
 
-A checked Core provider can reverse an initialized buffer interval or one exclusive child internally. The Surface scalar binding passes words through the existing interface. [Core storage reversal](../../core/spec/SPEC.md#buffer-reverse-range)
+For scalar `Result[A,E]`, each ordinary exit MUST produce one unambiguous
+initially vacant word, or its explicit Surface payload domain MUST contain
+exactly one value. An absent word reconstructs that unique value, including a
+nonzero singleton; Bool is not a singleton. A present word MUST be guarded even
+for a singleton domain. Existing singleton reconstruction is unchanged.
 
-Only callable typed-storage emission is supported initially. `emit-core-export` requires `--output` to anchor a relative `.vive` import; paths must fit Core's single-token import syntax. Standalone System emission rejects this binding. Both call strategies preserve Core module privacy and avoid shadowing public imports with generated helper names. Final linked Core still requires admission and native export; no foreign grant is added. Query facts are not an immutable source snapshot: generated files depend on their imports and must be regenerated and rechecked after dependency changes. Public API fingerprints describe Surface contracts, not dependency contents or behavior. See the [frozen bridge contract and replay](../tests/libraries/README.md) and [bounded evidence](../../docs/spec/results/surface-libraries.json). The [singleton corpus](../tests/libraries/singletons/README.md) and [its separate evidence](../../docs/spec/results/surface-singletons.json) cover omitted payloads without a new Unit type or public ABI elision. S-OWNER-001 separately admits opaque owner arguments and modeled-trap cleanup. Borrowed values, multi-payload library results and automatic ordinary finalization remain separate work. The [consumed-copy qualification](../tests/libraries/consumed-words/README.md) records the three occupancy patterns, repeated arguments, native sentinels and independent wrong-code controls.
+For a named sum, each exit MUST produce exactly its alternative's declared field
+count, through initially vacant word formals in Core declaration order. A
+singleton field still requires its own word. An empty alternative contains no
+payload word. The two exits MAY share vacant formals, but each exit's complete
+arity must match. Surface alternative order determines the ordinary tag: Core
+success constructs `Ok`, and Core refusal constructs `Err`, in either declaration
+order. The Surface carrier contains the tag and maximum payload width; inactive
+padding is zero. This introduces no numeric default, automatic narrowing or new
+Core representation.
+
+Scalar arguments are copied left to right into distinct call-local snapshots,
+including repeated occurrences of one Source binding. Every selected payload is
+snapshotted before temporary storage is restored or dropped. All active fields
+MUST satisfy their own Surface domains, including fields of an ignored result;
+Bool is guarded to zero or one. Invalid Source inputs or active payloads trap.
+An ignored or zero-input call still executes. Core Fault keeps its whole-program
+unwinding path. Ordinary refusal, Fault and Source traps retain distinct causes;
+a native false return leaves every caller output untouched and exposes no
+Reference diagnostic message. Existing checking, call-depth, lexical and emission
+budgets remain explicit refusals. S-OWNER-001 and owner-transition profiles keep
+their separate requirement that scalar inputs survive both ordinary exits.
+
+Callable typed-storage emission supports inline and shared calls.
+`emit-core-export` requires `--output` to anchor a relative `.vive` import whose
+path fits Core's single-token syntax. Standalone System emission rejects these
+bindings. Both strategies preserve Core privacy and avoid generated helper-name
+collisions. The bounded module rules retain nominal identities, visibility and
+explicit public type closure. Checked Source, API, context and provider-bound
+edit routes select this same word profile; process success from an inspection
+can still report invalid, repairable Source. A checked query or edit is not final
+Core admission or host authority.
+
+Final linked Core still requires checking and native export. Dependencies must
+be regenerated/rechecked after changes; a query does not freeze their bytes.
+API fingerprints describe Source contracts. Provider-bound edit revisions cover
+the complete loaded Source/Core closures and canonical targets, including private
+and unused text; they are separate from API fingerprints. Foreign execution
+requires Core's existing grant for the exact declaring module. Borrowed bytes,
+automatic ordinary finalization, general resource/concurrency and richer host
+transport retain their separate profiles.
+
+The [word admission qualification](../tests/libraries/multi-output/admission/CANDIDATE.md)
+retains normal Source-to-Core-to-Reference/native cases, malformed declarations,
+argument snapshots, zero-input calls, both alternative orders, Fault/publication,
+legacy scalar Results/singletons, dependency edits and exact host-grant controls.
+Its finite receipts keep the actual source/tool revisions and unchanged original
+oracles; they establish no general native-refinement theorem. Earlier
+[scalar bridge](../tests/libraries/README.md),
+[singleton](../tests/libraries/singletons/README.md) and
+[consumed-copy](../tests/libraries/consumed-words/README.md) qualifications retain
+their own narrower historical pins.
 
 
 <a id="s-library-002"></a>
@@ -1857,7 +1934,7 @@ The separate read-only Rust-host target admits call-scoped record/slice/string v
 
 Core also offers an explicitly selected C11 struct carrier for its checked word results. Its call status is separate from any Surface Result tag and payload. A provider choosing that carrier must preserve both levels of status; scalar-0's scalar and Result exports retain their documented pointer conventions. The carrier adds no Surface spelling for borrowed host views or arbitrary aggregate results. [Core host results](../../core/bench/host-results/README.md)
 
-In the default pointer form, a status-only Core C export returns `bool` without result pointers and spells an empty parameter list `(void)`. It keeps the same view preflight and visible-write/refusal rules. Surface direct exports retain their scalar or tag/payload words. S-LIBRARY-001 still requires an explicit singleton domain to reconstruct any missing payload; this adds no Unit type or broad missing-payload admission.
+In the default pointer form, a status-only Core C export returns `bool` without result pointers and spells an empty parameter list `(void)`. It keeps the same view preflight and visible-write/refusal rules. Surface direct exports retain their scalar or tag/payload words. S-LIBRARY-001 reconstructs an absent scalar Result payload only from an explicit singleton domain. Every declared named-sum field requires a real Core output word; an empty alternative has none. This adds no Unit type or host ABI elision.
 
 A frontend can pass one incoming immutable Core `bytes` value to both joined
 workers, or to two read parameters of one worker. Each read has a separate

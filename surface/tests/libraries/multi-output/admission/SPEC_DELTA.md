@@ -1,9 +1,9 @@
 # Proposed paired delta: named word-library outcomes
 
-**Review draft, not an implemented or published language rule.** The current
-pair remains draft.72/contract83. Qualification and actual shared-file review
-precede a proposed additive draft.73/contract84. Preserve every stable VC/SF/RP
-identifier and the SSH/resource coverage.
+**Reviewed delta composed into paired draft.73/contract84.** Normal behavior
+gates and retained evidence controls pass. Release checks remain pending; the
+notes below preserve the reviewed obligations. Both maintained references are
+authoritative. Stable VC/SF/RP identifiers and SSH/resource coverage are intact.
 
 ## Surface S-LIBRARY-001
 

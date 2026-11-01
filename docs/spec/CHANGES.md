@@ -1,5 +1,34 @@
 # Specification changes
 
+
+## 0.1-draft.73 - bounded named word-library outcomes
+
+S-LIBRARY-001 adds private explicit named `Ok`/`Err` results with zero to three
+scalar fields on each exit to normal Source checking, API/context tools,
+provider-bound edits and inline/shared callable emission. Exact field counts,
+Core declaration order, Source tag order and inactive zero padding are explicit.
+Named fields require actual words; existing scalar Result singleton
+reconstruction is preserved. Repeated inputs use independent value snapshots,
+and ignored or zero-input calls retain execution and payload checks. Core
+refusal, Fault, Source traps and native publication keep their distinct contracts.
+
+The shared contract advances to 84 for this additive Source admission. Existing
+accepted scalar clients require no migration. Both references and mappings cover
+VC-003/007/011/012/013/015/018/019/020. Core implementation source is unchanged
+from the reviewed interface, so its existing source-review pin is retained.
+No Core instruction, ABI, foreign grant, host profile or theorem is widened.
+
+The [qualification](../../surface/tests/libraries/multi-output/admission/CANDIDATE.md)
+retains 916 artifacts and 13,696 Reference / 41,088 native observations through
+actual normal tools, plus 96 separately granted foreign-host observations. It
+also retains 42 dependency/edit cases, 16 wrong/no-grant refusals, 84 malformed
+normal-tool refusals and twelve legacy singleton refusals. All receipts retain
+their actual distinct source/tool pins, original frozen expectations and explicit
+fixture corrections. Closed baselines and failed receiver runs retain their
+own historical meaning. The 576 wide raw-Source cases remain deferred. Borrowed
+bytes, general resources/concurrency, a native-refinement proof, whole-agent
+minimum token efficiency and application deployment comparisons remain open.
+
 ## 0.1-draft.72 - bounded standalone Surface failure-cleanup loops
 
 Contract 83 extends S-OWNER-012 to standalone private synchronous modules.

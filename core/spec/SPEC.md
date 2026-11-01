@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.72 / contract 83.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.73 / contract 84.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a7b7a56d0106a1ab79e573733b0815f32204149`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -975,7 +975,39 @@ Surface exposes this existing projection through its query-only `core-api` tool;
 
 ## Host leaves and callable exports
 
-Surface's experimental [S-LIBRARY-001](../../surface/spec/SPEC.md#s-library-001) separately binds private bodyless scalar Result declarations to public Core word procedures. It matches input formal names, preserves declared call order, passes value snapshots and guards both ordinary output payload domains. Ordinary word callees may mutate or consume those distinct temporary copies on either exit while the Surface caller retains its values. The bridge restores vacant scalar temporaries before payload guards; the existing Core occupancy checker still admits the entire generated client. Surface's implicit owner and transition profiles keep their narrower scalar-retention gate. A Core refusal becomes an ordinary Surface `Err`; Core Fault keeps its separate unwinding behavior. The generated client uses a relative import and existing Core admission/export, preserving module privacy and host-grant obligations. It does not select a finalizer, grant foreign authority or freeze dependency bytes. An absent output may reconstruct an explicitly singleton Surface domain; a present word is still guarded, and the ordinary exit tag remains significant. This changes no Core occupancy or export contract. Existing Core rules and the reviewed source pin remain compatible; [bridge evidence](../../docs/spec/results/surface-libraries.json) records the actual tested revisions.
+Surface's experimental [S-LIBRARY-001](../../surface/spec/SPEC.md#s-library-001)
+binds private explicit scalar Result or bounded named `Ok`/`Err` prototypes to
+public Core word procedures. The named profile admits zero to three scalar
+fields per ordinary exit in Core formal order, including empty alternatives and
+shared output formals. Surface alternative order determines tags. Existing scalar
+Result singleton reconstruction remains separate: each declared named field
+requires an actual word. Source calls use distinct value snapshots, including
+repeated inputs; ordinary Core callees may mutate or consume those copies while
+the Source caller retains its bindings. Selected outputs are copied before
+private temporaries are restored/dropped, all active domains are guarded, and
+inactive carrier padding is zero, including ignored results and zero-input calls.
+
+Core refusal constructs Source `Err`; Fault unwinds, and an invalid selected
+payload traps. Neither failure publishes caller results through native false.
+Reference retains source diagnostics; the native boolean ABI supplies no matching
+diagnostic channel. Surface owner/transition profiles keep their narrower scalar
+retention gate. The generated client preserves relative dependencies, module
+privacy, bounded nominal/public Source contracts and explicit final admission.
+Actual Source check/API/context/edit tools use the same bounded profile; API
+fingerprints describe interfaces, while provider-bound revisions include loaded
+private/unused dependencies and canonical targets. Neither grants authority or
+freezes imports. Native foreign leaves still require the exact declaring-module
+grant, and Reference foreign execution remains unsupported.
+
+This qualifies another Surface consumer of existing checked word calls; Core
+instructions, declarations, occupancy, representation, ABI, grants and theorems
+are unchanged. System, owning-host, read-only Rust-host and traversal/model
+profiles retain their own boundaries. The
+[normal admission qualification](../../surface/tests/libraries/multi-output/admission/CANDIDATE.md)
+records actual Source/Core/Reference/native and refusal receipts. Earlier
+[scalar bridge evidence](../../docs/spec/results/surface-libraries.json) retains
+its historical scope. Source snapshots and finite observations do not establish
+general C-renderer refinement or a full Surface resource connector.
 
 Surface's experimental [S-OWNER-001](../../surface/spec/SPEC.md#s-owner-001)
 additionally binds one opaque unanchored ordinary nominal through explicit
