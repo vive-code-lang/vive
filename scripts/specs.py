@@ -516,7 +516,12 @@ def conformance(lake=None):
     results = []
 
     def run(args, expected=0, diagnostic=None):
-        p = subprocess.run([str(a) for a in args], cwd=core, env=env, capture_output=True, text=True, timeout=90)
+        command_env = env
+        if args[0] == sys.executable:
+            # Each declared Python fixture may import helpers beside its runner.
+            paths = [str(Path(args[1]).parent), *filter(None, env.get('PYTHONPATH', '').split(os.pathsep))]
+            command_env = {**env, 'PYTHONPATH': os.pathsep.join(paths)}
+        p = subprocess.run([str(a) for a in args], cwd=core, env=command_env, capture_output=True, text=True, timeout=90)
         assert p.returncode == expected, f'expected {expected}: {args}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
         if diagnostic:
             assert diagnostic in p.stderr, p.stderr

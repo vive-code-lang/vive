@@ -12,6 +12,8 @@ docs:
 site:
 	./vive docs --build-only
 
+specs spec-check spec-conformance: export PYTHONPATH := $(CURDIR):$(CURDIR)/scripts$(if $(PYTHONPATH),:$(PYTHONPATH))
+
 specs:
 	$(PYTHON) scripts/specs.py --write
 
