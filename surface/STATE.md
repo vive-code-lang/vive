@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: define the bounded normal word admission contract
+## Current: implement the frozen argument and snapshot gate
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -77,11 +77,19 @@ map/admission/input-arity authority. No original source map is claimed to descri
 changed Core. A three-input assumption in the copied receipt validator was
 corrected to the exact frozen case arity; original answers/runtime were unchanged.
 
-All968 Python tests, paired contract83 checks and20 focused Chromium layouts
-pass; the latest atlas checks413 pages/73,293 local links. Next execute the
-[normal word admission gates](tests/libraries/multi-output/ADMISSION.md),
-starting with independent declaration/ABI neighbors,
-provider/edit/grant freshness and host/Fault controls before changing admission.
+Checkpoint `b706d369` is pushed with verified board receipt
+`1566294208547922021`. All968 Python tests, paired contract83 checks and20
+focused Chromium layouts pass; the atlas checks413 pages/73,293 links.
+
+The next [argument/snapshot gate](tests/libraries/multi-output/admission/ARGUMENTS.md)
+freezes30 modules at provider arities0..8,16,31,32,63,64. It covers reversed
+name/formal order, weighted contributions from every input, register/stack
+boundaries, repeated source actuals and retained caller values. Literal answers
+plan9,124 Reference/27,372 native observations across540 Source consumers and30
+manual controls. Fixtures,dimension-only observer and full receiver are not yet
+implemented; runtime is unrun. Three independent oracle groups/30 total unit
+tests pass. Continue the [normal word gates](tests/libraries/multi-output/ADMISSION.md)
+one slice at a time; declaration/Fault/freshness/grant/host checks remain open.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.

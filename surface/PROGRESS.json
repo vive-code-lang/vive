@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-edge-runtime-and-admitted-mutations-qualified",
-    "summary": "Bounded32 edge source51457288/tools76574402 passes17290 Reference/51870 native,980 Core admissions,210 normal refusals and50 old-route comparisons. Frozen wrong programse11f62c6 pass30 Core admissions/30 Reference/90 native detections; all307 commands and changed/original programs retained with four corruption-test groups. Candidate04cf8ada still defers576 broad raw-source cases. Next review normal word admission declaration/ABI/freshness/grant/host/Fault gates. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
+    "status": "word-argument-oracle-frozen-fixtures-unimplemented",
+    "summary": "Publishedb706d369 qualifies bounded edge runtime and admitted mutations, with968 full Python tests. Next argument gate freezes30 modules/540 consumers/30 manual controls at arities0..8,16,31,32,63,64, including name order and repeated-source snapshots. Independent literal corpus plans9124 Reference/27372 native observations; fixtures/receiver/runtime remain unimplemented/unrun. Three new oracle groups/30 total unit tests pass. Compiler/Core/spec/normal word/byte admission unchanged; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -306,16 +306,18 @@
       "docs/research/results/structured-word-calls/arities/admitted-mutations.json",
       "surface/tests/test_word_arity_mutation_evidence.py",
       "surface/tests/libraries/multi-output/edge-values/",
-      "surface/tests/unit/test_word_edge_oracle.py"
+      "surface/tests/unit/test_word_edge_oracle.py",
+      "surface/tests/libraries/multi-output/admission/",
+      "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Run affected evidence/Python/docs checks and publish the focused result with verified mandatory board receipt.",
-      "Execute the bounded normal structured-word ADMISSION.md gates one at a time, starting with frozen independent declaration/ABI neighbors; keep default admission closed.",
-      "Reconcile actual GitHub issue/PR bodies and acceptance via the authorized Discord relay; do not claim comments or closure without confirmation."
+      "Implement independent argument-count/order/alias providers,Source consumers,manual Core and dimension-only native observer after the frozen oracle commit.",
+      "Execute actual Core/Reference/native argument acceptance and frozen wrong-program controls; preserve declaration/Fault/freshness/grant gates before any normal admission.",
+      "Reconcile actual GitHub issue/PR discussions through the authorized Discord relay or newly connected plugin; notify each push."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "published_checkpoint": "0181ebae",
+    "published_checkpoint": "b706d369",
     "admission_proposal": "surface/tests/resources/failure-scope/ADMISSION.md",
     "context_study": "surface/authoring/operations/CONTEXT.md",
     "context_evidence": "docs/spec/results/surface-operation-context-counts.json",
@@ -1674,7 +1676,25 @@
         "pages": 413,
         "links": 73293
       },
-      "final_reader_layouts": 20
+      "final_reader_layouts": 20,
+      "publication": {
+        "checkpoint": "b706d369",
+        "message_id": "1566294208547922021",
+        "delivery_confirmed": true
+      }
+    },
+    "word_argument_gate": {
+      "status": "oracle-frozen-fixtures-unimplemented",
+      "plan": "surface/tests/libraries/multi-output/admission/ARGUMENTS.md",
+      "corpus": "surface/tests/libraries/multi-output/admission/arguments.json",
+      "modules": 30,
+      "source_consumers": 540,
+      "manual_controls": 30,
+      "planned_reference": 9124,
+      "planned_native": 27372,
+      "oracle_groups": 3,
+      "unit_tests": 30,
+      "normal_admission": false
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
