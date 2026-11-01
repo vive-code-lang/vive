@@ -57,7 +57,9 @@ PAGES = [
  ('14-size-optimization','Smaller binaries: experiments'),
  ('15-defra-baselines','Defra builds & first primitive'),
  ('16-vive-identity','Vive naming'), ('design-identity','Design identity & assets'),
- ('agent-coordination','Agent coordination'), ('licensing','License & notices'),
+ ('agent-coordination','Agent coordination'),
+ ('repository-architecture','Repository architecture'), ('issue-management','Issue workflow'),
+ ('licensing','License & notices'),
  ('13-roadmap','Roadmap & risks'), ('examples','Proposed program examples'), ('bibliography','Sources & provenance')]
 
 
@@ -162,7 +164,7 @@ def build():
     sources += [ROOT / 'experiments/bend-study/README.md']
     sources += sorted((SURFACE / 'tests/named-exports').glob('*.md'))
     sources += [ROOT / 'tests/operation_contracts/README.md']
-    sources += [ROOT / 'docs/README.md']
+    sources += sorted((ROOT / 'docs').glob('*.md'))
     sources += sorted((ROOT / 'docs/research').rglob('*.md'))
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
     # Authored experiments and receivers acquire new guides as they grow.
@@ -245,18 +247,20 @@ def build():
                             shutil.copy(target, SITE / destination)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(SURFACE) and target.is_file():
+                    elif target.is_relative_to(SURFACE) and (target.is_file() or target.is_dir()):
                         repository_path = target.relative_to(ROOT).as_posix()
-                        link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
+                        kind = 'tree' if target.is_dir() else 'blob'
+                        link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/'+kind+'/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
                     elif target.is_relative_to(ROOT / 'tests') and target.suffix == '.json' and target.is_file():
                         destination = Path('docs') / target.relative_to(ROOT)
                         (SITE / destination).parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy(target, SITE / destination)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target.is_relative_to(ROOT / 'experiments') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
+                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target.is_relative_to(ROOT / 'experiments') or target.is_relative_to(ROOT / 'proofs') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
                         repository_path = target.relative_to(ROOT).as_posix()
-                        link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
+                        kind = 'tree' if target.is_dir() else 'blob'
+                        link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/'+kind+'/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
             if source.is_relative_to(SURFACE):
                 if link.startswith('../docs/vive/'):
                     link = '../' + link[len('../docs/vive/'):]
