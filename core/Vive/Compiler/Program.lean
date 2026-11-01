@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Scheduler
+import Vive.Values.KeyLower
 import Vive.Frontend
 
 namespace Vive.Compiler
@@ -18,9 +18,6 @@ def Program.entry (p : Program) (name : String) : Frontend.Result Values.Checked
 
 def Program.reachable (p : Program) : String → Frontend.Result Values.Checked :=
   Values.withCheckedLowering p.graph (fun _ lower => lower)
-
-def Program.bankEntry? (p : Program) (name : String) : Frontend.Result (Option LowLevel.Checked) :=
-  Scheduler.certify <$> p.reachable name
 
 /-- A closed service exposes its rows and protocol receipt. A scalar main
     supplies the ordinary one-word result ABI. Both use the same declarations. -/

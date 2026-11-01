@@ -4,18 +4,20 @@ import Vive.Values.KeyLower
 import Vive.Values.CLayout
 import Vive.Values.Native.HostABI
 import Vive.Values.Native.Inputs
-import Vive.Values.Native.WorkerEmission
-import Vive.Values.Native.FrameWorkers
+import Vive.Values.Native.Lowering
+import Vive.Std.Native
 
 /-! Prepare checked roots, validate export symbols and assemble C units. -/
 namespace Vive.Values
 namespace Native
 
-private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
+private def usesGeneratedSymbol (w : Emitter) (base symbol : String) : Bool := Id.run do
   if symbol == base then return true
   if (Parallel.gates w.proc).any (fun pc =>
     let name := base ++ "_joined_" ++ toString pc
     symbol == name || symbol == name ++ "_frame") then return true
+  if symbol == base ++ "_body" then return w.frames.privateBanks.contains w.proc.decl.name
+  if symbol == base ++ "_finite" then return w.finiteRow.isSome
   if symbol == base ++ "_full" then return w.stores.isSome
   let fast := symbol == base ++ "_range"
   let fallback := symbol == base ++ "_checked"
@@ -24,9 +26,10 @@ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) :
 /-- Check names after reachable specialization has fixed the generated symbols.
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
-private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : List String) (widths : List WordWidth)
-    (exported : String) (workers : List CallBounds.Worker) (fpEnvironment : Bool) : Result (List (String × List Foreign.Param)) := do
-  let generated := workers.zip (names.map (procName namePrefix names))
+private def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × List Foreign.Param)) := do
+  let p := l.graph
+  let namePrefix := l.layout.namePrefix
+  let generated := l.emitters.zip (l.names.map (procName namePrefix l.names))
   let mut shapes : List (String × List Foreign.Param) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
@@ -34,10 +37,10 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
         throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-      if fpEnvironment && fpRuntimeSymbol symbol then
+      if l.ieee && fpRuntimeSymbol symbol then
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
-          widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
+          l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
           (symbol.startsWith namePrefix && generated.any fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape ← proc.decl.args.mapM (fun s => Foreign.checkedParam proc.decl s p.records)
@@ -48,43 +51,18 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
         shapes := (symbol, shape) :: shapes
   return shapes.reverse
 
-/-- Collect the symbol widths and fixed-read policy in the same pass over the
-    specialized procedures. Dynamic-only span searches retain their usual ABI code. -/
-def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) := do
-  let mut widths := #[]
-  let mut fixedReads := false
-  let mut fpEnvironment := false
-  for proc in p.procs do
-    let mut hasArithmetic := false
-    for ins in proc.code do
-      match ins with
-      | .step (.bin (.ashr width) ..) .. =>
-        unless widths.contains width do widths := widths.push width
-      | .step (.load _ _ (.lit _)) .. => fixedReads := true
-      | .step (.scalar _ op) .. => if op.arithmetic then hasArithmetic := true
-      | _ => pure ()
-    if hasArithmetic && !fpEnvironment then
-      fpEnvironment := (← proc.reachable).any fun
-        | (.step (.scalar _ op) .., _) => op.arithmetic
-        | _ => false
-  return (widths.toList, fixedReads, fpEnvironment)
-
 /-- Shared checked worker emission for the separately admitted owning profile.
     The wrapper supplies its distinct entry-status protocol. -/
-def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (inputsByName : InputPlan) : Result String := do
-  unless (← p.faultingProcs).isEmpty do throw "owning worker rejects reachable Fault"
+def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String := do
+  let p := l.graph
+  Capabilities.checkCallable p
+  unless l.faulty.isEmpty do throw "owning worker rejects reachable Fault"
   if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
   if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
-  let names := p.procs.map (·.decl.name)
-  let (widths, _, fpEnvironment) ← exportUses p
-  if fpEnvironment then
-    throw "owning worker rejects reachable floating arithmetic requiring environment admission"
-  let workers := CallBounds.plan p
-  discard <| checkForeignSymbols p layout.namePrefix names widths symbol workers fpEnvironment
-  let sections ← emitWorkers p layout names [] fpEnvironment workers inputsByName
-  return String.intercalate "\n\n"
-    (["#include \"own_layout.h\"" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else "")] ++ widths.map (C.signedHelper layout.namePrefix) ++
-     sections ++ [wrapper])
+  if l.ieee then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
+  discard <| checkForeignSymbols l symbol
+  let header := (if l.frames.runtime then ["#include \"frame-values.h\""] else []) ++ ["#include \"own_layout.h\""]
+  return String.intercalate "\n\n" (header ++ l.widths.map (C.signedHelper l.layout.namePrefix) ++ (← l.definitions) ++ [wrapper])
 
 end Native
 
@@ -95,34 +73,33 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result C.Export := do
   checkForeignOrigins p trustedModules
-  Capabilities.checkCallable p
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
   let decl ← Native.lookupProc p proc
-  let names := p.procs.map (·.decl.name)
-  let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
-  let workers := CallBounds.plan p
   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
-  let providers ← Native.checkForeignSymbols p namePrefix names widths symbol workers fpEnvironment
-  let faulty ← p.faultingProcs
-  let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
-  let banks := p.procs.any fun q => q.code.any fun ins => ins matches .step (.bank _) .. | .step .choice ..
-  let layout := { layout with namePrefix, banks }
-  let inputsByName := Native.inputPlan p
+  let copied := decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
+  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true)
+  if copied then
+    let ops := l.graph.procs.flatMap fun q => q.code.toList.filterMap fun
+      | .step (.protocol op) .. => some op
+      | _ => none
+    let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ ops
+    unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
+  Capabilities.checkCallable l.graph
+  let providers ← Native.checkForeignSymbols l symbol
   let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
-  let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
-    (faulty.contains proc) fixedReads fpEnvironment (inputsByName[proc]?.getD []) concurrent embedded byValue
-  let types ← layout.emit p
-  let sections ← if banks then Native.emitFrameWorkers p layout names faulty fpEnvironment inputsByName else
-    Native.renderWorkers p layout names faulty fpEnvironment workers inputsByName inlineRoot true (tables.words p) prepared
-  let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+  let wrapper ← Native.HostABI.exportWrapper l.layout decl symbol (Native.procName namePrefix l.names proc)
+    (l.faulty.contains proc) l.fixedReads l.ieee (l.inputs[proc]?.getD []) concurrent embedded byValue
+    (l.frames.banked proc)
+  let workers ← l.render inlineRoot tables prepared
+  let header := if embedded then [] else [Native.exportHeader l.ieee]
+  let header := (if copied || l.frames.runtime then ["#include \"frame-values.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
-  let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
-  let declarations := (if banks then ["#include \"frame-values.h\""] else []) ++ header ++ [types] ++ widths.map (C.signedHelper namePrefix) ++
-    (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns])
-  let unit : C.TranslationUnit := ⟨declarations, sections ++ [wrapper.code]⟩
-  return { symbol, unit, providers, fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }
+  let foreigns := if embedded then [] else providers.map fun (name, shape) => Native.foreignPrototype name shape
+  let unit := {workers with declarations := header ++ workers.declarations ++ foreigns,
+                            definitions := workers.definitions ++ [wrapper.code]}
+  return { symbol, unit, providers, fpEnvironment := l.ieee, header := wrapper.header, valueSignature := wrapper.valueSignature }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/

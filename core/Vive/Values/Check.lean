@@ -79,8 +79,8 @@ private def checkBindings (p : Program) (rechecking : Bool)
   let procs ← resolved.mapM fun result => do
     let (proc, body) ← result
     if proc.decl.foreignSymbol.isSome || proc.decl.isMethod then return proc
-    let unwind ← Check.flow p body proc.code withoutErr
-    return {proc with unwind}
+    let (unwind, occupied) ← Check.flow p body proc.code withoutErr
+    return {proc with unwind, occupied}
   let checked := ByteLiterals.intern { records, procs, methods, residentEdits }
   let specialized := methods.any (·.2.hasDefault)
   unless specialized do ScalarInputs.checkCalls checked p.procs

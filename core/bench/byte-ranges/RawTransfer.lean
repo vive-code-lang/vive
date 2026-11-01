@@ -15,4 +15,5 @@ def main (args : List String) : IO Unit := do
     "  vv_bytes s = {src, sn}; vv_mutbytes d = {dst, dn}; uint64_t j;",
     s!"  if (!vv_p_{index}(&s, &d, &n, &j)) return false;",
     "  *out = j; return true;", "}"]
-  IO.print (← IO.ofExcept <| Native.emitOwningWorker p layout "vive_raw_copy" wrapper {})
+  let lowering ← IO.ofExcept <| Native.Lowering.atLayout p layout {} {} false true false
+  IO.print (← IO.ofExcept <| lowering.owningUnit "vive_raw_copy" wrapper)

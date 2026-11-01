@@ -15,17 +15,16 @@ def main (args : List String) : IO UInt32 := do
   try
     for file in files do
       let program ← Compiler.load file
-      let model ← if (program.graph.findProc? "main").isSome then IO.ofExcept (program.bankEntry? "main") else pure none
-      let some p := model | do
+      let model ← if (program.graph.findProc? "main").isSome then IO.ofExcept (program.reachable "main" >>= FifoProgress.Client.prepare) else pure none
+      let some client := model | do
         if emit then throw <| IO.userError "outside the System progress profile"
         IO.println s!"{file}\toutside the System progress profile"
         continue
-      let e ← IO.ofExcept <| LowLevel.checkExecutable p
       if emit then
-        let result := if group then FifoGroup.emitGroup p e n else FifoProgress.emitBounded p e n
+        let result := if group then FifoGroup.emitGroup client n else FifoProgress.emitBounded client n
         IO.println (← IO.ofExcept result)
       else
-        let result := if group then (FifoGroup.check p e n).describe n else (FifoProgress.check p e n).describe n
+        let result := if group then (FifoGroup.check client.model client.entry n).describe n else (FifoProgress.check client.model client.entry n).describe n
         IO.println s!"{file}\t{result}"
     return (0 : UInt32)
   catch e =>

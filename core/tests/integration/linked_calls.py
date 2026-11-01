@@ -2,6 +2,7 @@
 import ctypes
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -57,6 +58,16 @@ def main():
         assert json.loads(run(vive, "run", scalar)) == {"status": "ok", "result": 27}
         service(scalar, [([], "ok", [27])], observe=True)
         service(FIXTURES / "banks.vive", [([], "ok", [33, 31])])
+        tails = FIXTURES / "tail-banks.vive"
+        service(tails, [([], "ok", [None, None, 73])])
+        # A compatible mutual tail transfer preserves the saved bank at any depth.
+        # Exercise the physical stack without relying on the C optimizer.
+        deep = work / "deep.vive"
+        deep.write_text(tails.read_text().replace("set count 16", "set count 250000"))
+        program = work / "deep.c"
+        program.write_text(run(native, "--observe", deep))
+        run(shutil.which("clang") or cc, *flags, "-O0", "-DVIVE_OBSERVE=1", program, runtime, "-o", work / "deep")
+        assert json.loads(run(work / "deep"))["rows"][2]["word"] == 73
         service(FIXTURES / "aggregate.vive",
                 [([], "ok", [None, None, 4]), (["--deny", "0", "0"], "err", [None, None, 0])],
                 receipts=[(1, [0]), (0, []), (0, [])])

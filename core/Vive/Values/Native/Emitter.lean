@@ -13,6 +13,8 @@ import Vive.Values.Optimize.StructuredLoop.Plan
 import Vive.Std.WordBlocks
 import Vive.Values.Native.RecordFields.Transfer
 import Vive.Values.Native.InputPlan
+import Vive.Values.Native.Frames
+import Vive.Values.Native.WordFlow
 import Vive.Values.Optimize.FiniteFma
 
 /-! Inputs used to render a specialized C worker. -/
@@ -24,6 +26,8 @@ structure FoldSymbols where
 
 structure Emitter where
   layout : Layout
+  frames : Frames := {}
+  flow : WordFlow.Facts := {}
   names : List String
   faulty : List String
   fpEnvironment : Bool := false
@@ -65,5 +69,7 @@ structure Emitter where
   stores : Option (Conserved.Plan proc) := none
   cursors : CursorBounds.Plan proc := []
   vacancies : CursorVacancy.Plan proc := []
+
+def Emitter.banked (e : Emitter) := e.frames.banked e.proc.decl.name
 
 end Vive.Values.Native

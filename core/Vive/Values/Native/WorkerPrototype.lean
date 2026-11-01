@@ -23,7 +23,7 @@ def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := 
       "\n__attribute__((noinline))\n#else\ninline\n#endif\n"
     else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
-    cParameters ((if e.layout.banks then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
+    cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 
 /-- Keep the capacity test inline when a worker can succeed without reserving. -/
 private def Emitter.relocatesStorage (e : Emitter) : Bool := Id.run do

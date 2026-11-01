@@ -12,8 +12,8 @@ def main (args : List String) : IO Unit := do
   let p ← IO.ofExcept (lowerKeys checked "repeat_rows")
   let names := p.procs.map (·.decl.name)
   let layout ← IO.ofExcept (Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty))))
-  let sections ← IO.ofExcept (Native.emitWorkers p layout names (← IO.ofExcept p.faultingProcs)
-    true (CallBounds.plan p) (Native.inputPlan p))
+  let lowering ← IO.ofExcept (Native.Lowering.atLayout p layout (Native.inputPlan p) {} false true false)
+  let sections ← IO.ofExcept lowering.definitions
   let target := Native.procName layout.namePrefix names "repeat_rows"
   let wrapper := String.intercalate "\n" [
     s!"bool {symbol}(const uint8_t *x, size_t xn, const uint8_t *y, size_t yn, uint8_t *s, size_t sn,",

@@ -46,7 +46,10 @@ import Vive.LinkFrontend
 import Vive.MobileEntry
 import Vive.MobileExamples
 import Vive.MobileTransit
-import Vive.Native
+import Vive.Compiler.Scheduler
+import Vive.System.Cleanup
+import Vive.BufferExport
+import Vive.Optimize.ScalarFrame
 import Vive.Programs
 import Vive.References
 import Vive.Standard

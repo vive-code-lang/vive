@@ -44,7 +44,7 @@ theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
             Machine.Stop.returned true (slots at_ target (some (target-at_-8)) (some (target-at_)))
           else Machine.Stop.returned false (slots at_ target none (some (target-at_)))
         else Machine.Stop.returned false (slots at_ target)), m) := by
-  rcases d with ⟨⟨decl, code⟩, unwind⟩
+  rcases d with ⟨⟨decl, code⟩, unwind, occupied⟩
   change code = body at h
   subst code
   by_cases first : at_ ≤ target <;> by_cases second : (8 : UInt64) ≤ target-at_ <;>

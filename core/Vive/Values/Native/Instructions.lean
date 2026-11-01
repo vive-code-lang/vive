@@ -142,8 +142,8 @@ def Emitter.joinTrampoline (e : Emitter) (p : Checked) (s : Parallel.Site) : Res
     "  " ++ qual ++ e.layout.ctype formal.ty ++ field ++ toString j ++ ";"
   let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
   let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", "
-    ((if e.layout.banks then ["frame->banks"] else []) ++ args) ++ ")"
-  return String.intercalate "\n" (["typedef struct {"] ++ (if e.layout.banks then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+    ((if e.frames.banked s.left.name then ["frame->banks"] else []) ++ args) ++ ")"
+  return String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.left.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
     "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
     "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
     (if channel then "  vive_channel_local = frame->channel;\n" else "") ++ "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
@@ -153,11 +153,24 @@ def Emitter.joined (e : Emitter) (p : Checked) (s : Parallel.Site) : Result Stat
   let channel := p.procs.any fun q => q.code.any fun
     | .step (.protocol (.inl _)) .. => true
     | _ => false
-  let fields := String.intercalate ", " (e.bankActuals s.left.slots ++ (← e.joinActuals p s.left) ++
+  let fields := String.intercalate ", " (e.bankActuals s.left.name s.left.slots ++ (← e.joinActuals p s.left) ++
     (if channel then ["vive_channel_local"] else []) ++ ["false"])
   let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++
-    String.intercalate ", " (e.bankActuals s.right.slots ++ (← e.joinActuals p s.right)) ++ ")"
+    String.intercalate ", " (e.bankActuals s.right.name s.right.slots ++ (← e.joinActuals p s.right)) ++ ")"
   let total := e.proc.decl.body[s.gate]!.totalFork
+  if total then
+    let left := e.frames.silent[s.left.name]?
+    let rhs := e.frames.silent[s.right.name]?
+    if let some l := left then
+      if let some r := rhs then return go (s.continuation l r)
+      return cond right (s.continuation l true) (s.continuation l false)
+    if let some r := rhs then
+      let args := e.bankActuals s.left.name s.left.slots ++ (← e.joinActuals p s.left)
+      let call := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
+      let edge := cond "ok" (s.continuation true r) (s.continuation false r)
+      if channel then
+        return "{ struct vive_channel_observation saved = vive_channel_local; bool ok = " ++ call ++ "; vive_channel_local = saved; " ++ edge ++ " }"
+      return cond call (s.continuation true r) (s.continuation false r)
   let mayWait := p.procs.any fun q => q.code.any fun
     | .step (.protocol (.inl (.recvWord true _))) .. | .step (.protocol (.inl (.sendWord true _))) ..
     | .step (.protocol (.inl (.channel (.send true _)))) .. | .step (.protocol (.inl (.channel (.recv true _)))) ..
@@ -208,7 +221,7 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
 
 def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
-    (precheckedByte : Bool := false) (fitsBinary32 : Bool := false) : Result Statement := do
+    (precheckedByte : Bool := false) (fitsBinary32 : Bool := false) (ownerInBounds := false) : Result Statement := do
   let r := e.place
   let a := e.arg
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
@@ -268,7 +281,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     | .cleanup =>
       let owners := e.proc.unwind[pc]!.filter fun i => e.proc.decl.slots[i]!.ty == .owner
       let drops := owners.map fun i => e.layout.drop .owner (r i)
-      let forget := if e.layout.banks then ((List.range e.proc.decl.slots.length).filter (!ValueInputs.retained e.proc.decl ·)).map fun i => s!"vive_forget_saved({e.bank i});" else []
+      let forget := if e.banked then ((List.range e.proc.decl.slots.length).filter (fun i => !ValueInputs.retained e.proc.decl i && e.flow.saved i)).map fun i => s!"vive_forget_saved({e.bank i});" else []
       return success (String.intercalate " " (drops ++ forget))
     | _ => throw "expected a bank operation"
   | .choice => return cond "vive_branch" yes no
@@ -297,7 +310,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
       guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
   | .move src dst =>
-    let exchange := if e.layout.banks then s!"vive_swap_banks({e.bank src}, {e.bank dst}); " else ""
+    let exchange := if e.banked then s!"vive_swap_banks({e.bank src}, {e.bank dst}); " else ""
     return success (exchange ++ e.layout.transfer (← e.typeAt src) (r dst) (r src))
   | .drop i =>
     let type ← e.typeAt i
@@ -314,22 +327,22 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     return success (String.intercalate " " assigns)
   | .alloc i n =>
     let allocate := s!"vv_owner_new(&{r i}, {a n})"
-    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
+    if e.banked then return guarded (s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .fromWords i words =>
     let initial := if words.isEmpty then "NULL" else
       "(const uint64_t[]){" ++ String.intercalate ", " (words.map a) ++ "}"
     let allocate := s!"vv_owner_from(&{r i}, {initial}, {words.length})"
-    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
+    if e.banked then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .store i idx val =>
     let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
-    return if ranges.admits hot pc i idx || e.stores.any (·.admits pc i idx) then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
+    return if ownerInBounds || e.flow.bounded[pc]?.getD false || ranges.admits hot pc i idx || e.stores.any (·.admits pc i idx) then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx | .byteLoad dst i idx .u8 =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
     let bounded : Bool := match op with
-      | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
+      | .load .. => ownerInBounds || e.flow.bounded[pc]?.getD false || window.any (·.admits pc i idx) || ranges.admits hot pc i idx
       | _ => precheckedByte || ranges.admits hot pc i idx || e.byteFits pc i idx 1
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .octetFind dst src needle reverse =>
@@ -419,7 +432,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
   | .init i n | .reserve i n =>
     let args := "(&" ++ r i ++ ", " ++ a n
     if (← e.typeAt i) == .owner then
-      let gate := if e.layout.banks then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
+      let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
       return cond (gate ++ "vv_owner_grow" ++ args ++ ")") yes no
     let elem ← elemType e i
     let operation := match op, ← e.typeAt i with
@@ -523,8 +536,15 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     let (actuals, guards) ← e.callActuals name callee.decl.args args windows
     let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.layout.namePrefix e.names name ++ (if e.direct.contains pc then "_full" else "")
-    let arguments := "(" ++ String.intercalate ", " (e.bankActuals args ++ actuals.toList) ++ ")"
+    let identity := args == List.range e.argumentCount
+    let banks := if identity && e.frames.banked name then ["banks"] else e.bankActuals name args
+    let arguments := "(" ++ String.intercalate ", " (banks ++ actuals.toList) ++ ")"
     let invocation := target ++ arguments
+    if let some tail := e.frames.tails[(e.proc.decl.name,pc)]? then
+      match tail with
+      | .restart => return go 0
+      | .sameABI => return "{\n#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif\nreturn " ++ invocation ++ "; }"
+      | .direct => return "return " ++ invocation ++ ";"
     if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
       let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
       return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)

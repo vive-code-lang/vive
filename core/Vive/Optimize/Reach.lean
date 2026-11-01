@@ -14,7 +14,7 @@ structure Procedure where
   code : Array (Option Constants.Statement)
   bounded : Array Bool
 
-private def compileProcedure (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Procedure :=
+def compileProcedure (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Procedure :=
   let code := Constants.optimize f
   let (bounded, prepared) := Access.prepare f (code.map fun stmt => stmt.map (SavedWords.rewrite code))
   ⟨id, f, prune prepared, bounded⟩

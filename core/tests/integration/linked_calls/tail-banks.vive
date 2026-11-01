@@ -1,0 +1,27 @@
+proc main in count bank value ok value:word err value:word
+  set count 16
+  set value 0
+  save bank 73
+  call even with count bank value -> done done
+done:
+  clear count
+  return ok
+end
+
+private proc even in count:word bank value:word ok = err =
+  eq count 0 -> finish next
+next:
+  sub count count 1
+  tail odd
+finish:
+  restore value bank -> ok empty
+ok:
+  return ok
+empty:
+  return err
+end
+
+private proc odd in count:word bank value:word ok = err =
+  sub count count 1
+  tail even
+end

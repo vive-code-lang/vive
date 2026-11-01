@@ -146,6 +146,8 @@ structure CheckedProc extends IR.Procedure Proc Op Empty .unwind where
   /-- Live owning slots before each instruction; an exceptional call releases
       only the caller's unpassed slots because its callee owns the rest. -/
   unwind : Array (List Nat) := #[]
+  /-- Bit i records that slot i is occupied on entry to the block. -/
+  occupied : Array Nat := #[]
   deriving Repr, Inhabited
 structure Checked where
   records : List Record

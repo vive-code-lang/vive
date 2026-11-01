@@ -94,14 +94,22 @@ partial def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
   return seen
 
 def Check.flow (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) : Result (Array (List Nat)) := do
+    (withoutErr : Std.HashSet String := {}) : Result (Array (List Nat) × Array Nat) := do
   let seen ← flowStates p d code withoutErr
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
     if slot.ty.owns then some i else none
-  return seen.map fun state => match state with
+  let unwind := seen.map fun state => match state with
     | none => []
     | some live => owners.filter (fun i => live[i]!.present == some true)
+
+  let occupied := seen.map fun state => Id.run do
+    let some live := state | return 0
+    let mut bits := 0
+    for i in [:live.size] do
+      if live[i]!.present == some true then bits := bits ||| (1 <<< i)
+    return bits
+  return (unwind, occupied)
 
 end Vive.Values

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Progress
-import Vive.Native
+import Vive.Compiler.Scheduler
+import Vive.Compiler.ServiceC
 
 namespace FifoProgress
 open Vive
@@ -10,23 +11,38 @@ def Verdict.describe (n : Nat) : Verdict → String
   | .wait w => s!"wait at proc {w.proc} pc {w.pc}, prefix {w.choices}"
   | .inconclusive => "inconclusive"
 
+/-- The certificate names the graph passed to ordinary service emission. -/
+structure Client where
+  graph : Values.Checked
+  model : LowLevel.Checked
+  projected : Compiler.Scheduler.certify graph = some model
+  entry : LowLevel.Executable model
+
+def Client.prepare (graph : Values.Checked) : Frontend.Result (Option Client) := do
+  match h : Compiler.Scheduler.certify graph with
+  | none => return none
+  | some model => return some ⟨graph,model,h,← LowLevel.checkExecutable model⟩
+
+def Client.code (c : Client) : Frontend.Result String :=
+  C.TranslationUnit.render <$> Compiler.Service.executable c.graph
+
 /-- Require bounded return before rendering C for this same checked executable. -/
-def emitBounded (p : LowLevel.Checked) (e : LowLevel.Executable p) (n : Nat) : Frontend.Result String :=
-  match check p e n with
-  | .bounded => Native.emit p e
+def emitBounded (c : Client) (n : Nat) : Frontend.Result String :=
+  match check c.model c.entry n with
+  | .bounded => c.code
   | other => .error (other.describe n)
 
-theorem emitBounded_ok {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat} {code : String} :
-    emitBounded p e n = .ok code ↔ check p e n = .bounded ∧ Native.emit p e = .ok code := by
-  cases h : check p e n <;> simp [emitBounded,h]
+theorem emitBounded_ok {c : Client} {n : Nat} {code : String} :
+    emitBounded c n = .ok code ↔ check c.model c.entry n = .bounded ∧ c.code = .ok code := by
+  cases h : check c.model c.entry n <;> simp [emitBounded,h]
 
 /-- Successful output inherits the source machine's turn bound. The C text is
     exactly the existing native emitter's output by `emitBounded_ok`. -/
-theorem emitted_returns {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat} {code : String}
-    (emitted : emitBounded p e n = .ok code) (id : Nat) (ts : List (Language.Turn Standard.Event))
+theorem emitted_returns {c : Client} {n : Nat} {code : String}
+    (emitted : emitBounded c n = .ok code) (id : Nat) (ts : List (Language.Turn Standard.Event))
     (enough : n ≤ ts.length) :
-    ∃ ok x h, Language.run (Standard.runtime 1 Standard.ticket) p.image
-      (.active e.mainId 0 (e.initial id)) e.shared ts = some (.returned ok x,h) :=
+    ∃ ok x h, Language.run (Standard.runtime 1 Standard.ticket) c.model.image
+      (.active c.entry.mainId 0 (c.entry.initial id)) c.entry.shared ts = some (.returned ok x,h) :=
   checked_bound (emitBounded_ok.mp emitted).1 id ts enough
 
 end FifoProgress

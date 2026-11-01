@@ -194,7 +194,11 @@ private def slotJson (d : Proc) (arg : ABIArg) : JsonOutput.Value :=
       ("representation", encode representation)])]
 
 /-- Exactly one body supplies local setup, worker invocation and both writebacks. -/
-private def wrapperBody (layout : Layout) (args : List ABIArg) (valueInputs : List Nat) (placed : List Nat := []) : String :=
+private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg) (placed : List Nat := []) : String :=
+  let layout := l.layout
+  let valueInputs := l.inputs.getD name []
+  let (bankInit, banks) := HostABI.bankFrame args.length
+  let banked := l.frames.banked name
   let locals := (args.filter fun a => !placed.contains a.index).map fun arg =>
     let s := arg.slot
     let n := toString arg.index
@@ -213,11 +217,14 @@ private def wrapperBody (layout : Layout) (args : List ABIArg) (valueInputs : Li
       let write := if arg.caller == .loanOutput then "*p" ++ n ++ " = x" ++ n ++ ";" else
         "memcpy(p" ++ n ++ ", &x" ++ n ++ ", sizeof x" ++ n ++ ");"
       some (lead ++ write)
-  String.intercalate "\n" locals ++ "\n  bool ok = vv_p_0(" ++
-    String.intercalate ", " (args.map fun a =>
-      if placed.contains a.index then "(" ++ layout.ctype a.slot.ty ++ " *)p" ++ toString a.index
-      else (if valueInputs.contains a.index then "x" else "&x") ++ toString a.index) ++ ");\n" ++
-    String.intercalate "\n" writes ++ "\n  return ok ? 2 : 1;\n"
+  let actuals := args.map fun a =>
+    if placed.contains a.index then "(" ++ layout.ctype a.slot.ty ++ " *)p" ++ toString a.index
+    else (if valueInputs.contains a.index then "x" else "&x") ++ toString a.index
+  let target := procName layout.namePrefix l.names name
+  let call := "  bool ok = " ++ target ++ "(" ++ String.intercalate ", " ((if banked then [banks] else []) ++ actuals) ++ ");"
+  let dispose := if banked then [s!"  vive_dispose(rows, {args.length});"] else []
+  String.intercalate "\n" ((if banked then bankInit else []) ++ locals ++ [call] ++ dispose ++ writes ++ ["  return ok ? 2 : 1;\n"])
+
 
 /-- The worker receives a local receiver snapshot. These operations access
     only worker frames, separate outputs and the receiver's owned slot backing.
@@ -238,7 +245,7 @@ private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
       | .fault => false
   return receiver.index
 
-private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) (stem : String) (valueInputs : List Nat) : String := Id.run do
+private def wrapper (l : Lowering) (root : Root) (args : List ABIArg) (stem : String) : String := Id.run do
   let pointers := args.map fun a =>
     s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
   let overlap := (ByteRanges.guardRows (!·.shared) args).flatMap fun (a, partners) =>
@@ -258,12 +265,12 @@ private def wrapper (layout : Layout) (root : Root) (args : List ABIArg) (stem :
         s!"vv_byte_ranges_overlap(b{a.index}.data, b{a.index}.len, p{b.index}, sizeof({b.objectType}))"
   let byteGuards := String.intercalate "\n" byteLocals ++
     (if byteTests.isEmpty then "" else "\n  if (" ++ String.intercalate " || " byteTests ++ ") return 0;\n")
-  let body := wrapperBody layout args valueInputs
+  let body := wrapperBody l root.decl.name args
   let placed := (OutputPlacement.select root.program root.decl.name).filter fun i =>
     args.any fun a => a.index == i && (a.caller == .wordOutput || a.caller == .hostOutput) &&
       !a.slot.live && a.writeOk && !a.writeErr
   let residentInputs := (args.filter fun a => a.caller == .hostInput).map (·.index)
-  let typedBody := wrapperBody layout args valueInputs (placed ++ residentInputs)
+  let typedBody := wrapperBody l root.decl.name args (placed ++ residentInputs)
   let head := fun name (exclusive : Option Nat) =>
     let params := args.map fun a => a.parameterType ++
       (if exclusive == some a.index then "restrict " else "") ++ "p" ++ toString a.index
@@ -294,10 +301,10 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
         plans.any (fun (_, _, stem) => symbol stem == host.dropSymbol || typedSymbol stem == host.dropSymbol) then
       throw s!"host destructor '{host.dropSymbol}' conflicts with a generated owning API definition"
   let units ← plans.mapM fun (root,args,stem) => do
-    let inputsByName := inputPlan root.program
-    let valueInputs := inputsByName[root.decl.name]?.getD []
-    let code ← emitOwningWorker root.program layout (symbol stem) (wrapper layout root args stem valueInputs) inputsByName
-    return (stem ++ ".c", code)
+    let l ← Lowering.prepare root.program root.decl.name layout.namePrefix false (hostLayout := some layout)
+    let code ← l.owningUnit (symbol stem) (wrapper l root args stem)
+    return ((stem ++ ".c", code), l.frames.runtime)
+  let runtime := if units.any (·.2) then [("frame_runtime.c", "#include \"runtime.c\"\n")] else []
   let byteGeometry := if plans.any (fun (_,args,_) => args.any (·.caller == .sharedBytes)) then
     "  printf(\"@bytes %zu %zu\\n\", sizeof(vv_bytes), _Alignof(vv_bytes));\n" else ""
   let dropBodies := nativeOwners.map fun owner =>
@@ -330,7 +337,7 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
   return [("own_layout.h", "#include \"values.h\"\n#include <string.h>\n" ++ header ++ "\n"),
     ("own_drop.c", "#include \"own_layout.h\"\n" ++ String.intercalate "\n" dropBodies ++ "\n"),
     ("geometry.c", "#include \"own_layout.h\"\n#include <stdio.h>\nint main(void) {\n" ++ String.intercalate "\n" geometry ++ "\n  printf(\"@word %zu %zu\\n\", sizeof(uint64_t), _Alignof(uint64_t));\n  printf(\"@loan %zu %zu\\n\", sizeof(void *), _Alignof(void *));\n" ++ byteGeometry ++ "  return 0;\n}\n"),
-    ("manifest.json", manifest.pretty)] ++ units
+    ("manifest.json", manifest.pretty)] ++ units.map Prod.fst ++ runtime
 
 end Vive.Values.Native.HostOwning
 

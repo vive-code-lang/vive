@@ -389,6 +389,37 @@ private def Emitter.bytePredicateRun (e : Emitter) (p : BytePredicateRun.Plan) (
     path := path ++ loop ++ "\n"
   return .target countedSpeed (path ++ "} " ++ go p.head) original
 
+/-- The fast copy uses the same instruction renderer as its fallback. Its
+    additional bounds facts hold only after the lowering plan's guard. -/
+private def Emitter.ownerLoop (e : Emitter) (p : Checked) (v : WordFlow.Version)
+    (code : List (Instr × Nat)) (plans : List (List Nat)) : Result (List Statement) := do
+  let n := e.proc.code.size
+  let (gate, pass, test, distinct) := match v.guard with
+    | .iteration g =>
+      let i := e.place g.index
+      let tests := (i ++ " < " ++ e.arg g.limit) :: g.owners.map (fun s => i ++ " < " ++ e.place s ++ ".len")
+      let distinct := match g.owners with | [a,b] => if a != b then some (a,b) else none | _ => none
+      (n + v.header, n + v.region.first, String.intercalate " && " tests, distinct)
+    | .entry g =>
+      let limit := e.arg g.limit
+      (2*n + v.header, n + v.header, e.place g.index ++ " <= " ++ limit ++ " && " ++ limit ++ " < " ++ e.place g.owner ++ ".len", none)
+  let assume := distinct.elim "" fun (a,b) =>
+    "\n#if defined(__has_builtin)\n#if __has_builtin(__builtin_assume_separate_storage)\n" ++
+    s!"__builtin_assume_separate_storage({e.place a}.data, {e.place b}.data);" ++ "\n#endif\n#endif\n"
+  let mut hot := [Statement.mark (label gate) ++ " if (" ++ test ++ ") { " ++ assume ++ go pass ++ " } " ++ go v.header]
+  for (ins,pc) in code do
+    unless v.region.contains pc do continue
+    let stmt ← match ins.retarget (v.region.target v.header n (gate != n+v.header) true pc) with
+      | .step op yes no => emitOp p e plans pc op yes no none {} false (ownerInBounds := v.unchecked pc)
+      | .jump dst => pure (go dst)
+      | .ret ok => pure (Statement.text s!"return {ok};")
+      | .fault => e.faultJump plans pc []
+    hot := (Statement.mark (label (n+pc)) ++ " " ++ stmt) :: hot
+  return hot.reverse
+
+private def WordFlow.Version.gate (v : WordFlow.Version) (n : Nat) : Nat :=
+  (match v.guard with | .iteration _ => n | .entry _ => 2*n) + v.header
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWords) (code : List (Instr × Nat))
     (folds : List LinearByteFold.Plan) (sites : List Parallel.Site)
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
@@ -406,7 +437,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       entry ++ ["  " ++ test ++ go fields.failure]
   let identity := IdentityMap.analyze p e.proc
   let packed := PackedLane.analyze p e.proc
-  let captured := if identity.isSome || packed.isSome then none else
+  let captured := if e.banked || identity.isSome || packed.isSome then none else
     CountedMap.render? p e plans window ranges hot
   let byteRuns := code.filterMap fun (ins,pc) => match ins with
     | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. => BytePredicateRun.find? e.proc pc
@@ -534,6 +565,8 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
       | _ => text
     let text := (records[i]?).elim text fun plan =>
       Statement.text (e.recordGate recordWords plan) ++ .mark (recordScalar i) ++ " " ++ text
+    let text := e.flow.version.elim text fun v =>
+      if i != v.header && !v.region.contains i then text.retarget (label v.header) (label (v.gate e.proc.code.size)) else text
     body := body.push (Statement.mark (label i) ++ " " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
@@ -549,7 +582,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (tableWords : TableWord
   let prelude := ((← e.tabulation tableWords) ++ locals).map Statement.text
   let countedBodies ← counted.mapM (e.countedBody p plans window ranges hot)
   let shortBodies ← short.mapM (e.shortBody p plans window ranges hot)
-  let lines := prelude ++ entry ++ ["  " ++ go 0] ++ body.toList ++ countedBodies ++ shortBodies ++ exits
+  let fast ← e.flow.version.elim (pure []) fun v => e.ownerLoop p v code plans
+  let first := e.flow.version.elim 0 fun v => if v.header == 0 then v.gate e.proc.code.size else 0
+  let lines := prelude ++ entry ++ ["  " ++ go first] ++ body.toList ++ fast ++ countedBodies ++ shortBodies ++ exits
   return C.function declaration lines
 
 private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
@@ -571,12 +606,12 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
   let call := fun (suffix : String) (values : List Nat) =>
     let args := (List.range e.argumentCount).map fun i =>
       (if values.contains i && !ordinary.valueInputs.contains i then "*a" else "a") ++ toString i
-    procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
+    procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " ((if e.banked then ["banks"] else []) ++ args) ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
     let body ← ordinary.emitBody p read code folds sites plans window plan false prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
-  let localWords := WordInputs.select e.proc
+  let localWords := if e.proc.decl.body.any (·.tailCall) then [] else WordInputs.select e.proc
   let fallback := {ordinary with valueInputs := ordinary.valueInputs ++ localWords}
   let checked ← fallback.emitBody p read code folds sites plans window plan false (fallback.prototype "_checked" true)
   let wrapper := prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" localWords ++ ";\n}"
@@ -590,6 +625,7 @@ private def Emitter.emitWorker (e : Emitter) (p : Checked) (read : LinearByteFol
 -- the other parked owners, so faulting workers retain the cursor/unwind body.
 private def Emitter.residentBody? (e : Emitter) (p : Checked) (prototype : String) :
     Result (Option String) := do
+  if e.banked then return none
   let some edit := p.residentEdits.lookup e.proc.decl.name | return none
   if e.faulty.contains e.proc.decl.name then return none
   let .buf elem ← e.typeAt edit.root | return none
@@ -606,6 +642,18 @@ private def Emitter.residentBody? (e : Emitter) (p : Checked) (prototype : Strin
     " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count ++
     ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
 
+/-- Private banks are owned by this activation. The body borrows their
+    addresses, so ordinary returns and fault returns use the same disposal. -/
+private def Emitter.activation (e : Emitter) (prototype body : String) (count : Nat) : String :=
+  let args := List.range e.argumentCount
+  let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
+  let target := procName e.layout.namePrefix e.names e.proc.decl.name ++ "_body"
+  let call := target ++ "(" ++ String.intercalate ", " ("frame" :: args.map (fun i => s!"a{i}")) ++ ")"
+  body ++ "\n\n" ++ C.function prototype [
+    s!"  struct vive_row locals[{count}]" ++ " = {0};", s!"  vive_init_private(locals, {count});",
+    "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
+    s!"  int status = {call};", s!"  vive_dispose(locals, {count});", "  return status;"]
+
 private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.ReadTable)
     (prepared : LinearByteFold.PreparedKernels) (prototype : String) (sites : List Parallel.Site) :
     Result (String × Option FoldSymbols) := do
@@ -616,7 +664,9 @@ private def Emitter.emit (e : Emitter) (p : Checked) (read : LinearByteFold.Read
   let code ← e.proc.reachable
   let folds := LinearByteFold.plans p read prepared e.proc code
   let symbols := if folds.any (·.kernel.usesProducts) then some e.foldSymbols.get else none
-  return (← e.emitWorker p read prototype code folds sites, symbols)
+  let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
+  let body ← e.emitWorker p read (if privateBanks.isSome then e.prototype "_body" else prototype) code folds sites
+  return (privateBanks.elim body (e.activation prototype body), symbols)
 
 def WorkerBody.render (p : Checked) (emitters : List Emitter) (inlineRoot : Option String)
     (tableWords : TableWords) (prepared : LinearByteFold.PreparedKernels) : Result (List String) := do

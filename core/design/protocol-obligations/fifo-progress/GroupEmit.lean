@@ -13,14 +13,14 @@ def Verdict.describe (n : Nat) : Verdict → String
   | .inconclusive => "inconclusive"
 
 /-- Only the no-stranded-prefix and change-bound judgment authorizes this emitter. -/
-def emitGroup (p : LowLevel.Checked) (e : LowLevel.Executable p) (n : Nat) : Frontend.Result String :=
-  match check p e n with
-  | .admitted => Native.emit p e
+def emitGroup (c : FifoProgress.Client) (n : Nat) : Frontend.Result String :=
+  match check c.model c.entry n with
+  | .admitted => c.code
   | other => .error (other.describe n)
 
-theorem emitGroup_ok {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat} {code : String} :
-    emitGroup p e n = .ok code ↔ check p e n = .admitted ∧ Native.emit p e = .ok code := by
-  cases h : check p e n <;> simp [emitGroup,h]
+theorem emitGroup_ok {c : FifoProgress.Client} {n : Nat} {code : String} :
+    emitGroup c n = .ok code ↔ check c.model c.entry n = .admitted ∧ c.code = .ok code := by
+  cases h : check c.model c.entry n <;> simp [emitGroup,h]
 
 end FifoGroup
 

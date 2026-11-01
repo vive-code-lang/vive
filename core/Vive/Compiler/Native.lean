@@ -10,10 +10,7 @@ namespace Vive.Compiler
 def Program.executable (p : Program) (observe := false) : Frontend.Result C.TranslationUnit := do
   discard <| p.entry "main"
   if observe || p.serviceMain then
-    let graph ← p.reachable "main"
-    if let some model := Scheduler.certify graph then
-      return ← Vive.Native.lowerExecutable model (← LowLevel.checkExecutable model)
-    return ← Service.executable graph
+    return ← Service.executable (← p.reachable "main")
   Values.Reference.checkMain p.graph
   let entry ← Values.renderExport p.graph "main" "vive_values_main" [] .external
   return { entry.unit with
@@ -27,15 +24,7 @@ abbrev Exporter := String → String → C.Placement → Frontend.Result C.Expor
 /-- Specialize reachable procedures for each export. Exports from one checked
     region share its instance and table analysis without sharing host grants. -/
 def Program.exporter (p : Program) (symbols trusted valueRoots : List String) : Frontend.Result Exporter := do
-  let emit ← Values.prepareExports p.graph trusted (symbols.length > 1) valueRoots
-  return fun name symbol placement => do
-    let entry ← p.entry name
-    if placement matches .external then
-      if !valueRoots.contains symbol && entry.decl.args.head?.any (fun s => s.live && s.ty == .owner) then
-        if let some model := ← p.bankEntry? name then
-          let translation ← Vive.Native.lowerExport model (← BufferExport.check model name) symbol
-          return {symbol, unit := translation, providers := [], fpEnvironment := false}
-    emit name symbol placement
+  Values.prepareExports p.graph trusted (symbols.length > 1) valueRoots
 
 def Program.tableRows (p : Program) : Frontend.Result String := Values.tableRows p.graph
 
