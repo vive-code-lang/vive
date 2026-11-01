@@ -61,7 +61,7 @@ def main():
             current = source.read_bytes()
             stale = run.cli(row['id'] + '-stale', ['edit', 'apply'], source, provider,
                 ['--entry', row['entry'], '--expect', inspected['revision'], '--body-file', fragment], code=2)
-            assert stale['diagnostic']['code'] == run.contract['stale_edit_diagnostic']
+            assert stale['code'] == run.contract['stale_edit_diagnostic']
             assert source.read_bytes() == current
             data['stale_refusals'] += 1
             if row['profile'] == 'scalar-0-readonly-bytes':
@@ -191,7 +191,7 @@ def main():
             fragment.write_text('{return probe(last,input[first..last],first);}')
             refused = run.cli('fresh-' + defect + '-stale', ['edit', 'apply'], source, provider,
                 ['--entry', 'run', '--expect', inspected['revision'], '--body-file', fragment], code=2)
-            assert refused['diagnostic']['code'] == run.contract['stale_edit_diagnostic']
+            assert refused['code'] == run.contract['stale_edit_diagnostic']
             assert source.read_bytes() == current and source.stat().st_mode & 0o777 == mode
             assert not list(directory.glob('.*.tmp'))
             fresh = run.cli('fresh-' + defect + '-refresh', ['edit', 'inspect'], source, provider, ['--entry', 'run'])
