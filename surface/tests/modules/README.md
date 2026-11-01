@@ -28,7 +28,7 @@ diagnostics/source maps, and invalidate stale edit revisions after a dependency
 changes. A private body change can preserve the public contract fingerprint while
 changing execution. The module loader cannot erase that change. The six
 [tool contracts](edit-cases.json), frozen at `4f458f95` before tool support, are
-replayed by [the module edit tests](../test_module_edits.py).
+replayed by [the module edit tests](../component/test_module_edits.py).
 
 For full-flow qualification, submit every generated client to Core, then compare
 Reference and native C at O0/O2 and with ASan/UBSan under both C compilers and both

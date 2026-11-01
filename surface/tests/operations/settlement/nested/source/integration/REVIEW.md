@@ -16,8 +16,8 @@ receipt, a native correctness proof or a syntax freeze.
 | “32 nested calls” described depth as if it were a total count. | A depth-six binary tree with 63 calls passes within the action budget; a depth-32 chain passes and depth 33 fails. | Diagnostics and the admission proposal now say nested-call depth 32. The 256-action limit independently bounds total work. |
 | Context did not distinguish semantic result labels from ordinary exposed words. | Named fields and ordinary locals were both present only in `roles`. | `40234e01` adds ordered `result_fields`, including an empty list for ordinary membership. Binding permutations preserve the list. The future public-tool receiver requires it in every context format. |
 
-These checks are in [test_operation_nested_admission_review.py](../../../../../test_operation_nested_admission_review.py)
-and [test_operation_nested_modules.py](../../../../../test_operation_nested_modules.py).
+These checks are in [test_operation_nested_admission_review.py](../../../../../component/test_operation_nested_admission_review.py)
+and [test_operation_nested_modules.py](../../../../../component/test_operation_nested_modules.py).
 The existing independent runtime records retain their original revisions; they
 are not relabeled as measurements of these fixes. Emission and public admission
 have not changed.

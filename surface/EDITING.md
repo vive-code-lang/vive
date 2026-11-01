@@ -179,10 +179,10 @@ The implementation currently requires POSIX `flock` and directory synchronizatio
 
 ## Independent checks
 
-The [file-level tests](tests/test_edits.py) cover stale snapshots, declaration injection, invalid syntax/types, a semantic repair, unrelated errors, Unicode comments, permissions, competing processes, an outside edit during validation, failed replacement, exit before publication and directory-sync failure.
+The [file-level tests](tests/component/test_edits.py) cover stale snapshots, declaration injection, invalid syntax/types, a semantic repair, unrelated errors, Unicode comments, permissions, competing processes, an outside edit during validation, failed replacement, exit before publication and directory-sync failure.
 
 The [module tool cases](tests/modules/edit-cases.json) were frozen before their
-implementation. [Their replay](tests/test_module_edits.py) checks root-only
+implementation. [Their replay](tests/component/test_module_edits.py) checks root-only
 publication, stale private-body and domain changes, a dependency edit after
 validation, exact imported-body retrieval and refused imported-body selection.
 These are file/tool checks; the module execution corpus qualifies the separate
