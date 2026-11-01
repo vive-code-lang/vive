@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-declaration-oracle-frozen-receiver-unimplemented",
-    "summary": "Published91ce1c6a completes argument runtime and scope-distinct mutation qualification with982 full Python tests. Next declaration gate freezes24 literal Core/Source pairs before any Source probe:3 internal acceptances,21 refusals and72 normal CLI refusals planned. Actual Core-only fixture validation/query preflight passes24/24,with generic/key/order/private visibility expectations. Three new oracle groups/36 units pass; Source receiver remains unimplemented/unrun. Compiler/Core/spec/normal gates unchanged; GitHub relay pending.",
+    "status": "word-declaration-receiver-ready-unrun",
+    "summary": "Declaration oracle e18e9f34 is frozen after24 real Core fixture/query preflights. Structured-diagnostic private Source probe and actual normal-CLI/Core receiver are implemented but unrun. Expected3 internal acceptances/21 refusals,72 normal CLI refusals and18 emitted Core admissions remain unqualified. Compiler/Core/spec/normal gates unchanged; published91ce1c6a retains completed argument gates. GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,7 +311,7 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Implement a separate structured-diagnostic Source probe and actual declaration receiver after the frozen contract commit.",
+      "Execute the committed declaration probe/receiver from a clean source pin; require exact frozen diagnostics and authoritative Core query flags,not fabricated JSON.",
       "Require exactly3 accepted/21 refused internal cases and72 actual normal CLI refusals with no published outputs; emit/re-admit all18 positive storage/call forms and retain complete evidence.",
       "Continue separate Fault,provider/edit/grant freshness and host gates before any normal admission; reconcile GitHub issue/PR acceptance through the authorized Discord relay."
     ],
@@ -1766,7 +1766,7 @@
       }
     },
     "word_declaration_gate": {
-      "status": "oracle-frozen-source-probes-unrun",
+      "status": "receiver-implemented-source-probes-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/DECLARATIONS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/declarations.json",
       "cases": 24,
@@ -1777,7 +1777,17 @@
       "planned_normal_cli_refusals": 72,
       "oracle_groups": 3,
       "unit_tests": 36,
-      "normal_admission": false
+      "normal_admission": false,
+      "oracle_freeze": "e18e9f34",
+      "probe": "surface/tests/libraries/multi-output/admission/declaration_probe.py",
+      "receiver": "surface/tests/cross_layer/word_declarations.py",
+      "planned_positive_core_artifacts": 18,
+      "full_python_tests": 985,
+      "reader_layouts": 20,
+      "static_docs": {
+        "pages": 415,
+        "links": 73645
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

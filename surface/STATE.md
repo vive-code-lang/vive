@@ -108,8 +108,9 @@ fixture checks and declaration queries pass 24/24, including generic/key/order
 flags and private visibility. Source is expected to accept exactly three
 internal shapes, refuse 21 unsupported boundaries and refuse all 72 normal CLI
 commands. Three new independent oracle groups / 36 total unit tests pass.
-The structured-diagnostic probe/receiver remains unimplemented; Source behavior
-is unrun. Next implement it and re-admit all 18 positive storage/call forms.
+The structured-diagnostic probe/receiver is implemented; actual Source behavior
+is unrun. Execute `surface/tests/cross_layer/word_declarations.py` from the clean
+committed pin and re-admit all 18 positive storage/call forms.
 Fault, provider/edit/grant freshness and host gates stay separate.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
