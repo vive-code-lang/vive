@@ -89,8 +89,11 @@ plan9,124 Reference/27,372 native observations across540 Source consumers and30
 manual controls. Independent fixtures and a dimension-only0..64-input observer are implemented.
 Actual Core admits60 provider/manual controls and540 emitted Source consumers;
 32 C observer builds pass64 direct/batch positive and wrong-publication controls.
-The full receiver is not yet implemented; Source behavior execution remains unrun. Three independent oracle groups/30 total unit
-tests pass. Continue the [normal word gates](tests/libraries/multi-output/ADMISSION.md)
+The full receiver is now `surface/tests/cross_layer/word_arguments.py`, with
+64-subject Reference chunks and append-only/atomic progress. Source behavior
+execution remains unrun; execute it from the clean committed pin next. Three independent oracle groups/30 total unit
+tests pass. All971 Python tests,paired contract83,20 reader layouts and414
+atlas pages/73,466 links pass at the receiver implementation checkpoint. Continue the [normal word gates](tests/libraries/multi-output/ADMISSION.md)
 one slice at a time; declaration/Fault/freshness/grant/host checks remain open.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the

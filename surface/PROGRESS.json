@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-argument-fixtures-ready-receiver-unimplemented",
-    "summary": "Argument oraclecc6a9b0a is frozen. Independent fixtures now pass60 provider/manual and540 emitted Source actual Core admissions. A dimension-only0..64-input observer passes32 C control builds/64 direct,batch,positive and deliberately publishing-on-false checks. Full9124 Reference/27372 native argument receiver is unimplemented/unrun. Compiler/Core/spec/normal gates unchanged; publishedb706d369 retains completed edge gates. GitHub relay pending.",
+    "status": "word-argument-receiver-ready-unrun",
+    "summary": "Argument oraclecc6a9b0a is frozen; fixtures pass600 actual Core admissions and64 native observer controls. Full9124 Reference/27372 native receiver is implemented but unrun, with64-subject Reference chunks and append-only/atomic recovery. Compiler/Core/spec/normal gates unchanged. Publishedb706d369 retains completed edge qualification; authorized GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,7 +311,7 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Implement independent argument-count/order/alias providers,Source consumers,manual Core and dimension-only native observer after the frozen oracle commit.",
+      "Execute the committed argument-count/order/snapshot receiver from a clean source pin with matching Core tools; retain each64-subject Reference chunk and all native/public-refusal receipts.",
       "Execute actual Core/Reference/native argument acceptance and frozen wrong-program controls; preserve declaration/Fault/freshness/grant gates before any normal admission.",
       "Reconcile actual GitHub issue/PR discussions through the authorized Discord relay or newly connected plugin; notify each push."
     ],
@@ -1684,7 +1684,7 @@
       }
     },
     "word_argument_gate": {
-      "status": "fixtures-ready-receiver-unimplemented",
+      "status": "receiver-implemented-unrun",
       "plan": "surface/tests/libraries/multi-output/admission/ARGUMENTS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/arguments.json",
       "modules": 30,
@@ -1701,7 +1701,15 @@
       "provider_manual_preflight": 60,
       "source_preflight": 540,
       "native_observer_control_builds": 32,
-      "native_observer_control_checks": 64
+      "native_observer_control_checks": 64,
+      "receiver": "surface/tests/cross_layer/word_arguments.py",
+      "reference_chunk_subjects": 64,
+      "full_python_tests": 971,
+      "reader_layouts": 20,
+      "static_docs": {
+        "pages": 414,
+        "links": 73466
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
