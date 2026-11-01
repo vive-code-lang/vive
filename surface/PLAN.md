@@ -4,7 +4,7 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-### Define Bool and zero-input contracts before widening admission
+### Qualify the remaining word-call admission boundaries
 
 Published `1a3d560d` finishes the bounded normal cleanup-loop slice. The
 [arity matrix](tests/libraries/multi-output/arities/README.md), published at
@@ -28,11 +28,15 @@ no normal admission follows from these internal matrices. The next
 now passes at32d5198b/tools76574402:9,124 Reference/27,372 native observations,
 600 Core admissions and90 normal refusals,with116 old-route comparisons. The
 initiale199027f timeout remains failed. The four scope-distinct mutations frozen at `fa551ea1` now pass at `a9d6c13c`:
-24 Reference / 72 native detections after actual Core admission. Next freeze
-the frozen [declaration acceptance contract](tests/libraries/multi-output/admission/DECLARATIONS.md),
-then continue Fault, freshness, grant and host gates before normal admission.
-Its 24 Core fixtures/queries pass preflight; Source receiver/probes remain
-unimplemented and unrun.
+24 Reference / 72 native detections after actual Core admission. The
+[declaration acceptance contract](tests/libraries/multi-output/admission/DECLARATIONS.md)
+now qualifies at `395ad0b4` / tools `76574402`: 24 actual Core admissions and
+queries, three internal acceptances, 21 exact diagnostic refusals, 72 normal
+CLI refusals without publication and 18 emitted Core admissions. Complete
+receipts and four corruption-control groups preserve the frozen contract.
+Next freeze Fault/publication distinctions before implementing their receiver,
+then continue freshness, grant and host gates before normal admission. This
+declaration gate performs no runtime execution and changes neither language.
 
 ### Published bounded normal cleanup-loop release
 

@@ -295,8 +295,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-declaration-receiver-ready-unrun",
-    "summary": "Declaration oracle e18e9f34 is frozen after24 real Core fixture/query preflights. Structured-diagnostic private Source probe and actual normal-CLI/Core receiver are implemented but unrun. Expected3 internal acceptances/21 refusals,72 normal CLI refusals and18 emitted Core admissions remain unqualified. Compiler/Core/spec/normal gates unchanged; published91ce1c6a retains completed argument gates. GitHub relay pending.",
+    "status": "word-declaration-qualified-next-fault-contract",
+    "summary": "Declaration oracle e18e9f34 qualifies at clean395ad0b4 / Core tools76574402:24 actual provider admissions/queries,3 internal acceptances,21 exact refusals,72 normal CLI refusals without publication and18 emitted Core admissions. All179 commands/source/providers/interfaces/APIs/maps/Core retained with four evidence groups. No runtime execution in this gate; compiler/Core/spec/normal admission unchanged. Continue Fault/publication, then freshness/grant/host gates; GitHub relay pending.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,9 +311,9 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Execute the committed declaration probe/receiver from a clean source pin; require exact frozen diagnostics and authoritative Core query flags,not fabricated JSON.",
-      "Require exactly3 accepted/21 refused internal cases and72 actual normal CLI refusals with no published outputs; emit/re-admit all18 positive storage/call forms and retain complete evidence.",
-      "Continue separate Fault,provider/edit/grant freshness and host gates before any normal admission; reconcile GitHub issue/PR acceptance through the authorized Discord relay."
+      "Freeze independent Fault/publication expectations, including ignored zero-input calls; distinguish ordinary Err, Core Fault and Source payload traps before receiver implementation.",
+      "Execute and retain Reference observations plus the explicitly narrower native boolean/no-publication projection; do not manufacture unavailable native fault diagnostics.",
+      "Continue provider/edit/grant freshness and host authority gates before normal admission; reconcile actual issue/PR acceptance through the authorized Discord relay."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1766,7 +1766,7 @@
       }
     },
     "word_declaration_gate": {
-      "status": "receiver-implemented-source-probes-unrun",
+      "status": "qualified-internal-normal-closed",
       "plan": "surface/tests/libraries/multi-output/admission/DECLARATIONS.md",
       "corpus": "surface/tests/libraries/multi-output/admission/declarations.json",
       "cases": 24,
@@ -1782,12 +1782,25 @@
       "probe": "surface/tests/libraries/multi-output/admission/declaration_probe.py",
       "receiver": "surface/tests/cross_layer/word_declarations.py",
       "planned_positive_core_artifacts": 18,
-      "full_python_tests": 985,
+      "full_python_tests": 989,
       "reader_layouts": 20,
       "static_docs": {
         "pages": 415,
-        "links": 73645
-      }
+        "links": 73647
+      },
+      "source_revision": "395ad0b42a60505dec288bbc8a123da24d604a0b",
+      "core_tools_built_from": "765744029d50f126464c476913c4dae9939cb795",
+      "core_admissions": 24,
+      "actual_queries": 24,
+      "internal_acceptances": 3,
+      "internal_refusals": 21,
+      "normal_cli_refusals": 72,
+      "emitted_admissions": 18,
+      "commands": 179,
+      "evidence_groups": 4,
+      "report": "docs/research/results/structured-word-calls/admission/declarations.json",
+      "runtime_executed": false,
+      "paired_contract_revision": 83
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",

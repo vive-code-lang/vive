@@ -20,7 +20,7 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: implement the frozen declaration receiver
+## Current: qualify Fault/publication after the declaration gate
 
 Checkpoint `1a3d560d` is pushed to `main`; its board receipt is
 `1566267789801558166`. It preserves upstream `c9719289` and the small tested
@@ -102,16 +102,21 @@ Published checkpoint `91ce1c6a` has verified board receipt `1566314581112918117`
 All 982 Python tests, paired contract 83 checks, 20 reader layouts and the
 414-page / 73,471-link atlas passed at publication.
 
-The next [declaration acceptance contract](tests/libraries/multi-output/admission/DECLARATIONS.md)
-freezes 24 literal Core/Source pairs before Source probes. Actual Core-only
-fixture checks and declaration queries pass 24/24, including generic/key/order
-flags and private visibility. Source is expected to accept exactly three
-internal shapes, refuse 21 unsupported boundaries and refuse all 72 normal CLI
-commands. Three new independent oracle groups / 36 total unit tests pass.
-The structured-diagnostic probe/receiver is implemented; actual Source behavior
-is unrun. Execute `surface/tests/cross_layer/word_declarations.py` from the clean
-committed pin and re-admit all 18 positive storage/call forms.
-Fault, provider/edit/grant freshness and host gates stay separate.
+The [declaration acceptance contract](tests/libraries/multi-output/admission/DECLARATIONS.md)
+now qualifies at clean source `395ad0b4` / Core tools `76574402`, using frozen
+oracle `e18e9f34`. All 24 providers pass actual Core admission and queries,
+including generic/key/order flags and private visibility. Exactly three
+internal shapes accept and 21 unsupported boundaries refuse with the expected
+codes/spans. All 72 normal CLI commands refuse without publishing Core/maps;
+all 18 positive storage/call forms admit through Core. The 179 commands and
+complete Source/provider/interface/API/map/Core records are retained in
+`docs/research/results/structured-word-calls/admission/declarations.json`.
+Four evidence groups cover missing/altered receipts and false authority; this
+gate performs no Reference/native runtime execution. Next freeze the separate
+Fault/publication contract before its receiver. Provider/edit/grant freshness
+and host gates remain separate prerequisites. All 989 Python tests and paired
+contract 83 checks pass, along with 20 focused Chromium layouts and 415 atlas
+pages / 73,647 local links.
 Normal structured-word and byte admission stay closed. Core and paired specs
 are unchanged by this internal qualification. Continue development after the
 focused evidence checkpoint is published.

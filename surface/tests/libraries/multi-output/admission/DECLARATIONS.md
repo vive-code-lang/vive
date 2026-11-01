@@ -1,6 +1,6 @@
 # Structured-word declaration acceptance
 
-**Frozen acceptance contract; Source probes and receiver remain unrun.** This
+**Qualified internal declaration gate; normal admission remains closed.** This
 continues the [normal admission prerequisites](../ADMISSION.md) after the
 [argument execution and mutation gates](ARGUMENTS.md). It changes no default
 loader, syntax, Core behavior or paired specification.
@@ -29,7 +29,7 @@ Freeze exact diagnostic codes, preserving early `S_SIGNATURE`/`S_UNSUPPORTED`
 checks instead of calling every refusal `S_LIBRARY`. The normal loader still
 refuses every candidate: actual `check` and inline/shared emit commands must
 produce the expected code and publish no normal Core/map files. This gives
-72 planned normal CLI refusals. Internal probes must accept exactly three and
+72 normal CLI refusals. Internal probes must accept exactly three and
 refuse exactly 21, using the actual queried declarations. Emit and re-admit all
 six storage/call forms for each positive control with nonempty source maps.
 
@@ -41,3 +41,29 @@ native-proof, performance, deployment-size or whole-agent efficiency result.
 
 Fault, provider/edit/grant freshness and host authority remain separate gates
 before any normal structured-word loader change.
+
+## Actual qualification
+
+The receiver at `395ad0b42a60505dec288bbc8a123da24d604a0b`, with unchanged Core
+tools built from `765744029d50f126464c476913c4dae9939cb795`, passes all frozen
+expectations at oracle `e18e9f34`:
+
+| Check | Actual result |
+| --- | ---: |
+| Core providers admitted / actual declaration queries | 24 / 24 |
+| Internal Source acceptances / exact diagnostic refusals | 3 / 21 |
+| Normal CLI refusals with no Core/map publication | 72 |
+| Positive Core artifacts admitted across six storage/call forms | 18 |
+| Retained tool commands | 179 |
+
+The [complete report](../../../../../docs/research/results/structured-word-calls/admission/declarations.json)
+retains every command, queried interface, Source/provider text, emitted Core,
+API/map, diagnostic span and refused-output absence. Paths were normalized by
+the receiver to `$VIVE_ROOT`, `$RUNS` and `$LAKE`; JSON formatting alone changes
+in the public archive. This is the same run, not a new measurement.
+
+Four evidence-validation groups reject incomplete work, altered diagnostics or
+publication claims, fabricated generic/private visibility, and inconsistent
+API/map/ABI records. They validate the finite retained evidence, not arbitrary
+provider intent or native correctness. No runtime execution was performed in
+this declaration gate; the separate argument runtime retains its own source pin.
