@@ -604,7 +604,7 @@ fn main() {
         run([sys.executable, core / 'bench/value-syntax/propagate.py'])
         storage_growth = run([sys.executable, core / 'bench/storage-growth/check.py']).strip()
         compaction = run([sys.executable, core / 'bench/vector-compact/check.py', '--sanitize']).strip()
-        cursor_output = temporary / 'cursor-vacancy'
+        cursor_output = (temporary / 'cursor-vacancy').resolve()
         cursor_vacancies = run([sys.executable, core / 'bench/cursor-vacancy/check.py',
                                 '--sanitize', '--out', cursor_output]).strip().removesuffix(f'; artifacts: {cursor_output}')
         byte_windows_reference = run([lake or shutil.which('lake') or 'lake', 'env', 'lean', '--run',
