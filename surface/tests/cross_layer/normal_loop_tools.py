@@ -25,6 +25,8 @@ def refusal_cases(source, provider):
         'proc close_reader in resource:Reader data?:word ok data err data',
         'proc close_reader in resource:Reader data?:word ok data err resource data')
     retained = retained.replace('failed:\n  return err', 'failed:\n  pack resource handle\n  return err')
+    retained = retained.replace('proc raw_close c vloop_close in handle:word data?:word ok data err data',
+        'proc raw_close c vloop_close in handle:word data?:word ok data err handle data')
     assert retained != provider
     return [
         ('pending-duty', 'S_OPERATION', source.replace('resource Reader using close_reader;', 'resource Reader;'), provider),
