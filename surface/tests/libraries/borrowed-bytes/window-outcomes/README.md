@@ -40,8 +40,18 @@ Whole-root calls and window calls without error fields keep their existing
 lowering. One bounded adapter is reused for each checked representation and tag
 order, avoiding provider/export/private-helper name collisions. Source checking,
 API identity, provider bindings, grants and the Core implementation are unchanged.
-Component checks and twelve actual Core admissions pass; clean execution
-qualification is still pending.
+Clean receiver `0054bab2` with Core tools built from `dc3324d2` now qualifies
+all 24 Source artifacts (both providers, both entries, inline/shared and three
+storage modes), plus the manual control: **225 Reference / 1,350 native**
+observations. Both wrong translations pass Core admission, then are detected in
+**18 Reference / 108 native** observations against the unchanged literals.
+O0/O2/fatal ASan/UBSan, both guard-page placements, unchanged read-only input and
+false-output sentinels pass. The
+[complete report](../../../../../docs/research/results/borrowed-byte-calls/window-outcomes.json)
+retains all 1,642 commands and their replies. Four evidence checks reject omitted
+work, changed source/freezes, invalid ignored results, missing sanitizer flags,
+lost detections and false normal-admission claims. This is finite internal
+qualification, not normal byte admission or a native-refinement proof.
 
 [Invalid payload expectations](guards.json) separately require refusal without
 publication when either provider outcome returns 10 outside `N=0..9`. They cover
@@ -52,4 +62,21 @@ the initial private implementation draft, without changing the original cases.
 Any generated adapter should be private, bounded, collision-safe and reused when
 its checked representation permits. Avoid a second scalar copy when the adapter
 can safely consume existing caller snapshots. Measure resulting compile/artifact
-costs separately; this correctness concept establishes no performance gain.
+costs separately; this correctness fix establishes no performance gain. The first
+fix keeps a second scalar copy inside the helper to preserve its both-exit input
+inventory. Removing that copy is a separate measured optimization.
+
+From the repository root, after building Core's actual tools:
+
+```sh
+.venv/bin/python surface/tests/cross_layer/byte_window_outcomes.py \
+  --lake /path/to/core-toolchain/lake \
+  --core-tools-built-from ACTUAL_BUILD_REVISION \
+  --contract-freeze 58f08975 --guard-freeze f6b485bd \
+  --artifacts /tmp/vive-window-outcomes
+```
+
+The output directory must be new. The receiver requires clean guarded source,
+an unchanged HEAD and Core identical to the stated tool-build revision. It checks
+the frozen Git blobs before execution; a failed or interrupted run stays failed
+or incomplete.
