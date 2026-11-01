@@ -1,6 +1,6 @@
 # Normal structured-word admission: next gates
 
-**Bounded normal behavior qualified; paired release checks are pending.** The
+**Bounded normal behavior and paired release checks qualified.** The
 [current qualification](admission/CANDIDATE.md) records actual public tools,
 normal Source-to-Core-to-output behavior, refusal neighbors and exact host grants.
 The requirements below retain the acceptance obligations. Earlier private

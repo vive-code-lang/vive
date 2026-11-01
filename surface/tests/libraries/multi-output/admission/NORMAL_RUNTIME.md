@@ -46,5 +46,5 @@ the replay. The [complete retained report](../../../../../docs/research/results/
 passes lossless expansion and all literal/receipt checks. Four corruption groups
 reject lost rows, altered answers/ABI/maps, weaker sanitizers, a weakened false-
 publication observer and invented native fault diagnostics. The separate normal
-declaration/refusal neighbors also pass; paired release checks remain pending. This is no
+declaration/refusal neighbors and paired release checks also pass. This is no
 native proof, whole-task token result, speed or deployment-size claim.

@@ -1,6 +1,6 @@
 # Bounded named word-library admission
 
-**Normal behavior gates passed; paired release checks are pending.** Surface's
+**Bounded normal behavior and paired release checks passed.** Surface's
 normal check/API/context/edit and callable emission routes now select one bounded
 word profile. This adds private explicit named `Ok`/`Err` results, with zero to
 three scalar fields per alternative, using existing syntax and Core transport.

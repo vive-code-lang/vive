@@ -1,8 +1,8 @@
 # Proposed paired delta: named word-library outcomes
 
 **Reviewed delta composed into paired draft.73/contract84.** Normal behavior
-gates and retained evidence controls pass. Release checks remain pending; the
-notes below preserve the reviewed obligations. Both maintained references are
+gates, retained evidence controls and paired release checks pass. The notes
+below preserve the reviewed obligations. Both maintained references are
 authoritative. Stable VC/SF/RP identifiers and SSH/resource coverage are intact.
 
 ## Surface S-LIBRARY-001

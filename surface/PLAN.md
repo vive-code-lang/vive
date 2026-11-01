@@ -4,7 +4,7 @@ This is the active Surface plan consolidated from the original brief, later owne
 
 ## Current checkpoint and immediate priority
 
-### Publish bounded named word-library admission
+### Qualified bounded named word-library admission
 
 The [normal word bridge](tests/libraries/multi-output/admission/CANDIDATE.md)
 now passes its independent behavior gates. Source `968b73c7` / Core tools
@@ -16,9 +16,9 @@ pins and complete corruption-checked reports. Original control freezes and the
 private explicit named `Ok`/`Err` results with zero to three scalar fields per
 exit, through existing callable word transport; Core implementation is unchanged.
 
-Paired draft.73/contract84 and both generated readers are composed. Complete
-broad regression, affected Core conformance and browser/site checks before
-publishing the focused commits on `main`. GitHub issue reconciliation remains
+Paired draft.73/contract84 and both generated readers are composed. All 1,027
+Python tests, affected Core conformance and paired/documentation browser checks
+pass. Publish the focused commits on `main` after the final site-link gate. GitHub issue reconciliation remains
 separate until actual issue/PR text arrives through authorized access or relay.
 Historical closed-profile refusals belong to their recorded old pins.
 

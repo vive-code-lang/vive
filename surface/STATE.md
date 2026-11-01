@@ -20,9 +20,9 @@ recovery point, not an instruction to stop autonomous development.
    and reconcile `main`, then push and verify the mandatory board notification.
    Continue the next authorized slice after publication.
 
-## Current: word behavior qualified; compose paired release
+## Current: bounded word admission qualified; freeze the byte boundary
 
-Published `5be1d804` retains the closed baseline. The local loader at `113c634a`
+The historical closed baseline remains at `5be1d804`. The loader at `113c634a`
 selects the same bounded named-word profile across CLI/context/provider edits and
 explicit module bindings. Core implementation is unchanged. Original frozen
 contracts and the separate public-contract/comment/diagnostic corrections remain
@@ -47,11 +47,18 @@ reports are retained under `docs/research/results/structured-word-calls/admissio
 Thirteen independent evidence groups pass, including lossless runtime receipt
 expansion. No campaign or Source/HEAD guard is active.
 
-Next compose draft.73/contract84 in both specs and shared mappings, regenerate
-both readers and run release checks before pushing the candidate. These commits
-remain local/unpublished until that qualification. Whole-agent minimum token
-efficiency, borrowed bytes and broader resource/concurrency/host work remain open.
-GitHub issue reconciliation awaits the authorized Discord relay.
+Paired semantics `c0b74d09` compose draft.73/contract84 with unchanged Core
+implementation and source-review pin. All 1,027 Python tests, 225 Core fixtures,
+23 oracle inputs, 47 native storage programs and four Rust-host inputs pass.
+Chromium passes sixteen paired reader layouts plus reader/motion/offline/keyboard
+flows and twenty focused documentation layouts in both themes. These selected
+checks establish no complete accessibility or Safari audit.
+
+Publish the focused Conventional Commits on `main` after the final site-link
+check and mandatory verified board notification. Then freeze a separate normal
+borrowed-byte admission contract before enabling its loader. Whole-agent minimum
+token efficiency and broader resource/concurrency/host work remain open. GitHub
+issue reconciliation awaits the authorized Discord relay.
 
 ## Retained earlier qualification checkpoints
 

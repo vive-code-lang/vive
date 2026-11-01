@@ -1,7 +1,7 @@
 # Word-only structured library results
 
 **Current status:** the bounded normal word profile now passes its behavior and
-refusal gates; paired release checks are pending. See the
+refusal and paired release gates. See the
 [current qualification](admission/CANDIDATE.md). The internal plan and earlier
 counts below describe their retained historical revisions.
 

@@ -38,7 +38,8 @@
     "ordinary word-only Core calls may consume distinct scalar snapshots on either exit; existing owner/transition scalar retention gates remain",
     "private explicit checked Core word instances with finalizer-derived buffer/opaque owner types and nominal Surface/module identities",
     "Experimental private typed units: one retained exact word-slice view plus a both-exit consumed incoming duty; pending trap rejection and no automatic finalizer (S-OWNER-007)",
-    "Experimental private whole-operation forwarding: literal-bound retained words, complete exact-view ordinary exits, no public/host grant; paired D52 publication pending"
+    "Experimental private whole-operation forwarding: literal-bound retained words, complete exact-view ordinary exits, no public/host grant; paired D52 publication pending",
+    "bounded normal checked Core word-library bindings for private explicit named Ok/Err results,0..3 scalar fields per exit,shared CLI/context/edit/module profile,independent snapshots and exact foreign grants"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -295,8 +296,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "word-candidate-host-qualified-runtime-receiver-ready",
-    "summary": "Local named-word candidate passes normal runtime,tools/freshness,exact grants and declaration neighbors with complete retained corruption-checked evidence;paired release checks remain.",
+    "status": "normal-word-admission-qualified-continue-byte-contract",
+    "summary": "Normal bounded named word admission and paired draft73/contract84 qualify with complete behavior/refusal evidence and broad regression/reader checks;publish and continue the independent borrowed-byte contract.",
     "paths": [
       "surface/tests/libraries/multi-output/arities/",
       "surface/tests/unit/test_word_arity_oracle.py",
@@ -311,9 +312,9 @@
       "surface/tests/unit/test_word_argument_oracle.py"
     ],
     "next": [
-      "Compose paired draft.73/contract84 with unchanged Core implementation and preserved source-review pin.",
-      "Regenerate both readers and run affected executable,Python,reader and atlas checks.",
-      "Fetch/reconcile main,publish focused Conventional Commits and verify push notification;continue borrowed-byte admission separately."
+      "Finish site-link validation,fetch/reconcile and publish focused Conventional Commits with verified board notification.",
+      "Freeze normal borrowed-byte lifetime/window/aliasing/outcome/freshness/grant expectations before loader changes.",
+      "Preserve word/owner controls and continue whole-agent efficiency beyond the minimum2x target."
     ],
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
@@ -1885,7 +1886,7 @@
       "paired_contract_revision": 83
     },
     "word_candidate_gate": {
-      "status": "paired-draft73-contract84-release-checks-pending",
+      "status": "normal-bounded-admission-qualified",
       "plan": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
       "corpus": "surface/tests/libraries/multi-output/admission/candidate.json",
       "paired_delta": "surface/tests/libraries/multi-output/admission/SPEC_DELTA.md",
@@ -1895,7 +1896,7 @@
       "actual_query_preflight": 5,
       "contract_groups": 2,
       "unit_tests": 48,
-      "normal_admission": false,
+      "normal_admission": true,
       "base_contract_freeze": "fb5e040c",
       "source_profile": "surface/tests/libraries/multi-output/admission/candidate-public.json",
       "source_profile_reader": "surface/tests/libraries/multi-output/admission/candidate_sources.py",
@@ -1903,9 +1904,9 @@
       "module_checker_groups": 4,
       "public_source_correction_groups": 2,
       "loader_candidate_enabled_in_worktree": true,
-      "qualification_complete": false,
+      "qualification_complete": true,
       "source_profile_freeze": "704f8194",
-      "full_python_tests": 1012,
+      "full_python_tests": 1027,
       "actual_tool_preflight_commands": 16,
       "actual_tool_preflight_scope": "Uncommitted Source check/API/context/inspect and both emitted Core admissions for two corrected source orders;no provider execution or full qualification",
       "loader_source": "113c634a",
@@ -1975,7 +1976,22 @@
       "paired_edition": "0.1-draft.73",
       "paired_contract_revision": 84,
       "core_implementation_changed": false,
-      "core_source_review_pin_retained": true
+      "core_source_review_pin_retained": true,
+      "paired_semantics": "c0b74d09",
+      "release_validation": {
+        "source": "7f47c86f47b7c750ec6c61bf75c158da97017353",
+        "python_tests": 1027,
+        "core_fixtures": 225,
+        "core_oracle_inputs": 23,
+        "native_storage_programs": 47,
+        "rust_host_inputs": 4,
+        "paired_reader_layouts": 16,
+        "focused_docs_layouts": 20,
+        "whole_agent_token_gate": "open",
+        "wide_raw_source_cases_deferred": 576,
+        "site_pages": 420,
+        "site_local_links": 74532
+      }
     }
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
@@ -3782,15 +3798,14 @@
     "call_hint_core_tools": "820a9dc8"
   },
   "structured_word_calls": {
-    "status": "internal-runtime-and-mutations-qualified",
-    "flag": "CoreLibrary(experimental_word_outcomes=True)",
+    "status": "normal-bounded-admission-qualified",
     "freeze": "58534d0b",
     "plan": "surface/tests/libraries/multi-output/PLAN.md",
     "histories": 25,
     "focused_groups": 7,
     "full_units": 846,
-    "normal_gate": "unchanged-rejected",
-    "limits": "All numeric zero-to-three arity pairs, tag orders and separate/shared outputs are runtime-qualified at2e3cccb3; admitted mutation controls qualify at d24a4fd0. Earlier3/0 records retain their original pins. Bool fields, zero-input prototypes and normal word/byte admission remain separate. No native proof, whole-agent token or deployment result.",
+    "normal_gate": "admitted-bounded-named-Ok-Err-draft73-contract84",
+    "limits": "Private explicit named Ok/Err prototypes,0..3 scalar fields per exit;normal runtime covers bounded arities/Bool/zero inputs/snapshots/Fault/legacy controls. Historical private receipts retain their pins. 576 wide raw-Source cases remain deferred;borrowed bytes,general resource/concurrency/host,native proof,whole-agent token anddeployment results remain separate.",
     "qualification": "docs/research/results/structured-word-calls/qualification.json",
     "qualification_source": "ac184c72",
     "core_tools": "8341a339",
@@ -3807,7 +3822,14 @@
     "reconciled_admissions": 61,
     "reconciled_exact_c": 61,
     "reconciled_declarations": 2,
-    "arity_guide": "surface/tests/libraries/multi-output/arities/README.md"
+    "arity_guide": "surface/tests/libraries/multi-output/arities/README.md",
+    "historical_internal_flag": "CoreLibrary(experimental_word_outcomes=True)",
+    "normal_loader": "CoreLibrary.for_source",
+    "normal_admission_guide": "surface/tests/libraries/multi-output/admission/CANDIDATE.md",
+    "normal_runtime_evidence": "docs/research/results/structured-word-calls/admission/normal-runtime.json",
+    "normal_reference_observations": 13696,
+    "normal_native_observations": 41088,
+    "normal_artifacts": 916
   },
   "bounded_export_batch": {
     "status": "internal-integration-and-cost-qualified",
