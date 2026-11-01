@@ -32,8 +32,8 @@ Core comparison or a whole-agent efficiency result.
 
 Prioritize a careful review of nominal-domain-independent literal window
 positions. Fix their representability and evaluation/refusal obligations before
-freezing implementation tests. A bounded read-only Opus review is pending; do
-not assume a missing reply is agreement. No Core implementation or paired
+freezing implementation tests. The optional read-only Opus max request timed
+out without a response; no external recommendation or signoff was received. No Core implementation or paired
 contract changes are part of this study. GitHub issue/comment URLs remain
 pending through the authorized Discord relay. Continue from `active_work` in
 `PROGRESS.json` after a crash.

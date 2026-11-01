@@ -66,3 +66,18 @@ end windows. Freeze independent literal answers, malformed cases, guard-page and
 publication observations. Include before-entry refusal versus provider `Err`,
 ignored invalid results and both actual Core/reference/native paths. This is an
 unselected research lead, not additional Surface syntax.
+
+A narrow next experiment should distinguish a bare literal position (including
+parenthesized literals) from an ordinary domain-valued expression. Do not
+silently give `first + 1` new arithmetic or fold away an intermediate domain
+failure. Core word transport constrains lowering; it does not define a global
+Surface integer default. Review the [Core word/grammar boundary](../../../../../core/spec/SPEC.md)
+and the existing Surface literal budget before fixing representable limits.
+
+Keep logical range failures at their window-evaluation point, after preceding
+arguments and before later arguments or the provider. Literal lowering must not
+hoist observable work across that point. A future freeze should cover zero,
+empty/end windows, descending bounds, both word-width boundaries, mixed nominal
+bounds and wrong translations that wrap constants or interpret an endpoint as a
+count. Test large constants against tiny guarded inputs; do not pretend to
+allocate a maximum-length live buffer or infer host liveness from address checks.
