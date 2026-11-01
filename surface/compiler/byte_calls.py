@@ -1,12 +1,16 @@
 """Opt-in synchronous byte roots; never an owner, stored slice or implicit word."""
 from .model import Type, fail, unify
+from .profiles import SourceProfile
 
 
 def prepare(checked, parser):
-    if not getattr(checked.library,'experimental_byte_views',False):
+    normal = checked.source_profile is SourceProfile.READONLY_BYTES
+    if not normal and not getattr(checked.library,'experimental_byte_views',False):
         return
+    from .checking import is_byte_type
     functions=checked.functions.values()
-    if any('Bytes' in fn.annotations.values() for fn in functions):
+    if any('Bytes' in fn.annotations.values() for fn in functions) and (
+            not normal or is_byte_type(checked, 'Bytes')):
         if (checked.resources or 'Bytes' in checked.domains or 'Bytes' in checked.sums):
             fail('S_VIEW','byte experiment excludes resources and shadowed Bytes',parser.token)
         for fn in functions:
@@ -35,7 +39,8 @@ def argument(checked, node, fn, scopes):
     if root.kind!='name':
         fail('S_VIEW','read-only byte arguments must name an incoming root',root.token)
     binding=checked.lookup(scopes,root)
-    if binding.type.root().name!='Bytes':
+    from .checking import is_byte_type
+    if not is_byte_type(checked, binding.type.root().name):
         fail('S_VIEW','byte input requires its exact incoming read-only root',root.token)
     root.binding=binding;root.type=binding.type
     node.binding=binding;node.type=Type('Bytes')

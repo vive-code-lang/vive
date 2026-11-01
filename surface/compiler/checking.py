@@ -6,10 +6,15 @@ import json
 from .model import (Binding, MAX_DOMAIN, OutcomeType, PROFILE, ResultType,
                     SumType, Token, Type, fail, unify)
 from .parser import Parser
+from .profiles import SourceProfile
 
 
 def is_byte_type(checked, kind):
-    return kind == 'Bytes' and getattr(getattr(checked, 'library', None), 'experimental_byte_views', False)
+    if kind != 'Bytes':
+        return False
+    if getattr(checked, 'source_profile', SourceProfile.CONTROL) is SourceProfile.READONLY_BYTES:
+        return not any(kind in getattr(checked, table, {}) for table in ('domains', 'sums', 'resources'))
+    return getattr(getattr(checked, 'library', None), 'experimental_byte_views', False)
 
 
 class Checked:
@@ -42,17 +47,21 @@ class Checked:
             self.resource_core_types[nominal] = ty
             self.resource_core_names[nominal] = spelling
 
-    def __init__(self, source, library=None, *, parsed=None):
-        self._prepare(source, library, parsed=parsed)
+    def __init__(self, source, library=None, *, parsed=None, source_profile=SourceProfile.CONTROL):
+        self._prepare(source, library, parsed=parsed, source_profile=source_profile)
         self._validate_ownership()
 
-    def _prepare(self, source, library=None, *, parsed=None):
+    def _prepare(self, source, library=None, *, parsed=None, source_profile=SourceProfile.CONTROL):
         """Private typed phase; only a fully validated Checked may be emitted."""
         self._ownership_validated = False
         self.source = source
+        if not isinstance(source_profile, SourceProfile):
+            raise ValueError('source_profile requires a SourceProfile selection')
+        self.source_profile = source_profile
         self.library, self.externals = library, {}
         parser = parsed if parsed is not None else Parser(source,
-            experimental_byte_views=getattr(library,'experimental_byte_views',False))
+            experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
+                                    getattr(library,'experimental_byte_views',False))
         self.module, self.domains, self.functions = parser.parse()
         self.sums = parser.sums
         self.resources = parser.resources
@@ -101,7 +110,7 @@ class Checked:
             for param, kind in fn.params:
                 mode = fn.modes.get(param.text)
                 annotation = fn.annotations.get(param.text)
-                if annotation == 'Bytes' and getattr(library,'experimental_byte_views',False):
+                if is_byte_type(self, annotation):
                     if mode != 'view':
                         fail('S_VIEW','byte roots require explicit view access',param)
                     fn.parameter_types.append(Type('Bytes'))
@@ -613,7 +622,8 @@ class Checked:
                 if fn.modes:
                     contract['functions'][name]['access'] = dict(fn.modes)
             if any(is_byte_type(self,kind.root().name) for kind in fn.parameter_types):
-                contract['profile']='scalar-0-internal-byte-views'
+                contract['profile']=('scalar-0-readonly-bytes' if self.source_profile is SourceProfile.READONLY_BYTES
+                                     else 'scalar-0-internal-byte-views')
                 contract['functions'][name]['access']=dict(fn.modes)
         if sums:
             contract['sums'] = {name: [[tag, list(types)] for tag, types in kind.variants()]

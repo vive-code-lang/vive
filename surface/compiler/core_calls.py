@@ -62,7 +62,7 @@ class CoreLibrary:
         return cls(path, interface, output_directory, experimental_word_outcomes=True)
 
     def __init__(self, path, interface, output_directory=None, *, experimental_word_outcomes=False,
-                 experimental_byte_views=False):
+                 experimental_byte_views=False, source_byte_bindings=False):
         self.path = Path(path).resolve(strict=True)
         # Core source import paths are single tokens ending in .vive.
         if self.path.suffix != '.vive' or any(c.isspace() or c in '#"' for c in str(self.path)):
@@ -71,7 +71,10 @@ class CoreLibrary:
         self.experimental_word_outcomes = experimental_word_outcomes
         if experimental_byte_views and not experimental_word_outcomes:
             raise ValueError('internal byte views require structured word outcomes')
+        if source_byte_bindings and not experimental_word_outcomes:
+            raise ValueError('Source byte bindings require structured word outcomes')
         self.experimental_byte_views = experimental_byte_views
+        self.source_byte_bindings = source_byte_bindings
         self.names = {p['name'] for p in interface['procedures']}
         self.import_path = os.path.relpath(self.path, output_directory or Path.cwd())
         if any(c.isspace() or c in '#"' for c in self.import_path):
@@ -136,7 +139,7 @@ class CoreLibrary:
 
     def bind_byte_outcome(self, name, parameters, readonly_input, success_count, error_count):
         """Internal synchronous root; output planning cannot grant view authority."""
-        if not self.experimental_byte_views:
+        if not (self.experimental_byte_views or self.source_byte_bindings):
             raise ValueError('byte views require the internal provider option')
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:

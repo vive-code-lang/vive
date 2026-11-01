@@ -5,6 +5,7 @@ from pathlib import Path
 from .model import Node, OutcomeType, ResultType, SumType, Token, fail
 from .parser import Parser
 from .checking import Checked
+from .profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
 
 MAX_MODULES = 32
 MAX_DEPTH = 16
@@ -24,6 +25,10 @@ class ModuleLibrary:
 
     def bind_outcome(self, name, parameters, success_count, error_count):
         return self.library.bind_outcome(self.bindings[name], parameters, success_count, error_count)
+
+    def bind_byte_outcome(self, name, parameters, readonly_input, success_count, error_count):
+        return self.library.bind_byte_outcome(self.bindings[name], parameters, readonly_input,
+                                               success_count, error_count)
 
     def bind_owner(self, name, parameters, nominal, mode, owner, singletons):
         plan = self.library.bind_owner(self.bindings[name], parameters,
@@ -60,10 +65,12 @@ class Linked:
 
 class Graph:
     def __init__(self, entry, source=None, *, experimental_nested=False, experimental_lexical=False,
-                 experimental_failure_scopes=False, experimental_module_failure_scopes=False):
+                 experimental_failure_scopes=False, experimental_module_failure_scopes=False,
+                 source_profile=DEFAULT_SOURCE_PROFILE):
         self.entry = Path(entry).resolve()
         self.root = self.entry.parent
         self.override = source
+        self.source_profile = source_profile
         self.experimental_nested = experimental_nested
         self.experimental_lexical = experimental_lexical
         self.experimental_failure_scopes = experimental_failure_scopes
@@ -101,7 +108,8 @@ class Graph:
             fail('S_LIMIT', 'module source budget exceeded', token)
         from .failure_scopes import _Parser as parser_type
         parser = parser_type(text, allow_imports=True, source_name=logical.relative_to(self.root).as_posix(),
-                        experimental_nested=self.experimental_nested, experimental_lexical=self.experimental_lexical)
+                        experimental_nested=self.experimental_nested, experimental_lexical=self.experimental_lexical,
+                        experimental_byte_views=self.source_profile is SourceProfile.READONLY_BYTES)
         name, domains, functions = parser.parse()
         if expected is not None and name != expected:
             fail('S_IMPORT', 'import path and declared module name disagree', token)
@@ -198,7 +206,7 @@ class Graph:
             for fn in entry.functions.values():
                 if fn.forwarding is not None:
                     fail('S_FORWARD', 'forwarding requires an imported public function', fn.token)
-            checked = Checked(entry.text, library=library)
+            checked = Checked(entry.text, library=library, source_profile=self.source_profile)
             if not self.unchanged():
                 fail('S_STALE', 'source changed during checking', entry.parser.token)
             return checked
@@ -276,6 +284,10 @@ class Graph:
         def kind(module, value, token):
             if value is None or value == 'Bool':
                 return value
+            if (value == 'Bytes' and self.source_profile is SourceProfile.READONLY_BYTES and
+                    value not in module.domains and value not in module.parser.sums and
+                    value not in module.parser.resources):
+                return value
             if isinstance(value, ResultType):
                 return ResultType(kind(module, value.ok, token), kind(module, value.err, token))
             return member(module, value, token, 'type')
@@ -306,7 +318,8 @@ class Graph:
             for field in fields:
                 if field in resources and field not in visible:
                     fail('S_VISIBILITY', f'public module signature exposes private resource {field}', token)
-            if any(field != 'Bool' and field not in visible for field in fields):
+            if any(field != 'Bool' and not (field == 'Bytes' and self.source_profile is SourceProfile.READONLY_BYTES)
+                   and field not in visible for field in fields):
                 fail('S_VISIBILITY', 'public module signatures require public domain contracts', token)
 
         for name in sums:
@@ -448,7 +461,7 @@ class Graph:
                 experimental=self.experimental_module_failure_scopes,
                 public_admission=not self.experimental_module_failure_scopes)
         else:
-            checked = Checked(entry.text, parsed=parsed, library=provider)
+            checked = Checked(entry.text, parsed=parsed, library=provider, source_profile=self.source_profile)
         checked.resource_core_names = {**core_resources, **checked.resource_core_names}
         checked.module_sources = self.sources()
         checked.function_sources = origins
@@ -477,9 +490,11 @@ class Graph:
 
 
 def load(path, library=None, *, source=None, experimental_nested=False, experimental_lexical=False,
-         experimental_failure_scopes=False, experimental_module_failure_scopes=False):
+         experimental_failure_scopes=False, experimental_module_failure_scopes=False,
+         source_profile=DEFAULT_SOURCE_PROFILE):
     graph = Graph(path, source, experimental_nested=experimental_nested, experimental_lexical=experimental_lexical,
                   experimental_failure_scopes=experimental_failure_scopes,
-                  experimental_module_failure_scopes=experimental_module_failure_scopes)
+                  experimental_module_failure_scopes=experimental_module_failure_scopes,
+                  source_profile=source_profile)
     entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
     return graph.check(entry, library)
