@@ -136,6 +136,10 @@ static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
 typedef struct vv_owner {
     uint64_t *data;
     size_t len;
+#ifdef VV_OBSERVE_OWNERS
+    bool issued;
+    uint64_t bank, epoch;
+#endif
 } vv_owner;
 
 typedef struct vv_span {
@@ -286,8 +290,7 @@ static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
     uint64_t *data = words
         ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
     if (words && !data) return false;
-    out->data = data;
-    out->len = (size_t)words;
+    *out = (vv_owner){.data = data, .len = (size_t)words};
     return true;
 }
 
@@ -301,12 +304,14 @@ static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t co
         if (!data) return false;
         memcpy(data, words, bytes);
     }
-    out->data = data;
-    out->len = count;
+    *out = (vv_owner){.data = data, .len = count};
     return true;
 }
 
 static inline void vv_owner_drop(vv_owner *owner) {
+#ifdef VV_OBSERVE_OWNERS
+    if (owner->issued) vive_record_receipt(owner->bank, owner->epoch);
+#endif
     VV_FREE(owner->data);
     owner->data = NULL;
     owner->len = 0;

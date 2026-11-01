@@ -292,7 +292,8 @@ private def checkExportSymbol (symbol : String) : Frontend.Result Unit := do
   unless symbol.startsWith "vive_" && !suffix.isEmpty && suffix.toList.all (fun c => c.isAlphanum || c == '_') do
     throw "export symbol must be an ASCII C identifier beginning with 'vive_'"
   let runtime := ["procedure", "ctz", "copy", "init", "dispose", "allocate", "grow", "release", "forget_saved",
-    "save", "restore", "fork", "blocking_fork", "parallel", "branch", "cancel", "ack", "delivered",
+    "save", "restore", "init_private", "issue", "retire", "heap_enabled", "allocation_allowed",
+    "swap_banks", "copy_cells", "record_receipt", "collect_receipts", "fork", "blocking_fork", "parallel", "branch", "cancel", "ack", "delivered",
     "channel_io_ok", "config", "report_rows", "report"]
   if runtime.contains suffix then throw s!"export symbol '{symbol}' is reserved by the native runtime"
 

@@ -64,6 +64,10 @@ static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
     *b = tmp;
 }
 
+#if VIVE_OBSERVE
+void vive_record_receipt(uint64_t bank, uint64_t epoch);
+void vive_collect_receipts(struct vive_row *rows, size_t count);
+#endif
 bool vive_heap_enabled(void);
 bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
 void vive_issue(struct vive_row *row);

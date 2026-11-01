@@ -40,12 +40,13 @@ def executable (graph : Values.Checked) : Frontend.Result C.TranslationUnit := d
      "    static const unsigned char no[] = {" ++ mask false ++ "};",
      "    const unsigned char *mask = ok ? yes : no;"] ++
     (args.filterMap fun (s,i) => if s.ty == .word then some s!"    rows[{i}].v.word = slot{i};" else none) ++
-    Vive.Native.observation libs count ++ [s!"    vive_dispose(rows, {count});","    return 0;","#else",s!"    vive_dispose(rows, {count});","    return ok ? 0 : 1;","#endif","}"]
+    [s!"    vive_collect_receipts(rows, {count});"] ++ Vive.Native.observation libs count ++ [s!"    vive_dispose(rows, {count});","    return 0;","#else",s!"    vive_dispose(rows, {count});","    return ok ? 0 : 1;","#endif","}"]
   let includes := ["#include \"runtime.h\"","#include <stdio.h>","#include <pthread.h>"] ++
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
     ["#define VV_MALLOC(n) (vive_heap_enabled() ? malloc(n) : NULL)",
      "#define VV_CALLOC(n,s) (vive_heap_enabled() ? calloc(n,s) : NULL)",
-     "#define VV_REALLOC(p,n) (vive_heap_enabled() ? realloc(p,n) : NULL)", Values.Native.exportHeader ieee]
+     "#define VV_REALLOC(p,n) (vive_heap_enabled() ? realloc(p,n) : NULL)", "#if VIVE_OBSERVE\n#define VV_OBSERVE_OWNERS 1\n#endif",
+     "#include \"frame-values.h\"", Values.Native.exportHeader ieee]
   return ⟨includes ++ [← layout.emit graph] ++ widths.map (C.signedHelper layout.namePrefix),
           workers ++ [String.intercalate "\n" main]⟩
 

@@ -26,7 +26,14 @@ refused:
 end
 
 private proc increment_word in w:word ok = err =
-  add w w 1
+  locals one:word
+  call first_byte "\x01" one ?
+  add w w one
+  return ok
+end
+
+private proc first_byte in data:bytes out?:word ok = out err =
+  bytes.load out data 0 ?
   return ok
 end
 

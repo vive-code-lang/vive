@@ -1,5 +1,5 @@
 import Vive.Values.KeyLower
-import Vive.Values.Reference.Machine
+import Vive.Values.Reference.Scheduler
 
 /-! Host entries for the reference machine prepare checked procedures and run
     them with scalar, borrowed or opaque inputs. -/
@@ -51,7 +51,7 @@ def runOpaqueObserved (p : Checked) (name : String) (inputs : Reference.Slots)
   unless inputs.size == proc.decl.args.length do throw "opaque reference entry arity mismatch"
   for (slot, i) in proc.decl.args.zipIdx do
     unless inputs[i]!.isSome == slot.live do throw s!"opaque reference entry occupancy mismatch at {slot.name}"
-  let (stop, mem) ← exec p policy fuel (frame proc inputs) [] { regions := p.byteData.map ByteArray.mk }
+  let (stop, mem) ← Scheduler.callable p proc inputs policy fuel { regions := p.byteData.map ByteArray.mk }
   match stop with
   | .returned ok slots => return ⟨ok, slots, mem.hostReleased, mem.attempts, mem.held⟩
   | .fault message => throw message
@@ -69,7 +69,7 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
   if let some foreign := p.procs.find? (·.decl.foreignSymbol.isSome) then
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
-  if proc.decl.capabilities.used then throw "host word and view entries do not supply protocol grants"
+  Capabilities.checkCallable p
   let outputs ← proc.decl.hostEntryResults
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length⟩
 
@@ -93,7 +93,7 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
         regions := regions.push data
       | _, _ => throw s!"'{slot.name}': expected {slot.ty.spelling} host input"
     else args := args.push none
-  let (stop, mem) ← exec entry.program policy fuel (frame entry.proc args) [] { regions }
+  let (stop, mem) ← Scheduler.callable entry.program entry.proc args policy fuel { regions }
   let (ok, words, fault) ← match stop with
     | .returned true slots => do
       let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readArg slots (.reg i))

@@ -59,6 +59,7 @@ private def header (resolve : Resolve) (imports : List Vive.Std.Library) (loc or
   distinct "argument name" (args.map (·.name))
   let exitNames := fun (exit : Vive.Source.Exit) => do
     let mut names := []
+    let mut mentioned := []
     for token in exit.tokens signature.entry do
       if token.startsWith "@" then continue
       let (name, kind) ← match token.splitOn ":" with
@@ -66,12 +67,13 @@ private def header (resolve : Resolve) (imports : List Vive.Std.Library) (loc or
         | [name, type] => pure (name, some type)
         | _ => throw s!"invalid exit slot '{token}'"
       let some arg := args.find? (·.name == name) | throw s!"unknown exit slot '{name}'"
+      if mentioned.contains name then throw s!"duplicate exit slot '{name}'"
+      mentioned := name :: mentioned
       if kind == some "vacant" then continue
       if let some type := kind then
         unless (← resolve params ((type.splitOn "@").head!)) == arg.ty do
           throw s!"exit slot '{name}' has the wrong type"
       names := name :: names
-    distinct "exit slot" names
     return names.reverse
   let yes ← exitNames signature.ok
   let no ← exitNames signature.err

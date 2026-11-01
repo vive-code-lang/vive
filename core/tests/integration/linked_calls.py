@@ -36,21 +36,30 @@ def main():
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"
-        def service(source, cases):
+        def service(source, cases, observe=False, receipts=None):
             run(vive, "check-exe", source)
             program = work / "main.c"
-            program.write_text(run(native, source))
+            flags_host = ["--observe"] if observe else []
+            program.write_text(run(native, *flags_host, source))
             run(cc, *flags, "-DVIVE_OBSERVE=1", program, runtime, "-o", work / "main")
             for options, status, words in cases:
-                reference = json.loads(run(vive, "run", source, *options))
+                reference = json.loads(run(vive, "run", source, *flags_host, *options))
                 assert reference["status"] == status and [row["word"] for row in reference["rows"]] == words, reference
                 assert json.loads(run(work / "main", *options)) == reference, (source, options, reference)
+                if receipts is not None and status == "ok":
+                    assert [(r["next"], r["receipts"]) for r in reference["rows"]] == receipts, reference
                 if "channel" in reference:
                     sent = [8] if status == "ok" else []
                     assert reference["channel"]["sent"] == sent and reference["channel"]["received"] == sent
 
         service(ROOT, [([], "ok", [7, 8])])
+        scalar = CORE / "spec/examples/system-shared-call-target.vive"
+        assert json.loads(run(vive, "run", scalar)) == {"status": "ok", "result": 27}
+        service(scalar, [([], "ok", [27])], observe=True)
         service(FIXTURES / "banks.vive", [([], "ok", [33, 31])])
+        service(FIXTURES / "aggregate.vive",
+                [([], "ok", [None, None, 4]), (["--deny", "0", "0"], "err", [None, None, 0])],
+                receipts=[(1, [0]), (0, []), (0, [])])
         exchanges = [([], "ok", [8]), (["--channel-io-error"], "err", [0]), (["--allocation-fails"], "err", [0])]
         service(FIXTURES / "service.vive", exchanges)
         (work / "workers.vive").write_text((FIXTURES / "workers.vive").read_text())
@@ -103,7 +112,7 @@ def main():
         (work / "workers.vive").write_text((FIXTURES / "workers.vive").read_text().replace(
             "result:word @rx ok result", "result:word ok result",
         ))
-        reject(work / "fork.vive", "grant")
+        reject(work / "fork.vive", "protocol state")
 
         # An import in a sibling file cannot change an unannotated frame's vocabulary.
         (work / "words.vive").write_text(leaves)

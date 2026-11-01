@@ -7,9 +7,9 @@ import Vive.Values.TableRows
 
 namespace Vive.Compiler
 
-def Program.executable (p : Program) : Frontend.Result C.TranslationUnit := do
+def Program.executable (p : Program) (observe := false) : Frontend.Result C.TranslationUnit := do
   discard <| p.entry "main"
-  if p.serviceMain then
+  if observe || p.serviceMain then
     let graph ← p.reachable "main"
     if let some model := Scheduler.certify graph then
       return ← Vive.Native.lowerExecutable model (← LowLevel.checkExecutable model)

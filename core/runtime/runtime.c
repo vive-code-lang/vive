@@ -65,6 +65,42 @@ static void push(struct vive_node **head, uint64_t value) {
     *head = node;
 }
 
+#if VIVE_OBSERVE
+/* The closed service owns the journal until all its workers have joined. */
+struct receipt {
+    uint64_t bank, epoch;
+    struct receipt *next;
+};
+static pthread_mutex_t receipt_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct receipt *receipts;
+static struct receipt **next_receipt = &receipts;
+
+void vive_record_receipt(uint64_t bank, uint64_t epoch) {
+    struct receipt *entry = malloc(sizeof *entry);
+    if (!entry) _Exit(70);
+    *entry = (struct receipt){bank, epoch, NULL};
+    pthread_mutex_lock(&receipt_lock);
+    *next_receipt = entry;
+    next_receipt = &entry->next;
+    pthread_mutex_unlock(&receipt_lock);
+}
+
+void vive_collect_receipts(struct vive_row *rows, size_t count) {
+    while (receipts) {
+        struct receipt *entry = receipts;
+        receipts = entry->next;
+        for (size_t i = 0; i < count; ++i) {
+            if (rows[i].bank == entry->bank) {
+                push(&rows[i].receipts, entry->epoch);
+                break;
+            }
+        }
+        free(entry);
+    }
+    next_receipt = &receipts;
+}
+#endif
+
 static void discard(struct vive_node **head) {
     while (*head) {
         struct vive_node *node = *head;

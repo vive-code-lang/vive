@@ -142,7 +142,7 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
     (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ init ++
     args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};") ++
     ["  if (!vv_owner_from(&x0, data, count)) return false;"] ++
-    (if layout.banks then ["  vive_issue(&rows[0]);"] else []) ++
+    (if layout.banks then ["  vv_issue_owner(&rows[0], &x0);"] else []) ++
     ["  int status = " ++ invoke ++ ";",
      (if mayFault then "  if (status >= 0) " else "  ") ++ "vv_owner_drop(&x0);"] ++
     (if layout.banks then [s!"  vive_dispose(rows, {args.length});"] else []) ++

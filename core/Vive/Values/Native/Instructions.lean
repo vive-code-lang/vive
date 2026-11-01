@@ -267,7 +267,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     | .views i body => return Statement.join " " (NativeViews.emitCells (r i ++ ".data") (r i ++ ".len") yes no body)
     | .cleanup =>
       let owners := e.proc.unwind[pc]!.filter fun i => e.proc.decl.slots[i]!.ty == .owner
-      let drops := owners.map fun i => (if e.layout.banks then s!"vive_retire({e.bank i}); " else "") ++ e.layout.drop .owner (r i)
+      let drops := owners.map fun i => e.layout.drop .owner (r i)
       let forget := if e.layout.banks then ((List.range e.proc.decl.slots.length).filter (!ValueInputs.retained e.proc.decl ·)).map fun i => s!"vive_forget_saved({e.bank i});" else []
       return success (String.intercalate " " (drops ++ forget))
     | _ => throw "expected a bank operation"
@@ -301,8 +301,7 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     return success (exchange ++ e.layout.transfer (← e.typeAt src) (r dst) (r src))
   | .drop i =>
     let type ← e.typeAt i
-    let retire := if e.layout.banks && type == .owner then s!"vive_retire({e.bank i}); " else ""
-    return success (retire ++ e.layout.drop type (r i))
+    return success (e.layout.drop type (r i))
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
@@ -315,13 +314,13 @@ def Instructions.emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (p
     return success (String.intercalate " " assigns)
   | .alloc i n =>
     let allocate := s!"vv_owner_new(&{r i}, {a n})"
-    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vive_issue({e.bank i});"
+    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .fromWords i words =>
     let initial := if words.isEmpty then "NULL" else
       "(const uint64_t[]){" ++ String.intercalate ", " (words.map a) ++ "}"
     let allocate := s!"vv_owner_from(&{r i}, {initial}, {words.length})"
-    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vive_issue({e.bank i});"
+    if e.layout.banks then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .store i idx val =>
     let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"

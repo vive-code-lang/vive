@@ -12,6 +12,10 @@ def usesSchedule (p : CheckedProc) := p.decl.capabilities.used || p.code.any fun
   | .step (.bank _) .. | .step (.protocol _) .. | .step .choice .. => true
   | _ => false
 
+def checkCallable (graph : Checked) : Result Unit := do
+  if graph.procs.any (fun q => q.decl.capabilities.used || q.code.any (fun ins => ins matches .step (.protocol _) ..)) then
+    throw "a callable host entry cannot supply protocol grants or observe service state"
+
 private def require (given expected : Ctx) : Result Unit := do
   unless Standard.rules.fits given expected do throw "procedure frame does not supply the declared protocol state"
 
@@ -43,6 +47,7 @@ private def authorityOp : Standard.Op → Standard.Op
 /-- Check the grant held on every reachable edge of the resolved graph. Slot
     liveness and loans are checked on those same calls by the storage rules. -/
 private partial def procedure (program : Checked) (faulty : List String) (p : CheckedProc) : Result Unit := do
+  if p.decl.foreignSymbol.isSome && p.decl.capabilities.used then throw s!"foreign procedure '{p.decl.name}' cannot receive or return protocol grants"
   if p.code.isEmpty then return
   let mut work := [(0,p.decl.capabilities.entry)]
   let mut seen : Std.HashMap Nat Ctx := {}

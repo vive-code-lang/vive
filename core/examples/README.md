@@ -48,7 +48,7 @@ and `lt i limit -> loop done` selects a successor.
 | `call f with a b -> ok err`, `tail f` | Pass the named frame prefix to a callee and retain the rest, or pass the entire frame in a tail call. |
 | `dispatch tag in f g with a b -> ok err` | Indirect call. Tags 0 and 1 select the listed functions. An unknown tag takes the failure edge or an optional third destination that retains the argument frame. |
 | `taildispatch tag in f g -> invalid` | Tail-call the selected procedure, or jump to the invalid-tag block. |
-| `fork f g with a b -> ok err` | Send the named prefix to the left child and the remaining slots to the right. Join both before continuing. Success requires both children to return success. |
+| `fork f g with a b -> ok err` | Bind the listed slots to the left child and the remaining formals to the right. Join both before continuing. Success requires both children to return success. |
 
 The procedure signature is the only place that declares slot types. The checker
 infers the context at each label. [handoff.vive](handoff.vive) exercises cleanup on
@@ -57,7 +57,7 @@ to release an owner a child has already discharged.
 
 A procedure can place `cold` after its name to keep infrequent work out of its callers’ native instruction stream. It does not affect checking or interpretation.
 
-`call f else failed` passes the slot prefix and capabilities declared by `f`. Other slots and capabilities stay in the caller’s frame. A word-only helper needs no knowledge of a transaction or channel held by its caller.
+`call f else failed` binds the first caller formals and supplies the capabilities declared by `f`. Other slots and capabilities stay in the caller’s frame. A word-only helper needs no knowledge of a transaction or channel held by its caller.
 
 ## Programs to run
 

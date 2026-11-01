@@ -1,0 +1,16 @@
+record Packet data:owner
+
+proc main in issued?:owner returned?:owner result?:word ok result err result
+  locals packet:Packet
+  set result 0
+  owner.from issued 4 else refused
+  pack packet issued
+  unpack packet returned
+  owner.load result returned 0 else release_failed
+  drop returned
+  return ok
+release_failed:
+  drop returned
+refused:
+  return err
+end

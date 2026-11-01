@@ -95,8 +95,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false) : Result C.Export := do
   checkForeignOrigins p trustedModules
-  if p.procs.any (fun q => q.decl.capabilities.used || q.code.any (fun ins => ins matches .step (.protocol _) ..)) then
-    throw "a callable host entry cannot supply protocol grants"
+  Capabilities.checkCallable p
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
@@ -120,7 +119,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
-  let declarations := (if banks then ["#include \"runtime.h\""] else []) ++ header ++ [types] ++ widths.map (C.signedHelper namePrefix) ++
+  let declarations := (if banks then ["#include \"frame-values.h\""] else []) ++ header ++ [types] ++ widths.map (C.signedHelper namePrefix) ++
     (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns])
   let unit : C.TranslationUnit := ⟨declarations, sections ++ [wrapper.code]⟩
   return { symbol, unit, providers, fpEnvironment, header := wrapper.header, valueSignature := wrapper.valueSignature }

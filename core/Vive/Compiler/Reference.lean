@@ -13,14 +13,11 @@ def Program.checkExecutable (p : Program) : Frontend.Result Unit := do
 
 def Program.reference (p : Program) (args : List String) : Frontend.Result String := do
   let named := (Values.Reference.splitRunArgs args).toOption.bind fun (positions,_) => positions.head?
-  if p.serviceMain && (named.isNone || named == some "main") then
-    let flags := if args.head? == some "main" then args.drop 1 else args
-    let options ← LowLevel.RunOptions.parse {} flags
+  let flags := if args.head? == some "main" then args.drop 1 else args
+  let observe := flags.head? == some "--observe"
+  if observe || (p.serviceMain && (named.isNone || named == some "main")) then
+    let options ← LowLevel.RunOptions.parse {} (if observe then flags.drop 1 else flags)
     return ← Service.run (← p.reachable "main") options
-  if p.graph.procs.any Values.Capabilities.usesSchedule then
-    let request ← Values.Reference.WordRequest.parse args
-    let reachable ← p.reachable request.name
-    if reachable.procs.any Values.Capabilities.usesSchedule then return ← Service.words reachable request
   Values.Reference.runEntry p.graph args
 
 end Vive.Compiler

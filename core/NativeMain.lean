@@ -53,6 +53,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
 
 def main : List String → IO UInt32
   | "export-local" :: args => Compiler.exportLocal args
+  | ["--observe", path] => process path fun p => C.TranslationUnit.render <$> p.executable true
   | [path] => process path fun p => C.TranslationUnit.render <$> p.executable
   | ["tables", path] => process path Compiler.Program.tableRows
   | "reference" :: path :: flags => process path fun p => p.reference flags
@@ -60,4 +61,4 @@ def main : List String → IO UInt32
     withExports path [symbol] flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol).code
   | "export-many" :: "--rust-bindings" :: path :: out :: args => exportMany path out args true
   | "export-many" :: path :: out :: args => exportMany path out args
-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nexport flags: --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2
+  | _ => do IO.eprintln "usage: nativeC [--observe] FILE | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nexport flags: --trust-foreign-module FILE | --value-root C_SYMBOL"; return 2
