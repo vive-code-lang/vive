@@ -1818,3 +1818,5 @@ Interface review at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`: Reviewed b5c39cf
 Interface review at `904b23f05ffc209610ec3ebcb64050443a7d44b6`: Reviewed linked storage vocabulary, shared checked procedures and word operations, call-window operands, frame admission, host grants and C export behavior. Compared all 944 pre-existing Core source cases with the previous compiler.
 
 Interface review at `d1415cb5db12f853fe93f5bc3da1c165b61b1fbb`: Reviewed the common procedure frontend, named slot and capability bindings, ownership and loan admission, scheduler projection, callable and service memory, and native frame layout at this revision. Checked the previous 946-source admission corpus and compared all 48 service receipts.
+
+Interface review at `f7ec09887579c2b9337562fef503a996f5a39c6e`: Reviewed source-located flow and capability failures and refusal propagation on the common frontend. The linked service, collection misuse, propagated refusal and full Lean audit exercised this revision.

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d1415cb5db12f853fe93f5bc3da1c165b61b1fbb`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f7ec09887579c2b9337562fef503a996f5a39c6e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -215,7 +215,7 @@ owner inference or new Core proof. Constructor ambiguity and conflicting nominal
 facts still reject. Existing Core admission and native trust boundaries remain.
 
 
-In the separate typed-storage profile, a final standalone `?` on a fallible instruction continues at the next instruction on success and returns the procedure's declared `err` context on refusal. It is shorthand for a checked failure edge to `return err`, not a `Result` value operation. A reachable refusal must satisfy the ordinary return checks at that instruction: local owners must already be transferred or discharged, and every argument promised on `err` must remain live. No cleanup, disposal or error conversion is inserted. A fault still takes its normal fault path, and a successful last instruction still requires a successor. This spelling does not extend the ordinary System grammar.
+In a Core procedure, a final standalone `?` on a fallible instruction continues at the next instruction on success and returns the procedure's declared `err` context on refusal. It is shorthand for a checked failure edge to `return err`, not a `Result` value operation. A reachable refusal must satisfy the ordinary return checks at that instruction: local owners must already be transferred or discharged, and every argument promised on `err` must remain live. No cleanup, disposal or error conversion is inserted. A fault still takes its normal fault path, and a successful last instruction still requires a successor. This spelling does not extend the ordinary System grammar.
 
 A direct call whose resolved local body is nonempty and contains no `return err` has only a success continuation for ordinary custody checking. An explicit fault still unwinds the caller, and a nonreturning callee need not reach either continuation. A call with byte windows must also check the state before entry because validating the windows can refuse. Foreign declarations, bodyless methods and bodies containing an ordinary refusal keep their declared refusal edges.
 
@@ -233,7 +233,7 @@ A direct call whose resolved local body is nonempty and contains no `return err`
 | `move src dst` | Transfer a nonvacant value to a vacant destination |
 | `release owner` | Consume the owner and record release; duplicate release is rejected |
 | `clear slot` | Make a non-owner slot vacant; cannot discard an owner |
-| `cleanup` | Vacate the physical frame and discharge its System allocation owners; does not invent settlement of other libraries |
+| `cleanup` | Vacate the body-visible word and owner slots, release those owners and forget saved words. Other typed values and protocol grants retain their declared duties. |
 | `save slot value` | Append a word to that bank's auxiliary stack |
 | `restore dst slot` | Pop into a writable destination; an empty stack takes failure |
 | `views owner program` | Execute the admitted finite view program against the actual allocation extent |
@@ -299,7 +299,7 @@ In a view program, `read start length` grants shared read access and `write star
 
 In typed storage, `slice.open dst cur start count` can borrow from a `compact<T>` or a `ref<compact<T>>`. Index zero is the first unread element. The kept prefix and any holes are outside the view. Opening succeeds exactly when `start ≤ unread_length` and `count ≤ unread_length − start`. A zero-length view at the end succeeds. Refusal leaves the destination vacant and the cursor intact. Opening or reading a slice transfers no element. While the view or one of its descendants is live, the checker excludes conflicting cursor advances, keeps, moves and closes. An independent cursor can still advance. [Executable example](examples/compact-unread-slice.vive) · [Rejected close](examples/compact-slice-release.vive)
 
-The separate typed-storage profile supplies read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`; the range must fit the source. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
+Core provides read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`; the range must fit the source. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
 
 `bytes` and `mutbytes` borrow external storage for a synchronous call. Both support `bytes.len`, checked `bytes.load` and packed `bytes.read`; only `mutbytes` supports `bytes.store` and packed `bytes.write`. These are live parameters on both returns, cannot be moved/rebound/dropped, and cannot occur in stored fields, container element types or generic type arguments. Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. If several parameters receive the same whole view, all must be `bytes`. A mutable whole view may also share its parent with the literal empty window described below. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
 

@@ -43,7 +43,7 @@ and `lt i limit -> loop done` selects a successor.
 | `load dst buf i`, `store buf i value` | Access the indexed word. A bounds failure takes the error edge. |
 | `save slot value`, `restore dst slot` | Append a word to a slot's auxiliary stack, or pop one. An empty restore takes the error edge. |
 | `views buf program` | Execute a scoped view program against the actual buffer extent. |
-| `move src dst`, `clear slot`, `cleanup` | Transfer a slot, clear a word, or clean up a whole frame. |
+| `move src dst`, `clear slot`, `cleanup` | Transfer a slot, clear a word, or release the frame’s word and owner bindings and saved words. |
 | `jump label`, `branch yes no`, `return ok/err` | Transfer control. An external branch may take either edge. |
 | `call f with a b -> ok err`, `tail f` | Bind the listed caller locations in callee order. A tail call forwards the callee’s outcome. |
 | `dispatch tag in f g with a b -> ok err` | Indirect call. Tags 0 and 1 select the listed functions. An unknown tag takes the failure edge or an optional third destination that retains the argument frame. |
