@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.75 / contract 86.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `904b23f05ffc209610ec3ebcb64050443a7d44b6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d1415cb5db12f853fe93f5bc3da1c165b61b1fbb`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -34,7 +34,7 @@ The reference separates source syntax, validation, execution, libraries and impl
 | Scoped traversal | `Vive.ScopedTraversal` Plan API | Admitted chunk/index/loan traversal and a Rust adapter; not produced by the ordinary source parser |
 | Additional formal studies | Named Lean APIs/models | Retained references, sockets, reactor/device states, queue pools and other models; availability is per API, not implied ordinary source syntax |
 
-A Core module graph may contain partitioned and typed-slot procedures together. The linker resolves declarations by name and preserves their file visibility. Slot declarations, control transfers and imported vocabulary determine the frame used to check each body. A linked `storage` import supplies the vocabulary to typed library declarations, including generic helpers. Protocol operations retain their declaring file’s import scope. The selected host entry determines the executable or export ABI.
+Core resolves ordinary procedures in one linked module graph. Each declaration supplies named slots, any protocol grants, and the states of its success and refusal exits. A bare input slot starts vacant and its type follows its declared exits and checked uses, defaulting to word. A typed input is live unless marked vacant. The frontend checks private names, frame brands, argument types, loan origins and held grants at their points of use. Protocol operations require a file-local library import. The requested host entry determines the executable or export ABI.
 
 ## A complete ordinary program
 
@@ -122,7 +122,7 @@ In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and w
 
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.
 
-Calls between frame conventions admit word-only leaves with ordinary success and refusal exits. Their bodies may use `set`, `ctz`, common binary word operations, unsigned comparisons, jumps and returns. A by-value input is eligible when the leaf reads it without assigning it. The caller supplies the checked entry slots in the order required by its call convention. Each exit must reestablish the callee's declared slot states. Resource transfers, waits, faults, and loans require a matching frame. [Executable mixed-call fixture](../../core/tests/integration/linked_calls/main.vive)
+An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
 Slots occur in the physical order of the `in` list. An exit list declares the live slots at that return; every other slot is vacant. `-` denotes an empty list. `=` reuses the input slot types and capabilities. A slot in an exit must already exist in the frame. Frame and capability expansion precede graph inference.
 
@@ -285,13 +285,9 @@ Surface exception. [Surface loop rule](../../surface/spec/SPEC.md#s-owner-012)
 
 A synchronous private C provider may borrow shared or exclusive byte views through a `nounwind noescape` declaration. The views stay live on both ordinary exits. Readers may overlap each other. A writable view must be disjoint from other active arguments. An out-of-bounds projection refuses before C receives the pointer. [Foreign byte inputs](#foreign-byte-inputs)
 
-`call f with a b -> yes no` gives a physical frame prefix to `f` and saves the rest. Names in an explicit cut must match the caller's prefix after frame expansion. Compact `call f else failed` derives that cut and the passed capabilities from `f`'s signature. Other caller capabilities stay in the saved frame.
+`call f with a b -> yes no` binds the caller's locations `a` and `b` to the first and second formals of `f`. The caller retains every location outside that binding. Compact `call f else failed` supplies the first caller formals and the grants required by `f`. A single continuation receives both ordinary outcomes. [Shared continuation example](examples/system-shared-call-target.vive)
 
-A System call can also use `call f -> joined` or `call f with a b -> joined`.
-The named label receives both ordinary outcomes.
-[System call example](examples/system-shared-call-target.vive)
-
-`tail f` transfers the entire frame. `fork f g with ...` partitions the context between two children. Both share the modeled store, while the checked partition determines their authority. Their actions must preserve each other's required facts. The caller resumes after both return; joined success requires success from both children. Every combination of child outcomes is checked.
+A tail call returns the callee's ordinary outcome. A fork passes its listed locations and grants to its left child and the remaining formals to its right child. The caller resumes after both return. Joined success requires success from both children. The `parallel` form names the operands of each child and the continuation for each combination of outcomes, including failure to start.
 
 The [fork-outcome study](../design/protocol-obligations/fork/README.md) separately proves when one conjunction bit can recover two workers' exact return states: if all four outcome pairs are independently possible and the bit is the only observation, each worker must return the same state on both exits. This is not an equivalence for every checker admission. Its two-bit native adapter is an experiment, not a production instruction or ABI.
 
@@ -1509,7 +1505,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
 | [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in System and typed storage. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. | scalar-0-only |
-| [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow, including word-only leaf calls between partitioned and typed local frames | scalar-0-only |
+| [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-copyable-outcome-subset | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields. | copyable-outcome-word-boundary |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | bounded-synchronous-and-view-dependent-owners | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload. | bounded-owners-and-private-typed-units |
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | private-incoming-view-duty-and-operation-continuations | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; a private one-field scoped wrapper may retain the identical immutable view; a wrapper declared via a field requires a direct projection of that exact field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Typed-storage joins use distinct slots for custody transfers and borrowed views. Workers may borrow incoming word spans, compatible byte views, and shared references or slices of word, f32, or f64 until both arms join. Direct local captures and typed views of resources remain excluded. A generic joined reader infers the scalar element requirement and passes it to its callers. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing. Scoped resident edits check child-relative indices and restore the current element and state on each ordinary exit. A statically bound method may borrow one mutable child or two distinct children. Each keeps its relative bounds and returns to the caller on either ordinary exit. Rotating two adjacent occupied runs requires exclusive sparse storage and checks both bounds and occupancy before any write. Two runtime-selected disjoint ranges lend their exact windows of one buffer or live child in request order. | private-typed-unit-only |
@@ -1569,7 +1565,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/NativeMain.lean](../NativeMain.lean) |
 | [core/RustHostMain.lean](../RustHostMain.lean) |
 | [core/Vive/Frontend.lean](../Vive/Frontend.lean) |
-| [core/Vive/Frontend/Parser.lean](../Vive/Frontend/Parser.lean) |
+| [core/Vive/Frontend/ModelSource.lean](../Vive/Frontend/ModelSource.lean) |
 | [core/Vive/Frontend/Frames.lean](../Vive/Frontend/Frames.lean) |
 | [core/Vive/SourceSlots.lean](../Vive/SourceSlots.lean) |
 | [core/Vive/SourceFiles.lean](../Vive/SourceFiles.lean) |
@@ -1592,7 +1588,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/ScopedTraversal.lean](../Vive/ScopedTraversal.lean) |
 | [core/Vive/ScopedTraversalRust.lean](../Vive/ScopedTraversalRust.lean) |
 | [core/Vive/Values/IR.lean](../Vive/Values/IR.lean) |
-| [core/Vive/Values/Syntax.lean](../Vive/Values/Syntax.lean) |
+| [core/Vive/Frontend/Model.lean](../Vive/Frontend/Model.lean) |
 | [core/Vive/Values/Syntax/CallResults.lean](../Vive/Values/Syntax/CallResults.lean) |
 | [core/Vive/Values/ScalarInputs.lean](../Vive/Values/ScalarInputs.lean) |
 | [core/Vive/Values/Aliases.lean](../Vive/Values/Aliases.lean) |
@@ -2249,8 +2245,18 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Compiler/Native.lean](../Vive/Compiler/Native.lean) |
 | [core/Vive/Compiler/Program.lean](../Vive/Compiler/Program.lean) |
 | [core/Vive/Compiler/Reference.lean](../Vive/Compiler/Reference.lean) |
-| [core/Vive/Compiler/Scope.lean](../Vive/Compiler/Scope.lean) |
-| [core/Vive/Compiler/WordCall.lean](../Vive/Compiler/WordCall.lean) |
 | [core/Vive/Source/Module.lean](../Vive/Source/Module.lean) |
-| [core/Vive/Compiler/Declarations.lean](../Vive/Compiler/Declarations.lean) |
+| [core/Vive/Source/Signature.lean](../Vive/Source/Signature.lean) |
+| [core/Vive/Source/Call.lean](../Vive/Source/Call.lean) |
+| [core/Vive/Frontend/Layouts.lean](../Vive/Frontend/Layouts.lean) |
+| [core/Vive/Frontend/Capabilities.lean](../Vive/Frontend/Capabilities.lean) |
+| [core/Vive/Compiler/Scheduler.lean](../Vive/Compiler/Scheduler.lean) |
+| [core/Vive/Compiler/Service.lean](../Vive/Compiler/Service.lean) |
+| [core/Vive/Compiler/ServiceC.lean](../Vive/Compiler/ServiceC.lean) |
+| [core/Vive/Values/Check/Capabilities.lean](../Vive/Values/Check/Capabilities.lean) |
+| [core/Vive/Values/Check/Dispatch.lean](../Vive/Values/Check/Dispatch.lean) |
+| [core/Vive/Values/Native/FrameWorkers.lean](../Vive/Values/Native/FrameWorkers.lean) |
+| [core/runtime/runtime.h](../runtime/runtime.h) |
+| [core/Vive/Values/Reference/Scheduler.lean](../Vive/Values/Reference/Scheduler.lean) |
+| [core/runtime/frame-values.h](../runtime/frame-values.h) |
 <!-- sources:end -->

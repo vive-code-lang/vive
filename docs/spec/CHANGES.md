@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.76 - procedure frames and calls
+
+VC-002 and VC-005 define the same operand binding for data and protocol procedures. Ordinary calls can reorder named locations, mutate a private by-value copy and pass owners, borrowed windows or grants through nested calls. The host signature selects a scalar result or a service report. A closed scalar main can request a full report with `--observe`. Surface continues to emit its declared word and byte-view interfaces.
+
 ## 0.1-draft.75 - linked Core procedures
 
 VC-002 admits partitioned and typed-slot declarations in one module graph. A caller can use a word-only leaf in either frame convention when its entry, both exits and operations are representable. Visibility and host grants still belong to the authored declaration. Surface syntax and host ABIs retain their existing contracts. The mixed-call integration checks both call directions, both C ABIs, refusal and private visibility.
@@ -1812,3 +1816,5 @@ Interface review at `6a7b7a56d0106a1ab79e573733b0815f32204149`: Review C82 Core 
 Interface review at `b5c39cf524371a22ba7f6c7179cfa6a43f317299`: Reviewed b5c39cf5: byte-view transfer/join definitions moved verbatim to FixedByteFacts with unchanged graph solver; fixed-byte and collection receivers preserve their algorithms and expectations with adjusted roots. Include direct definition/unit/integration/model paths. Public language contracts, grammar, native ABI and admission remain unchanged.
 
 Interface review at `904b23f05ffc209610ec3ebcb64050443a7d44b6`: Reviewed linked storage vocabulary, shared checked procedures and word operations, call-window operands, frame admission, host grants and C export behavior. Compared all 944 pre-existing Core source cases with the previous compiler.
+
+Interface review at `d1415cb5db12f853fe93f5bc3da1c165b61b1fbb`: Reviewed the common procedure frontend, named slot and capability bindings, ownership and loan admission, scheduler projection, callable and service memory, and native frame layout at this revision. Checked the previous 946-source admission corpus and compared all 48 service receipts.

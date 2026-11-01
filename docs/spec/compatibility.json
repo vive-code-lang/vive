@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.75",
+  "edition": "0.1-draft.76",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 86,
-  "core_reviewed_commit": "904b23f05ffc209610ec3ebcb64050443a7d44b6",
+  "contract_revision": 87,
+  "core_reviewed_commit": "d1415cb5db12f853fe93f5bc3da1c165b61b1fbb",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -29,7 +29,7 @@
       "id": "VC-002",
       "title": "Evaluation and control",
       "surface_status": "scalar-0-subset",
-      "core_status": "checked graphs, calls, loops and dispatch; bounded structured scalar lowering; a checked storage word can initialize a private binding once on entry across ordinary control flow, including word-only leaf calls between partitioned and typed local frames",
+      "core_status": "linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -3768,10 +3768,10 @@
       "kind": "positive",
       "check": "check-exe",
       "run": true,
-      "expected_word": 27,
       "contracts": [
         "VC-003"
-      ]
+      ],
+      "expected_result": 27
     },
     {
       "id": "shared-call-owner",
@@ -3853,7 +3853,7 @@
       "kind": "positive",
       "check": "check-exe",
       "run": true,
-      "note": "Partitioned main calls a typed word leaf. The integration test checks both result words, the reverse call and the native exports.",
+      "note": "An implicit call supplies named word operands. The integration suite checks private copies, reordered banks, FIFO exchange, refusal and callable C exports.",
       "contracts": [
         "VC-001",
         "VC-002",

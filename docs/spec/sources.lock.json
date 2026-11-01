@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "904b23f05ffc209610ec3ebcb64050443a7d44b6",
+  "reviewed_commit": "d1415cb5db12f853fe93f5bc3da1c165b61b1fbb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -22,7 +22,7 @@
       "path": "core/Vive/Frontend.lean"
     },
     {
-      "path": "core/Vive/Frontend/Parser.lean"
+      "path": "core/Vive/Frontend/ModelSource.lean"
     },
     {
       "path": "core/Vive/Frontend/Frames.lean"
@@ -91,7 +91,7 @@
       "path": "core/Vive/Values/IR.lean"
     },
     {
-      "path": "core/Vive/Values/Syntax.lean"
+      "path": "core/Vive/Frontend/Model.lean"
     },
     {
       "path": "core/Vive/Values/Syntax/CallResults.lean"
@@ -2062,17 +2062,47 @@
       "path": "core/Vive/Compiler/Reference.lean"
     },
     {
-      "path": "core/Vive/Compiler/Scope.lean"
-    },
-    {
-      "path": "core/Vive/Compiler/WordCall.lean"
-    },
-    {
       "path": "core/Vive/Source/Module.lean"
     },
     {
-      "path": "core/Vive/Compiler/Declarations.lean"
+      "path": "core/Vive/Source/Signature.lean"
+    },
+    {
+      "path": "core/Vive/Source/Call.lean"
+    },
+    {
+      "path": "core/Vive/Frontend/Layouts.lean"
+    },
+    {
+      "path": "core/Vive/Frontend/Capabilities.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Scheduler.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Service.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/ServiceC.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/Capabilities.lean"
+    },
+    {
+      "path": "core/Vive/Values/Check/Dispatch.lean"
+    },
+    {
+      "path": "core/Vive/Values/Native/FrameWorkers.lean"
+    },
+    {
+      "path": "core/runtime/runtime.h"
+    },
+    {
+      "path": "core/Vive/Values/Reference/Scheduler.lean"
+    },
+    {
+      "path": "core/runtime/frame-values.h"
     }
   ],
-  "review_reason": "Reviewed linked storage vocabulary, shared checked procedures and word operations, call-window operands, frame admission, host grants and C export behavior. Compared all 944 pre-existing Core source cases with the previous compiler."
+  "review_reason": "Reviewed the common procedure frontend, named slot and capability bindings, ownership and loan admission, scheduler projection, callable and service memory, and native frame layout at this revision. Checked the previous 946-source admission corpus and compared all 48 service receipts."
 }

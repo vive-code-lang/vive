@@ -45,7 +45,7 @@ and `lt i limit -> loop done` selects a successor.
 | `views buf program` | Execute a scoped view program against the actual buffer extent. |
 | `move src dst`, `clear slot`, `cleanup` | Transfer a slot, clear a word, or clean up a whole frame. |
 | `jump label`, `branch yes no`, `return ok/err` | Transfer control. An external branch may take either edge. |
-| `call f with a b -> ok err`, `tail f` | Pass the named frame prefix to a callee and retain the rest, or pass the entire frame in a tail call. |
+| `call f with a b -> ok err`, `tail f` | Bind the listed caller locations in callee order. A tail call forwards the callee’s outcome. |
 | `dispatch tag in f g with a b -> ok err` | Indirect call. Tags 0 and 1 select the listed functions. An unknown tag takes the failure edge or an optional third destination that retains the argument frame. |
 | `taildispatch tag in f g -> invalid` | Tail-call the selected procedure, or jump to the invalid-tag block. |
 | `fork f g with a b -> ok err` | Bind the listed slots to the left child and the remaining formals to the right. Join both before continuing. Success requires both children to return success. |
