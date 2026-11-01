@@ -1,0 +1,309 @@
+{
+  "status": "candidate-frozen-before-normal-profile-implementation",
+  "normal_byte_admission": false,
+  "profile": "scalar-0-readonly-bytes",
+  "raw_control_profile": "scalar-0",
+  "historical_internal_profile": "scalar-0-internal-byte-views",
+  "entry_file": "source.vive",
+  "accepted": [
+    {
+      "id": "no-provider-root",
+      "provider": null,
+      "entry": "run",
+      "files": {
+        "source.vive": "module byte_root; pub domain N=0..9; pub run(view input:Bytes,first:N,last:N)->Bool{return true;}\n"
+      },
+      "profile": "scalar-0-readonly-bytes",
+      "runtime": "unused-root"
+    },
+    {
+      "id": "no-provider-helper",
+      "provider": null,
+      "entry": "run",
+      "files": {
+        "source.vive": "module byte_helper; pub domain N=0..9; helper(view input:Bytes,first:N,last:N)->Bool{return true;} pub run(view input:Bytes,first:N,last:N)->Bool{return helper(input,first,last);}\n"
+      },
+      "profile": "scalar-0-readonly-bytes",
+      "runtime": "unused-root"
+    },
+    {
+      "id": "module-view",
+      "provider": null,
+      "entry": "run",
+      "files": {
+        "source.vive": "module byte_client; import lib.view as lib; pub domain N=0..9; pub run(view input:Bytes,first:N,last:N)->Bool{return lib.keep(input);}\n",
+        "lib/view.vive": "module lib.view; pub keep(view input:Bytes)->Bool{return true;}\n"
+      },
+      "profile": "scalar-0-readonly-bytes",
+      "runtime": "unused-root"
+    },
+    {
+      "id": "module-value-Bytes",
+      "provider": null,
+      "entry": "identity",
+      "files": {
+        "source.vive": "module value_client; import lib.value as value; pub identity(input:value.Bytes)->value.Bytes{return input;}\n",
+        "lib/value.vive": "module lib.value; pub domain Bytes=0..9;\n"
+      },
+      "profile": "scalar-0",
+      "runtime": null
+    },
+    {
+      "id": "provider-root",
+      "provider": "window-outcome-provider",
+      "entry": "run",
+      "files": {
+        "source.vive": "module root_probe; pub domain N=0..9; pub sum Reply{Err(N),Ok(N)} probe(last:N,view input:Bytes,first:N)->Reply; pub run(view input:Bytes,first:N,last:N)->Reply{return probe(last,input,first);}\n"
+      },
+      "profile": "scalar-0-readonly-bytes",
+      "runtime": "whole-root-probe"
+    },
+    {
+      "id": "provider-module",
+      "provider": "window-outcome-provider",
+      "entry": "run",
+      "files": {
+        "source.vive": "module module_probe; import lib.probe as lib; pub run(view input:Bytes,first:lib.N,last:lib.N)->lib.Reply{return lib.run(input,first,last);}\n",
+        "lib/probe.vive": "module lib.probe; pub domain N=0..9; pub sum Reply{Err(N),Ok(N)} probe(last:N,view input:Bytes,first:N)->Reply; pub run(view input:Bytes,first:N,last:N)->Reply{return probe(last,input[first..last],first);}\n"
+      },
+      "profile": "scalar-0-readonly-bytes",
+      "runtime": "window-probe"
+    },
+    {
+      "id": "domain-named-Bytes",
+      "provider": null,
+      "entry": "identity",
+      "files": {
+        "source.vive": "module byte_count_identity; domain Bytes=0..9; pub identity(value:Bytes)->Bytes {return value;}\n"
+      },
+      "profile": "scalar-0",
+      "runtime": null,
+      "unused_provider_equivalent": true
+    },
+    {
+      "id": "sum-named-Bytes",
+      "provider": null,
+      "entry": "identity",
+      "files": {
+        "source.vive": "module byte_sum_identity; pub domain N=0..9; pub sum Bytes { Err, Ok(N) } pub identity(value:Bytes)->Bytes {return value;}\n"
+      },
+      "profile": "scalar-0",
+      "runtime": null,
+      "unused_provider_equivalent": true
+    }
+  ],
+  "rejected": [
+    {
+      "id": "implicit-access",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub run(input:Bytes)->Bool{return true;}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "writable-access",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub run(edit input:Bytes)->Bool{return true;}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "consuming-access",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub run(take input:Bytes)->Bool{return true;}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "two-roots",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub run(view input:Bytes,view other:Bytes)->Bool{return true;}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "store-root",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub run(view input:Bytes)->Bool{saved:=input;return true;}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "rebind-root",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub run(view input:Bytes)->Bool{input=0;return true;}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "return-root",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub run(view input:Bytes)->Bytes{return input;}\n",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "view-in-outcome",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; pub sum Reply{Err,Ok(Bytes)} pub run(view input:Bytes)->Bool{return true;}\n",
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "mixed-resource",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; resource Handle; pub run(view input:Bytes)->Bool{return true;}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "inferred-root",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; helper(input)->Bool{return true;} pub run(view input:Bytes)->Bool{return helper(input);}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "missing-provider",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; sum Reply{Err,Ok} probe(view input:Bytes)->Reply; pub run(view input:Bytes)->Reply{return probe(input);}\n",
+      "diagnostic": "S_LIBRARY"
+    },
+    {
+      "id": "store-window",
+      "entry": "run",
+      "provider": "window-outcome-provider",
+      "source": "module rejected; domain N=0..9; sum Reply{Err(N),Ok(N)} probe(last:N,view input:Bytes,first:N)->Reply; pub run(view input:Bytes,first:N,last:N)->Reply{saved:=input[first..last];return probe(last,input,first);}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "window-to-source-helper",
+      "entry": "run",
+      "provider": null,
+      "source": "module rejected; domain N=0..9; helper(view input:Bytes)->Bool{return true;} pub run(view input:Bytes,first:N,last:N)->Bool{return helper(input[first..last]);}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "untyped-window-bounds",
+      "entry": "run",
+      "provider": "window-outcome-provider",
+      "source": "module rejected; domain N=0..9; sum Reply{Err(N),Ok(N)} probe(last:N,view input:Bytes,first:N)->Reply; pub run(view input:Bytes)->Reply{return probe(0,input[0..2],0);}\n",
+      "diagnostic": "S_VIEW"
+    },
+    {
+      "id": "scalar-result-byte-prototype",
+      "entry": "run",
+      "provider": "window-outcome-provider",
+      "source": "module rejected; domain N=0..9; probe(view input:Bytes)->Result[N,N]; pub run(view input:Bytes)->Result[N,N]{return probe(input);}\n",
+      "diagnostic": "S_LIBRARY"
+    }
+  ],
+  "providers": {
+    "window-outcome-provider": "surface/tests/libraries/borrowed-bytes/window-outcomes/provider.vive"
+  },
+  "reused_controls": [
+    "surface/tests/libraries/borrowed-bytes/window-outcomes/cases.json",
+    "surface/tests/libraries/borrowed-bytes/window-outcomes/guards.json",
+    "surface/tests/libraries/borrowed-bytes/av1/header-cases.json",
+    "surface/tests/libraries/borrowed-bytes/admission/compatibility.json"
+  ],
+  "unused_root_cases": [
+    {
+      "id": "empty",
+      "hex": "",
+      "inputs": [
+        0,
+        0
+      ],
+      "ok": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "bounded",
+      "hex": "01020304",
+      "inputs": [
+        1,
+        3
+      ],
+      "ok": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "inverted-unused",
+      "hex": "01020304",
+      "inputs": [
+        3,
+        1
+      ],
+      "ok": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "outside-unused",
+      "hex": "01020304",
+      "inputs": [
+        1,
+        5
+      ],
+      "ok": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "bad-domain-first",
+      "hex": "01020304",
+      "inputs": [
+        10,
+        2
+      ],
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "bad-domain-last",
+      "hex": "01020304",
+      "inputs": [
+        1,
+        10
+      ],
+      "ok": false,
+      "words": []
+    }
+  ],
+  "tools": [
+    "check",
+    "api",
+    "context",
+    "inline",
+    "shared",
+    "edit-inspect",
+    "edit-apply",
+    "core-api"
+  ],
+  "obligations": [
+    "Resolve declaration identity before builtin Bytes spelling,including qualified module types.",
+    "Source byte availability must not depend on an unused Core provider.",
+    "Core prototypes still require private explicit checked provider binding;no authority from API fingerprints.",
+    "One synchronous incoming read-only root per function;explicit view annotation;whole-root Source helper forwarding only.",
+    "Half-open windows only at Core prototypes,with independently guarded bounds and scalar snapshots.",
+    "Preserve preflight/provider Err/Fault distinctions,active domains,zero padding and false-output publication.",
+    "Preserve all existing scalar/word/owner/operation modes,raw control entrypoints and historical internal profile.",
+    "Check imported provider identity,complete dependency/edit revisions and exact foreign declaring-module grants.",
+    "Standalone run/build and pure export batches must reject byte profiles explicitly.",
+    "No mutable/stored/escaping view,resource mixture,automatic finalizer,new Core instruction,ABI,host grant or native proof."
+  ],
+  "pending": [
+    "Resource nominal named Bytes compatibility control.",
+    "Actual Source module/API/context/edit/host and runtime receivers;frozen diagnostics must be checked without accepting accidental implementation behavior.",
+    "Independent input/output alias,zero-length/overflow,stale edit/dependency,target-unavailable and foreign-grant campaigns.",
+    "Whole-agent token,compile/runtime and complete deployment size remain separately unmeasured."
+  ]
+}
