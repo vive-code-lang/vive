@@ -1,0 +1,44 @@
+[
+  {
+    "issue": 212,
+    "key": "vcr1-packed-u8-add",
+    "study_ids": [
+      "ffmpeg-port-vcr1-byte-lowering"
+    ],
+    "observations": [
+      "vector-add-guest-vcr1_decode_frame",
+      "vector-add-guest-vive_vcr1_row"
+    ],
+    "evidence": "vcr1-byte-lowering.json.gz",
+    "url": "https://github.com/vive-code-lang/vive/issues/212"
+  },
+  {
+    "issue": 213,
+    "key": "cyuv-registered-film-decode",
+    "study_ids": [
+      "ffmpeg-port-cyuv-films"
+    ],
+    "observations": [
+      "cyuv-resident",
+      "aura-resident",
+      "linked-callback-profile.json"
+    ],
+    "evidence": "cyuv-films.json.gz",
+    "url": "https://github.com/vive-code-lang/vive/issues/213"
+  },
+  {
+    "issue": 193,
+    "key": "finite-byte-grid-overlap",
+    "study_ids": [
+      "ffmpeg-port-cyuv-stride",
+      "ffmpeg-port-cyuv-stride-paired",
+      "ffmpeg-port-cyuv-stride-allocator"
+    ],
+    "observations": [
+      "direct-cyuv-planar-4x512-pitch-257",
+      "direct-cyuv-planar-4x4096-pitch-257"
+    ],
+    "evidence": "cyuv-stride-allocator-original.json.gz",
+    "url": "https://github.com/vive-code-lang/vive/issues/193"
+  }
+]

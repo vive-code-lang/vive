@@ -11,3 +11,5 @@ The five studies in `benchmarks/coverage/ffmpeg-older-registered-controls.json` 
 | `rpza-encoder` | Run the original default and palette-heavy encoding options on all 146 real movie frames. Compare the complete seekable MOV, packet counts and decoded RGB555 frames. |
 
 The same-process fixed-pitch null controls, the unequal-pitch allocator and the separately linked five-program schedule have distinct samples and denominators. Original FATE films remain external inputs.
+
+At 257:1 Cb pitch, the 26f1f3b4 shipping policy took 0.911 times the 8958907a parent’s complete registered frame time at 512 rows and 0.893 times at 4,096 rows in the original 17-block schedule. [Finite byte-grid overlap #193](https://github.com/vive-code-lang/vive/issues/193)
