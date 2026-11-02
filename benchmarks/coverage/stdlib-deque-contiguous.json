@@ -1,0 +1,23 @@
+[
+  {
+    "id": "stdlib-deque-marked-contiguous",
+    "source": "783c0d500be2ef0e769f42051193913746fb0e98:core/bench/deque-contiguous/README.md",
+    "title": "In-place deque normalization on a prepared 65,536-slot ring",
+    "metrics": ["marked guest instructions", "ordered resident digest"],
+    "evidence": [
+      "6fb234046ebd8bff56bf2dad48b54e02d557d637:core/bench/deque-contiguous/measure.vive",
+      "d07ccc8b20edba12cc4fc14d67a3a7166d9bf3da:core/bench/deque-contiguous/measure.rs",
+      "benchmarks/studies/stdlib/deque_contiguous/original.json",
+      "benchmarks/studies/stdlib/deque_contiguous/qualification.json",
+      "benchmarks/studies/stdlib/deque_contiguous/README.md"
+    ],
+    "cases": [
+      "deque-contiguous-already-contiguous", "deque-contiguous-shift-low",
+      "deque-contiguous-shift-high", "deque-contiguous-rotate-free",
+      "deque-contiguous-rotate-zero", "deque-contiguous-full-half", "deque-contiguous-full-coprime"
+    ],
+    "scope": "Seven original 65,536-slot ring geometries compare the earlier scalar cycle, the selected occupied block rotation and Rust 1.88 VecDeque::make_contiguous. The marker begins after construction and stops before every resident is drained. The optional 256- and 4,096-slot cohorts use the original driver and preserved selected/Rust observations. The native four-arm companion uses 512 slots.",
+    "requires": ["Linux x86-64 with AVX2, Lean 4.19.0, Clang 18, Rust 1.88.0, and Valgrind with headers"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/deque_contiguous/run.py"]}
+  }
+]
