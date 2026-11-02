@@ -1,0 +1,122 @@
+[
+  {
+    "id": "hash-occupancy-projection-instructions",
+    "title": "Forked keys and values guest instructions in a prepared hash map",
+    "source": "benchmarks/studies/stdlib/hash_projection/measure.py",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned frame"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_projection/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_projection/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-instructions.json.gz"
+    ],
+    "scope": "The original two-cursor key and value clients traverse exact dense, sparse, empty, singleton and partial map fixtures, using the recorded checked, Rust and Clang++ roles. The source catalog preserves 1052 historical marked observations and the original dynamic link dependencies.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_projection/measure.py",
+        "projection"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-capacity-instructions",
+    "title": "Occupancy scans across reserved capacities guest instructions in a prepared hash map",
+    "source": "benchmarks/studies/stdlib/hash_projection/measure.py",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned frame"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_projection/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_projection/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-instructions.json.gz"
+    ],
+    "scope": "Prepare 257 keys, optionally prune to 65, and traverse the original reserved maps with grouped, short-tail, linked and indexed occupancy cursors. The original table includes the per-implementation bucket geometry. The source catalog preserves 264 historical marked observations and the original dynamic link dependencies.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_projection/measure.py",
+        "capacity"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-edit-instructions",
+    "title": "Boxed insert, read and erase guest instructions in a prepared hash map",
+    "source": "benchmarks/studies/stdlib/hash_projection/measure.py",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned frame"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_projection/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_projection/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-instructions.json.gz"
+    ],
+    "scope": "Bracket the original prepared insertion, borrowed value read and erasure. The driver verifies every result against its literal expected frame and records its complete return width. The source catalog preserves 66 historical marked observations and the original dynamic link dependencies.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_projection/measure.py",
+        "edit"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-membership-instructions",
+    "title": "Fixed-home membership guest instructions in a prepared hash map",
+    "source": "benchmarks/studies/stdlib/hash_projection/measure.py",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned frame"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_projection/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_projection/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-instructions.json.gz"
+    ],
+    "scope": "Issue the original live, absent, checked-home and reused-first-bucket queries on the pruned 65-key map. Native lookup and the ordinary edit use separate windows. The source catalog preserves 17 historical marked observations and the original dynamic link dependencies.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_projection/measure.py",
+        "membership"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-pair-instructions",
+    "title": "Shared key and value pairs guest instructions in a prepared hash map",
+    "source": "benchmarks/studies/stdlib/hash_projection/measure.py",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned frame"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_projection/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_projection/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-instructions.json.gz"
+    ],
+    "scope": "Run the original ordinary, factored and occupancy-mask pair cursors on nine prepared fixtures. Each source returns the complete original pair frame. The source catalog preserves 27 historical marked observations and the original dynamic link dependencies.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_projection/measure.py",
+        "pair"
+      ]
+    }
+  }
+]
