@@ -1,0 +1,6 @@
+                 U memcpy
+                 U memset
+                 U vive_host_allocate
+                 U vive_host_deallocate
+                 U vive_rust_drop_doc
+0000000000000000 0000000000001040 T vive_typed_DocQueue_push_back_window

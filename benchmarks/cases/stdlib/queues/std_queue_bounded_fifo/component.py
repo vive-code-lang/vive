@@ -9,6 +9,7 @@ import statistics
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[5]
+RECEIPTS = ROOT / "benchmarks/studies/stdlib/queues/receipts/deque-window/results"
 REV = "9fce11ce46"
 ARMS = ("rust", "cpp", "composed", "window")
 WIDTHS = (1, 2, 65, 1025)
@@ -27,8 +28,8 @@ def expected(n, width):
     return h
 
 
-def receipt(name, revision=REV):
-    return subprocess.check_output(["git", "-C", ROOT, "show", f"{revision}:core/bench/deque-window/results/{name}"])
+def receipt(name):
+    return (RECEIPTS / name).read_bytes()
 
 
 def component(rows, arms):
@@ -48,7 +49,7 @@ def component(rows, arms):
 
 
 def saved_component(split):
-    data = receipt("split-entry/timing.jsonl.gz", "891a340f1") if split else receipt("timing.jsonl.gz")
+    data = receipt("split-entry/timing.jsonl.gz" if split else "timing.jsonl.gz")
     for line in gzip.decompress(data).splitlines():
         row = json.loads(line)
         if row["stage"] == "full":
@@ -68,7 +69,7 @@ def fresh_component(exe, calls, blocks, arms, split_exe):
 
 
 def application():
-    report = json.loads(receipt("application/summary.json"))
+    report = json.loads(gzip.decompress(receipt("application/summary.json.gz")))
     if report["state"] != "complete" or report["errors"]:
         raise ValueError("saved server cohort is incomplete")
     results = []
@@ -85,7 +86,7 @@ def application():
 def symbol_sizes():
     sizes = {}
     for name in ("old-window", "split-window", "raw-window"):
-        rows = receipt(f"split-entry/{name}.symbols", "891a340f1").decode().splitlines()
+        rows = receipt(f"split-entry/{name}.symbols").decode().splitlines()
         sizes[name] = {fields[3]: int(fields[1]) for fields in map(str.split, rows)
                        if len(fields) == 4 and fields[2] in ("T", "t")}
     return sizes

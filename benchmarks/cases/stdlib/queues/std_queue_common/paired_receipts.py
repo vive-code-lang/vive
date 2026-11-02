@@ -2,29 +2,27 @@
 import argparse
 from collections import defaultdict
 import csv
-import io
+import gzip
 import json
 from pathlib import Path
 import statistics
-import subprocess
 
 ROOT = Path(__file__).resolve().parents[5]
-PLACEMENT = "891a340f1:core/bench/heap-append/placement/"
+HEAP = "benchmarks/studies/stdlib/queues/receipts/heap-append/"
+PLACEMENT = HEAP + "placement/"
 STUDIES = {
-    "heap-placement": (PLACEMENT + "timings.tsv", "vive"),
-    "heap-trim": (PLACEMENT + "trim/timings.tsv", "vive"),
-    "heap-priority": ("891a340f1:core/bench/heap-append/priority-results/timings.tsv", "vive"),
+    "heap-placement": (PLACEMENT + "timings.tsv.gz", "vive"),
+    "heap-trim": (PLACEMENT + "trim/timings.tsv.gz", "vive"),
+    "heap-priority": (HEAP + "priority-results/timings.tsv.gz", "vive"),
     "deque-occupancy": ("core/bench/deque-gap/occupancy/qualified/timings.tsv", "checked"),
     "run-occupancy": ("core/bench/deque-gap/occupancy/run-metadata/timings.tsv", "checked"),
 }
 
 
 def table(source):
-    if ":" in source:
-        text = subprocess.check_output(["git", "-C", ROOT, "show", source], text=True)
-    else:
-        text = (ROOT / source).read_text()
-    return csv.DictReader(io.StringIO(text), delimiter="\t")
+    opener = gzip.open if source.endswith(".gz") else open
+    with opener(ROOT / source, "rt") as rows:
+        yield from csv.DictReader(rows, delimiter="\t")
 
 
 def regrade(source, control):
@@ -59,7 +57,7 @@ def main():
     if args.study == "heap-placement":
         result["allocation_traces"] = [
             {**{k: int(v) for k, v in row.items() if k not in ("case", "arm")}, "case": row["case"], "arm": row["arm"]}
-            for row in table(PLACEMENT + "allocator/allocations.tsv")
+            for row in table(PLACEMENT + "allocator/allocations.tsv.gz")
         ]
     print(json.dumps(result, indent=2))
 

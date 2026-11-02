@@ -995,7 +995,9 @@
       "9fce11ce46:core/bench/deque-window/results/RESULTS.md",
       "9fce11ce46:core/bench/deque-window/results/ratios.tsv",
       "9fce11ce46:core/bench/deque-window/results/timing.jsonl.gz",
-      "9fce11ce46:core/bench/deque-window/results/profile/README.md"
+      "9fce11ce46:core/bench/deque-window/results/profile/README.md",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/timing.jsonl.gz",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/profile/instructions.tsv"
     ],
     "cases": [
       "bounded-fifo-width-zero",
@@ -1026,7 +1028,9 @@
     "evidence": [
       "9fce11ce46:core/bench/deque-window/results/application/RESULTS.md",
       "9fce11ce46:core/bench/deque-window/results/application/summary.json",
-      "9fce11ce46:core/bench/deque-window/results/application/ratios.tsv"
+      "9fce11ce46:core/bench/deque-window/results/application/ratios.tsv",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/application/RESULTS.md",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/application/summary.json.gz"
     ],
     "cases": [
       "bounded-fifo-width-zero",
@@ -1077,7 +1081,9 @@
       "891a340f1:core/bench/heap-append/placement/README.md",
       "891a340f1:core/bench/heap-append/placement/timings.tsv",
       "891a340f1:core/bench/heap-append/placement/allocator/allocations.tsv",
-      "891a340f1:core/bench/heap-append/placement/variants.py"
+      "891a340f1:core/bench/heap-append/placement/variants.py",
+      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/timings.tsv.gz",
+      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/allocator/allocations.tsv.gz"
     ],
     "cases": [
       "append-words-equal-halves",
@@ -1113,7 +1119,7 @@
       "heap-placement-combined-owners-small-receiver",
       "heap-placement-combined-owners-reserved-small-receiver"
     ],
-    "scope": "Run all four input geometries on the ordinary checked library and on the archived geometric-reserve, backing-adoption and combined policies applied to the suite\u2019s common heap source. Each policy uses the same 512 original inputs and stock controls. The bounded replay compares 1,536 saved intervals and reports allocation request sizes, relocation and in-place resize counts.",
+    "scope": "Run all four input geometries on the ordinary checked library and on the archived geometric-reserve, backing-adoption and combined policies applied to the suite’s common heap source. Each policy uses the same 512 original inputs and stock controls. The bounded replay compares 1,536 saved intervals and reports allocation request sizes, relocation and in-place resize counts.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -1134,7 +1140,8 @@
       "891a340f1:core/bench/heap-append/placement/README.md",
       "891a340f1:core/bench/heap-append/placement/trim/timings.tsv",
       "891a340f1:core/bench/heap-append/placement/trim/ratios.tsv",
-      "891a340f1:core/bench/heap-append/placement/trim/run.py"
+      "891a340f1:core/bench/heap-append/placement/trim/run.py",
+      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/trim/timings.tsv.gz"
     ],
     "cases": [
       "append-words-small-donor",
@@ -1160,7 +1167,8 @@
     "evidence": [
       "891a340f1:core/bench/heap-append/priority-results/RESULTS.md",
       "891a340f1:core/bench/heap-append/priority-results/timings.tsv",
-      "891a340f1:core/bench/heap-append/priority-results/allocations.tsv"
+      "891a340f1:core/bench/heap-append/priority-results/allocations.tsv",
+      "benchmarks/studies/stdlib/queues/receipts/heap-append/priority-results/timings.tsv.gz"
     ],
     "cases": [
       "append-words-equal-halves",
@@ -1253,7 +1261,11 @@
       "891a340f1:core/bench/deque-window/results/split-entry/timing.jsonl.gz",
       "891a340f1:core/bench/deque-window/results/split-entry/old-window.symbols",
       "891a340f1:core/bench/deque-window/results/split-entry/split-window.symbols",
-      "891a340f1:core/bench/deque-window/results/split-entry/raw-window.symbols"
+      "891a340f1:core/bench/deque-window/results/split-entry/raw-window.symbols",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/timing.jsonl.gz",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/old-window.symbols",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/split-window.symbols",
+      "benchmarks/studies/stdlib/queues/receipts/deque-window/results/split-entry/raw-window.symbols"
     ],
     "cases": [
       "bounded-fifo-width-zero",
