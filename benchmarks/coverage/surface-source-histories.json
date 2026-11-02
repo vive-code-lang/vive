@@ -1,0 +1,76 @@
+[
+  {
+    "id": "surface-ownership-source-histories",
+    "title": "Ownership and cleanup source spellings across the original resource stages",
+    "source": "benchmarks/studies/surface/source_histories.py",
+    "metrics": [
+      "source_tokens"
+    ],
+    "cases": [],
+    "evidence": [
+      "71aff33e4:docs/spec/results/surface-owner-source.json",
+      "a556ccf6b:docs/spec/results/surface-owner-direct-source.json",
+      "0fde782ad:docs/spec/results/surface-owner-policy-source.json",
+      "779367cea:docs/spec/results/surface-owner-helper-source.json",
+      "7a3ab72bf:docs/spec/results/surface-retained-source.json",
+      "361a96025:docs/spec/results/surface-scope-screen.json",
+      "04d9963a5:docs/spec/results/surface-nested-source-partitions.json"
+    ],
+    "scope": "Count wrapped, direct, policy, helper, retained-input and scoped-candidate source, plus four partitions of the nested cleanup client. Each edition runs its original tokenizer and checks the recorded inputs. The two proposed scoped spellings are source-only candidates.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/source_histories.py",
+        "ownership"
+      ]
+    }
+  },
+  {
+    "id": "surface-collection-source-closures",
+    "title": "Authored collection clients and their complete transitive source inventories",
+    "source": "benchmarks/studies/surface/source_histories.py",
+    "metrics": [
+      "source_tokens"
+    ],
+    "cases": [],
+    "evidence": [
+      "3608d1240:docs/spec/results/surface-vector-counts.json",
+      "894a98d9c:docs/spec/results/surface-collection-instance-counts.json",
+      "4baa584f5:docs/spec/results/surface-opaque-resource-source.json",
+      "8d13e1164:docs/spec/results/surface-resource-reuse-source.json"
+    ],
+    "scope": "Run the original Vector, concrete-instance, opaque-resource and three-client sharing accountants on the corresponding qualified source. Preserve individual authored files, shared providers, builtin profiles and transitive closures under both tokenizers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/source_histories.py",
+        "collections"
+      ]
+    }
+  },
+  {
+    "id": "surface-operation-source-histories",
+    "title": "Private operation forwarding, body and continuation source accounts",
+    "source": "benchmarks/studies/surface/source_histories.py",
+    "metrics": [
+      "source_tokens"
+    ],
+    "cases": [],
+    "evidence": [
+      "99ac8a076:docs/spec/results/surface-operation-forwarding-counts.json",
+      "dc3dc5968:docs/spec/results/surface-operation-body-counts.json",
+      "3fea5f5fd:docs/spec/results/surface-operation-continuation-counts.json"
+    ],
+    "scope": "Run the original public private-forwarding and body/continuation accountants. Both native/reference evidence records, the actual client and adapter, provider, driver and observation inventory are accounted at their original published revisions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/source_histories.py",
+        "operations"
+      ]
+    }
+  }
+]

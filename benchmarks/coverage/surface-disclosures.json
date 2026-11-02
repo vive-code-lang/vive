@@ -1,0 +1,75 @@
+[
+  {
+    "id": "surface-provider-edit-payloads",
+    "title": "Original provider-bound editor requests, replies and disclosed source",
+    "source": "benchmarks/studies/surface/disclosure_costs.py",
+    "metrics": [
+      "source_tokens",
+      "source_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/provider-bound-edits/costs.json",
+      "docs/research/results/provider-bound-edits/rechecks/recheck-matched.json",
+      "docs/research/results/provider-bound-edits/compiled/compiled-matched.json"
+    ],
+    "cases": [],
+    "scope": "Recount the actual archived editor wire messages and disclosed source parts under both original tokenizers. Preserve message boundaries, UTF-8 byte counts, the exchange subtotal and total disclosed. The complete graph, map, C and object extents were equality controls in those original timing runs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/disclosure_costs.py",
+        "provider"
+      ]
+    }
+  },
+  {
+    "id": "surface-early-editor-exchanges",
+    "title": "Original selected, dependency, formatted and full editor exchanges",
+    "source": "benchmarks/studies/surface/disclosure_costs.py",
+    "metrics": [
+      "source_tokens",
+      "source_bytes"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-context-cost.json",
+      "docs/spec/results/surface-context-dependencies.json",
+      "docs/spec/results/surface-context-formats.json",
+      "docs/spec/results/surface-authoring.json"
+    ],
+    "cases": [],
+    "scope": "Retokenize the actual early full/selected, dependency and structured/source/auto exchanges. Reproduce UTF-8 reply sizes and cold totals with the exact pinned provider text. Freshly invoke the original full and single-entry Surface API CLI.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/disclosure_costs.py",
+        "editor"
+      ]
+    }
+  },
+  {
+    "id": "surface-export-invocation-tokens",
+    "title": "Original export command, response and AV1 header source tokens",
+    "source": "benchmarks/studies/surface/disclosure_costs.py",
+    "metrics": [
+      "source_tokens"
+    ],
+    "evidence": [
+      "docs/research/results/export-groups/public-costs.json",
+      "docs/research/results/export-groups/public-costs-deferred.json",
+      "docs/research/results/borrowed-byte-calls/header-source-counts.json",
+      "docs/research/results/borrowed-byte-calls/header-costs.json"
+    ],
+    "cases": [],
+    "scope": "Recount the actual first complete separate/group emit commands and stdout on both public export revisions. Recount the AV1 header client, normalized import and recorded iteration-zero commands, with its original source and provider.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/disclosure_costs.py",
+        "exports"
+      ]
+    }
+  }
+]
