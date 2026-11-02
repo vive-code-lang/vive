@@ -343,5 +343,59 @@
         "port-vcr1-four-row"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vcr1-decode",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-decode/study.json",
+    "title": "ATI VCR1 registered decoder, whole AVI commands and marked guest work",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "Ir",
+      "Bc",
+      "Bcm",
+      "Bi",
+      "Bim",
+      "complete active YUV410P planes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-decode/study.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/vcr1-decode.json.gz"
+    ],
+    "cases": [
+      "scalar-pair-resident",
+      "scalar-pair-file",
+      "scalar-pair-stdin",
+      "scalar-pair-guest-vcr1_decode_frame",
+      "scalar-pair-guest-vive_vcr1_row",
+      "scalar-pair-guest-vive_vcr1_pairs",
+      "pair-phase-resident",
+      "pair-phase-file",
+      "pair-phase-stdin",
+      "pair-phase-guest-vcr1_decode_frame",
+      "pair-phase-guest-vive_vcr1_row",
+      "carry-store-resident",
+      "carry-store-file",
+      "carry-store-stdin",
+      "carry-store-guest-vcr1_decode_frame",
+      "carry-store-guest-vive_vcr1_row"
+    ],
+    "scope": "Decode all 128 real packets through three original scalar, pair-table, phase and carry/store cohorts. The guest jobs observe the marked decoder or checked row in a one-pass resident. Verify every active YUV410P byte.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build vcr1-decode --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vcr1-decode"
+      ]
+    }
   }
 ]
