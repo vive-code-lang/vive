@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# X11 XWDFileHeader and XWDColor fields are always in network byte order.
+import ../../../core/std/byte_ranges.vive
+
+bytefields XwdHeader 100 length:u32be@0 version:u32be@4 layout:u32be@8 depth:u32be@12 width:u32be@16 height:u32be@20 xoffset:u32be@24 order:u32be@28 unit:u32be@32 bitorder:u32be@36 pad:u32be@40 bpp:u32be@44 pitch:u32be@48 visual:u32be@52 red:u32be@56 green:u32be@60 blue:u32be@64 component:u32be@68 entries:u32be@72 colors:u32be@76 window_w:u32be@80 window_h:u32be@84
+bytefields XwdColor 12 pixel:u32be@0 red:u16be@4 green:u16be@6 blue:u16be@8 flags:u8@10
+
+proc xwd_shape in src:bytes head?:word w?:word h?:word ok = head w h err =
+  locals size:word version:word
+  stage results
+  bytes.len size src
+  bytes.read head src XwdHeader.length ?
+  le XwdHeader.extent head ?
+  le head size ?
+  bytes.read version src XwdHeader.version ?
+  eq version 7 ?
+  bytes.read w src XwdHeader.width ?
+  bytes.read h src XwdHeader.height ?
+  return ok
+end
+
+private proc xwd_quantum in q:word ok = err =
+  eq q 8 -> done bigger
+bigger: eq q 16 -> done last
+last: eq q 32 ?
+done: return ok
+end
+
+# Tags translate the host pixel enum. RGB555/565 pairs use the low bit
+# for endianness and the next bit for BGR, independent of host byte order.
+proc xwd_format in tag:word depth?:word bpp?:word pad?:word visual?:word be?:word red?:word green?:word blue?:word colors?:word ok = depth bpp pad visual be red green blue colors err =
+  locals flags:word swap:word tmp:word
+  stage results
+  set red 0
+  set green 0
+  set blue 0
+  set colors 0
+  set be 0
+  set pad 8
+  set visual 0
+  eq tag 0 -> mono gray
+mono: set be 1
+  set depth 1
+  set bpp 1
+  return ok
+gray: eq tag 1 -> gray8 palette
+gray8: set depth 8
+  set bpp 8
+  return ok
+palette: lt tag 7 else truecolor
+  set visual 3
+  set colors 256
+  set bpp 8
+  select.eq depth tag 5 4 8
+  select.eq depth tag 6 4 depth
+  return ok
+truecolor: set visual 4
+  lt tag 15 else words
+  sub flags tag 7
+  and be flags 1
+  and swap flags 2
+  set bpp 16
+  set pad 16
+  set blue 31
+  lt tag 11 -> five six
+five: set depth 15
+  set red 0x7c00
+  set green 0x3e0
+  jump masks
+six: set depth 16
+  set red 0xf800
+  set green 0x7e0
+masks: eq swap 0 -> done reverse
+reverse: set tmp red
+  set red blue
+  set blue tmp
+done: return ok
+words: le tag 20 ?
+  set depth 24
+  set pad 32
+  set red 0xff0000
+  set green 0xff00
+  set blue 0xff
+  lt tag 17 -> triple quad
+triple: sub be tag 15
+  set bpp 24
+  return ok
+quad: sub flags tag 17
+  and be flags 1
+  and swap flags 2
+  set bpp 32
+  jump masks
+end
+
+proc xwd_row_extent in width:word bpp:word pad:word active?:word pitch?:word ok = active pitch err =
+  locals bits:word rounded:word mask:word
+  stage results
+  mul bits width bpp
+  add active bits 7
+  shr active active 3
+  sub mask pad 1
+  add rounded bits mask
+  xor mask mask 0xffffffffffffffff
+  and rounded rounded mask
+  shr pitch rounded 3
+  return ok
+end
+
+# Unsupported X11 layouts retain PATCHWELCOME; malformed fields retain INVALIDDATA.
+proc xwd_decode_layout in src:bytes head:word w:word h:word invalid:word unsupported:word tag?:word active?:word pitch?:word data?:word colors?:word reverse?:word code?:word ok = tag active pitch data colors reverse code err =
+  locals layout:word depth:word bits:word q:word order:word be:word pad:word min?:word row?:word visual:word off:word size:word available:word needed:word red:word green:word blue:word a:word b:word flip:word
+  stage results
+  set tag 0
+  set active 0
+  set pitch 0
+  set data 0
+  set colors 0
+  set reverse 0
+  set code invalid
+  bytes.read layout src XwdHeader.layout ?
+  le layout 2 else done
+  bytes.read depth src XwdHeader.depth ?
+  lt 0 depth else done
+  le depth 32 else done
+  bytes.read off src XwdHeader.xoffset ?
+  eq off 0 else missing
+  bytes.read be src XwdHeader.order ?
+  le be 1 else done
+  bytes.read order src XwdHeader.bitorder ?
+  le order 1 else done
+  bytes.read q src XwdHeader.unit ?
+  call xwd_quantum q else done
+  bytes.read pad src XwdHeader.pad ?
+  call xwd_quantum pad else done
+  bytes.read bits src XwdHeader.bpp ?
+  lt 0 bits else done
+  le bits 32 else done
+  bytes.read colors src XwdHeader.colors ?
+  le colors 256 else done
+  call xwd_row_extent w bits pad row min ?
+  set active row
+  bytes.read pitch src XwdHeader.pitch ?
+  le min pitch else done
+  mul off colors XwdColor.extent
+  add data head off
+  bytes.len size src
+  le data size else done
+  sub available size data
+  mul needed h pitch
+  le needed available else done
+  eq layout 2 else missing
+  bytes.read visual src XwdHeader.visual ?
+  lt visual 2 -> gray color
+gray: eq bits 1 -> mono gray8
+mono: eq depth 1 else missing
+  xor reverse order 1
+  eq be order -> accept swapped_unit
+swapped_unit: shr flip q 3
+  sub flip flip 1
+  add off active flip
+  xor a flip 0xffffffffffffffff
+  and off off a
+  le off pitch else done
+  shl flip flip 1
+  or reverse reverse flip
+  jump accept
+gray8: eq bits 8 else done
+  eq depth 8 else missing
+  set tag 1
+  jump accept
+color: lt visual 4 -> indexed direct
+indexed: eq bits 8 else missing
+  set tag 2
+  jump accept
+direct: le visual 5 else done
+  bytes.read red src XwdHeader.red ?
+  bytes.read green src XwdHeader.green ?
+  bytes.read blue src XwdHeader.blue ?
+  eq bits 16 -> half wide
+half: eq depth 15 -> five six
+five: set tag 7
+  set a 0x7c00
+  set b 0x1f
+  eq green 0x3e0 else missing
+  jump identify
+six: eq depth 16 else missing
+  set tag 11
+  set a 0xf800
+  set b 0x1f
+  eq green 0x7e0 else missing
+identify: eq red a -> normal inverted
+normal: eq blue b else missing
+  add tag tag be
+  jump accept
+inverted: eq red b else missing
+  eq blue a else missing
+  add tag tag 2
+  add tag tag be
+  jump accept
+wide: eq bits 24 -> triple quad
+quad: eq bits 32 else done
+  set tag 17
+  jump rgb
+triple: set tag 15
+rgb: eq green 0xff00 else missing
+  eq red 0xff0000 -> normal_rgb reversed_rgb
+normal_rgb: eq blue 0xff else missing
+  set flip 0
+  jump rgb_tag
+reversed_rgb: eq red 0xff else missing
+  eq blue 0xff0000 else missing
+  set flip 1
+rgb_tag: eq bits 24 -> triple_tag quad_tag
+triple_tag: xor be be flip
+  add tag tag be
+  jump accept
+quad_tag: shl flip flip 1
+  add tag tag flip
+  add tag tag be
+accept: set code 0
+  return ok
+missing: set code unsupported
+done: return ok
+end
+
+proc xwd_write_header in dst:mutbytes w:word h:word tag:word pitch:word ok = err =
+  locals depth?:word bits?:word pad?:word visual?:word be?:word red?:word green?:word blue?:word colors?:word order:word
+  call xwd_format tag depth bits pad visual be red green blue colors ?
+  call byte_fill dst 0 111 0 ?
+  bytes.write dst XwdHeader.length 111 ?
+  bytes.write dst XwdHeader.version 7 ?
+  bytes.write dst XwdHeader.layout 2 ?
+  bytes.write dst XwdHeader.depth depth ?
+  bytes.write dst XwdHeader.width w ?
+  bytes.write dst XwdHeader.height h ?
+  bytes.write dst XwdHeader.order be ?
+  bytes.write dst XwdHeader.unit 32 ?
+  select.eq order tag 0 1 0
+  bytes.write dst XwdHeader.bitorder order ?
+  bytes.write dst XwdHeader.pad pad ?
+  bytes.write dst XwdHeader.bpp bits ?
+  bytes.write dst XwdHeader.pitch pitch ?
+  bytes.write dst XwdHeader.visual visual ?
+  bytes.write dst XwdHeader.red red ?
+  bytes.write dst XwdHeader.green green ?
+  bytes.write dst XwdHeader.blue blue ?
+  bytes.write dst XwdHeader.component 8 ?
+  bytes.write dst XwdHeader.entries colors ?
+  bytes.write dst XwdHeader.colors colors ?
+  bytes.write dst XwdHeader.window_w w ?
+  bytes.write dst XwdHeader.window_h h ?
+  bytes.write dst 100 u64be 0x6c61766378776465 ?
+  bytes.write dst 108 u16be 0x6e63 ?
+  return ok
+end

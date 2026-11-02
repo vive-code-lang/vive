@@ -1,0 +1,81 @@
+{
+  "id": "xwd",
+  "title": "X Window Dump registered codec and complete FFmpeg transcodes",
+  "port": "xwd_images",
+  "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "upstream": "FFmpeg 8.1.1",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "b1852c92a205261ef05edbbfbaa018a4d6d3d21f",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/values.h",
+        "core/std/bit_reverse.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avutil/overlap_view.h",
+        "ports/ffmpeg/avutil/systematic_palette.vive",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/xwd_images/README.md",
+        "ports/ffmpeg/xwd_images/build.py",
+        "ports/ffmpeg/xwd_images/decode.h",
+        "ports/ffmpeg/xwd_images/decode.vive",
+        "ports/ffmpeg/xwd_images/encode.h",
+        "ports/ffmpeg/xwd_images/encode.vive",
+        "ports/ffmpeg/xwd_images/ffmpeg.patch",
+        "ports/ffmpeg/xwd_images/native-fixes.patch",
+        "ports/ffmpeg/xwd_images/pixels.vive",
+        "ports/ffmpeg/xwd_images/view.h",
+        "ports/ffmpeg/xwd_images/wire.vive",
+        "ports/ffmpeg/xwd_images/xwd_vive.h"
+      ],
+      "directory": "source"
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "repaired": "repaired/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "scope": "Encode and decode X.org 319\u00d7187 indexed and direct framebuffers. Each complete command decodes or transcodes 16 images from a file or pipe.",
+  "xorg": {
+    "xorg-319x187-8": [
+      "pal8",
+      319,
+      187,
+      319
+    ],
+    "xorg-319x187-24": [
+      "bgra",
+      319,
+      187,
+      1276
+    ]
+  },
+  "configure": [
+    "--disable-autodetect",
+    "--disable-everything",
+    "--disable-debug",
+    "--disable-doc",
+    "--disable-ffplay",
+    "--enable-pic",
+    "--enable-protocol=file,pipe",
+    "--enable-demuxer=image2,image2pipe,rawvideo,image_xwd_pipe",
+    "--enable-muxer=image2,image2pipe,rawvideo,framecrc,framemd5,null,crc",
+    "--enable-decoder=xwd,rawvideo,pgmyuv",
+    "--enable-encoder=xwd,rawvideo,pgmyuv",
+    "--enable-parser=xwd",
+    "--enable-filter=scale,format,setpts"
+  ],
+  "feature": "--enable-libvive-xwd-images",
+  "header": "xwd_vive.h"
+}

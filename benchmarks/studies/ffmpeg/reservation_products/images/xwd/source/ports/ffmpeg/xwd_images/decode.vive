@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import wire.vive
+
+resource XwdFrame read owner:word
+private foreign trusted nounwind proc dimensions c ff_xwd_dimensions in job:word w:word h:word code?:word ok = err = code
+private foreign trusted nounwind proc format c ff_xwd_format in job:word tag:word ok = err =
+private foreign trusted nounwind proc acquire c ff_xwd_get_frame in job:word code?:word ok = err = code
+private foreign trusted nounwind proc project c ff_xwd_output in job:word width:word height:word indexed:word ok = err =
+private foreign trusted nounwind proc palette c ff_xwd_read_map in job:word head:word count:word ok = err =
+private foreign trusted nounwind proc row c ff_xwd_read_row in job:word y:word at:word pitch:word reverse:word ok = err =
+private foreign trusted nounwind proc publish c ff_xwd_publish_frame in job:word ok = err =
+private foreign trusted nounwind proc discard c ff_xwd_discard_frame in job:word ok = err =
+
+proc xwd_decode_frame in job:word src:bytes skip:word invalid:word missing:word code?:word ok = code err =
+  locals w?:word h?:word head?:word tag?:word active?:word pitch?:word offset?:word colors?:word reverse?:word outcome?:word indexed:word at:word y:word size:word owner:word frame:XwdFrame
+  call xwd_shape src head w h else bad
+  call dimensions job w h code else done
+  call xwd_decode_layout src head w h invalid missing tag active pitch offset colors reverse outcome else bad
+  eq outcome 0 else failed
+  call format job tag else bad
+  bytes.len size src
+  eq skip 0 else skipped
+  call acquire job code else done
+  set owner job
+  pack frame owner
+  select.eq indexed tag 2 1 0
+  call project job active h indexed else cancel
+  eq indexed 0 else map
+  jump rows
+map: call palette job head colors else cancel
+rows: set y 0
+  set at offset
+scan: eq y h -> complete write
+write: call row job y at pitch reverse else cancel
+  add at at pitch
+  add y y 1
+  jump scan
+complete: set code size
+  unpack frame owner
+  call publish owner -> done
+skipped: set code size
+  return ok
+cancel: unpack frame owner
+  set code invalid
+  call discard owner -> done
+failed: set code outcome
+  return ok
+bad: set code invalid
+done: return ok
+end

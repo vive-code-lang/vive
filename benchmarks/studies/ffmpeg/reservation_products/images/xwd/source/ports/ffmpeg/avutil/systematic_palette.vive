@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Select RGB8, BGR8, RGB4_BYTE, BGR4_BYTE or gray in that order.
+# Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
+# RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
+proc ff_systematic_rgb in fmt:word index:word color?:word ok = color err =
+  locals red:word green:word blue:word
+  eq fmt 0 -> rgb8 isbgr8
+isbgr8: eq fmt 1 -> bgr8 isrgb4
+isrgb4: eq fmt 2 -> rgb4 isbgr4
+isbgr4: eq fmt 3 -> bgr4 gray
+rgb8: shr red index 5
+  mul red red 36
+  shr green index 2
+  and green green 7
+  mul green green 36
+  and blue index 3
+  mul blue blue 85
+  jump pack
+bgr8: shr blue index 6
+  mul blue blue 85
+  shr green index 3
+  and green green 7
+  mul green green 36
+  and red index 7
+  mul red red 36
+  jump pack
+rgb4: shr red index 3
+  mul red red 255
+  and blue index 1
+  mul blue blue 255
+  jump green4
+bgr4: shr blue index 3
+  mul blue blue 255
+  and red index 1
+  mul red red 255
+green4: shr green index 1
+  and green green 3
+  mul green green 85
+  jump pack
+gray: eq fmt 4 ?
+  set red index
+  set green index
+  set blue index
+pack: shl red red 16
+  shl green green 8
+  add red red green
+  add red red blue
+  and color red 0xffffff
+  return ok
+end
+

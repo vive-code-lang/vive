@@ -226,5 +226,81 @@
         "port-targa-bulk"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-xwd",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/xwd/study.json",
+    "title": "X Window Dump registered codec and complete FFmpeg transcodes",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/xwd/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/xwd.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "Encode and decode X.org 319×187 indexed and direct framebuffers. Each complete command decodes or transcodes 16 images from a file or pipe.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build xwd --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-xwd"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-xwd-tight",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/xwd-tight/study.json",
+    "title": "XWD palette and tight rectangle at fixed parser and CLI addresses",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/xwd-tight/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/xwd-tight.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "Four registered FFCodec descriptors rotate inside each process. Six implementations in one FFmpeg image process 16 numbered, file-streamed or stdin frames. The three separately installed native, signed and tight FFmpeg products process the same 16 numbered, file and stdin frames.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build xwd-tight --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-xwd-tight"
+      ]
+    }
   }
 ]
