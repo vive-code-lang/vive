@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
+from benchmarks.studies.core.pass_actor import build as build_pass_actor, write
 from benchmarks.toolchain_sources import issuer_lock, prepare_core, restore_program
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +15,6 @@ BEFORE = 'b5df8260c36f9208b1617c1a51c9fc84aace0bed'
 AFTER = 'c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd'
 PORTS = {'png': ('ports/ffmpeg/png_file.vive', 'png_file_crc'),
          'unary': ('core/std/bit_reader.vive', 'bits_unary_continue')}
-
-
-def write(path, content):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists() or path.read_text() != content:
-        path.write_text(content)
 
 
 def source_at(repo, revision, path):
@@ -44,15 +39,8 @@ def driver(unified):
 
 
 def actor(cache, role, core, lake):
-    folder = cache / 'native' / role
-    config = ['name = "word_pass"', 'version = "0.1.0"', '[[require]]', 'name = "vive"',
-              'path = ' + json.dumps(str(core.resolve()))]
-    config.extend(['[[lean_exe]]', 'name = "wordPass"', 'root = "NarrowPass"'])
-    write(folder / 'NarrowPass.lean', driver(role == 'after'))
-    write(folder / 'lean-toolchain', (core / 'lean-toolchain').read_text())
-    write(folder / 'lakefile.toml', '\n'.join(config) + '\n')
-    subprocess.run([lake, 'build', 'wordPass'], cwd=folder, check=True)
-    return folder / '.lake/build/bin/wordPass'
+    return build_pass_actor(cache / 'native' / role, core, package='word_pass',
+                            module='NarrowPass', program='wordPass', source=driver(role == 'after'), lake=lake)
 
 
 def programs(repo, cache, cases, unified):
