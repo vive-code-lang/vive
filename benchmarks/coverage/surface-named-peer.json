@@ -3,11 +3,52 @@
     "id": "surface-named-peer-artifacts",
     "title": "Independent named Defra policy composition and emitted C bytes",
     "source": "benchmarks/studies/surface/named_peer.py",
-    "metrics": ["generated C bytes", "accepted and refused native calls"],
-    "evidence": ["docs/spec/results/surface-named-exports-peer.json", "benchmarks/studies/surface/artifacts/named-peer/composed.vive"],
+    "metrics": [
+      "generated C bytes",
+      "accepted and refused native calls"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-named-exports-peer.json",
+      "benchmarks/studies/surface/artifacts/named-peer/composed.vive"
+    ],
     "cases": [],
     "scope": "The independent four-input caller composes the named array and document stream policies in both call modes. Its original 450 rows include 290 refusals preserving the output sentinel. Rebuild the public candidate and original Core issuer, emit both units, and compare GCC and Clang against the saved oracle.",
-    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/named_peer.py"]},
-    "command": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/named_peer.py", "--original"]}
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/named_peer.py"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/named_peer.py",
+        "--original"
+      ]
+    }
+  },
+  {
+    "id": "surface-named-rust-peer-artifacts",
+    "source": "benchmarks/studies/surface/named_rust.py",
+    "title": "Linked Rust wrappers for the original joined Defra policy and two-leaf caller",
+    "metrics": [
+      "artifact_bytes"
+    ],
+    "evidence": [
+      "64235e4df:docs/spec/results/surface-named-exports-rust-peer.json",
+      "4cbe835bf:ports/defradb/surface",
+      "benchmarks/studies/surface/artifacts/named-peer/host.rs"
+    ],
+    "cases": [],
+    "scope": "Compile the real c0364581 Rust exports for both 4cbe835bf named lowering modes. Link the original split and composed Rust callers at O3, record all six module extents and four dynamic-symbol sizes, and exercise their independent expected values and refusal sentinels alongside Clang and GCC C ABI callers. The full selector executes the 450-input grid per mode.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/named_rust.py"
+      ]
+    }
   }
 ]

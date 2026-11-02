@@ -33,8 +33,19 @@ def expected(kind, actual, event, inner):
     return True, 4 * compatible + action
 
 
+def emit_modules(candidate, mode, directory):
+    for output, entry in MODULES.items():
+        policy = candidate / "ports/defradb/surface" / (entry + ".vive")
+        subprocess.run([sys.executable, candidate / "surface/vive", "emit-core-export", policy, "--entry", entry,
+                        "--export-name", entry, "--calls", mode, "--output", directory / (output + ".vive")],
+                       check=True, stdout=sys.stderr)
+    source = directory / "composed.vive"
+    shutil.copyfile(JOIN, source)
+    return source
+
+
 def native(cc, unit, core, inputs):
-    library = unit.parent / (cc + ".so")
+    library = unit.parent / (Path(cc).name + ".so")
     subprocess.run([cc, "-O2", "-shared", "-fPIC", "-I", core / "runtime", unit, "-o", library], check=True)
     binary = ct.CDLL(str(library))
     call = binary.vive_composed_actions
@@ -73,13 +84,7 @@ def main():
         for mode in ("inline", "shared"):
             directory = work / mode
             directory.mkdir()
-            for output, entry in MODULES.items():
-                policy = candidate / "ports/defradb/surface" / (entry + ".vive")
-                subprocess.run([sys.executable, candidate / "surface/vive", "emit-core-export", policy, "--entry", entry,
-                                "--export-name", entry, "--calls", mode, "--output", directory / (output + ".vive")],
-                               check=True, stdout=sys.stderr)
-            source = directory / "composed.vive"
-            shutil.copyfile(JOIN, source)
+            source = emit_modules(candidate, mode, directory)
             unit = directory / "composed.c"
             with unit.open("wb") as out:
                 subprocess.run([*exporter, "export", source, "composed", "vive_composed_actions"], cwd=core,
