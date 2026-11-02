@@ -1,0 +1,164 @@
+[
+  {
+    "id": "stdlib-child-reversal-words-clock",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Reverse exclusive word children with the original vector source and issuer pair",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/README.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-intervals/reverse-words.json.gz"
+    ],
+    "cases": [
+      "std-slice-reverse-words-prefix",
+      "std-slice-reverse-words-siblings"
+    ],
+    "scope": "30 original comparison cells. Split one initialized vector and reverse one or both exclusive child slices. Fill and full owner/destination readback are outside the interval. The separately labeled compiler comparison holds the selected source fixed across both frozen Core issuers and includes the original independent Rust and Clang++ implementations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "reverse-words"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-child-reversal-owners-clock",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Reverse exclusive owning children with the matched two-word native layout",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/README.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-intervals/reverse-owners.json.gz"
+    ],
+    "cases": [
+      "std-slice-reverse-owners-prefix",
+      "std-slice-reverse-owners-siblings"
+    ],
+    "scope": "30 original comparison cells. Split one initialized vector and reverse one or both exclusive child slices. Fill and full owner/destination readback are outside the interval. The separately labeled compiler comparison holds the selected source fixed across both frozen Core issuers and includes the original independent Rust and Clang++ implementations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "reverse-owners"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-child-reversal-owner-width-clock",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Measure the earlier equal-width descriptor reversal in both link placements",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/README.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/issuer-patches.json.gz",
+      "core/bench/typed-slice-loans/lexical/results/child-reverse-descriptor-elapsed.tsv",
+      "benchmarks/studies/stdlib/ordered_intervals/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-intervals/reverse-width.json.gz"
+    ],
+    "cases": [
+      "std-slice-reverse-owners-prefix",
+      "std-slice-reverse-owners-siblings"
+    ],
+    "scope": "30 original comparison cells. Split one initialized vector and reverse one or both exclusive child slices. Fill and full owner/destination readback are outside the interval. The separately labeled compiler comparison holds the selected source fixed across both frozen Core issuers and includes the original independent Rust and Clang++ implementations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "reverse-width"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-partition-dedicated",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Split ordered collections using ranked, packed, one-walk and Rust treatments",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/README.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/issuer-patches.json.gz",
+      "core/bench/btree-order/results/split-off-partitions.tsv",
+      "benchmarks/studies/stdlib/ordered_intervals/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-intervals/partition-dedicated.json.gz"
+    ],
+    "cases": [
+      "btree-split-midpoint"
+    ],
+    "scope": "228 original comparison cells. Split one ordered map or set at a borrowed key, leaving both independent trees. Setup and complete ordered readback are outside the clock. The separately labeled compiler comparison holds the selected source fixed across both frozen Core issuers and includes the original independent Rust and Clang++ implementations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "partition-dedicated"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-partition-selected",
+    "source": "benchmarks/studies/stdlib/ordered_intervals/run.py",
+    "title": "Compare the joint ordered split with ranked, one-walk and Rust treatments",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired quartiles and median",
+      "child CPU and wall nanoseconds",
+      "complete word or owning payload result"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/ordered_intervals/README.md",
+      "benchmarks/studies/stdlib/ordered_intervals/originals.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-intervals/partition-selected.json.gz",
+      "benchmarks/studies/stdlib/ordered_intervals/shipping_split.py",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/ordered-intervals/shipping-split.json.gz"
+    ],
+    "cases": [
+      "btree-split-midpoint"
+    ],
+    "scope": "120 original comparison cells. Split one ordered map or set at a borrowed key, leaving both independent trees. Setup and complete ordered readback are outside the clock. The separately labeled compiler comparison holds the selected source fixed across both frozen Core issuers and includes the original independent Rust and Clang++ implementations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_intervals/run.py",
+        "partition-selected"
+      ]
+    }
+  }
+]
