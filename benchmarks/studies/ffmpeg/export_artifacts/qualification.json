@@ -5,6 +5,8 @@
       "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
       "objects": 32,
       "matched_fields": 144,
+      "source_c_line_positions": 48,
+      "source_c_line_matches": 48,
       "total_fields": 144,
       "elapsed_ns": 2281441008,
       "entries": [

@@ -4,7 +4,7 @@
     "source": "64e5a9889:ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
     "title": "Disc PCM literal forwarding code generation",
     "metrics": [
-      "source_c_bytes",
+      "source_c_bytes", "source_c_lines",
       "object_bytes",
       "machine_text_bytes",
       "historical_matches"
