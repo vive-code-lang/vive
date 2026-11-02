@@ -1,0 +1,13 @@
+--- a/ports/ffmpeg/dsd/fir.vive
++++ b/ports/ffmpeg/dsd/fir.vive
+@@ -113,6 +113,9 @@
+ 
+ # Grant the full six rows once. Every index is an eight-bit DSD octet.
+ proc dsd_translate in table:bytes src:bytes dst:mutbytes samples:word stride:word big:word recent:word prior:word out_recent?:word out_prior?:word ok = out_recent out_prior err =
+-  call translate table[0,12288] src dst samples stride big recent prior out_recent out_prior ?
++  eq big 0 -> little network
++little: call translate table[0,12288] src dst samples stride 0 recent prior out_recent out_prior ?
++  return ok
++network: call translate table[0,12288] src dst samples stride 1 recent prior out_recent out_prior ?
+   return ok
+ end

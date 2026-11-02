@@ -1,0 +1,157 @@
+--- a/ports/ffmpeg/dsd/build.py
++++ b/ports/ffmpeg/dsd/build.py
+@@ -11,6 +11,7 @@
+     include.mkdir(parents=True, exist_ok=True)
+     for name in ('dsd_vive.h', 'dsd_decoder.h'):
+         copyfile(HERE / name, include / name)
++    copyfile(HERE.parent / 'avutil' / 'overlap_view.h', include / 'overlap_view.h')
+     frame = HERE / 'frames.vive'
+     return archive_exports(out, native, runtime, cc, 'include/dsd_vive.h', 'libvive_dsd.a', (
+         (HERE / 'fir.vive', ('dsd_tables', 'dsd_translate_le', 'dsd_translate_be'), ()),
+--- a/ports/ffmpeg/dsd/dsd_decoder.h
++++ b/ports/ffmpeg/dsd/dsd_decoder.h
+@@ -1,5 +1,6 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
+ #include <dsd_vive.h>
++#include <overlap_view.h>
+ #include "libavutil/buffer_internal.h"
+ 
+ typedef struct DSDHistory {
+@@ -50,31 +51,41 @@
+     return 0;
+ }
+ 
+-static bool dsd_covers(const AVBufferRef *ref, const uint8_t *p, uint64_t n)
++static AVBufferRef *dsd_frame_ref(const AVFrame *frame, int i)
++{
++    return i < AV_NUM_DATA_POINTERS ? frame->buf[i] : frame->extended_buf[i - AV_NUM_DATA_POINTERS];
++}
++
++static bool dsd_covers(const AVFrame *frame, const AVBufferRef *ref, const uint8_t *p, size_t size)
+ {
+     if (!ref || !p || (ref->buffer->flags & AV_BUFFER_FLAG_READONLY))
+         return false;
+     uintptr_t offset = (uintptr_t)p - (uintptr_t)ref->data;
+-    return offset <= ref->size && n <= ref->size - offset;
+-}
+-
+-static bool dsd_has_output(const AVFrame *frame, int plane, const uint8_t *p, uint64_t size)
++    if (offset > ref->size || size > ref->size - offset)
++        return false;
++    if (av_buffer_is_writable(ref))
++        return true;
++    /* Multiple views in this frame can share one allocation. Every reference
++     * must belong to the frame while a worker holds its mutable plane. */
++    int owned = 0;
++    for (int i = 0; i < AV_NUM_DATA_POINTERS + frame->nb_extended_buf; ++i) {
++        AVBufferRef *other = dsd_frame_ref(frame, i);
++        owned += other && other->buffer == ref->buffer;
++    }
++    return owned == av_buffer_get_ref_count(ref);
++}
++
++static bool dsd_has_output(const AVFrame *frame, int plane, const uint8_t *p, size_t size)
+ {
+     AVBufferRef *first = av_frame_get_plane_buffer(frame, plane);
+-    if (dsd_covers(first, p, size))
++    if (dsd_covers(frame, first, p, size))
+         return true;
+     for (int i = 0; i < AV_NUM_DATA_POINTERS + frame->nb_extended_buf; ++i) {
+-        AVBufferRef *ref = i < AV_NUM_DATA_POINTERS ? frame->buf[i] : frame->extended_buf[i - AV_NUM_DATA_POINTERS];
+-        if (ref != first && dsd_covers(ref, p, size))
++        AVBufferRef *ref = dsd_frame_ref(frame, i);
++        if (ref != first && dsd_covers(frame, ref, p, size))
+             return true;
+     }
+     return false;
+-}
+-
+-static bool dsd_overlap(const uint8_t *a, uint64_t na, const uint8_t *b, uint64_t nb)
+-{
+-    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+-    return x <= y ? y - x < na : x - y < nb;
+ }
+ 
+ /* The native implementation also serves DST, WavPack and floating environments
+@@ -119,7 +130,7 @@
+     const double *table = ff_dsd_vive_table(low);
+     if (!vive_dsd_translate((const uint8_t *)table, 6 * 256 * sizeof(*table), src,
+                             job->packet->size - ch->start, ch->dst, n * sizeof(float),
+-                            n, ch->stride, HAVE_BIGENDIAN, ch->live.recent, ch->live.prior,
++                            n, ch->stride, ch->live.recent, ch->live.prior,
+                             &ch->next.recent, &ch->next.prior))
+         ch->next = dsd_native(&ch->live, src, ch->stride, ch->dst, n, low);
+     ch->done = 1;
+@@ -160,10 +171,10 @@
+         ch->stride = stride;
+         ch->dst = frame->extended_data[i];
+         ch->done = 0;
+-        if (!dsd_has_output(frame, i, ch->dst, bytes) || dsd_overlap(ch->dst, bytes, packet->data, packet->size))
++        if (!dsd_has_output(frame, i, ch->dst, bytes) || ff_vive_overlap_view(packet->data, packet->size, ch->dst, bytes).shared)
+             return false;
+         for (int j = 0; j < i; ++j)
+-            if (dsd_overlap(ch->dst, bytes, s->channel[j].dst, bytes))
++            if (ff_vive_overlap_view(s->channel[j].dst, bytes, ch->dst, bytes).shared)
+                 return false;
+     }
+     int ret = ctx->execute2(ctx, dsd_channel, job, NULL, channels);
+--- a/ports/ffmpeg/dsd/dsd_vive.h
++++ b/ports/ffmpeg/dsd/dsd_vive.h
+@@ -4,6 +4,8 @@
+ #include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
++
++/* Give the target-endian checked procedure the one FFmpeg ABI name. */
+ #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+ #define vive_dsd_translate_be vive_dsd_translate
+ #else
+@@ -14,7 +16,7 @@
+ bool vive_dsd_silence(uint64_t, uint64_t *);
+ bool vive_dsd_channel_layout(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+ bool vive_dsd_translate(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+-                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+ bool vive_dsd_receive(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool ff_vive_dsd_allocate(uint64_t, uint64_t, uint64_t *);
+ bool ff_vive_dsd_channels(uint64_t, uint64_t *, uint64_t *);
+--- a/ports/ffmpeg/dsd/fir.vive
++++ b/ports/ffmpeg/dsd/fir.vive
+@@ -73,10 +73,10 @@
+ # octets. A byte crosses the center of the symmetric filter exactly once.
+ private proc translate in table:bytes src:bytes dst:mutbytes samples:word stride:word big:word recent:word prior:word out_recent?:word out_prior?:word ok = out_recent out_prior err =
+   locals i:word at:word to:word byte:word flip:word bits:word sum:f64 sample:f32
+-  set i samples
++  set i 0
+   set at 0
+   set to 0
+-next: lt 0 i else done
++next: lt i samples else done
+   bytes.load byte src at ?
+   shr flip recent 40
+   and flip flip 255
+@@ -99,7 +99,7 @@
+   drop sample
+   add at at stride
+   add to to 4
+-  sub i i 1
++  add i i 1
+   jump next
+ done: set out_recent recent
+   set out_prior prior
+@@ -107,13 +107,12 @@
+ end
+ 
+ # Each native-endian root specializes the same mathematical filter.
+-proc dsd_translate_le in table:bytes src:bytes dst:mutbytes samples:word stride:word big:word recent:word prior:word out_recent?:word out_prior?:word ok = out_recent out_prior err =
++proc dsd_translate_le in table:bytes src:bytes dst:mutbytes samples:word stride:word recent:word prior:word out_recent?:word out_prior?:word ok = out_recent out_prior err =
+   call translate table[0,12288] src dst samples stride 0 recent prior out_recent out_prior ?
+   return ok
+ end
+ 
+-proc dsd_translate_be in table:bytes src:bytes dst:mutbytes samples:word stride:word big:word recent:word prior:word out_recent?:word out_prior?:word ok = out_recent out_prior err =
++proc dsd_translate_be in table:bytes src:bytes dst:mutbytes samples:word stride:word recent:word prior:word out_recent?:word out_prior?:word ok = out_recent out_prior err =
+   call translate table[0,12288] src dst samples stride 1 recent prior out_recent out_prior ?
+   return ok
+ end
+-

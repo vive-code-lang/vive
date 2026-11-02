@@ -1,0 +1,8 @@
+--- a/ports/ffmpeg/dsd/build.py
++++ b/ports/ffmpeg/dsd/build.py
+@@ -16,4 +16,4 @@
+         (HERE / 'fir.vive', ('dsd_tables', 'dsd_translate'), ()),
+         (frame, ('dsd_silence', 'dsd_channel_layout'), ()),
+         (frame, ('dsd_receive',), (frame,)),
+-    ), flags=['-O3'])
++    ), flags=['-O3', '-mllvm', '-inline-threshold=2200'])

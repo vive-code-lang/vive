@@ -1,0 +1,1052 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "default_seconds": 1.796,
+  "shared_sdk_preparation_seconds": 32.697,
+  "qualified_jobs": 22,
+  "qualified_arm_outputs": 84,
+  "timed_observations": 168,
+  "batches": [
+    {
+      "name": "dsd-clock-full",
+      "seconds": 39.614,
+      "cpu": 94,
+      "warmups": 0,
+      "jobs": 12
+    },
+    {
+      "name": "dst-full",
+      "seconds": 2.377,
+      "cpu": 78,
+      "warmups": 0,
+      "jobs": 10
+    }
+  ],
+  "jobs": {
+    "official-dsd-lsbf-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843744.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 359950369.0,
+          "child_cpu_ns": 335174500.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 380626934.0,
+          "child_cpu_ns": 361580000.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 349348273.5,
+          "child_cpu_ns": 343794500.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 344650830.5,
+          "child_cpu_ns": 342128000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115595,
+        "previous": 1.00618,
+        "complete": 1.006213
+      }
+    },
+    "official-dsd-lsbf-planar-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843808.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 328999377.5,
+          "child_cpu_ns": 328739000.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 355716718.0,
+          "child_cpu_ns": 355431500.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 338873218.0,
+          "child_cpu_ns": 338591500.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 336629269.0,
+          "child_cpu_ns": 336348000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115567,
+        "previous": 1.006167,
+        "complete": 1.0062
+      }
+    },
+    "official-dsd-msbf-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843744.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 331499950.0,
+          "child_cpu_ns": 331243500.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 349693696.0,
+          "child_cpu_ns": 349296500.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 332468628.5,
+          "child_cpu_ns": 332209000.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 331909060.0,
+          "child_cpu_ns": 331679500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115595,
+        "previous": 1.00618,
+        "complete": 1.006213
+      }
+    },
+    "official-dsd-msbf-planar-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843808.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 349339821.0,
+          "child_cpu_ns": 348720500.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 374107494.0,
+          "child_cpu_ns": 373716000.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 367743263.0,
+          "child_cpu_ns": 367022500.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 356087535.0,
+          "child_cpu_ns": 355695000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115567,
+        "previous": 1.006167,
+        "complete": 1.0062
+      }
+    },
+    "official-coefficient-controls-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "fixed": 262214,
+        "fixed-endian": 262214,
+        "rows": 262214,
+        "opt3": 262214,
+        "inline": 262214,
+        "split": 262214,
+        "target-order": 262214,
+        "split-clock": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843744.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 344801135.5,
+          "child_cpu_ns": 344330500.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 366886956.5,
+          "child_cpu_ns": 366516500.0
+        },
+        "fixed": {
+          "guest_instructions": 7560104.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 357334770.0,
+          "child_cpu_ns": 356099000.0
+        },
+        "fixed-endian": {
+          "guest_instructions": 7431528.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 363521460.5,
+          "child_cpu_ns": 361937000.0
+        },
+        "rows": {
+          "guest_instructions": 7431528.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 356930928.0,
+          "child_cpu_ns": 356281000.0
+        },
+        "opt3": {
+          "guest_instructions": 7430760.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 353014160.0,
+          "child_cpu_ns": 352237500.0
+        },
+        "inline": {
+          "guest_instructions": 5134568.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 345029708.0,
+          "child_cpu_ns": 344419500.0
+        },
+        "split": {
+          "guest_instructions": 4872616.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 353359793.0,
+          "child_cpu_ns": 352654500.0
+        },
+        "target-order": {
+          "guest_instructions": 5134696.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 353812727.0,
+          "child_cpu_ns": 352852500.0
+        },
+        "split-clock": {
+          "guest_instructions": 5199976.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 349089543.5,
+          "child_cpu_ns": 348421000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115595,
+        "fixed": 1.560798,
+        "fixed-endian": 1.534253,
+        "rows": 1.534253,
+        "opt3": 1.534094,
+        "inline": 1.060041,
+        "split": 1.005961,
+        "target-order": 1.060068,
+        "split-clock": 1.073545
+      }
+    },
+    "official-resident-dff": {
+      "reference": "native",
+      "metric": "operation_ns",
+      "units": 1058400,
+      "unit": "sample frame",
+      "output_bytes": {
+        "native": 8467200,
+        "draft": 8467200,
+        "previous": 8467200,
+        "complete": 8467200
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "operation_ns": 6815660.0,
+          "operation_cpu_ns": 6774250.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 24832973.0,
+          "child_cpu_ns": 11543000.0
+        },
+        "draft": {
+          "operation_ns": 14219032.0,
+          "operation_cpu_ns": 14171950.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 34786147.0,
+          "child_cpu_ns": 18582000.0
+        },
+        "previous": {
+          "operation_ns": 6706797.0,
+          "operation_cpu_ns": 6659250.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 27437802.0,
+          "child_cpu_ns": 11301000.0
+        },
+        "complete": {
+          "operation_ns": 6508708.5,
+          "operation_cpu_ns": 6464350.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 24470256.0,
+          "child_cpu_ns": 11209000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.08623,
+        "previous": 0.984028,
+        "complete": 0.954964
+      }
+    },
+    "git-dsd-lsbf-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843744.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 344333492.0,
+          "child_cpu_ns": 343217000.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 366089225.0,
+          "child_cpu_ns": 365368000.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 350100069.5,
+          "child_cpu_ns": 349400000.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 354101832.5,
+          "child_cpu_ns": 353499500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115595,
+        "previous": 1.00618,
+        "complete": 1.006213
+      }
+    },
+    "git-dsd-lsbf-planar-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843808.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 344616279.0,
+          "child_cpu_ns": 344159000.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 367937285.0,
+          "child_cpu_ns": 367582000.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 362262541.0,
+          "child_cpu_ns": 361880500.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 360774056.0,
+          "child_cpu_ns": 360069000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115567,
+        "previous": 1.006167,
+        "complete": 1.0062
+      }
+    },
+    "git-dsd-msbf-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843744.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 360988386.0,
+          "child_cpu_ns": 360563000.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 374785231.5,
+          "child_cpu_ns": 374391000.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 353169237.0,
+          "child_cpu_ns": 352794000.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 355498668.0,
+          "child_cpu_ns": 355134000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115595,
+        "previous": 1.00618,
+        "complete": 1.006213
+      }
+    },
+    "git-dsd-msbf-planar-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "previous": 262214,
+        "complete": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843808.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 348633758.0,
+          "child_cpu_ns": 348185500.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 369931874.0,
+          "child_cpu_ns": 369576000.0
+        },
+        "previous": {
+          "guest_instructions": 4873680.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 354588325.0,
+          "child_cpu_ns": 354210500.0
+        },
+        "complete": {
+          "guest_instructions": 4873840.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 361316497.5,
+          "child_cpu_ns": 360947500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115567,
+        "previous": 1.006167,
+        "complete": 1.0062
+      }
+    },
+    "git-coefficient-controls-instructions": {
+      "reference": "native",
+      "metric": "guest_instructions",
+      "units": 65536,
+      "unit": "coded byte",
+      "output_bytes": {
+        "native": 262214,
+        "draft": 262214,
+        "fixed": 262214,
+        "fixed-endian": 262214,
+        "rows": 262214,
+        "opt3": 262214,
+        "inline": 262214,
+        "split": 262214,
+        "target-order": 262214,
+        "split-clock": 262214
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "guest_instructions": 4843744.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 347548254.0,
+          "child_cpu_ns": 347100500.0
+        },
+        "draft": {
+          "guest_instructions": 10247400.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 372918992.5,
+          "child_cpu_ns": 372525000.0
+        },
+        "fixed": {
+          "guest_instructions": 7560104.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 368653400.5,
+          "child_cpu_ns": 367558000.0
+        },
+        "fixed-endian": {
+          "guest_instructions": 7431528.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 361992945.0,
+          "child_cpu_ns": 361225000.0
+        },
+        "rows": {
+          "guest_instructions": 7431528.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 377186985.5,
+          "child_cpu_ns": 376251000.0
+        },
+        "opt3": {
+          "guest_instructions": 7430760.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 360994714.5,
+          "child_cpu_ns": 359996000.0
+        },
+        "inline": {
+          "guest_instructions": 5134568.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 355155442.0,
+          "child_cpu_ns": 353977000.0
+        },
+        "split": {
+          "guest_instructions": 4872616.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 356580149.0,
+          "child_cpu_ns": 355424500.0
+        },
+        "target-order": {
+          "guest_instructions": 5134696.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 361735036.5,
+          "child_cpu_ns": 360930500.0
+        },
+        "split-clock": {
+          "guest_instructions": 5199976.0,
+          "pcm_bytes": 262144.0,
+          "held_bytes": 70.0,
+          "wall_ns": 365159016.5,
+          "child_cpu_ns": 364285000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.115595,
+        "fixed": 1.560798,
+        "fixed-endian": 1.534253,
+        "rows": 1.534253,
+        "opt3": 1.534094,
+        "inline": 1.060041,
+        "split": 1.005961,
+        "target-order": 1.060068,
+        "split-clock": 1.073545
+      }
+    },
+    "git-resident-dff": {
+      "reference": "native",
+      "metric": "operation_ns",
+      "units": 1058400,
+      "unit": "sample frame",
+      "output_bytes": {
+        "native": 8467200,
+        "draft": 8467200,
+        "previous": 8467200,
+        "complete": 8467200
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "operation_ns": 6980545.5,
+          "operation_cpu_ns": 6938300.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 19965697.5,
+          "child_cpu_ns": 12213500.0
+        },
+        "draft": {
+          "operation_ns": 14577918.0,
+          "operation_cpu_ns": 14475500.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 20263044.0,
+          "child_cpu_ns": 19694000.0
+        },
+        "previous": {
+          "operation_ns": 6624811.0,
+          "operation_cpu_ns": 6578400.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 19071897.5,
+          "child_cpu_ns": 11650000.0
+        },
+        "complete": {
+          "operation_ns": 6814861.0,
+          "operation_cpu_ns": 6769050.0,
+          "packets": 130.0,
+          "sample_frames": 1058400.0,
+          "wall_ns": 18873696.5,
+          "child_cpu_ns": 11925500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "draft": 2.088364,
+        "previous": 0.949039,
+        "complete": 0.976265
+      }
+    },
+    "official-dst-buffer-fill": {
+      "reference": "native",
+      "metric": "bytes_changed_with_buffer_fill",
+      "units": 1,
+      "unit": "packet history",
+      "output_bytes": {
+        "native": 39,
+        "native-fixed": 39,
+        "checked-dsd": 39
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "pcm_bytes": 37632.0,
+          "bytes_changed_with_buffer_fill": 7100.0,
+          "wall_ns": 31781170.0,
+          "child_cpu_ns": 31531000.0
+        },
+        "native-fixed": {
+          "pcm_bytes": 37632.0,
+          "bytes_changed_with_buffer_fill": 0.0,
+          "wall_ns": 35502147.0,
+          "child_cpu_ns": 35219500.0
+        },
+        "checked-dsd": {
+          "pcm_bytes": 37632.0,
+          "bytes_changed_with_buffer_fill": 0.0,
+          "wall_ns": 35779078.5,
+          "child_cpu_ns": 35442000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "native-fixed": 0.0,
+        "checked-dsd": 0.0
+      }
+    },
+    "official-dst-held-short": {
+      "reference": "native-fixed",
+      "metric": "truncated_packet_refused",
+      "units": 1,
+      "unit": "packet history",
+      "output_bytes": {
+        "native-fixed": 122305,
+        "checked-dsd": 122305
+      },
+      "rounds": 2,
+      "median": {
+        "native-fixed": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 1.0,
+          "wall_ns": 31428649.5,
+          "child_cpu_ns": 31235000.0
+        },
+        "checked-dsd": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 1.0,
+          "wall_ns": 30895436.0,
+          "child_cpu_ns": 30635500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native-fixed": 1.0,
+        "checked-dsd": 1.0
+      }
+    },
+    "official-dst-held-skip": {
+      "reference": "native-fixed",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "packet history",
+      "output_bytes": {
+        "native-fixed": 122305,
+        "checked-dsd": 122305
+      },
+      "rounds": 2,
+      "median": {
+        "native-fixed": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 0.0,
+          "wall_ns": 33074093.0,
+          "child_cpu_ns": 32824500.0
+        },
+        "checked-dsd": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 0.0,
+          "wall_ns": 33023727.5,
+          "child_cpu_ns": 32727500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native-fixed": 1.0,
+        "checked-dsd": 0.998477
+      }
+    },
+    "official-dst-compressed": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 188160,
+      "unit": "PCM byte",
+      "output_bytes": {
+        "native": 188160,
+        "native-fixed": 188160,
+        "checked-dsd": 188160
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 18960518.5,
+          "child_cpu_ns": 14175500.0
+        },
+        "native-fixed": {
+          "wall_ns": 29352072.0,
+          "child_cpu_ns": 15767500.0
+        },
+        "checked-dsd": {
+          "wall_ns": 29697410.5,
+          "child_cpu_ns": 15366500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "native-fixed": 1.548063,
+        "checked-dsd": 1.566276
+      }
+    },
+    "official-dst-raw-film": {
+      "reference": "native-fixed",
+      "metric": "wall_ns",
+      "units": 8467200,
+      "unit": "PCM byte",
+      "output_bytes": {
+        "native-fixed": 8467200,
+        "checked-dsd": 8467200
+      },
+      "rounds": 2,
+      "median": {
+        "native-fixed": {
+          "wall_ns": 18507749.5,
+          "child_cpu_ns": 18324000.0
+        },
+        "checked-dsd": {
+          "wall_ns": 18347688.5,
+          "child_cpu_ns": 18148000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native-fixed": 1.0,
+        "checked-dsd": 0.991352
+      }
+    },
+    "git-dst-buffer-fill": {
+      "reference": "native",
+      "metric": "bytes_changed_with_buffer_fill",
+      "units": 1,
+      "unit": "packet history",
+      "output_bytes": {
+        "native": 39,
+        "native-fixed": 39,
+        "checked-dsd": 39
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "pcm_bytes": 37632.0,
+          "bytes_changed_with_buffer_fill": 7100.0,
+          "wall_ns": 32512674.0,
+          "child_cpu_ns": 32242000.0
+        },
+        "native-fixed": {
+          "pcm_bytes": 37632.0,
+          "bytes_changed_with_buffer_fill": 0.0,
+          "wall_ns": 35687072.0,
+          "child_cpu_ns": 35447000.0
+        },
+        "checked-dsd": {
+          "pcm_bytes": 37632.0,
+          "bytes_changed_with_buffer_fill": 0.0,
+          "wall_ns": 35511212.5,
+          "child_cpu_ns": 35225500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "native-fixed": 0.0,
+        "checked-dsd": 0.0
+      }
+    },
+    "git-dst-held-short": {
+      "reference": "native-fixed",
+      "metric": "truncated_packet_refused",
+      "units": 1,
+      "unit": "packet history",
+      "output_bytes": {
+        "native-fixed": 122305,
+        "checked-dsd": 122305
+      },
+      "rounds": 2,
+      "median": {
+        "native-fixed": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 1.0,
+          "wall_ns": 31107375.0,
+          "child_cpu_ns": 30838000.0
+        },
+        "checked-dsd": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 1.0,
+          "wall_ns": 31967267.5,
+          "child_cpu_ns": 31719000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native-fixed": 1.0,
+        "checked-dsd": 1.0
+      }
+    },
+    "git-dst-held-skip": {
+      "reference": "native-fixed",
+      "metric": "wall_ns",
+      "units": 1,
+      "unit": "packet history",
+      "output_bytes": {
+        "native-fixed": 122305,
+        "checked-dsd": 122305
+      },
+      "rounds": 2,
+      "median": {
+        "native-fixed": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 0.0,
+          "wall_ns": 30818680.0,
+          "child_cpu_ns": 30530500.0
+        },
+        "checked-dsd": {
+          "pcm_bytes": 75264.0,
+          "held_bytes": 47041.0,
+          "truncated_packet_refused": 0.0,
+          "wall_ns": 31568396.0,
+          "child_cpu_ns": 31329000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native-fixed": 1.0,
+        "checked-dsd": 1.024327
+      }
+    },
+    "git-dst-compressed": {
+      "reference": "native",
+      "metric": "wall_ns",
+      "units": 188160,
+      "unit": "PCM byte",
+      "output_bytes": {
+        "native": 188160,
+        "native-fixed": 188160,
+        "checked-dsd": 188160
+      },
+      "rounds": 2,
+      "median": {
+        "native": {
+          "wall_ns": 12393553.5,
+          "child_cpu_ns": 12228000.0
+        },
+        "native-fixed": {
+          "wall_ns": 25141702.0,
+          "child_cpu_ns": 15151500.0
+        },
+        "checked-dsd": {
+          "wall_ns": 29337600.5,
+          "child_cpu_ns": 14525000.0
+        }
+      },
+      "ratio_to_reference": {
+        "native": 1.0,
+        "native-fixed": 2.028611,
+        "checked-dsd": 2.367166
+      }
+    },
+    "git-dst-raw-film": {
+      "reference": "native-fixed",
+      "metric": "wall_ns",
+      "units": 8467200,
+      "unit": "PCM byte",
+      "output_bytes": {
+        "native-fixed": 8467200,
+        "checked-dsd": 8467200
+      },
+      "rounds": 2,
+      "median": {
+        "native-fixed": {
+          "wall_ns": 18371848.5,
+          "child_cpu_ns": 18165500.0
+        },
+        "checked-dsd": {
+          "wall_ns": 18282851.5,
+          "child_cpu_ns": 18066500.0
+        }
+      },
+      "ratio_to_reference": {
+        "native-fixed": 1.0,
+        "checked-dsd": 0.995156
+      }
+    }
+  },
+  "empty_shared_cache_cohort": {
+    "family": "dsd",
+    "fresh_build_status": 0,
+    "fresh_build_seconds": 450.8238785704598,
+    "cpu_affinity": "26-31",
+    "default_status": 0,
+    "default_seconds": 3.207197241485119,
+    "initial_default_status": 0,
+    "prepared_default_seconds": 3.026150431483984
+  }
+}

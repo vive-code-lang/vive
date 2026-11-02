@@ -1,0 +1,50 @@
+--- a/ports/ffmpeg/dsd/build.py
++++ b/ports/ffmpeg/dsd/build.py
+@@ -16,4 +16,4 @@
+         (HERE / 'fir.vive', ('dsd_tables', 'dsd_translate'), ()),
+         (frame, ('dsd_silence', 'dsd_channel_layout'), ()),
+         (frame, ('dsd_receive',), (frame,)),
+-    ))
++    ), flags=['-O3'])
+--- a/ports/ffmpeg/dsd/fir.vive
++++ b/ports/ffmpeg/dsd/fir.vive
+@@ -49,17 +49,19 @@
+ done: return ok
+ end
+ 
+-private proc pair in table:bytes a:word shift_a:word b:word shift_b:word big:word sum:f64 ok = err =
++private proc pair in table:bytes base:word a:word shift_a:word b:word shift_b:word big:word sum:f64 ok = err =
+   locals at:word bits?:word x:f64 y:f64
+   shr at a shift_a
+   and at at 255
+   shl at at 3
++  add at at base
+   call read_u64_order table at big bits ?
+   fp.from_bits x bits
+   drop bits
+   shr at b shift_b
+   and at at 255
+   shl at at 3
++  add at at base
+   call read_u64_order table at big bits ?
+   fp.from_bits y bits
+   fp.add x x y
+@@ -89,12 +91,12 @@
+   shl flip flip 48
+   xor recent recent flip
+   fp.from_bits sum 0
+-  call pair table[0,2048] recent 0 prior 24 big sum ?
+-  call pair table[2048,2048] recent 8 prior 16 big sum ?
+-  call pair table[4096,2048] recent 16 prior 8 big sum ?
+-  call pair table[6144,2048] recent 24 prior 0 big sum ?
+-  call pair table[8192,2048] recent 32 recent 56 big sum ?
+-  call pair table[10240,2048] recent 40 recent 48 big sum ?
++  call pair table 0 recent 0 prior 24 big sum ?
++  call pair table 2048 recent 8 prior 16 big sum ?
++  call pair table 4096 recent 16 prior 8 big sum ?
++  call pair table 6144 recent 24 prior 0 big sum ?
++  call pair table 8192 recent 32 recent 56 big sum ?
++  call pair table 10240 recent 40 recent 48 big sum ?
+   fp.convert sample sum
+   fp.bits bits sample
+   call write_u32_order dst to big bits ?

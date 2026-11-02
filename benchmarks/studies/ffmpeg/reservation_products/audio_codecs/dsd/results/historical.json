@@ -1,0 +1,299 @@
+{
+  "scope": "Original developer measurements and qualification records. Fresh measurements are in xeon-8573c.json. Historical timing groups are summarized at the original receiver boundary.",
+  "records": {
+    "registered/original/counts/cost.json": {
+      "official/dsd_lsbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_msbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_lsbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_msbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_lsbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_msbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_lsbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_msbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 10247400,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      }
+    },
+    "registered/original/final-counts/cost.json": {
+      "official/dsd_lsbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_msbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_lsbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_msbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_lsbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_msbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_lsbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_msbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "checked": {
+          "instructions": 4873680,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      }
+    },
+    "complete-packets/original/packet-counts/result.json": {
+      "official/dsd_lsbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_lsbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_msbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "official/dsd_msbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_lsbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_lsbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_msbf": {
+        "native": {
+          "instructions": 4843744,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      },
+      "git/dsd_msbf_planar": {
+        "native": {
+          "instructions": 4843808,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        },
+        "selected": {
+          "instructions": 4873840,
+          "pcm_bytes": 262144,
+          "held_bytes": 70
+        }
+      }
+    }
+  }
+}

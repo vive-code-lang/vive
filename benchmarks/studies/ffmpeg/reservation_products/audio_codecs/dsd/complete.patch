@@ -1,0 +1,11 @@
+--- a/ports/ffmpeg/dsd/frames.vive
++++ b/ports/ffmpeg/dsd/frames.vive
+@@ -56,6 +56,8 @@
+   locals samples:word rem:word status?:word used?:word raw:word out:DSDFrame
+   lt 0 count else bad
+   divmod samples rem size count ?
++  lt 0 samples else bad
++  eq rem 0 else bad
+   call allocate job samples status ?
+   eq status 0 else failed
+   drop status

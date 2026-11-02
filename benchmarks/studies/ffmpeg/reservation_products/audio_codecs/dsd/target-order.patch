@@ -1,0 +1,74 @@
+--- a/ports/ffmpeg/dsd/dsd_decoder.h
++++ b/ports/ffmpeg/dsd/dsd_decoder.h
+@@ -85,8 +85,8 @@
+     DSDContext native = { 0 };
+     DSDHistory out = { 0 };
+     for (unsigned i = 0; i < FIFOSIZE; ++i) {
+-        if (i < 6) native.buf[FIFOMASK - i] = in->recent >> (8 * i);
+-        else if (i < 14) native.buf[FIFOMASK - i] = in->prior >> (8 * (i - 6));
++        uint64_t word = i < 8 ? in->recent : in->prior;
++        native.buf[(FIFOMASK - i)] = word >> (8 * (i % 8));
+     }
+     /* Non-default FP controls, unaligned owners and padded input strides all
+      * still have precisely n source octets and n output PCM samples. */
+@@ -102,8 +102,8 @@
+     }
+     for (unsigned i = 0; i < FIFOSIZE; ++i) {
+         uint64_t byte = native.buf[(native.pos - 1 - i) & FIFOMASK];
+-        if (i < 6) out.recent |= byte << (8 * i);
+-        else if (i < 14) out.prior |= byte << (8 * (i - 6));
++        if (i < 8) out.recent |= byte << (8 * i);
++        else       out.prior  |= byte << (8 * (i - 8));
+     }
+     return out;
+ }
+--- a/ports/ffmpeg/dsd/fir.vive
++++ b/ports/ffmpeg/dsd/fir.vive
+@@ -69,29 +69,34 @@
+   return ok
+ end
+ 
+-# Two shift registers hold the newest six octets and the older, bit-reversed
+-# octets. A byte crosses the center of the symmetric filter exactly once.
++# The low byte of recent is the newest DSD octet. After six octets its
++# bits are reversed for the symmetric half of the impulse response.
+ private proc translate in table:bytes src:bytes dst:mutbytes samples:word stride:word big:word recent:word prior:word out_recent?:word out_prior?:word ok = out_recent out_prior err =
+-  locals i:word at:word to:word byte:word flip:word bits:word sum:f64 sample:f32
++  locals i:word at:word to:word byte:word flip:word old:word spill:word bits:word sum:f64 sample:f32
+   set i 0
+   set at 0
+   set to 0
+ next: lt i samples else done
+   bytes.load byte src at ?
+-  shr flip recent 40
+-  and flip flip 255
+-  call bits_reverse8 flip ?
++  shr spill recent 56
+   shl prior prior 8
+-  or prior prior flip
++  or prior prior spill
+   shl recent recent 8
+   or recent recent byte
++  shr old recent 48
++  and old old 255
++  set flip old
++  call bits_reverse8 flip ?
++  xor flip flip old
++  shl flip flip 48
++  xor recent recent flip
+   fp.from_bits sum 0
+-  call pair table 0 recent 0 prior 40 big sum ?
+-  call pair table 2048 recent 8 prior 32 big sum ?
+-  call pair table 4096 recent 16 prior 24 big sum ?
+-  call pair table 6144 recent 24 prior 16 big sum ?
+-  call pair table 8192 recent 32 prior 8 big sum ?
+-  call pair table 10240 recent 40 prior 0 big sum ?
++  call pair table 0 recent 0 prior 24 big sum ?
++  call pair table 2048 recent 8 prior 16 big sum ?
++  call pair table 4096 recent 16 prior 8 big sum ?
++  call pair table 6144 recent 24 prior 0 big sum ?
++  call pair table 8192 recent 32 recent 56 big sum ?
++  call pair table 10240 recent 40 recent 48 big sum ?
+   fp.convert sample sum
+   fp.bits bits sample
+   call write_u32_order dst to big bits ?

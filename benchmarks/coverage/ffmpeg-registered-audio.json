@@ -94,5 +94,37 @@
         "port-aptx"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-dsd",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/dsd/study.json",
+    "title": "Four registered DSD layouts and streaming FIR",
+    "metrics": [
+      "registered_guest_instructions",
+      "held_packet_and_frame_bytes",
+      "complete_pcm_bytes",
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "allocator_fill_changed_bytes",
+      "truncated_packet_outcome",
+      "whole_process_ns"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/dsd/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/dsd/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/dsd/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/dsd/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/dsd/results/samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Exercise all four DSD layouts, the streaming FIR portfolio, complete packet ownership and the independent native DST decoder repair. Marked AVCodec instructions, warmed direct-codec clocks and whole-movie process clocks use separate jobs. Check the retained first packet/frame, all decoded samples, malformed or skipped middle DST input, allocator fills and the independent compressed reference.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-dsd"
+      ]
+    }
   }
 ]

@@ -1,0 +1,42 @@
+--- a/libavcodec/dstdec.c
++++ b/libavcodec/dstdec.c
+@@ -252,6 +252,8 @@
+     GetBitContext *gb = &s->gb;
+     ArithCoder *ac = &s->ac;
+     uint8_t *dsd;
++    const uint8_t *input;
++    size_t input_step = sizeof(float);
+     float *pcm;
+     int ret;
+ 
+@@ -262,6 +264,7 @@
+     if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
+         return ret;
+     dsd = frame->data[0];
++    input = dsd;
+     pcm = (float *)frame->data[0];
+ 
+     if ((ret = init_get_bits8(gb, avpkt->data, avpkt->size)) < 0)
+@@ -271,7 +274,10 @@
+         skip_bits1(gb);
+         if (get_bits(gb, 6))
+             return AVERROR_INVALIDDATA;
+-        memcpy(frame->data[0], avpkt->data + 1, FFMIN(avpkt->size - 1, frame->nb_samples * channels));
++        if (avpkt->size - 1 < frame->nb_samples * channels)
++            return AVERROR_INVALIDDATA;
++        input = avpkt->data + 1;
++        input_step = 1;
+         goto dsd;
+     }
+ 
+@@ -374,8 +380,8 @@
+ dsd:
+     for (i = 0; i < channels; i++) {
+         ff_dsd2pcm_translate(&s->dsdctx[i], frame->nb_samples, 0,
+-                             frame->data[0] + i * 4,
+-                             channels * 4, pcm + i, channels);
++                             input + i * input_step,
++                             channels * input_step, pcm + i, channels);
+     }
+ 
+     *got_frame_ptr = 1;
