@@ -1,0 +1,58 @@
+--- a/after.c
++++ b/after.c
+@@ -1758,7 +1758,26 @@
+ L5: if (s4 <= s10) goto L6; goto L43;
+ L6: s6 = UINT64_C(0); goto L7;
+ L7: s7 = UINT64_C(0); goto L8;
+-L8: if (s6 < s3) goto L9; goto L41;
++L8:
++  if (s6 == 0 && s7 == 0 && s3 == a0.len && s3 % 3 == 0 && s3 / 3 <= a1.len / 4) {
++    const size_t samples = s3 / 3;
++    for (size_t i = 0; i < samples; ++i) {
++      const uint8_t *input = a0.data + 3 * i;
++      uint8_t *output = a1.data + 4 * i;
++      uint64_t value = ((uint64_t)input[0] << 16) |
++                       ((uint64_t)input[1] << 8) |
++                       ((uint64_t)input[2] << 0);
++      if (!vv_p_14(&value) || value > UINT64_C(4294967295)) goto L43;
++      output[0] = (uint8_t)(value >> 0);
++      output[1] = (uint8_t)(value >> 8);
++      output[2] = (uint8_t)(value >> 16);
++      output[3] = (uint8_t)(value >> 24);
++    }
++    s6 = s3;
++    s7 = samples * 4;
++    goto L41;
++  }
++  if (s6 < s3) goto L9; goto L41;
+ L9: s8 = UINT64_C(0); goto L10;
+ L10: s9 = a0.data[s6]; goto L11;
+ L11: s9 = s9 << (UINT64_C(16) & 63); goto L12;
+@@ -1820,7 +1839,26 @@
+ L5: if (s4 <= s10) goto L6; goto L43;
+ L6: s6 = UINT64_C(0); goto L7;
+ L7: s7 = UINT64_C(0); goto L8;
+-L8: if (s6 < s3) goto L9; goto L41;
++L8:
++  if (s6 == 0 && s7 == 0 && s3 == a0.len && s3 % 4 == 0 && s3 / 4 <= a1.len / 3) {
++    const size_t samples = s3 / 4;
++    for (size_t i = 0; i < samples; ++i) {
++      const uint8_t *input = a0.data + 4 * i;
++      uint8_t *output = a1.data + 3 * i;
++      uint64_t value = ((uint64_t)input[0] << 0) |
++                       ((uint64_t)input[1] << 8) |
++                       ((uint64_t)input[2] << 16) |
++                       ((uint64_t)input[3] << 24);
++      if (!vv_p_16(&value) || value > UINT64_C(16777215)) goto L43;
++      output[0] = (uint8_t)(value >> 16);
++      output[1] = (uint8_t)(value >> 8);
++      output[2] = (uint8_t)(value >> 0);
++    }
++    s6 = s3;
++    s7 = samples * 3;
++    goto L41;
++  }
++  if (s6 < s3) goto L9; goto L41;
+ L9: s8 = UINT64_C(0); goto L10;
+ L10: s9 = a0.data[s6]; goto L11;
+ L11: s9 = s9; goto L12;

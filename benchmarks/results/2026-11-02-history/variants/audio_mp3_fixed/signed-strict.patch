@@ -1,0 +1,30 @@
+--- a/after.c
++++ b/after.c
+@@ -1,6 +1,11 @@
+ #include "vive_core.h"
+ #include <string.h>
+ #include "ieee.h"
++static inline uint32_t vv_pcm_scale_s16(uint16_t bits) {
++    int16_t sample; memcpy(&sample, &bits, sizeof sample);
++    return vv_ieee_bits32((float)sample * 0x1p-15f);
++}
++
+ 
+ 
+ 
+@@ -64,14 +69,7 @@
+ #endif
+   s11 = value; goto L20;
+ }
+-L20: s12 = (uint32_t)(s11) >> 15; goto L21;
+-L21: if (s12 == UINT64_C(0)) goto L26; goto L22;
+-L22: s13 = UINT64_C(65536) - s11; goto L23;
+-L23: s15 = vv_ieee_bits32((float)s13); goto L24;
+-L24: s15 = s15 ^ UINT64_C(2147483648); goto L25;
+-L25: goto L27;
+-L26: s15 = vv_ieee_bits32((float)s11); goto L27;
+-L27: s15 = vv_ieee_bits32(vv_ieee_f32(s15) * vv_ieee_f32(s16)); goto L28;
++L20: s15 = vv_pcm_scale_s16((uint16_t)s11); goto L28;
+ L28: if (a5 == UINT64_C(1)) goto L29; goto L30;
+ L29: s15 = vv_ieee_bits32(vv_ieee_f32(s15) * vv_ieee_f32(s17)); goto L30;
+ L30: s14 = s15; goto L31;

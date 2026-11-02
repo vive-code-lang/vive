@@ -120,5 +120,54 @@
       "counted": "after.c",
       "counted-bitreverse": "after.c"
     }
+  },
+  {
+    "name": "pcm24-counted",
+    "key": "audio_convert",
+    "cases": [
+      "pcm24-decode-160",
+      "pcm24-decode-4096",
+      "pcm24-encode-160",
+      "pcm24-encode-4096"
+    ],
+    "variants": {
+      "counted": "after.c"
+    }
+  },
+  {
+    "name": "pcm64-counted",
+    "key": "audio_pcm_endian",
+    "cases": [
+      "pcm-endian-s64be"
+    ],
+    "variants": {
+      "word-row": "after.c"
+    }
+  },
+  {
+    "name": "mp3-exact-s16",
+    "key": "audio_mp3_fixed",
+    "cases": [
+      "mp3-fixed-s16-f32"
+    ],
+    "variants": {
+      "bounds-only": "after.c",
+      "signed-strict": "after.c",
+      "exact-pre-pragma": "after.c"
+    }
+  },
+  {
+    "name": "volume-signed-row",
+    "key": "audio_volume",
+    "cases": [
+      "volume-q8-384",
+      "volume-q8-65536"
+    ],
+    "variants": {
+      "counted-stock": "after.c",
+      "byte-byte": "after.c",
+      "word-byte": "after.c",
+      "word-word": "after.c"
+    }
   }
 ]

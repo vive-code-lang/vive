@@ -1,0 +1,45 @@
+--- a/after.c
++++ b/after.c
+@@ -1,5 +1,27 @@
+ #include "vive_core.h"
+ #include <string.h>
++
++static __attribute__((noinline)) void vv_q8_row(uint8_t *data, size_t samples, uint64_t gain) {
++  for (size_t i = 0; i < samples; ++i) {
++    uint16_t raw;
++    memcpy(&raw, data + 2 * i, sizeof raw);
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++    raw = __builtin_bswap16(raw);
++#endif
++    int16_t sample;
++    memcpy(&sample, &raw, sizeof sample);
++    const int64_t product = (int64_t)sample * (int64_t)gain + 128;
++    // The low 32 bits of the shifted value are the signed input to clipping.
++    const uint32_t bits = (uint32_t)((uint64_t)product >> 8);
++    int32_t scaled;
++    memcpy(&scaled, &bits, sizeof scaled);
++    const int32_t clipped = scaled < -32768 ? -32768 : scaled > 32767 ? 32767 : scaled;
++    uint16_t wire = (uint16_t)(int16_t)clipped;
++    data[2 * i] = (uint8_t)wire;
++    data[2 * i + 1] = (uint8_t)(wire >> 8);
++  }
++}
++
+ 
+ 
+ 
+@@ -52,7 +74,13 @@
+ static inline bool vv_p_0(const vv_mutbytes a0, uint64_t a1, uint64_t *restrict a2) {
+   goto L0;
+ L0: if (a1 <= UINT64_C(2147483647)) goto L1; goto L6;
+-L1: if (a1 < UINT64_C(65536)) goto L2; goto L4;
++L1:
++  if ((a0.len & 1) == 0) {
++    vv_q8_row(a0.data, a0.len / 2, a1);
++    *a2 = a0.len;
++    return true;
++  }
++  if (a1 < UINT64_C(65536)) goto L2; goto L4;
+ L2: if (vv_p_1(a0, a1, &(*a2))) goto L3; goto L6;
+ L3: return true;
+ L4: if (vv_p_4(a0, a1, &(*a2))) goto L5; goto L6;

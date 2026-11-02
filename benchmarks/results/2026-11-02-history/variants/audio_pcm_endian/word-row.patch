@@ -1,0 +1,30 @@
+--- a/after.c
++++ b/after.c
+@@ -108,7 +108,26 @@
+ L5: if (s5 <= s11) goto L6; goto L79;
+ L6: s7 = UINT64_C(0); goto L7;
+ L7: s8 = UINT64_C(0); goto L8;
+-L8: if (s7 < s4) goto L9; goto L77;
++L8:
++  if (s7 == 0 && s8 == 0 && s4 == a0.len && (s4 & 7) == 0 && s4 / 8 <= a1.len / 8) {
++    const size_t samples = s4 / 8;
++    for (size_t i = 0; i < samples; ++i) {
++      uint64_t value;
++      memcpy(&value, a0.data + 8 * i, sizeof value);
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++      value = __builtin_bswap64(value);
++#endif
++      if (!vv_p_2(&value, a2)) goto L79;
++#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++      value = __builtin_bswap64(value);
++#endif
++      memcpy(a1.data + 8 * i, &value, sizeof value);
++    }
++    s7 = s4;
++    s8 = samples * 8;
++    goto L77;
++  }
++  if (s7 < s4) goto L9; goto L77;
+ L9: s9 = UINT64_C(0); goto L10;
+ L10: s10 = a0.data[s7]; goto L11;
+ L11: s10 = s10; goto L12;

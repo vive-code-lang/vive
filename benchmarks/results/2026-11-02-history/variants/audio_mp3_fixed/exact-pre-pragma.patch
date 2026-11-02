@@ -1,0 +1,39 @@
+--- a/after.c
++++ b/after.c
+@@ -1,5 +1,21 @@
+ #include "vive_core.h"
+ #include <string.h>
++// The checked caller has admitted this exact S16-to-F32 row before entering it.
++static __attribute__((noinline)) void vv_signed_row(const uint8_t *src, uint8_t *dst, size_t samples) {
++  for (size_t i = 0; i < samples; ++i) {
++    const uint16_t raw = (uint16_t)src[2 * i] | ((uint16_t)src[2 * i + 1] << 8);
++    int16_t sample;
++    memcpy(&sample, &raw, sizeof sample);
++    const float value = (float)sample * 0x1p-15f;
++    uint32_t bits;
++    memcpy(&bits, &value, sizeof bits);
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++    bits = __builtin_bswap32(bits);
++#endif
++    memcpy(dst + 4 * i, &bits, sizeof bits);
++  }
++}
++
+ #include "ieee.h"
+ 
+ 
+@@ -47,7 +63,13 @@
+ L11: if (s8 <= s7) goto L12; goto L37;
+ L12: if (!(UINT64_C(939524096) <= UINT32_MAX)) goto L37; s16 = UINT64_C(939524096); goto L13;
+ L13: if (!(UINT64_C(1060439283) <= UINT32_MAX)) goto L37; s17 = UINT64_C(1060439283); goto L14;
+-L14: s9 = UINT64_C(0); goto L15;
++L14:
++  if (a3 == 1 && a4 == 0 && a5 == 0) {
++    vv_signed_row(a0.data, a1.data, a2);
++    *a6 = s8;
++    return true;
++  }
++  s9 = UINT64_C(0); goto L15;
+ L15: if (s9 < a2) goto L16; goto L35;
+ L16: s10 = s9 * a3; goto L17;
+ L17: s10 = s10 + a4; goto L18;
