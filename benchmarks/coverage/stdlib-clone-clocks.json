@@ -1,0 +1,62 @@
+[
+  {
+    "id": "stdlib-clone-from-slice-clock",
+    "source": "eda45ac8:core/std/slice_clone.vive",
+    "title": "Clone into a prepared destination with the original vector cursor",
+    "metrics": [
+      "elapsed nanoseconds per marked clone",
+      "paired median and inclusive quartiles",
+      "child CPU/wall ratio and parked sibling busy ticks",
+      "complete wrapped source and destination digest"
+    ],
+    "evidence": [
+      "core/bench/clone-from-slice/results/elapsed.tsv",
+      "benchmarks/studies/stdlib/clone_clock/originals.json.gz",
+      "benchmarks/studies/stdlib/clone_clock/qualification.json",
+      "benchmarks/studies/stdlib/clone_clock/README.md"
+    ],
+    "cases": [],
+    "scope": "The original checked vector cursor, Rust slice and Clang++ clocks compare twelve prepared word, reusable-box and replacement-box inputs at two linked layouts. Forty-eight cells grade complete destination and source digests. Construction and final digest/destruction are outside the marked clone call.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/clone_clock/run.py",
+        "cursor"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-borrowed-clone-clock",
+    "source": "24cfc718:core/std/slice_clone_by.vive",
+    "title": "Clone into a prepared destination with a checked mutable child",
+    "metrics": [
+      "elapsed nanoseconds per marked clone",
+      "paired median and inclusive quartiles",
+      "child CPU/wall ratio and parked sibling busy ticks",
+      "complete wrapped source and destination digest"
+    ],
+    "evidence": [
+      "core/bench/clone-from-slice/results/borrowed-elapsed.tsv",
+      "benchmarks/studies/stdlib/clone_clock/originals.json.gz",
+      "benchmarks/studies/stdlib/clone_clock/qualification.json",
+      "benchmarks/studies/stdlib/clone_clock/README.md"
+    ],
+    "cases": [],
+    "scope": "The mutable child compares against the previous checked cursor and Rust. Four prepared clone jobs use 65,536 words or 4,096 boxed owners (2,048 cloned in the interior case) in two linked layouts. The original 16 cells admitted 128 of 153 balanced offers. Clang++ separately checks complete outputs in the source producer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/clone_clock/run.py",
+        "borrowed"
+      ]
+    }
+  }
+]

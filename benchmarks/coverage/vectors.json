@@ -529,7 +529,7 @@
       "sequence-shrink-deque-owner-full-floor",
       "sequence-shrink-deque-owner-empty"
     ],
-    "scope": "The direct 4,096-slot word and owner lifecycles exercise fit at half or one-sixteenth occupancy, an unchanged full floor, a three-quarter floor and an empty fit. The original Rust control uses each collection’s real shrink API. C++ uses std::vector for vectors and heaps and an independently implemented contiguous ring with observable capacity for deques. The historical allocation audit and 65,536-slot cohort are retained separately."
+    "scope": "The direct 4,096-slot word and owner lifecycles exercise fit at half or one-sixteenth occupancy, an unchanged full floor, a three-quarter floor and an empty fit. The original Rust control uses each collection\u2019s real shrink API. C++ uses std::vector for vectors and heaps and an independently implemented contiguous ring with observable capacity for deques. The historical allocation audit and 65,536-slot cohort are retained separately."
   },
   {
     "source": "core/bench/vector-extend-within/README.md",
@@ -623,6 +623,7 @@
     ],
     "scope": "The registered full-frame lifecycles copy 2,048 entries into a 4,096-entry vector, with payload reuse and replacement. They check every original source and resulting destination word, interruption and size mismatch. The retained clocks isolate only cloning and compare both checked interfaces to Rust and C++. The bounded region study prepares real inputs, checks the entire result and collects elapsed time only between the operation markers. On Linux, --instructions freshly counts the same marked event with Callgrind. Use --check-only to exercise the oracle with both observers disabled.",
     "id": "vectors-clone-region",
+    "studies": ["stdlib-clone-from-slice-clock", "stdlib-borrowed-clone-clock"],
     "replay": {
       "cwd": ".",
       "argv": [

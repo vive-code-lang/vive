@@ -1,0 +1,918 @@
+{
+  "inputs": {
+    "word_whole_slots": 65536,
+    "owner_whole_slots": 4096,
+    "owner_inside_cloned_slots": 2048
+  },
+  "clock": "CLOCK_MONOTONIC_RAW over one prepared clone; complete destination and source digest outside",
+  "compiler": "Clang 18.1.3, Rust 1.88.0",
+  "source_host_payloads": [
+    "stdlib-prepared-clone-original-products",
+    "stdlib-prepared-clone-borrowed-xeon",
+    "stdlib-prepared-clone-cursor-xeon"
+  ],
+  "families": {
+    "borrowed": {
+      "original_regraded": {
+        "cells": 16,
+        "pilots": 72,
+        "subjects": 378,
+        "attempts": 153,
+        "admitted": 128,
+        "min_cpu_wall": 0.9952011098805016,
+        "max_sibling_ticks": 0
+      },
+      "source_build_preflight_outputs_per_emission_profile": 72,
+      "observations": {
+        "bounded": {
+          "cpu": 84,
+          "sibling": 85,
+          "source": "source reissued",
+          "cells": 16,
+          "pilots": 0,
+          "timed_children": 64,
+          "offered_pairs": 32,
+          "accepted_pairs": 32
+        },
+        "authentic": {
+          "cpu": 42,
+          "sibling": 43,
+          "source": "original retained executables",
+          "cells": 16,
+          "pilots": 0,
+          "timed_children": 64,
+          "offered_pairs": 32,
+          "accepted_pairs": 32
+        },
+        "full": {
+          "cpu": 84,
+          "sibling": 85,
+          "source": "source reissued",
+          "cells": 16,
+          "pilots": 80,
+          "timed_children": 256,
+          "offered_pairs": 128,
+          "accepted_pairs": 128,
+          "paired_ratio_by_cell": [
+            {
+              "operation": "word-whole",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 1.00603
+            },
+            {
+              "operation": "word-whole",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 1.00128
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 0.56378
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 0.55506
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 0.94562
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 0.93458
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 0.59641
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 0.58987
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.28212
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.26319
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.20716
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.2387
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.86147
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.87657
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.20697
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.21488
+            }
+          ],
+          "min_admitted_cpu_wall": 0.997804580314308,
+          "max_admitted_sibling_busy_jiffies": 0
+        },
+        "recorded": {
+          "cpu": 84,
+          "sibling": 85,
+          "source": "source reissued",
+          "cells": 16,
+          "pilots": 0,
+          "timed_children": 256,
+          "offered_pairs": 128,
+          "accepted_pairs": 128,
+          "paired_ratio_by_cell": [
+            {
+              "operation": "word-whole",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 1.02574
+            },
+            {
+              "operation": "word-whole",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 1.00023
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 0.56017
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 0.54738
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 0.94888
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 0.93457
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cursor",
+              "layout": "clock-first",
+              "ratio": 0.6055
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cursor",
+              "layout": "clock-padded",
+              "ratio": 0.5949
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.29303
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.27089
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.21987
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.23475
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.85867
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.87945
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.20465
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.21946
+            }
+          ],
+          "min_admitted_cpu_wall": 0.9965010681586273,
+          "max_admitted_sibling_busy_jiffies": 0
+        }
+      },
+      "normal_launcher_wall_ns": {
+        "bounded": 260107122,
+        "full": 59320510168,
+        "recorded": 48164923026
+      }
+    },
+    "cursor": {
+      "original_regraded": {
+        "cells": 48,
+        "pilots": 396,
+        "subjects": 1164,
+        "attempts": 384,
+        "admitted": 384,
+        "min_cpu_wall": 0.998159123012686,
+        "max_sibling_ticks": 0
+      },
+      "source_build_preflight_outputs_per_emission_profile": 72,
+      "observations": {
+        "bounded": {
+          "cpu": 92,
+          "sibling": 93,
+          "source": "source reissued",
+          "cells": 48,
+          "pilots": 0,
+          "timed_children": 192,
+          "offered_pairs": 96,
+          "accepted_pairs": 96
+        },
+        "authentic": {
+          "cpu": 42,
+          "sibling": 43,
+          "source": "original retained executables",
+          "cells": 48,
+          "pilots": 0,
+          "timed_children": 192,
+          "offered_pairs": 96,
+          "accepted_pairs": 96
+        },
+        "full": {
+          "cpu": 92,
+          "sibling": 93,
+          "source": "source reissued",
+          "cells": 48,
+          "pilots": 396,
+          "timed_children": 768,
+          "offered_pairs": 384,
+          "accepted_pairs": 384,
+          "paired_ratio_by_cell": [
+            {
+              "operation": "word-empty",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.90948
+            },
+            {
+              "operation": "word-empty",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.90292
+            },
+            {
+              "operation": "word-short",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.24619
+            },
+            {
+              "operation": "word-short",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.25349
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.27535
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.28395
+            },
+            {
+              "operation": "word-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.12369
+            },
+            {
+              "operation": "word-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.1272
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.98668
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.98627
+            },
+            {
+              "operation": "reuse-short",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.37952
+            },
+            {
+              "operation": "reuse-short",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.39159
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 2.21079
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 2.21914
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 2.02602
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 2.03869
+            },
+            {
+              "operation": "replace-empty",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.98097
+            },
+            {
+              "operation": "replace-empty",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.98222
+            },
+            {
+              "operation": "replace-short",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.96737
+            },
+            {
+              "operation": "replace-short",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.97398
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.90624
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.93418
+            },
+            {
+              "operation": "replace-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.90669
+            },
+            {
+              "operation": "replace-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.9039
+            },
+            {
+              "operation": "word-empty",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.03347
+            },
+            {
+              "operation": "word-empty",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.03397
+            },
+            {
+              "operation": "word-short",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.23086
+            },
+            {
+              "operation": "word-short",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.236
+            },
+            {
+              "operation": "word-whole",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.29734
+            },
+            {
+              "operation": "word-whole",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.29723
+            },
+            {
+              "operation": "word-inside",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.13232
+            },
+            {
+              "operation": "word-inside",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.13973
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.02006
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.0136
+            },
+            {
+              "operation": "reuse-short",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.40046
+            },
+            {
+              "operation": "reuse-short",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.37918
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 2.26134
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 2.2822
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 2.08039
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 2.09588
+            },
+            {
+              "operation": "replace-empty",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.02457
+            },
+            {
+              "operation": "replace-empty",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.02429
+            },
+            {
+              "operation": "replace-short",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 0.84676
+            },
+            {
+              "operation": "replace-short",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 0.8547
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 0.83021
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 0.85757
+            },
+            {
+              "operation": "replace-inside",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 0.82567
+            },
+            {
+              "operation": "replace-inside",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 0.83577
+            }
+          ],
+          "min_admitted_cpu_wall": 0.9971010115922068,
+          "max_admitted_sibling_busy_jiffies": 0
+        },
+        "recorded": {
+          "cpu": 92,
+          "sibling": 93,
+          "source": "source reissued",
+          "cells": 48,
+          "pilots": 0,
+          "timed_children": 776,
+          "offered_pairs": 388,
+          "accepted_pairs": 384,
+          "paired_ratio_by_cell": [
+            {
+              "operation": "word-empty",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.90997
+            },
+            {
+              "operation": "word-empty",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.90055
+            },
+            {
+              "operation": "word-short",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.24651
+            },
+            {
+              "operation": "word-short",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.24963
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.26768
+            },
+            {
+              "operation": "word-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.2978
+            },
+            {
+              "operation": "word-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.12511
+            },
+            {
+              "operation": "word-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.12648
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.98585
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.98598
+            },
+            {
+              "operation": "reuse-short",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 1.37791
+            },
+            {
+              "operation": "reuse-short",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 1.38667
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 2.21181
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 2.21444
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 2.02992
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 2.02006
+            },
+            {
+              "operation": "replace-empty",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.9811
+            },
+            {
+              "operation": "replace-empty",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.98774
+            },
+            {
+              "operation": "replace-short",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.98036
+            },
+            {
+              "operation": "replace-short",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.96867
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.90922
+            },
+            {
+              "operation": "replace-whole",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.93656
+            },
+            {
+              "operation": "replace-inside",
+              "other": "rust",
+              "layout": "clock-first",
+              "ratio": 0.89933
+            },
+            {
+              "operation": "replace-inside",
+              "other": "rust",
+              "layout": "clock-padded",
+              "ratio": 0.91088
+            },
+            {
+              "operation": "word-empty",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.03127
+            },
+            {
+              "operation": "word-empty",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.03393
+            },
+            {
+              "operation": "word-short",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.23413
+            },
+            {
+              "operation": "word-short",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.23262
+            },
+            {
+              "operation": "word-whole",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.28106
+            },
+            {
+              "operation": "word-whole",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.29548
+            },
+            {
+              "operation": "word-inside",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.12181
+            },
+            {
+              "operation": "word-inside",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.12105
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.02195
+            },
+            {
+              "operation": "reuse-empty",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.02391
+            },
+            {
+              "operation": "reuse-short",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.39349
+            },
+            {
+              "operation": "reuse-short",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.3806
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 2.27784
+            },
+            {
+              "operation": "reuse-whole",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 2.25782
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 2.06755
+            },
+            {
+              "operation": "reuse-inside",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 2.0779
+            },
+            {
+              "operation": "replace-empty",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 1.02426
+            },
+            {
+              "operation": "replace-empty",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 1.02558
+            },
+            {
+              "operation": "replace-short",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 0.85147
+            },
+            {
+              "operation": "replace-short",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 0.84822
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 0.83131
+            },
+            {
+              "operation": "replace-whole",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 0.855
+            },
+            {
+              "operation": "replace-inside",
+              "other": "cpp",
+              "layout": "clock-first",
+              "ratio": 0.82435
+            },
+            {
+              "operation": "replace-inside",
+              "other": "cpp",
+              "layout": "clock-padded",
+              "ratio": 0.8361
+            }
+          ],
+          "min_admitted_cpu_wall": 0.9967860118498898,
+          "max_admitted_sibling_busy_jiffies": 0
+        }
+      },
+      "normal_launcher_wall_ns": {
+        "bounded": 452730708,
+        "full": 182821833273,
+        "recorded": 173998645204
+      }
+    }
+  }
+}
