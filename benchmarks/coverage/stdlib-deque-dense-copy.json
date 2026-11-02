@@ -1,0 +1,12 @@
+[
+  {
+    "id": "stdlib-deque-dense-reserve-copy",
+    "source": "core/bench/deque-exact/cost.c",
+    "title": "Contiguous one-slot reserve occupancy-copy intervention",
+    "metrics": ["prepared reserve nanoseconds", "same-image occupancy tail fill", "real allocator and copy call sizes", "reallocation address retention"],
+    "evidence": ["benchmarks/studies/stdlib/dense_reserve_copy/README.md", "benchmarks/studies/stdlib/dense_reserve_copy/qualification-linux.json", "benchmarks/studies/stdlib/dense_reserve_copy/measurements-linux.json.gz"],
+    "scope": "The released prepared reserve of 65,536 contiguous residents. The normal command pairs its checked occupancy copy with a same-image tail fill and the genuine Rust VecDeque call. The full mode also measures owning descriptors and the second link placement. Optional marker-scoped GDB traces observe the physical libc operations.",
+    "requires": "Linux x86-64 with a quiet SMT pair, Clang 18, Rust 1.88 and Lean 4.19 or the original prepared reserve cache. The allocation/copy trace requires glibc and GDB.",
+    "replay": {"cwd": ".", "argv": ["python3", "-I", "-S", "-B", "benchmarks/studies/stdlib/dense_reserve_copy/run.py"]}
+  }
+]
