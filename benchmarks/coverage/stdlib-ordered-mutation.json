@@ -1,0 +1,26 @@
+[
+  {
+    "id": "stdlib-ordered-mutable-clocks",
+    "source": "core/bench/btree-order/mutate_perf.py",
+    "title": "Original ordered-map mutable operation clocks",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "1c056f97b:core/bench/btree-order/mutate_cost.vive",
+      "1c056f97b:core/bench/btree-order/mutate_perf.py",
+      "benchmarks/studies/stdlib/ordered_mutation/original.json.gz"
+    ],
+    "cases": [],
+    "scope": "Runs the 24 original pair, value and range edits on prepared empty, 4,096- and 65,536-resident maps. Historical checked Vive, Rust BTreeMap and Clang++ std::map cross two original physical placements. Each child checks every edited value and the ordered drain outside its open/edit/close clock. The full original tape has 96 paired cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/ordered_mutation/run.py",
+        "mutate"
+      ]
+    }
+  }
+]
