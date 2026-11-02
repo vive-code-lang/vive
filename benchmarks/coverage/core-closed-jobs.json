@@ -1,0 +1,20 @@
+[
+  {
+    "id": "core-design-closed-jobs",
+    "source": "6853363f7002855defc86edb9eb5cbccea282990:core/design/protocol-obligations/closed-jobs/replay.py",
+    "title": "Check progress of a finite group of workers",
+    "metrics": ["closed-job checker nanoseconds", "reachable schedule nodes and terminal states", "finite corpus admission counts", "bounded decision timeouts"],
+    "evidence": [
+      "68f0f8af313b8aead8ced35a7efa267e9fce15b5:core/design/protocol-obligations/closed-jobs/Screen.lean",
+      "core/design/protocol-obligations/closed-jobs/baseline.tsv",
+      "core/design/protocol-obligations/closed-jobs/results/comparison.tsv",
+      "core/design/protocol-obligations/closed-jobs/results/bounded.tsv",
+      "core/design/protocol-obligations/closed-jobs/results/corpus.tsv",
+      "benchmarks/studies/core/closed_jobs/README.md"
+    ],
+    "cases": [],
+    "scope": "The native Lean design experiment times the progress decision for finite worker groups, then independently counts completing, stranded, failed and exhausted schedules. The fast selector covers handoff, racing and distinct relays, a chain and a pool. The original profile also replays all 72 early reference and 732 comparison observations plus nine six-second bounded decisions.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/core/closed_jobs/run.py"]},
+    "command": {"cwd": "core", "argv": ["python3", "design/protocol-obligations/closed-jobs/replay.py", "--out", "/tmp/vive-closed-results"]}
+  }
+]

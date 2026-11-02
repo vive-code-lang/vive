@@ -1,0 +1,443 @@
+{
+  "study": "core-design-closed-jobs",
+  "date_utc": "2026-11-02",
+  "scope": "Finite single-resource protocol design experiment. The clock covers the Lean decision, including its local checks and initial worker world. Schedule enumeration for the work counts happens after the clock.",
+  "source_roles": {
+    "baseline": {
+      "public_source": "68f0f8af313b8aead8ced35a7efa267e9fce15b5",
+      "original_source": "af48c015e73c5ee537a9fc53d3c8571714591162",
+      "verified_native_bytes": 25177168,
+      "first_and_public_native_equal": true,
+      "cold_build_commands": {
+        "initial": 13842413609,
+        "public": 11703053137
+      }
+    },
+    "comparison": {
+      "public_source": "6853363f7002855defc86edb9eb5cbccea282990",
+      "original_source": "3bf186376a092f7d7cb778f2c7a785b2bfb1cd2c",
+      "verified_native_bytes": 25257744,
+      "first_and_public_native_equal": true,
+      "cold_build_commands": {
+        "initial": 14926895829,
+        "public": 14752799314
+      }
+    }
+  },
+  "source_grade": {
+    "public_commits_in_cold_store": 2,
+    "native_source_blob_matches": {
+      "baseline": 5,
+      "comparison": 7
+    },
+    "historical_command_outcomes_checked": 9,
+    "independent_schedule_grades_per_full_cohort": 804
+  },
+  "native_toolchain": "Lean 4.19.0; bundled leanc -O3 -DNDEBUG for C objects and -O3 for linking",
+  "host": {
+    "model": "Intel Xeon Platinum 8573C",
+    "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+    "architecture": "x86_64",
+    "logical_cpu": 74,
+    "hardware_siblings": "74-75"
+  },
+  "historical": {
+    "baseline": 72,
+    "comparison": 732,
+    "bounded": 9,
+    "completed_checker_ns": 807,
+    "bounded_timeouts": 6,
+    "comparable_decisions": 84,
+    "independent_schedule_grades": 804
+  },
+  "template_corpus": {
+    "templates": 30783,
+    "locally_checked": 171,
+    "accepted": 13
+  },
+  "cohorts": [
+    {
+      "cohort": "first-quick",
+      "profile": "quick",
+      "decision_rows": 108,
+      "completed_checker_ns": 108,
+      "bounded_timeouts": 0,
+      "process_replay_wall_ns": 754529735
+    },
+    {
+      "cohort": "public-quick",
+      "profile": "quick",
+      "decision_rows": 108,
+      "completed_checker_ns": 108,
+      "bounded_timeouts": 0,
+      "process_replay_wall_ns": 729526617
+    },
+    {
+      "cohort": "first-full",
+      "profile": "original",
+      "decision_rows": 813,
+      "completed_checker_ns": 807,
+      "bounded_timeouts": 6,
+      "process_replay_wall_ns": 142351284383
+    },
+    {
+      "cohort": "public-full",
+      "profile": "original",
+      "decision_rows": 813,
+      "completed_checker_ns": 807,
+      "bounded_timeouts": 6,
+      "process_replay_wall_ns": 136032989923
+    }
+  ],
+  "examples": [
+    {
+      "shape": "handoff",
+      "size": 0,
+      "method": "reference",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 30906.0,
+      "first_median_checker_ns": 25318.5,
+      "public_median_checker_ns": 25535.0,
+      "schedule": {
+        "jobs": 2,
+        "budget": 5,
+        "accepted": true,
+        "nodes": 15,
+        "finished": 4,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "handoff",
+      "size": 0,
+      "method": "reduced",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 16978.0,
+      "first_median_checker_ns": 14146.5,
+      "public_median_checker_ns": 13781.5,
+      "schedule": {
+        "jobs": 2,
+        "budget": 5,
+        "accepted": true,
+        "nodes": 4,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "handoff",
+      "size": 0,
+      "method": "cached",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 25100.0,
+      "first_median_checker_ns": 20336.0,
+      "public_median_checker_ns": 20404.5,
+      "schedule": {
+        "jobs": 2,
+        "budget": 5,
+        "accepted": true,
+        "nodes": 4,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "handoff",
+      "size": 5,
+      "method": "reference",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 570817885.5,
+      "first_median_checker_ns": 493060350.0,
+      "public_median_checker_ns": 470723482.5,
+      "schedule": {
+        "jobs": 7,
+        "budget": 10,
+        "accepted": true,
+        "nodes": 349560,
+        "finished": 120960,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "handoff",
+      "size": 5,
+      "method": "reduced",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 20686.5,
+      "first_median_checker_ns": 16962.0,
+      "public_median_checker_ns": 16741.0,
+      "schedule": {
+        "jobs": 7,
+        "budget": 10,
+        "accepted": true,
+        "nodes": 4,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "handoff",
+      "size": 5,
+      "method": "cached",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 29281.5,
+      "first_median_checker_ns": 24360.5,
+      "public_median_checker_ns": 23733.0,
+      "schedule": {
+        "jobs": 7,
+        "budget": 10,
+        "accepted": true,
+        "nodes": 4,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "race",
+      "size": 0,
+      "method": "reference",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 2640929.5,
+      "first_median_checker_ns": 2185992.0,
+      "public_median_checker_ns": 2181807.5,
+      "schedule": {
+        "jobs": 3,
+        "budget": 10,
+        "accepted": false,
+        "nodes": 103,
+        "finished": 28,
+        "stranded": 1,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "race",
+      "size": 0,
+      "method": "reduced",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 82883.0,
+      "first_median_checker_ns": 68007.5,
+      "public_median_checker_ns": 68629.0,
+      "schedule": {
+        "jobs": 3,
+        "budget": 10,
+        "accepted": false,
+        "nodes": 10,
+        "finished": 1,
+        "stranded": 1,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "race",
+      "size": 0,
+      "method": "cached",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 49611.0,
+      "first_median_checker_ns": 40457.0,
+      "public_median_checker_ns": 41751.5,
+      "schedule": {
+        "jobs": 3,
+        "budget": 10,
+        "accepted": false,
+        "nodes": 10,
+        "finished": 1,
+        "stranded": 1,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "chain",
+      "size": 3,
+      "method": "reference",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 2514116656.5,
+      "first_median_checker_ns": 2153490208.5,
+      "public_median_checker_ns": 2052369875.5,
+      "schedule": {
+        "jobs": 5,
+        "budget": 14,
+        "accepted": true,
+        "nodes": 11527,
+        "finished": 3640,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "chain",
+      "size": 3,
+      "method": "reduced",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 396244.5,
+      "first_median_checker_ns": 328041.0,
+      "public_median_checker_ns": 328433.5,
+      "schedule": {
+        "jobs": 5,
+        "budget": 14,
+        "accepted": true,
+        "nodes": 10,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "chain",
+      "size": 3,
+      "method": "cached",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 67971.5,
+      "first_median_checker_ns": 55528.0,
+      "public_median_checker_ns": 56241.5,
+      "schedule": {
+        "jobs": 5,
+        "budget": 14,
+        "accepted": true,
+        "nodes": 10,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "chain",
+      "size": 6,
+      "method": "reduced",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 113291577.5,
+      "first_median_checker_ns": 96855919.0,
+      "public_median_checker_ns": 94267401.5,
+      "schedule": {
+        "jobs": 8,
+        "budget": 23,
+        "accepted": true,
+        "nodes": 16,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "chain",
+      "size": 6,
+      "method": "cached",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 145196.5,
+      "first_median_checker_ns": 116071.0,
+      "public_median_checker_ns": 116627.5,
+      "schedule": {
+        "jobs": 8,
+        "budget": 23,
+        "accepted": true,
+        "nodes": 16,
+        "finished": 1,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "pool",
+      "size": 2,
+      "method": "reference",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 42698572.5,
+      "first_median_checker_ns": 35557549.5,
+      "public_median_checker_ns": 35513134.5,
+      "schedule": {
+        "jobs": 3,
+        "budget": 12,
+        "accepted": true,
+        "nodes": 272,
+        "finished": 72,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "pool",
+      "size": 2,
+      "method": "reduced",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 698526.5,
+      "first_median_checker_ns": 583527.5,
+      "public_median_checker_ns": 583893.0,
+      "schedule": {
+        "jobs": 3,
+        "budget": 12,
+        "accepted": true,
+        "nodes": 18,
+        "finished": 2,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "pool",
+      "size": 2,
+      "method": "cached",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 68314.5,
+      "first_median_checker_ns": 56189.5,
+      "public_median_checker_ns": 55558.0,
+      "schedule": {
+        "jobs": 3,
+        "budget": 12,
+        "accepted": true,
+        "nodes": 18,
+        "finished": 2,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    },
+    {
+      "shape": "pool",
+      "size": 7,
+      "method": "cached",
+      "samples_per_cohort": 12,
+      "historical_median_checker_ns": 271863848.5,
+      "first_median_checker_ns": 235563027.0,
+      "public_median_checker_ns": 223195659.5,
+      "schedule": {
+        "jobs": 8,
+        "budget": 37,
+        "accepted": true,
+        "nodes": 54798,
+        "finished": 5040,
+        "stranded": 0,
+        "failed": 0,
+        "exhausted": 0
+      }
+    }
+  ],
+  "raw_observations": "observations.json.gz",
+  "source_host_archive": {
+    "logical_path": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/core-design-closed-jobs-linux",
+    "archive_files": 97,
+    "archive_bytes": 20891397,
+    "member_bytes": 66546638
+  }
+}

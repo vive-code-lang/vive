@@ -7,12 +7,15 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
 
 here = Path(__file__).resolve().parent
 core = here.parents[2]
+sys.path.insert(0, str(here))
+from native_checker import build_screen
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--lean", type=Path, default=shutil.which("lean"))
 parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
@@ -60,25 +63,13 @@ def run(label, command, env=None, limit=None):
 
 with ledger, tempfile.TemporaryDirectory(prefix="vive-closed-jobs-") as temp:
     build = Path(temp)
-    (build / "Vive").mkdir()
     env = dict(os.environ, LEAN_PATH=str(build), LEAN_NUM_THREADS="1")
     for label, command in (("source", ["git", "rev-parse", "HEAD"]), ("tracked", ["git", "status", "--short"]),
                            ("lean", [args.lean, "--version"]), ("leanc", [toolchain / "leanc", "--version"]),
                            ("host", ["lscpu"])):
         run(label, command, env)
-    modules = {
-        **{name: (core, core / "Vive" / f"{name}.lean") for name in ("Resource", "Concurrent", "Transfer")},
-        **{name: (here, here / f"{name}.lean") for name in ("ClosedJobs", "Reduced", "Cached", "Screen")},
-    }
-    with (args.out / "proof.log").open("w") as proof:
-        for name, (root, source) in modules.items():
-            olean = (build / "Vive" if root == core else build) / f"{name}.olean"
-            proof.write(run(f"proof/{name}", [args.lean, "-R", root, "-o", olean, "-c", build / f"{name}.c",
-                                              source], env))
-            run(f"object/{name}", [toolchain / "leanc", "-O3", "-DNDEBUG", "-c", build / f"{name}.c",
-                                   "-o", build / f"{name}.o"], env)
-    exe = build / "closed-screen"
-    run("link", [toolchain / "leanc", "-O3", *(build / f"{name}.o" for name in modules), "-o", exe], env)
+    exe, proof = build_screen(core, here, build, args.lean, env, run)
+    (args.out / "proof.log").write_text(proof)
     command = ["taskset", "-c", args.cpu, exe]
     (args.out / "corpus.tsv").write_text("templates\tlocally_checked\taccepted\n" +
                                          run("corpus", [*command, "audit"], env))
