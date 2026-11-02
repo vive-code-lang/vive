@@ -25,5 +25,32 @@
         "port-supercut"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-freezedetect",
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/freezedetect-held-frames",
+    "title": "Freeze detector held and released buffersink requests",
+    "metrics": [
+      "twelve_marked_sink_pulls_Ir",
+      "complete_visible_planes_metadata",
+      "held_and_released_frames"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/freezedetect/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/freezedetect/driver.py",
+      "c7886f43dbe68a554dd578376659d32edaf5405c:ports/ffmpeg/avfilter/freezedetect/freezedetect.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/events.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
+    ],
+    "cases": [],
+    "scope": "Twelve real buffer requests on generated gray, 16-bit gray and YUV420P video preserve the held or released outputs, full image payloads, timestamps and metadata. Both upstream and repaired native SAD assembly are linked.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-freezedetect"
+      ]
+    }
   }
 ]
