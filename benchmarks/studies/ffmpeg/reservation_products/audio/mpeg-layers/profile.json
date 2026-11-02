@@ -30,5 +30,6 @@
         "checked_root_self_instructions": {}
       }
     }
-  }
+  },
+  "issue": "https://github.com/vive-code-lang/vive/issues/188"
 }

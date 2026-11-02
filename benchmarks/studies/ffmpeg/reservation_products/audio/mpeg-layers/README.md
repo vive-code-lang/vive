@@ -29,4 +29,4 @@ To inspect the Layer I decoder in Callgrind, retain the normal job's inputs and 
 python3 benchmarks/studies/ffmpeg/reservation_products/audio/mpeg-layers/profile.py /tmp/mp1-job/report.json --out /tmp/mp1-instructions
 ```
 
-The 64-copy floating-point job produced identical PCM. Its checked send callback executed 331,292,937 guest instructions against 177,603,721 in stock. The receive callbacks each executed 3,534,972. The checked sample reconstruction procedure accounted for 230,814,976 send instructions. [Registered callback profile](profile.json)
+The 64-copy floating-point job produced identical PCM. Its checked send callback executed 331,292,937 guest instructions against 177,603,721 in stock. The receive callbacks each executed 3,534,972. The checked sample reconstruction procedure accounted for 230,814,976 send instructions. [Registered callback profile](profile.json) · [Sample reconstruction issue #188](https://github.com/vive-code-lang/vive/issues/188)
