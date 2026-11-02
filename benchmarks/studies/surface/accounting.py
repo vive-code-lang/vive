@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from benchmarks.tokenizer import load_tokenizer, python_command
 from source_forms import module_forms, outcome_routing, resource_forwarders
 
 
@@ -13,7 +14,7 @@ def read(path):
 
 
 def encoders():
-    import tiktoken
+    tiktoken = load_tokenizer()
     if tiktoken.__version__ != '0.12.0':
         raise SystemExit('Install the historical tokenizers with pip install -r surface/authoring/requirements.txt')
     return {name:tiktoken.get_encoding(name) for name in ('cl100k_base', 'o200k_base')}
@@ -75,7 +76,7 @@ def edits(root, directory, args):
     from surface.tools import context
     encodings = encoders()
     report_path = directory/'edit.json'
-    subprocess.run([sys.executable, root/'surface/authoring/edit_cost.py', '--report', report_path],
+    subprocess.run([*python_command(), root/'surface/authoring/edit_cost.py', '--report', report_path],
                    check=True, stdout=subprocess.DEVNULL)
     edit_report = read(report_path)
     rows = []
@@ -144,7 +145,7 @@ def protocol(root, directory, args):
         return RECOUNTS[args.protocol](root, args.protocol, encodings)
     script, options = SCRIPTS[args.protocol]
     report = directory/'report.json'
-    subprocess.run([sys.executable, root/'surface/authoring'/script, *options, '--output', report],
+    subprocess.run([*python_command(), root/'surface/authoring'/script, *options, '--output', report],
                    check=True, stdout=subprocess.DEVNULL)
     return dict(scope='Original source/context accounting protocol on its qualified bounded cohort.',
                 protocol=args.protocol, report=read(report))
@@ -153,7 +154,7 @@ def protocol(root, directory, args):
 def outcome_inference(root, directory, args):
     encoders()
     report = directory/'inference.json'
-    subprocess.run([sys.executable, root/'surface/authoring/outcome_inference.py', '--report',report,'--check-cost'],
+    subprocess.run([*python_command(), root/'surface/authoring/outcome_inference.py', '--report',report,'--check-cost'],
                    check=True, stdout=subprocess.DEVNULL)
     return dict(scope='Original explicit versus inferred copyable outcomes. Compare exact inline/shared Core for five entries, complete source tokens, and warm in-process checker CPU.', report=read(report))
 

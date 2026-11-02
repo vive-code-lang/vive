@@ -12,8 +12,10 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get('VIVE_BENCH_CHECKOUT', HERE.parents[2])).resolve()
-sys.path[:0] = [str(HERE), str(ROOT), str(HERE.parents[2])]
+sys.path.insert(0, str(HERE.parents[2]))
+from benchmarks.tokenizer import select_environment
 
+sys.path[:0] = [str(HERE), str(ROOT)]
 from accounting import (PROTOCOLS, agent_receipts, authoring, byte_spelling, context_delivery,
                         edits, outcome_inference, protocol)
 from compiler import frontend, module_edits
@@ -30,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('study', choices=studies)
     parser.add_argument('--protocol', choices=PROTOCOLS)
+    parser.add_argument('--tokenizer-env', type=Path, default=os.environ.get('VIVE_BENCH_TOKEN_ENV'))
     parser.add_argument('--rounds', type=int, default=3, help='timing samples per treatment')
     parser.add_argument('--core-tools', type=Path, default=os.environ.get('VIVE_CORE_TOOLS', ROOT/'core/.lake/build/bin'))
     parser.add_argument('--lake', default=os.environ.get('LAKE'))
@@ -38,6 +41,7 @@ def main():
     parser.add_argument('--rustc', default=os.environ.get('RUSTC', 'rustc'))
     parser.add_argument('--artifacts', type=Path, help='keep inputs, outputs and diagnostics in a new directory')
     args = parser.parse_args()
+    select_environment(args.tokenizer_env)
     if args.rounds < 1:
         parser.error('--rounds must be positive')
     args.core_tools = args.core_tools.resolve()
