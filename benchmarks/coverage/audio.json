@@ -1,7 +1,7 @@
 [
   {
     "source": "ports/ffmpeg/codec_bench.py",
-    "title": "G.711 A-law and \u00b5-law packet encode/decode",
+    "title": "G.711 A-law and µ-law packet encode/decode",
     "metrics": [
       "runtime",
       "samples_per_second"
@@ -268,7 +268,10 @@
       "wavpack-residual-stereo",
       "wavpack-residual-hybrid"
     ],
-    "scope": "The six-input registered study compared stereo, mono, hybrid, float and DSD on two upstream source distributions. The fast sign probe preserves the literal-one call. The three complete residual blocks exercise checked channel views, unary coding, medians, truncated binary tails, parity flags and hybrid bitrate midpoint decisions. Shortened inputs check the exact residual prefix, updated state, cursor and stop reason. Full FATE media and paired process products for the decoder revisions live outside this repository."
+    "scope": "The six-input registered study compared stereo, mono, hybrid, float and DSD on two upstream source distributions. The fast sign probe preserves the literal-one call. The three complete residual blocks exercise checked channel views, unary coding, medians, truncated binary tails, parity flags and hybrid bitrate midpoint decisions. Shortened inputs check the exact residual prefix, updated state, cursor and stop reason. Full FATE media and paired process products for the decoder revisions live outside this repository.",
+    "studies": [
+      "ffmpeg-wavpack-decode-corpus"
+    ]
   },
   {
     "source": "ports/ffmpeg/wavpack/decoder/predictor.vive",
@@ -288,7 +291,10 @@
       "wavpack-predict-stereo",
       "wavpack-predict-hybrid"
     ],
-    "scope": "Each fast call runs one captured 256-frame sequence through the actual adaptive predictors, preserves state across frames, and returns the block CRC. Mono16 and joint stereo16 use two passes. Hybrid24 uses five. Fresh input state is copied in the timed region for every arm. The full original decoder study included residuals, side streams and output."
+    "scope": "Each fast call runs one captured 256-frame sequence through the actual adaptive predictors, preserves state across frames, and returns the block CRC. Mono16 and joint stereo16 use two passes. Hybrid24 uses five. Fresh input state is copied in the timed region for every arm. The full original decoder study included residuals, side streams and output.",
+    "studies": [
+      "ffmpeg-wavpack-decode-corpus"
+    ]
   },
   {
     "source": "ports/ffmpeg/wavpack/decoder/pcm_output.vive",
@@ -306,7 +312,10 @@
     "cases": [
       "wavpack-hybrid-clip"
     ],
-    "scope": "One 24-bit hybrid packet supplies its pre-clip predictor PCM. The timed plane shifts the limits once and clips and aligns all 256 samples. Full stock S32 output is checked. Separate controls reach saturation with a nonzero declared shift. Direct lossless stores, float/WVX and DSD remain part of the full-program qualification."
+    "scope": "One 24-bit hybrid packet supplies its pre-clip predictor PCM. The timed plane shifts the limits once and clips and aligns all 256 samples. Full stock S32 output is checked. Separate controls reach saturation with a nonzero declared shift. Direct lossless stores, float/WVX and DSD remain part of the full-program qualification.",
+    "studies": [
+      "ffmpeg-wavpack-decode-corpus"
+    ]
   },
   {
     "source": "ports/ffmpeg/mace/bench.py",
@@ -327,7 +336,7 @@
       "mace6-plane-1",
       "mace6-plane-2"
     ],
-    "scope": "Four original FATE QuickTime movies were measured by decoding the full file to PCM on Clang 18 x86-64, with elapsed and Callgrind counts. The external/static and in-translation-unit linkage modes are independently qualified. The fast cases replay the final 97-byte packet of the public packet/refusal history for all four codec/channel layouts, including the earlier packets\u2019 retained predictor state. Original movies and historical binaries are external inputs.",
+    "scope": "Four original FATE QuickTime movies were measured by decoding the full file to PCM on Clang 18 x86-64, with elapsed and Callgrind counts. The external/static and in-translation-unit linkage modes are independently qualified. The fast cases replay the final 97-byte packet of the public packet/refusal history for all four codec/channel layouts, including the earlier packets’ retained predictor state. Original movies and historical binaries are external inputs.",
     "command": {
       "cwd": ".",
       "argv": [
@@ -365,13 +374,19 @@
       "46d301a5b:ports/ffmpeg/amr_bits/acelp_pulses.vive",
       "2bfcd2140:ports/ffmpeg/amr_bits/narrowband_pulses.vive",
       "fad99fae9:ports/ffmpeg/amr_bits/narrowband_gains.vive",
-      "ports/ffmpeg/amr_bits/check.py"
+      "ports/ffmpeg/amr_bits/check.py",
+      "benchmarks/studies/ffmpeg/amr_decode/history.json",
+      "benchmarks/studies/ffmpeg/amr_decode/fixtures/README.md"
     ],
     "cases": [
       "amr-pitch-nb",
       "amr-pitch-wb"
     ],
-    "scope": "The historical full-process comparisons used separately encoded synthetic speech on a Xeon 8573C. Their raw input and timing archives are external. Reordering, adaptive pitch, low-mode fixed pulses, 10.2/12.2-kbit pulse families and gain selection entered the registered decoder in separate revisions. The fast pitch cases replay four subframes per packet over the public 64-frame mixed-mode NB/WB fixture. Field indices come from stock mode tables, and the expected pitch and phase come from the corresponding stock FFmpeg C routines. The public check.py compares complete PCM."
+    "scope": "Field unpacking, adaptive pitch, fixed pulses and gain selection entered the registered FFmpeg decoders in separate revisions. The two native cases replay four pitch subframes per packet from a 64-frame mixed-mode fixture with Clang++ and Rust controls. The registered AVCodec and whole-command studies use the original separately encoded speech in all 17 fixed modes and two mixed streams. Their default takes a 72-frame prefix. The full decoder cohorts retain 276 input packets, and the complete-command cohort also includes 3,312 frames. Pitch worker timing, warmed decoder timing, full process time and correctness-only DTX or malformed inputs have separate scopes.",
+    "studies": [
+      "ffmpeg-amr-decode",
+      "ffmpeg-amr-command"
+    ]
   },
   {
     "source": "core/bench/ieee/cost/fir.c",
@@ -436,7 +451,10 @@
       "pcm-endian-s32be",
       "pcm-endian-s64be"
     ],
-    "scope": "The real registered linear PCM paths include a captured sign mask, which is zero for signed integer and raw float byte swaps. Complete opposite-endian words at the packet boundary exercise their width-specific checked maps. The 25 registered PCM codec pairs were qualified for correctness; their count alone supplies no timing."
+    "scope": "The real registered linear PCM paths include a captured sign mask, which is zero for signed integer and raw float byte swaps. Complete opposite-endian words at the packet boundary exercise their width-specific checked maps. The 25 registered PCM codec pairs were qualified for correctness; their count alone supplies no timing.",
+    "studies": [
+      "core-pcm-layout-exports"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/audio/audio_lpc/lpc.vive",
@@ -504,7 +522,7 @@
     ],
     "scope": "At 63663d65f the x86 synthesis callback reused loads across four outputs. Eight repeated whole-file demux loops decoded compl.bit, he_44khz.bit and l3-test45.bit to f32le. The retained report preserves separate stock, original and grouped medians. Other fixed/float MP3 registrations have independent correctness results.",
     "studies": [
-      "ffmpeg-command-mp3"
+      "ffmpeg-command-mp3-window"
     ]
   },
   {
@@ -550,7 +568,10 @@
       "pcm-u16be-bias",
       "pcm-u32be-bias"
     ],
-    "scope": "The 1a4e2cf28 report measured the five registered U8, S16LE/BE and planar S16LE/BE codec pairs in whole NUT FFmpeg decode/encode. 819cdd9ed measured signed/unsigned PCM under named XOR lowering at 64 KiB and 16 MiB. Fast packet cases isolate actual PCM map bias and byte order. Container allocation, startup and planar ownership remain in the whole-command measurements."
+    "scope": "The 1a4e2cf28 report measured the five registered U8, S16LE/BE and planar S16LE/BE codec pairs in whole NUT FFmpeg decode/encode. 819cdd9ed measured signed/unsigned PCM under named XOR lowering at 64 KiB and 16 MiB. Fast packet cases isolate actual PCM map bias and byte order. Container allocation, startup and planar ownership remain in the whole-command measurements.",
+    "studies": [
+      "core-pcm-layout-exports"
+    ]
   },
   {
     "source": "ports/ffmpeg/pcm/special/samples.vive",
@@ -572,7 +593,12 @@
       "aes3-pack-surround24",
       "aes3-unpack-surround24"
     ],
-    "scope": "The 6aefdae81 report compared the named bit-reversal compiler and earlier registered implementations with stock FFmpeg, including 64-KiB/16-MiB NUT command trials. DAUD sample conversion and AES3 channel-pair packing are codec payload operations. Container framing and packet lifetime have separate studies."
+    "scope": "The named reversal study times six-channel D-Cinema codec commands at 96 kHz through the DAUD container. Its S302M rows qualify registration. A separate owned S302M study clocks complete MPEG-TS encode/decode. The native cases exercise sample conversion and channel-pair packing.",
+    "studies": [
+      "core-pcm-layout-exports",
+      "ffmpeg-registered-daud",
+      "ffmpeg-registered-s302m"
+    ]
   },
   {
     "source": "ports/ffmpeg/pcm/disc/disc.vive",
@@ -596,7 +622,10 @@
       "disc-bd16-stereo-encode",
       "disc-bd16-stereo-decode"
     ],
-    "scope": "The off-main owned-disc bench at d3e4467fb timed complete DVD/Blu-ray encode and decode, stereo and multichannel, S16/S24, at 64 KiB and 16 MiB of stereo-equivalent PCM. It verified native bytes and the stock diagnostic streams. The fast payload calls use checked plane views; AVFrame/packet ownership, muxer and read clocks remain in the original command."
+    "scope": "Native cases exercise payload packing and unpacking. The registered FFmpeg replay crosses AVFrame and packet ownership, runs DVD VOB and Blu-ray M2TS encode/decode, and validates every input-derived PCM byte and final access-unit padding.",
+    "studies": [
+      "ffmpeg-registered-disc-pcm"
+    ]
   },
   {
     "source": "ports/ffmpeg/wavpack/encoder/residual.vive",
@@ -617,7 +646,11 @@
       "wavpack-encoder-score-stereo",
       "wavpack-encoder-score-hybrid"
     ],
-    "scope": "The original issuer comparison ran complete stock/selected FFmpeg 8.1.1 encoders on a 745,672-sample-per-channel stereo input. It measured both the compiler and changed encoder object. The original command, input and paired Xeon processes were retained outside the public checkout. Decoder residual and predictor cells have a distinct boundary."
+    "scope": "The complete encoder runs stock, 2b90 and 807e FFmpeg products on the original stereo FATE PCM, including its 745,672-sample-per-channel extent. A separate receiver reissues and compiles the changed encoder object. The native residual reader cases exercise decoder calls.",
+    "studies": [
+      "ffmpeg-wavpack-contextual",
+      "ffmpeg-wavpack-encoder-issuance"
+    ]
   },
   {
     "source": "2331f9585:ports/ffmpeg/mpaudio/float/dct32-benchmark.json",
