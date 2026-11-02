@@ -265,5 +265,38 @@
         "0"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vividas-format",
+    "source": "8e29d96d4d91cb304592523495ee546733c47c95:ports/ffmpeg/vividas/delivery.vive",
+    "title": "Complete registered Vividas packet drain, ownership and allocation observations",
+    "metrics": [
+      "guest_instructions",
+      "packet_bytes",
+      "complete_pcm",
+      "retained_packet",
+      "seek_position",
+      "allocation_refusals"
+    ],
+    "evidence": [
+      "8e29d96d4d91cb304592523495ee546733c47c95:ports/ffmpeg/vividas/delivery.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vividas-format/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vividas-format/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/vividas-format/vividas-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original 4,282-packet Casino file and the exact shortened declared-mono input are opened and drained to EOF with the first packet held through close. Both SDKs compare repaired native C, installed checked roots and all-local checked roots. The replay checks every packet, PCM output, true pipe/file reads, a seek and physical packet/extradata allocation failures separately from the complete registered Callgrind region.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vividas-format",
+        "--rounds",
+        "1",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]

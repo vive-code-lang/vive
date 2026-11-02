@@ -1,0 +1,4142 @@
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -78,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/vividas/NOTICE
+@@ -0,0 +1,4 @@
++The Vividas input integration modifies FFmpeg 8.1.1 libavformat/vividas.c.
++Copyright (c) 2012 Krzysztof Klinikowski and (c) 2010 Andrzej Szombierski,
++based on vivparse, Copyright (c) 2007 Måns Rullgård.
++These files are licensed under LGPL-2.1-or-later.
+--- /dev/null
++++ b/ports/ffmpeg/vividas/build.py
+@@ -0,0 +1,55 @@
++"""Build the registered Vividas header, packet clock and encrypted block readers."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports, embed_exports
++
++EXPORTS = ('vividas_header_kind', 'vividas_config_size', 'vividas_prefetch')
++PACKET = ('vividas_audio_clock', 'vividas_seek_clock', 'vividas_index_tail')
++
++SUPERBLOCK = ('vividas_block_crypt', 'vividas_superblock')
++METADATA = ('vividas_decode_key', 'vividas_vblock')
++INDEX = ('vividas_track_index',)
++LOAD = ('vividas_load_block',)
++INTERLEAVE = ('vividas_interleaved_packet',)
++TRACK = ('vividas_track_header',)
++OPEN = ('vividas_open',)
++DELIVERY = ('vividas_deliver',)
++SEEK = ('vividas_seek',)
++LIFECYCLE = ('vividas_probe', 'vividas_close')
++CONFIGURATION = ('vividas_install', 'vividas_config_store')
++
++
++def library(out, native, cc, runtime, sanitize=False, source=None, local_exports=False):
++    module = source or HERE / 'inline.vive'
++    headers = out / 'include'
++    headers.mkdir(parents=True, exist_ok=True)
++    for name in ('vividas_inline.h', 'vividas_external.h', 'vividas_inline_roots.h', 'vividas_superblock_host.h',
++                 'vividas_metadata_host.h', 'vividas_index_host.h', 'vividas_load_host.h', 'vividas_interleave_host.h', 'vividas_track_host.h', 'vividas_open_host.h', 'vividas_delivery_host.h', 'vividas_seek_host.h', 'vividas_config_host.h'):
++        shutil.copyfile(HERE / name, headers / name)
++    block = HERE / 'superblock.vive'
++    metadata = HERE / 'metadata.vive'
++    index = HERE / 'index.vive'
++    load = HERE / 'load.vive'
++    interleave = HERE / 'interleave.vive'
++    track = HERE / 'track.vive'
++    opening = HERE / 'open.vive'
++    delivery = HERE / 'delivery.vive'
++    seek = HERE / 'seek.vive'
++    lifecycle = HERE / 'lifecycle.vive'
++    configuration = HERE / 'configuration.vive'
++    group = [(module, EXPORTS, (module,)), (HERE / 'packet.vive', PACKET, ()),
++             (block, SUPERBLOCK, (block,)), (metadata, METADATA, (metadata, block)),
++             (index, INDEX, (index,)), (load, LOAD, (load,)), (interleave, INTERLEAVE, (interleave,)), (track, TRACK, (track,)), (opening, OPEN, (opening,)), (delivery, DELIVERY, (delivery,)), (seek, SEEK, (seek,)), (lifecycle, LIFECYCLE, (lifecycle,)), (configuration, CONFIGURATION, (configuration,))]
++    flags = ('-fsanitize=address,undefined', '-fno-sanitize-recover=all',
++             '-fno-omit-frame-pointer') if sanitize else ()
++    archive = archive_exports(out, native, runtime, cc, 'include/vividas_inline.h',
++                              'libvive_vividas_inline.a', group, flags)
++    active = group if local_exports else [(interleave, INTERLEAVE, (interleave,)), (delivery, DELIVERY, (delivery,))]
++    include = 'VIVE_VIVIDAS_INLINE_ROOTS' if local_exports else 'VIVE_VIVIDAS_PACKET_ROOT'
++    embed_exports(headers / 'vividas_inline_roots.h', native, runtime,
++                  include, 'vividas_inline.h', active)
++    return archive
+--- /dev/null
++++ b/ports/ffmpeg/vividas/configuration.vive
+@@ -0,0 +1,70 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../xiph/lacing/lace.vive
++import ../../../core/std/byte_copy.vive
++
++private proc append_header in dst:mutbytes offset:word src:bytes next?:word ok = next err =
++  locals n:word copied?:word
++  bytes.len n src
++  call byte_copy src dst[offset,n] copied ?
++  add next offset copied
++  return ok
++end
++
++# Xiph CodecPrivate contains two lace lengths followed by all three headers.
++# The destination belongs to AVCodecParameters; the three packets remain
++# borrowed from the demuxer's native prefix throughout this call.
++proc vividas_config_store in dst:mutbytes id:bytes comment:bytes setup:bytes ok = err =
++  locals a:word b:word at:word first?:word payload?:word second?:word third?:word end?:word
++  bytes.len a id
++  bytes.len b comment
++  bytes.store dst 0 2 ?
++  set at 1
++  call xiph_lace_write dst at a first ?
++  call xiph_lace_write dst first b payload ?
++  call append_header dst payload id second ?
++  call append_header dst second comment third ?
++  call append_header dst third setup end ?
++  return ok
++end
++
++resource VividasInitializingConfig context:word
++private foreign trusted nounwind proc measure c ff_viv_config_measure in state:word id:word comment:word setup:word size?:word ok = size err = size
++private foreign trusted nounwind proc allocate c ff_viv_config_alloc in state:word size:word result?:word ok = result err = result
++private foreign trusted nounwind proc fill c ff_viv_config_fill in state:word id:word comment:word setup:word ok = err =
++
++# The native allocation attaches the new buffer to its codec parameters
++# immediately. A successful acquisition must initialize that borrow once.
++private proc initialize in owned:VividasInitializingConfig bug:word status?:word ok bug status err bug
++  locals state?:word
++  unpack owned state
++  call fill state 0 1 2 -> done failed
++done: set status 0
++  return ok
++failed: set status bug
++  return ok
++end
++
++proc vividas_install in state:word invalid:word bug:word status?:word ok = status err =
++  locals code?:word sign:word raw:word size?:word owned?:VividasInitializingConfig
++  call measure state 0 1 2 size -> measured measured
++measured:
++  eq size 0 -> invalid_size alloc
++alloc:
++  call allocate state size code ?
++  shr sign code 63
++  eq sign 0 -> acquired refused
++acquired:
++  set raw state
++  pack owned raw
++  call initialize owned bug status -> done unreachable
++refused:
++  set status code
++  return ok
++invalid_size:
++  set status invalid
++  return ok
++unreachable:
++  set status bug
++done:
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/delivery.vive
+@@ -0,0 +1,66 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource VividasDeliveryPacket slot:word
++
++private foreign trusted nounwind proc pending c ff_viv_delivery_pending in fmt:word queued?:word saved?:word ok = queued saved err = queued saved
++private foreign trusted nounwind proc dequeue c ff_viv_delivery_dequeue in fmt:word slot:word status?:word ok = status err = status
++private foreign trusted nounwind proc clear c ff_viv_delivery_clear in fmt:word ok = err =
++private foreign trusted nounwind proc read c ff_viv_delivery_read in fmt:word slot:word status?:word ok = status err = status
++private foreign trusted nounwind proc fields c ff_viv_delivery_fields in fmt:word slot:word enabled?:word stream?:word ok = enabled stream err = enabled stream
++private foreign trusted nounwind proc kind c ff_viv_delivery_kind in slot:word value?:word ok = value err = value
++private foreign trusted nounwind proc unref c ff_viv_delivery_unref in slot:word ok = err =
++
++# The opener's retained packets precede its deferred error. Once the three
++# in-band Vorbis headers are installed, discard only matching audio headers.
++# A negative raw read can still leave partial data in the original caller slot.
++proc vividas_deliver in fmt:word slot:word status?:word ok = status err =
++  locals queue?:word error?:word code?:word sign:word owned?:VividasDeliveryPacket address?:word on?:word stream?:word header?:word
++next:
++  call pending fmt queue error ?
++  eq queue 0 -> deferred buffered
++buffered:
++  call dequeue fmt slot code -> result result
++deferred:
++  eq error 0 -> fresh report
++report:
++  call clear fmt ?
++  set status error
++  return ok
++fresh:
++  call read fmt slot code -> result result
++result:
++  shr sign code 63
++  eq sign 0 -> acquired failure
++failure:
++  set status code
++  return ok
++acquired:
++  set address slot
++  pack owned address
++  call fields fmt slot on stream -> classify classify
++classify:
++  eq on 0 -> publish audio
++audio:
++  eq stream 1 -> inspect publish
++inspect:
++  call kind slot header -> recognized recognized
++recognized:
++  eq header 0 -> publish discard
++discard:
++  unpack owned address
++  call unref address -> advance advance
++advance:
++  drop address
++  drop queue
++  drop error
++  drop code
++  drop on
++  drop stream
++  drop header
++  jump next
++publish:
++  unpack owned address
++  set status code
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/ffmpeg.patch
+@@ -0,0 +1,551 @@
++--- a/configure
+++++ b/configure
++@@ -342,6 +342,7 @@
++   --disable-sdl2           disable sdl2 [autodetect]
++   --disable-securetransport disable Secure Transport, needed for TLS support
++                            on OSX if openssl and gnutls are not used [autodetect]
+++  --enable-libvive-vividas-inline recover in-band Vividas Vorbis headers [no]
++   --enable-vapoursynth     enable VapourSynth demuxer [no]
++   --enable-whisper         enable whisper filter [no]
++   --disable-xlib           disable xlib [autodetect]
++@@ -2103,6 +2104,7 @@
++     libvpx
++     libvvenc
++     libwebp
+++    libvive_vividas_inline
++     libxevd
++     libxevdb
++     libxeve
++@@ -7390,6 +7392,8 @@
++ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
++ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
++ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+++enabled libvive_vividas_inline && { require libvive_vividas_inline vividas_inline.h vive_vividas_header_kind -lvive_vividas_inline;
+++                                    avformat_extralibs="$avformat_extralibs libvive_vividas_inline_extralibs"; }
++ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
++                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
++--- a/libavformat/vividas.c
+++++ b/libavformat/vividas.c
++@@ -28,6 +28,10 @@
++  * @sa http://wiki.multimedia.cx/index.php?title=Vividas_VIV
++  */
++ 
+++#include "config.h"
+++#if defined(CONFIG_LIBVIVE_VIVIDAS_INLINE) && CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_inline_roots.h>
+++#endif
++ #include "libavutil/avassert.h"
++ #include "libavutil/intreadwrite.h"
++ #include "libavutil/mem.h"
++@@ -81,19 +85,28 @@
++ 
++ static int viv_probe(const AVProbeData *p)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t score;
+++    // AVProbeData promises AVPROBE_PADDING_SIZE accessible bytes.
+++    return vive_vividas_probe(p->buf, 9, AVPROBE_SCORE_MAX, &score) ? (int)score : 0;
+++#else
++     if (memcmp(p->buf, "vividas03", 9))
++         return 0;
++ 
++     return AVPROBE_SCORE_MAX;
+++#endif
++ }
++ 
+++#if !CONFIG_LIBVIVE_VIVIDAS_INLINE
++ static const uint8_t keybits[32] = {
++  20,  52, 111,  10,  27,  71, 142,  53,
++  82, 138,   1,  78,  86, 121, 183,  85,
++ 105, 152,  39, 140, 172,  11,  64, 144,
++ 155,   6,  71, 163, 186,  49, 126,  43,
++ };
+++#endif
++ 
+++#if !CONFIG_LIBVIVE_VIVIDAS_INLINE
++ static uint32_t decode_key(uint8_t *buf)
++ {
++     uint32_t key = 0;
++@@ -105,7 +118,9 @@
++ 
++     return key;
++ }
+++#endif
++ 
+++#if !CONFIG_LIBVIVE_VIVIDAS_INLINE
++ static void put_v(uint8_t *p, unsigned v)
++ {
++     if (v>>28)
++@@ -146,10 +161,22 @@
++     *key_ptr = k;
++ }
++ 
+++#endif
+++
++ static void decode_block(uint8_t *src, uint8_t *dest, unsigned size,
++                          uint32_t key, uint32_t *key_ptr,
++                          int align)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t next, tiny;
+++    if (src != dest)
+++        memcpy(dest, src, size);
+++    if (vive_vividas_block_crypt(dest, size, key, *key_ptr, align, &next, &tiny)) {
+++        *key_ptr = next;
+++        if (tiny)
+++            avpriv_request_sample(NULL, "tiny aligned block");
+++    }
+++#else
++     unsigned s = size;
++     char tmp[4];
++     int a2;
++@@ -184,8 +211,10 @@
++         xor_block(&tmp, &tmp, 4, key, key_ptr);
++         memcpy(dest + size, tmp, s);
++     }
+++#endif
++ }
++ 
+++#if !CONFIG_LIBVIVE_VIVIDAS_INLINE
++ static uint32_t get_v(uint8_t *p, int len)
++ {
++     uint32_t v = 0;
++@@ -200,10 +229,23 @@
++ 
++     return v;
++ }
+++#endif
+++
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_superblock_host.h>
+++#include <vividas_metadata_host.h>
+++#endif
++ 
++ static uint8_t *read_vblock(AVIOContext *src, uint32_t *size,
++                             uint32_t key, uint32_t *k2, int align)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    VividasBlockIO io = { src, size, k2 };
+++    uint8_t head[4];
+++    uint64_t buf;
+++    return vive_vividas_vblock((uintptr_t)&io, head, sizeof(head), key, *k2,
+++                               align, &buf) ? (void *)(uintptr_t)buf : NULL;
+++#else
++     uint8_t tmp[4];
++     uint8_t *buf;
++     unsigned n;
++@@ -234,11 +276,19 @@
++     }
++ 
++     return buf;
+++#endif
++ }
++ 
++ static uint8_t *read_sb_block(AVIOContext *src, unsigned *size,
++                               uint32_t *key, unsigned expected_size)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    VividasBlockIO io = { src, size, key };
+++    uint8_t header[8];
+++    uint64_t buffer;
+++    return vive_vividas_superblock((uintptr_t)&io, header, sizeof(header), *key,
+++                                   expected_size, &buffer) ? (void *)(uintptr_t)buffer : NULL;
+++#else
++     uint8_t *buf;
++     uint8_t ibuf[8], sbuf[8];
++     uint32_t k2;
++@@ -282,11 +332,29 @@
++     decode_block(buf + 8, buf + 8, n, *key, &k2, 0);
++ 
++     return buf;
+++#endif
++ }
++ 
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_track_host.h>
+++#endif
+++
++ static int track_header(VividasDemuxContext *viv, AVFormatContext *s,
++                         const uint8_t *buf, int size)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    FFIOContext pb0;
+++    VividasTrackHeader ctx;
+++    uint64_t status;
+++    ffio_init_read_context(&pb0, buf, size);
+++    ctx.format = s;
+++    ctx.viv = viv;
+++    return vive_vividas_track_header((uintptr_t)&ctx, (uintptr_t)&pb0.pub,
+++                                     AVERROR_EOF, AVERROR_INVALIDDATA,
+++                                     AVERROR_PATCHWELCOME, AVERROR(ENOMEM), AVMEDIA_TYPE_VIDEO, AV_CODEC_ID_VP6,
+++                                     AVMEDIA_TYPE_AUDIO, AV_CODEC_ID_VORBIS, &status)
+++           ? (int)(int64_t)status : AVERROR_BUG;
+++#else
++     int i, j, ret;
++     int64_t off;
++     int val_1;
++@@ -442,11 +510,24 @@
++     }
++ 
++     return 0;
+++#endif
++ }
++ 
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_index_host.h>
+++#endif
+++
++ static int track_index(VividasDemuxContext *viv, AVFormatContext *s,
++                        const uint8_t *buf, unsigned size)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t result;
+++    int64_t file_size = avio_size(s->pb);
+++    return vive_vividas_track_index((uintptr_t)viv, buf, size, file_size,
+++                                    sizeof(*viv->sb_blocks), sizeof(*viv->sb_entries),
+++                                    AVERROR_INVALIDDATA, AVERROR(ENOMEM), &result)
+++           ? (int)(int64_t)result : AVERROR_BUG;
+++#else
++     int64_t off;
++     int64_t poff;
++     int maxnp=0;
++@@ -500,10 +581,18 @@
++         return AVERROR(ENOMEM);
++ 
++     return 0;
+++#endif
++ }
++ 
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_load_host.h>
+++#endif
+++
++ static void load_sb_block(AVFormatContext *s, VividasDemuxContext *viv, unsigned expected_size)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    vive_vividas_load_block((uintptr_t)s, expected_size);
+++#else
++     uint32_t size = 0;
++     int i;
++     AVIOContext *pb = 0;
++@@ -544,26 +633,38 @@
++     avio_r8(pb);
++ 
++     viv->current_sb_entry = 0;
+++#endif
++ }
++ 
++ static int viv_read_packet_raw(AVFormatContext *s, AVPacket *pkt);
++ 
++ static int vorbis_header_kind(const AVPacket *pkt)
++ {
+++#if defined(CONFIG_LIBVIVE_VIVIDAS_INLINE) && CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t value;
+++    return vive_vividas_header_kind(pkt->data, pkt->size, &value) ? (int)(int64_t)value : 0;
+++#else
++     if (pkt->size < 7 || memcmp(pkt->data + 1, "vorbis", 6))
++         return 0;
++     switch (pkt->data[0]) {
++     case 1: case 3: case 5: return pkt->data[0];
++     default: return 0;
++     }
+++#endif
++ }
++ 
++ static int vorbis_config_size(int id, int comment, int setup)
++ {
+++#if defined(CONFIG_LIBVIVE_VIVIDAS_INLINE) && CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t value;
+++    return vive_vividas_config_size(id, comment, setup, INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE, &value) ? (int)(int64_t)value : 0;
+++#else
++     int64_t size = 3 + (int64_t)id + comment + setup + id / 255 + comment / 255;
++     return size < INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE ? size : 0;
+++#endif
++ }
++ 
+++#if !defined(CONFIG_LIBVIVE_VIVIDAS_INLINE) || !CONFIG_LIBVIVE_VIVIDAS_INLINE
++ static int inline_step(int stream, int taken, int kind)
++ {
++     if (stream != 1)
++@@ -572,9 +673,20 @@
++         return -1;
++     return taken == 2 ? 2 : 1;
++ }
+++#endif
+++
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_config_host.h>
+++#endif
++ 
++ static int install_vorbis_headers(AVCodecParameters *par, AVPacket *const headers[3])
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    VividasConfig state = { par, headers };
+++    uint64_t status;
+++    return vive_vividas_install((uintptr_t)&state, AVERROR_INVALIDDATA, AVERROR_BUG, &status)
+++           ? (int)(int64_t)status : AVERROR_BUG;
+++#else
++     int size = vorbis_config_size(headers[0]->size, headers[1]->size, headers[2]->size);
++     int ret, offset = 1;
++     if (!size)
++@@ -590,12 +702,119 @@
++         offset += headers[i]->size;
++     }
++     return 0;
+++#endif
+++}
+++
+++#if defined(CONFIG_LIBVIVE_VIVIDAS_INLINE) && CONFIG_LIBVIVE_VIVIDAS_INLINE
+++typedef struct VivInlineState {
+++    AVFormatContext *format;
+++    AVPacket *headers[3];
+++} VivInlineState;
+++
+++bool ff_viv_inline_packet_new(uint64_t *raw)
+++{
+++    *raw = (uintptr_t)av_packet_alloc();
+++    return true;
++ }
++ 
+++bool ff_viv_inline_packet_free(uint64_t raw)
+++{
+++    AVPacket *pkt = (AVPacket *)(uintptr_t)raw;
+++    av_packet_free(&pkt);
+++    return true;
+++}
+++
+++bool ff_viv_inline_tracks(uint64_t ctx, uint64_t *tracks)
+++{
+++    VivInlineState *state = (void *)(uintptr_t)ctx;
+++    VividasDemuxContext *viv = state->format->priv_data;
+++    *tracks = viv->num_audio;
+++    return true;
+++}
+++
+++bool ff_viv_inline_length(uint64_t ctx, uint64_t stream, uint64_t *size)
+++{
+++    VivInlineState *state = (void *)(uintptr_t)ctx;
+++    *size = state->format->streams[stream]->codecpar->extradata_size;
+++    return true;
+++}
+++
+++bool ff_viv_inline_first(uint64_t ctx, uint64_t stream, uint64_t offset, uint64_t *value)
+++{
+++    VivInlineState *state = (void *)(uintptr_t)ctx;
+++    *value = state->format->streams[stream]->codecpar->extradata[offset];
+++    return true;
+++}
+++
+++bool ff_viv_inline_kind(uint64_t raw, uint64_t *kind)
+++{
+++    *kind = vorbis_header_kind((AVPacket *)(uintptr_t)raw);
+++    return true;
+++}
+++
+++bool ff_viv_inline_mark(uint64_t ctx, uint64_t active)
+++{
+++    VivInlineState *state = (void *)(uintptr_t)ctx;
+++    VividasDemuxContext *viv = state->format->priv_data;
+++    viv->inline_vorbis = active;
+++    return true;
+++}
+++
+++bool ff_viv_inline_receive(uint64_t ctx, uint64_t raw, uint64_t *status,
+++                           uint64_t *size, uint64_t *stream)
+++{
+++    VivInlineState *state = (VivInlineState *)(uintptr_t)ctx;
+++    AVPacket *pkt = (AVPacket *)(uintptr_t)raw;
+++    int ret = viv_read_packet_raw(state->format, pkt);
+++    *status = ret;
+++    *size = pkt->size;
+++    *stream = pkt->stream_index;
+++    return true;
+++}
+++
+++bool ff_viv_inline_stage(uint64_t ctx, uint64_t raw, uint64_t *status)
+++{
+++    VivInlineState *state = (VivInlineState *)(uintptr_t)ctx;
+++    VividasDemuxContext *viv = state->format->priv_data;
+++    *status = avpriv_packet_list_put(&viv->prefix, (AVPacket *)(uintptr_t)raw, NULL, 0);
+++    return true;
+++}
+++
+++bool ff_viv_inline_remember(uint64_t ctx, uint64_t index)
+++{
+++    VivInlineState *state = (VivInlineState *)(uintptr_t)ctx;
+++    VividasDemuxContext *viv = state->format->priv_data;
+++    state->headers[index] = &viv->prefix.tail->pkt;
+++    return true;
+++}
+++
+++bool ff_viv_inline_install(uint64_t ctx, uint64_t stream, uint64_t *status)
+++{
+++    VivInlineState *state = (void *)(uintptr_t)ctx;
+++    *status = install_vorbis_headers(state->format->streams[stream]->codecpar, state->headers);
+++    return true;
+++}
+++
+++bool ff_viv_inline_defer(uint64_t ctx, uint64_t error)
+++{
+++    VivInlineState *state = (VivInlineState *)(uintptr_t)ctx;
+++    VividasDemuxContext *viv = state->format->priv_data;
+++    viv->prefix_error = (int)(int64_t)error;
+++    return true;
+++}
+++#endif
+++
++ /* Some Vividas files put their Vorbis headers in the initial audio packets.
++  * Keep the complete prefix until their order is known, including any video. */
++ static int prefetch_vorbis(AVFormatContext *s)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    VivInlineState state = { .format = s };
+++    uint64_t status;
+++    return vive_vividas_prefetch((uintptr_t)&state, s->max_probe_packets,
+++                                 s->probesize, AVERROR(ENOMEM), &status)
+++           ? (int)(int64_t)status : AVERROR_BUG;
+++#else
++     VividasDemuxContext *viv = s->priv_data;
++     AVCodecParameters *par;
++     AVPacket *headers[3], *pkt;
++@@ -636,10 +855,21 @@
++     }
++     av_packet_free(&pkt);
++     return ret;
+++#endif
++ }
++ 
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_open_host.h>
+++#endif
+++
++ static int viv_read_header(AVFormatContext *s)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    VividasSeed seed;
+++    uint64_t status;
+++    return vive_vividas_open((uintptr_t)s, (uintptr_t)s->pb, (uintptr_t)&seed, AVERROR_INVALIDDATA,
+++                             AVERROR(EINVAL), &status) ? (int)(int64_t)status : AVERROR_BUG;
+++#else
++     VividasDemuxContext *viv = s->priv_data;
++     AVIOContext *pb = s->pb;
++     int64_t header_end;
++@@ -735,10 +965,22 @@
++     }
++ 
++     return prefetch_vorbis(s);
+++#endif
++ }
++ 
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_interleave_host.h>
+++#endif
+++
++ static int viv_read_packet_raw(AVFormatContext *s, AVPacket *pkt)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t status;
+++    return vive_vividas_interleaved_packet((uintptr_t)s, (uintptr_t)pkt,
+++                                           MAX_AUDIO_SUBPACKETS - 1, AV_PKT_FLAG_KEY,
+++                                           AVERROR_EOF, AVERROR_INVALIDDATA, AVERROR_BUG, &status)
+++           ? (int)(int64_t)status : AVERROR_BUG;
+++#else
++     VividasDemuxContext *viv = s->priv_data;
++     AVIOContext *pb;
++     int64_t off;
++@@ -850,10 +1092,20 @@
++     viv->current_sb_entry++;
++ 
++     return 0;
+++#endif
++ }
++ 
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_delivery_host.h>
+++#endif
+++
++ static int viv_read_packet(AVFormatContext *s, AVPacket *pkt)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t status;
+++    return vive_vividas_deliver((uintptr_t)s, (uintptr_t)pkt, &status)
+++           ? (int)(int64_t)status : AVERROR_BUG;
+++#else
++     VividasDemuxContext *viv = s->priv_data;
++     for (;;) {
++         int ret;
++@@ -869,11 +1121,24 @@
++             return ret;
++         av_packet_unref(pkt);
++     }
+++#endif
+++}
+++
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++bool ff_viv_close_slot(uint64_t address)
+++{
+++    av_freep((void *)(uintptr_t)address);
+++    return true;
++ }
+++#endif
++ 
++ static int viv_read_close(AVFormatContext *s)
++ {
++     VividasDemuxContext *viv = s->priv_data;
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    return vive_vividas_close((uintptr_t)s, (uintptr_t)&viv->sb_pb, (uintptr_t)&viv->sb_buf,
+++                              (uintptr_t)&viv->sb_blocks, (uintptr_t)&viv->sb_entries) ? 0 : AVERROR_BUG;
+++#else
++ 
++     avpriv_packet_list_free(&viv->prefix);
++     av_freep(&viv->sb_pb);
++@@ -882,10 +1147,20 @@
++     av_freep(&viv->sb_entries);
++ 
++     return 0;
+++#endif
++ }
++ 
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++#include <vividas_seek_host.h>
+++#endif
+++
++ static int viv_read_seek(AVFormatContext *s, int stream_index, int64_t timestamp, int flags)
++ {
+++#if CONFIG_LIBVIVE_VIVIDAS_INLINE
+++    uint64_t status;
+++    return vive_vividas_seek((uintptr_t)s, (uintptr_t)s->pb, stream_index, timestamp,
+++                             AVERROR_BUG, &status) ? (int)(int64_t)status : AVERROR_BUG;
+++#else
++     VividasDemuxContext *viv = s->priv_data;
++     int64_t frame;
++ 
++@@ -908,17 +1183,27 @@
++                 viv->current_audio_subpacket = 0;
++                 viv->n_audio_subpackets      = 0;
++                 // most problematic part: guess audio offset
+++#if defined(CONFIG_LIBVIVE_VIVIDAS_INLINE) && CONFIG_LIBVIVE_VIVIDAS_INLINE
+++                uint64_t sample;
+++                if (!vive_vividas_seek_clock(viv->sb_blocks[i].packet_offset, viv->audio_rate,
+++                                            s->streams[0]->time_base.num, s->streams[0]->time_base.den,
+++                                            &sample))
+++                    return AVERROR_BUG;
+++                viv->audio_sample = (int64_t)sample;
+++#else
++                 viv->audio_sample = av_rescale_q(viv->sb_blocks[i].packet_offset,
++                                                  av_make_q(viv->audio_rate, 1),
++                                                  av_inv_q(s->streams[0]->time_base));
++                 // hand-tuned 1.s a/v offset
++                 viv->audio_sample += viv->audio_rate;
+++#endif
++             }
++             viv->current_sb_entry = 0;
++             return 1;
++         }
++     }
++     return 0;
+++#endif
++ }
++ 
++ const FFInputFormat ff_vividas_demuxer = {
+--- /dev/null
++++ b/ports/ffmpeg/vividas/index-tail.patch
+@@ -0,0 +1,37 @@
++--- a/libavformat/vividas.c
+++++ b/libavformat/vividas.c
++@@ -670,22 +670,24 @@
++         return 0;
++     }
++ 
++-    if (viv->current_sb_entry >= viv->n_sb_entries) {
++-        if (viv->current_sb+1 >= viv->n_sb_blocks)
+++    while (viv->current_sb_entry >= viv->n_sb_entries) {
+++        const int last = viv->current_sb + 1 >= viv->n_sb_blocks;
+++        const int indexed = viv->sb_blocks[viv->current_sb].size;
+++        if (last || !viv->n_sb_entries) {
+++            if (avio_tell(viv->sb_pb) != indexed || viv->sb_pb->buffer_size != indexed)
+++                return AVERROR_INVALIDDATA;
+++            if (last)
+++                return AVERROR_EOF;
+++        }
+++        viv->current_sb++;
+++        load_sb_block(s, viv, 0);
+++        if (!viv->sb_pb)
++             return AVERROR_INVALIDDATA;
++-        viv->current_sb++;
++-
++-        load_sb_block(s, viv, 0);
++         viv->current_sb_entry = 0;
++     }
++ 
++     pb = viv->sb_pb;
++-    if (!pb)
++-        return AVERROR_INVALIDDATA;
++     off = avio_tell(pb);
++-
++-    if (viv->current_sb_entry >= viv->n_sb_entries)
++-        return AVERROR_INVALIDDATA;
++ 
++     off += viv->sb_entries[viv->current_sb_entry].size;
++ 
+--- /dev/null
++++ b/ports/ffmpeg/vividas/index.vive
+@@ -0,0 +1,126 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# ffio_read_varlen shifts an unsigned 64-bit accumulator. An exhausted
++# in-memory AVIO returns a zero byte without advancing its cursor.
++private proc index_varlen in src:bytes start:word number?:word after?:word ok = number after err =
++  locals size:word at:word value:word octet:word low:word
++  bytes.len size src
++  set at start
++  set value 0
++read:
++  shl value value 7
++  lt at size -> consume done
++consume:
++  bytes.load octet src at ?
++  add at at 1
++  and low octet 127
++  or value value low
++  lt octet 128 -> done read
++done:
++  set number value
++  set after at
++  return ok
++end
++
++resource VividasIndexAllocation raw:word
++private foreign trusted nounwind proc zero_array c ff_viv_index_alloc in count:word width:word raw?:word ok = raw err = raw
++private foreign trusted nounwind proc set_blocks c ff_viv_index_blocks in io:word raw:word ok = err =
++private foreign trusted nounwind proc set_count c ff_viv_index_count in io:word count:word ok = err =
++private foreign trusted nounwind proc set_entries c ff_viv_index_entries in io:word raw:word ok = err =
++private foreign trusted nounwind proc set_row c ff_viv_index_row in io:word i:word byte_start:word packet_start:word size:word packets:word ok = err =
++
++private proc index_array in count:word width:word owner?:VividasIndexAllocation ok = owner err =
++  locals raw?:word
++  call zero_array count width raw -> acquired acquired
++acquired:
++  eq raw 0 -> failed owned
++owned:
++  pack owner raw
++  return ok
++failed: return err
++end
++
++# The demuxer owns the published block table even when a later row is
++# rejected. Only a complete, admissible index receives a packet-entry array.
++proc vividas_track_index in io:word src:bytes file_size:word row_width:word entry_width:word invalid:word no_memory:word status?:word ok = status err =
++  locals size:word at:word cursor?:word value?:word count?:word limit:word i:word bytes?:word packets?:word byte_start:word packet_start:word maximum:word raw?:word owner?:VividasIndexAllocation sign:word nil:word
++  bytes.len size src
++  set nil 0
++  call index_varlen src 0 value cursor ?
++  set at cursor
++  drop value
++  drop cursor
++  lt at size -> marker block_count
++marker:
++  add at at 1
++block_count:
++  call index_varlen src at count cursor ?
++  shr limit size 1
++  le count limit -> reserve reject
++reserve:
++  set at cursor
++  drop cursor
++  call index_array count row_width owner -> give_blocks missing_blocks
++missing_blocks:
++  call set_blocks io nil -> nomem nomem
++give_blocks:
++  unpack owner raw
++  call set_blocks io raw -> publish_count publish_count
++publish_count:
++  drop raw
++  call set_count io count -> begin begin
++begin:
++  set i 0
++  set byte_start 0
++  set packet_start 0
++  set maximum 0
++row:
++  lt i count -> lengths file_bound
++lengths:
++  call index_varlen src at bytes cursor ?
++  set at cursor
++  drop cursor
++  call index_varlen src at packets cursor ?
++  set at cursor
++  drop cursor
++  le bytes 0x7fffffff -> packet_bound reject
++packet_bound:
++  le packets 0x7fffffff -> write reject
++write:
++  call set_row io i byte_start packet_start bytes packets -> accumulate accumulate
++accumulate:
++  add byte_start byte_start bytes
++  add packet_start packet_start packets
++  lt maximum packets -> new_max next
++new_max:
++  set maximum packets
++next:
++  drop bytes
++  drop packets
++  add i i 1
++  jump row
++file_bound:
++  shr sign file_size 63
++  eq sign 0 -> known capacity
++known:
++  eq file_size 0 -> capacity check_total
++check_total:
++  le packet_start file_size -> capacity reject
++capacity:
++  call index_array maximum entry_width owner -> give_entries missing_entries
++missing_entries:
++  call set_entries io nil -> nomem nomem
++give_entries:
++  unpack owner raw
++  call set_entries io raw -> success success
++success:
++  set status 0
++  return ok
++reject:
++  set status invalid
++  return ok
++nomem:
++  set status no_memory
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/inline.vive
+@@ -0,0 +1,178 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../xiph/lacing/lace.vive
++
++# A Vorbis configuration consists of identification, comment and setup.
++# Audio packets and unrecognized signatures use kind zero.
++proc vividas_header_kind in packet:bytes kind?:word ok = kind err =
++  locals n:word prefix:word suffix:word tag:word
++  bytes.len n packet
++  le 7 n -> signature other
++signature:
++  bytes.read prefix packet 1 u32be ?
++  eq prefix 0x766f7262 -> rest other
++rest:
++  bytes.read suffix packet 5 u16be ?
++  eq suffix 0x6973 -> tag_byte other
++tag_byte:
++  bytes.load tag packet 0 ?
++  eq tag 1 -> header comment
++comment: eq tag 3 -> header setup
++setup: eq tag 5 -> header other
++header: set kind tag
++  return ok
++other: set kind 0
++  return ok
++end
++
++# Keep interleaved video. Stop on an unexpected audio packet, retaining the
++# original prefix. Publish a configuration only upon a complete ordered triple.
++private proc vividas_inline_step in stream:word taken:word kind:word action?:word ok = action err = action
++  locals expected:word
++  eq stream 1 -> match keep
++match:
++  shl expected taken 1
++  add expected expected 1
++  eq kind expected -> accepted stop
++accepted: select.eq action taken 2 2 1
++  return ok
++keep: set action 0
++  return ok
++stop: set action 0xffffffffffffffff
++  return ok
++end
++
++proc vividas_config_size in id:word comment:word setup:word limit:word size?:word ok = size err =
++  locals a?:word b?:word total:word
++  le id 0x7fffffff -> bounded_comment invalid
++bounded_comment: le comment 0x7fffffff -> bounded_setup invalid
++bounded_setup: le setup 0x7fffffff -> count invalid
++count:
++  call xiph_lace_width id a ?
++  call xiph_lace_width comment b ?
++  add total id comment
++  add total total setup
++  add total total a
++  add total total b
++  add total total 1
++  lt total limit -> valid invalid
++valid: set size total
++  return ok
++invalid: set size 0
++  return ok
++end
++
++# The native packet list owns each successfully staged reference. The scratch
++# packet remains ours until one common release, including on native failure.
++resource InlinePacket raw:word
++private foreign trusted nounwind proc audio_tracks c ff_viv_inline_tracks in state:word tracks?:word ok = tracks err = tracks
++private foreign trusted nounwind proc config_length c ff_viv_inline_length in state:word stream:word size?:word ok = size err = size
++private foreign trusted nounwind proc first_byte c ff_viv_inline_first in state:word stream:word offset:word value?:word ok = value err = value
++private foreign trusted nounwind proc packet_kind c ff_viv_inline_kind in raw:word kind?:word ok = kind err = kind
++private foreign trusted nounwind proc mark c ff_viv_inline_mark in state:word active:word ok = err =
++private foreign trusted nounwind proc packet_new c ff_viv_inline_packet_new in raw?:word ok = raw err = raw
++private foreign trusted nounwind proc packet_free c ff_viv_inline_packet_free in raw:word ok = err =
++private foreign trusted nounwind proc receive c ff_viv_inline_receive in state:word raw:word result?:word size?:word stream?:word ok = result size stream err = result size stream
++private foreign trusted nounwind proc stage c ff_viv_inline_stage in state:word raw:word result?:word ok = result err = result
++private foreign trusted nounwind proc remember c ff_viv_inline_remember in state:word index:word ok = err =
++private foreign trusted nounwind proc install c ff_viv_inline_install in state:word stream:word result?:word ok = result err = result
++private foreign trusted nounwind proc defer_error c ff_viv_inline_defer in state:word result:word ok = err =
++
++private proc release_packet in owner:InlinePacket ok - err -
++  locals raw:word
++  unpack owner raw
++  call packet_free raw -> done done
++done: return ok
++end
++
++proc vividas_prefetch in state:word maxPackets:word maxBytes:word nomem:word status?:word ok = status err =
++  locals raw?:word owner:InlinePacket reads:word bytes:word taken:word got?:word width?:word stream?:word kind?:word action?:word saved?:word tracks?:word size?:word first?:word sign:word active:word
++  call audio_tracks state tracks ?
++  eq tracks 1 -> length skip
++length:
++  call config_length state 1 size ?
++  eq size 0 -> allocate marker
++marker:
++  eq size 1 -> first_byte_of_config skip
++first_byte_of_config:
++  call first_byte state 1 0 first ?
++  eq first 2 -> allocate skip
++skip:
++  set status 0
++  return ok
++allocate:
++  call packet_new raw -> allocated allocated
++allocated: eq raw 0 -> failed opened
++failed: set status nomem
++  return ok
++opened:
++  pack owner raw
++  set reads 0
++  set bytes 0
++  set taken 0
++  shr sign maxPackets 63
++  eq sign 0 -> signed_budget success
++signed_budget:
++  shr sign maxBytes 63
++  eq sign 0 -> records success
++records:
++  lt reads maxPackets -> budget success
++budget:
++  lt bytes maxBytes -> pull success
++pull:
++  unpack owner raw
++  call receive state raw got width stream -> received received
++received:
++  pack owner raw
++  lt got 0x8000000000000000 -> classify deferred
++deferred:
++  call defer_error state got -> success success
++classify:
++  add bytes bytes width
++  add reads reads 1
++  eq stream 1 -> inspect other
++inspect:
++  unpack owner raw
++  call packet_kind raw kind -> inspected inspected
++inspected:
++  pack owner raw
++  jump step
++other:
++  set kind 0
++step:
++  call vividas_inline_step stream taken kind action -> stage_packet stage_packet
++stage_packet:
++  unpack owner raw
++  call stage state raw saved -> staged staged
++staged:
++  pack owner raw
++  lt saved 0x8000000000000000 -> admitted failure
++failure: set status saved
++  jump finish
++admitted:
++  eq action 0xffffffffffffffff -> success keep
++keep:
++  eq action 0 -> advance header
++header:
++  call remember state taken -> kept kept
++kept:
++  add taken taken 1
++  eq action 2 -> publish advance
++advance:
++  drop got
++  drop width
++  drop stream
++  drop kind
++  drop action
++  drop saved
++  jump records
++publish:
++  call install state 1 status -> installed installed
++installed:
++  shr sign status 63
++  xor active sign 1
++  call mark state active -> finish finish
++success: set status 0
++finish:
++  call release_packet owner -> done done
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/interleave.vive
+@@ -0,0 +1,229 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import packet.vive
++
++# The caller owns the packet slot. Successful acquisition gives this reader
++# one payload to publish back into that slot, including when a later audio
++# descriptor makes the video packet invalid.
++resource VividasPacketPayload packet:word
++
++private foreign trusted nounwind proc initial c ff_viv_packet_initial in fmt:word pb?:word audio?:word count?:word ok = pb audio count err = pb audio count
++private foreign trusted nounwind proc at_eof c ff_viv_packet_eof in pb:word yes?:word ok = yes err = yes
++private foreign trusted nounwind proc get_payload c ff_viv_packet_get in pb:word packet:word size:word result?:word ok = result err = result
++private foreign trusted nounwind proc local_position c ff_viv_packet_position in fmt:word packet:word local?:word absolute?:word block?:word frame?:word ok = local absolute block frame err = local absolute block frame
++private foreign trusted nounwind proc position c ff_viv_packet_locate in packet:word pos:word stream:word ok = err =
++private foreign trusted nounwind proc stamp c ff_viv_packet_stamp in packet:word pts:word flags:word ok = err =
++private foreign trusted nounwind proc tag c ff_viv_packet_tag in packet:word offset:word value?:word ok = value err = value
++private foreign trusted nounwind proc audio_span c ff_viv_packet_audio_span in fmt:word i:word successor:word start?:word after?:word ok = start after err = start after
++private foreign trusted nounwind proc audio_clock c ff_viv_packet_audio_clock in fmt:word i:word stream:word sample?:word pcm?:word rate?:word channels?:word num?:word den?:word ok = sample pcm rate channels num den err = sample pcm rate channels num den
++private foreign trusted nounwind proc audio_done c ff_viv_packet_audio_done in fmt:word i:word sample:word ok = err =
++private foreign trusted nounwind proc entries c ff_viv_packet_entries in fmt:word i?:word n?:word ok = i n err = i n
++private foreign trusted nounwind proc extent c ff_viv_packet_extent in fmt:word pb:word block?:word count?:word used?:word loaded?:word indexed?:word ok = block count used loaded indexed err = block count used loaded indexed
++private foreign trusted nounwind proc advance c ff_viv_packet_advance in fmt:word block:word expected:word pb?:word ok = pb err = pb
++private foreign trusted nounwind proc set_entry c ff_viv_load_current in fmt:word entry:word ok = err =
++private foreign trusted nounwind proc entry c ff_viv_packet_entry in fmt:word pb:word i:word start?:word span?:word flag?:word audio?:word ok = start span flag audio err = start span flag audio
++private foreign trusted nounwind proc integer c ff_viv_load_varlen in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc tell c ff_viv_packet_tell in pb:word at?:word ok = at err = at
++private foreign trusted nounwind proc descriptor c ff_viv_packet_descriptor in fmt:word i:word start:word pcm:word count:word ok = err =
++private foreign trusted nounwind proc sentinel c ff_viv_packet_sentinel in fmt:word i:word last:word ok = err =
++private foreign trusted nounwind proc set_count c ff_viv_packet_set_count in fmt:word n:word ok = err =
++private foreign trusted nounwind proc set_audio c ff_viv_packet_set_audio in fmt:word i:word ok = err =
++
++private proc receive in pb:word packet:word length:word owned?:VividasPacketPayload status?:word ok = owned err = status
++  locals raw?:word sign:word handle:word
++  call get_payload pb packet length raw -> result result
++result:
++  shr sign raw 63
++  eq sign 0 -> keep fail
++keep:
++  set handle packet
++  pack owned handle
++  return ok
++fail:
++  set status raw
++  return err
++end
++
++private proc place in fmt:word packet:word stream:word base?:word ok = base err =
++  locals local?:word absolute?:word block?:word frame?:word placed:word id:word
++  call local_position fmt packet local absolute block frame ?
++  add placed absolute block
++  add placed local placed
++  set id stream
++  call position packet placed id ?
++  set base frame
++  return ok
++end
++
++private proc audio_packet in fmt:word pb:word packet:word i:word keyflag:word bug:word status?:word ok = status err =
++  locals start?:word after?:word length:word owned?:VividasPacketPayload raw?:word base?:word sample?:word pcm?:word rate?:word channels?:word num?:word den?:word pts?:word next?:word successor:word
++  add successor i 1
++  call audio_span fmt i successor start after ?
++  sub length after start
++  call receive pb packet length owned status -> publish failed
++publish:
++  unpack owned raw
++  call place fmt raw 1 base ?
++  call audio_clock fmt i 1 sample pcm rate channels num den ?
++  call vividas_audio_clock sample pcm rate channels num den pts next -> timing clock_error
++timing:
++  call stamp raw pts keyflag ?
++  call audio_done fmt successor next ?
++  set status 0
++  return ok
++clock_error:
++  set status bug
++failed:
++  return ok
++end
++
++private proc video_packet in fmt:word pb:word packet:word i:word size:word keyflag:word invalid:word status?:word ok = status err =
++  locals owned?:VividasPacketPayload raw?:word base?:word pts:word tagvalue?:word high:word flags:word
++  eq size 0 -> bad range
++range:
++  le size 0x7fffffff -> take bad
++take:
++  call receive pb packet size owned status -> publish failed
++publish:
++  unpack owned raw
++  call place fmt raw 0 base ?
++  add pts base i
++  call tag raw 0 tagvalue ?
++  and high tagvalue 128
++  select.eq flags high 0 keyflag 0
++  call stamp raw pts flags ?
++  set status 0
++  return ok
++bad:
++  set status invalid
++failed:
++  return ok
++end
++
++# Starts and PCM lengths are stored as C int in the original descriptor
++# array. A malformed descending start preserves the preceding rows. A bad
++# final offset clears the count after writing its sentinel.
++private proc audio_table in fmt:word pb:word end:word maximum:word invalid:word status?:word ok = status err =
++  locals i:word n:word last:word raw?:word pcm?:word start:word sign:word at?:word span:word
++  set i 0
++  set n 0
++  set last 0
++loop:
++  lt i maximum -> row tail
++row:
++  call integer pb raw ?
++  call integer pb pcm ?
++  and start raw 0xffffffff
++  drop raw
++  eq i 0 -> nonnegative stop
++stop:
++  eq start 0 -> tail nonnegative
++nonnegative:
++  and sign start 0x80000000
++  eq sign 0 -> ascending bad
++ascending:
++  lt start last -> bad save
++save:
++  add n i 1
++  call descriptor fmt i start pcm n ?
++  drop pcm
++  set last start
++  set i n
++  jump loop
++tail:
++  call tell pb at ?
++  sub span end at
++  and span span 0xffffffff
++  call sentinel fmt n span ?
++  and sign span 0x80000000
++  eq sign 0 -> last_start discard
++last_start:
++  lt span last -> discard ready
++discard:
++  call set_count fmt 0 ?
++bad:
++  set status invalid
++  return ok
++ready:
++  call set_audio fmt 0 ?
++  set status 0
++  return ok
++end
++
++proc vividas_interleaved_packet in fmt:word packet:word maximum:word keyflag:word eof:word invalid:word bug:word status?:word ok = status err =
++  locals cursor?:word pb:word audio?:word audio_count?:word finished?:word i?:word n?:word block?:word count?:word used?:word loaded?:word indexed?:word next:word last:word interim?:word at?:word span?:word flag?:word present?:word end:word length?:word skip?:word
++  call initial fmt cursor audio audio_count ?
++  set pb cursor
++  drop cursor
++  eq pb 0 -> bad input
++input:
++  call at_eof pb finished ?
++  eq finished 0 -> pending done
++pending:
++  lt audio audio_count -> audio_ready block_start
++audio_ready:
++  call audio_packet fmt pb packet audio keyflag bug status ?
++  return ok
++block_start:
++  call entries fmt i n ?
++  lt i n -> packet_start next_block
++next_block:
++  call extent fmt pb block count used loaded indexed ?
++  add next block 1
++  lt next count -> more final
++more:
++  set last 0
++  jump check
++final:
++  set last 1
++check:
++  call vividas_index_tail last n used loaded indexed eof invalid interim ?
++  eq interim 0 -> load stop
++stop:
++  set status interim
++  return ok
++load:
++  call advance fmt next 0 cursor ?
++  set pb cursor
++  drop cursor
++  eq pb 0 -> bad reset
++reset:
++  call set_entry fmt 0 ?
++  drop i
++  drop n
++  drop block
++  drop count
++  drop used
++  drop loaded
++  drop indexed
++  drop interim
++  jump block_start
++packet_start:
++  call entry fmt pb i at span flag present ?
++  add end at span
++  call integer pb length ?
++  eq flag 0 -> mixed video
++mixed:
++  eq present 0 -> bad mixed_size
++mixed_size:
++  call integer pb skip ?
++video:
++  call video_packet fmt pb packet i length keyflag invalid interim ?
++  eq interim 0 -> maybe_table stop
++maybe_table:
++  eq flag 0 -> descriptors advance_entry
++descriptors:
++  drop interim
++  call audio_table fmt pb end maximum invalid interim ?
++  eq interim 0 -> advance_entry stop
++advance_entry:
++  add next i 1
++  call set_entry fmt next ?
++  set status 0
++  return ok
++done:
++  set status eof
++  return ok
++bad:
++  set status invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/lifecycle.vive
+@@ -0,0 +1,55 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource VividasClosingSlot address:word
++
++private foreign trusted nounwind proc clear_prefix c ff_viv_seek_prefix in fmt:word ok = err =
++private foreign trusted nounwind proc free_slot c ff_viv_close_slot in address:word ok = err =
++
++# Libavformat supplies AVPROBE_PADDING_SIZE readable bytes after the logical
++# input. This original probe examines the first nine physical bytes: vividas03.
++proc vividas_probe in src:bytes maximum:word score?:word ok = score err =
++  locals prefix:word suffix:word
++  bytes.read prefix src 0 u64be -> signature miss
++signature:
++  eq prefix 0x7669766964617330 -> version miss
++version:
++  bytes.load suffix src 8 -> check miss
++check:
++  eq suffix 0x33 -> hit miss
++hit:
++  set score maximum
++  return ok
++miss:
++  set score 0
++  return ok
++end
++
++private proc release in slot:VividasClosingSlot ok - err -
++  locals address?:word
++  unpack slot address
++  call free_slot address -> done done
++done:
++  return ok
++end
++
++# The decrypted AVIO descriptor borrows the buffer. Release that descriptor
++# before its storage, then release the independent index and entry arrays.
++proc vividas_close in fmt:word cursor:word bytes_slot:word blocks:word entries:word ok fmt err fmt
++  locals pb?:VividasClosingSlot data?:VividasClosingSlot index?:VividasClosingSlot rows?:VividasClosingSlot
++  pack pb cursor
++  pack data bytes_slot
++  pack index blocks
++  pack rows entries
++  call clear_prefix fmt -> descriptor descriptor
++descriptor:
++  call release pb -> buffer buffer
++buffer:
++  call release data -> table table
++table:
++  call release index -> entries_done entries_done
++entries_done:
++  call release rows -> done done
++done:
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/load.vive
+@@ -0,0 +1,108 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource VividasBlockMemory raw:word
++resource VividasBlockCursor raw:word
++
++private foreign trusted nounwind proc previous c ff_viv_load_previous in ctx:word cursor?:word buffer?:word ok = cursor buffer err = cursor buffer
++private foreign trusted nounwind proc release c ff_viv_sb_free in raw:word ok = err =
++private foreign trusted nounwind proc set_cursor c ff_viv_load_set_cursor in ctx:word raw:word ok = err =
++private foreign trusted nounwind proc set_buffer c ff_viv_load_set_buffer in ctx:word raw:word ok = err =
++private foreign trusted nounwind proc read_block c ff_viv_load_read in ctx:word expected:word size?:word raw?:word ok = size raw err = size raw
++private foreign trusted nounwind proc open_cursor c ff_viv_load_open in ctx:word size:word raw?:word ok = raw err = raw
++private foreign trusted nounwind proc octet c ff_viv_load_octet in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc varlen c ff_viv_load_varlen in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc count c ff_viv_load_count in ctx:word n?:word ok = n err = n
++private foreign trusted nounwind proc set_size c ff_viv_load_size in ctx:word i:word value:word ok = err =
++private foreign trusted nounwind proc set_flag c ff_viv_load_flag in ctx:word i:word value:word ok = err =
++private foreign trusted nounwind proc set_current c ff_viv_load_current in ctx:word i:word ok = err =
++
++private proc take_block in ctx:word expected:word size?:word block?:VividasBlockMemory ok = size block err =
++  locals raw?:word
++  call read_block ctx expected size raw -> acquired acquired
++acquired:
++  eq raw 0 -> fail keep
++keep:
++  pack block raw
++  return ok
++fail:
++  drop size
++  return err
++end
++
++private proc take_cursor in ctx:word size:word cursor?:VividasBlockCursor ok = cursor err =
++  locals raw?:word
++  call open_cursor ctx size raw -> acquired acquired
++acquired:
++  eq raw 0 -> fail keep
++keep:
++  pack cursor raw
++  return ok
++fail: return err
++end
++
++# The sub-AVIO borrows its backing from the demuxer. Replacing the cursor
++# retires that descriptor first. The new backing is owned even if opening
++# the next sub-AVIO fails.
++proc vividas_load_block in ctx:word expected:word ok = err =
++  locals old_cursor?:word old_buffer?:word n?:word raw?:word pb:word size?:word i:word value?:word buffer?:VividasBlockMemory cursor?:VividasBlockCursor
++  call previous ctx old_cursor old_buffer ?
++  eq old_cursor 0 -> inspect_buffer retire_cursor
++retire_cursor:
++  pack cursor old_cursor
++  unpack cursor raw
++  call release raw ?
++  drop raw
++  call set_cursor ctx 0 ?
++inspect_buffer:
++  eq old_buffer 0 -> read retire_buffer
++retire_buffer:
++  pack buffer old_buffer
++  unpack buffer raw
++  call release raw ?
++  drop raw
++read:
++  call take_block ctx expected size buffer -> publish no_buffer
++no_buffer:
++  call set_buffer ctx 0 ?
++  return ok
++publish:
++  unpack buffer raw
++  call set_buffer ctx raw ?
++  drop raw
++  call take_cursor ctx size cursor -> bind done
++bind:
++  unpack cursor raw
++  set pb raw
++  call set_cursor ctx raw ?
++  call octet pb value ?
++  drop value
++  call octet pb value ?
++  drop value
++  call varlen pb value ?
++  drop value
++  call octet pb value ?
++  drop value
++  call varlen pb value ?
++  drop value
++  call count ctx n ?
++  set i 0
++loop:
++  lt i n -> entry trailer
++entry:
++  call varlen pb value ?
++  call set_size ctx i value ?
++  drop value
++  call octet pb value ?
++  call set_flag ctx i value ?
++  drop value
++  add i i 1
++  jump loop
++trailer:
++  call varlen pb value ?
++  drop value
++  call octet pb value ?
++  call set_current ctx 0 ?
++done:
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/metadata.vive
+@@ -0,0 +1,84 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import superblock.vive
++
++table vividas_key_byte u8
++  20 52 111 10 27 71 142 53
++  82 138 1 78 86 121 183 85
++  105 152 39 140 172 11 64 144
++  155 6 71 163 186 49 126 43
++end
++
++# One bit from each selected byte of the 187-byte header seeds a 32-bit key.
++proc vividas_decode_key in header:bytes key?:word ok = key err =
++  locals i:word at:word bits:word shift:word value:word result:word
++  set i 0
++  set result 0
++bit:
++  set at i
++  call vividas_key_byte at ?
++  bytes.load value header at ?
++  mul shift i 5
++  add shift shift 3
++  and shift shift 7
++  shr bits value shift
++  and bits bits 1
++  shl bits bits i
++  or result result bits
++  add i i 1
++  lt i 32 -> bit done
++done:
++  set key result
++  return ok
++end
++
++resource VividasMetadataBlock raw:word
++
++private foreign trusted nounwind proc read_word c ff_viv_sb_prefix in io:word width:word got?:word bits?:word unused?:word ok = got bits unused err = got bits unused
++private foreign trusted nounwind proc publish_mask c ff_viv_sb_key in io:word mask:word ok = err =
++private foreign trusted nounwind proc allocate_header c ff_viv_vb_alloc in io:word n:word header:word raw?:word ok = raw err = raw
++private foreign trusted nounwind proc read_suffix c ff_viv_vb_read in io:word raw:word offset:word size:word got?:word ok = got err = got
++private foreign trusted nounwind proc decrypt_suffix c ff_viv_vb_decrypt in io:word raw:word offset:word size:word key:word align:word ok = err =
++private foreign trusted nounwind proc free_header c ff_viv_sb_free in raw:word ok = err =
++
++# The four encrypted size bytes advance the caller's key before allocation.
++# A short suffix leaves that key and the allocated size visible to the caller.
++proc vividas_vblock in io:word head:mutbytes key:word mask:word align:word buffer?:word ok = buffer err =
++  locals got?:word bits?:word unused?:word next?:word tiny?:word n?:word raw?:word left:word owner:VividasMetadataBlock
++  call read_word io 4 got bits unused -> prefix prefix
++prefix:
++  eq got 4 -> complete reject
++complete:
++  bytes.write head 0 u32le bits ?
++  call vividas_block_crypt head key mask align next tiny ?
++  call publish_mask io next -> size size
++size:
++  call vividas_block_size head n ?
++  le 4 n -> allocate reject
++allocate:
++  drop bits
++  bytes.read bits head 0 u32le ?
++  call allocate_header io n bits raw -> allocated allocated
++allocated:
++  eq raw 0 -> reject own
++own:
++  pack owner raw
++  sub left n 4
++  unpack owner raw
++  drop got
++  call read_suffix io raw 4 left got -> inspect inspect
++inspect:
++  pack owner raw
++  eq got left -> decrypt release
++decrypt:
++  unpack owner raw
++  call decrypt_suffix io raw 4 left key align -> transfer transfer
++transfer:
++  set buffer raw
++  return ok
++release:
++  unpack owner raw
++  call free_header raw -> reject reject
++reject:
++  set buffer 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/native.patch
+@@ -0,0 +1,168 @@
++--- a/libavformat/vividas.c
+++++ b/libavformat/vividas.c
++@@ -71,6 +71,10 @@
++ 
++     int64_t audio_sample;
++ 
+++    PacketList prefix;
+++    int prefix_error;
+++    int inline_vorbis;
+++
++     VIV_AudioSubpacket audio_subpackets[MAX_AUDIO_SUBPACKETS];
++ } VividasDemuxContext;
++ 
++@@ -537,6 +541,98 @@
++     viv->current_sb_entry = 0;
++ }
++ 
+++static int viv_read_packet_raw(AVFormatContext *s, AVPacket *pkt);
+++
+++static int vorbis_header_kind(const AVPacket *pkt)
+++{
+++    if (pkt->size < 7 || memcmp(pkt->data + 1, "vorbis", 6))
+++        return 0;
+++    switch (pkt->data[0]) {
+++    case 1: case 3: case 5: return pkt->data[0];
+++    default: return 0;
+++    }
+++}
+++
+++static int vorbis_config_size(int id, int comment, int setup)
+++{
+++    int64_t size = 3 + (int64_t)id + comment + setup + id / 255 + comment / 255;
+++    return size < INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE ? size : 0;
+++}
+++
+++static int inline_step(int stream, int taken, int kind)
+++{
+++    if (stream != 1)
+++        return 0;
+++    if (kind != 1 + 2 * taken)
+++        return -1;
+++    return taken == 2 ? 2 : 1;
+++}
+++
+++static int install_vorbis_headers(AVCodecParameters *par, AVPacket *const headers[3])
+++{
+++    int size = vorbis_config_size(headers[0]->size, headers[1]->size, headers[2]->size);
+++    int ret, offset = 1;
+++    if (!size)
+++        return AVERROR_INVALIDDATA;
+++    ret = ff_alloc_extradata(par, size);
+++    if (ret < 0)
+++        return ret;
+++    par->extradata[0] = 2;
+++    for (int i = 0; i < 2; i++)
+++        offset += av_xiphlacing(par->extradata + offset, headers[i]->size);
+++    for (int i = 0; i < 3; i++) {
+++        memcpy(par->extradata + offset, headers[i]->data, headers[i]->size);
+++        offset += headers[i]->size;
+++    }
+++    return 0;
+++}
+++
+++/* Some Vividas files put their Vorbis headers in the initial audio packets.
+++ * Keep the complete prefix until their order is known, including any video. */
+++static int prefetch_vorbis(AVFormatContext *s)
+++{
+++    VividasDemuxContext *viv = s->priv_data;
+++    AVCodecParameters *par;
+++    AVPacket *headers[3], *pkt;
+++    int taken = 0, ret = 0;
+++    int64_t bytes = 0;
+++
+++    if (viv->num_audio != 1)
+++        return 0;
+++    par = s->streams[1]->codecpar;
+++    if (par->extradata_size && (par->extradata_size != 1 || par->extradata[0] != 2))
+++        return 0;
+++
+++    pkt = av_packet_alloc();
+++    if (!pkt)
+++        return AVERROR(ENOMEM);
+++    for (int reads = 0; reads < s->max_probe_packets && bytes < s->probesize; reads++) {
+++        int action;
+++        ret = viv_read_packet_raw(s, pkt);
+++        if (ret < 0) {
+++            viv->prefix_error = ret;
+++            ret = 0;
+++            break;
+++        }
+++        bytes += pkt->size;
+++        action = inline_step(pkt->stream_index, taken,
+++                             pkt->stream_index == 1 ? vorbis_header_kind(pkt) : 0);
+++        ret = avpriv_packet_list_put(&viv->prefix, pkt, NULL, 0);
+++        if (ret < 0 || action < 0)
+++            break;
+++        if (!action)
+++            continue;
+++        headers[taken++] = &viv->prefix.tail->pkt;
+++        if (action == 2) {
+++            ret = install_vorbis_headers(par, headers);
+++            viv->inline_vorbis = ret >= 0;
+++            break;
+++        }
+++    }
+++    av_packet_free(&pkt);
+++    return ret;
+++}
+++
++ static int viv_read_header(AVFormatContext *s)
++ {
++     VividasDemuxContext *viv = s->priv_data;
++@@ -633,11 +729,10 @@
++         viv->current_sb = -1;
++     }
++ 
++-    return 0;
++-}
++-
++-static int viv_read_packet(AVFormatContext *s,
++-                           AVPacket *pkt)
+++    return prefetch_vorbis(s);
+++}
+++
+++static int viv_read_packet_raw(AVFormatContext *s, AVPacket *pkt)
++ {
++     VividasDemuxContext *viv = s->priv_data;
++     AVIOContext *pb;
++@@ -750,10 +845,30 @@
++     return 0;
++ }
++ 
+++static int viv_read_packet(AVFormatContext *s, AVPacket *pkt)
+++{
+++    VividasDemuxContext *viv = s->priv_data;
+++    for (;;) {
+++        int ret;
+++        if (viv->prefix.head)
+++            ret = avpriv_packet_list_get(&viv->prefix, pkt);
+++        else if (viv->prefix_error) {
+++            ret = viv->prefix_error;
+++            viv->prefix_error = 0;
+++        } else
+++            ret = viv_read_packet_raw(s, pkt);
+++        if (ret < 0 || !viv->inline_vorbis || pkt->stream_index != 1 ||
+++            !vorbis_header_kind(pkt))
+++            return ret;
+++        av_packet_unref(pkt);
+++    }
+++}
+++
++ static int viv_read_close(AVFormatContext *s)
++ {
++     VividasDemuxContext *viv = s->priv_data;
++ 
+++    avpriv_packet_list_free(&viv->prefix);
++     av_freep(&viv->sb_pb);
++     av_freep(&viv->sb_buf);
++     av_freep(&viv->sb_blocks);
++@@ -774,6 +889,8 @@
++ 
++     for (int i = 0; i < viv->n_sb_blocks; i++) {
++         if (frame >= viv->sb_blocks[i].packet_offset && frame < viv->sb_blocks[i].packet_offset + viv->sb_blocks[i].n_packets) {
+++            avpriv_packet_list_free(&viv->prefix);
+++            viv->prefix_error = 0;
++             viv->current_sb = i;
++             // seek to ith sb block
++             avio_seek(s->pb, viv->sb_offset + viv->sb_blocks[i].byte_offset, SEEK_SET);
+--- /dev/null
++++ b/ports/ffmpeg/vividas/open.vive
+@@ -0,0 +1,205 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource VividasOpeningBlock raw:word
++
++private foreign trusted nounwind proc skip c ff_viv_open_skip in pb:word n:word ok = err =
++private foreign trusted nounwind proc tell c ff_viv_packet_tell in pb:word at?:word ok = at err = at
++private foreign trusted nounwind proc varlen c ff_viv_load_varlen in pb:word n?:word ok = n err = n
++private foreign trusted nounwind proc octet c ff_viv_load_octet in pb:word n?:word ok = n err = n
++private foreign trusted nounwind proc u32 c ff_viv_track_u32 in pb:word n?:word ok = n err = n
++private foreign trusted nounwind proc seek c ff_viv_track_seek in pb:word at:word relative:word ok = err =
++private foreign trusted nounwind proc eof c ff_viv_packet_eof in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc read_seed c ff_viv_open_read in pb:word seed:word size:word status?:word ok = status err = status
++private foreign trusted nounwind proc decode_seed c ff_viv_open_decode in seed:word size:word key?:word ok = key err = key
++private foreign trusted nounwind proc save_key c ff_viv_open_set_key in fmt:word key:word ok = err =
++private foreign trusted nounwind proc report c ff_viv_open_report in fmt:word count:word ok = err =
++private foreign trusted nounwind proc read_block c ff_viv_open_block in pb:word key:word running:word align:word raw?:word size?:word next?:word ok = raw size next err = raw size next
++private foreign trusted nounwind proc release c ff_viv_sb_free in raw:word ok = err =
++private foreign trusted nounwind proc tracks c ff_viv_open_tracks in fmt:word raw:word size:word status?:word ok = status err = status
++private foreign trusted nounwind proc index c ff_viv_open_index in fmt:word raw:word size:word status?:word ok = status err = status
++private foreign trusted nounwind proc offsets c ff_viv_open_offset in fmt:word pos:word count?:word ok = count err = count
++private foreign trusted nounwind proc current c ff_viv_open_current in fmt:word n:word ok = err =
++private foreign trusted nounwind proc load c ff_viv_open_load in fmt:word index:word ok = err =
++private foreign trusted nounwind proc prefetch c ff_viv_open_prefetch in fmt:word status?:word ok = status err = status
++
++# Only a complete 187-byte seed can replace the current header key.
++private proc read_key in pb:word seed:word key?:word status?:word ok = key status err =
++  locals sign:word
++  call read_seed pb seed 187 status -> received received
++received:
++  shr sign status 63
++  eq sign 0 -> decode incomplete
++decode:
++  call decode_seed seed 187 key -> decoded decoded
++decoded:
++  return ok
++incomplete:
++  set key 0
++  return ok
++end
++
++# Each record has its own declared extent. Type 22 records replace the key
++# and presence flag; the encrypted member later determines its own size.
++private proc records in pb:word seed:word limit:word invalid:word key?:word declared?:word status?:word ok = key declared status err =
++  locals at?:word number?:word kind?:word ended?:word target:word ordered_at:word ordered_limit:word flag:word code?:word last_key:word last_size:word fresh?:word
++  set last_key 0
++  set last_size 0
++  xor ordered_limit limit 0x8000000000000000
++next:
++  call tell pb at ?
++  xor ordered_at at 0x8000000000000000
++  lt ordered_at ordered_limit -> length done
++length:
++  call varlen pb number ?
++  and number number 0xffffffff
++  call eof pb ended ?
++  eq ended 0 -> positive reject
++positive:
++  sub flag number 1
++  lt flag 0x7fffffff -> type reject
++type:
++  add target at number
++  call octet pb kind ?
++  eq kind 22 -> metadata advance
++metadata:
++  call read_key pb seed fresh code ?
++  set last_key fresh
++  drop fresh
++  shr flag code 63
++  eq flag 0 -> size key_failure
++size:
++  call u32 pb fresh ?
++  set last_size fresh
++  drop fresh
++  drop code
++advance:
++  call seek pb target 0 ?
++  drop at
++  drop number
++  drop kind
++  drop ended
++  jump next
++key_failure:
++  set status code
++  jump publish
++reject:
++  set status invalid
++  jump publish
++done:
++  set status 0
++publish:
++  set key last_key
++  set declared last_size
++  return ok
++end
++
++private proc acquire in pb:word key:word carry:word align:word block?:VividasOpeningBlock size?:word next?:word ok = block size next err =
++  locals raw?:word
++  call read_block pb key carry align raw size next -> held held
++held:
++  eq raw 0 -> failed keep
++keep:
++  pack block raw
++  return ok
++failed:
++  drop size
++  drop next
++  return err
++end
++
++# The FFmpeg track and index parsers borrow the decrypted allocation only for
++# their call. Both the success and refusal paths release it before returning.
++private proc inspect in fmt:word block:VividasOpeningBlock size:word is_index:word status?:word ok fmt size is_index status err fmt size is_index
++  locals raw?:word address:word
++  unpack block raw
++  set address raw
++  pack block raw
++  eq is_index 0 -> track table
++track:
++  call tracks fmt address size status -> cleanup cleanup
++table:
++  call index fmt address size status -> cleanup cleanup
++cleanup:
++  unpack block raw
++  call release raw -> done done
++done: return ok
++end
++
++proc vividas_open in fmt:word pb:word seed:word invalid:word bad_tracks:word status?:word ok = status err =
++  locals at?:word length?:word bound:word count?:word skip_count?:word key?:word code?:word sign:word ignored?:word record_key?:word declared?:word bytes?:word carry?:word block?:VividasOpeningBlock raw?:word offset?:word n?:word track_size:word tracked_key:word aligned:word
++  call skip pb 9 ?
++  call tell pb at ?
++  call varlen pb length ?
++  add bound at length
++  call octet pb count ?
++  eq count 1 -> main_key wrong_count
++wrong_count:
++  call report fmt count ?
++  set status bad_tracks
++  return ok
++main_key:
++  call octet pb skip_count ?
++  call seek pb skip_count 1 ?
++  call read_key pb seed key code ?
++  shr sign code 63
++  eq sign 0 -> remember failed
++remember:
++  call save_key fmt key ?
++  call u32 pb ignored ?
++  drop code
++  call records pb seed bound invalid record_key declared code ?
++  eq code 0 -> optional failed
++optional:
++  eq declared 0 -> first discard_optional
++discard_optional:
++  set tracked_key record_key
++  set aligned 0
++  call acquire pb record_key tracked_key aligned block bytes carry -> discard invalid_block
++discard:
++  unpack block raw
++  call release raw -> released released
++released:
++  drop bytes
++  drop carry
++first:
++  set tracked_key key
++  set aligned 0
++  call acquire pb key tracked_key aligned block bytes carry -> track invalid_block
++track:
++  set track_size bytes
++  set tracked_key carry
++  drop code
++  call inspect fmt block bytes 0 code ?
++  shr sign code 63
++  eq sign 0 -> second failed
++second:
++  drop bytes
++  drop carry
++  call acquire pb key tracked_key track_size block bytes carry -> table invalid_block
++table:
++  drop code
++  call inspect fmt block bytes 1 code ?
++  shr sign code 63
++  eq sign 0 -> position failed
++position:
++  call tell pb offset ?
++  call offsets fmt offset n ?
++  sub sign n 1
++  lt sign 0x7fffffffffffffff -> initial empty
++empty:
++  call current fmt 0xffffffffffffffff ?
++  jump finish
++initial:
++  call current fmt 0 ?
++  call load fmt 0 ?
++finish:
++  call prefetch fmt status -> done done
++done: return ok
++invalid_block:
++  set status invalid
++  return ok
++failed:
++  set status code
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/packet-clock.patch
+@@ -0,0 +1,52 @@
++--- a/libavformat/vividas.c
+++++ b/libavformat/vividas.c
++@@ -56,6 +56,7 @@
++     int n_sb_blocks;
++     VIV_SB_block *sb_blocks;
++     int num_audio;
+++    int audio_channels, audio_rate; /* Values from the Vividas track header. */
++ 
++     uint32_t sb_key;
++     int64_t sb_offset;
++@@ -379,6 +380,10 @@
++         st->codecpar->sample_rate = avio_rl32(pb); // sample_rate
++         if (st->codecpar->sample_rate <= 0 || st->codecpar->ch_layout.nb_channels <= 0)
++             return AVERROR_INVALIDDATA;
+++        if (i == 0) {
+++            viv->audio_channels = st->codecpar->ch_layout.nb_channels;
+++            viv->audio_rate = st->codecpar->sample_rate;
+++        }
++         avio_seek(pb, 10, SEEK_CUR); // data_1
++         q = avio_r8(pb);
++         avio_seek(pb, q, SEEK_CUR); // data_2
++@@ -662,9 +667,9 @@
++         pkt->stream_index = 1;
++         astream = s->streams[pkt->stream_index];
++ 
++-        pkt->pts = av_rescale_q(viv->audio_sample, av_make_q(1, astream->codecpar->sample_rate), astream->time_base);
+++        pkt->pts = av_rescale_q(viv->audio_sample, av_make_q(1, viv->audio_rate), astream->time_base);
++         viv->audio_sample += viv->audio_subpackets[viv->current_audio_subpacket].pcm_bytes / 2 /
++-                             astream->codecpar->ch_layout.nb_channels;
+++                             viv->audio_channels;
++         pkt->flags |= AV_PKT_FLAG_KEY;
++         viv->current_audio_subpacket++;
++         return 0;
++@@ -780,16 +785,15 @@
++             // load the block
++             load_sb_block(s, viv, 0);
++             if (viv->num_audio) {
++-                const AVCodecParameters *par = s->streams[1]->codecpar;
++                 // flush audio packet queue
++                 viv->current_audio_subpacket = 0;
++                 viv->n_audio_subpackets      = 0;
++                 // most problematic part: guess audio offset
++                 viv->audio_sample = av_rescale_q(viv->sb_blocks[i].packet_offset,
++-                                                 av_make_q(par->sample_rate, 1),
+++                                                 av_make_q(viv->audio_rate, 1),
++                                                  av_inv_q(s->streams[0]->time_base));
++                 // hand-tuned 1.s a/v offset
++-                viv->audio_sample += par->sample_rate;
+++                viv->audio_sample += viv->audio_rate;
++             }
++             viv->current_sb_entry = 0;
++             return 1;
+--- /dev/null
++++ b/ports/ffmpeg/vividas/packet.vive
+@@ -0,0 +1,37 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/signed_divmod.vive
++import ../avutil/time/time.vive
++
++# The container's declared PCM byte count advances the sample clock even
++# when a decoder subsequently discovers a different channel count or rate.
++proc vividas_audio_clock in sample:word pcmBytes:word rate:word channels:word num:word den:word pts?:word next?:word ok = pts next err =
++  locals frameBytes:word frames?:word rem?:word
++  shl frameBytes channels 1
++  call signed_divmod pcmBytes frameBytes frames rem ?
++  call av_rescale_q_rnd sample 1 rate num den 5 pts ?
++  add next sample frames
++  return ok
++end
++
++# After a seek the original demuxer adds one second of declared audio.
++proc vividas_seek_clock in packet:word rate:word num:word den:word sample?:word ok = sample err =
++  locals estimate?:word
++  call av_rescale_q_rnd packet rate 1 den num 5 estimate ?
++  add sample estimate rate
++  return ok
++end
++
++# An empty block can precede another indexed block. Validate its full extent
++# before advancing, as well as the final extent when returning EOF.
++proc vividas_index_tail in last:word entries:word consumed:word loaded:word indexed:word eof:word invalid:word status?:word ok = status err =
++  eq last 0 -> interior extent
++interior: eq entries 0 -> extent advance
++extent: eq consumed indexed -> window bad
++window: eq loaded indexed -> complete bad
++complete: select.eq status last 0 0 eof
++  return ok
++advance: set status 0
++  return ok
++bad: set status invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/seek.vive
+@@ -0,0 +1,75 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import packet.vive
++
++private foreign trusted nounwind proc time_bases c ff_viv_seek_times in fmt:word reference:word stream:word sn?:word sd?:word dn?:word dd?:word ok = sn sd dn dd err = sn sd dn dd
++private foreign trusted nounwind proc count c ff_viv_seek_count in fmt:word n?:word ok = n err = n
++private foreign trusted nounwind proc extent c ff_viv_seek_extent in fmt:word i:word start?:word packets?:word byte_offset?:word ok = start packets byte_offset err = start packets byte_offset
++private foreign trusted nounwind proc clear_prefix c ff_viv_seek_prefix in fmt:word ok = err =
++private foreign trusted nounwind proc clear_error c ff_viv_delivery_clear in fmt:word ok = err =
++private foreign trusted nounwind proc set_block c ff_viv_open_current in fmt:word i:word ok = err =
++private foreign trusted nounwind proc base c ff_viv_seek_base in fmt:word offset?:word ok = offset err = offset
++private foreign trusted nounwind proc seek c ff_viv_track_seek in pb:word target:word relative:word ok = err =
++private foreign trusted nounwind proc reload c ff_viv_seek_load in fmt:word expected:word ok = err =
++private foreign trusted nounwind proc audio c ff_viv_seek_audio in fmt:word tracks?:word ok = tracks err = tracks
++private foreign trusted nounwind proc reset_audio c ff_viv_seek_reset_audio in fmt:word reference:word rate?:word num?:word den?:word ok = rate num den err = rate num den
++private foreign trusted nounwind proc set_sample c ff_viv_seek_set_sample in fmt:word sample:word ok = err =
++private foreign trusted nounwind proc set_entry c ff_viv_load_current in fmt:word i:word ok = err =
++
++# A matching cue resets the queue and attempts to load even if the original
++# AVIO seek refuses. The registered callback returns one for a match and
++# zero when no indexed packet interval contains the requested frame.
++proc vividas_seek in fmt:word pb:word stream:word timestamp:word bug:word status?:word ok = status err =
++  locals frame?:word sn?:word sd?:word dn?:word dd?:word n?:word i:word first?:word packets?:word offset?:word after:word pos?:word target:word tracks?:word rate?:word num?:word den?:word sample?:word sign:word
++  eq stream 0 -> video convert
++video:
++  set frame timestamp
++  jump search
++convert:
++  call time_bases fmt 0 stream sn sd dn dd ?
++  call av_rescale_q_rnd timestamp sn sd dn dd 5 frame -> search rejected
++search:
++  shr sign frame 63
++  eq sign 0 -> nonnegative absent
++nonnegative:
++  call count fmt n ?
++  set i 0
++next:
++  lt i n -> row absent
++row:
++  call extent fmt i first packets offset ?
++  le first frame -> end_of_row advance
++end_of_row:
++  add after first packets
++  lt frame after -> match advance
++advance:
++  drop first
++  drop packets
++  drop offset
++  add i i 1
++  jump next
++match:
++  call clear_prefix fmt ?
++  call clear_error fmt ?
++  call set_block fmt i ?
++  call base fmt pos ?
++  add target pos offset
++  call seek pb target 0 ?
++  call reload fmt 0 ?
++  call audio fmt tracks ?
++  eq tracks 0 -> reset clock
++clock:
++  call reset_audio fmt 0 rate num den ?
++  call vividas_seek_clock first rate num den sample -> set_time rejected
++set_time:
++  call set_sample fmt sample ?
++reset:
++  call set_entry fmt 0 ?
++  set status 1
++  return ok
++absent:
++  set status 0
++  return ok
++rejected:
++  set status bug
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/superblock.vive
+@@ -0,0 +1,231 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# A fragment at an unaligned file position uses the previous key word.
++private proc vividas_xor_fragment in data:mutbytes at:word count:word phase:word mask:word ok = err =
++  locals end:word pos:word shift:word byte:word bits:word
++  add end at count
++  set pos at
++  shl shift phase 3
++loop:
++  lt pos end -> byte_at done
++byte_at:
++  bytes.load byte data pos ?
++  shr bits mask shift
++  xor byte byte bits
++  and byte byte 255
++  bytes.store data pos byte ?
++  add pos pos 1
++  add shift shift 8
++  jump loop
++done: return ok
++end
++
++private proc vividas_xor_words in data:mutbytes key:word initial:word used?:word next?:word ok = used next err =
++  locals n:word at:word room:word k:word stride:word value:word start:word lane:word
++  bytes.len n data
++  set at 0
++  and start initial 0xffffffff
++  and stride key 0xffffffff
++words:
++  sub room n at
++  le 4 room -> word done
++word:
++  shr lane at 2
++  mul k lane stride
++  add k k start
++  bytes.read value data at u32le ?
++  xor value value k
++  and value value 0xffffffff
++  bytes.write data at u32le value ?
++  add at at 4
++  jump words
++done:
++  set used at
++  shr lane at 2
++  mul k lane stride
++  add k k start
++  and next k 0xffffffff
++  return ok
++end
++
++# The key advances once per complete or final partial little-endian word.
++# The bytes leading into an existing word do not consume another key.
++proc vividas_block_crypt in data:mutbytes key:word initial:word alignment:word next?:word tiny?:word ok = next tiny err =
++  locals used?:word after?:word n:word at:word phase:word lead:word remain:word prior:word mask:word clipped:word
++  bytes.len n data
++  set at 0
++  set clipped 0
++  set mask initial
++  eq n 0 -> publish nonempty
++nonempty:
++  and phase alignment 3
++  eq phase 0 -> words partial
++partial:
++  sub lead 4 phase
++  lt n lead -> short prefix
++short:
++  set lead n
++  set clipped 1
++prefix:
++  sub prior mask key
++  call vividas_xor_fragment data 0 lead phase prior ?
++  set at lead
++words:
++  sub remain n at
++  call vividas_xor_words data[at,remain] key mask used after ?
++  add at at used
++  set mask after
++  sub remain n at
++trailer:
++  eq remain 0 -> publish tail
++tail:
++  call vividas_xor_fragment data at remain 0 mask ?
++  add mask mask key
++publish:
++  and next mask 0xffffffff
++  set tiny clipped
++  return ok
++end
++
++# Native get_v stops before a byte whose addition cannot fit its 32-bit bound.
++proc vividas_block_size in src:bytes size?:word ok = size err =
++  locals n:word at:word v:word byte:word limit:word low:word
++  bytes.len n src
++  set at 0
++  set v 0
++loop:
++  lt at n -> read finish
++read:
++  bytes.load byte src at ?
++  sub limit 0x1ffffff byte
++  lt v limit -> add_byte finish
++add_byte:
++  shl v v 7
++  and low byte 127
++  add v v low
++  add at at 1
++  lt byte 128 -> finish loop
++finish:
++  set size v
++  return ok
++end
++
++# Recover the first plaintext word from SB followed by the high groups of
++# the indexed size. The original last varint byte remains zero here.
++private proc vividas_recover in cipher:word expected:word recovered?:word ok = recovered err =
++  locals group:word shift:word plain:word
++  set group expected
++  set shift 0
++width:
++  lt group 128 -> prefix more
++more:
++  shr group group 7
++  add shift shift 7
++  jump width
++prefix:
++  set plain 0x4253
++  eq shift 0 -> finish first
++first:
++  or group group 128
++  shl group group 16
++  or plain plain group
++  lt shift 14 -> finish second
++second:
++  sub shift shift 7
++  shr group expected shift
++  and group group 127
++  or group group 128
++  shl group group 24
++  or plain plain group
++finish:
++  xor recovered cipher plain
++  return ok
++end
++
++private proc vividas_prefix in head:mutbytes first:word second:word key:word marker?:word size?:word ok = marker size err =
++  locals a:word b:word step:word
++  xor a first key
++  add step key key
++  and step step 0xffffffff
++  xor b second step
++  bytes.write head 0 u32le a ?
++  bytes.write head 4 u32le b ?
++  call vividas_block_size head[2,6] size ?
++  and marker a 0xffff
++  return ok
++end
++
++resource VividasSuperblock raw:word
++private foreign trusted nounwind proc read_prefix c ff_viv_sb_prefix in io:word width:word got?:word first?:word second?:word ok = got first second err = got first second
++private foreign trusted nounwind proc store_key c ff_viv_sb_key in io:word key:word ok = err =
++private foreign trusted nounwind proc allocate c ff_viv_sb_alloc in io:word size:word first:word second:word raw?:word ok = raw err = raw
++private foreign trusted nounwind proc read_body c ff_viv_sb_read in io:word raw:word offset:word size:word got?:word ok = got err = got
++private foreign trusted nounwind proc transform c ff_viv_sb_transform in raw:word offset:word size:word key:word mask:word align:word ok = err =
++private foreign trusted nounwind proc release c ff_viv_sb_free in raw:word ok = err =
++
++# The caller retains the allocation only after all requested bytes arrive.
++# A recovered key precedes allocation. A successful allocation publishes
++# the size even when a short body subsequently releases the buffer.
++proc vividas_superblock in io:word head:mutbytes incoming:word expected:word buffer?:word ok = buffer err =
++  locals got?:word a?:word b?:word plain0:word plain1:word key:word marker?:word n?:word candidate?:word mask:word raw?:word owner:VividasSuperblock suffix:word body_got?:word
++  call read_prefix io 8 got a b -> received received
++received:
++  eq got 8 -> inspect reject
++inspect:
++  set key incoming
++  call vividas_prefix head a b key marker n ?
++  eq marker 0x4253 -> expected_size recover
++expected_size:
++  eq expected 0 -> sized known
++known:
++  eq expected n -> sized recover
++recover:
++  call vividas_recover a expected candidate ?
++  set key candidate
++  drop marker
++  drop n
++  call vividas_prefix head a b key marker n ?
++  eq marker 0x4253 -> recovered_size reject
++recovered_size:
++  eq expected n -> recovered_key reject
++recovered_key:
++  call store_key io key -> sized sized
++sized:
++  le 8 n -> prepare reject
++prepare:
++  bytes.read plain0 head 0 u32le ?
++  bytes.read plain1 head 4 u32le ?
++  call allocate io n plain0 plain1 raw -> acquired acquired
++acquired:
++  eq raw 0 -> reject owned
++owned:
++  pack owner raw
++  add mask key key
++  add mask mask key
++  and mask mask 0xffffffff
++  unpack owner raw
++  sub suffix n 8
++  call read_body io raw 8 suffix body_got -> read read
++read:
++  pack owner raw
++  eq body_got suffix -> cipher discard
++cipher:
++  unpack owner raw
++  call transform raw 8 suffix key mask 0 -> transformed failed
++transformed:
++  pack owner raw
++  jump give
++failed:
++  pack owner raw
++  jump discard
++give:
++  unpack owner buffer
++  return ok
++discard:
++  unpack owner raw
++  call release raw -> reject reject
++reject:
++  set buffer 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/track.vive
+@@ -0,0 +1,289 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../xiph/lacing/lace.vive
++
++# ff_alloc_extradata publishes directly to the AVCodecParameters. A short
++# header read must retire that allocation; a complete read publishes its size.
++resource VividasHeaderExtra stream:word
++
++private foreign trusted nounwind proc octet c ff_viv_load_octet in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc varlen c ff_viv_load_varlen in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc feof c ff_viv_packet_eof in pb:word reached?:word ok = reached err = reached
++private foreign trusted nounwind proc tell c ff_viv_packet_tell in pb:word at?:word ok = at err = at
++private foreign trusted nounwind proc seek c ff_viv_track_seek in pb:word offset:word relative:word ok = err =
++private foreign trusted nounwind proc u16 c ff_viv_track_u16 in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc u32 c ff_viv_track_u32 in pb:word value?:word ok = value err = value
++private foreign trusted nounwind proc new_stream c ff_viv_track_stream in io:word id:word media_type:word codec:word stream?:word ok = stream err = stream
++private foreign trusted nounwind proc report c ff_viv_track_report in io:word audio:word count:word ok = err =
++private foreign trusted nounwind proc video_time c ff_viv_track_video_time in stream:word bits:word num:word den:word ok = err =
++private foreign trusted nounwind proc video_format c ff_viv_track_video_format in stream:word frames:word width:word height:word ok = err =
++private foreign trusted nounwind proc audio_count c ff_viv_track_audio_count in io:word n:word ok = err =
++private foreign trusted nounwind proc audio_tracks c ff_viv_track_audio_tracks in io:word n?:word ok = n err = n
++private foreign trusted nounwind proc audio_format c ff_viv_track_audio_format in stream:word channels:word rate:word ok = err =
++private foreign trusted nounwind proc first_audio c ff_viv_track_first_audio in io:word channels:word rate:word ok = err =
++private foreign trusted nounwind proc save_length c ff_viv_track_save_length in io:word i:word length:word ok = err =
++private foreign trusted nounwind proc saved_length c ff_viv_track_length in io:word i:word length?:word ok = length err = length
++private foreign trusted nounwind proc allocate c ff_viv_track_allocate in stream:word size:word prefix:word status?:word ok = status err = status
++private foreign trusted nounwind proc lace c ff_viv_track_lace in stream:word at:word size:word width?:word ok = width err = width
++private foreign trusted nounwind proc read_header c ff_viv_track_read in pb:word stream:word at:word size:word got?:word ok = got err = got
++private foreign trusted nounwind proc publish c ff_viv_track_publish in stream:word used:word ok = err =
++private foreign trusted nounwind proc release c ff_viv_track_release in stream:word ok = err =
++
++private proc skip_octet in pb:word ok = err =
++  locals value?:word
++  call octet pb value ?
++  return ok
++end
++
++private proc skip_varlen in pb:word ok = err =
++  locals value?:word
++  call varlen pb value ?
++  return ok
++end
++
++private proc section in pb:word limit?:word ok = limit err =
++  locals start?:word span?:word
++  call tell pb start ?
++  call varlen pb span ?
++  add limit start span
++  return ok
++end
++
++# The FFIO cursor returns zero at EOF. Keep both native EOF checks in the
++# pair loop because the second input octet can exhaust the buffer.
++private proc skip_pairs in pb:word group_count:word ok = err =
++  locals i:word j:word count:word n?:word reached?:word
++  and count group_count 0xffffffff
++  lt count 0x80000000 -> groups done
++groups:
++  set i 0
++next_group:
++  lt i count -> group done
++group:
++  call octet pb n ?
++  call feof pb reached ?
++  eq reached 0 -> begin bad
++begin:
++  drop reached
++  set j 0
++next_pair:
++  lt j n -> pair finished_group
++pair:
++  call feof pb reached ?
++  eq reached 0 -> consume bad
++consume:
++  drop reached
++  call skip_octet pb ?
++  call skip_octet pb ?
++  add j j 1
++  jump next_pair
++finished_group:
++  drop n
++  add i i 1
++  jump next_group
++done: return ok
++bad: return err
++end
++
++private proc video in pb:word stream:word ok = err =
++  locals limit?:word num?:word den?:word frames?:word width?:word height?:word ignored?:word
++  call section pb limit ?
++  call skip_octet pb ?
++  call skip_octet pb ?
++  call u32 pb num ?
++  call u32 pb den ?
++  call video_time stream 64 num den ?
++  call u32 pb frames ?
++  call u16 pb width ?
++  call u16 pb height ?
++  call video_format stream frames width height ?
++  call skip_octet pb ?
++  call u32 pb ignored ?
++  call seek pb limit 0 ?
++  return ok
++end
++
++private proc extradata in io:word pb:word stream:word invalid:word status?:word ok = status err =
++  locals n?:word i:word size:word length?:word width?:word limit:word raw?:word sign:word held?:VividasHeaderExtra stream_copy:word offset:word got?:word
++  call skip_varlen pb ?
++  call skip_octet pb ?
++  call skip_varlen pb ?
++  call octet pb n ?
++  set i 0
++  set size 1
++lengths:
++  lt i n -> read_length reserve
++read_length:
++  call varlen pb length ?
++  le size 0x3fffffff -> available invalid_size
++available:
++  sub limit 0x3fffffff size
++  le length limit -> keep_length invalid_size
++keep_length:
++  call save_length io i length ?
++  call xiph_lace_width length width ?
++  add size size length
++  add size size width
++  drop length
++  drop width
++  add i i 1
++  jump lengths
++reserve:
++  call allocate stream size 2 raw ?
++  shr sign raw 63
++  eq sign 0 -> acquired failed
++failed:
++  set status raw
++  return ok
++acquired:
++  set stream_copy stream
++  pack held stream_copy
++  set i 0
++  set offset 1
++next_lace:
++  add limit i 1
++  lt limit n -> write_lace payloads
++write_lace:
++  call saved_length io i length -> known_lace known_lace
++known_lace:
++  call lace stream offset length width -> written written
++written:
++  add offset offset width
++  drop length
++  drop width
++  add i i 1
++  jump next_lace
++payloads:
++  set i 0
++next_payload:
++  lt i n -> load publish_complete
++load:
++  call saved_length io i length -> have_length have_length
++have_length:
++  call read_header pb stream offset length got -> have_read have_read
++have_read:
++  eq got length -> copied short_read
++copied:
++  add offset offset length
++  drop length
++  drop got
++  add i i 1
++  jump next_payload
++publish_complete:
++  drop raw
++  unpack held raw
++  call publish raw offset ?
++  set status 0
++  return ok
++short_read:
++  drop raw
++  unpack held raw
++  call release raw ?
++  set status 0
++  return ok
++invalid_size:
++  set status invalid
++  return ok
++end
++
++private proc audio in io:word pb:word stream:word i:word invalid:word status?:word ok = status err =
++  locals limit?:word subtype?:word channels?:word rate?:word q?:word at?:word sign:word
++  call section pb limit ?
++  call skip_octet pb ?
++  call skip_octet pb ?
++  call u16 pb subtype ?
++  call u16 pb channels ?
++  call u32 pb rate ?
++  call audio_format stream channels rate ?
++  eq channels 0 -> bad check_rate
++check_rate:
++  eq rate 0 -> bad positive
++positive:
++  shr sign rate 31
++  eq sign 0 -> index bad
++index:
++  eq i 0 -> remember padding
++remember:
++  call first_audio io channels rate ?
++padding:
++  call seek pb 10 1 ?
++  call octet pb q ?
++  call seek pb q 1 ?
++  call skip_octet pb ?
++  call tell pb at ?
++  shr sign limit 63
++  eq sign 0 -> config_position done
++config_position:
++  lt at limit -> config done
++config:
++  call extradata io pb stream invalid status ?
++  return ok
++done: set status 0
++  return ok
++bad: set status invalid
++  return ok
++end
++
++proc vividas_track_header in io:word pb:word eof:word invalid:word unsupported:word nomem:word video_type:word vp6:word audio_type:word vorbis:word status?:word ok = status err =
++  locals groups?:word limit?:word videos?:word stream?:word audios?:word i:word id:word result?:word sign:word
++  call skip_varlen pb ?
++  call skip_octet pb ?
++  call varlen pb groups ?
++  call skip_pairs pb groups -> video_count exhausted
++video_count:
++  call skip_octet pb ?
++  call section pb limit ?
++  call skip_octet pb ?
++  call octet pb videos ?
++  call seek pb limit 0 ?
++  eq videos 1 -> add_video reject_video
++reject_video:
++  call report io 0 videos ?
++  set status unsupported
++  return ok
++add_video:
++  call new_stream io 0 video_type vp6 stream ?
++  eq stream 0 -> memory read_video
++read_video:
++  call video pb stream ?
++  drop stream
++  drop limit
++  call section pb limit ?
++  call skip_octet pb ?
++  call octet pb audios ?
++  call audio_count io audios ?
++  call seek pb limit 0 ?
++  eq audios 1 -> begin_audio count_warning
++count_warning:
++  call report io 1 audios ?
++begin_audio:
++  drop audios
++  set i 0
++loop:
++  call audio_tracks io audios ?
++  shr sign audios 63
++  eq sign 0 -> compare success
++compare:
++  lt i audios -> add_audio success
++add_audio:
++  add id videos i
++  call new_stream io id audio_type vorbis stream ?
++  eq stream 0 -> memory read_audio
++read_audio:
++  call audio io pb stream i invalid result ?
++  eq result 0 -> advance stop
++advance:
++  drop audios
++  drop stream
++  drop result
++  add i i 1
++  jump loop
++stop:
++  set status result
++  return ok
++exhausted: set status eof
++  return ok
++memory: set status nomem
++  return ok
++success: set status 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_config_host.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++typedef struct VividasConfig {
++    AVCodecParameters *par;
++    AVPacket *const *headers;
++} VividasConfig;
++
++bool ff_viv_config_alloc(uint64_t ctx, uint64_t size, uint64_t *result)
++{
++    VividasConfig *state = (void *)(uintptr_t)ctx;
++    *result = ff_alloc_extradata(state->par, (int)size);
++    return true;
++}
++
++bool ff_viv_config_measure(uint64_t ctx, uint64_t id, uint64_t comment, uint64_t setup, uint64_t *size)
++{
++    VividasConfig *state = (void *)(uintptr_t)ctx;
++    AVPacket *const *p = state->headers;
++    *size = vorbis_config_size(p[id]->size, p[comment]->size, p[setup]->size);
++    return true;
++}
++
++bool ff_viv_config_fill(uint64_t ctx, uint64_t id, uint64_t comment, uint64_t setup)
++{
++    VividasConfig *state = (void *)(uintptr_t)ctx;
++    AVPacket *const *p = state->headers;
++    return vive_vividas_config_store(state->par->extradata, state->par->extradata_size,
++                                     p[id]->data, p[id]->size, p[comment]->data, p[comment]->size,
++                                     p[setup]->data, p[setup]->size);
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_delivery_host.h
+@@ -0,0 +1,48 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_viv_delivery_pending(uint64_t fmt, uint64_t *queued, uint64_t *saved)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *queued = !!viv->prefix.head;
++    *saved = viv->prefix_error;
++    return true;
++}
++
++bool ff_viv_delivery_dequeue(uint64_t fmt, uint64_t slot, uint64_t *status)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *status = avpriv_packet_list_get(&viv->prefix, (void *)(uintptr_t)slot);
++    return true;
++}
++
++bool ff_viv_delivery_clear(uint64_t fmt)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    viv->prefix_error = 0;
++    return true;
++}
++
++bool ff_viv_delivery_read(uint64_t fmt, uint64_t slot, uint64_t *status)
++{
++    *status = viv_read_packet_raw((void *)(uintptr_t)fmt, (void *)(uintptr_t)slot);
++    return true;
++}
++
++bool ff_viv_delivery_fields(uint64_t fmt, uint64_t slot, uint64_t *enabled, uint64_t *stream)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *enabled = viv->inline_vorbis;
++    *stream = ((AVPacket *)(uintptr_t)slot)->stream_index;
++    return true;
++}
++
++bool ff_viv_delivery_kind(uint64_t slot, uint64_t *kind)
++{
++    *kind = vorbis_header_kind((void *)(uintptr_t)slot);
++    return true;
++}
++
++bool ff_viv_delivery_unref(uint64_t slot)
++{
++    av_packet_unref((void *)(uintptr_t)slot);
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_external.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VIVIDAS_EXTERNAL_H
++#define VIVE_VIVIDAS_EXTERNAL_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_vividas_header_kind(const uint8_t *, size_t, uint64_t *);
++bool vive_vividas_config_size(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_prefetch(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_audio_clock(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_vividas_seek_clock(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_index_tail(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_block_crypt(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_vividas_close(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_vividas_install(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_config_store(uint8_t *, size_t, const uint8_t *, size_t,
++                               const uint8_t *, size_t, const uint8_t *, size_t);
++bool vive_vividas_probe(const uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_vividas_seek(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_open(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_track_header(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                               uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_load_block(uint64_t, uint64_t);
++bool vive_vividas_track_index(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t,
++                              uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_decode_key(const uint8_t *, size_t, uint64_t *);
++bool vive_vividas_vblock(uint64_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_superblock(uint64_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_index_host.h
+@@ -0,0 +1,38 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_viv_index_alloc(uint64_t count, uint64_t width, uint64_t *raw)
++{
++    *raw = (uintptr_t)av_calloc(count, width);
++    return true;
++}
++
++bool ff_viv_index_blocks(uint64_t ctx, uint64_t raw)
++{
++    VividasDemuxContext *viv = (void *)(uintptr_t)ctx;
++    viv->sb_blocks = (void *)(uintptr_t)raw;
++    return true;
++}
++
++bool ff_viv_index_count(uint64_t ctx, uint64_t count)
++{
++    VividasDemuxContext *viv = (void *)(uintptr_t)ctx;
++    viv->n_sb_blocks = count;
++    return true;
++}
++
++bool ff_viv_index_entries(uint64_t ctx, uint64_t raw)
++{
++    VividasDemuxContext *viv = (void *)(uintptr_t)ctx;
++    viv->sb_entries = (void *)(uintptr_t)raw;
++    return true;
++}
++
++bool ff_viv_index_row(uint64_t ctx, uint64_t i, uint64_t byte_start,
++                      uint64_t packet_start, uint64_t size, uint64_t packets)
++{
++    VividasDemuxContext *viv = (void *)(uintptr_t)ctx;
++    viv->sb_blocks[i].byte_offset = byte_start;
++    viv->sb_blocks[i].packet_offset = packet_start;
++    viv->sb_blocks[i].size = size;
++    viv->sb_blocks[i].n_packets = packets;
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_inline.h
+@@ -0,0 +1,126 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_VIVIDAS_INLINE_H
++#define VIVE_VIVIDAS_INLINE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "vividas_external.h"
++bool vive_vividas_deliver(uint64_t, uint64_t, uint64_t *);
++bool vive_vividas_interleaved_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++bool ff_viv_delivery_pending(uint64_t fmt, uint64_t *queued, uint64_t *saved);
++bool ff_viv_delivery_dequeue(uint64_t fmt, uint64_t slot, uint64_t *status);
++bool ff_viv_delivery_clear(uint64_t fmt);
++bool ff_viv_delivery_read(uint64_t fmt, uint64_t slot, uint64_t *status);
++bool ff_viv_delivery_fields(uint64_t fmt, uint64_t slot, uint64_t *enabled, uint64_t *stream);
++bool ff_viv_delivery_kind(uint64_t slot, uint64_t *kind);
++bool ff_viv_delivery_unref(uint64_t slot);
++bool ff_viv_close_slot(uint64_t address);
++bool ff_viv_seek_times(uint64_t fmt, uint64_t reference, uint64_t stream, uint64_t *sn, uint64_t *sd,
++                       uint64_t *dn, uint64_t *dd);
++bool ff_viv_seek_count(uint64_t fmt, uint64_t *n);
++bool ff_viv_seek_extent(uint64_t fmt, uint64_t i, uint64_t *start,
++                        uint64_t *packets, uint64_t *byte_offset);
++bool ff_viv_seek_prefix(uint64_t fmt);
++bool ff_viv_seek_base(uint64_t fmt, uint64_t *position);
++bool ff_viv_seek_load(uint64_t fmt, uint64_t expected);
++bool ff_viv_seek_audio(uint64_t fmt, uint64_t *tracks);
++bool ff_viv_seek_reset_audio(uint64_t fmt, uint64_t reference, uint64_t *rate, uint64_t *num, uint64_t *den);
++bool ff_viv_seek_set_sample(uint64_t fmt, uint64_t sample);
++bool ff_viv_open_skip(uint64_t pb, uint64_t n);
++bool ff_viv_open_read(uint64_t pb, uint64_t scratch, uint64_t size, uint64_t *status);
++bool ff_viv_open_decode(uint64_t scratch, uint64_t size, uint64_t *key);
++bool ff_viv_open_set_key(uint64_t fmt, uint64_t key);
++bool ff_viv_open_report(uint64_t fmt, uint64_t count);
++bool ff_viv_open_block(uint64_t pb, uint64_t key, uint64_t running, uint64_t align,
++                       uint64_t *raw, uint64_t *size, uint64_t *next);
++bool ff_viv_open_tracks(uint64_t fmt, uint64_t raw, uint64_t size, uint64_t *status);
++bool ff_viv_open_index(uint64_t fmt, uint64_t raw, uint64_t size, uint64_t *status);
++bool ff_viv_open_offset(uint64_t fmt, uint64_t pos, uint64_t *count);
++bool ff_viv_open_current(uint64_t fmt, uint64_t n);
++bool ff_viv_open_load(uint64_t fmt, uint64_t index);
++bool ff_viv_open_prefetch(uint64_t fmt, uint64_t *status);
++bool ff_viv_track_seek(uint64_t pb, uint64_t offset, uint64_t relative);
++bool ff_viv_track_u16(uint64_t pb, uint64_t *value);
++bool ff_viv_track_u32(uint64_t pb, uint64_t *value);
++bool ff_viv_track_stream(uint64_t io, uint64_t id, uint64_t media_type, uint64_t codec, uint64_t *stream);
++bool ff_viv_track_report(uint64_t io, uint64_t audio, uint64_t count);
++bool ff_viv_track_video_time(uint64_t stream, uint64_t bits, uint64_t num, uint64_t den);
++bool ff_viv_track_video_format(uint64_t stream, uint64_t frames, uint64_t width, uint64_t height);
++bool ff_viv_track_audio_count(uint64_t io, uint64_t count);
++bool ff_viv_track_audio_tracks(uint64_t io, uint64_t *count);
++bool ff_viv_track_audio_format(uint64_t stream, uint64_t channels, uint64_t rate);
++bool ff_viv_track_first_audio(uint64_t io, uint64_t channels, uint64_t rate);
++bool ff_viv_track_save_length(uint64_t io, uint64_t i, uint64_t length);
++bool ff_viv_track_length(uint64_t io, uint64_t i, uint64_t *length);
++bool ff_viv_track_allocate(uint64_t stream, uint64_t size, uint64_t prefix, uint64_t *status);
++bool ff_viv_track_lace(uint64_t stream, uint64_t at, uint64_t length, uint64_t *width);
++bool ff_viv_track_read(uint64_t pb, uint64_t stream, uint64_t at, uint64_t length, uint64_t *got);
++bool ff_viv_track_publish(uint64_t stream, uint64_t used);
++bool ff_viv_track_release(uint64_t stream);
++bool ff_viv_packet_initial(uint64_t fmt, uint64_t *pb, uint64_t *audio, uint64_t *count);
++bool ff_viv_packet_eof(uint64_t pb, uint64_t *yes);
++bool ff_viv_packet_get(uint64_t pb, uint64_t packet, uint64_t size, uint64_t *status);
++bool ff_viv_packet_position(uint64_t fmt, uint64_t packet, uint64_t *local,
++                            uint64_t *absolute, uint64_t *block, uint64_t *frame);
++bool ff_viv_packet_locate(uint64_t packet, uint64_t pos, uint64_t stream);
++bool ff_viv_packet_stamp(uint64_t packet, uint64_t pts, uint64_t flags);
++bool ff_viv_packet_tag(uint64_t packet, uint64_t offset, uint64_t *value);
++bool ff_viv_packet_audio_span(uint64_t fmt, uint64_t i, uint64_t successor, uint64_t *start, uint64_t *after);
++bool ff_viv_packet_audio_clock(uint64_t fmt, uint64_t i, uint64_t stream, uint64_t *sample, uint64_t *pcm,
++                             uint64_t *rate, uint64_t *channels, uint64_t *num, uint64_t *den);
++bool ff_viv_packet_audio_done(uint64_t fmt, uint64_t i, uint64_t sample);
++bool ff_viv_packet_entries(uint64_t fmt, uint64_t *i, uint64_t *n);
++bool ff_viv_packet_extent(uint64_t fmt, uint64_t pb, uint64_t *block, uint64_t *count,
++                          uint64_t *used, uint64_t *loaded, uint64_t *indexed);
++bool ff_viv_packet_advance(uint64_t fmt, uint64_t block, uint64_t expected, uint64_t *pb);
++bool ff_viv_packet_entry(uint64_t fmt, uint64_t pb, uint64_t i, uint64_t *at,
++                         uint64_t *size, uint64_t *flag, uint64_t *audio);
++bool ff_viv_packet_tell(uint64_t pb, uint64_t *position);
++bool ff_viv_packet_descriptor(uint64_t fmt, uint64_t i, uint64_t start, uint64_t pcm,
++                              uint64_t count);
++bool ff_viv_packet_sentinel(uint64_t fmt, uint64_t i, uint64_t last);
++bool ff_viv_packet_set_count(uint64_t fmt, uint64_t n);
++bool ff_viv_packet_set_audio(uint64_t fmt, uint64_t i);
++bool ff_viv_load_previous(uint64_t ctx, uint64_t *cursor, uint64_t *buffer);
++bool ff_viv_load_set_cursor(uint64_t ctx, uint64_t raw);
++bool ff_viv_load_set_buffer(uint64_t ctx, uint64_t raw);
++bool ff_viv_load_read(uint64_t ctx, uint64_t expected, uint64_t *size, uint64_t *raw);
++bool ff_viv_load_open(uint64_t ctx, uint64_t size, uint64_t *raw);
++bool ff_viv_load_octet(uint64_t pb, uint64_t *value);
++bool ff_viv_load_varlen(uint64_t pb, uint64_t *value);
++bool ff_viv_load_count(uint64_t ctx, uint64_t *count);
++bool ff_viv_load_size(uint64_t ctx, uint64_t i, uint64_t value);
++bool ff_viv_load_flag(uint64_t ctx, uint64_t i, uint64_t value);
++bool ff_viv_load_current(uint64_t ctx, uint64_t i);
++bool ff_viv_index_alloc(uint64_t, uint64_t, uint64_t *);
++bool ff_viv_index_blocks(uint64_t, uint64_t);
++bool ff_viv_index_count(uint64_t, uint64_t);
++bool ff_viv_index_entries(uint64_t, uint64_t);
++bool ff_viv_index_row(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_viv_vb_alloc(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_viv_vb_read(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_viv_vb_decrypt(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_viv_sb_prefix(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool ff_viv_sb_key(uint64_t, uint64_t);
++bool ff_viv_sb_alloc(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_viv_sb_read(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_viv_sb_transform(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_viv_sb_free(uint64_t);
++bool ff_viv_inline_packet_new(uint64_t *);
++bool ff_viv_inline_packet_free(uint64_t);
++bool ff_viv_inline_tracks(uint64_t, uint64_t *);
++bool ff_viv_inline_length(uint64_t, uint64_t, uint64_t *);
++bool ff_viv_inline_first(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_viv_inline_kind(uint64_t, uint64_t *);
++bool ff_viv_inline_mark(uint64_t, uint64_t);
++bool ff_viv_inline_receive(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool ff_viv_config_alloc(uint64_t, uint64_t, uint64_t *);
++bool ff_viv_config_measure(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_viv_config_fill(uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_viv_inline_stage(uint64_t, uint64_t, uint64_t *);
++bool ff_viv_inline_remember(uint64_t, uint64_t);
++bool ff_viv_inline_install(uint64_t, uint64_t, uint64_t *);
++bool ff_viv_inline_defer(uint64_t, uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_inline_roots.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_VIVIDAS_PACKET_ROOT
++#include "vividas_external.h"
++#include VIVE_VIVIDAS_PACKET_ROOT
++#elif defined(VIVE_VIVIDAS_INLINE_ROOTS)
++#include VIVE_VIVIDAS_INLINE_ROOTS
++#else
++#include <vividas_inline.h>
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_interleave_host.h
+@@ -0,0 +1,166 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_viv_packet_initial(uint64_t fmt, uint64_t *pb, uint64_t *audio, uint64_t *count)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *pb = (uintptr_t)v->sb_pb;
++    *audio = v->current_audio_subpacket;
++    *count = v->n_audio_subpackets;
++    return true;
++}
++
++bool ff_viv_packet_eof(uint64_t pb, uint64_t *yes)
++{
++    *yes = avio_feof((void *)(uintptr_t)pb);
++    return true;
++}
++
++bool ff_viv_packet_get(uint64_t pb, uint64_t packet, uint64_t size, uint64_t *status)
++{
++    *status = av_get_packet((void *)(uintptr_t)pb, (void *)(uintptr_t)packet, size);
++    return true;
++}
++
++bool ff_viv_packet_position(uint64_t fmt, uint64_t packet, uint64_t *local,
++                            uint64_t *absolute, uint64_t *block, uint64_t *frame)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    AVPacket *pkt = (void *)(uintptr_t)packet;
++    *local = pkt->pos;
++    *absolute = v->sb_offset;
++    *block = v->sb_blocks[v->current_sb].byte_offset;
++    *frame = v->sb_blocks[v->current_sb].packet_offset;
++    return true;
++}
++
++bool ff_viv_packet_locate(uint64_t packet, uint64_t pos, uint64_t stream)
++{
++    AVPacket *pkt = (void *)(uintptr_t)packet;
++    pkt->pos = (int64_t)pos;
++    pkt->stream_index = stream;
++    return true;
++}
++
++bool ff_viv_packet_stamp(uint64_t packet, uint64_t pts, uint64_t flags)
++{
++    AVPacket *pkt = (void *)(uintptr_t)packet;
++    pkt->pts = (int64_t)pts;
++    pkt->flags |= flags;
++    return true;
++}
++
++bool ff_viv_packet_tag(uint64_t packet, uint64_t offset, uint64_t *value)
++{
++    AVPacket *pkt = (void *)(uintptr_t)packet;
++    *value = pkt->data[offset];
++    return true;
++}
++
++bool ff_viv_packet_audio_span(uint64_t fmt, uint64_t i, uint64_t successor, uint64_t *start, uint64_t *after)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *start = v->audio_subpackets[i].start;
++    *after = v->audio_subpackets[successor].start;
++    return true;
++}
++
++bool ff_viv_packet_audio_clock(uint64_t fmt, uint64_t i, uint64_t stream, uint64_t *sample, uint64_t *pcm,
++                             uint64_t *rate, uint64_t *channels, uint64_t *num, uint64_t *den)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    VividasDemuxContext *v = s->priv_data;
++    AVRational tb = s->streams[stream]->time_base;
++    *sample = v->audio_sample;
++    *pcm = v->audio_subpackets[i].pcm_bytes;
++    *rate = v->audio_rate;
++    *channels = v->audio_channels;
++    *num = tb.num;
++    *den = tb.den;
++    return true;
++}
++
++bool ff_viv_packet_audio_done(uint64_t fmt, uint64_t i, uint64_t sample)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    v->audio_sample = (int64_t)sample;
++    v->current_audio_subpacket = i;
++    return true;
++}
++
++bool ff_viv_packet_entries(uint64_t fmt, uint64_t *i, uint64_t *n)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *i = v->current_sb_entry;
++    *n = v->n_sb_entries;
++    return true;
++}
++
++bool ff_viv_packet_extent(uint64_t fmt, uint64_t pb, uint64_t *block, uint64_t *count,
++                          uint64_t *used, uint64_t *loaded, uint64_t *indexed)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    AVIOContext *cursor = (void *)(uintptr_t)pb;
++    *block = v->current_sb;
++    *count = v->n_sb_blocks;
++    *used = avio_tell(cursor);
++    *loaded = cursor->buffer_size;
++    *indexed = v->sb_blocks[v->current_sb].size;
++    return true;
++}
++
++bool ff_viv_packet_advance(uint64_t fmt, uint64_t block, uint64_t expected, uint64_t *pb)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    VividasDemuxContext *v = s->priv_data;
++    v->current_sb = block;
++    load_sb_block(s, v, expected);
++    *pb = (uintptr_t)v->sb_pb;
++    return true;
++}
++
++bool ff_viv_packet_entry(uint64_t fmt, uint64_t pb, uint64_t i, uint64_t *at,
++                         uint64_t *size, uint64_t *flag, uint64_t *audio)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *at = avio_tell((void *)(uintptr_t)pb);
++    *size = v->sb_entries[i].size;
++    *flag = v->sb_entries[i].flag;
++    *audio = v->num_audio;
++    return true;
++}
++
++bool ff_viv_packet_tell(uint64_t pb, uint64_t *position)
++{
++    *position = avio_tell((void *)(uintptr_t)pb);
++    return true;
++}
++
++bool ff_viv_packet_descriptor(uint64_t fmt, uint64_t i, uint64_t start, uint64_t pcm,
++                              uint64_t count)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    v->n_audio_subpackets = count;
++    v->audio_subpackets[i].start = (int32_t)start;
++    v->audio_subpackets[i].pcm_bytes = (int32_t)pcm;
++    return true;
++}
++
++bool ff_viv_packet_sentinel(uint64_t fmt, uint64_t i, uint64_t last)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    v->audio_subpackets[i].start = (int32_t)last;
++    return true;
++}
++
++bool ff_viv_packet_set_count(uint64_t fmt, uint64_t n)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    v->n_audio_subpackets = n;
++    return true;
++}
++
++bool ff_viv_packet_set_audio(uint64_t fmt, uint64_t i)
++{
++    VividasDemuxContext *v = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    v->current_audio_subpacket = i;
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_load_host.h
+@@ -0,0 +1,79 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_viv_load_previous(uint64_t ctx, uint64_t *cursor, uint64_t *buffer)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    *cursor = (uintptr_t)viv->sb_pb;
++    *buffer = (uintptr_t)viv->sb_buf;
++    return true;
++}
++
++bool ff_viv_load_set_cursor(uint64_t ctx, uint64_t raw)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    viv->sb_pb = (void *)(uintptr_t)raw;
++    return true;
++}
++
++bool ff_viv_load_set_buffer(uint64_t ctx, uint64_t raw)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    viv->sb_buf = (void *)(uintptr_t)raw;
++    return true;
++}
++
++bool ff_viv_load_read(uint64_t ctx, uint64_t expected, uint64_t *size, uint64_t *raw)
++{
++    AVFormatContext *s = (void *)(uintptr_t)ctx;
++    VividasDemuxContext *viv = s->priv_data;
++    uint32_t len = 0;
++    *raw = (uintptr_t)read_sb_block(s->pb, &len, &viv->sb_key, expected);
++    *size = len;
++    return true;
++}
++
++bool ff_viv_load_open(uint64_t ctx, uint64_t size, uint64_t *raw)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    *raw = (uintptr_t)avio_alloc_context(viv->sb_buf, size, 0, NULL, NULL, NULL, NULL);
++    return true;
++}
++
++bool ff_viv_load_octet(uint64_t pb, uint64_t *value)
++{
++    *value = avio_r8((void *)(uintptr_t)pb);
++    return true;
++}
++
++bool ff_viv_load_varlen(uint64_t pb, uint64_t *value)
++{
++    *value = ffio_read_varlen((void *)(uintptr_t)pb);
++    return true;
++}
++
++bool ff_viv_load_count(uint64_t ctx, uint64_t *count)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    *count = viv->n_sb_entries = viv->sb_blocks[viv->current_sb].n_packets;
++    return true;
++}
++
++bool ff_viv_load_size(uint64_t ctx, uint64_t i, uint64_t value)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    viv->sb_entries[i].size = value;
++    return true;
++}
++
++bool ff_viv_load_flag(uint64_t ctx, uint64_t i, uint64_t value)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    viv->sb_entries[i].flag = value;
++    return true;
++}
++
++bool ff_viv_load_current(uint64_t ctx, uint64_t i)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)ctx)->priv_data;
++    viv->current_sb_entry = i;
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_metadata_host.h
+@@ -0,0 +1,28 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_viv_vb_alloc(uint64_t state, uint64_t size, uint64_t header, uint64_t *raw)
++{
++    VividasBlockIO *io = (void *)(uintptr_t)state;
++    uint8_t *buf = av_malloc(size);
++    if (buf) {
++        *io->size = size;
++        AV_WL32(buf, header);
++    }
++    *raw = (uintptr_t)buf;
++    return true;
++}
++
++bool ff_viv_vb_read(uint64_t state, uint64_t raw, uint64_t offset, uint64_t size, uint64_t *got)
++{
++    VividasBlockIO *io = (void *)(uintptr_t)state;
++    *got = avio_read(io->src, (uint8_t *)(uintptr_t)raw + offset, size);
++    return true;
++}
++
++bool ff_viv_vb_decrypt(uint64_t state, uint64_t raw, uint64_t offset, uint64_t size,
++                       uint64_t key, uint64_t align)
++{
++    VividasBlockIO *io = (void *)(uintptr_t)state;
++    uint8_t *p = (uint8_t *)(uintptr_t)raw + offset;
++    decode_block(p, p, size, key, io->key, align);
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_open_host.h
+@@ -0,0 +1,94 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_viv_open_skip(uint64_t pb, uint64_t n)
++{
++    avio_skip((void *)(uintptr_t)pb, n);
++    return true;
++}
++
++typedef struct VividasSeed {
++    uint8_t bytes[187];
++} VividasSeed;
++
++bool ff_viv_open_read(uint64_t pb, uint64_t scratch, uint64_t size, uint64_t *status)
++{
++    VividasSeed *seed = (void *)(uintptr_t)scratch;
++    if (size > sizeof(seed->bytes)) {
++        *status = AVERROR_BUG;
++        return false;
++    }
++    *status = ffio_read_size((void *)(uintptr_t)pb, seed->bytes, size);
++    return true;
++}
++
++bool ff_viv_open_decode(uint64_t scratch, uint64_t size, uint64_t *key)
++{
++    VividasSeed *seed = (void *)(uintptr_t)scratch;
++    *key = 0;
++    return size <= sizeof(seed->bytes) && vive_vividas_decode_key(seed->bytes, size, key);
++}
++
++bool ff_viv_open_set_key(uint64_t fmt, uint64_t key)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    viv->sb_key = key;
++    return true;
++}
++
++bool ff_viv_open_report(uint64_t fmt, uint64_t count)
++{
++    av_log((void *)(uintptr_t)fmt, AV_LOG_ERROR, "number of tracks %d is not 1\n", (int)count);
++    return true;
++}
++
++bool ff_viv_open_block(uint64_t pb, uint64_t key, uint64_t running, uint64_t align,
++                       uint64_t *raw, uint64_t *size, uint64_t *next)
++{
++    uint32_t n = 0, carry = running;
++    *raw = (uintptr_t)read_vblock((void *)(uintptr_t)pb, &n, key, &carry, align);
++    *size = n;
++    *next = carry;
++    return true;
++}
++
++bool ff_viv_open_tracks(uint64_t fmt, uint64_t raw, uint64_t size, uint64_t *status)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    *status = track_header(s->priv_data, s, (void *)(uintptr_t)raw, size);
++    return true;
++}
++
++bool ff_viv_open_index(uint64_t fmt, uint64_t raw, uint64_t size, uint64_t *status)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    *status = track_index(s->priv_data, s, (void *)(uintptr_t)raw, size);
++    return true;
++}
++
++bool ff_viv_open_offset(uint64_t fmt, uint64_t pos, uint64_t *count)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    viv->sb_offset = pos;
++    *count = viv->n_sb_blocks;
++    return true;
++}
++
++bool ff_viv_open_current(uint64_t fmt, uint64_t n)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    viv->current_sb = (int)n;
++    return true;
++}
++
++bool ff_viv_open_load(uint64_t fmt, uint64_t index)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    VividasDemuxContext *viv = s->priv_data;
++    load_sb_block(s, viv, viv->sb_blocks[index].size);
++    return true;
++}
++
++bool ff_viv_open_prefetch(uint64_t fmt, uint64_t *status)
++{
++    *status = prefetch_vorbis((void *)(uintptr_t)fmt);
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_seek_host.h
+@@ -0,0 +1,77 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_viv_seek_times(uint64_t fmt, uint64_t reference, uint64_t stream, uint64_t *sn, uint64_t *sd,
++                       uint64_t *dn, uint64_t *dd)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    AVRational from = s->streams[reference]->time_base, to = s->streams[stream]->time_base;
++    *sn = from.num;
++    *sd = from.den;
++    *dn = to.num;
++    *dd = to.den;
++    return true;
++}
++
++bool ff_viv_seek_count(uint64_t fmt, uint64_t *n)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *n = viv->n_sb_blocks;
++    return true;
++}
++
++bool ff_viv_seek_extent(uint64_t fmt, uint64_t i, uint64_t *start,
++                        uint64_t *packets, uint64_t *byte_offset)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    VIV_SB_block *b = &viv->sb_blocks[i];
++    *start = b->packet_offset;
++    *packets = b->n_packets;
++    *byte_offset = b->byte_offset;
++    return true;
++}
++
++bool ff_viv_seek_prefix(uint64_t fmt)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    avpriv_packet_list_free(&viv->prefix);
++    return true;
++}
++
++bool ff_viv_seek_base(uint64_t fmt, uint64_t *position)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *position = viv->sb_offset;
++    return true;
++}
++
++bool ff_viv_seek_load(uint64_t fmt, uint64_t expected)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    load_sb_block(s, s->priv_data, expected);
++    return true;
++}
++
++bool ff_viv_seek_audio(uint64_t fmt, uint64_t *tracks)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    *tracks = viv->num_audio;
++    return true;
++}
++
++bool ff_viv_seek_reset_audio(uint64_t fmt, uint64_t reference, uint64_t *rate, uint64_t *num, uint64_t *den)
++{
++    AVFormatContext *s = (void *)(uintptr_t)fmt;
++    VividasDemuxContext *viv = s->priv_data;
++    viv->current_audio_subpacket = 0;
++    viv->n_audio_subpackets = 0;
++    *rate = viv->audio_rate;
++    *num = s->streams[reference]->time_base.num;
++    *den = s->streams[reference]->time_base.den;
++    return true;
++}
++
++bool ff_viv_seek_set_sample(uint64_t fmt, uint64_t sample)
++{
++    VividasDemuxContext *viv = ((AVFormatContext *)(uintptr_t)fmt)->priv_data;
++    viv->audio_sample = (int64_t)sample;
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_superblock_host.h
+@@ -0,0 +1,61 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++typedef struct VividasBlockIO {
++    AVIOContext *src;
++    unsigned *size;
++    uint32_t *key;
++} VividasBlockIO;
++
++bool ff_viv_sb_prefix(uint64_t state, uint64_t width, uint64_t *got, uint64_t *first, uint64_t *second)
++{
++    VividasBlockIO *io = (void *)(uintptr_t)state;
++    uint8_t head[8] = {0};
++    if (width > sizeof(head)) {
++        *got = AVERROR_BUG;
++        *first = *second = 0;
++        return false;
++    }
++    *got = avio_read(io->src, head, width);
++    *first = AV_RL32(head);
++    *second = AV_RL32(head + 4);
++    return true;
++}
++
++bool ff_viv_sb_key(uint64_t state, uint64_t key)
++{
++    VividasBlockIO *io = (void *)(uintptr_t)state;
++    *io->key = key;
++    return true;
++}
++
++bool ff_viv_sb_alloc(uint64_t state, uint64_t size, uint64_t first,
++                     uint64_t second, uint64_t *result)
++{
++    VividasBlockIO *io = (void *)(uintptr_t)state;
++    uint8_t *buf = av_malloc(size);
++    if (buf) {
++        AV_WL32(buf, first);
++        AV_WL32(buf + 4, second);
++        *io->size = size;
++    }
++    *result = (uintptr_t)buf;
++    return true;
++}
++
++bool ff_viv_sb_read(uint64_t state, uint64_t raw, uint64_t offset, uint64_t size, uint64_t *got)
++{
++    VividasBlockIO *io = (void *)(uintptr_t)state;
++    *got = avio_read(io->src, (uint8_t *)(uintptr_t)raw + offset, size);
++    return true;
++}
++
++bool ff_viv_sb_transform(uint64_t raw, uint64_t offset, uint64_t size, uint64_t key, uint64_t mask, uint64_t align)
++{
++    uint64_t next, tiny;
++    return vive_vividas_block_crypt((uint8_t *)(uintptr_t)raw + offset, size, key, mask, align, &next, &tiny);
++}
++
++bool ff_viv_sb_free(uint64_t raw)
++{
++    av_free((void *)(uintptr_t)raw);
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/vividas_track_host.h
+@@ -0,0 +1,141 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++typedef struct VividasTrackHeader {
++    AVFormatContext *format;
++    VividasDemuxContext *viv;
++    int lengths[256];
++} VividasTrackHeader;
++
++bool ff_viv_track_seek(uint64_t pb, uint64_t offset, uint64_t relative)
++{
++    avio_seek((void *)(uintptr_t)pb, (int64_t)offset, relative ? SEEK_CUR : SEEK_SET);
++    return true;
++}
++
++bool ff_viv_track_u16(uint64_t pb, uint64_t *value)
++{
++    *value = avio_rl16((void *)(uintptr_t)pb);
++    return true;
++}
++
++bool ff_viv_track_u32(uint64_t pb, uint64_t *value)
++{
++    *value = avio_rl32((void *)(uintptr_t)pb);
++    return true;
++}
++
++bool ff_viv_track_stream(uint64_t io, uint64_t id, uint64_t media_type, uint64_t codec, uint64_t *stream)
++{
++    VividasTrackHeader *ctx = (void *)(uintptr_t)io;
++    AVStream *st = avformat_new_stream(ctx->format, NULL);
++    if (st) {
++        st->id = id;
++        st->codecpar->codec_type = (enum AVMediaType)media_type;
++        st->codecpar->codec_id = (enum AVCodecID)codec;
++    }
++    *stream = (uintptr_t)st;
++    return true;
++}
++
++bool ff_viv_track_report(uint64_t io, uint64_t audio, uint64_t count)
++{
++    VividasTrackHeader *ctx = (void *)(uintptr_t)io;
++    if (audio)
++        av_log(ctx->format, AV_LOG_WARNING, "number of audio tracks %d is not 1\n", (int)count);
++    else
++        av_log(ctx->format, AV_LOG_ERROR, "number of video tracks %d is not 1\n", (int)count);
++    return true;
++}
++
++bool ff_viv_track_video_time(uint64_t stream, uint64_t bits, uint64_t num, uint64_t den)
++{
++    avpriv_set_pts_info((void *)(uintptr_t)stream, bits, num, den);
++    return true;
++}
++
++bool ff_viv_track_video_format(uint64_t stream, uint64_t frames, uint64_t width, uint64_t height)
++{
++    AVStream *st = (void *)(uintptr_t)stream;
++    st->nb_frames = frames;
++    st->codecpar->width = width;
++    st->codecpar->height = height;
++    return true;
++}
++
++bool ff_viv_track_audio_count(uint64_t io, uint64_t count)
++{
++    VividasTrackHeader *ctx = (void *)(uintptr_t)io;
++    ctx->viv->num_audio = count;
++    return true;
++}
++
++bool ff_viv_track_audio_tracks(uint64_t io, uint64_t *count)
++{
++    *count = ((VividasTrackHeader *)(uintptr_t)io)->viv->num_audio;
++    return true;
++}
++
++bool ff_viv_track_audio_format(uint64_t stream, uint64_t channels, uint64_t rate)
++{
++    AVCodecParameters *par = ((AVStream *)(uintptr_t)stream)->codecpar;
++    par->ch_layout.nb_channels = channels;
++    par->sample_rate = (int32_t)rate;
++    return true;
++}
++
++bool ff_viv_track_first_audio(uint64_t io, uint64_t channels, uint64_t rate)
++{
++    VividasTrackHeader *ctx = (void *)(uintptr_t)io;
++    ctx->viv->audio_channels = channels;
++    ctx->viv->audio_rate = rate;
++    return true;
++}
++
++bool ff_viv_track_save_length(uint64_t io, uint64_t i, uint64_t length)
++{
++    ((VividasTrackHeader *)(uintptr_t)io)->lengths[i] = length;
++    return true;
++}
++
++bool ff_viv_track_length(uint64_t io, uint64_t i, uint64_t *length)
++{
++    *length = ((VividasTrackHeader *)(uintptr_t)io)->lengths[i];
++    return true;
++}
++
++bool ff_viv_track_allocate(uint64_t stream, uint64_t size, uint64_t prefix, uint64_t *status)
++{
++    AVCodecParameters *par = ((AVStream *)(uintptr_t)stream)->codecpar;
++    int ret = ff_alloc_extradata(par, size);
++    if (ret >= 0)
++        par->extradata[0] = prefix;
++    *status = ret;
++    return true;
++}
++
++bool ff_viv_track_lace(uint64_t stream, uint64_t at, uint64_t length, uint64_t *width)
++{
++    AVCodecParameters *par = ((AVStream *)(uintptr_t)stream)->codecpar;
++    *width = av_xiphlacing(par->extradata + at, length);
++    return true;
++}
++
++bool ff_viv_track_read(uint64_t pb, uint64_t stream, uint64_t at, uint64_t length, uint64_t *got)
++{
++    AVCodecParameters *par = ((AVStream *)(uintptr_t)stream)->codecpar;
++    *got = avio_read((void *)(uintptr_t)pb, par->extradata + at, length);
++    return true;
++}
++
++bool ff_viv_track_publish(uint64_t stream, uint64_t used)
++{
++    ((AVStream *)(uintptr_t)stream)->codecpar->extradata_size = used;
++    return true;
++}
++
++bool ff_viv_track_release(uint64_t stream)
++{
++    AVCodecParameters *par = ((AVStream *)(uintptr_t)stream)->codecpar;
++    par->extradata_size = 0;
++    av_freep(&par->extradata);
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/vividas/xor-alignment.patch
+@@ -0,0 +1,25 @@
++--- a/libavformat/vividas.c
+++++ b/libavformat/vividas.c
++@@ -124,17 +124,17 @@
++ 
++ static void xor_block(void *p1, void *p2, unsigned size, int key, unsigned *key_ptr)
++ {
++-    unsigned *d1 = p1;
++-    unsigned *d2 = p2;
+++    const uint8_t *d1 = p1;
+++    uint8_t *d2 = p2;
++     unsigned k = *key_ptr;
++ 
++     size >>= 2;
++ 
++     while (size > 0) {
++-        *d2 = *d1 ^ (HAVE_BIGENDIAN ? av_bswap32(k) : k);
+++        AV_WL32(d2, AV_RL32(d1) ^ k);
++         k += key;
++-        d1++;
++-        d2++;
+++        d1 += 4;
+++        d2 += 4;
++         size--;
++     }
++ 
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,14 +1,4 @@
+ import byte_copy.vive
+-
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+ 
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+@@ -118,21 +108,3 @@
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -1,29 +1,12 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+ # See ../../upstream/licenses/COPYING.LGPLv2.1.
+-
+-# C's signed quotient rounds towards zero. A word retains the magnitude of
+-# INT64_MIN without invoking a signed negation in the native adapter.
+-private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
+-  locals am:word bm:word n:word d:word sign:word
+-  sar am a 63 64
+-  sar bm b 63 64
+-  xor n a am
+-  sub n n am
+-  xor d b bm
+-  sub d d bm
+-  divmod q r n d ?
+-  xor sign am bm
+-  xor q q sign
+-  sub q q sign
+-  xor r r am
+-  sub r r am
+-  return ok
+-end
++import storage
++import ../../../../core/std/signed_divmod.vive
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+-private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++proc rat_gcd in a:word b:word g?:word ok = g err =
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -34,15 +17,41 @@
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
++  return ok
++one:
++  set g 1
+   return ok
+ take_a:
+   set g a
+@@ -68,13 +77,32 @@
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
+-  call rat_divmod n p quo residue ?
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
++  call signed_divmod n p quo residue ?
+   set n quo
+   drop quo
+   drop residue
+-  call rat_divmod d p quo residue ?
++  call signed_divmod d p quo residue ?
+   set d quo
+   drop quo
+   drop residue
+@@ -95,7 +123,7 @@
+ convergent:
+   eq d 0 -> best step
+ step:
+-  call rat_divmod n d quo residue ?
++  call signed_divmod n d quo residue ?
+   set q quo
+   drop quo
+   set rem residue
+@@ -122,7 +150,7 @@
+   eq curN 0 -> limit_den limit_num
+ limit_num:
+   sub scratch max oldN
+-  call rat_divmod scratch curN quo residue ?
++  call signed_divmod scratch curN quo residue ?
+   set cap quo
+   drop quo
+   drop residue
+@@ -130,7 +158,7 @@
+   eq curD 0 -> choose den_cap
+ den_cap:
+   sub scratch max oldD
+-  call rat_divmod scratch curD quo residue ?
++  call signed_divmod scratch curD quo residue ?
+   set bound quo
+   drop quo
+   drop residue
+@@ -169,10 +197,21 @@
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+-  call rat_divmod ad g q rem ?
++  call signed_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+--- a/ports/ffmpeg/avutil/time/time.vive
++++ b/ports/ffmpeg/avutil/time/time.vive
+@@ -1,8 +1,8 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
+ # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
++import storage
+ import ../rational/reduce.vive
+-import ../../../../core/std/signed_arithmetic.vive
+ 
+ private proc i32 in x:word out?:word ok = out err =
+   shl out x 32
+@@ -229,6 +229,20 @@
+ 
+ # Check the signed intermediates used by the stateful functions. The two-word
+ # rescale above handles its own sentinel as part of the published FFmpeg API.
++private proc signed_add in a:word b:word out?:word ok = out err =
++  locals sum:word ab:word ax:word
++  add sum a b
++  xor ab a b
++  shr ab ab 63
++  eq ab 1 -> valid same_sign
++same_sign:
++  xor ax a sum
++  le ax 9223372036854775807 ?
++valid:
++  set out sum
++  return ok
++end
++
+ private proc signed_sub in a:word b:word out?:word ok = out err =
+   locals diff:word ab:word ax:word
+   sub diff a b
+@@ -239,6 +253,19 @@
+   le ax 9223372036854775807 ?
+ valid:
+   set out diff
++  return ok
++end
++
++private proc saturated_add in a:word b:word out?:word ok = out err =
++  call signed_add a b out -> done clamp
++clamp:
++  lt a 9223372036854775808 -> high low
++high:
++  set out 9223372036854775807
++  return ok
++low:
++  set out 9223372036854775808
++done:
+   return ok
+ end
+ 
+@@ -289,7 +316,7 @@
+   add old old 1
+   call av_rescale_q_rnd old n d tn td near next ?
+   call signed_sub ts oldTs offset ?
+-  call i64_saturating_add next offset out ?
++  call saturated_add next offset out ?
+   return ok
+ unchanged:
+   set out ts
+@@ -315,7 +342,7 @@
+   eq less 0 -> simple bounds
+ simple:
+   call av_rescale_q_rnd ts inum iden fn fd near base ?
+-  call i64_checked_add base dur next ?
++  call signed_add base dur next ?
+   call av_rescale_q_rnd ts inum iden onum oden near published ?
+   jump done
+ bounds:
+@@ -323,22 +350,22 @@
+   set down 2
+   set up 3
+   set copy ts
+-  call i64_checked_add ts copy twice ?
++  call signed_add ts copy twice ?
+   call signed_sub twice one early ?
+-  call i64_checked_add twice one late ?
++  call signed_add twice one late ?
+   call av_rescale_q_rnd early inum iden fn fd down a ?
+   sar a a 1 64
+   call av_rescale_q_rnd late inum iden fn fd up rounded ?
+-  call i64_checked_add rounded one plus ?
++  call signed_add rounded one plus ?
+   sar b plus 1 64
+   set copy a
+-  call i64_checked_add a copy lowTwice ?
++  call signed_add a copy lowTwice ?
+   call signed_sub lowTwice b lo ?
+   call signed_less last lo below ?
+   eq below 1 -> simple upper
+ upper:
+   set copy b
+-  call i64_checked_add b copy highTwice ?
++  call signed_add b copy highTwice ?
+   call signed_sub highTwice a hi ?
+   call signed_less hi last above ?
+   eq above 1 -> simple clip
+@@ -359,7 +386,7 @@
+ inside:
+   set pos last
+ clipped:
+-  call i64_checked_add pos dur next ?
++  call signed_add pos dur next ?
+   call av_rescale_q_rnd pos fn fd onum oden near published ?
+ done:
+   set out published
+--- /dev/null
++++ b/ports/ffmpeg/xiph/lacing/lace.vive
+@@ -0,0 +1,35 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_ranges.vive
++
++# Every size has a terminal byte, including zero and exact multiples of 255.
++proc xiph_lace_plan in size:word full?:word tail?:word width?:word ok = full tail width err =
++  divmod full tail size 255 ?
++  add width full 1
++  return ok
++end
++
++proc xiph_lace_width in size:word width?:word ok = width err =
++  locals full?:word tail?:word
++  call xiph_lace_plan size full tail width ?
++  return ok
++end
++
++proc xiph_lace_store in dst:mutbytes at:word full:word tail:word next?:word ok = next err =
++  locals capacity:word room:word terminal:word
++  bytes.len capacity dst
++  le at capacity ?
++  sub room capacity at
++  lt full room ?
++  call byte_fill dst at full 255 ?
++  add terminal at full
++  bytes.store dst terminal tail ?
++  add next terminal 1
++  return ok
++end
++
++proc xiph_lace_write in dst:mutbytes at:word size:word next?:word ok = next err =
++  locals full?:word tail?:word width?:word
++  call xiph_lace_plan size full tail width ?
++  call xiph_lace_store dst at full tail next ?
++  return ok
++end

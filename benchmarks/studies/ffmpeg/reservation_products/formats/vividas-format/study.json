@@ -1,0 +1,71 @@
+{
+  "id": "vividas-format",
+  "title": "Registered Vividas input open, packet delivery and retained-reference close",
+  "scope": "The original 4,282-packet Casino file and the exact shortened declared-mono input are opened and drained to EOF with the first packet held through close. Both SDKs compare repaired native C, installed checked roots and all-local checked roots. The replay checks every packet, PCM output, true pipe/file reads, a seek and physical packet/extradata allocation failures separately from the complete registered Callgrind region.",
+  "sources": {
+    "port": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "8e29d96d4d91cb304592523495ee546733c47c95",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/signed_divmod.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avutil/rational/reduce.vive",
+        "ports/ffmpeg/avutil/time/time.vive",
+        "ports/ffmpeg/vividas/NOTICE",
+        "ports/ffmpeg/vividas/build.py",
+        "ports/ffmpeg/vividas/configuration.vive",
+        "ports/ffmpeg/vividas/delivery.vive",
+        "ports/ffmpeg/vividas/ffmpeg.patch",
+        "ports/ffmpeg/vividas/index-tail.patch",
+        "ports/ffmpeg/vividas/index.vive",
+        "ports/ffmpeg/vividas/inline.vive",
+        "ports/ffmpeg/vividas/interleave.vive",
+        "ports/ffmpeg/vividas/lifecycle.vive",
+        "ports/ffmpeg/vividas/load.vive",
+        "ports/ffmpeg/vividas/metadata.vive",
+        "ports/ffmpeg/vividas/native.patch",
+        "ports/ffmpeg/vividas/open.vive",
+        "ports/ffmpeg/vividas/packet-clock.patch",
+        "ports/ffmpeg/vividas/packet.vive",
+        "ports/ffmpeg/vividas/seek.vive",
+        "ports/ffmpeg/vividas/superblock.vive",
+        "ports/ffmpeg/vividas/track.vive",
+        "ports/ffmpeg/vividas/vividas_config_host.h",
+        "ports/ffmpeg/vividas/vividas_delivery_host.h",
+        "ports/ffmpeg/vividas/vividas_external.h",
+        "ports/ffmpeg/vividas/vividas_index_host.h",
+        "ports/ffmpeg/vividas/vividas_inline.h",
+        "ports/ffmpeg/vividas/vividas_inline_roots.h",
+        "ports/ffmpeg/vividas/vividas_interleave_host.h",
+        "ports/ffmpeg/vividas/vividas_load_host.h",
+        "ports/ffmpeg/vividas/vividas_metadata_host.h",
+        "ports/ffmpeg/vividas/vividas_open_host.h",
+        "ports/ffmpeg/vividas/vividas_seek_host.h",
+        "ports/ffmpeg/vividas/vividas_superblock_host.h",
+        "ports/ffmpeg/vividas/vividas_track_host.h",
+        "ports/ffmpeg/vividas/xor-alignment.patch",
+        "ports/ffmpeg/xiph/lacing/lace.vive"
+      ],
+      "patch": "port.patch"
+    },
+    "issuer": {
+      "issuer": "0a98cf40"
+    }
+  },
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arms": {
+    "fixed-native": "git/fixed-native/drain",
+    "installed": "git/installed/drain",
+    "all-local": "git/all-local/drain"
+  },
+  "inputs": {},
+  "compiler": "issuer",
+  "default_jobs": [
+    "official-casino",
+    "official-declared-mono"
+  ]
+}
