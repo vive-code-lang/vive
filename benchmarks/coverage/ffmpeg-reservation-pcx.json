@@ -1,0 +1,36 @@
+[
+  {
+    "id": "ffmpeg-port-pcx",
+    "source": "369e00539472966b9eaa0ba0d9f41f00964e8607:ports/ffmpeg/pcx/build.py",
+    "title": "Registered PCX codecs and file, pipe and vsynth commands",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "operation_ns",
+      "operation_cpu_ns",
+      "qualification_bytes",
+      "paired_wall_ratio",
+      "paired_operation_ratio",
+      "complete_output_bytes",
+      "accepted_groups",
+      "attempted_groups"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/pcx/history.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/pcx/study.json",
+      "workdir:2026-10-31/pcx-images-f89-pcx-checked-driver/timings.json",
+      "workdir:2026-10-31/pcx-images-f89-pcx-image-codecs/README.md"
+    ],
+    "cases": [],
+    "scope": "Seven registered pixel formats/row representations and five complete commands, on both FFmpeg n8.1.1 origins. Separate the original 32 callbacks/12 RGB/13 vsynth frames and accepted-window receipts from bounded default jobs. Six same-object relinks isolate the previous checked callback implementation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-pcx"
+      ]
+    }
+  }
+]

@@ -1,0 +1,114 @@
+diff --git a/ports/ffmpeg/pcx/encode.h b/ports/ffmpeg/pcx/encode.h
+index 6317ef6..dfc7ca2 100644
+--- a/ports/ffmpeg/pcx/encode.h
++++ b/ports/ffmpeg/pcx/encode.h
+@@ -1,5 +1,6 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
+ #include "pcx_view.h"
++#include "libavcodec/internal.h"
+ 
+ static int pcx_encode_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *frame, int *got)
+ {
+@@ -40,13 +41,25 @@ static int pcx_encode_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *f
+         return AVERROR(EINVAL);
+     if (!ff_vive_project_plane(&image, frame, 0, active * planes, ctx->height, VIVE_PLANE_READ))
+         return AVERROR_INVALIDDATA;
++    /* Reuse clears the padding immediately. Growing the cache frees its
++     * previous allocation. Neither operation may touch a live input view. */
++    AVCodecInternal *internal = ctx->internal;
++    if (internal->byte_buffer) {
++        size_t touched = FFMIN(capacity + AV_INPUT_BUFFER_PADDING_SIZE, internal->byte_buffer_size);
++        if (pcx_plane_overlaps(&image, internal->byte_buffer, touched) ||
++            (ctx->pix_fmt == AV_PIX_FMT_PAL8 &&
++             pcx_overlaps((uintptr_t)colors, color_bytes, (uintptr_t)internal->byte_buffer, touched)))
++            return AVERROR_INVALIDDATA;
++    }
+     int ret = ff_alloc_packet(ctx, pkt, capacity);
+     if (ret < 0)
+         return ret;
+     size_t owned = pkt->size + (size_t)AV_INPUT_BUFFER_PADDING_SIZE;
+     if (pcx_plane_overlaps(&image, pkt->data, owned) ||
+-        (colors && pcx_overlaps((uintptr_t)colors, color_bytes, (uintptr_t)pkt->data, owned)))
++        (colors && pcx_overlaps((uintptr_t)colors, color_bytes, (uintptr_t)pkt->data, owned))) {
++        av_packet_unref(pkt);
+         return AVERROR_INVALIDDATA;
++    }
+     int xdpi = ctx->sample_aspect_ratio.num, ydpi = ctx->sample_aspect_ratio.den;
+     if (xdpi > 65535U || ydpi > 65535U)
+         av_reduce(&xdpi, &ydpi, xdpi, ydpi, 65535);
+diff --git a/ports/ffmpeg/pcx/rows.vive b/ports/ffmpeg/pcx/rows.vive
+index 5260e71..14f9d7c 100644
+--- a/ports/ffmpeg/pcx/rows.vive
++++ b/ports/ffmpeg/pcx/rows.vive
+@@ -107,24 +107,26 @@ end
+ 
+ # Emit one complete wire run. A counted run takes exactly two output bytes.
+ private proc emit_run in dst:mutbytes at:word pixel:word count:word next?:word ok = next err =
+-  locals pair:word
+-  eq count 1 -> single counted
+-single: lt pixel 192 else counted
++  # A low singleton keeps its offset and overwrites the prefix byte.
++  locals prefix:word threshold:word extra:word
++  select.lt threshold pixel 192 2 1
++  select.lt extra count threshold 0 1
++  or prefix count 192
++  bytes.store dst at prefix ?
++  add at at extra
+   bytes.store dst at pixel ?
+   add next at 1
+   return ok
+-counted: or pair count 192
+-  shl pair pair 8
+-  or pair pair pixel
+-  bytes.write dst at u16be pair ?
+-  add next at 2
+-  return ok
+ end
+ 
+ # The source contains active samples only. A plane with odd byte width
+ # ends with one zero file byte, which can join the final run.
+ proc pcx_pack_line in src:bytes dst:mutbytes active:word pitch:word planes:word written?:word ok = written err =
+-  locals p:word x:word at:word out:word value:word current:word count:word next?:word
++  locals p:word x:word at:word out:word value:word current:word count:word next?:word group:word advance:word mask:word room:word block:word repeated:word max_run:word
++  set max_run 63
++  select.eq group planes 1 8 3
++  select.eq mask planes 1 0xffffffffffffffff 0x00ff0000ff0000ff
++  mul advance group planes
+   set p 0
+   set out 0
+ plane: lt p planes else done
+@@ -138,9 +140,23 @@ sample: lt x active else tail
+   add at at planes
+   add x x 1
+   eq value current else new_run
+-  lt count 63 else new_run
++  lt count max_run else new_run
+   add count count 1
+-  jump sample
++  mul repeated current 0x0101010101010101
++  # Skip a whole matching group in a flat or interleaved image. The RGB
++  # mask selects only bytes 0, 3 and 6 of the checked eight-byte window.
++repeat_group: sub room active x
++  le group room else sample
++  sub room max_run count
++  le group room else sample
++  bytes.read block src at u64le else sample
++  xor block block repeated
++  and block block mask
++  eq block 0 else sample
++  add at at advance
++  add x x group
++  add count count group
++  jump repeat_group
+ new_run: call emit_run dst out current count next ?
+   set out next
+   drop next
+@@ -149,7 +165,7 @@ new_run: call emit_run dst out current count next ?
+   jump sample
+ tail: eq active pitch -> finish pad
+ pad: eq current 0 else new_pad
+-  lt count 63 else new_pad
++  lt count max_run else new_pad
+   add count count 1
+   jump finish
+ new_pad: call emit_run dst out current count next ?

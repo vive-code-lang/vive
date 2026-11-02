@@ -1,0 +1,56 @@
+--- a/libavcodec/pcx.c
++++ b/libavcodec/pcx.c
+@@ -169,8 +169,10 @@
+         }
+     }
+     scanline = av_malloc(bytes_per_scanline + AV_INPUT_BUFFER_PADDING_SIZE);
+-    if (!scanline)
++    if (!scanline) {
++        av_frame_unref(p);
+         return AVERROR(ENOMEM);
++    }
+ 
+     if (nplanes == 3 && bits_per_pixel == 8) {
+         for (y = 0; y < h; y++) {
+@@ -267,6 +269,8 @@
+     *got_frame = 1;
+ 
+ end:
++    if (!*got_frame)
++        av_frame_unref(p);
+     av_free(scanline);
+     return ret;
+ }
+--- a/libavcodec/pcxenc.c
++++ b/libavcodec/pcxenc.c
+@@ -31,6 +31,7 @@
+ #include "bytestream.h"
+ #include "codec_internal.h"
+ #include "encode.h"
++#include "internal.h"
+ 
+ static const uint32_t monoblack_pal[16] = { 0x000000, 0xFFFFFF };
+ 
+@@ -137,6 +138,22 @@
+         return AVERROR(EINVAL);
+ 
+     max_pkt_size = 128 + (int64_t)avctx->height * 2 * line_bytes * nplanes + (pal ? 256*3 + 1 : 0);
++    if (max_pkt_size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE)
++        return AVERROR(EINVAL);
++    if (avctx->internal->byte_buffer) {
++        uintptr_t target = (uintptr_t)avctx->internal->byte_buffer;
++        size_t touched = FFMIN(max_pkt_size + AV_INPUT_BUFFER_PADDING_SIZE, avctx->internal->byte_buffer_size);
++        for (int row = 0; row < avctx->height; row++) {
++            uintptr_t a = (uintptr_t)(frame->data[0] + (int64_t)row * frame->linesize[0]);
++            if (a < target ? target - a < nplanes * active : a - target < touched)
++                return AVERROR_INVALIDDATA;
++        }
++        if (avctx->pix_fmt == AV_PIX_FMT_PAL8) {
++            uintptr_t a = (uintptr_t)frame->data[1];
++            if (a < target ? target - a < AVPALETTE_SIZE : a - target < touched)
++                return AVERROR_INVALIDDATA;
++        }
++    }
+     if ((ret = ff_alloc_packet(avctx, pkt, max_pkt_size)) < 0)
+         return ret;
+     buf     = pkt->data;

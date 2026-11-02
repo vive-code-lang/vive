@@ -1,0 +1,1192 @@
+diff --git a/core/std/bit_unpack.vive b/core/std/bit_unpack.vive
+new file mode 100644
+index 0000000..ad80d2a
+--- /dev/null
++++ b/core/std/bit_unpack.vive
+@@ -0,0 +1,89 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Swap the two bytes in each packed 16-bit lane.
++proc bits_swap_u16_lanes in item:word swapped?:word ok = swapped err =
++  locals nearby:word
++  and nearby item 0x00ff00ff00ff00ff
++  shl nearby nearby 8
++  shr item item 8
++  and item item 0x00ff00ff00ff00ff
++  or swapped nearby item
++  return ok
++end
++
++# The four fields end at bit zero. Pack their unsigned values into four
++# consecutive 16-bit lanes in memory order.
++private proc bits_u16x4 in bits:word width:word mask:word big:word lanes?:word ok = lanes err =
++  locals item:word packed:word
++  and packed bits mask
++  shl packed packed 48
++  shr bits bits width
++  and item bits mask
++  shl item item 32
++  or packed packed item
++  shr bits bits width
++  and item bits mask
++  shl item item 16
++  or packed packed item
++  shr bits bits width
++  and item bits mask
++  or packed packed item
++  eq big 0 -> native swapped
++native: set lanes packed
++  return ok
++swapped: call bits_swap_u16_lanes packed lanes ?
++  return ok
++end
++
++# Read the first and last eight bytes of an 8..16-byte network-order span.
++# The words overlap when the span is shorter than sixteen bytes.
++proc bits_read_be_u64_ends in src:bytes span:word first?:word last?:word ok = first last err =
++  locals at:word a:word b:word
++  le 8 span ?
++  le span 16 ?
++  sub at span 8
++  bytes.read a src 0 u64be ?
++  bytes.read b src at u64be ?
++  set first a
++  set last b
++  return ok
++end
++
++# Widen eight network-order fields into two groups of four 16-bit samples.
++proc bits_unpack_be_u16x8_words in src:bytes width:word big:word low?:word high?:word ok = low high err =
++  locals first?:word last?:word group:word shift:word mask:word a?:word b?:word
++  call bits_read_be_u64_ends src width first last ?
++  shl shift width 2
++  sub shift 64 shift
++  shr group first shift
++  shl mask 1 width
++  sub mask mask 1
++  call bits_u16x4 group width mask big a ?
++  call bits_u16x4 last width mask big b ?
++  set low a
++  set high b
++  return ok
++end
++
++# Publish both halves after checking the entire destination.
++proc bits_unpack_be_u16x8 in src:bytes dst:mutbytes width:word big:word ok = err =
++  locals n:word low?:word high?:word
++  bytes.len n dst
++  le 16 n ?
++  call bits_unpack_be_u16x8_words src width big low high ?
++  bytes.write dst 0 u64le low ?
++  bytes.write dst 8 u64le high ?
++  return ok
++end
++
++# Spread a network-order bitplane byte into eight byte-sized indices. The
++# first pixel occupies the low byte of the returned little-endian lane word.
++proc bits_expand_msb8 in octet:word lanes?:word ok = lanes err =
++  locals spread:word
++  le octet 255 ?
++  mul spread octet 0x8040201008040201
++  and spread spread 0x8080808080808080
++  shr lanes spread 7
++  return ok
++end
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9..ed9bee7 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@ network: bytes.read value src offset u16be ?
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@ proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
++  call write_u16_order dst offset big bits ?
++  return ok
++end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
+   eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
++little: bytes.write dst offset u64le value ?
+   return ok
+-network: bytes.write dst offset u16be bits ?
++network: bytes.write dst offset u64be value ?
+   return ok
+ end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+index 6664cc5..d875af6 100644
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -90,6 +90,24 @@ invalid:
+   return err
+ end
+ 
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+@@ -113,26 +131,11 @@ end
+ # bytes untouched. The implementation does not read the existing contents.
+ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+   le value 255 else invalid
+-  call byte_fill_view data[first,count] value ?
++  eq count 1 -> single fill
++single: bytes.store data first value ?
++  return ok
++fill: call byte_fill_view data[first,count] value ?
+   return ok
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/core/std/strided_copy.vive b/core/std/strided_copy.vive
+index 094e4fe..ba769bc 100644
+--- a/core/std/strided_copy.vive
++++ b/core/std/strided_copy.vive
+@@ -1,5 +1,4 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-import byte_copy.vive
+ import byte_ranges.vive
+ import strided_disjoint.vive
+ 
+@@ -36,18 +35,9 @@ contiguous: sub distance rows 1
+   set active_rows 1
+   set step 0
+ relation_check: sub gap suffix_at prefix_len
+-  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation -> classified check_row
+-classified: lt relation 2 ?
++  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation ?
++  lt relation 2 ?
+ done: return ok
+-# INT64_MIN has no positive signed pitch. The checked extent can contain at
+-# most two such rows. Compare their active bytes directly with the gap.
+-check_row: le suffix_at low -> next_row before_gap
+-before_gap: add distance low active_width
+-  le distance prefix_len ?
+-next_row: sub active_rows active_rows 1
+-  eq active_rows 0 -> done advance_row
+-advance_row: add low low step
+-  jump check_row
+ end
+ 
+ # Pack the active rows in display order. Validate both views before writing
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+index de0a69a..c25fe03 100644
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Check all nonempty rows against one allocation. Stride is a signed word.
+ proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
+@@ -29,6 +30,45 @@ invalid: set valid 0
+   return ok
+ end
+ 
++# Open a borrowed row descriptor [first byte, width in bytes, signed pitch].
++proc byte_rows_open in data:bytes shape:span field:word count:word at?:word width?:word pitch?:word ok = at width pitch err =
++  locals next:word first:word bytes:word stride:word capacity:word valid?:word
++  span.load first shape field ?
++  add next field 1
++  span.load bytes shape next ?
++  add next next 1
++  span.load stride shape next ?
++  bytes.len capacity data
++  call byte_rows_within first capacity bytes count stride valid ?
++  eq valid 1 ?
++  set at first
++  set width bytes
++  set pitch stride
++  return ok
++end
++
++# Get the smallest span containing every active row and the offset of its
++# first display row. Repeated, overlapping and descending rows are valid.
++proc byte_rows_window in capacity:word offset:word pitch:word width:word rows:word low?:word span?:word first?:word ok = low span first err =
++  locals valid?:word steps:word travel:word stride:word
++  lt 0 rows ?
++  lt 0 width ?
++  call byte_rows_within offset capacity width rows pitch valid ?
++  eq valid 1 ?
++  sub steps rows 1
++  lt pitch 0x8000000000000000 -> forward backward
++forward: mul travel steps pitch
++  set low offset
++  set first 0
++  jump finish
++backward: sub stride 0 pitch
++  mul travel steps stride
++  sub low offset travel
++  set first travel
++finish: add span travel width
++  return ok
++end
++
+ # Locate a single active row window. Stride and y are signed words.
+ # A zero-width window can designate the one-past position.
+ proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
+diff --git a/ports/ffmpeg/avutil/frame_row.h b/ports/ffmpeg/avutil/frame_row.h
+new file mode 100644
+index 0000000..5c14d29
+--- /dev/null
++++ b/ports/ffmpeg/avutil/frame_row.h
+@@ -0,0 +1,10 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_FRAME_ROW_H
++#define VIVE_FFMPEG_FRAME_ROW_H
++#include <stdint.h>
++
++static inline int64_t ff_vive_row_offset(int row, int stride)
++{
++    return (int64_t)row * stride;
++}
++#endif
+diff --git a/ports/ffmpeg/avutil/local_exports.h b/ports/ffmpeg/avutil/local_exports.h
+index 3419030..641c176 100644
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f5..e6eaf19 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -8,11 +9,13 @@ from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=(), *, procedures=None, value_roots=(), inline_private=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
++        if source in inline_private:
++            trust.append('--inline-private')
+         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+                                 value_roots=value_roots, grants=trust):
+             obj = c.with_suffix('.o')
+@@ -28,11 +31,9 @@ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, heade
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +44,18 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+diff --git a/ports/ffmpeg/bmp/parser.vive b/ports/ffmpeg/bmp/parser.vive
+index 3533e47..c0dca30 100644
+--- a/ports/ffmpeg/bmp/parser.vive
++++ b/ports/ffmpeg/bmp/parser.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ # The parser keeps the last eight bytes across arbitrary packet fragments.
+ private proc bmp_reverse32 in value:word ok = err =
+diff --git a/ports/ffmpeg/bmp/r24-multicaller.patch b/ports/ffmpeg/bmp/r24-multicaller.patch
+new file mode 100644
+index 0000000..a685580
+--- /dev/null
++++ b/ports/ffmpeg/bmp/r24-multicaller.patch
+@@ -0,0 +1,26 @@
++diff --git a/ports/ffmpeg/upstream/media_build.py b/ports/ffmpeg/upstream/media_build.py
++index 806b6840..2f44e4cd 100644
++--- a/ports/ffmpeg/upstream/media_build.py
+++++ b/ports/ffmpeg/upstream/media_build.py
++@@ -632,7 +632,8 @@ CALLERS = {"libavfilter/f_interleave": ("interleave_activate", "interleave_confi
++            "libavutil/parseutils": ("av_duration_public",),
++            "libavfilter/af_volume": ("volume_s16le", *VOLUME_PCM_NAMES)}
++ for package in ADDITIONAL_PACKAGES:
++-    CALLERS[package.caller] = (*CALLERS.get(package.caller, ()), *package.roots)
+++    for caller, roots in ((package.caller, package.roots), *package.additional_callers):
+++        CALLERS[caller] = (*CALLERS.get(caller, ()), *roots)
++ 
++ if "oggmuxdata" in PATCHES and "oggmuxbuffer" in PATCHES:
++     # The checked packet writer calculates timestamps inside its Vive call.
++diff --git a/ports/ffmpeg/upstream/packages/__init__.py b/ports/ffmpeg/upstream/packages/__init__.py
++index fbd6a67a..cb2c882b 100644
++--- a/ports/ffmpeg/upstream/packages/__init__.py
+++++ b/ports/ffmpeg/upstream/packages/__init__.py
++@@ -14,6 +14,7 @@ class Package:
++     roots: tuple[str, ...]
++     library: Callable[[Path, Path, str, Path], Path]
++     native_options: tuple[str, ...]
+++    additional_callers: tuple[tuple[str, tuple[str, ...]], ...] = ()
++ 
++     @property
++     def upstream_patch(self):
+diff --git a/ports/ffmpeg/bsf/annexb_build.py b/ports/ffmpeg/bsf/annexb_build.py
+index fe728a6..bbe1f3b 100644
+--- a/ports/ffmpeg/bsf/annexb_build.py
++++ b/ports/ffmpeg/bsf/annexb_build.py
+@@ -13,29 +13,33 @@ COMMON = ["--disable-everything", "--disable-autodetect", "--disable-network", "
+           "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le", "--enable-filter=scale,format,anull,null"]
+ 
+ 
+-def library(here, out, core, native, cc, cflags, local, groups, header, macro, *, extra_headers=()):
++def library(here, out, core, native, cc, cflags, local, groups, header, macro, *,
++            component=None, extra_headers=(), trusted_imports=None):
+     out.mkdir(exist_ok=True, parents=True)
+-    adapter = here.name + "_adapter.h"
++    component = component or here.name
++    adapter = component + "_adapter.h"
+     for name in (header, adapter):
+         shutil.copyfile(here/name, out/name)
+     for dependency in extra_headers:
+         shutil.copyfile(dependency, out/dependency.name)
++    trusted_imports = trusted_imports or {}
++    entries = [(here/file, names, [here/file, *(here/source for source in trusted_imports.get(file, ()))])
++               for file, names in groups.items()]
+     if local:
+         from avutil.local_exports import embed_exports
+-        entries = [(here/file, names, True) for file, names in groups.items()]
+         embed_exports(out/adapter, native, core/"runtime", macro, header, entries)
+     objects = []
+-    for file, names in groups.items():
+-        module = here/file
++    for module, names, grants in entries:
+         pairs = [arg for name in names for arg in (name, "vive_" + name)]
+-        subprocess.run([native, "export-many", module, out, *pairs, "--trust-foreign-module", module], check=True)
++        trust = [arg for source in grants for arg in ("--trust-foreign-module", source)]
++        subprocess.run([native, "export-many", module, out, *pairs, *trust], check=True)
+         for name in names:
+             unit = out/("vive_" + name + ".c")
+             obj = unit.with_suffix(".o")
+             subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *cflags, "-I", core/"runtime",
+                             "-include", here/header, "-c", unit, "-o", obj], check=True)
+             objects.append(obj)
+-    archive = out/("libvive_" + here.name + ".a")
++    archive = out/("libvive_" + component + ".a")
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+     return archive
+ 
+@@ -51,7 +55,7 @@ def check_registered_exports(target, unit, groups, local):
+ 
+ 
+ def registered(a, here, components, build_library, *, unit=None, groups=None,
+-               programs=("ffprobe", "ffmpeg"), version3=True):
++               programs=("ffprobe", "ffmpeg"), component=None, prerequisites=(), version3=True):
+     out, core = a.out.resolve(), a.core.resolve()
+     out.mkdir(exist_ok=True, parents=True)
+     src, target = out/("src-" + a.mode), out/a.mode
+@@ -64,12 +68,16 @@ def registered(a, here, components, build_library, *, unit=None, groups=None,
+     if a.mode == "vive":
+         link = out/"link"
+         build_library(link, core, a.native or core/".lake/build/bin/nativeC", a.cc, san, a.local_exports)
+-        patch = here/"ffmpeg.patch"
+-        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
+-            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        # The feature patch can change the lines used to recognize its prerequisites.
++        feature = here/"ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", feature], cwd=src, env=env, capture_output=True).returncode:
++            for patch in prerequisites:
++                if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++                    subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++            subprocess.run(["git", "apply", feature], cwd=src, env=env, check=True)
+         if version3:
+             flags.append("--enable-version3")
+-        flags.append("--enable-libvive-" + here.name.replace("_","-"))
++        flags.append("--enable-libvive-" + (component or here.name).replace("_","-"))
+         cflags += ["-I" + str(link)]
+         ldflags += ["-L" + str(link)]
+     if cflags:
+diff --git a/ports/ffmpeg/native_exports.py b/ports/ffmpeg/native_exports.py
+index 7033a50..cf67c29 100644
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@ def export_sources(native, out, groups, *, procedures=None, value_roots=(), gran
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated
+diff --git a/ports/ffmpeg/pcx/build.py b/ports/ffmpeg/pcx/build.py
+new file mode 100644
+index 0000000..09a5952
+--- /dev/null
++++ b/ports/ffmpeg/pcx/build.py
+@@ -0,0 +1,29 @@
++"""Build the PC Paintbrush codec from checked headers, palettes and rows."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++DECODE = ('pcx_read_header', 'pcx_unpack_line', 'pcx_expand_row', 'pcx_read_palette')
++ENCODE = ('pcx_encode_layout', 'pcx_write_header', 'pcx_write_palette', 'pcx_pack_line')
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('pcx_vive.h', 'pcx_view.h', 'decode.h', 'encode.h'):
++        target = 'pcx_' + name if name in ('decode.h', 'encode.h') else name
++        copyfile(HERE / name, include / target)
++    for name in ('vive_filter_planes.h', 'vive_filter_view.h'):
++        copyfile(HERE.parent / 'avfilter/planes' / name, include / name)
++    copyfile(HERE.parent / 'avutil/frame_row.h', include / 'frame_row.h')
++    std = HERE.parents[2] / 'core/std'
++    embed_exports(include / 'pcx_view.h', native, runtime, 'VIVE_PCX_VIEW_BODY', 'pcx_vive.h',
++                  [(std / 'strided_range.vive', ('byte_rows_within',), ())])
++    header, rows = HERE / 'header.vive', HERE / 'rows.vive'
++    return archive_exports(out, native, runtime, cc, 'include/pcx_vive.h', 'libvive_pcx.a',
++                           [(header, ('pcx_read_header', 'pcx_read_palette', 'pcx_encode_layout',
++                                      'pcx_write_header', 'pcx_write_palette'), ()),
++                            (rows, ('pcx_unpack_line', 'pcx_expand_row', 'pcx_pack_line'), ())],
++                           inline_private=(header, rows))
+diff --git a/ports/ffmpeg/pcx/decode.h b/ports/ffmpeg/pcx/decode.h
+new file mode 100644
+index 0000000..28d83d5
+--- /dev/null
++++ b/ports/ffmpeg/pcx/decode.h
+@@ -0,0 +1,82 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "pcx_view.h"
++
++static int pcx_decode_frame(AVCodecContext *ctx, AVFrame *frame, int *got, AVPacket *pkt)
++{
++    uint64_t width, height, bits, planes, pitch, compressed, xdpi, ydpi;
++    const uint8_t *packet = pkt->data;
++    size_t end = pkt->size, offset = 128;
++    if (pkt->buf) {
++        size_t start = (uintptr_t)packet - (uintptr_t)pkt->buf->data;
++        if (start > pkt->buf->size || end > pkt->buf->size - start)
++            return AVERROR_INVALIDDATA;
++    }
++    if (!vive_pcx_read_header(packet, end, &width, &height, &bits, &planes,
++                              &pitch, &compressed, &xdpi, &ydpi))
++        return AVERROR_INVALIDDATA;
++
++    const bool rgb = planes == 3 && bits == 8;
++    const bool extended = planes == 1 && bits == 8;
++    ctx->sample_aspect_ratio = (AVRational){ xdpi, ydpi };
++    ctx->pix_fmt = rgb ? AV_PIX_FMT_RGB24 : AV_PIX_FMT_PAL8;
++    int ret = ff_set_dimensions(ctx, width, height);
++    if (ret < 0 || (ret = ff_get_buffer(ctx, frame, 0)) < 0)
++        return ret;
++
++    uint8_t *line = NULL;
++    size_t line_size = planes * pitch;
++    size_t active = rgb ? 3 * width : width;
++    VivePlaneView image, palette;
++    ret = AVERROR_INVALIDDATA;
++    if (!ff_vive_project_plane(&image, frame, 0, active, height, VIVE_PLANE_WRITE) ||
++        pcx_plane_overlaps(&image, packet, end))
++        goto discard;
++    if (!rgb && (!ff_vive_project_plane(&palette, frame, 1, 1024, 1, VIVE_PLANE_WRITE) ||
++                 pcx_plane_overlaps(&palette, packet, end) ||
++                 pcx_plane_overlaps(&image, palette.top, 1024)))
++        goto discard;
++    if (extended) {
++        if (end < 128 + 769 || packet[end - 769] != 12) {
++            if (!(ctx->err_recognition & AV_EF_EXPLODE))
++                ret = pkt->size;
++            goto discard;
++        }
++        end -= 769;
++    }
++    if (compressed) {
++        line = av_malloc(line_size);
++        if (!line) {
++            ret = AVERROR(ENOMEM);
++            goto discard;
++        }
++    }
++    for (int y = 0; y < height; y++) {
++        uint64_t used = line_size;
++        const uint8_t *src = packet + offset;
++        if (compressed) {
++            if (!vive_pcx_unpack_line(src, end - offset, line, line_size, &used))
++                goto discard;
++            src = line;
++        } else if (line_size > end - offset) {
++            goto discard;
++        }
++        if (!vive_pcx_expand_row(src, line_size, image.top + ff_vive_row_offset(y, image.stride),
++                                 active, width, bits, planes, pitch))
++            goto discard;
++        offset += used;
++    }
++    if (!rgb) {
++        unsigned count = extended ? 256 : bits * planes == 1 ? 2 : 16;
++        const uint8_t *colors = extended ? packet + end + 1 : packet + 16;
++        if (!vive_pcx_read_palette(colors, extended ? 768 : 48, palette.top, 1024, count, HAVE_BIGENDIAN))
++            goto discard;
++    }
++    frame->pict_type = AV_PICTURE_TYPE_I;
++    *got = 1;
++    av_free(line);
++    return extended ? pkt->size : (int)offset;
++discard:
++    av_free(line);
++    av_frame_unref(frame);
++    return ret;
++}
+diff --git a/ports/ffmpeg/pcx/encode.h b/ports/ffmpeg/pcx/encode.h
+new file mode 100644
+index 0000000..6317ef6
+--- /dev/null
++++ b/ports/ffmpeg/pcx/encode.h
+@@ -0,0 +1,74 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "pcx_view.h"
++
++static int pcx_encode_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *frame, int *got)
++{
++    static const uint32_t mono[16] = { 0, 0xffffff };
++    uint32_t systematic[256];
++    const uint8_t *colors = NULL;
++    size_t color_bytes = 0;
++    unsigned planes = 1, bits = 8;
++    VivePlaneView image, palette;
++    switch (ctx->pix_fmt) {
++    case AV_PIX_FMT_RGB24:
++        planes = 3;
++        break;
++    case AV_PIX_FMT_MONOBLACK:
++        bits = 1;
++        colors = (const uint8_t *)mono;
++        color_bytes = sizeof(mono);
++        break;
++    case AV_PIX_FMT_PAL8:
++        if (!ff_vive_project_plane(&palette, frame, 1, 1024, 1, VIVE_PLANE_READ))
++            return AVERROR_INVALIDDATA;
++        colors = palette.top;
++        color_bytes = palette.width;
++        break;
++    case AV_PIX_FMT_RGB8:      case AV_PIX_FMT_BGR8:
++    case AV_PIX_FMT_RGB4_BYTE: case AV_PIX_FMT_BGR4_BYTE:
++    case AV_PIX_FMT_GRAY8:
++        avpriv_set_systematic_pal2(systematic, ctx->pix_fmt);
++        colors = (const uint8_t *)systematic;
++        color_bytes = sizeof(systematic);
++        break;
++    default:
++        return AVERROR(EINVAL);
++    }
++
++    uint64_t active, pitch, capacity;
++    if (!vive_pcx_encode_layout(ctx->width, ctx->height, bits, planes, &active, &pitch, &capacity))
++        return AVERROR(EINVAL);
++    if (!ff_vive_project_plane(&image, frame, 0, active * planes, ctx->height, VIVE_PLANE_READ))
++        return AVERROR_INVALIDDATA;
++    int ret = ff_alloc_packet(ctx, pkt, capacity);
++    if (ret < 0)
++        return ret;
++    size_t owned = pkt->size + (size_t)AV_INPUT_BUFFER_PADDING_SIZE;
++    if (pcx_plane_overlaps(&image, pkt->data, owned) ||
++        (colors && pcx_overlaps((uintptr_t)colors, color_bytes, (uintptr_t)pkt->data, owned)))
++        return AVERROR_INVALIDDATA;
++    int xdpi = ctx->sample_aspect_ratio.num, ydpi = ctx->sample_aspect_ratio.den;
++    if (xdpi > 65535U || ydpi > 65535U)
++        av_reduce(&xdpi, &ydpi, xdpi, ydpi, 65535);
++    if (!vive_pcx_write_header(pkt->data, 128, colors, color_bytes, ctx->width, ctx->height,
++                               bits, planes, pitch, (uint16_t)xdpi, (uint16_t)ydpi, HAVE_BIGENDIAN))
++        return AVERROR_BUG;
++    size_t at = 128;
++    for (int y = 0; y < ctx->height; y++) {
++        uint64_t written;
++        const uint8_t *row = image.top + ff_vive_row_offset(y, image.stride);
++        if (!vive_pcx_pack_line(row, image.width, pkt->data + at, capacity - at,
++                                active, pitch, planes, &written))
++            return AVERROR_BUG;
++        at += written;
++    }
++    if (planes == 1 && bits == 8) {
++        pkt->data[at++] = 12;
++        if (!vive_pcx_write_palette(colors, color_bytes, pkt->data + at, capacity - at, 256, HAVE_BIGENDIAN))
++            return AVERROR_BUG;
++        at += 768;
++    }
++    pkt->size = at;
++    *got = 1;
++    return 0;
++}
+diff --git a/ports/ffmpeg/pcx/ffmpeg.patch b/ports/ffmpeg/pcx/ffmpeg.patch
+new file mode 100644
+index 0000000..b82430d
+--- /dev/null
++++ b/ports/ffmpeg/pcx/ffmpeg.patch
+@@ -0,0 +1,84 @@
++--- a/configure
+++++ b/configure
++@@ -257,6 +257,7 @@
++   --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
++   --enable-libopencv       enable video filtering via libopencv [no]
++   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+++  --enable-libvive-pcx     enable checked PC Paintbrush image codecs [no]
++   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
++   --enable-libopenmpt      enable decoding tracked files via libopenmpt [no]
++   --enable-libopencolorio  enable color management via OpenColorIO [no]
++@@ -2068,6 +2069,7 @@
++     libopencolorio
++     libopenh264
++     libopenjpeg
+++    libvive_pcx
++     libopenmpt
++     libopenvino
++     libopus
++@@ -7341,6 +7343,8 @@
++                                require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
++ enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
++ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
+++enabled libvive_pcx && { require libvive_pcx pcx_vive.h vive_pcx_pack_line -lvive_pcx;
+++                         avcodec_extralibs="$avcodec_extralibs libvive_pcx_extralibs"; }
++ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
++                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
++ enabled libopenmpt        && require_pkg_config libopenmpt "libopenmpt >= 0.2.6557" libopenmpt/libopenmpt.h openmpt_module_create -lstdc++ && append libopenmpt_extralibs "-lstdc++"
++--- a/libavcodec/pcx.c
+++++ b/libavcodec/pcx.c
++@@ -22,6 +22,7 @@
++  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++  */
++ 
+++#include "config.h"
++ #include "libavutil/mem.h"
++ #include "avcodec.h"
++ #include "bytestream.h"
++@@ -29,6 +30,9 @@
++ #include "decode.h"
++ #include "get_bits.h"
++ 
+++#if CONFIG_LIBVIVE_PCX
+++#include "pcx_decode.h"
+++#else
++ #define PCX_HEADER_SIZE 128
++ 
++ static int pcx_rle_decode(GetByteContext *gb,
++@@ -250,6 +254,8 @@
++     return ret;
++ }
++ 
+++#endif
+++
++ const FFCodec ff_pcx_decoder = {
++     .p.name       = "pcx",
++     CODEC_LONG_NAME("PC Paintbrush PCX image"),
++--- a/libavcodec/pcxenc.c
+++++ b/libavcodec/pcxenc.c
++@@ -26,12 +26,16 @@
++  * @see http://bespin.org/~qz/pc-gpe/pcx.txt
++  */
++ 
+++#include "config.h"
++ #include "libavutil/imgutils_internal.h"
++ #include "avcodec.h"
++ #include "bytestream.h"
++ #include "codec_internal.h"
++ #include "encode.h"
++ 
+++#if CONFIG_LIBVIVE_PCX
+++#include "pcx_encode.h"
+++#else
++ static const uint32_t monoblack_pal[16] = { 0x000000, 0xFFFFFF };
++ 
++ /**
++@@ -192,6 +196,8 @@
++     return 0;
++ }
++ 
+++#endif
+++
++ const FFCodec ff_pcx_encoder = {
++     .p.name         = "pcx",
++     CODEC_LONG_NAME("PC Paintbrush PCX image"),
+diff --git a/ports/ffmpeg/pcx/header.vive b/ports/ffmpeg/pcx/header.vive
+new file mode 100644
+index 0000000..441d7ca
+--- /dev/null
++++ b/ports/ffmpeg/pcx/header.vive
+@@ -0,0 +1,138 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# PC Paintbrush. The on-disk pitch counts bytes in one plane, including its pad.
++import ../../../core/std/byte_ranges.vive
++
++proc pcx_read_header in src:bytes width?:word height?:word bits?:word planes?:word pitch?:word compressed?:word xdpi?:word ydpi?:word ok = width height bits planes pitch compressed xdpi ydpi err =
++  locals bytes:word id:word version:word xmin:word ymin:word xmax:word ymax:word w:word h:word b:word p:word line:word c:word xres:word yres:word used:word
++  bytes.len bytes src
++  le 128 bytes ?
++  bytes.load id src 0 ?
++  eq id 10 ?
++  bytes.load version src 1 ?
++  le version 5 ?
++  bytes.load c src 2 ?
++  bytes.load b src 3 ?
++  bytes.read xmin src 4 u16le ?
++  bytes.read ymin src 6 u16le ?
++  bytes.read xmax src 8 u16le ?
++  bytes.read ymax src 10 u16le ?
++  le xmin xmax ?
++  le ymin ymax ?
++  sub w xmax xmin
++  add w w 1
++  sub h ymax ymin
++  add h h 1
++  bytes.read xres src 12 u16le ?
++  bytes.read yres src 14 u16le ?
++  bytes.load p src 65 ?
++  bytes.read line src 66 u16le ?
++  eq b 1 -> bit planes8
++bit: lt 0 p ?
++  le p 4 ?
++  jump stride
++planes8: eq p 3 -> rgb indexed
++rgb: eq b 8 ?
++  jump stride
++indexed: eq p 1 ?
++  eq b 2 -> stride four
++four: eq b 4 -> stride eight
++eight: eq b 8 ?
++stride: mul used w b
++  add used used 7
++  shr used used 3
++  le used line ?
++  set width w
++  set height h
++  set bits b
++  set planes p
++  set pitch line
++  set compressed c
++  set xdpi xres
++  set ydpi yres
++  return ok
++end
++
++proc pcx_encode_layout in width:word height:word bits:word planes:word active?:word pitch?:word capacity?:word ok = active pitch capacity err =
++  locals used:word line:word total:word
++  lt 0 width ?
++  le width 65535 ?
++  lt 0 height ?
++  le height 65535 ?
++  mul used width bits
++  add used used 7
++  shr used used 3
++  add line used 1
++  and line line 0xfffffffffffffffe
++  le line 65535 ?
++  mul total line planes
++  mul total total height
++  shl total total 1
++  add total total 128
++  eq planes 1 -> reserve ready
++reserve: add total total 769
++ready: le total 0x7fffffbf ?
++  set active used
++  set pitch line
++  set capacity total
++  return ok
++end
++
++# FFmpeg supplies its ordinary native-endian color table. PCX stores RGB triples.
++proc pcx_write_palette in palette:bytes dest:mutbytes count:word big:word ok = err =
++  locals i:word src:word dst:word color?:word rgb:word
++  set i 0
++  set src 0
++  set dst 0
++loop: lt i count else done
++  call read_u32_order palette src big color ?
++  and rgb color 0xffffff
++  drop color
++  bytes.write dest dst u24be rgb ?
++  add src src 4
++  add dst dst 3
++  add i i 1
++  jump loop
++done: return ok
++end
++
++proc pcx_write_header in dst:mutbytes palette:bytes width:word height:word bits:word planes:word pitch:word xdpi:word ydpi:word big:word ok = err =
++  locals w:word h:word entries:word
++  call byte_fill dst 0 128 0 ?
++  bytes.write dst 0 u24be 0x0a0501 ?
++  bytes.store dst 3 bits ?
++  sub w width 1
++  sub h height 1
++  bytes.write dst 8 u16le w ?
++  bytes.write dst 10 u16le h ?
++  bytes.write dst 12 u16le xdpi ?
++  bytes.write dst 14 u16le ydpi ?
++  bytes.store dst 65 planes ?
++  bytes.write dst 66 u16le pitch ?
++  bytes.len entries palette
++  eq entries 0 -> done colors
++colors: call pcx_write_palette palette dst[16,48] 16 big ?
++done: return ok
++end
++
++proc pcx_read_palette in src:bytes dst:mutbytes count:word big:word ok = err =
++  locals pos:word at:word i:word color:word
++  set pos 0
++  set at 0
++  set i 0
++  eq count 2 -> monochrome loop
++monochrome: call write_u32_order dst 0 big 0xff000000 ?
++  call write_u32_order dst 4 big 0xffffffff ?
++  set at 8
++  jump clear
++loop: lt i count else clear
++  bytes.read color src pos u24be ?
++  or color color 0xff000000
++  call write_u32_order dst at big color ?
++  add at at 4
++  add pos pos 3
++  add i i 1
++  jump loop
++clear: sub pos 1024 at
++  call byte_fill dst at pos 0 ?
++  return ok
++end
+diff --git a/ports/ffmpeg/pcx/pcx_view.h b/ports/ffmpeg/pcx/pcx_view.h
+new file mode 100644
+index 0000000..b18ef30
+--- /dev/null
++++ b/ports/ffmpeg/pcx/pcx_view.h
+@@ -0,0 +1,23 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include VIVE_PCX_VIEW_BODY
++#define VIVE_PLANE_ROWS vive_byte_rows_within
++#define VIVE_PLANE_ROWS_LOCAL
++#include "vive_filter_view.h"
++#include "frame_row.h"
++
++static bool pcx_overlaps(uintptr_t a, size_t n, uintptr_t b, size_t m)
++{
++    return a < b ? b - a < n : a - b < m;
++}
++
++static bool pcx_plane_overlaps(const VivePlaneView *view, const uint8_t *data, size_t n)
++{
++    uintptr_t b = (uintptr_t)data;
++    uint64_t pitch = view->stride < 0 ? -(int64_t)view->stride : view->stride;
++    if (!pcx_overlaps(view->low, (view->rows - 1) * pitch + view->width, b, n))
++        return false;
++    for (int y = 0; y < view->rows; y++)
++        if (pcx_overlaps((uintptr_t)view->top + ff_vive_row_offset(y, view->stride), view->width, b, n))
++            return true;
++    return false;
++}
+diff --git a/ports/ffmpeg/pcx/pcx_vive.h b/ports/ffmpeg/pcx/pcx_vive.h
+new file mode 100644
+index 0000000..576a9c1
+--- /dev/null
++++ b/ports/ffmpeg/pcx/pcx_vive.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_PCX_H
++#define VIVE_PCX_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_pcx_read_header(const uint8_t *, size_t, uint64_t *, uint64_t *,
++                          uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_pcx_unpack_line(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
++bool vive_pcx_expand_row(const uint8_t *, size_t, uint8_t *, size_t,
++                         uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_pcx_read_palette(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_pcx_encode_layout(uint64_t, uint64_t, uint64_t, uint64_t,
++                            uint64_t *, uint64_t *, uint64_t *);
++bool vive_pcx_write_header(uint8_t *, size_t, const uint8_t *, size_t,
++                           uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                           uint64_t, uint64_t, uint64_t);
++bool vive_pcx_write_palette(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_pcx_pack_line(const uint8_t *, size_t, uint8_t *, size_t,
++                        uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
+diff --git a/ports/ffmpeg/pcx/rows.vive b/ports/ffmpeg/pcx/rows.vive
+new file mode 100644
+index 0000000..5260e71
+--- /dev/null
++++ b/ports/ffmpeg/pcx/rows.vive
+@@ -0,0 +1,167 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# RLE bounds are independent for each scanline, across its consecutive planes.
++import ../../../core/std/byte_ranges.vive
++import ../../../core/std/bit_unpack.vive
++
++proc pcx_unpack_line in src:bytes dst:mutbytes consumed?:word ok = consumed err =
++  locals limit:word size:word i:word at:word value:word count:word left:word
++  bytes.len size dst
++  bytes.len limit src
++  set i 0
++  set at 0
++run: lt i size else done
++  bytes.load value src at ?
++  add at at 1
++  lt value 192 -> literal marker
++marker: lt at limit else literal
++  and count value 63
++  bytes.load value src at ?
++  add at at 1
++  sub left size i
++  select.lt count count left count left
++  call byte_fill dst i count value ?
++  add i i count
++  jump run
++literal: bytes.store dst i value ?
++  add i i 1
++  jump run
++done: set consumed at
++  return ok
++end
++
++proc pcx_expand_row in src:bytes dst:mutbytes width:word bits:word planes:word pitch:word ok = err =
++  locals x:word at:word p:word red:word green:word blue:word value:word pos:word shift:word mask:word chunk:word color:word room:word lanes?:word
++  set x 0
++  eq bits 8 -> eight low
++eight: eq planes 3 -> rgb indexed
++indexed: call byte_copy_into src[0,width] dst ?
++  return ok
++rgb: set pos 0
++rgb_pixel: lt x width else done
++  bytes.load red src x ?
++  add at x pitch
++  bytes.load green src at ?
++  add at at pitch
++  bytes.load blue src at ?
++  shl value red 16
++  shl green green 8
++  or value value green
++  or value value blue
++  bytes.write dst pos u24be value ?
++  add pos pos 3
++  add x x 1
++  jump rgb_pixel
++low: eq bits 1 -> bit_group packed
++packed: shl mask 1 bits
++  sub mask mask 1
++  set pos 0
++packed_pixel: lt x width else done
++  shr at pos 3
++  bytes.load value src at ?
++  and shift pos 7
++  sub shift 8 shift
++  sub shift shift bits
++  shr value value shift
++  and value value mask
++  bytes.store dst x value ?
++  add pos pos bits
++  add x x 1
++  jump packed_pixel
++bit_group: sub room width x
++  lt room 8 -> planar group_start
++group_start: shr at x 3
++  set p 0
++  set color 0
++group_plane: lt p planes else group_out
++  bytes.load chunk src at ?
++  call bits_expand_msb8 chunk lanes ?
++  shl chunk lanes p
++  drop lanes
++  or color color chunk
++  add at at pitch
++  add p p 1
++  jump group_plane
++group_out: bytes.write dst x u64le color ?
++  add x x 8
++  jump bit_group
++planar: lt x width else done
++  shr at x 3
++  and shift x 7
++  sub shift 7 shift
++  set p 0
++  set color 0
++plane: lt p planes else out
++  bytes.load chunk src at ?
++  shr chunk chunk shift
++  and chunk chunk 1
++  shl chunk chunk p
++  or color color chunk
++  add at at pitch
++  add p p 1
++  jump plane
++out: bytes.store dst x color ?
++  add x x 1
++  jump planar
++done: return ok
++end
++
++# Emit one complete wire run. A counted run takes exactly two output bytes.
++private proc emit_run in dst:mutbytes at:word pixel:word count:word next?:word ok = next err =
++  locals pair:word
++  eq count 1 -> single counted
++single: lt pixel 192 else counted
++  bytes.store dst at pixel ?
++  add next at 1
++  return ok
++counted: or pair count 192
++  shl pair pair 8
++  or pair pair pixel
++  bytes.write dst at u16be pair ?
++  add next at 2
++  return ok
++end
++
++# The source contains active samples only. A plane with odd byte width
++# ends with one zero file byte, which can join the final run.
++proc pcx_pack_line in src:bytes dst:mutbytes active:word pitch:word planes:word written?:word ok = written err =
++  locals p:word x:word at:word out:word value:word current:word count:word next?:word
++  set p 0
++  set out 0
++plane: lt p planes else done
++  set at p
++  bytes.load current src at ?
++  add at at planes
++  set x 1
++  set count 1
++sample: lt x active else tail
++  bytes.load value src at ?
++  add at at planes
++  add x x 1
++  eq value current else new_run
++  lt count 63 else new_run
++  add count count 1
++  jump sample
++new_run: call emit_run dst out current count next ?
++  set out next
++  drop next
++  set current value
++  set count 1
++  jump sample
++tail: eq active pitch -> finish pad
++pad: eq current 0 else new_pad
++  lt count 63 else new_pad
++  add count count 1
++  jump finish
++new_pad: call emit_run dst out current count next ?
++  set out next
++  drop next
++  set current 0
++  set count 1
++finish: call emit_run dst out current count next ?
++  set out next
++  drop next
++  add p p 1
++  jump plane
++done: set written out
++  return ok
++end
+diff --git a/ports/ffmpeg/upstream/build.py b/ports/ffmpeg/upstream/build.py
+index 3fad222..0b43efd 100644
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@ def build(out, archive, library, jobs):
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))

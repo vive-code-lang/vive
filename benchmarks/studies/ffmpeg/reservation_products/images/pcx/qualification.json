@@ -1,0 +1,2118 @@
+{
+  "family": "pcx",
+  "cpu": "Intel Xeon Platinum 8573C",
+  "logical_cpu": 68,
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "core": "ff407853",
+  "groups": {
+    "retained": {
+      "warmups": 1,
+      "jobs": 12,
+      "paired_process_samples": 192,
+      "rows": [
+        {
+          "job": "git-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 4,
+          "selected_ns_per_unit": 76146.5,
+          "selected_over_control": {
+            "stock": 1.144816,
+            "fixed-c": 0.883951,
+            "tuned": 1.060255
+          }
+        },
+        {
+          "job": "git-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 4,
+          "selected_ns_per_unit": 5716.9,
+          "selected_over_control": {
+            "stock": 0.737959,
+            "fixed-c": 0.558928,
+            "tuned": 1.015167
+          }
+        },
+        {
+          "job": "git-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 166453.2,
+          "selected_over_control": {
+            "stock": 0.377762,
+            "fixed-c": 0.372849,
+            "tuned": 0.954287
+          }
+        },
+        {
+          "job": "git-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 60886.2,
+          "selected_over_control": {
+            "stock": 1.077505,
+            "fixed-c": 1.077411,
+            "tuned": 1.000728
+          }
+        },
+        {
+          "job": "git-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 93490.0,
+          "selected_over_control": {
+            "stock": 0.500327,
+            "fixed-c": 0.505232,
+            "tuned": 0.967566
+          }
+        },
+        {
+          "job": "git-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 46474.6,
+          "selected_over_control": {
+            "stock": 0.264414,
+            "fixed-c": 0.269249,
+            "tuned": 0.979765
+          }
+        },
+        {
+          "job": "official-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 4,
+          "selected_ns_per_unit": 74595.3,
+          "selected_over_control": {
+            "stock": 1.165641,
+            "fixed-c": 0.873217,
+            "tuned": 1.001996
+          }
+        },
+        {
+          "job": "official-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 4,
+          "selected_ns_per_unit": 5805.1,
+          "selected_over_control": {
+            "stock": 0.772897,
+            "fixed-c": 0.565184,
+            "tuned": 1.028164
+          }
+        },
+        {
+          "job": "official-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 168437.9,
+          "selected_over_control": {
+            "stock": 0.382386,
+            "fixed-c": 0.36559,
+            "tuned": 0.966469
+          }
+        },
+        {
+          "job": "official-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 68253.3,
+          "selected_over_control": {
+            "stock": 1.095308,
+            "fixed-c": 1.053966,
+            "tuned": 1.001211
+          }
+        },
+        {
+          "job": "official-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 94282.8,
+          "selected_over_control": {
+            "stock": 0.511966,
+            "fixed-c": 0.519756,
+            "tuned": 0.991602
+          }
+        },
+        {
+          "job": "official-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 47150.1,
+          "selected_over_control": {
+            "stock": 0.262002,
+            "fixed-c": 0.271157,
+            "tuned": 0.989037
+          }
+        }
+      ]
+    },
+    "quick-a": {
+      "warmups": 1,
+      "jobs": 24,
+      "paired_process_samples": 432,
+      "rows": [
+        {
+          "job": "git-encoder-rgb24",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 147788,
+          "rounds": 4,
+          "selected_ns_per_unit": 275341.5,
+          "selected_over_control": {
+            "stock": 1.328785,
+            "fixed-c": 1.091416,
+            "tuned": 1.220633,
+            "matched-prior": 1.229599
+          }
+        },
+        {
+          "job": "git-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 4,
+          "selected_ns_per_unit": 72309.8,
+          "selected_over_control": {
+            "stock": 1.154343,
+            "fixed-c": 0.893526,
+            "tuned": 1.019203
+          }
+        },
+        {
+          "job": "git-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 4,
+          "selected_ns_per_unit": 5698.6,
+          "selected_over_control": {
+            "stock": 0.741519,
+            "fixed-c": 0.595736,
+            "tuned": 1.019404
+          }
+        },
+        {
+          "job": "git-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 163089.9,
+          "selected_over_control": {
+            "stock": 0.370648,
+            "fixed-c": 0.354432,
+            "tuned": 0.857008
+          }
+        },
+        {
+          "job": "git-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 61942.7,
+          "selected_over_control": {
+            "stock": 1.112087,
+            "fixed-c": 1.034555,
+            "tuned": 0.812447
+          }
+        },
+        {
+          "job": "git-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 90623.6,
+          "selected_over_control": {
+            "stock": 0.499078,
+            "fixed-c": 0.487334,
+            "tuned": 0.956246
+          }
+        },
+        {
+          "job": "git-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 45545.6,
+          "selected_over_control": {
+            "stock": 0.265098,
+            "fixed-c": 0.260016,
+            "tuned": 0.964276
+          }
+        },
+        {
+          "job": "git-encode-file",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 770798.3,
+          "selected_over_control": {
+            "stock": 0.97959,
+            "fixed-c": 0.885956,
+            "tuned": 0.939821,
+            "matched-prior": 1.000054
+          }
+        },
+        {
+          "job": "git-encode-pipe",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 841268.2,
+          "selected_over_control": {
+            "stock": 1.007567,
+            "fixed-c": 0.907536,
+            "tuned": 0.979717,
+            "matched-prior": 1.002045
+          }
+        },
+        {
+          "job": "git-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1810588.0,
+          "selected_over_control": {
+            "stock": 0.771133,
+            "fixed-c": 0.775386,
+            "tuned": 1.001171,
+            "matched-prior": 0.985834
+          }
+        },
+        {
+          "job": "git-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1966488.0,
+          "selected_over_control": {
+            "stock": 0.785305,
+            "fixed-c": 0.796266,
+            "tuned": 1.007509,
+            "matched-prior": 0.992863
+          }
+        },
+        {
+          "job": "git-vsynth-file",
+          "units": 2,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 719883,
+          "rounds": 4,
+          "selected_ns_per_unit": 2754944.8,
+          "selected_over_control": {
+            "stock": 1.019381,
+            "fixed-c": 0.996082,
+            "tuned": 0.9766,
+            "matched-prior": 0.998359
+          }
+        },
+        {
+          "job": "official-encoder-rgb24",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 147788,
+          "rounds": 4,
+          "selected_ns_per_unit": 275603.5,
+          "selected_over_control": {
+            "stock": 1.388381,
+            "fixed-c": 1.084331,
+            "tuned": 1.210331,
+            "matched-prior": 1.254959
+          }
+        },
+        {
+          "job": "official-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 4,
+          "selected_ns_per_unit": 73496.1,
+          "selected_over_control": {
+            "stock": 1.156668,
+            "fixed-c": 0.904559,
+            "tuned": 1.031873
+          }
+        },
+        {
+          "job": "official-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 4,
+          "selected_ns_per_unit": 5749.1,
+          "selected_over_control": {
+            "stock": 0.779612,
+            "fixed-c": 0.606763,
+            "tuned": 1.017346
+          }
+        },
+        {
+          "job": "official-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 166163.0,
+          "selected_over_control": {
+            "stock": 0.378407,
+            "fixed-c": 0.377583,
+            "tuned": 0.877047
+          }
+        },
+        {
+          "job": "official-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 60605.4,
+          "selected_over_control": {
+            "stock": 1.091926,
+            "fixed-c": 1.045668,
+            "tuned": 0.904712
+          }
+        },
+        {
+          "job": "official-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 90668.0,
+          "selected_over_control": {
+            "stock": 0.486613,
+            "fixed-c": 0.489532,
+            "tuned": 0.978474
+          }
+        },
+        {
+          "job": "official-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 45454.1,
+          "selected_over_control": {
+            "stock": 0.264667,
+            "fixed-c": 0.261554,
+            "tuned": 0.961193
+          }
+        },
+        {
+          "job": "official-encode-file",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 780313.5,
+          "selected_over_control": {
+            "stock": 1.008353,
+            "fixed-c": 0.902542,
+            "tuned": 0.973564,
+            "matched-prior": 0.992158
+          }
+        },
+        {
+          "job": "official-encode-pipe",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 867929.8,
+          "selected_over_control": {
+            "stock": 1.045078,
+            "fixed-c": 0.943009,
+            "tuned": 1.019966,
+            "matched-prior": 1.033691
+          }
+        },
+        {
+          "job": "official-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1791393.0,
+          "selected_over_control": {
+            "stock": 0.750465,
+            "fixed-c": 0.765059,
+            "tuned": 0.994168,
+            "matched-prior": 0.982104
+          }
+        },
+        {
+          "job": "official-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1925249.0,
+          "selected_over_control": {
+            "stock": 0.770016,
+            "fixed-c": 0.781821,
+            "tuned": 0.941711,
+            "matched-prior": 0.970854
+          }
+        },
+        {
+          "job": "official-vsynth-file",
+          "units": 2,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 719883,
+          "rounds": 4,
+          "selected_ns_per_unit": 2770439.2,
+          "selected_over_control": {
+            "stock": 1.013056,
+            "fixed-c": 0.991417,
+            "tuned": 0.976348,
+            "matched-prior": 1.008347
+          }
+        }
+      ]
+    },
+    "quick-b": {
+      "warmups": 1,
+      "jobs": 24,
+      "paired_process_samples": 432,
+      "rows": [
+        {
+          "job": "git-encoder-rgb24",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 147788,
+          "rounds": 4,
+          "selected_ns_per_unit": 262436.4,
+          "selected_over_control": {
+            "stock": 1.329957,
+            "fixed-c": 1.065425,
+            "tuned": 1.139384,
+            "matched-prior": 1.207304
+          }
+        },
+        {
+          "job": "git-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 4,
+          "selected_ns_per_unit": 74180.1,
+          "selected_over_control": {
+            "stock": 1.188486,
+            "fixed-c": 0.925982,
+            "tuned": 1.044412
+          }
+        },
+        {
+          "job": "git-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 4,
+          "selected_ns_per_unit": 5907.0,
+          "selected_over_control": {
+            "stock": 0.801171,
+            "fixed-c": 0.622179,
+            "tuned": 1.015042
+          }
+        },
+        {
+          "job": "git-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 164899.8,
+          "selected_over_control": {
+            "stock": 0.38044,
+            "fixed-c": 0.371971,
+            "tuned": 0.839775
+          }
+        },
+        {
+          "job": "git-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 60601.6,
+          "selected_over_control": {
+            "stock": 1.086407,
+            "fixed-c": 1.008825,
+            "tuned": 0.846985
+          }
+        },
+        {
+          "job": "git-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 90264.2,
+          "selected_over_control": {
+            "stock": 0.496045,
+            "fixed-c": 0.492222,
+            "tuned": 0.974819
+          }
+        },
+        {
+          "job": "git-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 45179.1,
+          "selected_over_control": {
+            "stock": 0.26235,
+            "fixed-c": 0.25805,
+            "tuned": 0.952041
+          }
+        },
+        {
+          "job": "git-encode-file",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 778578.8,
+          "selected_over_control": {
+            "stock": 0.986808,
+            "fixed-c": 0.921409,
+            "tuned": 0.990418,
+            "matched-prior": 1.005759
+          }
+        },
+        {
+          "job": "git-encode-pipe",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 844078.7,
+          "selected_over_control": {
+            "stock": 1.0132,
+            "fixed-c": 0.902973,
+            "tuned": 1.006697,
+            "matched-prior": 1.000932
+          }
+        },
+        {
+          "job": "git-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1807072.5,
+          "selected_over_control": {
+            "stock": 0.757369,
+            "fixed-c": 0.770578,
+            "tuned": 1.004786,
+            "matched-prior": 0.996319
+          }
+        },
+        {
+          "job": "git-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1929356.5,
+          "selected_over_control": {
+            "stock": 0.776655,
+            "fixed-c": 0.791401,
+            "tuned": 0.998181,
+            "matched-prior": 0.970705
+          }
+        },
+        {
+          "job": "git-vsynth-file",
+          "units": 2,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 719883,
+          "rounds": 4,
+          "selected_ns_per_unit": 2763330.2,
+          "selected_over_control": {
+            "stock": 1.012896,
+            "fixed-c": 1.00016,
+            "tuned": 0.980571,
+            "matched-prior": 0.985438
+          }
+        },
+        {
+          "job": "official-encoder-rgb24",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 147788,
+          "rounds": 4,
+          "selected_ns_per_unit": 259066.2,
+          "selected_over_control": {
+            "stock": 1.343441,
+            "fixed-c": 1.025939,
+            "tuned": 1.152407,
+            "matched-prior": 1.185411
+          }
+        },
+        {
+          "job": "official-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 4,
+          "selected_ns_per_unit": 75846.5,
+          "selected_over_control": {
+            "stock": 1.207836,
+            "fixed-c": 0.927,
+            "tuned": 1.054961
+          }
+        },
+        {
+          "job": "official-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 4,
+          "selected_ns_per_unit": 5741.4,
+          "selected_over_control": {
+            "stock": 0.772757,
+            "fixed-c": 0.600178,
+            "tuned": 1.014068
+          }
+        },
+        {
+          "job": "official-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 171150.2,
+          "selected_over_control": {
+            "stock": 0.383994,
+            "fixed-c": 0.391085,
+            "tuned": 0.908634
+          }
+        },
+        {
+          "job": "official-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 60816.8,
+          "selected_over_control": {
+            "stock": 1.091228,
+            "fixed-c": 1.091812,
+            "tuned": 0.972093
+          }
+        },
+        {
+          "job": "official-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 90191.9,
+          "selected_over_control": {
+            "stock": 0.488844,
+            "fixed-c": 0.490678,
+            "tuned": 0.97489
+          }
+        },
+        {
+          "job": "official-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 4,
+          "selected_ns_per_unit": 45349.7,
+          "selected_over_control": {
+            "stock": 0.265711,
+            "fixed-c": 0.258565,
+            "tuned": 0.965804
+          }
+        },
+        {
+          "job": "official-encode-file",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 767541.7,
+          "selected_over_control": {
+            "stock": 0.990784,
+            "fixed-c": 0.907851,
+            "tuned": 0.976716,
+            "matched-prior": 0.988611
+          }
+        },
+        {
+          "job": "official-encode-pipe",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 4,
+          "selected_ns_per_unit": 860593.3,
+          "selected_over_control": {
+            "stock": 1.039364,
+            "fixed-c": 0.944816,
+            "tuned": 1.004379,
+            "matched-prior": 1.025508
+          }
+        },
+        {
+          "job": "official-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1788767.0,
+          "selected_over_control": {
+            "stock": 0.747914,
+            "fixed-c": 0.770002,
+            "tuned": 0.99399,
+            "matched-prior": 0.985157
+          }
+        },
+        {
+          "job": "official-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 4,
+          "selected_ns_per_unit": 1929881.0,
+          "selected_over_control": {
+            "stock": 0.767271,
+            "fixed-c": 0.780078,
+            "tuned": 0.979664,
+            "matched-prior": 0.970038
+          }
+        },
+        {
+          "job": "official-vsynth-file",
+          "units": 2,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 719883,
+          "rounds": 4,
+          "selected_ns_per_unit": 2754972.2,
+          "selected_over_control": {
+            "stock": 1.010077,
+            "fixed-c": 0.983881,
+            "tuned": 0.969351,
+            "matched-prior": 0.984976
+          }
+        }
+      ]
+    },
+    "full": {
+      "warmups": 0,
+      "jobs": 24,
+      "paired_process_samples": 216,
+      "rows": [
+        {
+          "job": "git-full-encoder-rgb24",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 553845,
+          "rounds": 2,
+          "selected_ns_per_unit": 1008450.5,
+          "selected_over_control": {
+            "stock": 1.512642,
+            "fixed-c": 1.169297,
+            "tuned": 1.319706,
+            "matched-prior": 1.338096
+          }
+        },
+        {
+          "job": "git-full-encoder-pal8",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 185828,
+          "rounds": 2,
+          "selected_ns_per_unit": 281897.0,
+          "selected_over_control": {
+            "stock": 1.219417,
+            "fixed-c": 0.984803,
+            "tuned": 1.13497
+          }
+        },
+        {
+          "job": "git-full-encoder-monob",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 7862,
+          "rounds": 2,
+          "selected_ns_per_unit": 15980.4,
+          "selected_over_control": {
+            "stock": 0.734256,
+            "fixed-c": 0.541859,
+            "tuned": 1.038647
+          }
+        },
+        {
+          "job": "git-full-decoder-rgb-compressed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 585894.6,
+          "selected_over_control": {
+            "stock": 0.374206,
+            "fixed-c": 0.36444,
+            "tuned": 0.888098
+          }
+        },
+        {
+          "job": "git-full-decoder-rgb-raw",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 205308.6,
+          "selected_over_control": {
+            "stock": 1.096763,
+            "fixed-c": 1.057441,
+            "tuned": 0.883299
+          }
+        },
+        {
+          "job": "git-full-decoder-packed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 328311.1,
+          "selected_over_control": {
+            "stock": 0.484407,
+            "fixed-c": 0.477028,
+            "tuned": 0.984002
+          }
+        },
+        {
+          "job": "git-full-decoder-planar",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 157094.8,
+          "selected_over_control": {
+            "stock": 0.248169,
+            "fixed-c": 0.242461,
+            "tuned": 0.970414
+          }
+        },
+        {
+          "job": "git-full-encode-file",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 1105172.2,
+          "selected_over_control": {
+            "stock": 0.965744,
+            "fixed-c": 0.789682,
+            "tuned": 0.880746,
+            "matched-prior": 0.94575
+          }
+        },
+        {
+          "job": "git-full-encode-pipe",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 1210564.3,
+          "selected_over_control": {
+            "stock": 0.934884,
+            "fixed-c": 0.797823,
+            "tuned": 0.886078,
+            "matched-prior": 0.985722
+          }
+        },
+        {
+          "job": "git-full-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 3322130.5,
+          "selected_over_control": {
+            "stock": 0.601958,
+            "fixed-c": 0.611467,
+            "tuned": 0.981505,
+            "matched-prior": 0.964783
+          }
+        },
+        {
+          "job": "git-full-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 3527232.0,
+          "selected_over_control": {
+            "stock": 0.625943,
+            "fixed-c": 0.628023,
+            "tuned": 0.985707,
+            "matched-prior": 0.960331
+          }
+        },
+        {
+          "job": "git-full-vsynth-file",
+          "units": 13,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 4680399,
+          "rounds": 2,
+          "selected_ns_per_unit": 956157.4,
+          "selected_over_control": {
+            "stock": 0.999051,
+            "fixed-c": 0.959634,
+            "tuned": 0.912184,
+            "matched-prior": 0.999314
+          }
+        },
+        {
+          "job": "official-full-encoder-rgb24",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 553845,
+          "rounds": 2,
+          "selected_ns_per_unit": 990911.5,
+          "selected_over_control": {
+            "stock": 1.490437,
+            "fixed-c": 1.093104,
+            "tuned": 1.295054,
+            "matched-prior": 1.299123
+          }
+        },
+        {
+          "job": "official-full-encoder-pal8",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 185828,
+          "rounds": 2,
+          "selected_ns_per_unit": 292934.7,
+          "selected_over_control": {
+            "stock": 1.276692,
+            "fixed-c": 1.019179,
+            "tuned": 1.169511
+          }
+        },
+        {
+          "job": "official-full-encoder-monob",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 7862,
+          "rounds": 2,
+          "selected_ns_per_unit": 15755.4,
+          "selected_over_control": {
+            "stock": 0.7344,
+            "fixed-c": 0.51746,
+            "tuned": 1.046221
+          }
+        },
+        {
+          "job": "official-full-decoder-rgb-compressed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 584929.0,
+          "selected_over_control": {
+            "stock": 0.371061,
+            "fixed-c": 0.361911,
+            "tuned": 0.89207
+          }
+        },
+        {
+          "job": "official-full-decoder-rgb-raw",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 205751.0,
+          "selected_over_control": {
+            "stock": 1.102278,
+            "fixed-c": 1.068399,
+            "tuned": 0.844445
+          }
+        },
+        {
+          "job": "official-full-decoder-packed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 327346.3,
+          "selected_over_control": {
+            "stock": 0.482878,
+            "fixed-c": 0.476477,
+            "tuned": 0.981059
+          }
+        },
+        {
+          "job": "official-full-decoder-planar",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 157757.8,
+          "selected_over_control": {
+            "stock": 0.248722,
+            "fixed-c": 0.244991,
+            "tuned": 0.968761
+          }
+        },
+        {
+          "job": "official-full-encode-file",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 1105654.4,
+          "selected_over_control": {
+            "stock": 0.97294,
+            "fixed-c": 0.779639,
+            "tuned": 0.859845,
+            "matched-prior": 0.976075
+          }
+        },
+        {
+          "job": "official-full-encode-pipe",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 1218399.2,
+          "selected_over_control": {
+            "stock": 0.975241,
+            "fixed-c": 0.805061,
+            "tuned": 0.898129,
+            "matched-prior": 0.969989
+          }
+        },
+        {
+          "job": "official-full-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 3299246.5,
+          "selected_over_control": {
+            "stock": 0.599893,
+            "fixed-c": 0.613442,
+            "tuned": 0.966393,
+            "matched-prior": 0.965401
+          }
+        },
+        {
+          "job": "official-full-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 3475622.5,
+          "selected_over_control": {
+            "stock": 0.608965,
+            "fixed-c": 0.614014,
+            "tuned": 0.982349,
+            "matched-prior": 0.946458
+          }
+        },
+        {
+          "job": "official-full-vsynth-file",
+          "units": 13,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 4680399,
+          "rounds": 2,
+          "selected_ns_per_unit": 948329.9,
+          "selected_over_control": {
+            "stock": 0.984352,
+            "fixed-c": 0.952736,
+            "tuned": 0.898513,
+            "matched-prior": 0.979459
+          }
+        }
+      ]
+    },
+    "default": {
+      "warmups": 0,
+      "jobs": 4,
+      "paired_process_samples": 38,
+      "rows": [
+        {
+          "job": "git-encoder-rgb24",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 147788,
+          "rounds": 2,
+          "selected_ns_per_unit": 281672.6,
+          "selected_over_control": {
+            "stock": 1.421333,
+            "fixed-c": 1.065187,
+            "tuned": 1.267558,
+            "matched-prior": 1.283463
+          }
+        },
+        {
+          "job": "git-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 2,
+          "selected_ns_per_unit": 45507.9,
+          "selected_over_control": {
+            "stock": 0.264086,
+            "fixed-c": 0.258616,
+            "tuned": 0.847632
+          }
+        },
+        {
+          "job": "git-encode-pipe",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 2,
+          "selected_ns_per_unit": 898423.0,
+          "selected_over_control": {
+            "stock": 1.00758,
+            "fixed-c": 0.964497,
+            "tuned": 1.026324,
+            "matched-prior": 1.045944
+          }
+        },
+        {
+          "job": "git-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 1900628.5,
+          "selected_over_control": {
+            "stock": 0.791241,
+            "fixed-c": 0.818206,
+            "tuned": 1.000744,
+            "matched-prior": 1.033453
+          }
+        }
+      ]
+    }
+  },
+  "retained_product_scope": "Original archived actors. Other groups use freshly compiled products from the frozen project source and FFmpeg 8.1.1.",
+  "registered_encoder_profile": {
+    "origin": "git",
+    "height": 96,
+    "images": 8,
+    "scoped_function": "pcx_encode_frame",
+    "compiled_helpers": {
+      "pcx_pack_line": {
+        "emitted_c_equal": true,
+        "machine_text_equal": true,
+        "previous_text_bytes": 1066,
+        "selected_text_bytes": 1066
+      },
+      "pcx_write_header": {
+        "emitted_c_equal": false,
+        "machine_text_equal": true,
+        "previous_text_bytes": 381,
+        "selected_text_bytes": 381
+      },
+      "pcx_write_palette": {
+        "emitted_c_equal": true,
+        "machine_text_equal": true,
+        "previous_text_bytes": 232,
+        "selected_text_bytes": 232
+      },
+      "pcx_encode_layout": {
+        "emitted_c_equal": true,
+        "machine_text_equal": true,
+        "previous_text_bytes": 211,
+        "selected_text_bytes": 211
+      }
+    },
+    "profiles": {
+      "rgb24": {
+        "stock": {
+          "packet_bytes": 147788,
+          "total_instructions": 20644429,
+          "functions": [
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 20251360
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 391933
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 219
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            },
+            {
+              "symbol": "av_fast_mallocz",
+              "instructions": 16
+            },
+            {
+              "symbol": "alloc_perturb",
+              "instructions": 4
+            },
+            {
+              "symbol": "free",
+              "instructions": 4
+            },
+            {
+              "symbol": "0x000000000496c720",
+              "instructions": 2
+            }
+          ]
+        },
+        "fixed-c": {
+          "packet_bytes": 147788,
+          "total_instructions": 26624746,
+          "functions": [
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 26231677
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 391933
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 219
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            },
+            {
+              "symbol": "av_fast_mallocz",
+              "instructions": 16
+            },
+            {
+              "symbol": "alloc_perturb",
+              "instructions": 4
+            },
+            {
+              "symbol": "free",
+              "instructions": 4
+            },
+            {
+              "symbol": "0x000000000496c720",
+              "instructions": 2
+            }
+          ]
+        },
+        "tuned": {
+          "packet_bytes": 147788,
+          "total_instructions": 36717402,
+          "functions": [
+            {
+              "symbol": "vive_pcx_pack_line",
+              "instructions": 36304248
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 391933
+            },
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 18933
+            },
+            {
+              "symbol": "vive_pcx_write_header",
+              "instructions": 472
+            },
+            {
+              "symbol": "vive_pcx_encode_layout",
+              "instructions": 432
+            },
+            {
+              "symbol": "av_frame_get_plane_buffer",
+              "instructions": 248
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 219
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            },
+            {
+              "symbol": "av_fast_mallocz",
+              "instructions": 16
+            }
+          ]
+        },
+        "driver": {
+          "packet_bytes": 147788,
+          "total_instructions": 36722509,
+          "functions": [
+            {
+              "symbol": "vive_pcx_pack_line",
+              "instructions": 36304248
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 391933
+            },
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 24048
+            },
+            {
+              "symbol": "pcx_plane_disjoint",
+              "instructions": 480
+            },
+            {
+              "symbol": "vive_pcx_begin_image",
+              "instructions": 416
+            },
+            {
+              "symbol": "av_frame_get_plane_buffer",
+              "instructions": 248
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 219
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            },
+            {
+              "symbol": "av_fast_mallocz",
+              "instructions": 16
+            }
+          ]
+        },
+        "matched-prior": {
+          "packet_bytes": 147788,
+          "total_instructions": 36717402,
+          "functions": [
+            {
+              "symbol": "vive_pcx_pack_line",
+              "instructions": 36304248
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 391933
+            },
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 18933
+            },
+            {
+              "symbol": "vive_pcx_write_header",
+              "instructions": 472
+            },
+            {
+              "symbol": "vive_pcx_encode_layout",
+              "instructions": 432
+            },
+            {
+              "symbol": "av_frame_get_plane_buffer",
+              "instructions": 248
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 219
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            },
+            {
+              "symbol": "av_fast_mallocz",
+              "instructions": 16
+            }
+          ]
+        }
+      },
+      "pal8": {
+        "stock": {
+          "packet_bytes": 50212,
+          "total_instructions": 6930567,
+          "functions": [
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 6797400
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 132038
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 212
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            },
+            {
+              "symbol": "av_fast_mallocz",
+              "instructions": 16
+            },
+            {
+              "symbol": "alloc_perturb",
+              "instructions": 4
+            },
+            {
+              "symbol": "free",
+              "instructions": 4
+            },
+            {
+              "symbol": "0x000000000496c720",
+              "instructions": 2
+            }
+          ]
+        },
+        "fixed-c": {
+          "packet_bytes": 50212,
+          "total_instructions": 8834907,
+          "functions": [
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 8701740
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 132038
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 212
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            },
+            {
+              "symbol": "av_fast_mallocz",
+              "instructions": 16
+            },
+            {
+              "symbol": "alloc_perturb",
+              "instructions": 4
+            },
+            {
+              "symbol": "free",
+              "instructions": 4
+            },
+            {
+              "symbol": "0x000000000496c720",
+              "instructions": 2
+            }
+          ]
+        },
+        "tuned": {
+          "packet_bytes": 50212,
+          "total_instructions": 12035653,
+          "functions": [
+            {
+              "symbol": "vive_pcx_pack_line",
+              "instructions": 11829328
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 132038
+            },
+            {
+              "symbol": "vive_pcx_write_palette",
+              "instructions": 49512
+            },
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 19470
+            },
+            {
+              "symbol": "vive_pcx_write_header",
+              "instructions": 3200
+            },
+            {
+              "symbol": "av_frame_get_plane_buffer",
+              "instructions": 544
+            },
+            {
+              "symbol": "vive_pcx_encode_layout",
+              "instructions": 432
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 212
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            }
+          ]
+        },
+        "driver": {
+          "packet_bytes": 50212,
+          "total_instructions": 12030976,
+          "functions": [
+            {
+              "symbol": "vive_pcx_pack_line",
+              "instructions": 11829328
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 132038
+            },
+            {
+              "symbol": "vive_pcx_finish_palette",
+              "instructions": 41848
+            },
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 24465
+            },
+            {
+              "symbol": "pcx_plane_disjoint",
+              "instructions": 960
+            },
+            {
+              "symbol": "av_frame_get_plane_buffer",
+              "instructions": 544
+            },
+            {
+              "symbol": "vive_pcx_begin_image",
+              "instructions": 416
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 212
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "ff_vive_pcx_packet_palette",
+              "instructions": 128
+            },
+            {
+              "symbol": "__memcpy_avx_unaligned_erms",
+              "instructions": 96
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            }
+          ]
+        },
+        "matched-prior": {
+          "packet_bytes": 50212,
+          "total_instructions": 12035653,
+          "functions": [
+            {
+              "symbol": "vive_pcx_pack_line",
+              "instructions": 11829328
+            },
+            {
+              "symbol": "__memset_avx2_unaligned_erms",
+              "instructions": 132038
+            },
+            {
+              "symbol": "vive_pcx_write_palette",
+              "instructions": 49512
+            },
+            {
+              "symbol": "pcx_encode_frame",
+              "instructions": 19470
+            },
+            {
+              "symbol": "vive_pcx_write_header",
+              "instructions": 3200
+            },
+            {
+              "symbol": "av_frame_get_plane_buffer",
+              "instructions": 544
+            },
+            {
+              "symbol": "vive_pcx_encode_layout",
+              "instructions": 432
+            },
+            {
+              "symbol": "ff_alloc_packet",
+              "instructions": 216
+            },
+            {
+              "symbol": "fast_malloc",
+              "instructions": 213
+            },
+            {
+              "symbol": "_int_malloc",
+              "instructions": 212
+            },
+            {
+              "symbol": "av_fast_padded_malloc",
+              "instructions": 168
+            },
+            {
+              "symbol": "sysmalloc_mmap.isra.0",
+              "instructions": 63
+            },
+            {
+              "symbol": "_int_memalign",
+              "instructions": 62
+            },
+            {
+              "symbol": "_mid_memalign.isra.0",
+              "instructions": 49
+            },
+            {
+              "symbol": "posix_memalign",
+              "instructions": 37
+            },
+            {
+              "symbol": "__set_vma_name",
+              "instructions": 33
+            },
+            {
+              "symbol": "mmap",
+              "instructions": 26
+            },
+            {
+              "symbol": "__tunable_get_val",
+              "instructions": 24
+            }
+          ]
+        }
+      }
+    }
+  }
+}

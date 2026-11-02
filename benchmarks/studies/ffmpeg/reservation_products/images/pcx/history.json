@@ -1,0 +1,895 @@
+{
+  "hardware": "Intel Xeon Platinum 8573C, CPU 66, sibling 67 parked",
+  "installed": {
+    "official": {
+      "encoder/rgb24": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 553845,
+        "ns": {
+          "stock": 815352.828125,
+          "fixed-c": 1091203.59375,
+          "tuned": 915305.28125,
+          "driver": 1091025.921875
+        },
+        "ratio": {
+          "stock": 1.3561428246117944,
+          "fixed-c": 0.993871015269575,
+          "tuned": 1.1844153933348498
+        }
+      },
+      "encoder/pal8": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 185828,
+        "ns": {
+          "stock": 259581.890625,
+          "fixed-c": 356339.625,
+          "tuned": 301596.03125,
+          "driver": 364905.5625
+        },
+        "ratio": {
+          "stock": 1.4020603838796395,
+          "fixed-c": 1.0239288892338183,
+          "tuned": 1.199844961897229
+        }
+      },
+      "encoder/monob": {
+        "accepted": 12,
+        "attempts": 16,
+        "output_bytes": 7862,
+        "ns": {
+          "stock": 26171.09375,
+          "fixed-c": 38767.296875,
+          "tuned": 18958.609375,
+          "driver": 19195.21875
+        },
+        "ratio": {
+          "stock": 0.7398660797171949,
+          "fixed-c": 0.4946033237487842,
+          "tuned": 1.0282255696895013
+        }
+      },
+      "decoder/rgb-compressed": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 1905019.9375,
+          "fixed-c": 1967693.421875,
+          "tuned": 738251.875,
+          "driver": 715454.75
+        },
+        "ratio": {
+          "stock": 0.37587360711239615,
+          "fixed-c": 0.36246905424922327,
+          "tuned": 0.9636805485581305
+        }
+      },
+      "decoder/rgb-raw": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 227112.953125,
+          "fixed-c": 228153.125,
+          "tuned": 248200.90625,
+          "driver": 247562.359375
+        },
+        "ratio": {
+          "stock": 1.0900440797771758,
+          "fixed-c": 1.0885497131126363,
+          "tuned": 0.9982505612499675
+        }
+      },
+      "decoder/packed": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 231424,
+        "ns": {
+          "stock": 819731.796875,
+          "fixed-c": 798672.25,
+          "tuned": 405251.25,
+          "driver": 397309.9375
+        },
+        "ratio": {
+          "stock": 0.484240510757468,
+          "fixed-c": 0.49841773566292324,
+          "tuned": 0.9759014088951508
+        }
+      },
+      "decoder/planar": {
+        "accepted": 12,
+        "attempts": 14,
+        "output_bytes": 231424,
+        "ns": {
+          "stock": 775073.671875,
+          "fixed-c": 761112.6875,
+          "tuned": 194826.1875,
+          "driver": 189399.9375
+        },
+        "ratio": {
+          "stock": 0.2465143158689086,
+          "fixed-c": 0.24741292236164136,
+          "tuned": 0.9726628425816478
+        }
+      },
+      "encode/file": {
+        "accepted": 12,
+        "attempts": 36,
+        "output_bytes": 6195216,
+        "ns": {
+          "stock": 17793150.5,
+          "fixed-c": 21947240.0,
+          "tuned": 17967915.5,
+          "driver": 17727877.0
+        },
+        "ratio": {
+          "stock": 1.016454762000861,
+          "fixed-c": 0.8203876251467892,
+          "tuned": 0.986920509130981
+        }
+      },
+      "encode/pipe": {
+        "accepted": 12,
+        "attempts": 16,
+        "output_bytes": 6195216,
+        "ns": {
+          "stock": 25864089.5,
+          "fixed-c": 29983769.0,
+          "tuned": 25558798.5,
+          "driver": 25748834.5
+        },
+        "ratio": {
+          "stock": 0.9995035767474776,
+          "fixed-c": 0.8535559511937645,
+          "tuned": 1.0062979812449826
+        }
+      },
+      "decode/file": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 6783924.5,
+          "fixed-c": 6916907.5,
+          "tuned": 4144289.0,
+          "driver": 4203085.5
+        },
+        "ratio": {
+          "stock": 0.6138742731840293,
+          "fixed-c": 0.6042756301275535,
+          "tuned": 1.012048187200041
+        }
+      },
+      "decode/pipe": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 7433801.0,
+          "fixed-c": 7514322.0,
+          "tuned": 4845311.0,
+          "driver": 4824720.5
+        },
+        "ratio": {
+          "stock": 0.6521859381208226,
+          "fixed-c": 0.6405440583312498,
+          "tuned": 0.9999175533528504
+        }
+      },
+      "vsynth/file": {
+        "accepted": 12,
+        "attempts": 13,
+        "output_bytes": 4680399,
+        "ns": {
+          "stock": 15778300.5,
+          "fixed-c": 16984464.5,
+          "tuned": 16307888.0,
+          "driver": 16366725.5
+        },
+        "ratio": {
+          "stock": 1.036529432888412,
+          "fixed-c": 0.9587369338351336,
+          "tuned": 0.9928903968551068
+        }
+      }
+    },
+    "git": {
+      "encoder/rgb24": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 553845,
+        "ns": {
+          "stock": 820330.375,
+          "fixed-c": 1079161.765625,
+          "tuned": 909792.859375,
+          "driver": 1100500.078125
+        },
+        "ratio": {
+          "stock": 1.3441382367370676,
+          "fixed-c": 1.019769380082657,
+          "tuned": 1.2043194040686482
+        }
+      },
+      "encoder/pal8": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 185828,
+        "ns": {
+          "stock": 256801.171875,
+          "fixed-c": 354909.921875,
+          "tuned": 300609.953125,
+          "driver": 361167.5625
+        },
+        "ratio": {
+          "stock": 1.4070442650195212,
+          "fixed-c": 1.0153095886637669,
+          "tuned": 1.201701033687961
+        }
+      },
+      "encoder/monob": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 7862,
+        "ns": {
+          "stock": 25722.375,
+          "fixed-c": 39067.140625,
+          "tuned": 18231.21875,
+          "driver": 19447.546875
+        },
+        "ratio": {
+          "stock": 0.7578452644611107,
+          "fixed-c": 0.49757900936431154,
+          "tuned": 1.0612484916751261
+        }
+      },
+      "decoder/rgb-compressed": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 1880549.09375,
+          "fixed-c": 1960698.359375,
+          "tuned": 736910.71875,
+          "driver": 711163.421875
+        },
+        "ratio": {
+          "stock": 0.37638047667141017,
+          "fixed-c": 0.3624830742290317,
+          "tuned": 0.9649636055733062
+        }
+      },
+      "decoder/rgb-raw": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 224932.796875,
+          "fixed-c": 226535.0,
+          "tuned": 246911.96875,
+          "driver": 247677.34375
+        },
+        "ratio": {
+          "stock": 1.1010846237259897,
+          "fixed-c": 1.0964323819714104,
+          "tuned": 1.003800787577759
+        }
+      },
+      "decoder/packed": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 231424,
+        "ns": {
+          "stock": 819054.671875,
+          "fixed-c": 796518.03125,
+          "tuned": 408358.53125,
+          "driver": 395994.34375
+        },
+        "ratio": {
+          "stock": 0.48455661842425707,
+          "fixed-c": 0.4968417062224968,
+          "tuned": 0.968278200805309
+        }
+      },
+      "decoder/planar": {
+        "accepted": 12,
+        "attempts": 13,
+        "output_bytes": 231424,
+        "ns": {
+          "stock": 766358.734375,
+          "fixed-c": 760104.03125,
+          "tuned": 193898.34375,
+          "driver": 189429.59375
+        },
+        "ratio": {
+          "stock": 0.2477830102489057,
+          "fixed-c": 0.24917309536097132,
+          "tuned": 0.977070194885278
+        }
+      },
+      "encode/file": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 6195216,
+        "ns": {
+          "stock": 17787694.0,
+          "fixed-c": 21895330.5,
+          "tuned": 17651532.5,
+          "driver": 17719640.5
+        },
+        "ratio": {
+          "stock": 0.988080837959497,
+          "fixed-c": 0.8070818211334225,
+          "tuned": 1.0009031704023983
+        }
+      },
+      "encode/pipe": {
+        "accepted": 12,
+        "attempts": 12,
+        "output_bytes": 6195216,
+        "ns": {
+          "stock": 25941993.0,
+          "fixed-c": 30681008.5,
+          "tuned": 26202966.5,
+          "driver": 26016587.0
+        },
+        "ratio": {
+          "stock": 1.004364095409457,
+          "fixed-c": 0.8530421609662137,
+          "tuned": 0.9988890758637623
+        }
+      },
+      "decode/file": {
+        "accepted": 12,
+        "attempts": 13,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 6920405.5,
+          "fixed-c": 6924072.0,
+          "tuned": 4236226.5,
+          "driver": 4251204.5
+        },
+        "ratio": {
+          "stock": 0.6189778418372989,
+          "fixed-c": 0.6132362358932467,
+          "tuned": 1.0013877685230295
+        }
+      },
+      "decode/pipe": {
+        "accepted": 12,
+        "attempts": 15,
+        "output_bytes": 691200,
+        "ns": {
+          "stock": 7616939.0,
+          "fixed-c": 7676907.0,
+          "tuned": 4886734.0,
+          "driver": 4909929.5
+        },
+        "ratio": {
+          "stock": 0.651128174308353,
+          "fixed-c": 0.6443271304150605,
+          "tuned": 1.0077412183443384
+        }
+      },
+      "vsynth/file": {
+        "accepted": 12,
+        "attempts": 19,
+        "output_bytes": 4680399,
+        "ns": {
+          "stock": 16344857.0,
+          "fixed-c": 17521912.0,
+          "tuned": 16895810.0,
+          "driver": 16996532.5
+        },
+        "ratio": {
+          "stock": 1.0343942789506344,
+          "fixed-c": 0.960559214187881,
+          "tuned": 0.9981825234578401
+        }
+      }
+    }
+  },
+  "forced_inline_initial": {
+    "official/encoder/rgb24": {
+      "groups": [
+        {
+          "off": 25821143,
+          "tuned": 29051787,
+          "driver": 45655559
+        },
+        {
+          "tuned": 28923639,
+          "driver": 46984712,
+          "off": 26423879
+        },
+        {
+          "driver": 45992067,
+          "off": 27215713,
+          "tuned": 29498926
+        },
+        {
+          "off": 26712106,
+          "tuned": 29444425,
+          "driver": 46543041
+        },
+        {
+          "tuned": 29063718,
+          "driver": 46226158,
+          "off": 26282924
+        }
+      ],
+      "attempts": 5,
+      "ratios": {
+        "off": 1.7587905363954177,
+        "tuned": 1.5807080966940261
+      }
+    },
+    "official/decoder/rgb-compressed": {
+      "groups": [
+        {
+          "off": 64559871,
+          "tuned": 23434823,
+          "driver": 27351453
+        },
+        {
+          "tuned": 23354143,
+          "driver": 27488748,
+          "off": 63838656
+        },
+        {
+          "driver": 28289867,
+          "off": 66932193,
+          "tuned": 23982172
+        },
+        {
+          "off": 66397664,
+          "tuned": 24542037,
+          "driver": 28568587
+        },
+        {
+          "tuned": 24433318,
+          "driver": 27828603,
+          "off": 65757221
+        }
+      ],
+      "attempts": 7,
+      "ratios": {
+        "off": 0.42366027961858843,
+        "tuned": 1.1671286358766184
+      }
+    },
+    "official/encode/file": {
+      "groups": [
+        {
+          "off": 19457738,
+          "tuned": 19263453,
+          "driver": 26093488
+        },
+        {
+          "tuned": 19192545,
+          "driver": 25218975,
+          "off": 17828527
+        },
+        {
+          "driver": 26399139,
+          "off": 18806640,
+          "tuned": 18563198
+        },
+        {
+          "off": 17844465,
+          "tuned": 18550325,
+          "driver": 26782773
+        },
+        {
+          "tuned": 18830532,
+          "driver": 26443745,
+          "off": 18679030
+        }
+      ],
+      "attempts": 6,
+      "ratios": {
+        "off": 1.4145293663351997,
+        "tuned": 1.404301535400062
+      }
+    },
+    "official/decode/file": {
+      "groups": [
+        {
+          "off": 6617699,
+          "tuned": 4249715,
+          "driver": 5184045
+        },
+        {
+          "tuned": 4466163,
+          "driver": 4454888,
+          "off": 6669565
+        },
+        {
+          "driver": 4569370,
+          "off": 7276079,
+          "tuned": 4198501
+        },
+        {
+          "off": 6766806,
+          "tuned": 4421950,
+          "driver": 5120329
+        },
+        {
+          "tuned": 4580869,
+          "driver": 4828275,
+          "off": 6608406
+        }
+      ],
+      "attempts": 5,
+      "ratios": {
+        "off": 0.7306262660012112,
+        "tuned": 1.088333669564447
+      }
+    },
+    "official/vsynth/file": {
+      "groups": [
+        {
+          "off": 17370926,
+          "tuned": 17686236,
+          "driver": 21109178
+        },
+        {
+          "tuned": 16535592,
+          "driver": 20236651,
+          "off": 17333545
+        },
+        {
+          "driver": 20950509,
+          "off": 15461675,
+          "tuned": 16867542
+        },
+        {
+          "off": 15726461,
+          "tuned": 15614244,
+          "driver": 20515222
+        },
+        {
+          "tuned": 17255557,
+          "driver": 20759772,
+          "off": 16384822
+        }
+      ],
+      "attempts": 5,
+      "ratios": {
+        "off": 1.267012360585913,
+        "tuned": 1.2238237977811741
+      }
+    },
+    "git/encoder/rgb24": {
+      "groups": [
+        {
+          "off": 27550114,
+          "tuned": 29916055,
+          "driver": 47802140
+        },
+        {
+          "tuned": 29967839,
+          "driver": 47198061,
+          "off": 26116658
+        },
+        {
+          "driver": 48383465,
+          "off": 26496533,
+          "tuned": 29083975
+        },
+        {
+          "off": 25862022,
+          "tuned": 30009351,
+          "driver": 48037682
+        },
+        {
+          "tuned": 29333256,
+          "driver": 46435301,
+          "off": 27200893
+        }
+      ],
+      "attempts": 7,
+      "ratios": {
+        "off": 1.8072014037937014,
+        "tuned": 1.5978757894381461
+      }
+    },
+    "git/decoder/rgb-compressed": {
+      "groups": [
+        {
+          "off": 64279309,
+          "tuned": 23809657,
+          "driver": 27287940
+        },
+        {
+          "tuned": 23453356,
+          "driver": 28371769,
+          "off": 64488971
+        },
+        {
+          "driver": 27518431,
+          "off": 63732477,
+          "tuned": 23605339
+        },
+        {
+          "off": 64440589,
+          "tuned": 23495929,
+          "driver": 27286314
+        },
+        {
+          "tuned": 23408593,
+          "driver": 26884076,
+          "off": 64113141
+        }
+      ],
+      "attempts": 6,
+      "ratios": {
+        "off": 0.42452136503209764,
+        "tuned": 1.1613209249993903
+      }
+    },
+    "git/encode/file": {
+      "groups": [
+        {
+          "off": 18278060,
+          "tuned": 18018706,
+          "driver": 25453407
+        },
+        {
+          "tuned": 17697943,
+          "driver": 24143628,
+          "off": 17363750
+        },
+        {
+          "driver": 24260256,
+          "off": 16639115,
+          "tuned": 17682736
+        },
+        {
+          "off": 17417124,
+          "tuned": 17743415,
+          "driver": 24056922
+        },
+        {
+          "tuned": 18188367,
+          "driver": 24788924,
+          "off": 18156461
+        }
+      ],
+      "attempts": 5,
+      "ratios": {
+        "off": 1.3904616226333597,
+        "tuned": 1.3642053203584168
+      }
+    },
+    "git/decode/file": {
+      "groups": [
+        {
+          "off": 6605178,
+          "tuned": 4251994,
+          "driver": 4482114
+        },
+        {
+          "tuned": 4401608,
+          "driver": 4432757,
+          "off": 6893406
+        },
+        {
+          "driver": 4415206,
+          "off": 6562542,
+          "tuned": 4256413
+        },
+        {
+          "off": 6806925,
+          "tuned": 4232343,
+          "driver": 4420013
+        },
+        {
+          "tuned": 4333884,
+          "driver": 4471873,
+          "off": 6395207
+        }
+      ],
+      "attempts": 5,
+      "ratios": {
+        "off": 0.6727889893885631,
+        "tuned": 1.0373067651094947
+      }
+    },
+    "git/vsynth/file": {
+      "groups": [
+        {
+          "off": 16134990,
+          "tuned": 16695228,
+          "driver": 19851446
+        },
+        {
+          "tuned": 16698866,
+          "driver": 20144017,
+          "off": 15591798
+        },
+        {
+          "driver": 19922973,
+          "off": 15618261,
+          "tuned": 16163407
+        },
+        {
+          "off": 15551954,
+          "tuned": 16307268,
+          "driver": 20314829
+        },
+        {
+          "tuned": 16381026,
+          "driver": 20945796,
+          "off": 15875323
+        }
+      ],
+      "attempts": 5,
+      "ratios": {
+        "off": 1.2919624151108167,
+        "tuned": 1.2325973725712656
+      }
+    }
+  },
+  "controlled_codegen": {
+    "encoder/rgb24": {
+      "attempts": 7,
+      "accepted": 7,
+      "versus_tuned": {
+        "driver": 1.5915630167426584,
+        "default-inline": 1.1026989793260042,
+        "outlined": 1.1466979948500113,
+        "external": 1.0132163736218682,
+        "o3": 1.757468426434988
+      }
+    },
+    "decoder/rgb-compressed": {
+      "attempts": 8,
+      "accepted": 7,
+      "versus_tuned": {
+        "driver": 1.1598640172424661,
+        "default-inline": 0.9551099938484331,
+        "outlined": 1.0687205525533772,
+        "external": 1.025887047221567,
+        "o3": 1.0511773730521246
+      }
+    },
+    "encode/file": {
+      "attempts": 8,
+      "accepted": 7,
+      "versus_tuned": {
+        "driver": 1.4017721014844193,
+        "default-inline": 1.0790998106899976,
+        "outlined": 1.2752313377178919,
+        "external": 1.0730967614243367,
+        "o3": 1.510660663571928
+      }
+    },
+    "decode/file": {
+      "attempts": 7,
+      "accepted": 7,
+      "versus_tuned": {
+        "driver": 1.0663211847039211,
+        "default-inline": 1.0055734757087555,
+        "outlined": 1.0007814453990351,
+        "external": 1.0246800420952575,
+        "o3": 1.0508863255014336
+      }
+    },
+    "vsynth/file": {
+      "attempts": 8,
+      "accepted": 7,
+      "versus_tuned": {
+        "driver": 1.2647434680142904,
+        "default-inline": 1.068487960515834,
+        "outlined": 1.088911474006238,
+        "external": 1.0757326836350287,
+        "o3": 1.357295943055957
+      }
+    }
+  },
+  "projected_row_pilot": {
+    "encoder/rgb24": {
+      "off": 1.3948413600205014,
+      "tuned": 1.2685288826717591,
+      "driver": 0.7946978800864488
+    },
+    "encoder/pal8": {
+      "off": 1.3535831744758675,
+      "tuned": 1.2341663657775461,
+      "driver": 0.7938879646137866
+    },
+    "decoder/rgb-compressed": {
+      "off": 0.3678143756147364,
+      "tuned": 0.9988161971895941,
+      "driver": 0.857869446467433
+    },
+    "encode/file": {
+      "off": 1.0130238814959724,
+      "tuned": 0.9941199167946274,
+      "driver": 0.7161406971333983
+    },
+    "encode/pipe": {
+      "off": 1.0142544733791254,
+      "tuned": 1.0008952731561043,
+      "driver": 0.8031863333129636
+    },
+    "decode/file": {
+      "off": 0.6960154504611982,
+      "tuned": 1.1255332828882614,
+      "driver": 1.0542781406971682
+    },
+    "vsynth/file": {
+      "off": 1.0399815519789617,
+      "tuned": 0.9799078456457645,
+      "driver": 0.7961742949984277
+    }
+  },
+  "otherwise_identical_previous_callbacks": {
+    "official": {
+      "encoder/rgb24": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9951451843390375
+      },
+      "encode/file": {
+        "accepted": 12,
+        "attempts": 14,
+        "ratio": 0.9139593962610885
+      },
+      "encode/pipe": {
+        "accepted": 12,
+        "attempts": 14,
+        "ratio": 0.9300231286968814
+      },
+      "decode/file": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9695223442465558
+      },
+      "decode/pipe": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9738170069295334
+      },
+      "vsynth/file": {
+        "accepted": 12,
+        "attempts": 13,
+        "ratio": 0.9386890437688656
+      }
+    },
+    "git": {
+      "encoder/rgb24": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9616841829791687
+      },
+      "encode/file": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.8911462490737521
+      },
+      "encode/pipe": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9248967068891794
+      },
+      "decode/file": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9736952628709652
+      },
+      "decode/pipe": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9783362064247404
+      },
+      "vsynth/file": {
+        "accepted": 12,
+        "attempts": 12,
+        "ratio": 0.9219925342394706
+      }
+    }
+  }
+}

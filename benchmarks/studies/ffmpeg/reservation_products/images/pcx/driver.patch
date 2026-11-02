@@ -1,0 +1,1057 @@
+diff --git a/core/std/signed_divmod.vive b/core/std/signed_divmod.vive
+index 5f5c637..f7fd3c8 100644
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+diff --git a/ports/ffmpeg/avutil/rational/reduce.vive b/ports/ffmpeg/avutil/rational/reduce.vive
+index b283b67..99dbcfa 100644
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -1,29 +1,12 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
+ # See ../../upstream/licenses/COPYING.LGPLv2.1.
+-
+-# C's signed quotient rounds towards zero. A word retains the magnitude of
+-# INT64_MIN without invoking a signed negation in the native adapter.
+-private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
+-  locals am:word bm:word n:word d:word sign:word
+-  sar am a 63 64
+-  sar bm b 63 64
+-  xor n a am
+-  sub n n am
+-  xor d b bm
+-  sub d d bm
+-  divmod q r n d ?
+-  xor sign am bm
+-  xor q q sign
+-  sub q q sign
+-  xor r r am
+-  sub r r am
+-  return ok
+-end
++import storage
++import ../../../../core/std/signed_divmod.vive
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+-private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++proc rat_gcd in a:word b:word g?:word ok = g err =
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -34,16 +17,42 @@ absolute:
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
+   return ok
++one:
++  set g 1
++  return ok
+ take_a:
+   set g a
+   return ok
+@@ -68,13 +77,32 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok =
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
+-  call rat_divmod n p quo residue ?
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
++  call signed_divmod n p quo residue ?
+   set n quo
+   drop quo
+   drop residue
+-  call rat_divmod d p quo residue ?
++  call signed_divmod d p quo residue ?
+   set d quo
+   drop quo
+   drop residue
+@@ -95,7 +123,7 @@ approximate:
+ convergent:
+   eq d 0 -> best step
+ step:
+-  call rat_divmod n d quo residue ?
++  call signed_divmod n d quo residue ?
+   set q quo
+   drop quo
+   set rem residue
+@@ -122,7 +150,7 @@ limit:
+   eq curN 0 -> limit_den limit_num
+ limit_num:
+   sub scratch max oldN
+-  call rat_divmod scratch curN quo residue ?
++  call signed_divmod scratch curN quo residue ?
+   set cap quo
+   drop quo
+   drop residue
+@@ -130,7 +158,7 @@ limit_den:
+   eq curD 0 -> choose den_cap
+ den_cap:
+   sub scratch max oldD
+-  call rat_divmod scratch curD quo residue ?
++  call signed_divmod scratch curD quo residue ?
+   set bound quo
+   drop quo
+   drop residue
+@@ -169,10 +197,21 @@ end
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+-  call rat_divmod ad g q rem ?
++  call signed_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+diff --git a/ports/ffmpeg/avutil/systematic_palette.vive b/ports/ffmpeg/avutil/systematic_palette.vive
+new file mode 100644
+index 0000000..72d35c3
+--- /dev/null
++++ b/ports/ffmpeg/avutil/systematic_palette.vive
+@@ -0,0 +1,53 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# Select RGB8, BGR8, RGB4_BYTE, BGR4_BYTE or gray in that order.
++# Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
++# RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
++proc ff_systematic_rgb in fmt:word index:word color?:word ok = color err =
++  locals red:word green:word blue:word
++  eq fmt 0 -> rgb8 isbgr8
++isbgr8: eq fmt 1 -> bgr8 isrgb4
++isrgb4: eq fmt 2 -> rgb4 isbgr4
++isbgr4: eq fmt 3 -> bgr4 gray
++rgb8: shr red index 5
++  mul red red 36
++  shr green index 2
++  and green green 7
++  mul green green 36
++  and blue index 3
++  mul blue blue 85
++  jump pack
++bgr8: shr blue index 6
++  mul blue blue 85
++  shr green index 3
++  and green green 7
++  mul green green 36
++  and red index 7
++  mul red red 36
++  jump pack
++rgb4: shr red index 3
++  mul red red 255
++  and blue index 1
++  mul blue blue 255
++  jump green4
++bgr4: shr blue index 3
++  mul blue blue 255
++  and red index 1
++  mul red red 255
++green4: shr green index 1
++  and green green 3
++  mul green green 85
++  jump pack
++gray: eq fmt 4 ?
++  set red index
++  set green index
++  set blue index
++pack: shl red red 16
++  shl green green 8
++  add red red green
++  add red red blue
++  and color red 0xffffff
++  return ok
++end
++
+diff --git a/ports/ffmpeg/bmp/encode.vive b/ports/ffmpeg/bmp/encode.vive
+index f3007ec..0765eec 100644
+--- a/ports/ffmpeg/bmp/encode.vive
++++ b/ports/ffmpeg/bmp/encode.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import ../../../core/std/byte_ranges.vive
++import ../avutil/systematic_palette.vive
+ import ../../../core/std/strided_copy.vive
+ import ../../../core/std/byte_swap.vive
+ 
+@@ -72,58 +73,10 @@ proc bmp_encode_header in dst:mutbytes fmt:word width:word height:word header:wo
+   return ok
+ end
+ 
+-# Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
+-# RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
+-private proc bmp_systematic in fmt:word index:word color?:word ok = color err =
+-  locals red:word green:word blue:word
+-  eq fmt 5 -> rgb8 isbgr8
+-isbgr8: eq fmt 6 -> bgr8 isrgb4
+-isrgb4: eq fmt 7 -> rgb4 isbgr4
+-isbgr4: eq fmt 8 -> bgr4 gray
+-rgb8: shr red index 5
+-  mul red red 36
+-  shr green index 2
+-  and green green 7
+-  mul green green 36
+-  and blue index 3
+-  mul blue blue 85
+-  jump pack
+-bgr8: shr blue index 6
+-  mul blue blue 85
+-  shr green index 3
+-  and green green 7
+-  mul green green 36
+-  and red index 7
+-  mul red red 36
+-  jump pack
+-rgb4: shr red index 3
+-  mul red red 255
+-  and blue index 1
+-  mul blue blue 255
+-  jump green4
+-bgr4: shr blue index 3
+-  mul blue blue 255
+-  and red index 1
+-  mul red red 255
+-green4: shr green index 1
+-  and green green 3
+-  mul green green 85
+-  jump pack
+-gray: set red index
+-  set green index
+-  set blue index
+-pack: shl red red 16
+-  shl green green 8
+-  add red red green
+-  add red red blue
+-  and color red 0xffffff
+-  return ok
+-end
+-
+ # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
+ # The mono palette and 16-bit masks are format data.
+ proc bmp_encode_palette in src:bytes dst:mutbytes fmt:word big:word ok = err =
+-  locals n:word i:word offset:word color:word at:word
++  locals n:word i:word offset:word color:word at:word kind:word
+   set n fmt
+   call bmp_entries n ?
+   set i 0
+@@ -133,7 +86,8 @@ loop: lt i n else done
+ is444: eq fmt 4 -> rgb444 ismono
+ ismono: eq fmt 11 -> mono from_palette
+ from_palette: eq fmt 10 -> native systematic
+-systematic: call bmp_systematic fmt i color ?
++systematic: sub kind fmt 5
++  call ff_systematic_rgb kind i color ?
+   jump store
+ rgb565: select.eq color i 0 0xf800 0x001f
+   select.eq color i 1 0x07e0 color
+diff --git a/ports/ffmpeg/pcx/build.py b/ports/ffmpeg/pcx/build.py
+index 09a5952..7e972b4 100644
+--- a/ports/ffmpeg/pcx/build.py
++++ b/ports/ffmpeg/pcx/build.py
+@@ -5,8 +5,8 @@ from shutil import copyfile
+ from avutil.local_exports import archive_exports, embed_exports
+ 
+ HERE = Path(__file__).resolve().parent
+-DECODE = ('pcx_read_header', 'pcx_unpack_line', 'pcx_expand_row', 'pcx_read_palette')
+-ENCODE = ('pcx_encode_layout', 'pcx_write_header', 'pcx_write_palette', 'pcx_pack_line')
++DECODE = ('pcx_decode_rows', 'pcx_read_palette')
++ENCODE = ('pcx_begin_image', 'pcx_finish_palette', 'pcx_pack_line')
+ 
+ 
+ def library(out, native, cc, runtime):
+@@ -17,13 +17,24 @@ def library(out, native, cc, runtime):
+         copyfile(HERE / name, include / target)
+     for name in ('vive_filter_planes.h', 'vive_filter_view.h'):
+         copyfile(HERE.parent / 'avfilter/planes' / name, include / name)
+-    copyfile(HERE.parent / 'avutil/frame_row.h', include / 'frame_row.h')
++    for name in ('frame_row.h', 'overlap_view.h'):
++        copyfile(HERE.parent / 'avutil' / name, include / name)
+     std = HERE.parents[2] / 'core/std'
+     embed_exports(include / 'pcx_view.h', native, runtime, 'VIVE_PCX_VIEW_BODY', 'pcx_vive.h',
+-                  [(std / 'strided_range.vive', ('byte_rows_within',), ())])
++                  [(std / 'strided_range.vive', ('byte_rows_within',), ()),
++                   (std / 'strided_copy.vive', ('byte_rows_readable',), ())])
++    for role in ('decode', 'encode'):
++        driver = HERE / (role + '.vive')
++        embed_exports(include / ('pcx_' + role + '.h'), native, runtime,
++                      'VIVE_PCX_' + role.upper() + '_BODY', 'pcx_vive.h',
++                      [(driver, ('pcx_' + role + '_frame_checked',), True)],
++                      inline_private=(driver,))
+     header, rows = HERE / 'header.vive', HERE / 'rows.vive'
++    raster, payload = HERE / 'raster.vive', HERE / 'payload.vive'
+     return archive_exports(out, native, runtime, cc, 'include/pcx_vive.h', 'libvive_pcx.a',
+                            [(header, ('pcx_read_header', 'pcx_read_palette', 'pcx_encode_layout',
+                                       'pcx_write_header', 'pcx_write_palette'), ()),
+-                            (rows, ('pcx_unpack_line', 'pcx_expand_row', 'pcx_pack_line'), ())],
+-                           inline_private=(header, rows))
++                            (rows, ('pcx_unpack_line', 'pcx_expand_row', 'pcx_pack_line'), ()),
++                            (raster, ('pcx_decode_rows',), ()),
++                            (payload, ('pcx_begin_image', 'pcx_finish_palette'), ())],
++                           inline_private=(header, rows, payload))
+diff --git a/ports/ffmpeg/pcx/decode.h b/ports/ffmpeg/pcx/decode.h
+index 28d83d5..a178781 100644
+--- a/ports/ffmpeg/pcx/decode.h
++++ b/ports/ffmpeg/pcx/decode.h
+@@ -1,82 +1,93 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define VIVE_PCX_DECODER_HOST
++#include VIVE_PCX_DECODE_BODY
+ #include "pcx_view.h"
+ 
++typedef struct {
++    AVCodecContext *ctx;
++    AVFrame *frame;
++    int *got;
++    AVPacket *packet;
++    VivePlaneView image, palette;
++} PcxDecoder;
++
++static inline bool ff_vive_pcx_get_frame(uint64_t job, uint64_t width, uint64_t height,
++                                         uint64_t rgb, uint64_t xdpi, uint64_t ydpi, uint64_t *code)
++{
++    PcxDecoder *s = (PcxDecoder *)(uintptr_t)job;
++    s->ctx->sample_aspect_ratio = (AVRational){ xdpi, ydpi };
++    s->ctx->pix_fmt = rgb ? AV_PIX_FMT_RGB24 : AV_PIX_FMT_PAL8;
++    int ret = ff_set_dimensions(s->ctx, width, height);
++    if (ret >= 0)
++        ret = ff_get_buffer(s->ctx, s->frame, 0);
++    return ret >= 0 || pcx_error(ret, code);
++}
++
++static inline bool ff_vive_pcx_project_frame(uint64_t job, uint64_t active, uint64_t height,
++                                             uint64_t palette_bytes)
++{
++    PcxDecoder *s = (PcxDecoder *)(uintptr_t)job;
++    AVPacket *pkt = s->packet;
++    return ff_vive_project_plane(&s->image, s->frame, 0, active, height, VIVE_PLANE_WRITE) &&
++           pcx_plane_disjoint(&s->image, pkt->data, pkt->size) &&
++           (!palette_bytes || (ff_vive_project_plane(&s->palette, s->frame, 1, palette_bytes, 1, VIVE_PLANE_WRITE) &&
++                        pcx_plane_disjoint(&s->palette, pkt->data, pkt->size) &&
++                        pcx_plane_disjoint(&s->image, s->palette.top, s->palette.width)));
++}
++
++static inline bool ff_vive_pcx_frame_rows(uint64_t job, uint64_t start, uint64_t end, uint64_t scratch,
++                                          uint64_t w, uint64_t h, uint64_t bits, uint64_t planes,
++                                          uint64_t pitch, uint64_t *used, uint64_t *code)
++{
++    PcxDecoder *s = (PcxDecoder *)(uintptr_t)job;
++    AVPacket *pkt = s->packet;
++    const VivePlaneView *v = &s->image;
++    if (start > end || end > pkt->size)
++        return pcx_error(AVERROR_INVALIDDATA, code);
++    uint8_t *line = scratch ? av_malloc(scratch) : NULL;
++    if (scratch && !line)
++        return pcx_error(AVERROR(ENOMEM), code);
++    FFViveOverlapView r = pcx_split_plane(v, pkt->data, pkt->size);
++    bool ok = vive_pcx_decode_rows(pkt->data + start, end - start,
++                                  (uint8_t *)r.prefix, r.before, (uint8_t *)r.suffix, r.after, line, scratch,
++                                  (uintptr_t)v->top - v->low, v->stride, r.before + r.shared,
++                                  w, h, bits, planes, pitch, v->width, used);
++    av_free(line);
++    return ok || pcx_error(AVERROR_INVALIDDATA, code);
++}
++
++static inline bool ff_vive_pcx_frame_palette(uint64_t job, uint64_t at, uint64_t length, uint64_t count)
++{
++    PcxDecoder *s = (PcxDecoder *)(uintptr_t)job;
++    return at <= s->packet->size && length <= s->packet->size - at &&
++           vive_pcx_read_palette(s->packet->data + at, length, s->palette.top, s->palette.width, count, HAVE_BIGENDIAN);
++}
++
++static inline bool ff_vive_pcx_publish_frame(uint64_t job)
++{
++    PcxDecoder *s = (PcxDecoder *)(uintptr_t)job;
++    s->frame->pict_type = AV_PICTURE_TYPE_I;
++    *s->got = 1;
++    return true;
++}
++
++static inline bool ff_vive_pcx_discard_frame(uint64_t job)
++{
++    PcxDecoder *s = (PcxDecoder *)(uintptr_t)job;
++    av_frame_unref(s->frame);
++    return true;
++}
++
+ static int pcx_decode_frame(AVCodecContext *ctx, AVFrame *frame, int *got, AVPacket *pkt)
+ {
+-    uint64_t width, height, bits, planes, pitch, compressed, xdpi, ydpi;
+-    const uint8_t *packet = pkt->data;
+-    size_t end = pkt->size, offset = 128;
+     if (pkt->buf) {
+-        size_t start = (uintptr_t)packet - (uintptr_t)pkt->buf->data;
+-        if (start > pkt->buf->size || end > pkt->buf->size - start)
++        size_t start = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++        if (start > pkt->buf->size || (size_t)pkt->size > pkt->buf->size - start)
+             return AVERROR_INVALIDDATA;
+     }
+-    if (!vive_pcx_read_header(packet, end, &width, &height, &bits, &planes,
+-                              &pitch, &compressed, &xdpi, &ydpi))
+-        return AVERROR_INVALIDDATA;
+-
+-    const bool rgb = planes == 3 && bits == 8;
+-    const bool extended = planes == 1 && bits == 8;
+-    ctx->sample_aspect_ratio = (AVRational){ xdpi, ydpi };
+-    ctx->pix_fmt = rgb ? AV_PIX_FMT_RGB24 : AV_PIX_FMT_PAL8;
+-    int ret = ff_set_dimensions(ctx, width, height);
+-    if (ret < 0 || (ret = ff_get_buffer(ctx, frame, 0)) < 0)
+-        return ret;
+-
+-    uint8_t *line = NULL;
+-    size_t line_size = planes * pitch;
+-    size_t active = rgb ? 3 * width : width;
+-    VivePlaneView image, palette;
+-    ret = AVERROR_INVALIDDATA;
+-    if (!ff_vive_project_plane(&image, frame, 0, active, height, VIVE_PLANE_WRITE) ||
+-        pcx_plane_overlaps(&image, packet, end))
+-        goto discard;
+-    if (!rgb && (!ff_vive_project_plane(&palette, frame, 1, 1024, 1, VIVE_PLANE_WRITE) ||
+-                 pcx_plane_overlaps(&palette, packet, end) ||
+-                 pcx_plane_overlaps(&image, palette.top, 1024)))
+-        goto discard;
+-    if (extended) {
+-        if (end < 128 + 769 || packet[end - 769] != 12) {
+-            if (!(ctx->err_recognition & AV_EF_EXPLODE))
+-                ret = pkt->size;
+-            goto discard;
+-        }
+-        end -= 769;
+-    }
+-    if (compressed) {
+-        line = av_malloc(line_size);
+-        if (!line) {
+-            ret = AVERROR(ENOMEM);
+-            goto discard;
+-        }
+-    }
+-    for (int y = 0; y < height; y++) {
+-        uint64_t used = line_size;
+-        const uint8_t *src = packet + offset;
+-        if (compressed) {
+-            if (!vive_pcx_unpack_line(src, end - offset, line, line_size, &used))
+-                goto discard;
+-            src = line;
+-        } else if (line_size > end - offset) {
+-            goto discard;
+-        }
+-        if (!vive_pcx_expand_row(src, line_size, image.top + ff_vive_row_offset(y, image.stride),
+-                                 active, width, bits, planes, pitch))
+-            goto discard;
+-        offset += used;
+-    }
+-    if (!rgb) {
+-        unsigned count = extended ? 256 : bits * planes == 1 ? 2 : 16;
+-        const uint8_t *colors = extended ? packet + end + 1 : packet + 16;
+-        if (!vive_pcx_read_palette(colors, extended ? 768 : 48, palette.top, 1024, count, HAVE_BIGENDIAN))
+-            goto discard;
+-    }
+-    frame->pict_type = AV_PICTURE_TYPE_I;
+-    *got = 1;
+-    av_free(line);
+-    return extended ? pkt->size : (int)offset;
+-discard:
+-    av_free(line);
+-    av_frame_unref(frame);
+-    return ret;
++    PcxDecoder job = { .ctx = ctx, .frame = frame, .got = got, .packet = pkt };
++    uint64_t code;
++    return vive_pcx_decode_frame_checked((uintptr_t)&job, pkt->data, pkt->size,
++                                         ctx->err_recognition & AV_EF_EXPLODE, AVERROR_INVALIDDATA, &code)
++           ? (int)(int64_t)code : AVERROR_BUG;
+ }
+diff --git a/ports/ffmpeg/pcx/decode.vive b/ports/ffmpeg/pcx/decode.vive
+new file mode 100644
+index 0000000..77aeafb
+--- /dev/null
++++ b/ports/ffmpeg/pcx/decode.vive
+@@ -0,0 +1,65 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import header.vive
++
++resource PcxFrame read owner:word
++
++private foreign trusted nounwind proc acquire c ff_vive_pcx_get_frame in job:word width:word height:word rgb:word xdpi:word ydpi:word code?:word ok = err = code
++private foreign trusted nounwind proc project c ff_vive_pcx_project_frame in job:word active:word height:word palette_bytes:word ok = err =
++private foreign trusted nounwind proc rows c ff_vive_pcx_frame_rows in job:word start:word end:word scratch:word width:word height:word bits:word planes:word pitch:word used?:word code?:word ok = used err = code
++private foreign trusted nounwind proc palette c ff_vive_pcx_frame_palette in job:word offset:word length:word count:word ok = err =
++private foreign trusted nounwind proc publish c ff_vive_pcx_publish_frame in job:word ok = err =
++private foreign trusted nounwind proc discard c ff_vive_pcx_discard_frame in job:word ok = err =
++
++# Once acquired, the frame is either published or discarded once. A missing
++# 256-color trailer consumes a packet without a frame unless explode is set.
++proc pcx_decode_frame_checked in job:word packet:bytes strict:word invalid:word code?:word ok = code err =
++  locals w?:word h?:word b?:word p?:word pitch?:word packed?:word xdpi?:word ydpi?:word rgb:word active:word colors:word palette_bytes:word scratch:word needed:word room:word end:word size:word offset:word length:word marker:word used?:word owner:word frame:PcxFrame
++  call pcx_read_header packet w h b p pitch packed xdpi ydpi else bad_header
++  bytes.len size packet
++  eq packed 0 -> raw_size format
++raw_size: mul needed p pitch
++  mul needed needed h
++  sub room size 68
++  le needed room else bad_header
++format: select.eq rgb p 3 1 0
++  select.eq rgb b 8 rgb 0
++  select.eq active rgb 1 3 1
++  mul active active w
++  mul colors b p
++  select.eq colors colors 1 2 16
++  eq b 8 -> eight layout
++eight: select.eq colors rgb 1 0 256
++layout: call acquire job w h rgb xdpi ydpi code else done
++  set owner job
++  pack frame owner
++  select.eq palette_bytes colors 0 0 1024
++  call project job active h palette_bytes else invalid_frame
++  set end size
++  set offset 16
++  set length 48
++  eq colors 256 else scan
++  le 897 size else missing
++  sub end size 769
++  add offset end 1
++  set length 768
++scan: mul scratch p pitch
++  select.eq scratch packed 0 0 scratch
++  call rows job 128 end scratch w h b p pitch used code else cancel
++  eq colors 256 -> check_marker has_palette
++check_marker: bytes.load marker packet end else invalid_frame
++  eq marker 12 else missing
++has_palette: eq colors 0 -> complete apply_palette
++apply_palette: call palette job offset length colors else invalid_frame
++complete: add code used 128
++  select.eq code colors 256 size code
++  unpack frame owner
++  call publish owner -> done done
++missing: eq strict 0 else invalid_frame
++  set code size
++  jump cancel
++invalid_frame: set code invalid
++cancel: unpack frame owner
++  call discard owner -> done done
++bad_header: set code invalid
++done: return ok
++end
+diff --git a/ports/ffmpeg/pcx/encode.h b/ports/ffmpeg/pcx/encode.h
+index dfc7ca2..3c64260 100644
+--- a/ports/ffmpeg/pcx/encode.h
++++ b/ports/ffmpeg/pcx/encode.h
+@@ -1,87 +1,108 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
++#define VIVE_PCX_ENCODER_HOST
++#include VIVE_PCX_ENCODE_BODY
+ #include "pcx_view.h"
+ #include "libavcodec/internal.h"
++#include "frame_row.h"
+ 
+-static int pcx_encode_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *frame, int *got)
+-{
+-    static const uint32_t mono[16] = { 0, 0xffffff };
+-    uint32_t systematic[256];
+-    const uint8_t *colors = NULL;
+-    size_t color_bytes = 0;
+-    unsigned planes = 1, bits = 8;
++typedef struct {
++    AVCodecContext *ctx;
++    AVPacket *packet;
++    const AVFrame *frame;
++    int *got;
+     VivePlaneView image, palette;
+-    switch (ctx->pix_fmt) {
+-    case AV_PIX_FMT_RGB24:
+-        planes = 3;
+-        break;
+-    case AV_PIX_FMT_MONOBLACK:
+-        bits = 1;
+-        colors = (const uint8_t *)mono;
+-        color_bytes = sizeof(mono);
+-        break;
+-    case AV_PIX_FMT_PAL8:
+-        if (!ff_vive_project_plane(&palette, frame, 1, 1024, 1, VIVE_PLANE_READ))
+-            return AVERROR_INVALIDDATA;
+-        colors = palette.top;
+-        color_bytes = palette.width;
+-        break;
+-    case AV_PIX_FMT_RGB8:      case AV_PIX_FMT_BGR8:
+-    case AV_PIX_FMT_RGB4_BYTE: case AV_PIX_FMT_BGR4_BYTE:
+-    case AV_PIX_FMT_GRAY8:
+-        avpriv_set_systematic_pal2(systematic, ctx->pix_fmt);
+-        colors = (const uint8_t *)systematic;
+-        color_bytes = sizeof(systematic);
+-        break;
+-    default:
+-        return AVERROR(EINVAL);
+-    }
++} PcxEncoder;
++
++static inline bool ff_vive_pcx_project_input(uint64_t job, uint64_t active, uint64_t height,
++                                             uint64_t palette_bytes)
++{
++    PcxEncoder *s = (PcxEncoder *)(uintptr_t)job;
++    return ff_vive_project_plane(&s->image, s->frame, 0, active, height, VIVE_PLANE_READ) &&
++           (!palette_bytes || ff_vive_project_plane(&s->palette, s->frame, 1, palette_bytes, 1, VIVE_PLANE_READ));
++}
+ 
+-    uint64_t active, pitch, capacity;
+-    if (!vive_pcx_encode_layout(ctx->width, ctx->height, bits, planes, &active, &pitch, &capacity))
+-        return AVERROR(EINVAL);
+-    if (!ff_vive_project_plane(&image, frame, 0, active * planes, ctx->height, VIVE_PLANE_READ))
+-        return AVERROR_INVALIDDATA;
+-    /* Reuse clears the padding immediately. Growing the cache frees its
+-     * previous allocation. Neither operation may touch a live input view. */
+-    AVCodecInternal *internal = ctx->internal;
++static inline bool ff_vive_pcx_get_packet(uint64_t job, uint64_t capacity, uint64_t *code)
++{
++    PcxEncoder *s = (PcxEncoder *)(uintptr_t)job;
++    /* FFmpeg clears the cached packet's padding before returning it. A grow
++     * also frees the old allocation. Protect live input in either region. */
++    AVCodecInternal *internal = s->ctx->internal;
+     if (internal->byte_buffer) {
+         size_t touched = FFMIN(capacity + AV_INPUT_BUFFER_PADDING_SIZE, internal->byte_buffer_size);
+-        if (pcx_plane_overlaps(&image, internal->byte_buffer, touched) ||
+-            (ctx->pix_fmt == AV_PIX_FMT_PAL8 &&
+-             pcx_overlaps((uintptr_t)colors, color_bytes, (uintptr_t)internal->byte_buffer, touched)))
+-            return AVERROR_INVALIDDATA;
++        if (!pcx_plane_disjoint(&s->image, internal->byte_buffer, touched) ||
++            (s->palette.width && !pcx_plane_disjoint(&s->palette, internal->byte_buffer, touched)))
++            return pcx_error(AVERROR_INVALIDDATA, code);
+     }
+-    int ret = ff_alloc_packet(ctx, pkt, capacity);
+-    if (ret < 0)
+-        return ret;
++    int ret = ff_alloc_packet(s->ctx, s->packet, capacity);
++    return ret >= 0 || pcx_error(ret, code);
++}
++
++static inline bool ff_vive_pcx_packet_header(uint64_t job, uint64_t fmt, uint64_t w, uint64_t h,
++                                             uint64_t bits, uint64_t planes, uint64_t pitch, uint64_t xdpi, uint64_t ydpi)
++{
++    PcxEncoder *s = (PcxEncoder *)(uintptr_t)job;
++    AVPacket *pkt = s->packet;
+     size_t owned = pkt->size + (size_t)AV_INPUT_BUFFER_PADDING_SIZE;
+-    if (pcx_plane_overlaps(&image, pkt->data, owned) ||
+-        (colors && pcx_overlaps((uintptr_t)colors, color_bytes, (uintptr_t)pkt->data, owned))) {
+-        av_packet_unref(pkt);
+-        return AVERROR_INVALIDDATA;
+-    }
+-    int xdpi = ctx->sample_aspect_ratio.num, ydpi = ctx->sample_aspect_ratio.den;
+-    if (xdpi > 65535U || ydpi > 65535U)
+-        av_reduce(&xdpi, &ydpi, xdpi, ydpi, 65535);
+-    if (!vive_pcx_write_header(pkt->data, 128, colors, color_bytes, ctx->width, ctx->height,
+-                               bits, planes, pitch, (uint16_t)xdpi, (uint16_t)ydpi, HAVE_BIGENDIAN))
+-        return AVERROR_BUG;
+-    size_t at = 128;
+-    for (int y = 0; y < ctx->height; y++) {
+-        uint64_t written;
+-        const uint8_t *row = image.top + ff_vive_row_offset(y, image.stride);
+-        if (!vive_pcx_pack_line(row, image.width, pkt->data + at, capacity - at,
+-                                active, pitch, planes, &written))
+-            return AVERROR_BUG;
+-        at += written;
+-    }
+-    if (planes == 1 && bits == 8) {
+-        pkt->data[at++] = 12;
+-        if (!vive_pcx_write_palette(colors, color_bytes, pkt->data + at, capacity - at, 256, HAVE_BIGENDIAN))
+-            return AVERROR_BUG;
+-        at += 768;
++    return pcx_plane_disjoint(&s->image, pkt->data, owned) &&
++           (!s->palette.width || pcx_plane_disjoint(&s->palette, pkt->data, owned)) &&
++           vive_pcx_begin_image(pkt->data, pkt->size, fmt, w, h, bits, planes, pitch, xdpi, ydpi);
++}
++
++static inline bool ff_vive_pcx_pack_row(uint64_t job, uint64_t y, uint64_t at,
++                                        uint64_t active, uint64_t pitch, uint64_t planes, uint64_t *written)
++{
++    PcxEncoder *s = (PcxEncoder *)(uintptr_t)job;
++    AVPacket *pkt = s->packet;
++    const VivePlaneView *v = &s->image;
++    return y < v->rows && at <= pkt->size &&
++           vive_pcx_pack_line(v->top + ff_vive_row_offset(y, v->stride), v->width,
++                              pkt->data + at, pkt->size - at, active, pitch, planes, written);
++}
++
++static inline bool ff_vive_pcx_packet_palette(uint64_t job, uint64_t fmt, uint64_t at, uint64_t *written)
++{
++    PcxEncoder *s = (PcxEncoder *)(uintptr_t)job;
++    return vive_pcx_finish_palette(s->palette.top, s->palette.width, s->packet->data,
++                                   s->packet->size, fmt, at, HAVE_BIGENDIAN, written);
++}
++
++static inline bool ff_vive_pcx_publish_packet(uint64_t job, uint64_t used)
++{
++    PcxEncoder *s = (PcxEncoder *)(uintptr_t)job;
++    s->packet->size = used;
++    *s->got = 1;
++    return true;
++}
++
++static inline bool ff_vive_pcx_discard_packet(uint64_t job)
++{
++    PcxEncoder *s = (PcxEncoder *)(uintptr_t)job;
++    av_packet_unref(s->packet);
++    return true;
++}
++
++/* Translate the host's AVPixelFormat enum to the checked codec's format tags. */
++static unsigned pcx_input_format(enum AVPixelFormat fmt)
++{
++    switch (fmt) {
++    case AV_PIX_FMT_RGB8:      return 0;
++    case AV_PIX_FMT_BGR8:      return 1;
++    case AV_PIX_FMT_RGB4_BYTE: return 2;
++    case AV_PIX_FMT_BGR4_BYTE: return 3;
++    case AV_PIX_FMT_GRAY8:     return 4;
++    case AV_PIX_FMT_RGB24:     return 5;
++    case AV_PIX_FMT_PAL8:      return 6;
++    case AV_PIX_FMT_MONOBLACK: return 7;
++    default:                   return 8;
+     }
+-    pkt->size = at;
+-    *got = 1;
+-    return 0;
++}
++
++static int pcx_encode_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *frame, int *got)
++{
++    PcxEncoder job = { .ctx = ctx, .packet = pkt, .frame = frame, .got = got };
++    uint64_t code;
++    return vive_pcx_encode_frame_checked((uintptr_t)&job, pcx_input_format(ctx->pix_fmt), ctx->width,
++                                         ctx->height, ctx->sample_aspect_ratio.num, ctx->sample_aspect_ratio.den,
++                                         AVERROR(EINVAL), AVERROR_INVALIDDATA, &code)
++           ? (int)(int64_t)code : AVERROR_BUG;
+ }
+diff --git a/ports/ffmpeg/pcx/encode.vive b/ports/ffmpeg/pcx/encode.vive
+new file mode 100644
+index 0000000..70f679e
+--- /dev/null
++++ b/ports/ffmpeg/pcx/encode.vive
+@@ -0,0 +1,55 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import header.vive
++import ../avutil/rational/reduce.vive
++
++resource PcxPacket read owner:word
++
++private foreign trusted nounwind proc project c ff_vive_pcx_project_input in job:word active:word height:word palette_bytes:word ok = err =
++private foreign trusted nounwind proc acquire c ff_vive_pcx_get_packet in job:word capacity:word code?:word ok = err = code
++private foreign trusted nounwind proc header c ff_vive_pcx_packet_header in job:word fmt:word width:word height:word bits:word planes:word pitch:word xdpi:word ydpi:word ok = err =
++private foreign trusted nounwind proc row c ff_vive_pcx_pack_row in job:word y:word at:word active:word pitch:word planes:word written?:word ok = written err =
++private foreign trusted nounwind proc trailer c ff_vive_pcx_packet_palette in job:word fmt:word at:word written?:word ok = written err =
++private foreign trusted nounwind proc publish c ff_vive_pcx_publish_packet in job:word used:word ok = err =
++private foreign trusted nounwind proc discard c ff_vive_pcx_discard_packet in job:word ok = err =
++
++proc pcx_encode_frame_checked in job:word fmt:word width:word height:word xdpi:word ydpi:word bad_layout:word invalid:word code?:word ok = code err =
++  locals bits:word planes:word row_bytes:word palette_bytes:word active?:word pitch?:word capacity?:word xr?:word yr?:word exact?:word written?:word y:word at:word owner:word packet:PcxPacket
++  lt fmt 8 else bad_format
++  select.eq bits fmt 7 1 8
++  select.eq planes fmt 5 3 1
++  call pcx_encode_layout width height bits planes active pitch capacity else bad_format
++  select.eq palette_bytes fmt 6 1024 0
++  mul row_bytes active planes
++  call project job row_bytes height palette_bytes else bad_input
++  le xdpi 65535 else reduce
++  le ydpi 65535 -> alloc reduce
++reduce: call av_reduce xdpi ydpi 65535 xr yr exact else bad_format
++  and xdpi xr 65535
++  and ydpi yr 65535
++alloc: call acquire job capacity code else done
++  set owner job
++  pack packet owner
++  call header job fmt width height bits planes pitch xdpi ydpi else cancel
++  set at 128
++  set y 0
++scan: lt y height else palette
++  call row job y at active pitch planes written else cancel
++  add at at written
++  drop written
++  add y y 1
++  jump scan
++palette: eq bits 8 else complete
++  eq planes 1 else complete
++  call trailer job fmt at written else cancel
++  set at written
++complete: unpack packet owner
++  set code 0
++  call publish owner at -> done done
++cancel: unpack packet owner
++  set code invalid
++  call discard owner -> done done
++bad_format: set code bad_layout
++  return ok
++bad_input: set code invalid
++done: return ok
++end
+diff --git a/ports/ffmpeg/pcx/header.vive b/ports/ffmpeg/pcx/header.vive
+index 441d7ca..ec8218d 100644
+--- a/ports/ffmpeg/pcx/header.vive
++++ b/ports/ffmpeg/pcx/header.vive
+@@ -95,8 +95,8 @@ loop: lt i count else done
+ done: return ok
+ end
+ 
+-proc pcx_write_header in dst:mutbytes palette:bytes width:word height:word bits:word planes:word pitch:word xdpi:word ydpi:word big:word ok = err =
+-  locals w:word h:word entries:word
++proc pcx_header_fields in dst:mutbytes width:word height:word bits:word planes:word pitch:word xdpi:word ydpi:word ok = err =
++  locals w:word h:word
+   call byte_fill dst 0 128 0 ?
+   bytes.write dst 0 u24be 0x0a0501 ?
+   bytes.store dst 3 bits ?
+@@ -108,6 +108,12 @@ proc pcx_write_header in dst:mutbytes palette:bytes width:word height:word bits:
+   bytes.write dst 14 u16le ydpi ?
+   bytes.store dst 65 planes ?
+   bytes.write dst 66 u16le pitch ?
++  return ok
++end
++
++proc pcx_write_header in dst:mutbytes palette:bytes width:word height:word bits:word planes:word pitch:word xdpi:word ydpi:word big:word ok = err =
++  locals entries:word
++  call pcx_header_fields dst width height bits planes pitch xdpi ydpi ?
+   bytes.len entries palette
+   eq entries 0 -> done colors
+ colors: call pcx_write_palette palette dst[16,48] 16 big ?
+diff --git a/ports/ffmpeg/pcx/payload.vive b/ports/ffmpeg/pcx/payload.vive
+new file mode 100644
+index 0000000..2320910
+--- /dev/null
++++ b/ports/ffmpeg/pcx/payload.vive
+@@ -0,0 +1,39 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import header.vive
++import ../avutil/systematic_palette.vive
++
++# fmt 0..4 are systematic palettes, 5 is RGB24, 6 is caller PAL8, and 7
++# is monochrome. FFmpeg colors are native ARGB words. PCX stores RGB triples.
++private proc colors in src:bytes dst:mutbytes fmt:word big:word ok = err =
++  locals i:word at:word rgb?:word
++  eq fmt 6 -> native generated
++native: call pcx_write_palette src dst 256 big ?
++  return ok
++generated: set i 0
++  set at 0
++entry: lt i 256 else done
++  call ff_systematic_rgb fmt i rgb ?
++  bytes.write dst at u24be rgb ?
++  drop rgb
++  add i i 1
++  add at at 3
++  jump entry
++done: return ok
++end
++
++proc pcx_begin_image in dst:mutbytes fmt:word width:word height:word bits:word planes:word pitch:word xdpi:word ydpi:word ok = err =
++  call pcx_header_fields dst width height bits planes pitch xdpi ydpi ?
++  eq fmt 7 else done
++  bytes.write dst 19 u24be 0xffffff ?
++done: return ok
++end
++
++proc pcx_finish_palette in palette:bytes dst:mutbytes fmt:word pos:word big:word written?:word ok = written err =
++  bytes.store dst pos 12 ?
++  add pos pos 1
++  call colors palette dst[pos,768] fmt big ?
++  # The indexed header carries the same first sixteen RGB triples.
++  call byte_move dst pos 16 48 ?
++  add written pos 768
++  return ok
++end
+diff --git a/ports/ffmpeg/pcx/pcx_view.h b/ports/ffmpeg/pcx/pcx_view.h
+index b18ef30..c6efe85 100644
+--- a/ports/ffmpeg/pcx/pcx_view.h
++++ b/ports/ffmpeg/pcx/pcx_view.h
+@@ -3,21 +3,23 @@
+ #define VIVE_PLANE_ROWS vive_byte_rows_within
+ #define VIVE_PLANE_ROWS_LOCAL
+ #include "vive_filter_view.h"
+-#include "frame_row.h"
++#include "overlap_view.h"
+ 
+-static bool pcx_overlaps(uintptr_t a, size_t n, uintptr_t b, size_t m)
++static inline FFViveOverlapView pcx_split_plane(const VivePlaneView *v, uint8_t *base, size_t size)
+ {
+-    return a < b ? b - a < n : a - b < m;
++    size_t step = v->stride < 0 ? -(int64_t)v->stride : v->stride;
++    return ff_vive_overlap_view((const uint8_t *)v->low, (v->rows - 1) * step + v->width, base, size);
+ }
+ 
+-static bool pcx_plane_overlaps(const VivePlaneView *view, const uint8_t *data, size_t n)
++static inline bool pcx_plane_disjoint(const VivePlaneView *v, uint8_t *base, size_t size)
+ {
+-    uintptr_t b = (uintptr_t)data;
+-    uint64_t pitch = view->stride < 0 ? -(int64_t)view->stride : view->stride;
+-    if (!pcx_overlaps(view->low, (view->rows - 1) * pitch + view->width, b, n))
+-        return false;
+-    for (int y = 0; y < view->rows; y++)
+-        if (pcx_overlaps((uintptr_t)view->top + ff_vive_row_offset(y, view->stride), view->width, b, n))
+-            return true;
++    FFViveOverlapView r = pcx_split_plane(v, base, size);
++    return !r.shared || vive_byte_rows_readable((uintptr_t)v->top - v->low, r.before, r.before + r.shared,
++                                               r.after, v->width, v->rows, v->stride);
++}
++
++static inline bool pcx_error(int value, uint64_t *code)
++{
++    *code = (int64_t)value;
+     return false;
+ }
+diff --git a/ports/ffmpeg/pcx/pcx_vive.h b/ports/ffmpeg/pcx/pcx_vive.h
+index 576a9c1..2269116 100644
+--- a/ports/ffmpeg/pcx/pcx_vive.h
++++ b/ports/ffmpeg/pcx/pcx_vive.h
+@@ -19,4 +19,28 @@ bool vive_pcx_write_header(uint8_t *, size_t, const uint8_t *, size_t,
+ bool vive_pcx_write_palette(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+ bool vive_pcx_pack_line(const uint8_t *, size_t, uint8_t *, size_t,
+                         uint64_t, uint64_t, uint64_t, uint64_t *);
++
++bool vive_pcx_decode_rows(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t *);
++bool vive_pcx_begin_image(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_pcx_finish_palette(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#if defined(VIVE_FFMPEG_HOST_PROTOTYPES_ONLY) && defined(VIVE_PCX_DECODER_HOST)
++static inline bool ff_vive_pcx_get_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_pcx_project_frame(uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_pcx_frame_rows(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                                         uint64_t, uint64_t, uint64_t *, uint64_t *);
++static inline bool ff_vive_pcx_frame_palette(uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_pcx_publish_frame(uint64_t);
++static inline bool ff_vive_pcx_discard_frame(uint64_t);
++#endif
++#if defined(VIVE_FFMPEG_HOST_PROTOTYPES_ONLY) && defined(VIVE_PCX_ENCODER_HOST)
++static inline bool ff_vive_pcx_project_input(uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_pcx_get_packet(uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_pcx_packet_header(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_pcx_pack_row(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_pcx_packet_palette(uint64_t, uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_pcx_publish_packet(uint64_t, uint64_t);
++static inline bool ff_vive_pcx_discard_packet(uint64_t);
+ #endif
+diff --git a/ports/ffmpeg/pcx/raster.vive b/ports/ffmpeg/pcx/raster.vive
+new file mode 100644
+index 0000000..1b571e7
+--- /dev/null
++++ b/ports/ffmpeg/pcx/raster.vive
+@@ -0,0 +1,47 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import rows.vive
++import ../../../core/std/strided_copy.vive
++
++private proc decode_row in src:bytes dst:mutbytes scratch:mutbytes width:word bits:word planes:word pitch:word line:word used?:word ok = used err =
++  locals n:word parsed?:word
++  bytes.len n scratch
++  eq n 0 -> raw packed
++packed: call pcx_unpack_line src scratch parsed ?
++  call pcx_expand_row scratch dst width bits planes pitch ?
++  set used parsed
++  return ok
++raw: call pcx_expand_row src[0,line] dst width bits planes pitch ?
++  set used line
++  return ok
++end
++
++# Prefix and suffix cover the actual output rows. Their gap may contain the
++# packet itself when a custom allocator shares the stride padding with input.
++proc pcx_decode_rows in src:bytes prefix:mutbytes suffix:mutbytes scratch:mutbytes first:word stride:word suffix_at:word width:word height:word bits:word planes:word pitch:word active:word consumed?:word ok = consumed err =
++  locals before:word after:word size:word line:word n:word row:word y:word at:word left:word start:word used?:word
++  bytes.len before prefix
++  bytes.len after suffix
++  call byte_rows_readable first before suffix_at after active height stride ?
++  bytes.len size src
++  mul line planes pitch
++  bytes.len n scratch
++  eq n 0 -> setup exact_scratch
++exact_scratch: eq n line ?
++setup: set row first
++  set at 0
++  set y 0
++next: lt y height else done
++  sub left size at
++  lt row before -> head tail
++head: call decode_row src[at,left] prefix[row,active] scratch width bits planes pitch line used ?
++  jump advance
++tail: sub start row suffix_at
++  call decode_row src[at,left] suffix[start,active] scratch width bits planes pitch line used ?
++advance: add at at used
++  drop used
++  add row row stride
++  add y y 1
++  jump next
++done: set consumed at
++  return ok
++end
