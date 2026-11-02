@@ -96,7 +96,10 @@
       "mpeg4-packed-scan",
       "mpeg4-packed-original-scan"
     ],
-    "scope": "The archive, wide byte-search and corrected caller-local cohorts timed complete AVBSF processing and remux. The fast scans replay the public marker-window boundaries, then the exact candidate locations and branches for the 58-byte configuration and all 15 packets of the recorded FATE AVI. Packet splitting, buffering and timestamps belong to the registered filter."
+    "scope": "The archive, wide byte-search and corrected caller-local cohorts timed complete AVBSF processing and remux. The fast scans replay the public marker-window boundaries, then the exact candidate locations and branches for the 58-byte configuration and all 15 packets of the recorded FATE AVI. Packet splitting, buffering and timestamps belong to the registered filter. The bounded filter command uses the original packed AVI packets.",
+    "studies": [
+      "ffmpeg-command-mpeg4-unpack"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/mjpegadump/wire.vive",
@@ -338,7 +341,11 @@
       "76214966a:ports/ffmpeg/bsf/packet.vive"
     ],
     "cases": [],
-    "scope": "Stock/selected public packet contents, release counts and allocation errors are recorded. The chomp source change replaces its padding scan; these tracked records supply no wall-time series."
+    "scope": "Conformance only. Stock/selected public packet contents, release counts and allocation errors are recorded. The chomp source change replaces its padding scan; these tracked records supply no wall-time series. Separate bounded commands time registered chomp and dump_extra on PCM packets.",
+    "studies": [
+      "ffmpeg-command-chomp",
+      "ffmpeg-command-dump-extra"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/adts.vive",
@@ -354,7 +361,7 @@
       "ports/ffmpeg/bsf/results/linux-x86_64/custody.json"
     ],
     "cases": [],
-    "scope": "The Linux comparison covers filter bytes, public state, retained packets and cleanup. These releases publish functional measurements."
+    "scope": "Conformance only. The Linux comparison covers filter bytes, public state, retained packets and cleanup. These releases publish functional measurements."
   },
   {
     "source": "ports/ffmpeg/bsf/pcm_rechunk/policy.vive",
@@ -368,7 +375,7 @@
       "ports/ffmpeg/bsf/pcm_rechunk/check.py"
     ],
     "cases": [],
-    "scope": "The published release explicitly records no performance measurement. The retained benchmark script is a runner, and the public 101-context comparison is functional evidence."
+    "scope": "Conformance only. The published release explicitly records no performance measurement. The retained benchmark script is a runner, and the public 101-context comparison is functional evidence."
   },
   {
     "source": "ports/ffmpeg/bsf/vp9_raw_reorder/order.vive",
@@ -382,7 +389,7 @@
       "ports/ffmpeg/bsf/vp9_raw_reorder/vp9_reorder_adapter.h"
     ],
     "cases": [],
-    "scope": "The tracked source and release describe packet ordering, buffer ownership and registered integration. A timing cohort is not retained in this package."
+    "scope": "Conformance only. The tracked source and release describe packet ordering, buffer ownership and registered integration. A timing cohort is not retained in this package."
   },
   {
     "source": "ports/ffmpeg/av1_obu/header.vive",
@@ -397,7 +404,7 @@
       "ports/ffmpeg/av1_obu/write.vive"
     ],
     "cases": [],
-    "scope": "Registered readers, bitstream filters and writers consume the checked fields. The tracked release describes source and integration rather than a runtime cohort."
+    "scope": "Conformance only. Registered readers, bitstream filters and writers consume the checked fields. The tracked release describes source and integration rather than a runtime cohort."
   },
   {
     "source": "ports/ffmpeg/amr_parser/parser.vive",
@@ -414,7 +421,7 @@
       "02ec1af23:ports/ffmpeg/amr/format.vive"
     ],
     "cases": [],
-    "scope": "The tracked clients verify fragmented input, flushing, frame sizing and bitrate on both FFmpeg distributions. Separate parser-state and format-probe timing cohorts were recorded outside the public integration."
+    "scope": "Conformance only. The tracked clients verify fragmented input, flushing, frame sizing and bitrate on both FFmpeg distributions. Separate parser-state and format-probe timing cohorts were recorded outside the public integration."
   },
   {
     "source": "ports/ffmpeg/html_subtitles/convert.vive",
@@ -432,7 +439,7 @@
       "9bd432fa8:ports/ffmpeg/subtitle_clock/timestamp.vive"
     ],
     "cases": [],
-    "scope": "The release includes source for bulk font-frame copies, owned probe literals and RealText/SubViewer input. Its tracked code and integration patches provide no numeric timing series."
+    "scope": "Conformance only. The release includes source for bulk font-frame copies, owned probe literals and RealText/SubViewer input. Its tracked code and integration patches provide no numeric timing series."
   },
   {
     "source": "ports/ffmpeg/srt/mux.vive",
@@ -447,7 +454,7 @@
       "ports/ffmpeg/scc/qualification.json"
     ],
     "cases": [],
-    "scope": "The releases record callback ordering, preserved outer packets, timestamp behavior and byte-for-byte caption output."
+    "scope": "Conformance only. The releases record callback ordering, preserved outer packets, timestamp behavior and byte-for-byte caption output."
   },
   {
     "source": "ports/ffmpeg/avi/riff.vive",
@@ -463,7 +470,7 @@
       "ports/ffmpeg/avi/source-cost.json"
     ],
     "cases": [],
-    "scope": "Public commands, complete media and source cost are retained separately from elapsed time."
+    "scope": "Conformance and source cost. Public commands, complete media and source cost are retained separately from elapsed time."
   },
   {
     "source": "ports/ffmpeg/matroska/packet.vive",
@@ -482,7 +489,7 @@
       "ports/ffmpeg/matroska/seek/results.json"
     ],
     "cases": [],
-    "scope": "These records verify decoded output, container fields, packet timestamps, lacing and seeks. They are distinct from the indexed Matroska writer process cohort."
+    "scope": "Conformance only. These records verify decoded output, container fields, packet timestamps, lacing and seeks. They are distinct from the indexed Matroska writer process cohort."
   },
   {
     "source": "ports/ffmpeg/mov/tables.vive",
@@ -498,7 +505,7 @@
       "ports/ffmpeg/mov/registered/linux-results.json"
     ],
     "cases": [],
-    "scope": "The registered and standalone checks compare packet metadata, physical bytes, edits and seek outcomes."
+    "scope": "Conformance only. The registered and standalone checks compare packet metadata, physical bytes, edits and seek outcomes."
   },
   {
     "source": "ports/ffmpeg/ogg/registered.vive",
@@ -514,7 +521,10 @@
       "ports/ffmpeg/ogg/registered-sanitized.json"
     ],
     "cases": [],
-    "scope": "Public API and CLI results cover packet and stream behavior. Build-time export batching is distinct from Ogg demux runtime."
+    "scope": "Conformance only. Public API and CLI results cover packet and stream behavior. Build-time export batching is distinct from Ogg demux runtime. A separate bounded drain times registered FLAC packet and side-data delivery on a chained Ogg file.",
+    "studies": [
+      "ffmpeg-command-ogg-flac"
+    ]
   },
   {
     "source": "ports/ffmpeg/gif_mux/packet.vive",
@@ -530,7 +540,7 @@
       "ports/ffmpeg/apng/cli-results-macos.json"
     ],
     "cases": [],
-    "scope": "These format releases cover on-wire fields, output bytes, command behavior and refusal. APNG pixel composition and decoding have separate code paths."
+    "scope": "Conformance only. These format releases cover on-wire fields, output bytes, command behavior and refusal. APNG pixel composition and decoding have separate code paths."
   },
   {
     "source": "ports/ffmpeg/imagepipe/packet.vive",
@@ -547,7 +557,7 @@
       "ports/ffmpeg/results/io/image2/macos-arm64.json"
     ],
     "cases": [],
-    "scope": "These fixtures compare parser and packet effects and count live descriptors across read failures. They do not report timing."
+    "scope": "Conformance only. These fixtures compare parser and packet effects and count live descriptors across read failures. They do not report timing."
   },
   {
     "source": "ports/ffmpeg/avutil/time/README.md",
@@ -563,7 +573,7 @@
       "ports/ffmpeg/avutil/rational/linux-public.json"
     ],
     "cases": [],
-    "scope": "Recorded properties cover rescaling values, operation chains and packet time bases. Media clock values are not elapsed-time measurements."
+    "scope": "Conformance only. Recorded properties cover rescaling values, operation chains and packet time bases. Media clock values are not elapsed-time measurements."
   },
   {
     "source": "ports/ffmpeg/remux/README.md",
@@ -580,7 +590,7 @@
       "ports/ffmpeg/results/remux/clock/sanitized.json"
     ],
     "cases": [],
-    "scope": "The clock results compare physical DTS/PTS and selected packets under the remux policy, separate from wall-time measurements."
+    "scope": "Conformance only. The clock results compare physical DTS/PTS and selected packets under the remux policy, separate from wall-time measurements."
   },
   {
     "source": "ports/ffmpeg/probe/probe.vive",
@@ -597,7 +607,7 @@
       "ports/ffmpeg/probe/writer-results.json"
     ],
     "cases": [],
-    "scope": "The general probe qualification compares metadata and exact output. The reusable-shell command cohort and the Linux scalar-call study have their own rows."
+    "scope": "Conformance only. The general probe qualification compares metadata and exact output. The reusable-shell command cohort and the Linux scalar-call study have their own rows."
   },
   {
     "source": "benchmarks/cases/format_shared/archive/daud_write.vive",
@@ -616,7 +626,10 @@
     "cases": [
       "daud-packet-header"
     ],
-    "scope": "The original 36-pair cohort repeated the first 36,000-byte THX D-Cinema packet 2 and 466 times. The portable case writes the same four-byte header. AVIO, packet custody, rechunking and the complete output command belong to the registered measurement."
+    "scope": "The original 36-pair cohort repeated the first 36,000-byte THX D-Cinema packet 2 and 466 times. The portable case writes the same four-byte header. AVIO, packet custody, rechunking and the complete output command belong to the registered measurement. The bounded command reads and remuxes two original D-Cinema packets.",
+    "studies": [
+      "ffmpeg-command-daud"
+    ]
   },
   {
     "source": "ports/ffmpeg/pcm/format/packet.vive",
@@ -677,7 +690,10 @@
       "rawvideo-tight-1920",
       "rawvideo-padded-1920"
     ],
-    "scope": "The fast case runs the actual checked packet reader over the four original YUV420P sizes and strides with common in-memory AVIO leaves and full-frame output checking. The registered benchmark reads a real file and writes null mux output without decoding."
+    "scope": "The fast case runs the actual checked packet reader over the four original YUV420P sizes and strides with common in-memory AVIO leaves and full-frame output checking. The registered benchmark reads a real file and writes null mux output without decoding. The bounded command runs both input layouts at 320×180.",
+    "studies": [
+      "ffmpeg-command-rawvideo"
+    ]
   },
   {
     "source": "benchmarks/cases/format_shared/archive/caf_index.vive",
@@ -702,7 +718,10 @@
       "caf-index-seek-16384",
       "caf-packet-length-write"
     ],
-    "scope": "The portable cases reproduce both indexed fixture sizes, the exact 15:1 ratio of 19- to 183-byte ALAC packets, the registered seek LCG and the output length descriptor. The historical open, seek/read and remux timers also operate on AVFormatContext, packet and file storage."
+    "scope": "The portable cases reproduce both indexed fixture sizes, the exact 15:1 ratio of 19- to 183-byte ALAC packets, the registered seek LCG and the output length descriptor. The historical open, seek/read and remux timers also operate on AVFormatContext, packet and file storage. The bounded libavformat clients use the 128-packet member of this corpus.",
+    "studies": [
+      "ffmpeg-command-caf"
+    ]
   },
   {
     "source": "benchmarks/cases/format_shared/archive/caf_chunks.vive",
@@ -836,7 +855,10 @@
     "cases": [
       "ogg-flac-chained-packets"
     ],
-    "scope": "The historical timer excludes open and close, and drains 237 stock-muxed or four official chained audio packets. The portable row classifies actual wire prefixes and lengths of the six post-header records in the official chain, including the new mapping and comment. Full page lacing, metadata parsing and AVPacket work remain in the retained runs."
+    "scope": "The historical timer excludes open and close, and drains 237 stock-muxed or four official chained audio packets. The portable row classifies actual wire prefixes and lengths of the six post-header records in the official chain, including the new mapping and comment. Full page lacing, metadata parsing and AVPacket work remain in the retained runs. The bounded client drains the original chained metadata file and verifies packet side data.",
+    "studies": [
+      "ffmpeg-command-ogg-flac"
+    ]
   },
   {
     "source": "ports/ffmpeg/amr/format.vive",
@@ -1027,7 +1049,7 @@
     "cases": [
       "mov-channel-atom-select"
     ],
-    "scope": "The registered study times seven MOV metadata writers, including original ALAC and QDM2. The fast case uses FFmpeg 8.1.1\u2019s actual 578-word registry and 12-word PCM preferences to select named, bitmap and explicitly ordered layouts. Atom serialization and I/O are covered only by the complete writer."
+    "scope": "The registered study times seven MOV metadata writers, including original ALAC and QDM2. The fast case uses FFmpeg 8.1.1’s actual 578-word registry and 12-word PCM preferences to select named, bitmap and explicitly ordered layouts. Atom serialization and I/O are covered only by the complete writer."
   },
   {
     "source": "benchmarks/cases/format_shared/archive/ogg_vorbis_frame.vive",
@@ -1046,7 +1068,10 @@
     "cases": [
       "ogg-vorbis-frame-duration"
     ],
-    "scope": "The 21-pair, 50-lap original stock/checked-lacing/checked-Vorbis process cohort drained 193 generated or 1,075 original audio packets. The fast case uses the first 64 original audio prefixes, actual two-mode setup and previous block sizes. Page granule adjustment, lacing and AVPacket delivery remain in the registered drain."
+    "scope": "The 21-pair, 50-lap original stock/checked-lacing/checked-Vorbis process cohort drained 193 generated or 1,075 original audio packets. The fast case uses the first 64 original audio prefixes, actual two-mode setup and previous block sizes. Page granule adjustment, lacing and AVPacket delivery remain in the registered drain. The bounded client drains the original Vorbis FATE input through public libavformat.",
+    "studies": [
+      "ffmpeg-command-ogg-vorbis"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/packet.vive",
@@ -1063,7 +1088,10 @@
       "bsf-chomp-d10",
       "bsf-chomp-unpadded"
     ],
-    "scope": "The historical instruction-count comparison covered the complete registered receive on a 150,000-byte D-10 packet with 28,809 trailing zeros and a 5,986-byte packet without zeros. The two fast rows check the exact suffix extent. The retained Git commit supplies the selected source; registered instruction totals are a separate measurement."
+    "scope": "The historical instruction-count comparison covered the complete registered receive on a 150,000-byte D-10 packet with 28,809 trailing zeros and a 5,986-byte packet without zeros. The two fast rows check the exact suffix extent. The retained Git commit supplies the selected source; registered instruction totals are a separate measurement. The bounded command measures registered chomp on a short PCM packet with 600 trailing zero bytes. The original instruction cohort used the D-10 packet.",
+    "studies": [
+      "ffmpeg-command-chomp"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/imx.vive",
