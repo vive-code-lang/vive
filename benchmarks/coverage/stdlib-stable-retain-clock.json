@@ -1,0 +1,158 @@
+[
+  {
+    "id": "stdlib-stable-fastpath-clock",
+    "source": "benchmarks/studies/stdlib/stable_retain/run.py",
+    "title": "Ordered and equal input fast paths for stable word and owner sorting",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired candidate/comparator median and quartiles",
+      "child CPU and wall nanoseconds",
+      "complete output digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/stable_retain/README.md",
+      "benchmarks/studies/stdlib/stable_retain/originals.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/stable-retain/stable-fastpath.json.gz"
+    ],
+    "cases": [],
+    "scope": "96 original cells cover 16 inputs, two executable placements and separate previous-library, Clang++ and Rust comparisons. Stable sort of the half-open range, including allocation and permutation. Input construction, digest and destruction are outside. The unification comparison compiles the selected historical library and unchanged timing client with both frozen issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/stable_retain/run.py",
+        "stable-fastpath"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-stable-ties-clock",
+    "source": "benchmarks/studies/stdlib/stable_retain/run.py",
+    "title": "Stable descending runs with tied keys for word and owner vectors",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired candidate/comparator median and quartiles",
+      "child CPU and wall nanoseconds",
+      "complete output digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/stable_retain/README.md",
+      "benchmarks/studies/stdlib/stable_retain/originals.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/stable-retain/stable-ties.json.gz"
+    ],
+    "cases": [],
+    "scope": "96 original cells cover 16 inputs, two executable placements and separate previous-library, Clang++ and Rust comparisons. Stable sort of the half-open range, including allocation and permutation. Input construction, digest and destruction are outside. The unification comparison compiles the selected historical library and unchanged timing client with both frozen issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/stable_retain/run.py",
+        "stable-ties"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-stable-merge-clock",
+    "source": "benchmarks/studies/stdlib/stable_retain/run.py",
+    "title": "Stable merging of partially ordered word and owner vectors",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired candidate/comparator median and quartiles",
+      "child CPU and wall nanoseconds",
+      "complete output digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/stable_retain/README.md",
+      "benchmarks/studies/stdlib/stable_retain/originals.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/stable-retain/stable-merge.json.gz"
+    ],
+    "cases": [],
+    "scope": "96 original cells cover 16 inputs, two executable placements and separate previous-library, Clang++ and Rust comparisons. Stable sort of the half-open range, including allocation and permutation. Input construction, digest and destruction are outside. The unification comparison compiles the selected historical library and unchanged timing client with both frozen issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/stable_retain/run.py",
+        "stable-merge"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-retain-advance-clock",
+    "source": "benchmarks/studies/stdlib/stable_retain/run.py",
+    "title": "Resident B-tree set retention with an advancing iterator",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired candidate/comparator median and quartiles",
+      "child CPU and wall nanoseconds",
+      "complete output digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/stable_retain/README.md",
+      "benchmarks/studies/stdlib/stable_retain/originals.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/stable-retain/retain-advance.json.gz"
+    ],
+    "cases": [
+      "btree-retain-region-set-keep",
+      "btree-retain-region-set-remove",
+      "btree-retain-region-set-half"
+    ],
+    "scope": "18 original cells cover 3 inputs, two executable placements and separate previous-library, Clang++ and Rust comparisons. The entire retain, including path allocation, mutation, removed-item fold and node index rebuild. Construction and surviving entries are checked outside the interval. The unification comparison compiles the selected historical library and unchanged timing client with both frozen issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/stable_retain/run.py",
+        "retain-advance"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-ordered-retain-deferred-clock",
+    "source": "benchmarks/studies/stdlib/stable_retain/run.py",
+    "title": "Resident B-tree map and set retention with deferred position refresh",
+    "metrics": [
+      "marked operation nanoseconds per call",
+      "paired candidate/comparator median and quartiles",
+      "child CPU and wall nanoseconds",
+      "complete output digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/stable_retain/README.md",
+      "benchmarks/studies/stdlib/stable_retain/originals.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/stable_retain/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/stable-retain/retain-deferred.json.gz"
+    ],
+    "cases": [
+      "btree-retain-region-map-keep",
+      "btree-retain-region-map-remove",
+      "btree-retain-region-map-half",
+      "btree-retain-region-set-keep",
+      "btree-retain-region-set-remove",
+      "btree-retain-region-set-half"
+    ],
+    "scope": "36 original cells cover 6 inputs, two executable placements and separate previous-library, Clang++ and Rust comparisons. The entire retain, including path allocation, mutation, removed-item fold and node index rebuild. Construction and surviving entries are checked outside the interval. The unification comparison compiles the selected historical library and unchanged timing client with both frozen issuers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/stable_retain/run.py",
+        "retain-deferred"
+      ]
+    }
+  }
+]
