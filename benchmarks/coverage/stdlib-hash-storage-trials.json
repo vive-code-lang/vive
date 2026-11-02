@@ -1,0 +1,265 @@
+[
+  {
+    "id": "stdlib-hash-clear-sparse-bulk",
+    "title": "Sparse storage clear against the ordinary checked and Rust tables",
+    "source": "0be1166753e14abcfe2551ba0f2a0d9717aec568:core/bench/sparse-bulk-clear/compare.py",
+    "metrics": [
+      "per-PID marked clear_ns",
+      "whole-operation elapsed_ns",
+      "admitted ordered process groups",
+      "SMT sibling ticks and CPU/wall"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_trials/README.md",
+      "benchmarks/studies/stdlib/hash_storage_trials/history/sparse-bulk.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_trials/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_trials/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "64 cells, 1,917 original children with the original collection bodies, link placements, child witnesses and admission rules.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/sparse-bulk-clear/compare.py",
+        "--original",
+        "/tmp/xatu-guard-region-mapped-products",
+        "--bulk",
+        "/tmp/xatu-guard-bulk-mapped-products",
+        "--out",
+        "/tmp/xatu-guard-bulk-clock",
+        "--cpu",
+        "44"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_trials/run.py",
+        "sparse-bulk"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-clear-occupied-search",
+    "title": "Occupied-slot search during owning hash-table clear",
+    "source": "786695aea47f95d6b0c721f98e4e01069ac450e3:core/bench/sparse-bulk-clear/compare.py",
+    "metrics": [
+      "per-PID marked clear_ns",
+      "whole-operation elapsed_ns",
+      "admitted ordered process groups",
+      "SMT sibling ticks and CPU/wall"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_trials/README.md",
+      "benchmarks/studies/stdlib/hash_storage_trials/history/occupied-search.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_trials/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_trials/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "64 cells, 2,088 original children with the original collection bodies, link placements, child witnesses and admission rules.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/sparse-bulk-clear/compare.py",
+        "--original",
+        "/tmp/xatu-w33-ordinary-mapped-products",
+        "--bulk",
+        "/tmp/xatu-w33-search-mapped-products",
+        "--out",
+        "/tmp/xatu-owner-search-w33-clock",
+        "--cpu",
+        "44"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_trials/run.py",
+        "occupied-search"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-set-bitmap-clear",
+    "title": "HashSet directory validity bits inside clear and the whole lifetime",
+    "source": "7bf9fdc501defc8a8984aa83165bf7b54bc4e4f8:core/bench/sparse-bulk-clear/compare.py",
+    "metrics": [
+      "per-PID marked clear_ns",
+      "whole-operation elapsed_ns",
+      "admitted ordered process groups",
+      "SMT sibling ticks and CPU/wall"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_trials/README.md",
+      "benchmarks/studies/stdlib/hash_storage_trials/history/bitmap-clear.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_trials/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_trials/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "64 cells, 2,181 original children with the original collection bodies, link placements, child witnesses and admission rules.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/sparse-bulk-clear/replay.py",
+        "bench/set-directory/results"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_trials/run.py",
+        "bitmap-clear"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-clear-word-three-arm",
+    "title": "Word-table clear in the original checked, Rust and C++ programs",
+    "source": "bca71987d26cd3cdff4a75a57662aa9ef5aae4b8:core/bench/hash-storage/region/clock.cpp",
+    "metrics": [
+      "per-PID marked clear_ns",
+      "whole-operation elapsed_ns",
+      "admitted ordered process groups",
+      "SMT sibling ticks and CPU/wall"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_trials/README.md",
+      "benchmarks/studies/stdlib/hash_storage_trials/history/word-three.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_trials/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_trials/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "8 cells, 234 original children with the original collection bodies, link placements, child witnesses and admission rules.",
+    "command": {
+      "cwd": "/tmp/vive-td-01a17a6d/hash-clear-cpp-study",
+      "argv": [
+        "python3",
+        "timing.py",
+        "clock1",
+        "32"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_trials/run.py",
+        "word-three"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-clear-word-four-arm",
+    "title": "Ordinary and occupied-search word-table clear with Rust and C++",
+    "source": "bca71987d26cd3cdff4a75a57662aa9ef5aae4b8:core/bench/hash-storage/region/clock.cpp",
+    "metrics": [
+      "per-PID marked clear_ns",
+      "whole-operation elapsed_ns",
+      "admitted ordered process groups",
+      "SMT sibling ticks and CPU/wall"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_trials/README.md",
+      "benchmarks/studies/stdlib/hash_storage_trials/history/word-four.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_trials/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_trials/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "8 cells, 472 original children with the original collection bodies, link placements, child witnesses and admission rules.",
+    "command": {
+      "cwd": "/tmp/vive-td-01a17a6d/hash-clear-cpp-study",
+      "argv": [
+        "python3",
+        "timing.py",
+        "clock2",
+        "72",
+        "candidate"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_trials/run.py",
+        "word-four"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-set-directory-operations",
+    "title": "Ordered and permuted owning-key operations on three HashSet directories",
+    "source": "88f7ac48d8f38e3782635d01b7189cf25b16a47b:core/bench/set-directory/operations.py",
+    "metrics": [
+      "whole-operation elapsed_ns",
+      "admitted ordered process groups",
+      "SMT sibling ticks and CPU/wall"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_trials/README.md",
+      "benchmarks/studies/stdlib/hash_storage_trials/history/owner-operations.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_trials/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_trials/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "16 cells, 1,184 original children with the original collection bodies, link placements, child witnesses and admission rules.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/set-directory/operations.py",
+        "replay",
+        "bench/set-directory/operation-results"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_trials/run.py",
+        "owner-operations"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-hash-set-directory-phases",
+    "title": "Word insertion, lookup, duplicates and refill across HashSet directories",
+    "source": "d6cfb2acb3268a73024e98fc29379ef7bf9e82d0:core/bench/set-directory/word-operations/measure_phases.py",
+    "metrics": [
+      "per-PID marked phase_ns",
+      "whole-operation elapsed_ns",
+      "admitted ordered process groups",
+      "SMT sibling ticks and CPU/wall"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_storage_trials/README.md",
+      "benchmarks/studies/stdlib/hash_storage_trials/history/word-phases.json.gz",
+      "benchmarks/studies/stdlib/hash_storage_trials/qualification.json",
+      "benchmarks/studies/stdlib/hash_storage_trials/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "20 cells, 1,532 original children with the original collection bodies, link placements, child witnesses and admission rules.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/set-directory/word-operations/measure_phases.py",
+        "replay",
+        "bench/set-directory/word-phase-results"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_storage_trials/run.py",
+        "word-phases"
+      ]
+    }
+  }
+]
