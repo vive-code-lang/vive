@@ -18,10 +18,12 @@ def main():
             subprocess.run(["lake", "env", "lean", "--run", HERE / "Emit.lean"],
                            cwd=CORE, stdout=out, check=True)
         shutil.copyfile(HERE / "spawn_check.rs", work / "check.rs")
-        subprocess.run(["cc", "-std=c11", "-c", HERE / "spawn_refusal.c", "-o", "refusal.o"],
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-c", HERE / "spawn_refusal.c", "-o", "refusal.o"],
                        cwd=work, check=True)
+        subprocess.run(["ar", "rcs", "librefusal.a", "refusal.o"], cwd=work, check=True)
         rustc = ["rustc", "--edition=2021", "check.rs"]
-        subprocess.run([*rustc, "-O", "-Clink-arg=refusal.o", "-Clink-arg=-Wl,--wrap=pthread_create"],
+        subprocess.run([*rustc, "-O", "-Lnative=.", "-lstatic:+whole-archive=refusal",
+                        "-Clink-arg=-Wl,--wrap=pthread_create"],
                        cwd=work, check=True)
         cpus = ",".join(map(str, sorted(os.sched_getaffinity(0))[:4]))
         for budget in ("0", "1"):

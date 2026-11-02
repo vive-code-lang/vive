@@ -2,7 +2,7 @@ import Vive.Cleanup
 
 open Vive.Cleanup
 
-private def cCleanup (policy : Policy) (kind : String) : String :=
+private def cCleanup (policy : Vive.Resource.Policy) (kind : String) : String :=
   match policy with
   | .auto => s!"resource_dispose(fd, {kind});"
   | .mustFinish => s!"if ({kind} == 0) return 3; resource_abort(fd, {kind});"
