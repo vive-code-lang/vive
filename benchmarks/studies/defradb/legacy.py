@@ -90,8 +90,8 @@ def natural(out,args):
     if product is None and platform.system()=="Linux":
         product=out/"natural"
         if not product.exists():run(PORT/"natural_rest_server/build.sh",select_core(args),product)
-    historical=load(PORT/"bootstrap_typed_client/natural-history.json")
     if product is None:
+        historical=load(PORT/"bootstrap_typed_client/natural-history.json")
         return {"source":"archived natural-ID identity and physical block corpus","source_revisions":historical["sources"],
                 "documents":len(historical["cases"]),"blocks":len(historical["blocks"]),"tombstones":len(historical["tombstones"]),
                 "scope":"A live service replay requires a native saved --rest-build or Linux to compile the original journal adapter. The archive is a data corpus, not a fresh service process."}
@@ -103,7 +103,7 @@ def natural(out,args):
             if args.rest_revision:
                 import subprocess
                 spec=f"{args.rest_revision}:{rel}"
-                if subprocess.run(["git","-C",ROOT,"cat-file","-e",spec],capture_output=True).returncode:continue
+                if name=="batch_example.py" and subprocess.run(["git","-C",ROOT,"cat-file","-e",spec],capture_output=True).returncode:continue
                 script=Path(temp)/name
                 script.write_text(run("git","-C",ROOT,"show",spec))
             else:
@@ -115,3 +115,70 @@ def natural(out,args):
     return {"source":"live original natural REST service and source-matched registered fixtures","fixtures":results,
             "service_revision":args.rest_revision or run("git","-C",ROOT,"rev-parse","HEAD").strip(),
             "scope":"The configured HTTP and available batch fixture use the real server and journal. The stock Go CLI directory/reopen fixture runs only with --go. Historical saved products use their own Git revision's scripts."}
+
+
+def go_helpers(out,args):
+    from .common import common_root
+    original=ROOT/"docs/vive/research/defradb-2026-10-25/go-helper-probes"
+    archived=load(original/"results.json")
+    repo=args.go_repo or common_root()/".research-cache/defradb-go-20261025"
+    if not repo.is_dir():
+        if args.go_repo:raise SystemExit(f"Go source checkout is unavailable: {repo}")
+        return {"source":"archived original pinned Go helper observations","record":archived,
+                "scope":"Supply --go-repo with the original source commit and Go toolchain to execute the six public overlay observations."}
+    revision=run("git","--git-dir",repo/".git","rev-parse","HEAD").strip()
+    if revision!=archived["source_commit"]:raise ValueError("Go source revision differs from the helper probe")
+    overlay=out/"go-overlay.json"
+    overlay.write_text(json.dumps({"Replace":{str(repo/"internal/connor/defralens_helper_probe_test.go"):
+                                              str(original/"helper_probe_test.go")}}))
+    text=run(os.environ.get("GO","go"),"test","-mod=readonly","-vet=off","-p=4","-count=1","-v",
+             "-run","^TestDefraLensGoHelperProbe$","-overlay="+str(overlay),"./internal/connor",
+             cwd=repo,env=dict(os.environ,GOTOOLCHAIN="local",GOMAXPROCS="4"))
+    rows=[json.loads(line[line.index("{"):]) for line in text.splitlines() if '{"case"' in line]
+    if rows!=archived["cases"]:raise ValueError(("Go helper observations differ",rows))
+    return {"source":"live original pinned Go connor helper tests using the historical read-only overlay",
+            "revision":revision,"observations":rows,"scope":"Exact integer and mixed numeric comparisons, timestamp-shaped string equality and three universal-predicate inputs. The benchmark measures functional outcomes."}
+
+
+def number_projection(out,args):
+    import shutil
+    from .common import common_root
+    core=select_core(args)
+    lean=os.environ.get("LEAN") or shutil.which("lean")
+    if not lean:
+        lean=next((common_root()/".research-cache/toolchains").glob("lean-4.19.0-*/bin/lean"))
+    work=out/"projection"
+    script=PORT/"bench/number_projection/check.py"
+    launcher="import sys,runpy; from pathlib import Path; path=sys.argv.pop(1); sys.path.insert(0,str(Path(path).parent)); runpy.run_path(path,run_name='__main__')"
+    text=run(sys.executable,"-I","-c",launcher,script,"--core",core,"--lean",lean,"--work",work)
+    report=json.loads(text.strip().splitlines()[-1])
+    return {"source":"live pinned serde_json::Number Rust oracle, ordinary Core reference and native exports",
+            "observations":report,"rounding_probe":(work/"rounding.tsv").read_text().splitlines(),
+            "scope":"The original conversion-bit and branch corpus is compared across the Rust caller, Core machine and nativeC. The rounding receipt retains the nondefault host rounding observation separately."}
+
+
+def compiler_exports(out,args):
+    import subprocess
+    core=select_core(args)
+    sources=[("valid_utf8",PORT/"bootstrap_typed_fields/utf8.vive")]
+    if args.wide_genesis:sources.append(("store_wide_genesis",args.wide_genesis.resolve()))
+    compilers=[("current",core/".lake/build/bin/nativeC")]
+    if args.compiler_before:compilers.insert(0,("before",args.compiler_before.resolve()))
+    rows=[]
+    for label,binary in compilers:
+        for proc,source in sources:
+            symbol="vive_"+proc
+            unit=out/(label+"-"+proc+".c")
+            command=[binary,"export",source,proc,symbol]
+            counts=out/(label+"-"+proc+".callgrind")
+            if args.callgrind:
+                command=["valgrind","--tool=callgrind","--callgrind-out-file="+str(counts),*command]
+            with unit.open("w") as generated:
+                subprocess.run(command,stdout=generated,check=True)
+            obj=unit.with_suffix(".o")
+            run(os.environ.get("CC","clang"),"-O3","-std=c11","-I",core/"runtime","-c",unit,"-o",obj)
+            row={"compiler":label,"entry":proc,"emitted_c_bytes":unit.stat().st_size,"clang_object_bytes":obj.stat().st_size}
+            if args.callgrind:row["compiler_guest_instructions"]=int(re.search(r"^summary: (\d+)",counts.read_text(),re.MULTILINE)[1])
+            rows.append(row)
+    return {"source":"live nativeC export and Clang O3 object construction","observations":rows,
+            "scope":"The UTF-8 header is in the public port. The frozen wide-genesis source and prior issuer are supplied separately when available. Linux --callgrind counts the compiler process. This boundary excludes database execution and downstream Clang work from the instruction count."}

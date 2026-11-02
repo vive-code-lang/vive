@@ -110,7 +110,7 @@
     }
   },
   {
-    "id": "span-reference-owner",
+    "id": "read-span-nested-worker",
     "source": "core/bench/read-span/README.md",
     "title": "Nested read-only spans, allocation refusal and isolated worker code generation",
     "metrics": [
@@ -127,12 +127,19 @@
       "core/bench/read-span/codegen/lookup.rs"
     ],
     "cases": [],
-    "scope": "The historical reference/native driver checks nested calls, bounds and owner release. The three code-generation controls compare only the inner lookup worker. The fast public word-span cases exercise a borrowed ABI with no owner allocation.",
+    "scope": "The historical reference/native driver checks nested calls, bounds and owner release. The three code-generation controls compare only the inner lookup worker. The fast public word-span cases exercise a borrowed ABI with no owner allocation. The bounded replay runs the original native allocator and reference-machine calls and compiles all three isolated workers. Linux adds actual linked-symbol bytes and native instruction counts.",
     "command": {
       "cwd": "core",
       "argv": [
         "python3",
         "bench/read-span/check.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_primitive_span_mixed/worker.py"
       ]
     }
   },

@@ -14,7 +14,10 @@ RESEARCH = ROOT / "docs/vive/research/defradb-2026-10-25"
 
 
 def run(*argv, **kw):
-    return subprocess.run(argv, check=True, capture_output=True, text=True, **kw).stdout
+    result=subprocess.run(argv,capture_output=True,text=True,**kw)
+    if result.returncode:
+        raise RuntimeError(f"{argv[0]} exited {result.returncode}: {result.stderr.strip()}")
+    return result.stdout
 
 
 def load(path):

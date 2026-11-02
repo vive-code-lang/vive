@@ -9,6 +9,9 @@ that the measurement works and are too short to compare implementations.
 
 | Study | Input and observation |
 | --- | --- |
+| `number-projection` | Runs the complete original Rust serde_json, Core reference and native export conversion-bit corpus. |
+| `go-helpers` | Runs the original six connor package observations on `--go-repo DIR` at a19570c8 with a compatible Go toolchain, or reads their archive when the source is unavailable. |
+| `compiler-exports` | Measures current `nativeC` emitted C and Clang object bytes for the original UTF-8 procedure. Add the frozen `--wide-genesis FILE`, `--compiler-before PATH` or Linux `--callgrind` for those separate inputs and metrics. |
 | `document-blocks` | The four original native genesis, update, counter and delete fixtures check complete block bytes. A native clock measures natural-ID genesis on zero, one and two fields and one undersized output. |
 | `foreign-ordering` | Five original Rust and generated C methods cover string inputs, ready words and fresh packing. The bounded subset has 260 independently checked original-string cases. |
 | `compact-ordering` | Uses the current Rust exporter with the original scratch slots declared private. Runs the original three prepared-word comparisons and all 24 original distributions. Schema and order token preparation is outside the timed calls. |
@@ -21,6 +24,8 @@ that the measurement works and are too short to compare implementations.
 | `node-policy` | Inspect 12 saved five-arm summaries. A supplied `--node-manifest binaries.json` runs the original, scalar and native Rust node lifecycles and audit processes on Linux. |
 | `public-graphql` | Compares every original valid-probe HTTP status and response body through the saved stock CLI, including the wide-index error and post-error query. |
 | `natural-rest` | Runs configured and available batch fixtures on a supplied native port build or builds the original Linux journal adapter. Add `--go ELF` for the stock Go client directory/reopen fixture and `--rest-revision SHA` for a historical build. On other hosts the default reads the committed natural-ID corpus. |
+| `doc-fifo-query` | Recreates 2,051 `SlowRows` and 2,051 indexed `FastRows` and executes all 12 original stored backward queries. The unindexed path deep-clones real Rust documents. Fresh servers use closed-store copies, three warm requests and an HTTP send-to-body-read clock. The default is the stock Rust product. Supply `--fifo-raw`, `--fifo-typed`, or `--fifo-window` for the corresponding saved release. |
+| `doc-fifo-component` | Builds the original Rust and C++ FIFO controls with the actual pinned Rust `Doc` and serde_json 1.0.149. Deep-clone, bounded append, overflow discard, draining and final-value observation are inside the scan clock. A saved `--fifo-component PATH` additionally runs the historical composed and fused Vive arms. |
 | `stored-reopen` | Run the original physical two-byte-prefix Regolith test on fresh public CLI processes, including update, stale-index removal, insertion and reopen. Supply a source-matched `--candidate PATH` for both cross-binary directions. |
 | `stored-requests` | First and warm public HTTP requests over 65 persisted documents measure an offset/limit and a backward query with no page token. Returned IDs and cursor flags are checked. |
 | `index-materialization` | Build the rank index on the 65 persisted documents. Compare the returned row and positive/zero `indexFetches` before and after creation and on a reopened process. Record request wall time, server CPU and closed store bytes. |

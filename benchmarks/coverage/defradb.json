@@ -554,7 +554,7 @@
       "ports/defradb/bench/number_projection/oracle.rs"
     ],
     "cases": [],
-    "scope": "Pinned serde_json factories exercise 3,376 x86-64 inputs with Clang and GCC. This checks bit projection and environment-sensitive refusal. It does not measure sorting, storage or HTTP latency. Supply the pinned Lean executable and built Core.",
+    "scope": "Pinned serde_json factories exercise 3,376 x86-64 inputs with Clang and GCC. This checks bit projection and environment-sensitive refusal. It does not measure sorting, storage or HTTP latency. Supply the pinned Lean executable and built Core. The bounded command executes the original pinned serde_json, ordinary Core reference and Rust-caller native corpus.",
     "command": {
       "cwd": ".",
       "argv": [
@@ -564,6 +564,15 @@
         "/path/to/lean",
         "--work",
         "/tmp/defra-number-projection"
+      ]
+    },
+    "id": "defradb-number-projection",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "number-projection"
       ]
     }
   },
@@ -1308,7 +1317,7 @@
       "docs/vive/research/defradb-2026-10-25/go-helper-probes/overlay.json"
     ],
     "cases": [],
-    "scope": "Six focused cases exercise actual Go internal/connor helpers at a19570c8 through a Go test overlay. Replaying requires that checkout, its dependencies and an overlay with local absolute paths to the checked-in test. The package test duration covers execution of the test binary and supplies no comparable query timing.",
+    "scope": "Six focused cases exercise actual Go internal/connor helpers at a19570c8 through a Go test overlay. Replaying requires that checkout, its dependencies and an overlay with local absolute paths to the checked-in test. The package test duration covers execution of the test binary and supplies no comparable query timing. The bounded command uses the original pinned Go test overlay when --go-repo is present, otherwise reports only the saved six observed outcomes.",
     "command": {
       "cwd": ".research-cache/defradb-go-20261025",
       "argv": [
@@ -1323,6 +1332,15 @@
         "^TestDefraLensGoHelperProbe$",
         "-overlay=/tmp/defra-go-helper/overlay.json",
         "./internal/connor"
+      ]
+    },
+    "id": "defradb-go-helpers",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "go-helpers"
       ]
     }
   },
@@ -1470,7 +1488,16 @@
       "core/bench/optimizer/fixed-byte-bounds/README.md"
     ],
     "cases": [],
-    "scope": "Two public compiler revisions emitted valid_utf8 and store_wide_genesis from the same source. The reported counters measure the compiler process; the frozen wide producer and original Callgrind setup are separate inputs."
+    "scope": "Two public compiler revisions emitted valid_utf8 and store_wide_genesis from the same source. The reported counters measure the compiler process; the frozen wide producer and original Callgrind setup are separate inputs. The bounded command emits valid_utf8 with the current nativeC and measures emitted C and Clang object bytes. Supplying the frozen --wide-genesis source or --compiler-before adds their actual products. Linux --callgrind counts the native compiler process.",
+    "id": "defradb-compiler-exports",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "compiler-exports"
+      ]
+    }
   },
   {
     "source": "core/bench/optimizer/literal-loop-calls/README.md",
@@ -1667,6 +1694,58 @@
         "benchmarks/studies/defradb/run.py",
         "index-materialization",
         "--fetch-products"
+      ]
+    }
+  },
+  {
+    "id": "defradb-doc-fifo-query",
+    "source": "benchmarks/studies/defradb/README.md",
+    "title": "Stored backward pagination through the Rust76 cloned-Doc FIFO",
+    "metrics": [
+      "HTTP send through full response-body read ns",
+      "ordered full response rows",
+      "hasNext/hasPrev and start/end cursor values"
+    ],
+    "evidence": [
+      "9fce11ce46:core/bench/deque-window/results/application/RESULTS.md",
+      "9fce11ce46:core/bench/deque-window/results/application/summary.json",
+      "9fce11ce46:core/bench/deque-window/defradb.patch",
+      "benchmarks/studies/defradb/fifo.py"
+    ],
+    "cases": [],
+    "scope": "Executes the source-matched stock Rust application over the original 2,051 SlowRows and 2,051 indexed FastRows. The unindexed bounded backward path deep-clones real Rust Docs. All 12 original request shapes use fresh closed-store copies, the four independently saved cursor anchors and complete expected payloads. Additional raw/typed/window release arms need their own matching saved binaries. The archived 576-process four-arm matrix retains its own provenance.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "doc-fifo-query",
+        "--fetch-products"
+      ]
+    }
+  },
+  {
+    "id": "defradb-doc-fifo-component",
+    "source": "benchmarks/studies/defradb/README.md",
+    "title": "Cloned Rust Doc FIFO window and drain",
+    "metrics": [
+      "ns per cloned-Doc scan",
+      "complete retained-Doc digest"
+    ],
+    "evidence": [
+      "9fce11ce46:core/bench/deque-window/component/main.rs",
+      "9fce11ce46:core/bench/deque-window/component/control.cpp",
+      "9fce11ce46:core/bench/deque-window/component/measure.py",
+      "benchmarks/studies/defradb/fifo.py"
+    ],
+    "cases": [],
+    "scope": "Builds the two original Rust and C++ controls with the genuine 64-byte pinned Rust Doc and serde_json 1.0.149. Each scan deep-clones 4,096 rows and verifies the independent digest after bounded append, overflow discard and draining. A supplied complete historical binary also runs composed and fused Vive. HTTP query time has a separate study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "doc-fifo-component"
       ]
     }
   }

@@ -9,9 +9,11 @@ import tempfile
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from benchmarks.studies.defradb.common import ROOT, run
-from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy
+from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy, fifo
 
 STUDIES = {
+    "go-helpers":legacy.go_helpers, "number-projection":legacy.number_projection, "compiler-exports":legacy.compiler_exports,
+    "doc-fifo-query":fifo.study, "doc-fifo-component":fifo.component,
     "linker-footprint":legacy.linker, "counter-operand":legacy.counter, "vector-suite":legacy.vector, "natural-rest":legacy.natural,
     "public-graphql":storage.public_graphql,
     "kmeans-assign":traversal.assignment, "scoped-word-update":traversal.words,
@@ -34,6 +36,13 @@ def main():
     p.add_argument("--install-root",type=Path,help="inspect regular files in a supplied complete installation tree")
     p.add_argument("--wasm",type=Path,default=os.environ.get("DEFRA_WASM"),help="saved application Wasm module")
     p.add_argument("--callgrind",action="store_true",help="measure marked rank/prefix guest instructions using Linux Valgrind and its headers")
+    p.add_argument("--go-repo",type=Path,help="source checkout at the historical Go helper revision")
+    p.add_argument("--wide-genesis",type=Path,help="saved frozen store_wide_genesis Core input")
+    p.add_argument("--compiler-before",type=Path,help="saved earlier nativeC executable for export costs")
+    p.add_argument("--fifo-component",type=Path,help="saved four-arm cloned-Doc window component executable")
+    p.add_argument("--fifo-raw",type=Path,help="saved raw owned-Doc queue release")
+    p.add_argument("--fifo-typed",type=Path,help="saved typed owned-Doc queue release")
+    p.add_argument("--fifo-window",type=Path,help="saved fused bounded-Doc queue release")
     p.add_argument("--counter-test",type=Path,help="saved pinned StoredDocument Rust libtest executable")
     p.add_argument("--vector-test",type=Path,help="saved original Rust vector-suite libtest executable")
     p.add_argument("--rest-build",type=Path,help="saved natural REST product directory with natural-rest-server and client/typed-client")
