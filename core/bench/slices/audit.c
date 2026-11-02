@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 /* Inspect the descriptors produced by compiled slice opens, including
    nested windows. Every nonempty view must point into the original vector. */

@@ -189,12 +189,12 @@ def packed(*planes):
 
 
 LEAN_REFERENCE = """
-import Vive.Values.Run
-open Vive.Values
+import Vive.Core.Run
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let dir : System.FilePath := args[0]!
-  let program ← IO.ofExcept <| check (← readProgram args[1]!)
+  let program ← Vive.Compiler.load args[1]!
   let mut cases := 0
   for line in (← IO.FS.readFile (dir / "cases.tsv")).splitOn "\\n" do
     let f := line.splitOn "\\t"

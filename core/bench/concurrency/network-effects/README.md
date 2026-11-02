@@ -32,11 +32,11 @@ python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-san --cc g
 
 ## Inferring a worker's ordered interactions
 
-A frontend can call `Vive.Values.FiniteWorker.infer` on a specialized, checked Values procedure. The library assigns labels to its trusted foreign leaves. The checker follows ordinary calls, returns, jumps and both successors of each data-dependent instruction. It returns a word only if all explored branches return successfully with the same interactions within the instruction budget. An inconclusive result leaves the procedure eligible for ordinary compilation. The checker runs during analysis and introduces no runtime operation. [Inference](../../../Vive/Values/FiniteWorker.lean)
+A frontend can call `Vive.Core.FiniteWorker.infer` on a specialized, checked Core procedure. The library assigns labels to its trusted foreign leaves. The checker follows ordinary calls, returns, jumps and both successors of each data-dependent instruction. It returns a word only if all explored branches return successfully with the same interactions within the instruction budget. An inconclusive result leaves the procedure eligible for ordinary compilation. The checker runs during analysis and introduces no runtime operation. [Inference](../../../Vive/Core/FiniteWorker.lean)
 
-Lean proves that each successful ordinary step of the original Values reference machine extends the checked path, with arbitrary slots, memory, allocation policy and suspended callers. A committed provider call advances to its declared success continuation. Every such history is shorter than the accepted budget, and an actual machine stop has exactly the inferred word and successful return. The provider relation supplies its own result slots and memory. Liveness of a blocked provider, general machine totality and native scheduling need separate arguments. [Machine history and return proofs](../../../Vive/Values/Reference/FiniteWorker.lean)
+Lean proves that each successful ordinary step of the original Values reference machine extends the checked path, with arbitrary slots, memory, allocation policy and suspended callers. A committed provider call advances to its declared success continuation. Every such history is shorter than the accepted budget, and an actual machine stop has exactly the inferred word and successful return. The provider relation supplies its own result slots and memory. Liveness of a blocked provider, general machine totality and native scheduling need separate arguments. [Machine history and return proofs](../../../Vive/Core/Reference/FiniteWorker.lean)
 
-The two-queue example reads the checked dispatch and the two preceding standard opens. It binds each worker's first two occupied formals to its actual sender and receiver. It then inspects every other occupied formal for routes to another endpoint. This profile accepts word-payload protocols, ordinary record fields, and owning stores of inspectable data. For the standard sealed `SessionMessage` it inspects the declared payload fields. Other sealed resources, host values, views and an exhausted budget leave the result inconclusive. A vacant formal carries no incoming value. The checker inspects at most 128 type nodes per extra formal. [Wire projection](WireTrace.lean) · [Capture rule and proof](../../../Vive/Values/FiniteWorker/Captures.lean)
+The two-queue example reads the checked dispatch and the two preceding standard opens. It binds each worker's first two occupied formals to its actual sender and receiver. It then inspects every other occupied formal for routes to another endpoint. This profile accepts word-payload protocols, ordinary record fields, and owning stores of inspectable data. For the standard sealed `SessionMessage` it inspects the declared payload fields. Other sealed resources, host values, views and an exhausted budget leave the result inconclusive. A vacant formal carries no incoming value. The checker inspects at most 128 type nodes per extra formal. [Wire projection](WireTrace.lean) · [Capture rule and proof](../../../Vive/Core/FiniteWorker/Captures.lean)
 
 | Ordinary checked source | Inferred result | Native observation on Linux |
 | --- | --- | --- |
@@ -51,13 +51,13 @@ An earlier version certified a third queue as if it were one of the two precedin
 From `core/`, exercise the inference and the actual Linux workers.
 
 ```sh
-lake build nativeC vive Vive.Deadlock.Effects Vive.Values.FiniteWorker.Captures
+lake build nativeC vive Vive.Deadlock.Effects Vive.Core.FiniteWorker.Captures
 python3 bench/concurrency/network-effects/captures.py /tmp/vive-network-captures --cc gcc --cc clang
 ```
 
 For the two complete local words the smallest accepted budget was 64 instructions. The bound counts actual ordinary steps and committed provider events. It excludes time spent waiting. The probe below also emits the native C for the two wiring variants and the two data-dependent workers.
 
 ```sh
-lake build nativeC vive Vive.Values.Reference.FiniteWorker Vive.Deadlock.Effects Vive.Values.FiniteWorker.Captures
+lake build nativeC vive Vive.Core.Reference.FiniteWorker Vive.Deadlock.Effects Vive.Core.FiniteWorker.Captures
 python3 bench/concurrency/network-effects/workers.py /tmp/vive-worker-words
 ```

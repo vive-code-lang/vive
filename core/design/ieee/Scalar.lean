@@ -59,7 +59,7 @@ inductive Operation : List Kind → Kind → Type
   | fma (p) : Operation [.fp p, .fp p, .fp p] (.fp p)
 
 def Operation.eval : Operation ts t → Values ts → Option t.Value
-  | .subWord, .cons a (.cons b .nil) => some (Vive.Values.Bin.sub.eval a b)
+  | .subWord, .cons a (.cons b .nil) => some (Vive.Core.Bin.sub.eval a b)
   | .fromBits p, .cons n .nil =>
     if n.toNat < 2^p.width then some (BitVec.ofNat p.width n.toNat) else none
   | .bits _, .cons a .nil => some a.toNat.toUInt64
@@ -73,7 +73,7 @@ def Operation.eval : Operation ts t → Values ts → Option t.Value
 
 inductive Code : List Kind → Kind → Type
   | result {Γ ret} (value : Register Γ ret) : Code Γ ret
-  | guard {Γ ret} (cmp : Vive.Values.Cmp) (left right : Operand Γ .word)
+  | guard {Γ ret} (cmp : Vive.Core.Cmp) (left right : Operand Γ .word)
       (rest : Code Γ ret) : Code Γ ret
   | bind {Γ ret ts out} (op : Operation ts out) (args : Arguments Γ ts)
       (rest : Code (out :: Γ) ret) : Code Γ ret

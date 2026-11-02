@@ -2,7 +2,7 @@
 
 When a caller passes a constant to a private worker, Clang can use it to simplify the worker's loop. Core finds the literal in its own checked argument initializer. For bounds from four through eight, it marks the call for inlining in x86-64 Clang speed builds. The callee still executes its original checks, writes and success or refusal branches. The loop comparison and increment are a selection heuristic. Core makes no assumption that the loop executes an exact number of iterations.
 
-The implementation is in [FixedTripCalls.lean](../../../Vive/Values/Native/FixedTripCalls.lean). The scalar regression has a worker stop after two iterations and return an error. Its caller sees the partial sum on that edge. From `core/`, run `lake build nativeC`, then `CC=clang-18 python3 bench/scalar-inputs/check.py`.
+The implementation is in [FixedTripCalls.lean](../../../Vive/Core/Native/FixedTripCalls.lean). The scalar regression has a worker stop after two iterations and return an error. Its caller sees the partial sum on that edge. From `core/`, run `lake build nativeC`, then `CC=clang-18 python3 bench/scalar-inputs/check.py`.
 
 ## Native results
 

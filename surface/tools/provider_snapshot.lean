@@ -1,4 +1,4 @@
-import Vive.Values.Declarations
+import Vive.Core.Declarations
 
 /- The same source texts supply the checked interface and its identity input.
    This adapter executes no provider operation and changes no Core API. -/
@@ -7,7 +7,7 @@ def main (args : List String) : IO UInt32 := do
   try
     let origin ← IO.FS.realPath path
     let input ← Vive.Source.load origin
-    match Vive.Values.Declarations.ofFiles input with
+    match Vive.Core.Declarations.ofFiles input with
     | .error diagnostic => IO.eprintln diagnostic; return 65
     | .ok interface =>
       IO.println (Lean.Json.mkObj [

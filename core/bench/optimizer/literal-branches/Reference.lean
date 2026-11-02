@@ -1,9 +1,10 @@
-import Vive.Values.Run
-open Vive.Values
+import Vive.Compiler.Load
+import Vive.Core.Run
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source,cases] := args | throw (IO.userError "expected a program and cases")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut n := 0
   for row in (← IO.FS.readFile cases).splitOn "\n" do
     if row.isEmpty then continue

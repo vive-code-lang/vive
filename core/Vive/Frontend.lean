@@ -1,18 +1,19 @@
+import Vive.Frontend.Capabilities
 import Vive.Frontend.Layouts
 import Vive.Source.Call
 import Vive.Source.Module
-import Vive.Values.Aliases
-import Vive.Values.ByteFields
-import Vive.Values.ByteMap
-import Vive.Values.LayoutFamilies
-import Vive.Values.LiteralTable
-import Vive.Values.SourceScope
-import Vive.Values.Syntax.CallResults
-import Vive.Values.Syntax.RawProc
+import Vive.Core.Aliases
+import Vive.Core.ByteFields
+import Vive.Core.ByteMap
+import Vive.Core.LayoutFamilies
+import Vive.Core.LiteralTable
+import Vive.Core.SourceScope
+import Vive.Core.Syntax.CallResults
+import Vive.Core.Syntax.RawProc
 
 /-! Resolve a linked Core program. Each procedure has one signature, one lexical
     scope and one body, including its data operations and library grants. -/
-namespace Vive.Values
+namespace Vive.Core
 
 open Vive.SourceSlots (identifier)
 open Syntax (RawProc)
@@ -71,14 +72,16 @@ private def header (resolve : Resolve) (imports : List Vive.Std.Library) (loc or
       mentioned := name :: mentioned
       if kind == some "vacant" then continue
       if let some type := kind then
-        unless (← resolve params ((type.splitOn "@").head!)) == arg.ty do
+        let ty ← resolve params ((type.splitOn "@").head!)
+        if exit.fields.contains token && ty.isHostBorrow then throw "borrowed host values cannot escape as results"
+        unless ty == arg.ty do
           throw s!"exit slot '{name}' has the wrong type"
       names := name :: names
     return names.reverse
   let yes ← exitNames signature.ok
   let no ← exitNames signature.err
   let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
-  let capabilities ← Frontend.Capabilities.parse imports signature
+  let capabilities ← Frontend.parseCapabilities imports signature
   return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
            origin, isPrivate, keyParams := declaration.keyParams, orderParams := declaration.orderParams,
            floatFamily := declaration.floatFamily, valueInputs }
@@ -92,6 +95,7 @@ private structure RecordSource where
   isPrivate : Bool
   isResource : Bool
   isHostOwned : Bool
+  isHostView : Bool
   mobile : Bool
 
 private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
@@ -106,7 +110,7 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   discard <| typeName name
   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
     throw "an opaque host type is concrete and has no source fields"
-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, mobile⟩
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", mobile⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let (anchor, anchorField, pairedFields, tokens) ← match r.fields with
@@ -133,7 +137,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   if let mark :: _ := markers then throw s!"'{mark}' must precede a field"
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
-           isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
+           isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
            readableFields := readable.toList, anchor, anchorField, pairedFields, mobile := r.mobile }
 
 private def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target : String) : Result Line := do
@@ -145,7 +149,7 @@ private def appendInstruction (resolve : Resolve) (records : List Record) (p : P
   | "call" :: target :: args =>
     let before := args.takeWhile fun w => w != "->" && w != "else" && w != "?"
     let binding := Vive.Source.Call.parse before
-    let line ← resolveCall resolve p.params {ln with grants := binding.grants} target
+    let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants} target
     Syntax.appendCall records p line target args
   | ["set", dst, src] =>
     if records.isEmpty then return { p with body := p.body.push ln }
@@ -208,7 +212,7 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
     let binding := Vive.Source.Call.parse ("with" :: actuals)
     let leftSlots := binding.operands.getD []
     let rightSlots := (p.args.map (·.name)).filter (!leftSlots.contains ·)
-    let line := {ln with grants := binding.grants, totalFork := true}
+    let line := {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports binding.grants, totalFork := true}
     appendParallel resolve p line ([left] ++ leftSlots ++ ["|",right] ++ rightSlots ++
       ["->",yes,no,no,no,no])
   | "tail" :: name :: args => do
@@ -278,7 +282,7 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
         continue
       unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
         throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
-    | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
+    | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
     | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
     | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
     | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
@@ -304,16 +308,10 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
   return doc
 
-abbrev SourceTexts := Vive.Source.Texts
-
-abbrev readInput := Vive.Source.load
-
-private abbrev MapProcedure := MapSpec → String → String → String → Bool → Proc
-
-private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (records : List Record) (fields : List ByteFields)
+private def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
-  if let some spec := raw.byteMap then return mapProcedure spec raw.name file loc raw.isPrivate
+  if let some spec := raw.byteMap then return spec.declaration raw.name file loc raw.isPrivate
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let signature ← raw.frame.elim (problemAt loc (Vive.Source.Signature.parse raw.sig)) pure
   let mut p ← problemAt loc (header resolve imports loc file raw.name raw.isPrivate signature)
@@ -336,15 +334,16 @@ structure SourceDeclarations where
   program : Program
   byteLayouts : List ByteFields
 
-private def parseLinked (mapProcedure : MapProcedure) (modules : List Vive.Source.Module) : Result SourceDeclarations := do
+private def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
     let files ← (← Frontend.Layouts.resolve modules).mapM parseModule
     let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
     let rawRecords ← files.flatMapM fun f => f.records.mapM fun ln =>
       problemAt ln.location (recordHeader f.path ln)
     let arities := rawRecords.map fun r => (r.name, r.params.length)
-    validateAliases aliases arities
-    let resolve := resolveType aliases arities
+    let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
+    validateAliases aliases arities hosts
+    let resolve := fun params text => resolveType aliases arities params text hosts
     let mut declared := []
     let mut records := []
     for r in rawRecords do
@@ -366,7 +365,7 @@ private def parseLinked (mapProcedure : MapProcedure) (modules : List Vive.Sourc
         if let some args := d.mapArgs then
           problemAt d.header.location (RawProc.expandMap sets d.header d.isPrivate args)
         else pure [d]
-      raw.mapM (procedure mapProcedure resolve records fields f.path f.imports)
+      raw.mapM (procedure resolve records fields f.path f.imports)
     ProcedureScope.checkNames procs
     let bindings ← files.flatMapM fun f => f.bindings.mapM fun line => problemAt line.location do
       let ["bind", spec, target] := line.words | throw "expected 'bind method<T,...> implementation'"
@@ -376,26 +375,18 @@ private def parseLinked (mapProcedure : MapProcedure) (modules : List Vive.Sourc
     return ⟨{ records, procs, bindings }, fields⟩
 
 def _root_.Vive.Frontend.declarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
-  parseLinked MapSpec.elaborate modules
+  parseLinked modules
 
 /-- Decode the checked-source declaration facts and the program in one pass. -/
-def parseSourceDeclarations (sources : SourceTexts) : Result SourceDeclarations :=
+def parseSourceDeclarations (sources : Vive.Source.Texts) : Result SourceDeclarations :=
   ({texts := sources} : Vive.Source.Files).modules >>= Vive.Frontend.declarations
 
 /-- Resolve linked source texts, including forward declarations. The source
     identity also determines authority to open a private record. -/
-def parseProgram (sources : SourceTexts) : Result Program :=
+def parseProgram (sources : Vive.Source.Texts) : Result Program :=
   (·.program) <$> parseSourceDeclarations sources
 
-/-- Resolve source declarations for checking, which constructs each map's body. -/
-def _root_.Vive.Frontend.program (modules : List Vive.Source.Module) : Result Program :=
-  (·.program) <$> parseLinked MapSpec.declaration modules
+def _root_.Vive.Frontend.load (path : System.FilePath) : IO SourceDeclarations := do
+  IO.ofExcept ((← Vive.Source.load path).modules >>= Vive.Frontend.declarations)
 
-def parseForCheck (sources : SourceTexts) : Result Program :=
-  ({texts := sources} : Vive.Source.Files).modules >>= Vive.Frontend.program
-
-/-- Link each canonical file once, then resolve its declarations. -/
-def readProgram (path : System.FilePath) : IO Program := do
-  IO.ofExcept <| parseProgram (← readInput path).texts
-
-end Vive.Values
+end Vive.Core

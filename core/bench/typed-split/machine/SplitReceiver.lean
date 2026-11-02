@@ -1,8 +1,9 @@
+import Vive.Compiler.Load
 import SplitWrapper
-import Vive.Values.Check
+import Vive.Core.Check
 import Vive.Frontend
 
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine TypedSplit.SplitWrapper
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine TypedSplit.SplitWrapper
 
 #print axioms TypedSplit.SplitWrapper.refuses
 #print axioms TypedSplit.SplitWrapper.enters
@@ -52,7 +53,7 @@ private def observeExits (p : Checked) (wrapper : CheckedProc) (reversed : Bool)
     IO.println s!"reversed={reversed} cut={row.cut} li={row.li} ri={row.ri} order={row.order} ok={ok} cells={row.cells} first={row.first} second={row.second} outcome={row.outcome}"
 
 private def inspectFile (path : String) (reversed : Bool) : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram path))
+  let p ← Vive.Compiler.load path
   let entry ← IO.ofExcept (findProc p "edit_forwarded_halves")
   let entryOp : Option Instr := entry.code[1]?
   let name ← match entryOp with

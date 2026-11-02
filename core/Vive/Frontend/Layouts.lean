@@ -86,9 +86,16 @@ private def infer (modules : List Source.Module) : Except String (List Source.Mo
   let mut facts : Std.HashMap SlotId String := {}
   let mut adjacent : Std.HashMap SlotId (List SlotId) := {}
   let mut unresolved := false
+  let mut hostFields : Std.HashMap String String := {}
+  let mut hostNames : Std.HashSet String := {}
+  let mut elements : Std.HashMap SlotId (List SlotId) := {}
   for m in modules do
     let file := m.file.getD ""
     for d in m.declarations do
+      if let "host" :: name :: fields := d.words then
+        hostNames := hostNames.insert name
+        for field in fields do
+          if let [member,ty] := field.splitOn ":" then hostFields := hostFields.insert (name ++ "." ++ member) ty
       let some p := d.procedure | continue
       let name := (p.name.splitOn "<").head!
       let site := (file,name)
@@ -107,6 +114,19 @@ private def infer (modules : List Source.Module) : Except String (List Source.Mo
       for line in d.body do
         let words := (Source.statement line.words).2
         let args := words.takeWhile fun w => w != "else" && w != "->" && w != "?"
+        let hostTypes := match args with
+          | ["field",dst,src,path] =>
+            (hostFields[path]?.map (dst, ·)).toList ++ ((path.splitOn ".").head?.map (src, ·)).toList
+          | ["str-eq",a,b] => [(a,"str"),(b,"str")]
+          | ["bool-eq",a,b] => [(a,"bool"),(b,"bool")]
+          | ["bool-xor",d,a,b] => [(d,"bool"),(a,"bool"),(b,"bool")]
+          | ["bool-set",d,_] => [(d,"bool")]
+          | ["bool-word",_,s] => [(s,"bool")]
+          | _ => []
+        for (name,ty) in hostTypes do
+          if formals.contains name && !facts.contains (site,name) then facts := facts.insert (site,name) ty
+        if let ["get",dst,src,_] := args then
+          elements := elements.alter (site,src) fun ds => some ((site,dst) :: ds.getD [])
         let owners := match args with
           | op :: slot :: _ => match op with
             | "alloc" | "grow" | "release" | "store" | "views" | "owner.new" | "owner.grow"
@@ -141,7 +161,13 @@ private def infer (modules : List Source.Module) : Except String (List Source.Mo
   while !work.isEmpty do
     let (id,type) := work.head!
     work := work.tail!
-    if type != "word" && type != "owner" then continue
+    if type.startsWith "slice." then
+      for other in elements[id]?.getD [] do
+        unless facts.contains other do
+          let elem := type.drop 6
+          facts := facts.insert other elem
+          work := (other,elem) :: work
+    if !["word","owner","bool","str"].contains type && !hostNames.contains type && !type.startsWith "slice." then continue
     for other in adjacent[id]?.getD [] do
       unless facts.contains other do
         facts := facts.insert other type

@@ -10,9 +10,9 @@ Response projection starts from a `Receipt`. `project` returns the instance and 
 
 Generic procedures infer which type parameters they might dispose. Moving an item into or out of a vector needs no disposal permission. Destroying the vector with its elements still inside requires that permission for the element type. `vector_release_empty<T>`, `buffer.release_empty` and `slots.release_empty` consume only empty storage. Their error edge returns the original container and its contents. [Vector and indexed example](../bench/resource/containers.vive)
 
-A library can move several values into fresh storage using ordinary instructions. A successful `slots.init cells 2 ?` leaves both cells vacant. Subsequent puts at literal indices zero and one can therefore have only a success outcome. The checker can admit a constructor whose allocation refusal returns both original owners and whose success returns their table. The reference and native implementations still execute the individual puts. Incoming paths at a join must agree on the vacancy fact. A call or an unknown change to the table discards it. [Source and failure cases](../bench/resource/fresh-suffix.vive) · [Reference-machine proof](../Vive/Values/VacantSuffixProof.lean)
+A library can move several values into fresh storage using ordinary instructions. A successful `slots.init cells 2 ?` leaves both cells vacant. Subsequent puts at literal indices zero and one can therefore have only a success outcome. The checker can admit a constructor whose allocation refusal returns both original owners and whose success returns their table. The reference and native implementations still execute the individual puts. Incoming paths at a join must agree on the vacancy fact. A call or an unknown change to the table discards it. [Source and failure cases](../bench/resource/fresh-suffix.vive) · [Reference-machine proof](../Vive/Core/VacantSuffixProof.lean)
 
-The checker also follows fault edges through the call graph. A fault can unwind an owning frame only when its remaining values can be disposed. Arguments transferred to a faulting callee are checked in that callee. A caller holding an unsettled value across a call that can fault must transfer the obligation explicitly or choose an ordinary error path. The native compiler uses the same fault analysis for cleanup. It emits no structural drop helper for a resource or a container that owns one. [Disposal analysis and checked lemmas](../Vive/Values/Disposal.lean)
+The checker also follows fault edges through the call graph. A fault can unwind an owning frame only when its remaining values can be disposed. Arguments transferred to a faulting callee are checked in that callee. A caller holding an unsettled value across a call that can fault must transfer the obligation explicitly or choose an ordinary error path. The native compiler uses the same fault analysis for cleanup. It emits no structural drop helper for a resource or a container that owns one. [Disposal analysis and checked lemmas](../Vive/Core/Disposal.lean)
 
 Fault analysis is conservative for compiler-derived key operations. A reflexive comparison goes directly to its success edge. Other structural key comparisons and hashing may call generated helpers with fault exits. Use the ordinary word comparison for scalar tags. In this transaction example the resource rule added no instructions to the compiled function. [Code size comparison](../bench/resource/README.md)
 
@@ -28,7 +28,7 @@ A separate application module can wrap the opaque `Cursor` in its own resource. 
 
 A foreign declaration uses `private foreign trusted nounwind proc NAME c SYMBOL` and the usual `in`, `ok` and `err` signatures. It has no body or type parameters. Live word inputs pass by value. The adapter receives a pointer for each initially vacant word and initializes the outputs promised on the selected exit. The compiler copies only those outputs back. The host is responsible for ABI correctness, ownership effects and the promise that control returns without foreign unwinding. Reference execution and compile-time tabulation reject reachable foreign leaves.
 
-The checker and the native wrapper use the same rule to select live outputs on each exit. Lean proves that the wrapper’s writes use the original parameter positions, in declaration order, with each selected position written exactly once. [Output selection proof](../Vive/Values/Foreign.lean)
+The checker and the native wrapper use the same rule to select live outputs on each exit. Lean proves that the wrapper’s writes use the original parameter positions, in declaration order, with each selected position written exactly once. [Output selection proof](../Vive/Core/Foreign.lean)
 
 Native export requires the embedding host to choose the declaring file explicitly. From `core/`, use:
 
@@ -37,13 +37,13 @@ lake exe nativeC export examples/resource/read-cursors.vive walk_pair vive_walk_
   --trust-foreign-module examples/resource/cursor.vive
 ```
 
-The flag can be repeated. The CLI resolves canonical file paths. A grant to a client does not extend to its imports. A host that supplies a `Program` directly must authenticate the module identities it provides. [Native admission theorem](../Vive/Values/Native.lean) · [Real-file replay](../bench/foreign/check.py)
+The flag can be repeated. The CLI resolves canonical file paths. A grant to a client does not extend to its imports. A host that supplies a `Program` directly must authenticate the module identities it provides. [Native admission theorem](../Vive/Core/Native.lean) · [Real-file replay](../bench/foreign/check.py)
 
 ### Joining an outstanding read
 
 A worker can own a file or socket after the foreign procedure that started it returns. The [pending-read library](../examples/resource/pending-read.vive) represents the caller's obligation to join as a `Reading` resource. An accepted cancellation request changes it to `Cancelling`. A refused request returns the original `Reading`. Neither state has an implicit disposer.
 
-`Reading` and `Cancelling` are aliases for `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>`. Both contain a single handle word. The phase parameter has no stored field. Core checks the full type, including its arguments nested in a record or buffer. A call expecting a reading job cannot consume a cancelling job. The defining module unpacks the old phase and issues the new one. [Type equality and call checking](../Vive/Values/Check.lean)
+`Reading` and `Cancelling` are aliases for `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>`. Both contain a single handle word. The phase parameter has no stored field. Core checks the full type, including its arguments nested in a record or buffer. A call expecting a reading job cannot consume a cancelling job. The defining module unpacks the old phase and issues the new one. [Type equality and call checking](../Vive/Core/Check.lean)
 
 | Operation | Success | Ordinary error |
 | --- | --- | --- |

@@ -8,7 +8,7 @@
     "address+undefined",
     "thread"
   ],
-  "instrumentation": "generated Values procedures and fixture C; pinned FFmpeg libraries use their existing release configuration",
+  "instrumentation": "generated Core procedures and fixture C; pinned FFmpeg libraries use their existing release configuration",
   "coverage": {
     "reference": [
       {

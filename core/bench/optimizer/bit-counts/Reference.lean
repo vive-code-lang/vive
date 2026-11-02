@@ -1,5 +1,6 @@
-import Vive.Values.Run
-open Vive.Values
+import Vive.Compiler.Load
+import Vive.Core.Run
+open Vive.Core
 
 private def checkOutputs (p : Checked) (name : String) (args expected : List Nat) : IO Unit := do
   let (r,_) ← IO.ofExcept (runHostObserved p name (args.map fun n => .word n.toUInt64))
@@ -8,7 +9,7 @@ private def checkOutputs (p : Checked) (name : String) (args expected : List Nat
 
 def main (args : List String) : IO Unit := do
   let [source, cases] := args | throw (IO.userError "expected a source program and cases")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut total := 0
   for line in (← IO.FS.readFile cases).splitOn "\n" do
     if line.isEmpty then continue

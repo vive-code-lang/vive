@@ -1,7 +1,7 @@
 import ExchangeMachine
 
 namespace TypedSplit.SiblingOrder
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine MachineWorker
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine MachineWorker
 
 structure Exchange where
   first : UInt64

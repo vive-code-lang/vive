@@ -1,7 +1,8 @@
+import Vive.Compiler.Load
 import Vive.Frontend
-import Vive.Values.Run
+import Vive.Core.Run
 
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
 private def checkpoint (name : String) : Bool :=
   ["fixture_ready","submit","cancel","acknowledge","target_first","late_ack",
@@ -79,7 +80,7 @@ private def run (p : Checked) (root : CheckedProc) (fuel : Nat) (f : Frame) (sta
 
 def main : List String → IO Unit
   | [source, "layout"] => do
-    let parsed ← IO.ofExcept (check (← readProgram source))
+    let parsed ← Vive.Compiler.load source
     let root ← IO.ofExcept (findProc parsed "probe")
     let p ← IO.ofExcept (lowerKeys parsed "probe")
     let d ← IO.ofExcept (findProc p "probe")
@@ -91,7 +92,7 @@ def main : List String → IO Unit
       | .step (.exchange ..) _ _ => IO.println s!"exchange\t{pc}\tcaller_exchange"
       | _ => pure ()
   | [source] => do
-    let parsed ← IO.ofExcept (check (← readProgram source))
+    let parsed ← Vive.Compiler.load source
     let root ← IO.ofExcept (findProc parsed "probe")
     let p ← IO.ofExcept (lowerKeys parsed "probe")
     let d ← IO.ofExcept (findProc p "probe")

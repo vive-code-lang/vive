@@ -32,11 +32,11 @@ Surface owns source-level syntax, name resolution, semantic domains, high-level 
 
 The initial connector emits Core `.vive` source and invokes its existing tools. Both layers use the project's extension; their parsers and current entrypoints are distinct. Do not route an existing Core program through root `./vive` or claim the root numeric frontend already understands Surface.
 
-Core also exposes `LowLevel.compileSource` for a list of named procedures, with optional cold-placement hints. It returns a checked Core program or a diagnostic. Raw named procedures have physical Core types but no source-level frame-visibility metadata. A later direct-IR connector must preserve and check Surface's nominal/private visibility and must agree its contract with Core; success from this API alone does not establish those higher-level rules.
+Lean clients can pass parsed modules to `Vive.Compiler.check`, or a single source string to `Vive.Compiler.fromSource`. File clients use `Vive.Compiler.load`. Each entry resolves names and returns the same checked procedure graph. Surface retains responsibility for its own domain, visibility and source-location rules.
 
-The main source path uses `LowLevel.compileDocument`. `LowLevel.checkExecutable` performs executable entry/exit admission. At the reviewed revision, executable certificates include host-entry admission for the exact checked program, entry procedure and visible host width. Keep those obligations attached to the program actually emitted.
+`Vive.Core.Checked.checkExecutable` admits the selected `main` as a closed service or a scalar entry. A library export selects its root and checks the public argument and exit declarations. The selected root, its reachable helpers and their source locations remain in the checked graph.
 
-The recovered joint handoff now uses the public `lake exe nativeRust export FILE PROCEDURE` command, backed by `Vive.RustHost.compile`, for read-only Rust host views. The ordinary `LowLevel.compileSource` entry accepts System values; it does not already accept those host views. A common connector remains joint work. Surface must select an entry that actually admits its values and operations.
+`lake exe nativeRust export FILE PROCEDURE` admits a read-only Rust entry from that graph. The same module may contain host projections, scalar helpers and storage procedures. Surface can use only capabilities it lowers and its host adapter can supply.
 
 ## Development connector
 
@@ -44,7 +44,7 @@ The scalar-0 Surface development compiler emits a partitioned Core entry for sta
 
 ### Direct runtime scalar export
 
-`surface/vive emit-core-export FILE --entry NAME --output GENERATED.vive` emits a Values `surface_export` procedure with direct word formals and a vacant result. Use `nativeC export GENERATED.vive surface_export vive_NAME` to emit its C function. No input values are supplied during generation, and no automatic build command or Rust wrapper is generated.
+`surface/vive emit-core-export FILE --entry NAME --output GENERATED.vive` emits a Core `surface_export` procedure with direct word formals and a vacant result. Use `nativeC export GENERATED.vive surface_export vive_NAME` to emit its C function. No input values are supplied during generation, and no automatic build command or Rust wrapper is generated.
 
 `--export-name NAME` optionally selects the public Core procedure in both call
 strategies. Explicitly named shared helpers are private to that emitted file;
@@ -59,7 +59,7 @@ The C signature contains one `uint64_t` argument per Surface parameter, followed
 
 The generated pure-word entry needs the runtime headers but no `runtime.c` linkage. This boundary does not admit resources, borrowed memory or foreign operations. `python3 surface/tests/exports.py --core PATH --artifacts OUT --cc COMPILER` exercises independent expected results and zero-argument success/trap cases through the Values reference and a Rust caller with runtime inputs; missing required tools fail rather than skip a stage. It records source/Core paths and Git HEAD only when the detected repository root is the expected project root. Optional `--core-revision REV` is recorded as supplied, not authenticated.
 
-For an admitted `Result[A,B]` return, `emit-core-export` instead declares two vacant word outputs in tag/payload order. C true publishes `0,payload` for `Ok` or `1,payload` for `Err`; false leaves both caller outputs untouched. Both result pointers must be distinct, valid, aligned and writable. Direct `return helper(args);` forwards an identical nominal Result contract through inlining or existing checked calls with two outputs. Exhaustive `match` on calls or Result locals selects an ordinary tag and binds its scalar payload in the arm's scope; an argument/helper trap bypasses both arms. Scalar-returning clients can inline this operation in the standalone System path. This uses existing Core multi-result admission and `Vive.Values.runHostObserved`; it does not change Core or the scalar-only ABI. The [result replays](tests/results/README.md) exercise both lowering strategies and native compilers. Copyable scalar-payload Result locals use independent tag/payload slots. Binding, copying, same-contract assignment and returning locals preserve both words; match arm bindings snapshot the selected payload. Named scalar outcomes have their separate bounded transport. Exact-error scalar Result postfix `?` is implemented using ordinary branches and the containing function continuation; its error contract must match exactly. Resolved private copyable Result/named-outcome parameters lower to independent word snapshots; exact private inference only supplies those same contracts before emission, and shared calls flatten tags/payloads in argument order and reuse existing Core admission. Explicit public copyable outcome inputs use that same flattening, with entry guards for tags, active payload domains and zero inactive padding before the body, including unused parameters; see [S-OUTCOME-006](spec/SPEC.md#s-outcome-006). Core-library outcome inputs, nested/general resource payloads and general matching remain pending. The opaque-owner connector below adds its narrowly scoped cleanup path.
+For an admitted `Result[A,B]` return, `emit-core-export` instead declares two vacant word outputs in tag/payload order. C true publishes `0,payload` for `Ok` or `1,payload` for `Err`; false leaves both caller outputs untouched. Both result pointers must be distinct, valid, aligned and writable. Direct `return helper(args);` forwards an identical nominal Result contract through inlining or existing checked calls with two outputs. Exhaustive `match` on calls or Result locals selects an ordinary tag and binds its scalar payload in the arm's scope; an argument/helper trap bypasses both arms. Scalar-returning clients can inline this operation in the standalone System path. This uses existing Core multi-result admission and `Vive.Core.runHostObserved`; it does not change Core or the scalar-only ABI. The [result replays](tests/results/README.md) exercise both lowering strategies and native compilers. Copyable scalar-payload Result locals use independent tag/payload slots. Binding, copying, same-contract assignment and returning locals preserve both words; match arm bindings snapshot the selected payload. Named scalar outcomes have their separate bounded transport. Exact-error scalar Result postfix `?` is implemented using ordinary branches and the containing function continuation; its error contract must match exactly. Resolved private copyable Result/named-outcome parameters lower to independent word snapshots; exact private inference only supplies those same contracts before emission, and shared calls flatten tags/payloads in argument order and reuse existing Core admission. Explicit public copyable outcome inputs use that same flattening, with entry guards for tags, active payload domains and zero inactive padding before the body, including unused parameters; see [S-OUTCOME-006](spec/SPEC.md#s-outcome-006). Core-library outcome inputs, nested/general resource payloads and general matching remain pending. The opaque-owner connector below adds its narrowly scoped cleanup path.
 
 These existing commands are run from `core/`, using its pinned Lean 4.19.0 toolchain:
 
@@ -98,13 +98,13 @@ Jeff's interop work targets original Rust host data without caller-visible repac
 
 ## Experimental direct Rust host path
 
-The newer [host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data) provides an additional implemented research path. [`Vive/RustHost.lean`](../core/Vive/RustHost.lean) uses Core's parser/shared elaborator with a read-only host type rule. It admits words, booleans, record views, slices and borrowed strings, then emits a generic inline safe-Rust module. `host.vive` makes the ordering decision while the host bindings expose original Rust fields. It needs no name-ID packing, schema cache or foreign-function call.
+The ordering port reads Rust records, slices and strings through the host schema declared in its Core source. It passes ordinary checked values through calls and uses the shared bounds decisions. The Rust target generates the required accessors as a trait with call-scoped borrows. [Direct host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data)
 
 ```sh
 lake exe nativeRust export bench/defradb-ordering/host.vive ordering_host > /tmp/vive-ordering-host.rs
 ```
 
-This public export supersedes the earlier benchmark-only `HostLeaf` entry; it retains the custom read-only host rules rather than adding those values to ordinary `LowLevel.compileSource`. The host implements the generated `Host` trait and calls the generated evaluator. Inputs are scoped to the call; exports are scalar. The instruction set excludes mutation, allocation, retention, ownership conversion, unknown calls and external effects. Rust enforces the generated memory/lifetime relationships; the host projections' declared meaning and the native rendering remain trust boundaries. This is not a new native-correspondence theorem or a general Rust-layout ABI.
+Core admission and Rust lifetime checking cover different obligations. Host implementations supply the declared field values and keep the borrowed objects alive for the call. A general preservation theorem for arbitrary host providers remains open.
 
 The [retained actual-query integration](../core/bench/defradb-ordering/integration/direct/README.md) records the original-name corpus, string edge cases and query tests, plus a counting-allocator probe with zero Rust `GlobalAlloc` attempts in its sampled calls. That is useful evidence, not a universal allocation proof or a pinned performance win. Independent review and exact-revision validation remain required before making this a stable Surface target.
 
@@ -337,7 +337,7 @@ the execution tools and Reference dependencies together before a native replay;
 a declaration-only rebuild does not make an older Reference executable current.
 This operational serialization changes no Core declaration or language contract.
 
-The declaration query first runs Lake's incremental `Vive.Values.Declarations`
+The declaration query first runs Lake's incremental `Vive.Core.Declarations`
 build. `lake env lean --run` alone does not refresh imported compiled modules;
 after a Core structure-layout change, a stale projection can report incorrect
 occupancy facts. A failed dependency build publishes no interface. This refresh

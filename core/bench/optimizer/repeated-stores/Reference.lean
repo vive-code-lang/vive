@@ -1,13 +1,14 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def word (s : String) := s.toNat!.toUInt64
 private def bytes (s : String) : ByteArray :=
   if s == "-" then {} else ⟨(s.splitOn ",").toArray.map fun b => b.toNat!.toUInt8⟩
 
 private def checkRows (source rows : String) : IO Unit := do
-  let prog ← IO.ofExcept (check (← readProgram source))
+  let prog ← Vive.Compiler.load source
   let entry := prepareHostEntry prog "fill"
   let mut n := 0
   for row in (← IO.FS.readFile rows).splitOn "\n" do

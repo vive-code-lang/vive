@@ -52,12 +52,12 @@ end
 
 
 LEAN = r"""
-import Vive.Values.Run
-open Vive.Values
+import Vive.Core.Run
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let dir : System.FilePath := args[0]!
-  let program ← IO.ofExcept <| check (← readProgram (dir / "probe.vive"))
+  let program ← Vive.Compiler.load (dir / "probe.vive")
   for line in (← IO.FS.readFile (dir / "cases")).splitOn "\n" do
     let fields := line.splitOn " "
     let some (index :: name :: values) := some fields | throw (IO.userError "case fields")

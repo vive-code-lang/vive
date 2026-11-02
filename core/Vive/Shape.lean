@@ -47,20 +47,4 @@ theorem lower_correct (q : Query) (slice : List (Row t)) :
 theorem same_behavior_iff (a b : Nat) : (∀ n : Nat, n * a = n * b) ↔ a = b :=
   ⟨fun h => by simpa using h 1, fun h _ => by rw [h]⟩
 
-private def symbol (factor : Nat) : String := s!"vive_q{factor}"
-
-private def function (factor : Nat) : String :=
-  let expr := if factor = 1 then "n" else s!"n * (size_t){factor}"
-  "static size_t " ++ symbol factor ++ "(const void *p, size_t n) {\n" ++
-  "  (void)p;\n  return " ++ expr ++ ";\n}\n"
-
-/-- Export the entire instantiation table so an external caller can reach each
-    entry. Bodies with the same erased operation share one implementation. -/
-def translationUnit (q : Query) (lastIndex : Nat) : String :=
-  let keys := (List.range (lastIndex + 1)).map fun i => q.lower ⟨i, i + 1⟩
-  let functions := String.intercalate "\n" (keys.eraseDups.map function)
-  "#include <stddef.h>\n\ntypedef size_t (*vive_size_query)(const void *, size_t);\n\n" ++
-  functions ++ "\nvive_size_query const vive_table[] = {\n  " ++
-  String.intercalate ", " (keys.map symbol) ++ "\n};\n"
-
 end Vive.Shape

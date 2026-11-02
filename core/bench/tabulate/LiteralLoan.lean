@@ -1,7 +1,7 @@
-import Vive.Values.Check
+import Vive.Core.Check
 import Vive.Frontend
 
-open Vive.Values
+open Vive.Core
 
 /-- Programmatic clients can put a literal instruction in a procedure which
     already holds a reference to its index. The source table declaration cannot. -/

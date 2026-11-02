@@ -1,0 +1,67 @@
+import Vive.Core.Check.Operands
+import Vive.Core.SourceScope
+
+/-! Link concrete implementations owned by a nominal policy or by the author
+    of an ordinary generic procedure. Their bodies and calls use ordinary checking. -/
+namespace Vive.Core.Methods
+
+private structure Formal where
+  ty : Ty
+  entry : Bool
+  yes : Bool
+  no : Bool
+  value : Bool
+  roots : List Nat
+  second : Option Nat
+  brand : Option Vive.Core.IR.FieldIdentity
+  deriving BEq
+
+/-- Names belong to each declaration. Returned loans and both exit masks are
+    compared in terms of the original formal positions. -/
+private def formals (d : Proc) (bindings : List (String × Ty)) : List Formal :=
+  let index := (d.args.map (·.name)).idxOf
+  d.args.map fun s => ⟨s.ty.subst bindings, s.live, d.liveOnExit true s, d.liveOnExit false s,
+    d.valueInputs.contains s.name, ((s.loanFrom.toList ++ s.otherOrigins).map index).mergeSort,
+    s.secondView.map index, s.brand⟩
+
+/-- Alternate call targets agree on slot types, copies, loan origins, brands
+    and the grant states visible on each ordinary outcome. -/
+def sameFrame (a : Proc) (bindings : List (String × Ty)) (b : Proc) :=
+  formals a bindings == formals b [] && a.capabilities.entry == b.capabilities.entry &&
+  a.capabilities.yes == b.capabilities.yes && a.capabilities.no == b.capabilities.no
+
+def link (p : Program) (scope : ProcedureScope) : Result MethodTable := do
+  let mut table : MethodTable := scope.procs.filterMap fun d =>
+    if d.isMethod then some (d.name, { hasDefault := false }) else none
+  for b in p.bindings do
+    let (name, implementations) ← problemAt b.location do
+      let m ← scope.resolve b.origin b.method "procedure"
+      unless b.types.length == m.params.length do throw s!"'{b.method}' expects {m.params.length} type arguments"
+      if m.isMethod then
+        let some (.named name _) := b.types.head? | throw "the first binding type must be a nominal policy"
+        let owner ← Check.findRecord p name
+        unless owner.origin == b.origin do throw s!"only the defining module of '{name}' may bind this policy"
+      else
+        unless !m.params.isEmpty && !m.floatFamily && m.foreignSymbol.isNone && m.byteMap.isNone && m.tabulate.isNone do
+          throw s!"'{b.method}' is not an ordinary generic procedure"
+        unless m.origin == b.origin do throw s!"only the defining module of '{b.method}' may specialize it"
+      let dest ← scope.resolve b.origin b.target
+      unless m.isMethod || dest.origin == b.origin do
+        throw s!"the specialization of '{b.method}' must be defined in its module"
+      unless dest.params.isEmpty && !dest.isMethod && dest.foreignSymbol.isNone do
+        throw "a binding must select an ordinary concrete procedure"
+      let bindings := m.params.zip b.types
+      for (param,ty) in bindings do
+        Check.validTy p [] false ty
+        if m.keyParams.contains param then Check.requireKey p dest ty
+        if m.orderParams.contains param then Check.requireOrder p dest ty
+      unless sameFrame m bindings dest do
+        throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
+      let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
+      if current.targets.any (fun x => x.1 == b.types) then
+        throw s!"duplicate binding for '{b.method}<{String.intercalate "," (b.types.map Ty.spelling)}>'"
+      return (m.name, {current with targets := (b.types, dest.name) :: current.targets})
+    table := (name, implementations) :: table.filter (fun row => row.1 != name)
+  return table
+
+end Vive.Core.Methods

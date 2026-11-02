@@ -31,7 +31,7 @@ class CoreSourceRejected(RuntimeError):
 
 
 def read_projection(source, *, within=False, lake=None, engine='interpreted', script=None,
-               dependency='Vive.Values.Declarations', projection='interface'):
+               dependency='Vive.Core.Declarations', projection='interface'):
     """Refresh and serialize one query; callers validate their own reply schema."""
     if engine not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')

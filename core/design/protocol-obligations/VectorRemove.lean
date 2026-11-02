@@ -1,11 +1,11 @@
-import Vive.Values.IndexedBuffer
+import Vive.Core.IndexedBuffer
 
 /-! Ordered removal in `std/owned_vector.vive` takes the tail, then exchanges
     it through the suffix in descending index order. These are the same array
-    operations used by the Values interpreter for `buffer.take` and
+    operations used by the Core interpreter for `buffer.take` and
     `buffer.exchange`. Indices here are natural numbers. The element type is
     unrestricted, so the result also applies to values with resource fields. -/
-namespace Vive.Values.IndexedBuffer.VectorRemove
+namespace Vive.Core.IndexedBuffer.VectorRemove
 
 /-- Visit the highest remaining index first. A refused exchange yields none,
     so a successful result also proves every intermediate index was valid. -/
@@ -84,4 +84,4 @@ theorem remove_eq_spec (cells : Array α) (index : Nat) :
     simpa [remove, h, List.eraseIdx_eq_take_drop_succ] using result
   · simp [removeByExchange, remove, h]
 
-end Vive.Values.IndexedBuffer.VectorRemove
+end Vive.Core.IndexedBuffer.VectorRemove

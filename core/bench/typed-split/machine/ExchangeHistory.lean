@@ -3,7 +3,7 @@ import Init.Data.List.Nat.Perm
 
 /-! Custody across a finite sequence of actual generated child-worker calls. -/
 namespace TypedSplit.ExchangeHistory
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine MachineWorker
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine MachineWorker
 
 structure Custody where
   cells : Array Value

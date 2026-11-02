@@ -20,7 +20,7 @@ FLAGS = ["--disable-everything","--disable-autodetect","--disable-doc","--disabl
 def library(link,native,cc,runtime=None):
     link.mkdir(exist_ok=True)
     runtime=runtime or REPO/"core/runtime"
-    for header in ("allocation.h","values.h"):
+    for header in ("allocation.h","vive_core.h"):
         shutil.copyfile(runtime/header,link/header)
     objects=[]
     for name in ("ffv1_rice_put","ffv1_rice_get"):

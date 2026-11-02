@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "webp.h"
-#include "values.h"
+#include "vive_core.h"
 
 /* The host owns transient storage between the checked entropy and transform
  * calls. Everything that reads compressed bits or reconstructs pixels is Vive. */

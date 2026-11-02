@@ -3,7 +3,8 @@ host Condition fields:slice.str desc:bool
 host Index fields:slice.IndexField
 host IndexField name:str desc:bool
 
-proc ordering_host in order:Order index:Index result conditions fields n m i pathlen condition field path name indexed polarity delta a b ok result:word err result:word
+proc ordering_host in val order:Order val index:Index result?:word ok result:word err result:word
+  locals conditions:slice.Condition fields:slice.IndexField n:word m:word i:word pathlen:word condition:Condition field:IndexField path:slice.str name:str indexed:str polarity:bool delta:bool a:bool b:bool
   set result 0
   field conditions order Order.conditions
   field fields index Index.fields

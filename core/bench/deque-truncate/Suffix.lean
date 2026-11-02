@@ -1,8 +1,8 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 import Init.Data.Nat.Bitwise.Lemmas
 
 namespace Vive.Std.DequeSuffix
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The loop masks once at entry and masks the next physical index after every
     successful take. This gives the same coordinate as the next logical item. -/

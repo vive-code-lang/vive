@@ -1,11 +1,11 @@
-import Vive.Compiler.Program
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
 /-! The declaration is parsed and checked from the same Vive module used by the
     muxer. The executable certificate connects its code to the sequence below.
     The kernel proof runs Machine.exec on that sequence for arbitrary words,
     allocation policy and memory. -/
-namespace Vive.Values.MatroskaPosition
+namespace Vive.Core.MatroskaPosition
 open Reference
 
 private def checked : Checked :=
@@ -48,7 +48,7 @@ theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
   change code = body at h
   subst code
   by_cases first : at_ ≤ target <;> by_cases second : (8 : UInt64) ≤ target-at_ <;>
-    simp [Machine.exec, Machine.advance, body, runOp, slots, readArg, liveAt, Vive.IR.Cmp.eval, Vive.IR.Bin.eval,
+    simp [Machine.exec, Machine.advance, body, runOp, slots, readArg, liveAt, Vive.Core.IR.Cmp.eval, Vive.Core.IR.Bin.eval,
       first, second, bind, Except.bind, pure, Except.pure]
 
 /-- The machine's guards succeed exactly when the target is in the payload,
@@ -75,4 +75,4 @@ theorem reconstruct (at_ target : UInt64) (inside : at_.toNat + 8 ≤ target.toN
   change at_.toNat + 8 + (target.toNat - at_.toNat - 8) = target.toNat
   omega
 
-end Vive.Values.MatroskaPosition
+end Vive.Core.MatroskaPosition

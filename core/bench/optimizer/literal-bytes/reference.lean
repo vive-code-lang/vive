@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def nat (s : String) : IO Nat := do
   let some n := s.toNat? | throw (IO.userError s)
@@ -11,7 +12,7 @@ private def bytes (s : String) : IO ByteArray := do
   return ⟨← (s.splitOn ",").toArray.mapM fun b => do return (← nat b).toUInt8⟩
 
 private def checkCases (source cases : String) : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut calls := 0
   for line in (← IO.FS.readFile cases).splitOn "\n" do
     if line.isEmpty then continue

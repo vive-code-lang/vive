@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Reference.WordDrain
+import Vive.Core.Reference.WordDrain
 import Vive.Frontend
-import Vive.Values.KeyLower
-import Vive.Values.Parallel
+import Vive.Core.KeyLower
+import Vive.Core.Parallel
 
 /-! Run the two local drains of the actual specialized receiver, starting with
     the owned batch delivered by its provider. No foreign leaf is simulated. -/
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private def slot (q : CheckedProc) (name : String) : IO Nat := do
   let some i := q.decl.slots.findIdx? (·.name == name) | throw <| IO.userError s!"missing {name}"
@@ -96,7 +96,7 @@ private def grantDrain (p : Checked) (q : CheckedProc) (id : UInt64) (cap : Nat)
 
 def main (args : List String) : IO Unit := do
   let [file] := args | throw <| IO.userError "expected delegate_receiver.vive"
-  let src ← IO.ofExcept <| parseForCheck (← readInput file).texts
+  let src ← IO.ofExcept <| parseProgram (← Vive.Source.load file).texts
   let lower ← IO.ofExcept <| prepareSourceLowering src
   let p ← IO.ofExcept <| lower "net"
   let some root := p.findProc? "net" | throw <| IO.userError "missing net"

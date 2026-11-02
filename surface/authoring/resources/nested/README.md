@@ -77,7 +77,7 @@ python3 surface/tests/resources/nested/replay.py --minimal --require-clean-sourc
 .venv/bin/python surface/authoring/resources/nested/count.py --output /tmp/vive-nested-counts.json
 ```
 
-Build Core's `vive`, `nativeC` and `Vive.Values.Declarations` at the recorded
+Build Core's `vive`, `nativeC` and `Vive.Core.Declarations` at the recorded
 revision first. Keep tracked source and HEAD unchanged during each replay.
 Use fresh artifact paths; a missing stage or interrupted report never passes.
 

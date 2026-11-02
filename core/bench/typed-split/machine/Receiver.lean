@@ -1,15 +1,16 @@
+import Vive.Compiler.Load
 import ExchangeMachine
-import Vive.Values.Check
+import Vive.Core.Check
 import Vive.Frontend
 
-open Vive.Values TypedSplit.MachineWorker
+open Vive.Core TypedSplit.MachineWorker
 
 #print axioms TypedSplit.MachineWorker.refused
 #print axioms TypedSplit.MachineWorker.accepted
 
 def main (args : List String) : IO UInt32 := do
   let [file] := args | throw (IO.userError "expected authored child package")
-  let p ← IO.ofExcept (check (← readProgram file))
+  let p ← Vive.Compiler.load file
   let [worker] := p.procs.filter (fun d => d.decl.origin == "<mutslice>")
     | throw (IO.userError "expected the sole generated exchange worker")
   unless worker.decl.args.length == 5 && worker.decl.locals.length == 1 do

@@ -1,6 +1,6 @@
-import Vive.Compiler.Program
+import Vive.Compiler.Load
 
-open Vive.Values
+open Vive.Core
 
 /-- The native emitter numbers the checked, entry-specialized procedure list.
     Use that same list for the diagnostic build's function-entry probe. -/

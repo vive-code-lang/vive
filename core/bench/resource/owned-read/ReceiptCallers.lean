@@ -1,6 +1,6 @@
 import Source
 
-namespace Vive.Values.OwnedRead
+namespace Vive.Core.OwnedRead
 open Reference Reference.Machine
 
 /-- A provider unpacks its receipt and pending state, calls the checked matcher
@@ -210,4 +210,4 @@ theorem target_first_stale {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc
 #print axioms take_target_stale
 #print axioms target_first_stale
 
-end Vive.Values.OwnedRead
+end Vive.Core.OwnedRead

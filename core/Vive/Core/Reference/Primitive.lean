@@ -1,0 +1,845 @@
+import Vive.IEEE
+import Vive.Core.ByteLayout
+import Vive.Core.Span.Project
+import Vive.Core.Compaction.Cursor
+import Vive.Core.IndexedBuffer.Operations
+
+/-! Primitive reference instructions on slots and memory, with their frame-size proofs. -/
+namespace Vive.Core
+
+/-- Reference allocator policy. maxElements bounds all live owner words plus
+    buffer and indexed capacity. Attempt zero is the first nonempty allocation or growth.
+    A denied operation takes its normal failure edge. -/
+structure RunPolicy where
+  maxElements : Nat := 1048576
+  denyAttempt : Option Nat := none
+  /-- The serial reference schedule can exercise the original, untouched dispatch failure. -/
+  admitParallel : Bool := true
+
+namespace Reference
+
+/-- The region owns all external bytes. Views carry only bounds relative to it. -/
+structure ByteView where
+  region : Nat
+  start : Nat
+  length : Nat
+  deriving Inhabited
+
+inductive Value where
+  | word (n : UInt64)
+  | octet (n : UInt8)
+  /-- Model-only identity: no production arena and no interpretation of T bytes. -/
+  | opaque (typeIdentity : String) (token : Nat)
+  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
+  | owner (id : Nat) (cells : Array UInt64)
+  | span (cells : Subarray UInt64)
+  | byteView (view : ByteView)
+  | slice (cells : Array Value) (start stop : Nat)
+  | reference (target : Value)
+  | record (fields : List Value)
+  | buffer (capacity : Nat) (live : Array Value)
+  | compact (capacity : Nat) (state : Compaction Value)
+  | indexed (count : Nat) (cells : Array (Option Value))
+  deriving Inhabited
+
+abbrev Slots := Array (Option Value)
+
+def liveAt (slots : Slots) (i : Nat) : Result Value :=
+  match slots[i]?.join with
+  | some value => .ok value
+  | none => throw s!"reference: vacant slot {i}"
+
+def readArg (slots : Slots) : Arg → Result UInt64
+  | .lit n => pure n
+  | .reg i => do
+    let .word n ← liveAt slots i | throw "reference: expected word"
+    return n
+
+private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
+  match ← liveAt slots i with
+  | .buffer cap live | .reference (.buffer cap live) => return (cap, live)
+  | _ => throw "reference: expected buffer"
+
+private def readScalarSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
+  let .slice values lo hi ← liveAt slots i | throw "reference: expected a scalar slice"
+  return values.toSubarray lo hi
+
+private def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
+  let view ← readScalarSlice slots i
+  view.toArray.mapM fun
+    | .word value => pure value
+    | _ => throw "reference: expected a word in the slice"
+
+private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
+  let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
+  return (cap, state)
+
+def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
+  match ← liveAt slots i with
+  | .owner _ cells => return cells.toSubarray
+  | .span cells => return cells
+  | .reference (.owner _ cells) => return cells.toSubarray
+  | _ => throw "reference: expected an owner or span"
+
+def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
+  match ← liveAt slots i with
+  | .indexed n cells | .reference (.indexed n cells) => return (n, cells)
+  | _ => throw "reference: expected indexed storage"
+
+private def Value.growth : Value → Option (Nat × (Nat → Value))
+  | .buffer cap live => some (cap, fun n => .buffer n live)
+  | .owner id cells => some (cells.size, fun n => .owner id (IndexedBuffer.extend cells n 0))
+  | .indexed count cells => some (cells.size, fun n => .indexed count (IndexedBuffer.extend cells n none))
+  | _ => none
+
+structure Memory where
+  attempts : Nat := 0
+  owners : Nat := 0
+  released : Array Nat := #[]
+  held : Nat := 0
+  regions : Array ByteArray := #[]
+  hostReleased : Array (String × Nat) := #[]
+
+def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
+  match ← liveAt slots i with
+  | .owner _ cells | .reference (.owner _ cells) => return cells.size
+  | .span cells => return cells.size
+  | .slice _ start stop => return stop - start
+  | .byteView view => return view.length
+  | .buffer _ cells | .reference (.buffer _ cells) => return cells.size
+  | .compact _ cursor | .reference (.compact _ cursor) => return cursor.pending.size
+  | _ => throw "reference: expected owned storage"
+
+def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
+  let .byteView view ← liveAt slots i | throw "reference: expected a byte view"
+  return view
+
+private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memory :=
+  if n == 0 then (true, mem)
+  else
+    let allowed := mem.held + n ≤ policy.maxElements && policy.denyAttempt != some mem.attempts
+    (allowed, { mem with attempts := mem.attempts + 1, held := if allowed then mem.held + n else mem.held })
+
+open Compaction in
+private theorem unreadMemberSize {α} [SizeOf α] {x : α} (u : Unread α) (h : x ∈ u.toList) :
+    sizeOf x < sizeOf u := by
+  rw [← Unread.ofList_toList u] at *
+  generalize u.toList = xs at *
+  simp only [Unread.toList_ofList] at h
+  induction xs with
+  | nil => simp at h
+  | cons y ys ih =>
+    have step : sizeOf y < sizeOf (Unread.ofList (y :: ys)) ∧
+        sizeOf (Unread.ofList ys) < sizeOf (Unread.ofList (y :: ys)) := by
+      change _ < sizeOf (Unread.cons y (Unread.ofList ys)) ∧
+        _ < sizeOf (Unread.cons y (Unread.ofList ys))
+      cases Unread.ofList ys with
+      | mk pred spine n witness => simp +arith [Unread.cons]
+    rcases List.mem_cons.mp h with rfl | ht
+    · exact step.1
+    · exact Nat.lt_trans (ih ht) step.2
+
+private theorem compactMemberSize (cap : Nat) (c : Compaction Value) (h : x ∈ c.contents) :
+    sizeOf x < sizeOf (Value.compact cap c) := by
+  rcases c with ⟨kept,holes,pending⟩
+  simp only [Compaction.contents, Compaction.unread, List.mem_append] at h
+  rcases h with h | h
+  · have b := Array.sizeOf_lt_of_mem (as := kept) (a := x) (by simpa using h)
+    simp +arith at *
+    omega
+  · have b := unreadMemberSize pending h
+    simp +arith at *
+    omega
+
+/-- Release stored fields in reverse declaration or index order. Views borrow their contents. -/
+def release (v : Value) (mem : Memory) : Memory :=
+  match v with
+  | .word _ | .octet _ | .fp .. | .span _ | .byteView _ | .reference _ | .slice .. => mem
+  | .opaque identity token => { mem with hostReleased := mem.hostReleased.push (identity, token) }
+  | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
+  | .record fields => fields.foldr (fun v m => release v m) mem
+  | .buffer cap elems => elems.foldr (fun v m => release v m) { mem with held := mem.held - cap }
+  | .compact cap c => (wfParam c.contents).foldr (fun v m => release v m) { mem with held := mem.held - cap }
+  | .indexed _ cells =>
+    cells.foldr (fun cell m => match _selected : cell with
+      | none => m
+      | some v => release v m) { mem with held := mem.held - cells.size }
+termination_by sizeOf v
+decreasing_by
+  · have h := List.sizeOf_lt_of_mem (as := fields) (a := v) (by assumption)
+    simp +arith
+    omega
+  · have h := Array.sizeOf_lt_of_mem (as := elems) (a := v) (by assumption)
+    simp +arith
+    omega
+  · exact compactMemberSize _ _ (by assumption)
+  · have h := Array.sizeOf_lt_of_mem (as := cells) (a := some v)
+      (by simpa [← _selected] using ‹cell ∈ cells›)
+    simp +arith at h ⊢
+    omega
+
+structure Effect where
+  ok : Bool
+  slots : Slots
+  mem : Memory
+
+private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst size : Nat)
+    (initial : Unit → Result (Array UInt64)) : Result Effect := do
+  let (allowed, mem) := request policy mem size
+  if !allowed then return ⟨false, slots, mem⟩
+  let v := Value.owner mem.owners (← initial ())
+  return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
+
+def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLayout) :
+    UInt64 := Id.run do
+  let data := mem.regions[view.region]!
+  let start := view.start + i
+  let mut value := data[start]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
+  for lane in [1:layout.bytes] do
+    value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+  return value
+
+private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw p) := do
+  let .fp q bits ← liveAt slots i | throw s!"reference: expected {p.spelling} at slot {i}"
+  if same : q = p then return same ▸ bits
+  throw s!"reference: expected {p.spelling} at slot {i}"
+
+def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
+  | .copy src => do return some (← liveAt slots src)
+  | .boolSet b => return some (.word (if b then 1 else 0))
+  | .boolXor a b => do
+    let x ← readArg slots (.reg a)
+    let y ← readArg slots (.reg b)
+    return some (.word (if x != y then 1 else 0))
+  | .wordOfBool src => do return some (.word (← readArg slots (.reg src)))
+  | .octetOfWord a => do
+    let w ← readArg slots a
+    return if w.toNat < 256 then some (.octet w.toUInt8) else none
+  | .wordOfOctet i => do
+    let .octet b ← liveAt slots i | throw "reference: expected u8"
+    return some (.word b.toUInt64)
+  | .readOctet i => do
+    let .reference (.octet b) ← liveAt slots i | throw "reference: expected a borrowed u8"
+    return some (.octet b)
+  | .fromBits p a => do
+    let n ← readArg slots a
+    if n.toNat < 2^p.width then return some (.fp p (BitVec.ofNat p.width n.toNat))
+    return none
+  | .bits p i => do return some (.word (← readFloat slots p i).toNat.toUInt64)
+  | .ofWord p a => do return some (.fp p (IEEE.ofWord p (← readArg slots a)))
+  | .convert p q i => do return some (.fp q (IEEE.convert p q (← readFloat slots p i)))
+  | .neg p i => do return some (.fp p (IEEE.negate p (← readFloat slots p i)))
+  | .sqrt p i => do return some (.fp p (IEEE.sqrt p (← readFloat slots p i)))
+  | .binary p op i j => do return some (.fp p (op.apply p (← readFloat slots p i) (← readFloat slots p j)))
+  | .fma p i j k => do
+    return some (.fp p (IEEE.fma p (← readFloat slots p i) (← readFloat slots p j) (← readFloat slots p k)))
+
+private def matchesOctet (cells : Array Value) (atByte : Nat) (needle : UInt8) : Bool :=
+  match cells[atByte]? with
+  | some (.octet b) => b == needle
+  | _ => false
+
+def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
+    Option Nat :=
+  let forward := List.range (stop - first)
+  (if reverse then forward.reverse else forward).find? (fun i => matchesOctet cells (first+i) needle)
+
+/-- Every result is inside the borrowed interval and selects the requested value. -/
+theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse = some i) :
+    i < stop - first ∧ cells[first+i]? = some (.octet needle) := by
+  unfold octetSearchIndex at hit
+  have member := List.mem_of_find?_eq_some hit
+  have matched := List.find?_some hit
+  constructor
+  · cases reverse <;> simpa using member
+  · simp only [matchesOctet] at matched
+    split at matched <;> simp_all
+
+private def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool × Option Value) := do
+  let text := fun i => do
+    let view ← readByteView slots i
+    let some bytes := mem.regions[view.region]? | throw "reference: unknown host text region"
+    return (bytes.extract view.start (view.start + view.length)).data
+  match op with
+  | .field _ src _ _ index =>
+    let .reference (.record fields) ← liveAt slots src | throw "reference: expected a host record"
+    let some value := fields[index]? | throw "reference: missing host field"
+    return (true, some value)
+  | .get _ src index =>
+    let .slice cells first stop ← liveAt slots src | throw "reference: expected a host slice"
+    let i := (← readArg slots index).toNat
+    if first + i ≥ stop then return (false, none)
+    return (true, some cells[first+i]!)
+  | .textEq a b => return ((← text a) == (← text b), none)
+
+private def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := do
+  let (ok,value) ← hostResult slots mem op
+  let frame := match op.destination, value with
+    | some dst, some v => slots.set! dst (some v)
+    | _, _ => slots
+  return ⟨ok,frame,mem⟩
+
+def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
+  | .clear i => return ⟨true, slots.set! i none, mem⟩
+  | .host h => hostOp slots mem h
+  | .boolEq a b => do
+    let x ← readArg slots (.reg a)
+    let y ← readArg slots (.reg b)
+    return ⟨x == y,slots,mem⟩
+  | .scalar dst op => do
+    match ← scalarResult slots op with
+    | some v => return ⟨true, slots.set! dst (some v), mem⟩
+    | none => return ⟨false, slots, mem⟩
+  | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
+  | .countZeros side dst a => do
+    return ⟨true, slots.set! dst (some (.word (side.count (← readArg slots a)))), mem⟩
+  | .bin fn dst a b => do
+    let v := fn.eval (← readArg slots a) (← readArg slots b)
+    return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+  | .divmod q r a b => do
+    let n ← readArg slots a
+    let d ← readArg slots b
+    if d == 0 then return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
+  | .bank _ | .protocol _ | .choice => throw "protocol operation requires an executable schedule"
+  | .joinStart => return ⟨policy.admitParallel, slots, mem⟩
+  | .cmp fn a b => do return ⟨fn.eval (← readArg slots a) (← readArg slots b), slots, mem⟩
+  | .lookup index table => do
+    let i := (← readArg slots (.reg index)).toNat
+    let some value := table.words[i]? | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! index (.some (.word value)), mem⟩
+  | .select fn dst a b yes no => do
+    let arg := if fn.eval (← readArg slots a) (← readArg slots b) then yes else no
+    return ⟨true, slots.set! dst (.some (.word (← readArg slots arg))), mem⟩
+  | .move src dst => do
+    let v ← liveAt slots src
+    return ⟨true, (slots.set! src none).set! dst v, mem⟩
+  | .drop i => do
+    let v ← liveAt slots i
+    return ⟨true, slots.set! i none, release v mem⟩
+  | .pack dst fields => do
+    let vs ← fields.mapM (liveAt slots)
+    let moved := fields.foldl (fun s i => s.set! i none) slots
+    return ⟨true, moved.set! dst (.some (.record vs)), mem⟩
+  | .unpack src fields => do
+    let .record vs ← liveAt slots src | throw "reference: expected record"
+    let moved := (fields.zip vs).foldl (fun (s : Slots) (i,v) => s.set! i v) (slots.set! src none)
+    return ⟨true, moved, mem⟩
+  | .alloc dst size => do
+    let n := (← readArg slots size).toNat
+    newOwner policy slots mem dst n fun _ => pure (Array.replicate n 0)
+  | .fromWords dst words =>
+    newOwner policy slots mem dst words.length fun _ => words.toArray.mapM (readArg slots)
+  | .store owner index val => do
+    let .owner id cells ← liveAt slots owner | throw "reference: expected owner"
+    let i := (← readArg slots index).toNat
+    let v ← readArg slots val
+    if i ≥ cells.size then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! owner (.some (.owner id (cells.set! i v))), mem⟩
+  | .load dst source index => do
+    let cells ← readWords slots source
+    let i := (← readArg slots index).toNat
+    let some v := cells[i]? | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+  | .byteLoad dst source index layout => do
+    let view ← readByteView slots source
+    let i := (← readArg slots index).toNat
+    if i + layout.bytes > view.length then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.word (view.wordAt mem i layout))), mem⟩
+  | .octetLoad dst source index layout => do
+    let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
+    let i := (← readArg slots index).toNat
+    if i + layout.bytes > stop - first then return ⟨false, slots, mem⟩
+    let mut word : UInt64 := 0
+    for lane in [:layout.bytes] do
+      let some (.octet octet) := cells[first + i + lane]? | throw "reference: expected an initialized octet"
+      word := word ||| (octet.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+    return ⟨true, slots.set! dst (.some (.word word)), mem⟩
+  | .octetFind dst source j reverse => do
+    let .slice cells first stop ← liveAt slots source | throw "reference: expected an octet slice"
+    let .octet needle ← liveAt slots j | throw "reference: expected u8"
+    let some i := octetSearchIndex cells first stop needle reverse | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
+  | .byteStore target index value layout => do
+    let view ← readByteView slots target
+    let i := (← readArg slots index).toNat
+    let v ← readArg slots value
+    if i + layout.bytes > view.length || v > layout.maxValue then return ⟨false, slots, mem⟩
+    let start := view.start + i
+    let mut data := mem.regions[view.region]!
+    for lane in [:layout.bytes] do
+      data := data.set! (start + lane) (v >>> (layout.shiftAt lane).toUInt64).toUInt8
+    return ⟨true, slots, { mem with regions := mem.regions.set! view.region data }⟩
+  | .openSpan dst source start count => do
+    let cells ← readWords slots source
+    let start := (← readArg slots start).toNat
+    let count := (← readArg slots count).toNat
+    let some view := Span.project cells start count | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.span view)), mem⟩
+  | .openSlice dst source start count => do
+    let cells ← match ← liveAt slots source with
+      | .buffer _ values | .reference (.buffer _ values) => pure values.toSubarray
+      | .compact _ cursor | .reference (.compact _ cursor) => pure cursor.pending.toArray.toSubarray
+      | .slice values lo hi => pure (values.toSubarray lo hi)
+      | _ => throw "reference: expected elements for a slice"
+    let first := (← readArg slots start).toNat
+    let size := (← readArg slots count).toNat
+    let some view := Span.project cells first size | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (some (.slice view.array view.start view.stop)), mem⟩
+  | .borrowLocal dst source => do
+    return ⟨true, slots.set! dst (.some (.reference (← liveAt slots source))), mem⟩
+  | .compactOpen dst src start => do
+    let (cap, cells) ← readBuffer slots src
+    let position := (← readArg slots start).toNat
+    if position > cells.size then return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! src none).set! dst (some (.compact cap (.startAt cells position))), mem⟩
+  | .compactClose dst src => do
+    let (cap, c) ← readCompact slots src
+    let some cells := c.close | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! src none).set! dst (some (.buffer cap cells)), mem⟩
+  | .compactNext cursor dst => do
+    let (cap, c) ← readCompact slots cursor
+    let some (v, updated) := c.next | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
+  | .compactNextBack cursor dst => do
+    let (cap, c) ← readCompact slots cursor
+    let some (v, updated) := c.nextBack | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
+  | .compactKeep cursor src => do
+    let (cap, c) ← readCompact slots cursor
+    let some updated := c.keep (← liveAt slots src) | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! src none, mem⟩
+  | .compactLast dst cursor => do
+    let (_, c) ← readCompact slots cursor
+    let some last := c.kept.back? | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (some (.reference last)), mem⟩
+  | .equalWordSlices dst a b => do
+    let left ← wordSliceValues slots a
+    let right ← wordSliceValues slots b
+    return ⟨true, slots.set! dst (some (.word (if left == right then 1 else 0))), mem⟩
+  | .borrowCell dst store index => do
+    let i := (← readArg slots index).toNat
+    let value ← match ← liveAt slots store with
+      | .buffer _ cells | .reference (.buffer _ cells) => pure cells[i]?
+      | .slice cells lo hi => pure (cells.toSubarray lo hi)[i]?
+      | .indexed _ cells | .reference (.indexed _ cells) => pure (cells[i]?.join)
+      | _ => throw "reference: expected element storage"
+    let some v := value | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
+  | .borrowField dst source field => do
+    let .reference (.record fields) ← liveAt slots source | throw "reference: expected a borrowed record"
+    let some v := fields[field]? | throw "reference: invalid field"
+    return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
+  | .readRef dst source => do
+    let .reference (.word v) ← liveAt slots source | throw "reference: expected a borrowed word"
+    return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+  | .init dst capacity => do
+    let n := (← readArg slots capacity).toNat
+    let (allowed, mem) := request policy mem n
+    if !allowed then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.buffer n #[])), mem⟩
+  | .reserve buf capacity => do
+    let store ← liveAt slots buf
+    let some (old, grow) := store.growth | throw "reference: expected storage"
+    let n := (← readArg slots capacity).toNat
+    if n ≤ old then return ⟨true, slots, mem⟩
+    let (allowed, mem) := request policy mem (n - old)
+    if !allowed then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (grow n)), mem⟩
+  | .shrinkTo buf floor => do
+    let (old, live) ← readBuffer slots buf
+    let target := max live.size (← readArg slots floor).toNat
+    if old ≤ target then return ⟨true, slots, mem⟩
+    -- A relocating allocator may need the new prefix before releasing the old block.
+    let (allowed, mem) := request policy mem target
+    if !allowed then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer target live)), { mem with held := mem.held - old }⟩
+  | .len dst buf => do
+    let size ← readLength slots mem buf
+    return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩
+  | .capacity dst buf => do
+    let (cap, _) ← readBuffer slots buf
+    return ⟨true, slots.set! dst (.some (.word cap.toUInt64)), mem⟩
+  | .put buf elem => do
+    let (cap, live) ← readBuffer slots buf
+    if live.size ≥ cap then return ⟨false, slots, mem⟩
+    let v ← liveAt slots elem
+    return ⟨true, (slots.set! elem none).set! buf (.some (.buffer cap (live.push v))), mem⟩
+  | .take buf elem => do
+    let (cap, live) ← readBuffer slots buf
+    let some v := live.back? | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
+  | .exchange buf index elem => do
+    let (cap, live) ← readBuffer slots buf
+    let i := (← readArg slots index).toNat
+    let some (updated, old) := IndexedBuffer.exchange live i (← liveAt slots elem) | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! buf (.some (.buffer cap updated))).set! elem old, mem⟩
+  | .swap buf left right => do
+    let (cap, live) ← readBuffer slots buf
+    let i := (← readArg slots left).toNat; let j := (← readArg slots right).toNat
+    let some updated := IndexedBuffer.swap live i j | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .reverseRange buf first count => do
+    let (cap, live) ← readBuffer slots buf
+    let some updated := IndexedBuffer.reverseRange live (← readArg slots first).toNat
+        (← readArg slots count).toNat | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+  | .copyWithin buf first stop dest => do
+    let (cap, live) ← readBuffer slots buf
+    let some updated := IndexedBuffer.copyWithin live (← readArg slots first).toNat
+        (← readArg slots stop).toNat (← readArg slots dest).toNat | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .extendWithin buf first stop => do
+    let (cap, live) ← readBuffer slots buf
+    let some updated := IndexedBuffer.extendWithin live cap (← readArg slots first).toNat
+        (← readArg slots stop).toNat | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
+  | .copyFromSlice buf first stop src => do
+    let (cap, live) ← readBuffer slots buf
+    let start ← readArg slots first
+    let endAt ← readArg slots stop
+    let source ← readScalarSlice slots src
+    let some updated := IndexedBuffer.copyFromSlice live start.toNat endAt.toNat source
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+  | .appendSlice buf src => do
+    let (cap, live) ← readBuffer slots buf
+    let source ← readScalarSlice slots src
+    let some updated := IndexedBuffer.appendSlice live cap source | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+  | .releaseEmpty src => do
+    let (count, capacity) ← match ← liveAt slots src with
+      | .buffer cap live => pure (live.size, cap)
+      | .indexed count cells => pure (count, cells.size)
+      | _ => throw "reference: expected element storage"
+    if count != 0 then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! src none, { mem with held := mem.held - capacity }⟩
+  | .sinit dst capacity => do
+    let cap := (← readArg slots capacity).toNat
+    let (allowed, mem) := request policy mem cap
+    if !allowed then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.indexed 0 (Array.replicate cap none))), mem⟩
+  | .sfind dst arr start limit => do
+    let (_, cells) ← readIndexed slots arr
+    let i := IndexedBuffer.findOccupied cells (← readArg slots start).toNat (← readArg slots limit).toNat
+    return ⟨true, slots.set! dst (.some (.word i.toUInt64)), mem⟩
+  | .smask dst arr start => do
+    let (_, cells) ← readIndexed slots arr
+    let bits := IndexedBuffer.occupiedMask cells (← readArg slots start).toNat
+    return ⟨true, slots.set! dst (.some (.word bits)), mem⟩
+  | .scap dst arr => do
+    let (_, cells) ← readIndexed slots arr
+    return ⟨true, slots.set! dst (.some (.word cells.size.toUInt64)), mem⟩
+  | .slen dst arr => do
+    let (n, _) ← readIndexed slots arr
+    return ⟨true, slots.set! dst (.some (.word n.toUInt64)), mem⟩
+  | .shas arr index => do
+    let (_, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    return ⟨cells[i]?.join.isSome, slots, mem⟩
+  | .sput arr index elem => do
+    let (n, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    let some none := cells[i]? | return ⟨false, slots, mem⟩
+    let v ← liveAt slots elem
+    let table := Value.indexed (n+1) (cells.set! i v)
+    return ⟨true, (slots.set! elem none).set! arr table, mem⟩
+  | .stake arr index elem => do
+    let (n, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    let some v := cells[i]?.join | return ⟨false, slots, mem⟩
+    let table := Value.indexed (n-1) (cells.set! i none)
+    return ⟨true, (slots.set! arr table).set! elem v, mem⟩
+  | .srotate table first cut stop => do
+    let (count, cells) ← readIndexed slots table
+    let first ← readArg slots first; let cut ← readArg slots cut; let stop ← readArg slots stop
+    let some rotated := IndexedBuffer.rotateOccupied cells first.toNat cut.toNat stop.toNat
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! table (some (.indexed count rotated)), mem⟩
+  | .smoveWithin table first stop dest => do
+    let (count, cells) ← readIndexed slots table
+    let first ← readArg slots first; let stop ← readArg slots stop; let dest ← readArg slots dest
+    let some moved := IndexedBuffer.moveWithin cells first.toNat stop.toNat dest.toNat
+      | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! table (some (.indexed count moved)), mem⟩
+  | .smove source fromIndex target toIndex => do
+    let (srcCount, src) ← readIndexed slots source
+    let (dstCount, dst) ← readIndexed slots target
+    let i := (← readArg slots fromIndex).toNat
+    let j := (← readArg slots toIndex).toNat
+    let some v := src[i]?.join | return ⟨false, slots, mem⟩
+    let some none := dst[j]? | return ⟨false, slots, mem⟩
+    if source == target then
+      let table := Value.indexed srcCount ((src.set! i none).set! j v)
+      return ⟨true, slots.set! source table, mem⟩
+    let oldTable := Value.indexed (srcCount-1) (src.set! i none)
+    let newTable := Value.indexed (dstCount+1) (dst.set! j v)
+    return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
+  | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
+  | .call .. => throw "reference: call requires a continuation"
+
+/-- Taking the last live item transfers it unchanged, shortens the buffer
+    by one and preserves memory accounting. The empty case takes the refusal
+    edge even when the buffer has spare capacity. -/
+theorem take_buffer (held : liveAt slots buf = .ok (.buffer cap cells)) :
+    runOp policy slots mem (.take buf elem) =
+      match cells.back? with
+      | some v => .ok ⟨true, (slots.set! buf (some (.buffer cap cells.pop))).set! elem (some v), mem⟩
+      | none => .ok ⟨false, slots, mem⟩ := by
+  have read : readBuffer slots buf = .ok (cap, cells) := by
+    simp [readBuffer, held, bind, Except.bind, pure, Except.pure]
+  cases last : cells.back? <;>
+    simp [runOp, read, last, bind, Except.bind, pure, Except.pure]
+
+/-- The source is copied between the original prefix and suffix. Any invalid
+    extent returns the original slots and neither outcome changes memory. -/
+theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (view : liveAt slots src = .ok (.slice cells lo hi))
+    (start : readArg slots first = .ok a) (stopAt : readArg slots stop = .ok b) :
+    runOp policy slots mem (.copyFromSlice buf first stop src) =
+      if a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size then
+        .ok ⟨true, slots.set! buf (some (.buffer cap (live.extract 0 a.toNat ++
+          (cells.toSubarray lo hi).toArray ++ live.extract b.toNat live.size))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  by_cases fits : a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size <;>
+    simp [runOp, dest, start, stopAt, source, IndexedBuffer.copyFromSlice, fits, bind, Except.bind, pure, Except.pure]
+
+/-- Reversal changes only the buffer slot. Refusal preserves the whole frame
+    and both outcomes preserve allocator state. -/
+theorem reverseRange_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (start : readArg slots first = .ok a) (length : readArg slots count = .ok n) :
+    runOp policy slots mem (.reverseRange buf first count) =
+      match IndexedBuffer.reverseRange live a.toNat n.toNat with
+      | some updated => .ok ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩
+      | none => .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  cases found : IndexedBuffer.reverseRange live a.toNat n.toNat <;>
+    simp [runOp, dest, start, length, found, bind, Except.bind, pure, Except.pure]
+
+/-- A borrowed run appends to one destination slot only. A capacity refusal preserves
+    the complete incoming frame. Neither outcome takes an allocator step. -/
+theorem appendSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
+    (view : liveAt slots src = .ok (.slice cells lo hi)) :
+    runOp policy slots mem (.appendSlice buf src) =
+      if live.size + (cells.toSubarray lo hi).size ≤ cap then
+        .ok ⟨true, slots.set! buf (some (.buffer cap (live ++ (cells.toSubarray lo hi).toArray))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have dest : readBuffer slots buf = .ok (cap, live) := by
+    simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
+  have source : readScalarSlice slots src = .ok (cells.toSubarray lo hi) := by
+    simp [readScalarSlice, view, bind, Except.bind, pure, Except.pure]
+  by_cases fits : live.size + (cells.toSubarray lo hi).size ≤ cap <;>
+    simp [runOp, dest, source, IndexedBuffer.appendSlice, fits, bind, Except.bind, pure, Except.pure]
+
+/-- Exchanging one initialized element moves both complete values and leaves the
+    allocation history and every other part of the machine memory unchanged. -/
+theorem exchange_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
+    (atIndex : readArg slots index = .ok i) (incoming : liveAt slots elem = .ok item) :
+    runOp policy slots mem (.exchange buf index elem) =
+      match IndexedBuffer.exchange cells i.toNat item with
+      | none => .ok ⟨false, slots, mem⟩
+      | some (updated, old) => .ok ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem old, mem⟩ := by
+  simp only [runOp,readBuffer,root,atIndex,incoming,bind,pure,Except.bind,Except.pure]
+  cases h : IndexedBuffer.exchange cells i.toNat item with
+  | none => rfl
+  | some pair => cases pair; rfl
+
+/-- A buffer swap exchanges two initialized positions and uses no allocator
+    state. If either index is outside the backing, the original frame returns. -/
+theorem swap_buffer_at (root : liveAt slots buf = .ok (.buffer cap cells))
+    (leftAt : readArg slots left = .ok i) (rightAt : readArg slots right = .ok j) :
+    runOp policy slots mem (.swap buf left right) =
+      match IndexedBuffer.swap cells i.toNat j.toNat with
+      | none => .ok ⟨false, slots, mem⟩
+      | some updated => .ok ⟨true, slots.set! buf (some (.buffer cap updated)), mem⟩ := by
+  simp only [runOp,readBuffer,root,leftAt,rightAt,bind,pure,Except.bind,Except.pure]
+  cases IndexedBuffer.swap cells i.toNat j.toNat <;> rfl
+
+/-- Opening changes custody and metadata only. A refused position preserves
+    the complete incoming frame and allocator state. -/
+theorem compactOpen_at (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (src dst cap : Nat) (cells : Array Value) (start : Arg) (position : UInt64)
+    (live : liveAt slots src = .ok (.buffer cap cells))
+    (read : readArg slots start = .ok position) :
+    runOp policy slots mem (.compactOpen dst src start) =
+      if position.toNat ≤ cells.size then
+        .ok ⟨true, (slots.set! src none).set! dst
+          (some (.compact cap (.startAt cells position.toNat))), mem⟩
+      else .ok ⟨false, slots, mem⟩ := by
+  have buffer : readBuffer slots src = .ok (cap, cells) := by
+    simp [readBuffer, live, bind, Except.bind, pure, Except.pure]
+  by_cases inside : position.toNat ≤ cells.size
+  · simp [runOp, buffer, read, inside, Nat.not_lt_of_ge inside, bind, Except.bind, pure, Except.pure]
+  · simp [runOp, buffer, read, inside, Nat.lt_of_not_ge inside, bind, Except.bind, pure, Except.pure]
+
+theorem literalByteLoad (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (pos dst : Nat) (view : ByteView) (live : liveAt slots pos = .ok (.byteView view))
+    (layout : ByteLayout) (offset : UInt64) :
+    ∃ value : UInt64, runOp policy slots mem (.byteLoad dst pos (.lit offset) layout) =
+      if offset.toNat + layout.bytes ≤ view.length then
+        .ok ⟨true, slots.set! dst (.some (.word value)), mem⟩ else .ok ⟨false, slots, mem⟩ := by
+  refine ⟨view.wordAt mem offset.toNat layout, ?_⟩
+  have source : readByteView slots pos = .ok view := by
+    simp [readByteView, live, bind, Except.bind, pure, Except.pure]
+  by_cases fits : offset.toNat + layout.bytes ≤ view.length
+  · simp [runOp, source, readArg, fits, Nat.not_lt_of_ge fits, bind, Except.bind, pure, Except.pure]
+  · simp [runOp, source, readArg, fits, Nat.lt_of_not_ge fits, bind, Except.bind, pure, Except.pure]
+
+/-- A failed constant extent takes the ordinary refusal with the incoming
+    slots and memory. In particular, an earlier write remains observable. -/
+theorem literalByteRefusal (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (pos dst : Nat) (view : ByteView) (live : liveAt slots pos = .ok (.byteView view))
+    (layout : ByteLayout) (offset len : UInt64) (length : view.length = len.toNat)
+    (short : ¬ ∃ stop, layout.literalEnd? offset = some stop ∧ stop ≤ len) :
+    runOp policy slots mem (.byteLoad dst pos (.lit offset) layout) = .ok ⟨false, slots, mem⟩ ∧
+    ∀ arg value, readArg slots arg = .ok value →
+      runOp policy slots mem (.byteStore pos (.lit offset) arg layout) = .ok ⟨false, slots, mem⟩ := by
+  have past : view.length < offset.toNat + layout.bytes := by
+    rw [length]
+    exact Nat.lt_of_not_ge (fun fits => short ((layout.literalEnd?_fits offset len).2 fits))
+  have source : readByteView slots pos = .ok view := by
+    simp [readByteView, live, bind, Except.bind, pure, Except.pure]
+  have index : readArg slots (.lit offset) = .ok offset := rfl
+  constructor
+  · simp [runOp, source, index, bind, Except.bind, pure, Except.pure, past]
+  · intro arg value read
+    simp [runOp, source, index, read, bind, Except.bind, pure, Except.pure, past]
+
+/-- A refused octet field read keeps both the owner and destination state. -/
+theorem octetLoad_refuses_past_slice (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (dst src first stop : Nat) (cells : Array Value) (offset : UInt64) (layout : ByteLayout)
+    (live : liveAt slots src = .ok (.slice cells first stop))
+    (past : offset.toNat + layout.bytes > stop - first) :
+    runOp policy slots mem (.octetLoad dst src (.lit offset) layout) = .ok ⟨false, slots, mem⟩ := by
+  simp [runOp, live, readArg, past, bind, Except.bind, pure, Except.pure]
+
+/-- An absent octet leaves the destination, borrowed source and memory untouched. -/
+theorem octetFind_absent (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (dst src j first stop : Nat) (cells : Array Value) (needle : UInt8) (reverse : Bool)
+    (view : liveAt slots src = .ok (.slice cells first stop))
+    (value : liveAt slots j = .ok (.octet needle))
+    (absent : octetSearchIndex cells first stop needle reverse = none) :
+    runOp policy slots mem (.octetFind dst src j reverse) = .ok ⟨false, slots, mem⟩ := by
+  simp [runOp, view, value, absent, bind, Except.bind, pure, Except.pure]
+
+end Reference
+
+open Reference
+
+theorem Reference.bind_ok {v : Result α} {f : α → Result β} (h : (v >>= f) = .ok y) :
+    ∃ x, v = .ok x ∧ f x = .ok y := by
+  cases v with
+  | error => contradiction
+  | ok x => exact ⟨x,rfl,h⟩
+
+theorem Reference.alloc_frame (raw : runOp policy s mem (.alloc d size) = .ok out) :
+    ∃ n, readArg s size = .ok n ∧
+      ((out.ok = false ∧ out.slots = s) ∨
+       (out.ok = true ∧ ∃ id, out.slots = s.set! d (some (.owner id (Array.replicate n.toNat 0))))) := by
+  obtain ⟨n,read,done⟩ := bind_ok raw
+  refine ⟨n,read,?_⟩
+  unfold newOwner at done
+  cases allowance : request policy mem n.toNat with
+  | mk allowed fresh =>
+    cases allowed <;> simp [allowance,bind,Except.bind,pure,Except.pure] at done <;> subst out
+    · exact Or.inl ⟨rfl,rfl⟩
+    · exact Or.inr ⟨rfl,_,rfl⟩
+
+private theorem fold_size {f : Slots → α → Slots} (fixed : ∀ s a, (f s a).size = s.size)
+    (xs : List α) (s : Slots) : (xs.foldl f s).size = s.size := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a rest ih => exact (ih _).trans (fixed s a)
+
+private theorem new_owner_frame (raw : newOwner policy s mem d n init = .ok out) :
+    out.slots = s ∨ ∃ value, out.slots = s.set! d value := by
+  unfold newOwner at raw
+  cases got : request policy mem n with
+  | mk allowed fresh =>
+    cases allowed <;> simp [got,pure,Except.pure] at raw
+    · cases raw; exact Or.inl rfl
+    · cases made : init () <;> simp [made,bind,Except.bind] at raw
+      subst out
+      exact Or.inr ⟨_,rfl⟩
+
+theorem Reference.from_words_frame (raw : runOp policy s mem (.fromWords d items) = .ok out) :
+    out.slots = s ∨ ∃ value, out.slots = s.set! d value :=
+  new_owner_frame (policy := policy) (mem := mem) (n := items.length)
+    (init := fun _ => items.toArray.mapM (readArg s)) raw
+
+private theorem new_owner_size (raw : newOwner policy s mem d n init = .ok out) : out.slots.size = s.size := by
+  rcases new_owner_frame raw with same | ⟨v, same⟩ <;> simp [same, Array.set!_eq_setIfInBounds]
+
+private theorem clear_size (xs : List Nat) (s : Slots) :
+    (xs.foldl (fun s i => s.set! i none) s).size = s.size :=
+  fold_size (fun s a => by simp [Array.set!_eq_setIfInBounds]) xs s
+
+private theorem fields_size (xs : List (Nat × Value)) (s : Slots) :
+    (xs.foldl (fun (s : Slots) (i,v) => s.set! i v) s).size = s.size :=
+  fold_size (fun s a => by cases a; simp [Array.set!_eq_setIfInBounds]) xs s
+
+private theorem size_set (s : Slots) (d : Nat) (v : Option Value) : (s.set! d v).size = s.size := by
+  simp [Array.set!_eq_setIfInBounds]
+
+@[irreducible] private def Sized (s : Slots) (action : Result Effect) :=
+  ∀ out, action = .ok out → out.slots.size = s.size
+
+private theorem sized_bind {v : Result α} {f : α → Result Effect} :
+    Sized s (v >>= f) ↔ ∀ x, v = .ok x → Sized s (f x) := by
+  cases v <;> simp [Sized,bind,Except.bind]
+
+private theorem sized_pure (out : Effect) : Sized s (pure out) ↔ out.slots.size = s.size := by
+  simp [Sized,pure,Except.pure]
+
+private theorem sized_throw (msg : String) : Sized s (throw msg) := by simp [Sized,throw]
+
+/-- Host accessors inspect immutable input and can replace only their named destination. -/
+theorem Reference.host_frame {h : HostView.Op} (raw : runOp policy s mem (.host h) = .ok out) :
+    out.mem = mem ∧ (out.slots = s ∨ ∃ d v, h.destination = some d ∧ out.slots = s.set! d (some v)) := by
+  cases result : hostResult s mem h with
+  | error err => simp [runOp,hostOp,result,bind,Except.bind] at raw
+  | ok pair =>
+    obtain ⟨ok,value⟩ := pair
+    cases dest : h.destination <;> cases value <;>
+      simp [runOp,hostOp,result,dest,bind,Except.bind,pure,Except.pure] at raw <;>
+      subst out <;> simp [dest]
+    exact Or.inr ⟨_, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.size = s.size := by
+  suffices fit : Sized s (runOp policy s mem op) by
+    unfold Sized at fit
+    exact fit out raw
+  cases op
+  case alloc d size =>
+    simp only [runOp,sized_bind]
+    intro n _
+    unfold Sized
+    intro out actual
+    exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := n.toNat)
+      (init := fun _ => pure (Array.replicate n.toNat 0)) actual
+  case fromWords d items =>
+    unfold Sized
+    intro out actual
+    exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := items.length)
+      (init := fun _ => items.toArray.mapM (readArg s)) actual
+  case host h =>
+    unfold Sized
+    intro result ran
+    rcases (Reference.host_frame ran).2 with unchanged | ⟨d,v,_,changed⟩
+    · simp [unchanged]
+    · simp [changed, size_set]
+  all_goals try simp only [runOp,sized_bind,sized_pure,sized_throw]
+  all_goals
+    iterate 7
+      all_goals try intros
+      all_goals try simp only [sized_bind,sized_pure,sized_throw,size_set,clear_size,fields_size]
+      all_goals try split
+  all_goals try solve | simp only [sized_bind,sized_pure,sized_throw,size_set,clear_size,fields_size]
+
+end Vive.Core

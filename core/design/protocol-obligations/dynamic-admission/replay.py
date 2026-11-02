@@ -1,4 +1,4 @@
-"""Check dynamic admission and replay real FIFO deliveries to two live Values workers."""
+"""Check dynamic admission and replay real FIFO deliveries to two live Core workers."""
 import argparse
 import json
 import os

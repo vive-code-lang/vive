@@ -2,7 +2,7 @@
 
 `vector_insert` accepts every boundary from zero through the current length. Bounds are checked before growth, so an invalid index retains the allocation as well as its elements. A refused allocation returns the incoming element to the caller. `vector_remove` shifts the suffix and returns the original element. `vector_swap_remove` fills the hole from the last slot and takes constant time. All three accept resources that must be explicitly settled. [Vector library](../../std/owned_vector.vive)
 
-`vector_insert_reserved` is the no-growth library entry. The implementation composes ordinary typed exchanges and append/take operations; there is no insertion/removal compiler opcode or C runtime helper. Removing into an occupied output and mutating through a live buffer reference are rejected by the normal call checker. The separate [Lean array model](../../Vive/Values/IndexedBuffer.lean) proves conservation for the specified edits; the traces below exercise the actual Vive procedures and native output.
+`vector_insert_reserved` is the no-growth library entry. The implementation composes ordinary typed exchanges and append/take operations; there is no insertion/removal compiler opcode or C runtime helper. Removing into an occupied output and mutating through a live buffer reference are rejected by the normal call checker. The separate [Lean array model](../../Vive/Core/IndexedBuffer.lean) proves conservation for the specified edits; the traces below exercise the actual Vive procedures and native output.
 
 Run from `core/` with the built tools available.
 

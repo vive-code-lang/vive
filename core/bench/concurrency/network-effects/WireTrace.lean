@@ -1,12 +1,12 @@
-import Vive.Values.Reference.FiniteWorker
-import Vive.Values.FiniteWorker.Captures
+import Vive.Core.Reference.FiniteWorker
+import Vive.Core.FiniteWorker.Captures
 import Vive.Frontend
-import Vive.Values.KeyLower
-import Vive.Values.Parallel
+import Vive.Core.KeyLower
+import Vive.Core.Parallel
 import Vive.Deadlock.Effects
 
 /-! Exercise the finite-worker API on the two-queue client in this directory. -/
-open Vive.Values Vive.Values.FiniteWorker Vive.Deadlock
+open Vive.Core Vive.Core.FiniteWorker Vive.Deadlock
 
 private inductive Event where
   | send | receive | closeSender | closeReceiver
@@ -101,7 +101,7 @@ def main (args : List String) : IO Unit := do
   let owned :: session :: paths := args | throw <| IO.userError "expected owned_channel.vive, buffer_session.vive and clients"
   for path in paths do
     IO.println path
-    let src ← IO.ofExcept <| parseForCheck (← readInput path).texts
+    let src ← IO.ofExcept <| parseProgram (← Vive.Source.load path).texts
     let raw ← IO.ofExcept <| check src
     let lower ← IO.ofExcept <| prepareSourceLowering src
     let p ← IO.ofExcept <| lower "net"

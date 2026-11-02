@@ -2,7 +2,7 @@
 
 A `bytes` argument can read an external byte buffer. A `mutbytes` argument can also write it. Both have fixed length, own no memory, and must stay live on both normal procedure exits. A procedure can forward a view to another procedure, but it cannot move or drop it, return a new one, or keep one in a record or collection. A caller can pass either view to a `bytes` parameter. Several readers can share the same writable buffer during one call. A `mutbytes` parameter requires exclusive use of its argument. The caller regains its original access on return.
 
-The [call proof](../../Vive/Values/ByteCalls.lean) shows that every byte formal in an accepted concrete argument list inherits a loan from its caller. The loans in the callee stay pairwise compatible when the caller supplies correctly typed, compatible views. The result covers arbitrary argument order, including non-byte parameters.
+The [call proof](../../Vive/Core/ByteCalls.lean) shows that every byte formal in an accepted concrete argument list inherits a loan from its caller. The loans in the callee stay pairwise compatible when the caller supplies correctly typed, compatible views. The result covers arbitrary argument order, including non-byte parameters.
 
 | Core instruction | Effect |
 |---|---|
@@ -22,6 +22,6 @@ From `core/`, run `python3 bench/byte-views/check.py` for the reference tests, s
 
 Run `python3 bench/byte-views/packed-write.py --sanitize` from `core/` to compare exact-width stores against Python byte encoding, the Lean interpreter and both native and portable C byte-order paths.
 
-The host overlap check compares the second range’s last-byte offset with the combined width of the two ranges. An empty range has no overlap. If the combined width overflows, any two valid ranges of those lengths overlap. The Lean proof covers the full result and argument checks, including a pair visited before its second argument’s extent is checked. The C fixture compares high addresses, extreme sizes, adjacency, and ordinary random inputs with a 128-bit arithmetic oracle. [Admission proof](../../Vive/Values/ByteRanges.lean) · [Oracle](ranges.c)
+The host overlap check compares the second range’s last-byte offset with the combined width of the two ranges. An empty range has no overlap. If the combined width overflows, any two valid ranges of those lengths overlap. The Lean proof covers the full result and argument checks, including a pair visited before its second argument’s extent is checked. The C fixture compares high addresses, extreme sizes, adjacency, and ordinary random inputs with a 128-bit arithmetic oracle. [Admission proof](../../Vive/Core/ByteRanges.lean) · [Oracle](ranges.c)
 
 From `core/`, run `cc -O3 -std=c11 -Iruntime bench/byte-views/ranges.c -o /tmp/vive-range-oracle && /tmp/vive-range-oracle`.

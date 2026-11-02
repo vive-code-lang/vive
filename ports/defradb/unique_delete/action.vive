@@ -1,7 +1,8 @@
 host Byte value:word
 
 # Compare opaque encoded owner bytes in the RustHost profile.
-proc owner_equal in stored:slice.Byte owner:slice.Byte equal size width i byte left right ok equal:word err equal:word
+proc owner_equal in val stored:slice.Byte val owner:slice.Byte equal?:word ok equal:word err equal:word
+  locals size:word width:word i:word byte:Byte left:word right:word
   set i 0
   set left 0
   set right 0

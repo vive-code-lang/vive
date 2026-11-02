@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def checkCase (p : Checked) (name : String) (orig want : List UInt8)
     (args : List Nat) (written : Option Nat) : IO Unit := do
@@ -11,7 +12,7 @@ private def checkCase (p : Checked) (name : String) (orig want : List UInt8)
     throw (IO.userError s!"{name} {args}: {repr r}, expected {written}")
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram "bench/byte-ranges/ranges.vive"))
+  let p ← Vive.Compiler.load "bench/byte-ranges/ranges.vive"
   let mut moves := 0
   let mut fills := 0
   for n in [0,1,2,7,8,9,17,31,33,65] do

@@ -1,10 +1,11 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source,tape] := args | throw (IO.userError "expected chunk source and Rust case tape")
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let mut checked := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let row ← (line.splitOn " ").mapM fun field => IO.ofExcept (field.toNat?.elim (.error field) Except.ok)

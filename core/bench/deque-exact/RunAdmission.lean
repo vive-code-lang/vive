@@ -1,8 +1,8 @@
-import Vive.Values.IndexedBuffer
+import Vive.Core.IndexedBuffer
 import Init.Omega
 
 namespace Vive.Std.DequeExact
-open Vive.Values
+open Vive.Core
 
 /-- The low run fits in the vacant extension; its whole source is occupied. -/
 theorem low_run {cells : Array (Option α)} (size : cells.size = next)

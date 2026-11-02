@@ -1,6 +1,6 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
-namespace Vive.Values.DequeEndpoints
+namespace Vive.Core.DequeEndpoints
 
 open Reference
 
@@ -138,4 +138,4 @@ theorem back_reference (policy : RunPolicy) (mem : Memory) (bank : Array (Option
   · rw [pos]
     exact phys.2
 
-end Vive.Values.DequeEndpoints
+end Vive.Core.DequeEndpoints

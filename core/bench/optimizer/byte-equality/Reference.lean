@@ -1,13 +1,14 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def bytes (s : String) : ByteArray :=
   if s == "-" then {} else ⟨(s.splitOn ",").toArray.map (fun n => n.toNat!.toUInt8)⟩
 
 def main (args : List String) : IO Unit := do
   let [source, data] := args | throw (IO.userError "expected program and cases")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut n := 0
   for row in (← IO.FS.readFile data).splitOn "\n" do
     if row.isEmpty then continue

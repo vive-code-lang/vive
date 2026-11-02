@@ -485,13 +485,13 @@ def cli_failures(cli, compiler, cc, tmp, prefixes, max_allocations, sanitize):
 # Each native call has already been compared to FFmpeg, a known vector, or an
 # expected refusal. Replay its original input, output capacity and allocation
 # denial in the checked interpreter without importing any generated C.
-LEAN_REFERENCE = '''import Vive.Values.Run
+LEAN_REFERENCE = '''import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source, corpus] := args | throw (IO.userError "expected source and corpus paths")
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let dir : System.FilePath := corpus
   for line in (← IO.FS.readFile (dir / "manifest")).splitOn "\\n" do
     if line.isEmpty then continue

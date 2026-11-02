@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Follow the checked instruction stream until the original caller resumes. -/
 private def resumeCaller (p : Checked) (policy : RunPolicy) :
@@ -17,7 +18,7 @@ private def owners (slot : Option Value) :=
 
 def main (args : List String) : IO Unit := do
   let [source] := args | throw <| IO.userError "expected the return corpus"
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let original := Value.record [.owner 7 #[11], .owner 9 #[22,33]]
   for (procedure, mode, deny, expectedOk, expectedOwners, expectedReleased) in [
       ("replace_with_windows", 0, none,   false, [9,7],   []),

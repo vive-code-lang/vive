@@ -67,6 +67,7 @@ def write_archive(path,data):
 
 
 def validate(data):
+    diagnostic = controls.recorded_diagnostic(data)
     data = expand(data)
     assert data['status'] == 'passed' and data['route'] == 'normal-word-complete-runtime-v1'
     assert data['source_dirty'] is False and data['normal_loader_candidate'] is True and data['qualified_release'] is False
@@ -174,7 +175,7 @@ def validate(data):
         for artifact, row in zip(chunk, rows):
             family = families[artifact['family']]
             controls.validate_fault_sites(family, row['fault_sites'], artifact['provider'])
-            answers = [controls.reference_answer(c, artifact['provider'], row['fault_sites']) for c in artifact['cases']]
+            answers = [controls.reference_answer(c, artifact['provider'], row['fault_sites'], diagnostic) for c in artifact['cases']]
             assert row['observed'] == answers
             key = artifact['subject'], 'reference', 'reference'
             assert runs[key]['observed'] == answers and runs[key]['fault_sites'] == row['fault_sites']

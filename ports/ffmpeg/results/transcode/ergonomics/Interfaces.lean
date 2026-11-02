@@ -1,6 +1,6 @@
 import Vive.Frontend
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   for path in args do

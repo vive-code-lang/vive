@@ -1,6 +1,6 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
-namespace Vive.Values.Reference.HostPair
+namespace Vive.Core.Reference.HostPair
 
 /-- The first two formal slots carry the inputs. Slot two will own the table. -/
 def incoming (first second : Value) : Slots := #[some first, some second, none]
@@ -84,4 +84,4 @@ theorem occupied_keeps_both (p : RunPolicy) (m : Memory) (old other fresh : Valu
     let slots : Slots := #[some fresh, none, some (.indexed 2 #[some old, some other])]
     runOp p slots m (.sput 2 (.lit 0) 0) = .ok ⟨false, slots, m⟩ := by rfl
 
-end Vive.Values.Reference.HostPair
+end Vive.Core.Reference.HostPair

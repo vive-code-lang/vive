@@ -62,7 +62,7 @@ private theorem put_zero (rs : Regs r) (i : Fin r) : System.putWord (rows rs) i 
 private theorem save (rs : Regs r) (i : Fin r) (env : Bool) :
     System.exec (.save i (.lit 0)) (rows rs) env = some (true, rows (put rs i (rs i + 1))) := by
   have push : (row i (rs i)).save 0 = row i (rs i + 1) := by simp [row, System.Row.save, List.replicate_succ]
-  simp [System.exec, IR.Arg.eval, push, set_row]
+  simp [System.exec, Vive.Core.IR.Arg.eval, push, set_row]
 
 private theorem restore_zero (rs : Regs r) (i : Fin r) (h : rs i = 0) (env : Bool) :
     System.exec (.restore i i) (rows rs) env = some (false, rows rs) := by
@@ -120,7 +120,7 @@ theorem compile_accepted (g : Graph r n) : Language.check System.rules (compile 
     | halt => simp [emit, ins, Language.checkBlock, System.rules, proc, Language.pick]
     | inc i next =>
       have slot : (ctx r)[i.val]? = some .word := by simp [ctx, i.isLt]
-      simp [emit, ins, Language.checkBlock, System.rules, System.checkOp, System.present, IR.Arg.typed,
+      simp [emit, ins, Language.checkBlock, System.rules, System.checkOp, System.present, Vive.Core.IR.Arg.typed,
         slot, Language.both, Language.pick]
       exact edge _ _ (Nat.le_of_lt next.isLt)
     | dec i zero pos =>

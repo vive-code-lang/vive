@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SequenceResize
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- When two destinations remain, the first successful append consumes the
     caller's clone and keeps the seed live. The final append consumes that

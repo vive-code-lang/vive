@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Reference.Primitive
+import Vive.Core.Reference.Primitive
 
-namespace Vive.Values.MapResidents.Partitions
+namespace Vive.Core.MapResidents.Partitions
 
 /-- A proof-model name for one live backing allocation and a physical slot. -/
 structure Cell where
@@ -123,13 +123,13 @@ theorem two_at_once (root : Nat) :
   ⟨.issue (by decide) (by decide), .issue (by decide) (by decide),
     .settle (by decide), .settle (by decide), rfl⟩
 
-end Vive.Values.MapResidents.Partitions
+end Vive.Core.MapResidents.Partitions
 
-#print axioms Vive.Values.MapResidents.Partitions.Step.valid
-#print axioms Vive.Values.MapResidents.Partitions.issue_from_find
-#print axioms Vive.Values.MapResidents.Partitions.distinct_issues
-#print axioms Vive.Values.MapResidents.Partitions.issued_writes_commute
-#print axioms Vive.Values.MapResidents.Partitions.cannot_settle_other_root
-#print axioms Vive.Values.MapResidents.Partitions.cannot_settle_absent
-#print axioms Vive.Values.MapResidents.Partitions.outstanding_prevents_return
-#print axioms Vive.Values.MapResidents.Partitions.two_at_once
+#print axioms Vive.Core.MapResidents.Partitions.Step.valid
+#print axioms Vive.Core.MapResidents.Partitions.issue_from_find
+#print axioms Vive.Core.MapResidents.Partitions.distinct_issues
+#print axioms Vive.Core.MapResidents.Partitions.issued_writes_commute
+#print axioms Vive.Core.MapResidents.Partitions.cannot_settle_other_root
+#print axioms Vive.Core.MapResidents.Partitions.cannot_settle_absent
+#print axioms Vive.Core.MapResidents.Partitions.outstanding_prevents_return
+#print axioms Vive.Core.MapResidents.Partitions.two_at_once

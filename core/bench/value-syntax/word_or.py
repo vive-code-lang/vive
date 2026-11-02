@@ -1,4 +1,4 @@
-"""Exercise word-mask union in the Values interpreter, native C and Rust host."""
+"""Exercise word-mask union in the Core interpreter, native C and Rust host."""
 import ctypes
 import json
 import os

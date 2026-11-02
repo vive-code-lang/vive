@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SliceMatch
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Forward comparisons stop at the first mismatch. -/
 def allFrom (holds : Nat → Bool) (i : Nat) : Nat → Bool

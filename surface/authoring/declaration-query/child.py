@@ -21,7 +21,7 @@ def main():
         original = [str(x) for x in command]
         command = original.copy()
         if mode == 'compiled':
-            if command[1:] == ['build', 'Vive.Values.Declarations']:
+            if command[1:] == ['build', 'Vive.Core.Declarations']:
                 command = [command[0], 'build', 'declarations']
             elif command[1:4] == ['env', 'lean', '--run']:
                 assert Path(command[4]) == ROOT / 'core/tools/declarations.lean'

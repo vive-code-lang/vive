@@ -1,7 +1,7 @@
-import Vive.Compiler.Program
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private def word (v : Option Value) : String :=
   match v with | none => "_" | some (.word n) => toString n | _ => "other"

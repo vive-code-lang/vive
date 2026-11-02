@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Reference.Primitive
+import Vive.Core.Reference.Primitive
 
-namespace Vive.Values.MapResidents
+namespace Vive.Core.MapResidents
 open Reference
 
 /-- Registers for the real slots.take/put steps in a visit. The index is a
@@ -92,18 +92,18 @@ def releaseTrace (replaced deferred : Bool) : Result (Bool × Array Nat × Nat) 
   let terminal := release (← liveAt restored.slots 0) m
   return (if deferred then openView.ok else present.ok, terminal.released, terminal.held)
 
-end Vive.Values.MapResidents
+end Vive.Core.MapResidents
 
-#print axioms Vive.Values.MapResidents.take_resident
-#print axioms Vive.Values.MapResidents.open_is_vacant
-#print axioms Vive.Values.MapResidents.restore_resident
-#print axioms Vive.Values.MapResidents.restore_two
-#print axioms Vive.Values.MapResidents.resident_is_present
+#print axioms Vive.Core.MapResidents.take_resident
+#print axioms Vive.Core.MapResidents.open_is_vacant
+#print axioms Vive.Core.MapResidents.restore_resident
+#print axioms Vive.Core.MapResidents.restore_two
+#print axioms Vive.Core.MapResidents.resident_is_present
 
 def main : IO Unit := do
   for (replaced,deferred,expected) in [
       (false,true,(false,#[17],0)), (false,false,(true,#[17],0)),
       (true,false,(true,#[17,23],0))] do
-    let actual ← IO.ofExcept (Vive.Values.MapResidents.releaseTrace replaced deferred)
+    let actual ← IO.ofExcept (Vive.Core.MapResidents.releaseTrace replaced deferred)
     unless actual == expected do throw (IO.userError s!"unexpected exit: {repr actual}")
     IO.println (repr actual)

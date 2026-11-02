@@ -1,13 +1,14 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def number (s : String) : IO Nat :=
   IO.ofExcept (s.toNat?.elim (.error s!"invalid integer {s}") Except.ok)
 
 def main (args : List String) : IO Unit := do
   let [source,cases] := args | throw (IO.userError "expected source and Rust records")
-  let prog ← IO.ofExcept (check (← readProgram source))
+  let prog ← Vive.Compiler.load source
   let mut checked := 0
   for line in (← IO.FS.readFile cases).trim.splitOn "\n" do
     let n :: lo :: hi :: style :: family :: state :: nitems :: tail ← (line.splitOn " ").mapM number

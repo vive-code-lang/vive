@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.HeapStorage
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The live heap is an initialized prefix. Its full shared view borrows
     exactly those original values and preserves the source and memory. -/

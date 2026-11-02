@@ -87,7 +87,7 @@ def check(sanitize):
                     args += ['--deny-allocation', str(deny)]
                 ref = subprocess.run(args, capture_output=True, text=True)
                 if trapped:
-                    assert ref.returncode and 'fault in value procedure' in ref.stderr
+                    assert ref.returncode and 'fault in procedure' in ref.stderr
                 else:
                     assert ref.returncode == 0 and json.loads(ref.stdout) == dict(status='ok' if good else 'err',result=int(digest) if good else None)
                 refs += 1

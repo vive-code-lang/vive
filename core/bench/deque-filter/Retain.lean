@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.DequeFilter
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The source uses a word increment and a power-of-two mask even at the last slot. -/
 theorem next_slot (bits : Nat) (fits : bits ≤ 64) (pos mask : UInt64)

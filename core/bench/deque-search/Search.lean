@@ -1,8 +1,8 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 import Init.Data.Nat.Bitwise.Lemmas
 
 namespace Vive.Std.DequeSearch
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The source keeps the midpoint in the next interval when its predicate holds. -/
 def bound (before : Nat → Bool) (pos len : Nat) : Nat :=

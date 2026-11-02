@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Optimize.FmaGroups
-import Vive.Values.Optimize.FiniteFma
-import Vive.Values.ReadWindowBounds
-import Vive.Values.Reference.Primitive
+import Vive.Core.Optimize.FmaGroups
+import Vive.Core.Optimize.FiniteFma
+import Vive.Core.ReadWindowBounds
+import Vive.Core.Reference.Primitive
 
-namespace Vive.Values.FmaGroups
+namespace Vive.Core.FmaGroups
 
 /-- Every selected lane's real register-indexed u32le load reads the original
     four bytes and commits exactly one word to the original Reference frame. -/
@@ -69,9 +69,9 @@ theorem sticky (raised : List Bool) (initial : Bool) :
   | cons bit rest ih =>
     simp [List.foldl, List.any, ih, Bool.or_assoc]
 
-end Vive.Values.FmaGroups
+end Vive.Core.FmaGroups
 
-namespace Vive.Values.FiniteFma
+namespace Vive.Core.FiniteFma
 open Reference
 
 def viewBits (view : ByteView) (mem : Memory) (offset : Nat) : IEEE.Raw .binary32 :=
@@ -109,15 +109,15 @@ theorem selected_lane_finite (v : ByteView) (m : Memory) (finite : FiniteWords v
     v.wordAt m (start+32*block+4*lane) .u32le from rebased]
   exact original
 
-end Vive.Values.FiniteFma
+end Vive.Core.FiniteFma
 
-#print axioms Vive.Values.FmaGroups.load_selected
-#print axioms Vive.Values.FmaGroups.sticky
+#print axioms Vive.Core.FmaGroups.load_selected
+#print axioms Vive.Core.FmaGroups.sticky
 
-#print axioms Vive.Values.FmaGroups.Group.gather_scatter
-#print axioms Vive.Values.FiniteFma.lane_in_view
-#print axioms Vive.Values.FiniteFma.finite_iff_exponent
-#print axioms Vive.Values.FiniteFma.selected_lane_finite
+#print axioms Vive.Core.FmaGroups.Group.gather_scatter
+#print axioms Vive.Core.FiniteFma.lane_in_view
+#print axioms Vive.Core.FiniteFma.finite_iff_exponent
+#print axioms Vive.Core.FiniteFma.selected_lane_finite
 #print axioms Vive.IEEE.fma32_nonNaN
 #print axioms Vive.IEEE.fma32_unique
 #print axioms Vive.IEEE.finite_fma_fold32

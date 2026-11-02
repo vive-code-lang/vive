@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.LowLevelRun
+import Vive.Runtime.Observation
 
 namespace FifoProgress
 open Vive Language Standard
@@ -241,17 +241,17 @@ private def inspect (p : Image Op Cut) (n : Nat) (s : State) (g : Store) : Verdi
 
 /-- Host identity has no effect on initial state when the program has no
     transaction grant. This lets the source check run once on a formal ID. -/
-theorem initial_irrelevant (a : LowLevel.Grants) (noTxn : a.transaction = false) (i j : Nat) :
+theorem initial_irrelevant (a : Vive.Runtime.Service.Grants) (noTxn : a.transaction = false) (i j : Nat) :
     a.initial i = a.initial j := by
   cases a with
   | mk slots ends publication transaction =>
     cases transaction <;> first | rfl | contradiction
 
-def check (p : LowLevel.Checked) (e : LowLevel.Executable p) (n : Nat) : Verdict :=
+def check (p : Model.Scheduler.Checked) (e : Model.Scheduler.Executable p) (n : Nat) : Verdict :=
   if e.grants.transaction then .inconclusive
   else inspect p.image n (.active e.mainId 0 (e.initial 0)) e.shared
 
-theorem checked_bound {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat}
+theorem checked_bound {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat}
     (accepted : check p e n = .bounded) (id : Nat) (ts : List (Turn Event)) (enough : n ≤ ts.length) :
     ∃ ok x h, run rt p.image (.active e.mainId 0 (e.initial id)) e.shared ts =
       some (.returned ok x,h) := by
@@ -267,7 +267,7 @@ theorem checked_bound {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Na
       rw [eq]
       exact finishes_sound cert ts enough
 
-theorem checked_wait {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat} {w : Witness}
+theorem checked_wait {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat} {w : Witness}
     (found : check p e n = .wait w) (id : Nat) :
     ∃ x h, run rt p.image (.active e.mainId 0 (e.initial id)) e.shared (w.choices.map turn) =
       some (.active w.proc w.pc x,h) ∧ ∀ ts : List (Turn Event), (∀ t ∈ ts, t.env.1.2 = true) →

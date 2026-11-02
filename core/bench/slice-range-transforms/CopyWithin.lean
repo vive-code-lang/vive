@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.ScalarCopy
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private theorem step (live : Array Value) (first stop dest : UInt64) :
     let slots : Slots := #[some (.buffer cap live)]

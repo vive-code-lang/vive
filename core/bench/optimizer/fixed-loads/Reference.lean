@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def observe (words : Subarray UInt64) (middle : Bool) : UInt64 := Id.run do
   let mut values : Array UInt64 := #[11,22,33,44]
@@ -13,7 +14,7 @@ private def observe (words : Subarray UInt64) (middle : Bool) : UInt64 := Id.run
 
 def main (args : List String) : IO Unit := do
   let source := args.head?.getD "bench/optimizer/fixed-loads/reads.vive"
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let data := ((List.range 24).map fun i => (0xffffffffffffffff : UInt64) - UInt64.ofNat (31*(24-i))).toArray
   let mut calls := 0
   for n in [:22] do
@@ -56,7 +57,7 @@ def main (args : List String) : IO Unit := do
         picked.elementsHeld == 0 do throw (IO.userError s!"borrowed: {repr picked}")
     calls := calls+1
   if let some longSource := (args[1]? : Option String) then
-    let long ← IO.ofExcept (check (← readProgram longSource))
+    let long ← Vive.Compiler.load longSource
     let values := ((List.range 80).map fun i => (0xffffffffffffffff : UInt64) - UInt64.ofNat (31*(80-i))).toArray
     for n in [:72] do
       let words := values.toSubarray (80-n) 80

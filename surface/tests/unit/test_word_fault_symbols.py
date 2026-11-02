@@ -15,7 +15,7 @@ class WordFaultSymbols(unittest.TestCase):
         case = dict(inputs=[3], ok=False, words=[], fault={'procedure': 'interrupt', 'line': 2})
         observed = controls.reference_answer(case, '$PROVIDER', SITES)
         self.assertEqual(observed, dict(inputs=[3], ok=False, words=[],
-            fault="$PROVIDER:2: fault in value procedure '__vive_proc_2'"))
+            fault="$PROVIDER:2: fault in procedure '__vive_proc_2'"))
         self.assertEqual(case['fault'], {'procedure': 'interrupt', 'line': 2})
 
     def test_missing_wrong_or_duplicated_source_anchor_is_rejected(self):

@@ -42,7 +42,7 @@ resource profiles or change the public word-only export ABI.
 
 ## Reproduce
 
-Build Core's `Vive.Values.Declarations`, `vive` and `nativeC` targets first, then
+Build Core's `Vive.Core.Declarations`, `vive` and `nativeC` targets first, then
 run from the repository root with its pinned Lake installation:
 
 ```sh

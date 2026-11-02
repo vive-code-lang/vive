@@ -181,7 +181,7 @@ def main():
     tools = {arm: {tool: {"path": label(directory / tool), "bytes": (directory / tool).stat().st_size} for tool in TOOLS}
              for arm, directory in bins.items()}
     out = {"baseline_revision": PARENT, "first_scoped_revision": FIRST, "repair_revision": args.repair_revision,
-           "candidate_sources": ["core/Vive/Values/Syntax.lean", "core/Vive/Values/Check.lean"],
+           "candidate_sources": ["core/Vive/Core/Syntax.lean", "core/Vive/Core/Check.lean"],
            "binaries": tools, "lean_toolchain": (stage / "core/lean-toolchain").read_text().strip(),
            "host": {"cpu": subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip(),
                     "platform": platform.platform(), "python": platform.python_version()},

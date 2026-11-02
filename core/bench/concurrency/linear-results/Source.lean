@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend
-import Vive.Values.Run
+import Vive.Core.Run
 
-namespace Vive.Values.LinearResult
+namespace Vive.Core.LinearResult
 open Reference
 
 private def source := (parseProgram [
@@ -107,9 +107,9 @@ theorem result_absent (p : Checked) (d : CheckedProc) (body : d.code = taking)
   subst code
   rfl
 
-end Vive.Values.LinearResult
-#print axioms Vive.Values.LinearResult.start_recovery
-#print axioms Vive.Values.LinearResult.selected_owner
-#print axioms Vive.Values.LinearResult.selection_refused
-#print axioms Vive.Values.LinearResult.result_present
-#print axioms Vive.Values.LinearResult.result_absent
+end Vive.Core.LinearResult
+#print axioms Vive.Core.LinearResult.start_recovery
+#print axioms Vive.Core.LinearResult.selected_owner
+#print axioms Vive.Core.LinearResult.selection_refused
+#print axioms Vive.Core.LinearResult.result_present
+#print axioms Vive.Core.LinearResult.result_absent

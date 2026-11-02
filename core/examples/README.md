@@ -13,7 +13,7 @@ From `core/`, run `lake exe vive check examples/handoff.vive` or
 the core machine. For this example, `--allocation-fails` exercises its first
 allocation failure. The interpreter alternates between unfinished siblings, takes the first arm of an external `branch` by default, and reports when execution exceeds 100,000 steps. Pass `--branch-false` to choose the second arm. Word comparisons use their operands.
 
-A Surface frontend can emit `.vive` text and run `lake exe vive check-exe FILE` or `lake exe nativeC FILE`. A frontend written in Lean can also give `LowLevel.compileSource` a named procedure table with resolved block and procedure indices. The table has type `List (String × LowLevel.Procedure)`. Both paths infer block contexts and check the same instructions. [Frontend entry points](../Vive/LowLevel.lean) · [Runnable direct-IR example](check-low-level.lean)
+A Surface frontend can emit Core source and run `lake exe vive check-exe FILE` or `lake exe nativeC FILE`. Lean clients call `Vive.Compiler.check` with parsed modules or `Vive.Compiler.fromSource` with one source string. File loading and both in-memory entries produce the same checked graph. [Compiler entry points](../Vive/Compiler/Load.lean)
 
 Use `import channel`, `import publication`, or `import transaction` at the top of a file to use that library’s names. Relative `.vive` imports bring in ordinary procedures. Each file is loaded once and resolves builtin names under its own imports. The linked procedures share a single name table. [Word collections](../std/README.md)
 
@@ -99,4 +99,4 @@ clang -O2 -std=c11 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runti
 /tmp/vive-service --lost-ack
 ```
 
-The [rejection example](service-retry.vive) tries to resubmit an uncertain transaction. The [executable theorem](../Vive/LowLevel.lean) covers every finite schedule of the checked machine. The [native backend](../bench/native/README.md) gives the standalone executable a bounded word FIFO, a single-writer publication and an in-process transaction adapter.
+The [rejection example](service-retry.vive) tries to resubmit an uncertain transaction. The [executable theorem](../Vive/Model/Scheduler.lean) covers every finite schedule of the checked machine. The [native backend](../bench/native/README.md) gives the standalone executable a bounded word FIFO, a single-writer publication and an in-process transaction adapter.

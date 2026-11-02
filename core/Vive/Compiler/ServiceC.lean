@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service
-import Vive.Values.Native
+import Vive.Core.Native
 
 namespace Vive.Compiler.Service
 
-def executable (graph : Values.Checked) : Frontend.Result C.TranslationUnit := do
+def executable (graph : Core.Checked) : Frontend.Result C.TranslationUnit := do
   let (root,grants) ← entry graph
-  Values.checkForeignOrigins graph []
-  let l ← Values.Native.Lowering.prepare graph "main" "vv_" true
+  Core.checkForeignOrigins graph []
+  let l ← Core.Native.Lowering.prepare graph "main" "vv_" true
   let unit ← l.render
   let ops := l.graph.procs.flatMap fun q => q.code.toList.filterMap fun
     | .step (.protocol op) .. => some op
@@ -19,7 +19,7 @@ def executable (graph : Values.Checked) : Frontend.Result C.TranslationUnit := d
     if root.decl.liveOnExit ok s then "1" else "0")
   let bankArgs := if args.isEmpty then "NULL" else "(struct vive_row *[]){" ++ String.intercalate ", " (args.map fun (_,i) => s!"&rows[{i}]") ++ "}"
   let arguments := String.intercalate ", " ((if l.frames.banked "main" then [bankArgs] else []) ++ args.map fun (_,i) => s!"&slot{i}")
-  let function := Values.Native.procName l.layout.namePrefix l.names "main"
+  let function := Core.Native.procName l.layout.namePrefix l.names "main"
   let success := if l.faulty.contains "main" then "status > 0" else "status"
   let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
     [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
@@ -40,7 +40,7 @@ def executable (graph : Values.Checked) : Frontend.Result C.TranslationUnit := d
     [s!"    vive_collect_receipts(rows, {count});"] ++ report ++ ["#endif"] ++ dispose ++ ["#if VIVE_OBSERVE","    return 0;","#else","    return ok ? 0 : 1;","#endif","}"]
   let includes := ["#include \"runtime.h\"","#include <stdio.h>","#include <pthread.h>"] ++
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
-    ["#include \"service-values.h\"", Values.Native.exportHeader l.ieee]
+    ["#include \"vive_service.h\"", Core.Native.exportHeader l.ieee]
   return ⟨includes ++ unit.declarations, unit.definitions ++ [String.intercalate "\n" main]⟩
 
 end Vive.Compiler.Service

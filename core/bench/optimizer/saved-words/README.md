@@ -1,6 +1,6 @@
 # Forwarding a saved word
 
-When a save leads directly to a restore on the same row, the native compiler assigns the original value to the destination and takes the restore's success edge. Other predecessors still execute the restore. The [Lean proof](../../../Vive/Optimize/SavedWords.lean) compares both raw Core dispatches with the replacement, including all row fields and shared state.
+When a save leads directly to a restore on the same row, the native compiler assigns the original value to the destination and takes the restore's success edge. Other predecessors still execute the restore. The [Lean proof](../../../Vive/Model/Optimization/SavedWords.lean) compares both raw Core dispatches with the replacement, including all row fields and shared state.
 
 On [the checked call loop](../scalars/call-loop.vive), 1,024 calls produced the same digest and complete row observations with **zero** native `malloc`/`free` pairs, down from 1,024. In [the two-path fixture](other-entry.vive), the adjacent path went from two pairs to one and preserved the older saved word. The other path still used one pair and recovered the original word after its source register changed. Run `python3 bench/optimizer/saved-words/check.py` from `core/`.
 

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Parallel
-import Vive.Values.Reference.Machine
+import Vive.Core.Parallel
+import Vive.Core.Reference.Machine
 
-namespace Vive.Values.Parallel
+namespace Vive.Core.Parallel
 open Reference
 
 private def write (out : Slots) (frame : Slots) (pair : Nat × Nat) :=
@@ -51,4 +51,4 @@ theorem refused_dispatch (policy : RunPolicy) (refused : policy.admitParallel = 
     runOp policy frame mem .joinStart = .ok ⟨false, frame, mem⟩ := by
   simp [runOp, refused, pure, Except.pure]
 
-end Vive.Values.Parallel
+end Vive.Core.Parallel

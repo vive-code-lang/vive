@@ -3,7 +3,7 @@ import Checker
 import Partitions
 
 namespace Vive.MapVisitChecker
-open Values Values.Reference Values.MapResidents.Partitions
+open Core Core.Reference Core.MapResidents.Partitions
 
 /-- The ordinary Core scan supplies the word used to choose a cell. No
     hidden type-level brand participates in the physical index calculation. -/

@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.ScalarExtend
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The operation appends exactly the requested original values; it takes no allocator step. -/
 theorem append_original (live : Array Value) (first stop : UInt64)

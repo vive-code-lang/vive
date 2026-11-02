@@ -108,7 +108,7 @@ private theorem primitive {op t outs} {d : Territory} {x : State} {env} (admit :
     obtain ⟨v, read⟩ : ∃ v, a.eval x.rows = some v := by
       cases a with
       | lit v => exact ⟨v, rfl⟩
-      | reg i => exact rep.wordAt (by simpa [IR.Arg.typed] using typed)
+      | reg i => exact rep.wordAt (by simpa [Vive.Core.IR.Arg.typed] using typed)
     exact ⟨true, {x with locals := v :: x.locals}, _, by simp [exec, read], rfl, rep, hidden⟩
   | pop dst =>
     simp [checkOp] at admit

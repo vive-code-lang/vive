@@ -1,7 +1,7 @@
-import Vive.Frontend
-import Vive.Values.HostOwnedExport
+import Vive.Compiler.Load
+import Vive.Core.HostOwnedExport
 
-open Vive.Values
+open Vive.Core
 
 private def grants (p : Program) (source : String) : Result (List HostOwned.Grant) := do
   let mut result := []
@@ -20,11 +20,9 @@ private def grants (p : Program) (source : String) : Result (List HostOwned.Gran
 def main : List String → IO UInt32
   | [source, config, metadata, output] => do
     try
-      let modules ← IO.ofExcept (← Vive.Source.load source).modules
-      let parsed ← IO.ofExcept (Vive.Frontend.declarations modules)
-      let p := parsed.program
-      let gs ← IO.ofExcept <| grants p (← IO.FS.readFile metadata)
-      let p ← IO.ofExcept <| HostOwned.bind p gs >>= check
+      let manifest ← IO.FS.readFile metadata
+      let p ← Vive.Compiler.load source fun program => do
+        HostOwned.bind program (← grants program manifest)
       let units ← IO.ofExcept <| Native.HostOwning.bundle p (← IO.FS.readFile config)
       IO.FS.createDirAll output
       for (file, text) in units do IO.FS.writeFile (System.FilePath.mk output / file) (text ++ "\n")

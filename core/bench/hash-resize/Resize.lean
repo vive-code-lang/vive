@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.HashResize
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Linear probing has room for a vacancy at every supported capacity, including
     a replacement sized to exactly the required number of live entries. -/

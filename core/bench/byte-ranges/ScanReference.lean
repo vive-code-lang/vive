@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def expected (bytes : Array UInt8) (down : Bool) (start dest count : UInt64) : Array UInt8 × UInt64 := Id.run do
   let mut data := bytes
@@ -24,7 +25,7 @@ private def expected (bytes : Array UInt8) (down : Bool) (start dest count : UIn
   return (data, (((a*17+b)*31+n)*257+value)*2 + (if n == 0 then 1 else 0))
 
 def main : IO Unit := do
-  let prog ← IO.ofExcept (check (← readProgram "bench/byte-ranges/scan.vive"))
+  let prog ← Vive.Compiler.load "bench/byte-ranges/scan.vive"
   let mut cases := 0
   for len in [0,1,4,8,19,65] do
     let data := ((List.range len).map fun i => (i*17+i/8+43).toUInt8).toArray

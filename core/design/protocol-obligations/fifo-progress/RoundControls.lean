@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Scheduler
 import Rounds
 
 open Vive Language Standard FifoGroup
@@ -35,8 +36,8 @@ private def schedule (n : Nat) (mode : Mode) : List Policy :=
 
 private def exercise (name source : String) (n : Nat) (expected : Bool) (mode : Mode) :
     IO Unit := do
-  let p ← IO.ofExcept (LowLevel.compile source)
-  let e ← IO.ofExcept (LowLevel.checkExecutable p)
+  let p ← IO.ofExcept ((Compiler.fromSource source >>= Compiler.Scheduler.project))
+  let e ← IO.ofExcept (Model.Scheduler.checkExecutable p)
   let c := initial e 19
   let policies := schedule n mode
   let some (z,turns) := drive p.image c policies | throw (IO.userError "round execution failed")

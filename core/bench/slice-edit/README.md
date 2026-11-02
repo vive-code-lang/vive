@@ -24,4 +24,4 @@ The checker resolves the generated worker and its callback in the final module s
 
 The ordinary Rust owning client calls the generated `Words` handle. Each of its Clang release and fatal ASan/UBSan builds checked 672 calls on the baseline receiver, including 277 handler refusals with committed edits and 72 invalid cuts. The same handle accepts another push after a refusal and can release its contents normally. [Rust client](host_client.rs) · [Owning API](host.api) · [Receiver](check_owning.py)
 
-[Library](../../std/slice_edit.vive) · [Bounds and restoration proofs](../../Vive/Values/ExclusiveSliceBounds.lean) · [Owning replacement visitor](owners.vive) · [Faulting visitor](exception.vive) · [Checked fault cleanup](Fault.lean) · [Rust ownership replay](check.py) · [Counted comparison](profile.py)
+[Library](../../std/slice_edit.vive) · [Bounds and restoration proofs](../../Vive/Core/ExclusiveSliceBounds.lean) · [Owning replacement visitor](owners.vive) · [Faulting visitor](exception.vive) · [Checked fault cleanup](Fault.lean) · [Rust ownership replay](check.py) · [Counted comparison](profile.py)

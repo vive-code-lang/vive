@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 struct ticket { uint64_t rank; vv_owner payload; };
 static const void *original[64];

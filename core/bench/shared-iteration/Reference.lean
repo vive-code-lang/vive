@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def word (s : String) : IO UInt64 := do
   let some n := s.toNat? | throw (IO.userError s)
@@ -8,7 +9,7 @@ private def word (s : String) : IO UInt64 := do
 
 def main (args : List String) : IO Unit := do
   let [source, entry, file] := args | throw (IO.userError "expected source, entry, cases")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut total := 0
   for line in (← IO.FS.readFile file).splitOn "\n" do
     if line.isEmpty then continue

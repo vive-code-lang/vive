@@ -1,8 +1,8 @@
-import Vive.Values.Run
-import Vive.Compiler.Program
+import Vive.Core.Run
+import Vive.Compiler.Load
 import Lean
 
-open Vive.Values Lean
+open Vive.Core Lean
 
 def main (args : List String) : IO UInt32 := do
   let path :: cases := args | IO.eprintln "expected source then inputs/denied-attempt cases"; return 2

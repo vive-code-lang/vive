@@ -41,7 +41,7 @@ On x86-64, the earlier Clang worker that fell through on a permission refusal wa
 
 ## Permission at the compiled call
 
-`PermissionStep.lean` passes the actual library and client text through the Values checker. It obtains evidence for the nine instructions of `authorize`, the retained word provider and the caller's retry and release sites. The proof runs ordinary instructions through the existing reference machine. At the one foreign call it uses Core's word-ABI projection and records the input offered to the provider. Separate theorems check the real machine's caller entry and return-slot restoration. [Checked permission-step correspondence](PermissionStep.lean)
+`PermissionStep.lean` passes the actual library and client text through the Core checker. It obtains evidence for the nine instructions of `authorize`, the retained word provider and the caller's retry and release sites. The proof runs ordinary instructions through the existing reference machine. At the one foreign call it uses Core's word-ABI projection and records the input offered to the provider. Separate theorems check the real machine's caller entry and return-slot restoration. [Checked permission-step correspondence](PermissionStep.lean)
 
 The single-call result accepts arbitrary word IDs, stored word answers and staged provider words. A refusal preserves the entire holder and leaves the ready slot vacant. Success moves that holder into the ready slot. When the caller resumes, refusal selects the same call site and success selects release.
 

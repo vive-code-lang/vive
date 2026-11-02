@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.AdmissionInstances
+import Vive.Core.AdmissionInstances
 
-open Vive.Values Vive.Values.AdmissionInstances
+open Vive.Core Vive.Core.AdmissionInstances
 
 /-! Exercise concrete name collisions in the checker API. A word and a nominal
     type called "word" are distinct in the IR but have the same printed spelling. -/

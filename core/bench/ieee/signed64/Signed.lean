@@ -1,9 +1,9 @@
 import Vive.Frontend
-import Vive.Values.Run
+import Vive.Core.Run
 
 /-! The executable guard obtains the instruction witness from the imported library source.
     The theorem executes that instruction sequence in the actual Values machine for every word. -/
-namespace Vive.Values.SignedConversion
+namespace Vive.Core.SignedConversion
 open Reference
 
 /-- Round the mathematical signed integer's absolute value by the existing
@@ -81,15 +81,15 @@ theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
   subst code
   by_cases lt : w < 0x8000000000000000
   · simp [Machine.exec,Machine.advance,body,runOp,scalarResult,input,output,readArg,liveAt,
-      IR.Cmp.eval,IR.Bin.eval,lt,lower lt,bind,Except.bind,pure,Except.pure]
+      Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,lower lt,bind,Except.bind,pure,Except.pure]
   · simp [Machine.exec,Machine.advance,body,runOp,scalarResult,input,output,readArg,liveAt,
-      IR.Cmp.eval,IR.Bin.eval,lt,upper lt,bind,Except.bind,pure,Except.pure] <;> rfl
+      Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,upper lt,bind,Except.bind,pure,Except.pure] <;> rfl
 
 theorem zero_bits : rounded 0 = BitVec.ofNat 64 0 := by rfl
 
 #guard rounded 0x8000000000000000 == BitVec.ofNat 64 0xc3e0000000000000
 
-end Vive.Values.SignedConversion
+end Vive.Core.SignedConversion
 
-#print axioms Vive.Values.SignedConversion.execution
-#print axioms Vive.Values.SignedConversion.zero_bits
+#print axioms Vive.Core.SignedConversion.execution
+#print axioms Vive.Core.SignedConversion.zero_bits

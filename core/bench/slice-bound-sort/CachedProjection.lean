@@ -1,9 +1,9 @@
-import Vive.Values.HostOwnedExport
-open Vive.Values
+import Vive.Core.HostOwnedExport
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source] := args | throw (IO.userError "expected owning source")
-  let parsed ← readProgram source
+  let parsed ← ((·.program) <$> Vive.Frontend.load source)
   let checked ← IO.ofExcept (HostOwned.bind parsed [] >>= check)
   let program ← IO.ofExcept (lowerKeys checked "words_cached_child")
   let names := program.procs.map (·.decl.name)

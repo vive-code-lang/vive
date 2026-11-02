@@ -108,13 +108,13 @@ def reference_model(work, lake, gains, volume_source, reference_core):
     # Read the independently decoded FFmpeg PCM instead of regenerating expected
     # samples in Lean; the checker and reference evaluator execute volume.vive.
     source = work / "volume_reference.lean"
-    source.write_text('''import Vive.Values.Check
-import Vive.Values.Run
-open Vive.Values
+    source.write_text('''import Vive.Core.Check
+import Vive.Core.Run
+open Vive.Core
 def main (args : List String) : IO Unit := do
   let file :: dir :: gains := args | throw <| .userError "source, workdir and gains"
   let base := System.FilePath.mk dir
-  let p ← IO.ofExcept (check (← readProgram file))
+  let p ← Vive.Compiler.load file
   let pcm ← IO.FS.readBinFile (base / "domain.pcm")
   for g in gains do
     let some gain := g.toNat? | throw <| .userError "bad gain"

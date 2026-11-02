@@ -63,7 +63,7 @@ def main():
         (directory / (label + '.observation.json')).write_text(json.dumps(record, indent=2) + '\n')
         assert run.returncode == expected, (label, run.returncode, run.stderr)
         assert len(record['stages']) == 2, (label, record['stages'])
-        expected_build = 'declarations' if mode == 'compiled' else 'Vive.Values.Declarations'
+        expected_build = 'declarations' if mode == 'compiled' else 'Vive.Core.Declarations'
         assert record['stages'][0]['command'][-1] == expected_build
         return record
 

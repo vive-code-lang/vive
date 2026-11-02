@@ -1,8 +1,9 @@
+import Vive.Compiler.Load
 import Vive.Frontend
-import Vive.Values.Check
-import Vive.Values.ScalarForwarding
+import Vive.Core.Check
+import Vive.Core.ScalarForwarding
 
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
 namespace Vive.ReadContinuations
 
@@ -64,7 +65,7 @@ end Vive.ReadContinuations
 
 def main : List String → IO Unit
   | [source] => do
-    let checked ← IO.ofExcept (check (← readProgram source))
+    let checked ← Vive.Compiler.load source
     let client ← IO.ofExcept (findProc checked "finish_read")
     for (call,retained) in [("target_first","ack"),("late_ack","data"),("recycle","data")] do
       let site ← IO.ofExcept (Vive.ReadContinuations.retainedAt client call retained)

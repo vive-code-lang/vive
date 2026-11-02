@@ -1,8 +1,8 @@
-import Vive.Values.Check
-import Vive.Values.RangeBounds
+import Vive.Core.Check
+import Vive.Core.RangeBounds
 import Vive.Frontend
 
-open Vive.Values
+open Vive.Core
 
 @[noinline] private def score (p : CheckedProc) : Nat :=
   let plan := Range.select p
@@ -11,7 +11,7 @@ open Vive.Values
 def main (args : List String) : IO Unit := do
   let [path, name, loops] := args | throw <| IO.userError "expected PATH ENTRY ROUNDS"
   let some rounds := loops.toNat? | throw <| IO.userError "invalid rounds"
-  let source ← readProgram path
+  let source ← ((·.program) <$> Vive.Frontend.load path)
   let .ok checked := check source | throw <| IO.userError "source failed typechecking"
   let procs := checked.procs.filter fun p => name == "*" || p.decl.name == name
   if procs.isEmpty then throw <| IO.userError "no matching procedure"

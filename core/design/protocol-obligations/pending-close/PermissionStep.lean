@@ -1,11 +1,11 @@
 import PendingClose
-import Vive.Values.Check
-import Vive.Values.ForeignWords
+import Vive.Core.Check
+import Vive.Core.ForeignWords
 import Vive.Frontend
 
 namespace PermissionStep
-open Vive.Values Vive.Values.Reference
-open Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference
+open Vive.Core.Reference.Machine
 
 def authorizeCode : Array Instr :=
   #[.step (.borrowLocal 2 0) 1 1, .step (.borrowField 3 2 0) 2 2,
@@ -129,8 +129,8 @@ private def certify (p : Checked) (proc : CheckedProc) (resolution : findProc p 
     throw "authorization provider is not the retained word leaf"
   let some ⟨body⟩ := recognize proc.code | throw "authorization body is outside the certified slice"
   match retry : (caller.code[4]? : Option Instr), release : (caller.code[5]? : Option Instr) with
-  | some (Instr.step (Vive.Values.Op.call "authorize" [] [4, 5] []) 5 4),
-    some (Instr.step (Vive.Values.Op.call "release" [] [5, 1] []) 6 7) =>
+  | some (Instr.step (Vive.Core.Op.call "authorize" [] [4, 5] []) 5 4),
+    some (Instr.step (Vive.Core.Op.call "release" [] [5, 1] []) 6 7) =>
       if locals : proc.decl.locals.length = 3 then
         if localBody : proc.decl.foreignSymbol = none then
           return ⟨p, caller, proc, raw, resolution, localBody, retry, release, body, locals⟩

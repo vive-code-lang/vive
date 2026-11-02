@@ -1,13 +1,14 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def number (s : String) : IO Nat :=
   IO.ofExcept (s.toNat?.elim (.error s!"invalid integer {s}") Except.ok)
 
 def main (args : List String) : IO Unit := do
   let [source,scanCases,viewCases] := args | throw (IO.userError "expected source, scan and view Rust controls")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut scans := 0
   let mut views := 0
   for (name,path) in [("borrowed_scan",scanCases),("borrowed_views",viewCases)] do

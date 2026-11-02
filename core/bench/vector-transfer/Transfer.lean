@@ -1,8 +1,8 @@
-import Vive.Values.Compaction
-import Vive.Values.Reference.Operations
+import Vive.Core.Compaction
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.VectorTransfer
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The library's unsigned-add check accepts exactly the representable totals. -/
 theorem additional_fits (len additional : UInt64) :

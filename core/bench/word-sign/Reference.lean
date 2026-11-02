@@ -1,10 +1,11 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source, corpus] := args | throw (IO.userError "expected source and reader corpus")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let old ← IO.ofExcept (prepareHostEntry p "original_reader")
   let new ← IO.ofExcept (prepareHostEntry p "shared_reader")
   let bytes : Array UInt8 := #[0x91, 0xef, 0x47, 0x80, 0x52, 0xda, 0x19, 0x76, 0x08]

@@ -1,12 +1,13 @@
-import Vive.Values.Native
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Native
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 /-- Exercise a worker whose caller supplies no byte-loan checks. -/
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a scan source")
-  let checked ← IO.ofExcept <| check (← readProgram path)
+  let checked ← Vive.Compiler.load path
   let p ← IO.ofExcept <| lowerKeys checked "copy_slices"
   let lowering ← IO.ofExcept <| Native.Lowering.prepare p "copy_slices" "vv_" false (inputs := some {})
   let index := lowering.names.idxOf "copy_slices"

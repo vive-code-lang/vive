@@ -1,9 +1,10 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram "bench/host-results/results.vive"))
+  let p ← Vive.Compiler.load "bench/host-results/results.vive"
   let frame := fun rate => runHostObserved p "frame_shape"
     [.bytes ⟨#[7]⟩, .mutbytes ⟨#[9]⟩, .word 2, .word rate, .word 16, .word 512]
   let (ok, views) ← IO.ofExcept (frame 48000)

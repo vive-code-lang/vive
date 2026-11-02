@@ -1,9 +1,9 @@
 /- Caller-prefix proof contributed by Mogball; actual-word-drop composition by
    Shahzad's team. Apache-2.0 WITH LLVM-exception.
    This is not full-frame, equal-fuel, Python-emitter or native equivalence. -/
-import Vive.Values.Reference.Machine
+import Vive.Core.Reference.Machine
 
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 namespace TerminalWordReview
 
 /-- Two callee frames present the same values in the formal prefix. -/

@@ -1,5 +1,5 @@
-import Vive.Values.Reference.Primitive
-open Vive.Values Vive.Values.Reference
+import Vive.Core.Reference.Primitive
+open Vive.Core Vive.Core.Reference
 
 private def value (kind : String) (n : Nat) : Value := Id.run do
   let items := (List.range n).map fun i =>

@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Model values also exercise borrowed aliases, sparse cells and both live regions of a cursor. -/
 private def nested : IO Unit := do
@@ -23,7 +24,7 @@ private def nested : IO Unit := do
 def main (args : List String) : IO Unit := do
   let [source] := args | throw <| IO.userError "expected the fault-stack source"
   nested
-  let checked ← IO.ofExcept (check (← readProgram source))
+  let checked ← Vive.Compiler.load source
   let entry ← IO.ofExcept (prepareHostEntry checked "fault_stack")
   for depth in [0,2,7,31] do
     let allocations := 2 * (depth + 1)

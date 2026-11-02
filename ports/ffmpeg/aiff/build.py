@@ -19,7 +19,7 @@ def install_metadata(out, native, _cc, runtime):
     provider = headers / "vive_aiff_metadata"
     provider.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "aiff_metadata.h", headers / "aiff_metadata.h")
-    for name in ("values.h", "allocation.h"):
+    for name in ("vive_core.h", "allocation.h"):
         shutil.copyfile(runtime / name, provider / name)
     writer = HERE / "write_metadata.vive"
     source, = export_sources(native, provider, [(writer, ("aiff_write_metadata",))],

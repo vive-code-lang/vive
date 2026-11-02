@@ -1,11 +1,12 @@
+import Vive.Core.Run
 import Vive.Compiler.Reference
 import Vive.Compiler.Native
 import Vive.Compiler.LocalExports
-import Vive.Values.Native.RustBindings
+import Vive.Core.Native.RustBindings
 
 open Vive
 
-private def process (path : String) (action : Compiler.Program → Frontend.Result String) : IO UInt32 := do
+private def process (path : String) (action : Vive.Core.Checked → Frontend.Result String) : IO UInt32 := do
   try
     IO.println (← IO.ofExcept (action (← Compiler.load path)))
     return (0 : UInt32)
@@ -20,14 +21,15 @@ private def withExports (path : String) (symbols flags : List String)
     return (0 : UInt32)
   catch e => IO.eprintln s!"{path}: {e}"; return (1 : UInt32)
 
-private def writeCompanion (path : System.FilePath) (opening : String) (contents : Option String) : IO Unit := do
+private def writeCompanion (path : System.FilePath) (openings : List String) (contents : Option String) : IO Unit := do
   if let some source := contents then
     IO.FS.writeFile path source
   else if ← path.pathExists then
     if (← path.metadata).type == .file then
-      let start := opening.toUTF8
-      let bytes ← IO.FS.withFile path .read fun handle => handle.read start.size.toUSize
-      if bytes.data == start.data then IO.FS.removeFile path
+      let starts := openings.map String.toUTF8
+      let size := starts.foldl (fun n s => max n s.size) 0
+      let bytes ← IO.FS.withFile path .read fun handle => handle.read size.toUSize
+      if starts.any (fun s => (bytes.extract 0 s.size).data == s.data) then IO.FS.removeFile path
 
 private def exportMany (path : String) (out : System.FilePath) (args : List String) (rust := false) : IO UInt32 := do
   let (entries, flags) := args.span (!·.startsWith "--")
@@ -45,17 +47,17 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
     IO.FS.createDirAll out
     for (file, unit) in units do
       IO.FS.writeFile file (unit.code ++ "\n")
-      writeCompanion (file.withExtension "h") (Values.Native.HostABI.resultHeaderStart unit.symbol) unit.header
-      writeCompanion (file.withExtension "providers.h") (Values.Native.providerHeaderStart unit.symbol)
-        (Values.Native.providerHeader? unit.symbol unit.providers)
-      let binding := if rust then unit.valueSignature.map (Values.Native.RustBindings.render unit.symbol (!unit.providers.isEmpty)) else none
-      writeCompanion (file.withExtension "rs") (Values.Native.RustBindings.opening unit.symbol) binding
+      writeCompanion (file.withExtension "h") [Core.Native.HostABI.resultHeaderStart unit.symbol, Core.Native.HostABI.hostHeaderStart unit.symbol] unit.header
+      writeCompanion (file.withExtension "providers.h") [Core.Native.providerHeaderStart unit.symbol]
+        (Core.Native.providerHeader? unit.symbol unit.providers)
+      let binding := if rust then unit.valueSignature.map (Core.Native.RustBindings.render unit.symbol (!unit.providers.isEmpty)) else none
+      writeCompanion (file.withExtension "rs") [Core.Native.RustBindings.opening unit.symbol] binding
 
 def main : List String → IO UInt32
   | "export-local" :: args => Compiler.exportLocal args
   | ["--observe", path] => process path fun p => C.TranslationUnit.render <$> p.executable true
   | [path] => process path fun p => C.TranslationUnit.render <$> p.executable
-  | ["tables", path] => process path Compiler.Program.tableRows
+  | ["tables", path] => process path Vive.Core.Checked.tableRows
   | "reference" :: path :: flags => process path fun p => p.reference flags
   | "export" :: path :: proc :: symbol :: flags => do
     withExports path [symbol] flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol).code

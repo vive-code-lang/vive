@@ -28,7 +28,7 @@ if __name__=='__main__':
             raw=tmp/'raw.c'
             raw.write_bytes(subprocess.check_output(
                 ['lake','env','lean','--run',HERE/'RawTransfer.lean',program],cwd=CORE))
-            (tmp/'own_layout.h').write_text('#include "values.h"\n')
+            (tmp/'own_layout.h').write_text('#include "vive_core.h"\n')
             units.append(raw)
         flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer'] if args.sanitize else []
         exe=tmp/'ranges'

@@ -4,7 +4,7 @@ import Vive.Compiler.Options
 
 namespace Vive.Compiler
 
-open Values (Result embeddedPrefix)
+open Core (Result embeddedPrefix)
 
 def exportPairs : List String → Result (List (String × String))
   | [] => pure []
@@ -32,8 +32,8 @@ private def localGroup (inlineRoots : List String) : List String → IO (List (T
       (emit proc symbol (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"
 
 private def sharedProviders (units : List C.Export) (checkName : String → Result Unit) :
-    Result (List (String × List Values.Foreign.Param)) := do
-  let mut known : Std.HashMap String (List Values.Foreign.Param) := {}
+    Result (List (String × List Core.Foreign.Param)) := do
+  let mut known : Std.HashMap String (List Core.Foreign.Param) := {}
   let mut ordered := #[]
   for unit in units do
     for (name,params) in unit.providers do
@@ -63,11 +63,11 @@ private def joinLocal (units : List C.Export) (hostPrototypes : Bool) : Result S
   let providers ← sharedProviders units fun name => do
     if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
       throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"
-    if ieee && Values.Native.fpRuntimeSymbol name then
+    if ieee && Core.Native.fpRuntimeSymbol name then
       throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
-  let declaration := if hostPrototypes then Values.Native.foreignTypeCheck else Values.Native.foreignPrototype
+  let declaration := if hostPrototypes then Core.Native.foreignTypeCheck else Core.Native.foreignPrototype
   let declarations := providers.map fun (name,params) => declaration name params
-  return String.intercalate "\n" ([Values.Native.exportHeader ieee] ++ declarations ++ units.map (·.code))
+  return String.intercalate "\n" ([Core.Native.exportHeader ieee] ++ declarations ++ units.map (·.code))
 
 private def localOptions (hostPrototypes : Bool) (roots : List String) :
     List String → Result (Bool × List String × List String)

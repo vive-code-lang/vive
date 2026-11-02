@@ -13,7 +13,7 @@ loans, that a visitor's index still names its original cell, and that every
 completed traversal visits each index exactly once. This covers interleavings
 of either subtree and serial recovery when a worker cannot start.
 
-The [Rust emitter](../../Vive/ScopedTraversalRust.lean) takes the admitted
+The [Rust emitter](Emit.lean) takes the admitted
 plan. It uses safe Rust slices and scoped threads. Inputs below 4,096 elements
 run on the caller before consulting the OS for a thread count. Larger inputs
 split into contiguous ranges. If a spawn is refused, the caller visits the

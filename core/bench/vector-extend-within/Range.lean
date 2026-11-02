@@ -1,8 +1,8 @@
 import Init.Data.Array.Lemmas
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.ExtendWithin
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- A source index below the original stop still selects that same original
     resident after a successful prefix of clones has been appended. -/

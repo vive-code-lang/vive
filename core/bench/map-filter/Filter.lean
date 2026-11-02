@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.MapFilter
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Visiting the current bucket transfers the original hash, key and value together.
     The other register holds the sparse backing with exactly that vacancy. -/

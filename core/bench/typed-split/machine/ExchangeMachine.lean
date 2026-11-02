@@ -1,11 +1,11 @@
-import Vive.Values.ExclusiveSliceBounds
-import Vive.Values.Reference.Machine
+import Vive.Core.ExclusiveSliceBounds
+import Vive.Core.Reference.Machine
 
 /-! Execute the checked, generated mutable-child exchange worker over arbitrary
     resident values and allocator state. `inspect` binds the proof to a real
     checker result without accepting a projected or partially matching CFG. -/
 namespace TypedSplit.MachineWorker
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
 private def code : Array Instr := #[
   .step (.cmp .lt (.reg 3) (.reg 2)) 1 4,

@@ -4,7 +4,7 @@ Manual source review of original `6e4b56cf1469094d5a0a56952def59e8516387d6`, tre
 
 Source `70f3943863523da73b6797ca7c42ebd404004ce1` changes only the theorem's two comment lines within the original five files. The final reviewed source carry `26c976ad9f2265609f4bb32c93d37516ea91f103` preserves all five images on published `a445d76ae12a82b79a12720d6c58a08547452beb`. Pair `45f6334f9b9029a82aaddb7297ad8896915bbdac` composes the earlier reviewed `f1dd` statements with that base's scanner register. It appends the Vector example after the 501 existing source entries. This note records those frozen source reviews; their public installation receipts are tracked separately.
 
-The original change has five paths, 88 added lines and three removed lines. Its production changes are the private predicate in `core/Vive/Values/Parallel.lean` and an effect theorem in `core/Vive/Values/Check/Effects.lean`. The other paths add a normal Vector example and connect it to the maintained C caller. Source review found no concrete defect in that bounded change. This note records manual source review; the implementation owner's frontend and reference/native qualification is separate.
+The original change has five paths, 88 added lines and three removed lines. Its production changes are the private predicate in `core/Vive/Core/Parallel.lean` and an effect theorem in `core/Vive/Core/Check/Effects.lean`. The other paths add a normal Vector example and connect it to the maintained C caller. Source review found no concrete defect in that bounded change. This note records manual source review; the implementation owner's frontend and reference/native qualification is separate.
 
 ## What the compiler knows and what the library defines
 
@@ -108,12 +108,12 @@ For DefraDB, the immediate application is reading scalar IDs, offsets and floati
 
 ## Source anchors
 
-- [Parallel.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Values/Parallel.lean#L132) — private classification and incoming-live admission.
-- [IR/Declarations.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Values/IR/Declarations.lean#L69) — scalar, host-view, borrowed and owning classifications.
-- [Check/Effects.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Values/Check/Effects.lean#L273) — exact new theorem; earlier branches contain the existing guards.
-- [Loans.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Values/Loans.lean#L18) — retained origins and `hasLoan`.
+- [Parallel.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Core/Parallel.lean#L132) — private classification and incoming-live admission.
+- [IR/Declarations.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Core/IR/Declarations.lean#L69) — scalar, host-view, borrowed and owning classifications.
+- [Check/Effects.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Core/Check/Effects.lean#L273) — exact new theorem; earlier branches contain the existing guards.
+- [Loans.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Core/Loans.lean#L18) — retained origins and `hasLoan`.
 - [owned_vector.vive](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/std/owned_vector.vive#L6) and [slice.vive](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/std/slice.vive#L5) — alias and library constructor.
 - [vector.vive](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/bench/concurrency/joined-scalar-views/vector.vive) — complete ordinary source example.
-- [CLayout.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Values/CLayout.lean#L42), [CLayout/Types.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Values/CLayout/Types.lean#L128) and [values.h](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/runtime/values.h#L146) — borrowed native representation and drop.
-- [Native/Instructions.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Values/Native/Instructions.lean#L145) — frame, launch, refusal and synchronous join.
+- [CLayout.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Core/CLayout.lean#L42), [CLayout/Types.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Core/CLayout/Types.lean#L128) and [vive_core.h](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/runtime/vive_core.h#L146) — borrowed native representation and drop.
+- [Native/Instructions.lean](https://github.com/vive-code-lang/vive/blob/70f3943863523da73b6797ca7c42ebd404004ce1/core/Vive/Core/Native/Instructions.lean#L145) — frame, launch, refusal and synchronous join.
 

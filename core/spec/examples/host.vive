@@ -1,5 +1,5 @@
 host Point value:word
-proc read_point in point:Point result ok result:word err result:word
+proc read_point in val point:Point result?:word ok result:word err result:word
   field result point Point.value
   return ok
 end

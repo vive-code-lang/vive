@@ -1,11 +1,11 @@
-import Vive.Values.Disposal.CallHistory
-import Vive.Values.Disposal.Admission
-import Vive.Values.Disposal.SourceAdmission
-import Vive.Values.Disposal.Issued
+import Vive.Core.Disposal.CallHistory
+import Vive.Core.Disposal.Admission
+import Vive.Core.Disposal.SourceAdmission
+import Vive.Core.Disposal.Issued
 
 /-! Instantiate the generic field classifier on the recursive Core declarations
     used by the node client. The ticket path below visits Node<Ticket> twice. -/
-namespace Vive.Values.Disposal.Concrete
+namespace Vive.Core.Disposal.Concrete
 
 private def ticket : Ty := .named "Ticket" []
 private def child (t : Ty) : Ty := .named "Node" [t]
@@ -80,39 +80,39 @@ theorem forwarded_phantom_ticket :
     ((((.named "Phantom" [.var "T"]) : Ty).subst forwarding).subst [("U",ticket)]).dropParams records = some [] := by
   simpa [Ty.subst,forwarding] using phantom_ticket_disposer
 
-end Vive.Values.Disposal.Concrete
+end Vive.Core.Disposal.Concrete
 
-#print axioms Vive.Values.Ty.subst
-#print axioms Vive.Values.Disposal.Concrete.recursive_ticket_no_disposer
-#print axioms Vive.Values.Disposal.Concrete.phantom_fields
-#print axioms Vive.Values.Disposal.Concrete.phantom_ticket_disposer
-#print axioms Vive.Values.Disposal.checked_call_argument
-#print axioms Vive.Values.Disposal.checked_call_no_owned_resource
-#print axioms Vive.Values.Disposal.Concrete.forwarded_recursive_ticket
-#print axioms Vive.Values.Disposal.Concrete.forwarded_phantom_ticket
-#print axioms Vive.Values.Disposal.owned_parameter_in_summary
-#print axioms Vive.Values.Disposal.subst_resource_origin
-#print axioms Vive.Values.Disposal.specialized_disposer_excludes_resource
-#print axioms Vive.Values.Disposal.checked_call_specialization
-#print axioms Vive.Values.Disposal.Concrete.recursive_parameter_required
-#print axioms Vive.Values.Disposal.Concrete.specialized_phantom_has_no_owned_resource
+#print axioms Vive.Core.Ty.subst
+#print axioms Vive.Core.Disposal.Concrete.recursive_ticket_no_disposer
+#print axioms Vive.Core.Disposal.Concrete.phantom_fields
+#print axioms Vive.Core.Disposal.Concrete.phantom_ticket_disposer
+#print axioms Vive.Core.Disposal.checked_call_argument
+#print axioms Vive.Core.Disposal.checked_call_no_owned_resource
+#print axioms Vive.Core.Disposal.Concrete.forwarded_recursive_ticket
+#print axioms Vive.Core.Disposal.Concrete.forwarded_phantom_ticket
+#print axioms Vive.Core.Disposal.owned_parameter_in_summary
+#print axioms Vive.Core.Disposal.subst_resource_origin
+#print axioms Vive.Core.Disposal.specialized_disposer_excludes_resource
+#print axioms Vive.Core.Disposal.checked_call_specialization
+#print axioms Vive.Core.Disposal.Concrete.recursive_parameter_required
+#print axioms Vive.Core.Disposal.Concrete.specialized_phantom_has_no_owned_resource
 
-#print axioms Vive.Values.Disposal.history_required_argument
-#print axioms Vive.Values.Disposal.history_drop_no_owned_resource
-#print axioms Vive.Values.Disposal.history_unwind_no_owned_resource
-#print axioms Vive.Values.Disposal.accepted_history_local_no_owned_resource
+#print axioms Vive.Core.Disposal.history_required_argument
+#print axioms Vive.Core.Disposal.history_drop_no_owned_resource
+#print axioms Vive.Core.Disposal.history_unwind_no_owned_resource
+#print axioms Vive.Core.Disposal.accepted_history_local_no_owned_resource
 
-#print axioms Vive.Values.Disposal.prepared_instance
-#print axioms Vive.Values.Disposal.prepared_exact_target
-#print axioms Vive.Values.Disposal.prepared_exact_local_no_owned_resource
-#print axioms Vive.Values.Disposal.prepared_default_local_no_owned_resource
+#print axioms Vive.Core.Disposal.prepared_instance
+#print axioms Vive.Core.Disposal.prepared_exact_target
+#print axioms Vive.Core.Disposal.prepared_exact_local_no_owned_resource
+#print axioms Vive.Core.Disposal.prepared_default_local_no_owned_resource
 
-#print axioms Vive.Values.Disposal.checked_safety_image
-#print axioms Vive.Values.Disposal.checked_prepared_image
-#print axioms Vive.Values.Disposal.checked_source_disposal
-#print axioms Vive.Values.Disposal.checked_exact_method_target
+#print axioms Vive.Core.Disposal.checked_safety_image
+#print axioms Vive.Core.Disposal.checked_prepared_image
+#print axioms Vive.Core.Disposal.checked_source_disposal
+#print axioms Vive.Core.Disposal.checked_exact_method_target
 
-#print axioms Vive.Values.Disposal.nameInstances_keys
-#print axioms Vive.Values.Disposal.nameInstances_symbols
-#print axioms Vive.Values.Disposal.prepared_alias_lookup
-#print axioms Vive.Values.Disposal.resolved_default_disposal
+#print axioms Vive.Core.Disposal.nameInstances_keys
+#print axioms Vive.Core.Disposal.nameInstances_symbols
+#print axioms Vive.Core.Disposal.prepared_alias_lookup
+#print axioms Vive.Core.Disposal.resolved_default_disposal

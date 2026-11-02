@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.VectorPopIf
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private def backing (cap : Nat) (values : Array Value) (item : Option Value) : Slots :=
   #[some (.buffer cap values), item]

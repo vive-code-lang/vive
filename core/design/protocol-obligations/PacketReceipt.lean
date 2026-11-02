@@ -1,9 +1,9 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 /-! Moving two live fields into a record and unpacking it restores the entire
     Values reference frame. The fields can hold arbitrary values, including
     nested resources. The lemmas use the real pack and unpack instructions. -/
-namespace Vive.Values.Reference.PacketReceipt
+namespace Vive.Core.Reference.PacketReceipt
 
 /-- The pending slot holds the fields in declaration order. -/
 def pendingSlots (s : Slots) (writer packet pending : Nat) (w p : Value) : Slots :=
@@ -72,4 +72,4 @@ theorem pack_unpack_pair (policy : RunPolicy) (s : Slots) (m : Memory)
   · subst i; simp [held, pendingSlots, Array.getElem?_setIfInBounds, hr, ir, wr, pr]
   · simp [held, pendingSlots, Array.getElem?_setIfInBounds, hw', hp', hr']
 
-end Vive.Values.Reference.PacketReceipt
+end Vive.Core.Reference.PacketReceipt

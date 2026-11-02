@@ -1,10 +1,10 @@
 import Vive.Interface
-import Vive.Values.Check
-import Vive.Values.Reference.Machine
+import Vive.Core.Check
+import Vive.Core.Reference.Machine
 import Vive.Frontend
 
 namespace CommitTicket
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
 private def called : Instr → Option String
   | .step (.call name ..) .. => some name

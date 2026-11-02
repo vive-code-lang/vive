@@ -1,13 +1,14 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def natural (s : String) : IO Nat :=
   IO.ofExcept (s.toNat?.elim (.error s!"invalid integer {s}") Except.ok)
 
 def main (args : List String) : IO Unit := do
   let [source,examples] := args | throw (IO.userError "expected source and cases")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut count := 0
   for line in (← IO.FS.readFile examples).trim.splitOn "\n" do
     let n :: cap :: first :: stop :: interrupt :: result :: image ← (line.splitOn " ").mapM natural

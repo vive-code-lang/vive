@@ -1,13 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.SourceSlots
+import Vive.Core.IR.Procedure
 
 namespace Vive.Source
-
-structure Brand where
-  frame : String
-  index : Nat
-  owner : String
-  deriving Repr, Inhabited, DecidableEq
 
 /-- A formal binds one location for the duration of a call. A type on a vacant
     location constrains the value the procedure may produce there. A bare
@@ -17,7 +12,7 @@ structure Formal where
   type : Option String
   live : Bool
   byValue : Bool := false
-  brand : Option Brand := none
+  brand : Option Core.IR.FieldIdentity := none
   deriving Repr, Inhabited
 
 inductive Field where

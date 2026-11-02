@@ -1,7 +1,7 @@
-import Vive.Values.Compaction
+import Vive.Core.Compaction
 
 namespace Vive.Std.VectorExtract
-open Vive.Values
+open Vive.Core
 
 /-- A caller can put any owned replacement into the vacancy obtained by next.
     The retry edge in vector_retain_refill cannot run for an authentic visit. -/

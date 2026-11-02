@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 /* Every slot transition names the actual payload's first allocation, including
    two allocations with equal contents and distinct identities. */

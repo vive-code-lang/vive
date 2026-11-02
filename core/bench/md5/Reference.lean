@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def filled (n : Nat) : ByteArray := ⟨Array.replicate n (0xa5 : UInt8)⟩
 
@@ -14,7 +15,7 @@ private def invoke (p : Checked) (name : String) (args : List HostInput)
   return views
 
 def main : IO Unit := do
-  let p ← IO.ofExcept <| check (← readProgram "std/md5.vive")
+  let p ← Vive.Compiler.load "std/md5.vive"
   let msg := (String.join (List.replicate 8 "1234567890")).toUTF8
   let want : Array UInt8 := #[0x57,0xed,0xf4,0xa2,0x2b,0xe3,0xc9,0x55,
                               0xac,0x49,0xda,0x2e,0x21,0x07,0xb6,0x7a]

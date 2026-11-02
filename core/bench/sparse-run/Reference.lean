@@ -1,13 +1,14 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def nat (text : String) : IO Nat :=
   IO.ofExcept (text.toNat?.elim (.error s!"invalid integer {text}") Except.ok)
 
 def main (args : List String) : IO Unit := do
   let [src,tape] := args | throw (IO.userError "expected source and reference tape")
-  let p ← IO.ofExcept (check (← readProgram src))
+  let p ← Vive.Compiler.load src
   let mut checked := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let cap :: mask :: first :: stop :: dest :: result :: image ← (line.splitOn " ").mapM nat

@@ -1,8 +1,8 @@
-import Vive.Values.Compaction
-import Vive.Values.CursorBounds
-import Vive.Values.CursorVacancy
+import Vive.Core.Compaction
+import Vive.Core.CursorBounds
+import Vive.Core.CursorVacancy
 
-namespace Vive.Values.VectorEndpoints
+namespace Vive.Core.VectorEndpoints
 
 open Reference
 
@@ -121,5 +121,5 @@ theorem rear_forgets (cfg : CursorBounds.Config) (ok : Bool) (cursor dst cap tra
     CursorVacancy.effect cap tracked ok (.compactNextBack cursor dst) lower = some 0 := by
   cases ok <;> exact ⟨rfl, rfl⟩
 
-end Vive.Values.VectorEndpoints
+end Vive.Core.VectorEndpoints
 

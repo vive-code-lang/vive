@@ -1,12 +1,13 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 def main (args : List String) : IO Unit := do
   let (src,tape,entry) ← match args with
     | [src,tape] => pure (src,tape,"extract_case")
     | [src,tape,entry] => pure (src,tape,entry)
     | _ => throw (IO.userError "expected source, tape and optional entry")
-  let p ← IO.ofExcept (check (← readProgram src))
+  let p ← Vive.Compiler.load src
   let mut cases := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let nums ← (line.splitOn " ").mapM (fun field => IO.ofExcept (field.toNat?.elim (.error field) Except.ok))

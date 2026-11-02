@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Check.Capabilities
-import Vive.Optimize.LiveBlocks
+import Vive.Model.Encoding
+import Vive.Core.Check.Capabilities
+import Vive.Model.Optimization.LiveBlocks
 
 namespace Vive.Frame.WordGraph
 
@@ -8,27 +9,28 @@ abbrev Instruction := Language.Instr Standard.Op Standard.Cut
 
 /-- A scheduler-model certificate uses contiguous word and owner rows. -/
 structure View where
-  proc : Values.CheckedProc
+  proc : Core.CheckedProc
   entry : Standard.Ctx
   exits : Standard.Ctx × Standard.Ctx
   code : Array (Option Instruction)
 
-open Values
+open Core
 
 /-- Embed the data and protocol state of a checked boundary in the scheduler model. -/
-private def boundary (p : Proc) (live : Slot → Bool) (caps : Standard.Ctx) : Option Standard.Ctx := do
+private def boundary (p : Proc) (live : Slot → Bool) (caps : Core.IR.Grants) : Option Standard.Ctx := do
   let slots ← p.args.mapM fun s => do
     let kind ← match s.ty with
       | .word => pure System.Kind.word
       | .owner => pure System.Kind.owner
       | _ => none
     return if live s then kind else .vacant
-  return ((slots,caps.1.2),caps.2)
+  return caps.model slots
 
 /-- Instructions that operate directly on a bank have the same operands in the model. -/
 private def operation (p : Proc) : Op → Option Standard.Op
-  | .protocol op => some op
-  | .bank op => some (.inl (.system op))
+  | .protocol op => some op.model
+  | .bank op => some (.inl (.system op.model))
+  | .clear i => system (.clear i)
   | .set dst a => system (.set dst a)
   | .countZeros .low dst a => system (.ctz dst a)
   | .bin f dst a b => system (.bin f dst a b)
@@ -50,7 +52,7 @@ private def instruction (p : CheckedProc) (lookup : String → Option (Nat × Pr
   | .step (.call name _ slots []) a b => do
     let (id,callee) ← lookup name
     guard (slots == List.range slots.length)
-    let cut ← (Capabilities.callCut p pc callee).toOption
+    let cut := Capabilities.callCut p pc callee
     if p.decl.body[pc]!.tailCall && slots.length == p.decl.args.length then return .tail id
     return .call ((slots.length,cut.1.2),cut.2) id a b
   | .step .joinStart .. => do
@@ -59,7 +61,7 @@ private def instruction (p : CheckedProc) (lookup : String → Option (Nat × Pr
     guard (site.left.slots ++ site.right.slots == List.range p.decl.args.length)
     let (l,left) ← lookup site.left.name
     let (r,right) ← lookup site.right.name
-    let cut ← (Capabilities.forkCut p site left right).toOption
+    let cut := Capabilities.forkCut p site left right
     return .fork ((site.left.slots.length,cut.1.2),cut.2) l r site.both site.neither
   | .step op a b => return .step (← operation p.decl op) a b
   | .fault => none
@@ -78,10 +80,10 @@ partial def view (p : CheckedProc) (lookup : String → Option (Nat × Proc)) : 
     if code[pc]!.isSome then continue
     let lowered ← instruction p lookup pc
     code := code.set! pc (some lowered)
-    work := Optimize.Reach.successors code pc ++ work
+    work := Model.Optimization.Reach.successors code pc ++ work
   return ⟨p, entry, (yes,no), code⟩
 
-def ofChecked (graph : Values.Checked) : Option (List View) :=
+def ofChecked (graph : Core.Checked) : Option (List View) :=
   let targets := Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) => (q.decl.name,(id,q.decl)))
   graph.procs.mapM (view · (targets[·]?))
 

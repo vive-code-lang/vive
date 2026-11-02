@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 static uint64_t n, cap, extra, mode, phase, original_reads, retained, empty_views;
 static const void *seen[64], *first_data;

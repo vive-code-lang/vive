@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SliceIter
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 theorem indices (first stop skip : Nat) (fits : skip < stop - first) :
     first ≤ first + skip ∧ first + skip < stop ∧

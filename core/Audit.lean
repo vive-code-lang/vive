@@ -1,13 +1,13 @@
 import Lean
 import Vive
-import Vive.Values.IndexedBuffer
-import Vive.Values.Native
-import Vive.Values.Run
-import Vive.Values.Loans
-import Vive.Values.Proofs
-import Vive.Values.RangeReference
-import Vive.Values.WordInputs
-import Vive.Values.WordNarrow
+import Vive.Core.IndexedBuffer
+import Vive.Core.Native
+import Vive.Core.Run
+import Vive.Core.Loans
+import Vive.Core.Proofs
+import Vive.Core.RangeReference
+import Vive.Core.WordInputs
+import Vive.Core.WordNarrow
 
 /- Audit the transitive assumptions of the public Vive theorems in the built
    environment. This includes private helper proofs used by those theorems. -/

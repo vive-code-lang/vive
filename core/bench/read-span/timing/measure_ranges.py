@@ -73,7 +73,7 @@ def build(core, port, out, cc):
         else:
             decl,body = signature,'return vive_entry(p,n,key,out);'
         bridge = out/(task+'-bridge.c')
-        bridge.write_text(f'#include "values.h"\nextern bool vive_entry({decl});\nbool bench_call({signature}) {{ {body} }}\n')
+        bridge.write_text(f'#include "vive_core.h"\nextern bool vive_entry({decl});\nbool bench_call({signature}) {{ {body} }}\n')
         obj(bridge,task+'-bridge.o')
         for pad in LAYOUTS:
             app = out/f'{task}-{pad}'

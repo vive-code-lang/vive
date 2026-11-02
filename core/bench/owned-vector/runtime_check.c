@@ -48,7 +48,7 @@ static void audit_free(void *p) {
 #define VV_CALLOC audit_calloc
 #define VV_REALLOC audit_realloc
 #define VV_FREE audit_free
-#include "values.h"
+#include "vive_core.h"
 
 struct record { uint64_t key; vv_owner payload; };
 

@@ -22,7 +22,7 @@ The checker experiment binds a fresh brand when it opens an owned map. Every inf
 
 The concrete search-to-checker proof also checks the actual `Reference.sfind` word and aligns both static successor contexts with the result. Its refinement premise is that the allocation denoted by a hidden brand stays pinned. The model does not yet establish program-wide cleanup across callbacks, task cancellation, nested owners or host implementations. [Agreement](Agreement.lean)
 
-From `core/`, build `Vive.Values.Reference.Primitive`, run `lake env lean --run bench/map-residents/Reference.lean`, and run `lake env lean --run bench/map-residents/Checker.lean`. To check the agreement proof, enter `bench/map-residents`, set `LEAN_PATH` to a scratch directory followed by the Core library directory, compile `Partitions.lean` and `Checker.lean` with `lean -o` into that directory, and run `lean Agreement.lean`.
+From `core/`, build `Vive.Core.Reference.Primitive`, run `lake env lean --run bench/map-residents/Reference.lean`, and run `lake env lean --run bench/map-residents/Checker.lean`. To check the agreement proof, enter `bench/map-residents`, set `LEAN_PATH` to a scratch directory followed by the Core library directory, compile `Partitions.lean` and `Checker.lean` with `lean -o` into that directory, and run `lean Agreement.lean`.
 
 ## Lowering two open entries to Core
 

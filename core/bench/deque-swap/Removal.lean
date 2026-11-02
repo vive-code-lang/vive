@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace SparseRemoval
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 theorem preflight (table : readIndexed slots arr = .ok (n, cells))
     (index : readArg slots atIndex = .ok i) :

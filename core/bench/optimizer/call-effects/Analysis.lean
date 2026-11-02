@@ -1,7 +1,8 @@
-import Vive.Values.Optimize.Pipeline
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Optimize.Pipeline
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def afterCall (input code : Array Instr) (bounded : Nat → Bool) : List (Bool × Option Arg) := Id.run do
   let mut called := false
@@ -27,7 +28,7 @@ private def afterCall (input code : Array Instr) (bounded : Nat → Bool) : List
   return afterCall input.code worker.proc.code (worker.inBounds ·)
 
 @[noinline] private def checkLoads (path name : String) (expected : List (Bool × Option Arg)) : IO Unit := do
-  let source ← IO.ofExcept <| check (← readProgram path)
+  let source ← Vive.Compiler.load path
   let actual ← IO.ofExcept (decisions source name)
   unless actual == expected do
     throw (IO.userError s!"{name} post-call loads: got {repr actual}, expected {repr expected}")

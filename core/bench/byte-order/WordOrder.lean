@@ -1,7 +1,7 @@
-import Vive.Values.CopyBytes.Fields
+import Vive.Core.CopyBytes.Fields
 
 namespace Vive.ByteOrder
-open Values Values.Reference
+open Core Core.Reference
 
 /-- Compare bytes in address order, stopping at the first unequal byte. -/
 def firstLess (a b : Fin 8 → UInt8) : Bool :=
@@ -58,8 +58,8 @@ theorem read_order (a b : ByteView) (m : Memory) (i j : Nat) :
               (fun k => m.regions[b.region]![b.start + j + k.val]!) := by
   rw [word_order]
   congr 1 <;> funext k
-  · exact Values.CopyBytes.lane_roundtrip a m i k .u64be k.isLt
-  · exact Values.CopyBytes.lane_roundtrip b m j k .u64be k.isLt
+  · exact Core.CopyBytes.lane_roundtrip a m i k .u64be k.isLt
+  · exact Core.CopyBytes.lane_roundtrip b m j k .u64be k.isLt
 
 /-- Both cursor advances preserve bounds whenever the stride fits the remaining length. -/
 theorem bounded_step {i n stride : UInt64} (within : i ≤ n) (room : stride ≤ n - i) :

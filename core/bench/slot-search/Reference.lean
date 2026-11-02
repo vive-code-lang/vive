@@ -1,9 +1,10 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram "bench/slot-search/probe.vive"))
+  let p ← Vive.Compiler.load "bench/slot-search/probe.vive"
   let mut total := 0
   let top := 0xffffffffffffffff
   for n in [0,1,7,8,9,17,33] do

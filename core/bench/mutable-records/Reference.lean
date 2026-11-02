@@ -1,5 +1,6 @@
-import Vive.Values.Run
-open Vive.Values
+import Vive.Compiler.Load
+import Vive.Core.Run
+open Vive.Core
 
 private def bytesOf (s : String) : IO ByteArray := do
   if s == "-" then return ByteArray.empty
@@ -10,7 +11,7 @@ private def bytesOf (s : String) : IO ByteArray := do
 
 def main (args : List String) : IO Unit := do
   let [src, path] := args | throw (IO.userError "expected record source and input tape")
-  let p ← IO.ofExcept (check (← readProgram src))
+  let p ← Vive.Compiler.load src
   let mut total := 0
   for line in (← IO.FS.readFile path).splitOn "\n" do
     if line.isEmpty then continue

@@ -1,7 +1,7 @@
-import Vive.LowLevel
+import Vive.Compiler.Reference
 
 /-! Run after building the unified frontend:
-    lake build Vive.LowLevel
+    lake build vive
     lake env lean examples/defradb/check-text.lean
 These are settlement-only textual fixtures. The cursor extension is exercised
 separately by check.lean through the generic source IR. -/
@@ -13,21 +13,21 @@ private def dropped := include_str "transaction-drop-pending.vive"
 private def pendingCancel := include_str "transaction-pending-cancel.vive"
 
 private def executable (source : String) : Bool :=
-  match LowLevel.compile source with
+  match Compiler.fromSource source with
   | .error _ => false
-  | .ok program => (LowLevel.checkExecutable program).isOk
+  | .ok program => program.checkExecutable.isOk
 
 -- No channel endpoints or publication capability are needed by this client.
 #guard executable client
 #guard executable pendingCancel
-#guard ! (LowLevel.compile (client.replace "import transaction" "")).isOk
+#guard ! (Compiler.fromSource (client.replace "import transaction" "")).isOk
 
-#guard ! (LowLevel.compile retry).isOk
+#guard ! (Compiler.fromSource retry).isOk
 #guard executable (retry.replace
   "uncertain:\n  transaction.submit -> applied unapplied"
   "uncertain:\n  transaction.reconcile -> applied unapplied")
 
-#guard ! (LowLevel.compile dropped).isOk
+#guard ! (Compiler.fromSource dropped).isOk
 #guard executable (dropped.replace
   "uncertain:\n  return err"
   "uncertain:\n  transaction.reconcile -> applied unapplied\nunapplied:\n  transaction.abandon\n  transaction.finish-unapplied\n  return err")

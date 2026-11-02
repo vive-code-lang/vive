@@ -97,7 +97,7 @@ def build(core,ports,out,cc):
                 mode={'start':'0','middle':'1','either':'key & 1'}.get(case,'key')
                 args=f'p,n,{mode},out'
             bridge=out/(case+'-bridge.c')
-            bridge.write_text(f'#include "values.h"\nextern bool vive_entry({decl});\nbool bench_call({sig}) {{ return vive_entry({args}); }}\n')
+            bridge.write_text(f'#include "vive_core.h"\nextern bool vive_entry({decl});\nbool bench_call({sig}) {{ return vive_entry({args}); }}\n')
             obj(bridge,out/(case+'-bridge.o'))
             for pad in PADS:
                 app=out/f'{case}-{pad}'

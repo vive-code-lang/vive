@@ -1,4 +1,4 @@
-#include "values.h"
+#include "vive_core.h"
 
 extern bool vw_start(uint64_t, uint64_t *);
 extern bool vw_cancel(uint64_t);

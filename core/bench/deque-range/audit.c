@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 static const vv_owner *ring, *original[trace_capacity];
 static const uint64_t *payload[trace_capacity];

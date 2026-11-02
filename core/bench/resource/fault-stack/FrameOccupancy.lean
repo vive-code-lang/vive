@@ -1,7 +1,7 @@
-import Vive.Values.Run
-import Vive.Values.Reference.FrameOccupancy.Certificate
+import Vive.Core.Run
+import Vive.Core.Reference.FrameOccupancy.Certificate
 
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private def run (program : Checked) (proc : CheckedProc) (args : Slots) (policy : RunPolicy) :
     IO (Bool × Slots × Memory) := do
@@ -11,7 +11,7 @@ private def run (program : Checked) (proc : CheckedProc) (args : Slots) (policy 
 
 def main (args : List String) : IO Unit := do
   let [file, outside] := args | throw (IO.userError "expected resource fixture and existing call fixture")
-  let source ← readProgram file
+  let source ← ((·.program) <$> Vive.Frontend.load file)
   let program ← IO.ofExcept (check source)
   let transfer ← IO.ofExcept (Machine.findProc program "transfer")
   let route ← IO.ofExcept (Machine.findProc program "route")
@@ -85,7 +85,7 @@ def main (args : List String) : IO Unit := do
       unless edge && result == (if deny then receipt + 1 else receipt) do
         throw (IO.userError s!"observed caller {receipt}/{deny}: got {result}")
       IO.println s!"observer {receipt}/{deny}: output={result}"
-  let other ← readProgram outside
+  let other ← ((·.program) <$> Vive.Frontend.load outside)
   let callee ← IO.ofExcept ((check other).bind (Machine.findProc · "main"))
   unless (FrameOccupancy.certify? other callee).isNone do
     throw (IO.userError "procedure with calls unexpectedly got a resource-only certificate")

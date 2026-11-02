@@ -1,10 +1,11 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source, tape] := args | throw (IO.userError "expected a row-vector source and a case tape")
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let mut total := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let fields ← (line.splitOn " ").mapM fun s => IO.ofExcept (s.toNat?.elim (.error s) Except.ok)

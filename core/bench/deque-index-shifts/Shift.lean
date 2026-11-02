@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.DequeShift
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Actual Reference moves pass the vacancy from the destination to the source. -/
 theorem move_hole (cells : Array (Option Value)) (source hole : UInt64) (item : Value)

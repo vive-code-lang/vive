@@ -36,7 +36,7 @@ def main():
         for mode, expected in [(0, 99), (1, 17), (2, None), (3, 99)]:
             run = subprocess.run([NATIVE, "reference", path, "host", str(mode)], text=True, capture_output=True)
             if expected is None:
-                assert run.returncode and "fault in value procedure" in run.stderr, run
+                assert run.returncode and "fault in procedure" in run.stderr, run
             else:
                 assert json.loads(run.stdout) == {"status": "ok", "result": expected}, run
         with (work / "generated.c").open("w") as out:

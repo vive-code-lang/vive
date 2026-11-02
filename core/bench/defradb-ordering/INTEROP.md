@@ -71,28 +71,15 @@ Prepared token measurements are an intermediate compiler/ABI experiment, not
 completion of that target. Direct typed Rust integration must avoid depending
 on private Rust layouts or introducing per-field callback overhead.
 
-## Rust module probe
+## Compact Rust export
 
-`RustProbe.lean` lowers an admitted Core leaf to an inline Rust function. It
-accepts scalar operations, read-only word slices and noncrossing natural-loop
-layouts without external entry into loop bodies.
-Natural loops and forward exits become Rust loops and labeled blocks; there
-is no per-instruction dispatcher. The function uses checked slice access,
-wrapping word arithmetic and scalar returns. It cannot write, release, retain
-or move a borrowed slice, call an unknown procedure, or access capabilities.
-Only 64-bit Rust targets are supported by this experiment.
+The compact fixture lends a retained word buffer to `nativeRust export` as a Rust slice. The ordinary Core checker validates the loop, helper calls and both exits. The Rust ABI admits read-only uses and scalar outputs. It requires a 64-bit target. The semantic checks cover nested loops, short slices, wrapping arithmetic, divergent control flow and a refused write through the borrow.
 
-This is an experimental renderer, not an extension of the existing Lean
-host-borrow theorem. It interprets read-only owner inputs as Rust borrows under
-an additional checked operation restriction. The generated Rust and its
-compiler remain trusted. The full 251,199-case compact corpus passes through
-the generated code. A separate check exercises nested loops, empty and
-truncated slices, arithmetic wraparound, divergent-loop compilation and
-rejection of a Core-valid write:
+The retained 251,199-case compact comparison and timing samples record the renderer and toolchains used for those measurements. [Measured renderer](https://github.com/vive-code-lang/vive/blob/e37fc17951b2129f77b4fa42d79a3aeb6afb125e/core/bench/defradb-ordering/RustProbe.lean)
 
 ```sh
-python3 core/bench/defradb-ordering/rust_probe_check.py
-python3 core/bench/defradb-ordering/rust_probe_bench.py \
+python3 core/bench/defradb-ordering/rust_export_check.py
+python3 core/bench/defradb-ordering/rust_export_bench.py \
   --rust-repo .research-cache/defradb-rust-substitution \
   --output .research-cache/vive-defradb-port/rust-module.json
 ```
@@ -123,23 +110,9 @@ first-call cost and pinned Linux timing remain required.
 
 ## Direct Rust host data
 
-`Vive.RustHost` implements the direct-host Rust backend. It uses
-Core's existing source parser, control-flow elaborator and checked instruction
-table with a read-only host type rule. `host.vive` declares record projections,
-then performs the ordering decision in Vive. Its input stays in the original
-Rust `OrderBy` and `IndexDescription`; accessors lend slices and strings without
-building IDs, token arrays or a schema cache. The generated function is generic
-and inline, allowing Rust to specialize the accessors in the caller's crate.
+`host.vive` declares borrowed fields on `OrderBy` and `IndexDescription` and makes the ordering decision in Core. The shared checker resolves projections, verifies operands and tracks both exits. `nativeRust` consumes the optimized graph and emits a lifetime-bound trait for reachable records. DefraDB implements its accessors directly on the original objects. Strings and slices remain borrowed throughout the call.
 
-The supported types are words, booleans, record views, slices and borrowed
-strings. Every reference belongs to the current call. `get` has an explicit
-bounds-failure edge; field projection checks its receiver type; string equality
-compares content. The instruction set exposes no mutation, allocation,
-retention, ownership conversion, unknown call or external effect. Exported
-results must be scalar. The generated module uses safe Rust and explicit
-associated-type lifetime bounds. Host accessors are trusted to implement their
-declared read-only projections; Rust checks their memory safety and lifetimes.
-Getter purity is not checked: safe Rust can mutate interior state through a
+The direct Rust ABI admits words, booleans, immutable records, slices and strings. A checked `get` follows its refusal edge unless the optimizer establishes the index is in range. Scalar and host operations can call ordinary acyclic helpers. Rust checks the lifetimes and memory safety of the generated code and provider bindings. Getter purity is not checked: safe Rust can mutate interior state through a
 shared reference. The supplied DefraDB bindings are direct field projections;
 the compiler does not establish this property for arbitrary host code.
 There is no new Lean proof of native correspondence or general Rust ABI layout.

@@ -105,7 +105,7 @@ def main(sanitize):
                     ref=subprocess.run([BINS/'nativeC','reference',SOURCE,entry,*map(str,args[:4]),*denial],
                                        text=True,capture_output=True)
                     if fault:
-                        assert ref.returncode == 1 and 'fault in value procedure' in ref.stderr,(args,ref)
+                        assert ref.returncode == 1 and 'fault in procedure' in ref.stderr,(args,ref)
                         faults+=1
                     else:
                         assert ref.returncode == 0 and json.loads(ref.stdout)=={'status':'ok' if ok else 'err','result':h if ok else None}

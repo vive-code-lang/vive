@@ -78,7 +78,7 @@ sizes include libc, threading support, metadata, alignment and the standard
 library code each host reaches. [Linked sizes](sizes.tsv) · [Object text](objects.tsv)
 
 The [host checker](../../Vive/Host.lean) checks the host's sequence of
-acquisitions, uses and releases. The [emitter](../../Vive/HostC.lean)
+acquisitions, uses and releases. The [emitter](HostMain.lean)
 renders those operations and the worker schedule into C. The adapter
 implements signal setup, a lock-free stop flag, argument conversion, file
 size, clock and allocation operations. Scalar code rendered by the backend,

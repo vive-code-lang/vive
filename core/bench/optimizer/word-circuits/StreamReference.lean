@@ -1,10 +1,11 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [file, worker] := args | throw (IO.userError "expected source and worker")
-  let p ← IO.ofExcept <| check (← readProgram file)
+  let p ← Vive.Compiler.load file
   let entry ← IO.ofExcept (prepareHostEntry p worker)
   for (size, count, length) in [(103,0,128),(104,0,63),(104,0,64),(104,0,128),
       (105,0,193),(137,13,193),(104,63,129),(104,0x1fffffffffffffff,1)] do

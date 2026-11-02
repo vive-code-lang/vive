@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend
-import Vive.Values.Run
+import Vive.Core.Run
 
-namespace Vive.Values.TaskObservation
+namespace Vive.Core.TaskObservation
 open Reference
 
 private def named (s : String) : Ty := .named s []
@@ -82,8 +82,8 @@ theorem discarding_observations {policy owner slots mem final last}
   | nil => rfl
   | cons distinct ran _ ih => exact ih.trans (drop_other _ _ _ _ distinct ran)
 
-end Vive.Values.TaskObservation
-#print axioms Vive.Values.TaskObservation.protects_scope
-#print axioms Vive.Values.TaskObservation.exact_view
-#print axioms Vive.Values.TaskObservation.obligation_survives
-#print axioms Vive.Values.TaskObservation.discarding_observations
+end Vive.Core.TaskObservation
+#print axioms Vive.Core.TaskObservation.protects_scope
+#print axioms Vive.Core.TaskObservation.exact_view
+#print axioms Vive.Core.TaskObservation.obligation_survives
+#print axioms Vive.Core.TaskObservation.discarding_observations

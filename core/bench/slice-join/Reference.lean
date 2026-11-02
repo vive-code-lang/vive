@@ -1,12 +1,13 @@
-import Vive.Values.Run
-open Vive.Values
+import Vive.Compiler.Load
+import Vive.Core.Run
+open Vive.Core
 
 private def decode (s : String) : IO Nat := IO.ofExcept <|
   s.toNat?.elim (.error s!"invalid integer {s}") Except.ok
 
 def main (args : List String) : IO Unit := do
   let [src, corpus] := args | throw (IO.userError "expected source and reference tape")
-  let p ← IO.ofExcept (check (← readProgram src))
+  let p ← Vive.Compiler.load src
   let mut checked := 0
   for line in (← IO.FS.readFile corpus).trim.splitOn "\n" do
     let fields ← (line.splitOn " ").mapM decode

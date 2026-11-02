@@ -511,7 +511,7 @@ Reuse the root numeric prototype as a control and a source of tests. Do not copy
 
 The Surface implementation language is open. The earlier Rust frontend recommendation is a candidate, not an owner-imposed requirement. Use one existing Core execution path for bring-up before paying for another backend. The C bridge, structured Rust renderer probes and other backend experiments have different evidence and trust boundaries.
 
-Use the minimum existing admission/rendering paths needed by the selected fixtures. The recovered joint handoff distinguishes ordinary System procedures, the public `nativeRust export` read-only host entry and the scoped-traversal Plan. Do not assume one entry already accepts every value/library family, or duplicate an execution semantics just to avoid agreeing a connector.
+Select the checked Core root and ABI for each fixture. File and in-memory sources share admission. The read-only Rust exporter accepts reachable host projections and scalar calls. A scoped mutable traversal fixture uses its Plan API. Record the selected entry and provider obligations with the evidence.
 
 ## Semantic contracts before notation
 
@@ -603,7 +603,7 @@ runtime, new syntax freeze, performance win or general completion proof follows
 from this research. The [independent test families](../docs/research/async-operation-contracts.md#independent-tests-before-implementation)
 define the required failure and mutation controls.
 
-For S2, keep a small bounded scalar kernel and a fallible/owned-buffer fixture as controls. Follow the recovered joint handoff for the first real targets: one ordering procedure through `Vive.RustHost.compile` / `lake exe nativeRust export FILE PROCEDURE`, then one mutable traversal through the admitted Plan/callback contract. Preserve source mappings and positive/rejection fixtures. Coordinate with the Core/interop owners; this plan does not reserve their implementation paths. The general resource contract and a representative multi-family checking corpus must be evaluated before claiming syntax token wins for resource-heavy programs. Re-run the authoring gate when significant new source features change that burden.
+For S2, keep a small bounded scalar kernel and a fallible/owned-buffer fixture as controls. Follow the recovered joint handoff for the first real targets: one ordering procedure through `nativeRust export` / `lake exe nativeRust export FILE PROCEDURE`, then one mutable traversal through the admitted Plan/callback contract. Preserve source mappings and positive/rejection fixtures. Coordinate with the Core/interop owners; this plan does not reserve their implementation paths. The general resource contract and a representative multi-family checking corpus must be evaluated before claiming syntax token wins for resource-heavy programs. Re-run the authoring gate when significant new source features change that burden.
 
 ## Acceptance and limits
 

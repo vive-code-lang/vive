@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.DequeDrain
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private def slot (cap head offset : Nat) := (head + offset) % cap
 

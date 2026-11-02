@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "apng.h"
 #include "../png_file.h"
-#include "values.h"
+#include "vive_core.h"
 
 bool vive_apng_plan(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *,
                     uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);

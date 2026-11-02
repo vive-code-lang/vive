@@ -1,7 +1,7 @@
-import Vive.Values.Check.Resolve
+import Vive.Core.Check.Resolve
 
 namespace NominalKey
-open Vive.Values
+open Vive.Core
 
 /-- An ordinary call cannot use a nominal value in a slot with a different
     role, for arbitrary procedures, slot positions, names, and parameters. -/

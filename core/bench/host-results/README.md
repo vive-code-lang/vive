@@ -1,6 +1,6 @@
 # Named host results
 
-A public, non-generic Core Values procedure can return several words to C.
+A public, non-generic Core Core procedure can return several words to C.
 An entry with no vacant word takes just its live inputs and returns a C
 `bool`. In-place operations can report success or refusal without an output pointer.
 Each vacant formal must be a `word` included in the successful exit. The wrapper

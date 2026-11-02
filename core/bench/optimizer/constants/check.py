@@ -13,7 +13,7 @@ from native.check import Case, compile_native, run, verify
 
 
 def main():
-    run(["lake", "build", "nativeC", "Vive.Optimize.Constants"])
+    run(["lake", "build", "nativeC", "Vive.Model.Optimization.Constants"])
     run(["lake", "env", "lean", "--run", HERE / "Control.lean"])
     backend = CORE / ".lake/build/bin/nativeC"
     invalid = subprocess.run([backend, HERE / "ill-typed-arm.vive"], cwd=CORE, capture_output=True, text=True)

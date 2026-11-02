@@ -98,7 +98,7 @@ alternatives, each with zero to three scalar payloads. Explicit constructor name
 would map Core's boolean exits; source declaration order would still determine
 its canonical tag. This is a candidate to test, not a new frozen source rule.
 
-Core's [host wrapper](../../core/Vive/Values/Native/HostABI.lean) already describes
+Core's [host wrapper](../../core/Vive/Core/Native/HostABI.lean) already describes
 read-only C pointer/length parameters and result/view range checks. Preserve its
 staging and alias admission rather than inventing a second unsafe ABI. Passing
 an address/length does not prove arbitrary memory readable; host obligations and

@@ -1,12 +1,13 @@
-import Vive.Values.Check
-import Vive.Values.Reference.Host
+import Vive.Compiler.Load
+import Vive.Core.Check
+import Vive.Core.Reference.Host
 import Vive.Frontend
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source] := args | throw (IO.userError "expected the slice probe source")
-  let program ← IO.ofExcept <| check (← readProgram source)
+  let program ← Vive.Compiler.load source
   let probe ← IO.ofExcept <| prepareHostEntry program "probe"
   let input ← IO.getStdin
   let output ← IO.getStdout

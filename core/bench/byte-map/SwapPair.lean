@@ -1,7 +1,7 @@
-import Vive.Values.IdentityMap
-import Vive.Values.CopyBytes.Fields
+import Vive.Core.IdentityMap
+import Vive.Core.CopyBytes.Fields
 
-namespace Vive.Values.SwapPair
+namespace Vive.Core.SwapPair
 open Reference Reference.Machine
 
 /-- Storing a word in the opposite byte order writes the mirrored source byte
@@ -138,4 +138,4 @@ theorem resume_last (p : CheckedProc) (different : byte ≠ sample)
 theorem prefix_extent (n : Nat) (whole : n % 2 = 0) (many : 2 < n) :
     2 * (n/2-1) = n-2 ∧ n-2+2 = n ∧ 0 < n/2-1 := by omega
 
-end Vive.Values.SwapPair
+end Vive.Core.SwapPair

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "output.h"
 #include "webp.h"
-#include "values.h"
+#include "vive_core.h"
 #include <stdlib.h>
 #include <string.h>
 

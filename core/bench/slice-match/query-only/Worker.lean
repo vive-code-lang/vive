@@ -1,14 +1,14 @@
-import Vive.Values.Check
-import Vive.Values.KeyLower
+import Vive.Core.Check
+import Vive.Core.KeyLower
 import Vive.Frontend
 
-open Vive.Values
+open Vive.Core
 
 /-- Resolve the specialization of the checked benchmark procedure used by
     this actual native root. The generated unit remains byte-for-byte intact. -/
 def main (args : List String) : IO Unit := do
   let [path, entry, callee] := args | throw (IO.userError "expected source, root and callee")
-  let input ← readInput path
+  let input ← Vive.Source.load path
   let p ← IO.ofExcept (parseProgram input.texts >>= check)
   let some decl := p.procs.find? (fun x => x.decl.name == callee)
     | throw (IO.userError s!"unknown source procedure {callee}")

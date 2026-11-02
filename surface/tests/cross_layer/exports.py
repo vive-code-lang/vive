@@ -98,7 +98,7 @@ def main():
         arity = {name: len(next(c for c in cases if c['entry'] == name)['inputs'])
                  for name in entries}
         headers = out / 'headers'; headers.mkdir(exist_ok=True)
-        for name in ('values.h', 'allocation.h'):
+        for name in ('vive_core.h', 'allocation.h'):
             shutil.copyfile(core / 'runtime' / name, headers / name)
         objects = []
         for entry in entries:

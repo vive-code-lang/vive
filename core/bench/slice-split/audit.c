@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 static uint64_t first, amount, probes[64];
 static struct span { uint64_t first, length; } chunks[64];

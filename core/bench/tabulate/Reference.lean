@@ -1,6 +1,6 @@
-import Vive.Values.Run
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 /-- Equal name-independent instruction arrays run identically even in different
     programs, for every fuel, entry PC, slot array, memory and policy. -/
@@ -138,9 +138,9 @@ def main : IO Unit := do
     let (_, word) ← IO.ofExcept (runWords p "observe" [i.toUInt64])
     unless some hashes[i]! == word do throw (IO.userError "table and ordinary entry disagree")
   failure p "invalid" 3 "refused"
-  failure p "faulted" 4 "fault in value procedure"
+  failure p "faulted" 4 "fault in procedure"
   -- The unrelated hashed initializer must not rename this helper.
-  failure p "calls_faulted" 4 "fault in value procedure 'faulted'"
+  failure p "calls_faulted" 4 "fault in procedure 'faulted'"
   failure p "too_wide" 2 "256 does not fit in u8"
   failure p "spin" 2 "instruction fuel"
   let specialized ← IO.ofExcept (lowerKeys p "mapped")

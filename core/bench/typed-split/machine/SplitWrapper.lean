@@ -1,8 +1,8 @@
 import ExchangeMachine
-import Vive.Values.ScalarForwarding
+import Vive.Core.ScalarForwarding
 
 namespace TypedSplit.SplitWrapper
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
 structure Target where
   name : String

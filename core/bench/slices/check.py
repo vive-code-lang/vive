@@ -132,7 +132,7 @@ def main(sanitize):
                     p=subprocess.run([BINS/'nativeC','reference',SOURCE,entry,*map(str,args[:arity]),*opts],
                                      text=True,capture_output=True)
                     if fault:
-                        assert p.returncode==1 and 'fault in value procedure' in p.stderr,p.stderr
+                        assert p.returncode==1 and 'fault in procedure' in p.stderr,p.stderr
                         fault_count+=1
                     else:
                         assert p.returncode==0 and json.loads(p.stdout)=={

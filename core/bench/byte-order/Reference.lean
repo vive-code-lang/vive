@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def checkPair (p : Checked) (left right : Array UInt8) : IO Unit := do
   let tag : UInt64 := match compare left.toList right.toList with
@@ -13,7 +14,7 @@ private def checkPair (p : Checked) (left right : Array UInt8) : IO Unit := do
 
 def main (args : List String) : IO Unit := do
   let file := args.head?.getD "std/byte_order.vive"
-  let p ← IO.ofExcept <| check (← readProgram file)
+  let p ← Vive.Compiler.load file
   for n in [0, 1, 7, 8, 9, 15, 16, 17, 31, 32, 33, 64] do
     let bytes := (Array.range n).map fun i => ((i * 47 + 131) % 256).toUInt8
     checkPair p bytes bytes

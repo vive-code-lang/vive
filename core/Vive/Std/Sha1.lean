@@ -1,11 +1,11 @@
-import Vive.Values.Optimize.WordCircuit.Execute
+import Vive.Core.Optimize.WordCircuit.Execute
 
 /-! Match the fixed 80-round word circuit of the SHA-1 compressor used by
     DefraDB UUIDv5. All five chaining words, the untouched length and the
     final sixteen schedule words form the observable result. -/
 namespace Vive.Std.Sha1
 
-open Vive.Values Vive.Values.WordCircuit
+open Vive.Core Vive.Core.WordCircuit
 
 private def rotateLeft (x : Word) (amount : Nat) : Build Word := do
   let left ← binary .shl x (← literal amount.toUInt64)

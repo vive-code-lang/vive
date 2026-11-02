@@ -113,7 +113,7 @@ def main(sanitize):
                     args+=['--deny-allocation',str(denied)]
                 proc=subprocess.run(args,text=True,capture_output=True)
                 if fault:
-                    assert proc.returncode==1 and 'fault in value procedure' in proc.stderr,proc.stderr
+                    assert proc.returncode==1 and 'fault in procedure' in proc.stderr,proc.stderr
                     faults+=1
                 else:
                     assert proc.returncode==0 and json.loads(proc.stdout)=={

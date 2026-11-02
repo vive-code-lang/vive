@@ -1,10 +1,10 @@
-import Vive.Values.Disposal.ResourcePath
-import Vive.Values.Reference.Machine
+import Vive.Core.Disposal.ResourcePath
+import Vive.Core.Reference.Machine
 
 /-! A hidden choice can cross a fault only if every possible arm has a legal
     disposer. The selected arm alone participates in execution. These are
     proposed rules for inline choices, using the ordinary Core disposal checker. -/
-namespace Vive.Values.EscapingChoice.Unwind
+namespace Vive.Core.EscapingChoice.Unwind
 
 /-- A generic caller supplies disposal permission for these type parameters. -/
 def Permitted (records : List Record) (available : List String) (t : Ty) : Prop :=
@@ -58,15 +58,15 @@ theorem fault_unwinds_frames (child caller : CheckedProc) (childPC callerPC : Na
   simp only [Reference.Machine.advance,fault]
   exact ⟨_,rfl⟩
 
-end Vive.Values.EscapingChoice.Unwind
+end Vive.Core.EscapingChoice.Unwind
 
-#print axioms Vive.Values.EscapingChoice.Unwind.admitted_iff
-#print axioms Vive.Values.EscapingChoice.Unwind.hidden_branches
-#print axioms Vive.Values.EscapingChoice.Unwind.fault_unwinds_frames
+#print axioms Vive.Core.EscapingChoice.Unwind.admitted_iff
+#print axioms Vive.Core.EscapingChoice.Unwind.hidden_branches
+#print axioms Vive.Core.EscapingChoice.Unwind.fault_unwinds_frames
 
-#print axioms Vive.Values.Disposal.checked_drop_slot
-#print axioms Vive.Values.Disposal.checked_unwind_slot
+#print axioms Vive.Core.Disposal.checked_drop_slot
+#print axioms Vive.Core.Disposal.checked_unwind_slot
 
-#print axioms Vive.Values.Disposal.owned_resource_no_disposer
-#print axioms Vive.Values.Disposal.checked_drop_no_owned_resource
-#print axioms Vive.Values.Disposal.checked_unwind_no_owned_resource
+#print axioms Vive.Core.Disposal.owned_resource_no_disposer
+#print axioms Vive.Core.Disposal.checked_drop_no_owned_resource
+#print axioms Vive.Core.Disposal.checked_unwind_no_owned_resource

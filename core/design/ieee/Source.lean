@@ -3,7 +3,7 @@ import Scalar
 /-! Elaborate straight-line scalar procedures using the ordinary Values parser,
     slot declarations, word literals, comparisons and primitive FP types. -/
 namespace Vive.IEEE.Scalar
-open Vive.Values (Cmp Line Slot Proc Ty Result)
+open Vive.Core (Cmp Line Slot Proc Ty Result)
 
 private abbrev Scope := List (String × Kind)
 private def types (scope : Scope) := scope.map Prod.snd
@@ -24,7 +24,7 @@ private def named (name : String) (target : Kind) :
     return .next (← named name target rest)
 
 private def operand (scope : Scope) (t : Kind) (name : String) : Result (Operand (types scope) t) := do
-  if let some n ← Vive.Values.wordLiteral? name then
+  if let some n ← Vive.Core.wordLiteral? name then
     if same : t = .word then
       return same.symm ▸ (Operand.literal (Γ := types scope) n)
     throw "a word literal needs an explicit floating-point conversion"
@@ -105,7 +105,7 @@ private def check (p : Proc) : Result Procedure := do
 
 /-- Elaborate the restricted calculus as an independent design witness. -/
 def elaborate (sources : List (String × String)) : Result (List Procedure) := do
-  let parsed ← Vive.Values.parseProgram sources
+  let parsed ← Vive.Core.parseProgram sources
   unless parsed.records.isEmpty do throw "this proposal accepts scalar procedures only"
   parsed.procs.mapM fun p => (check p).mapError (fun e => s!"{p.location}: {e}")
 

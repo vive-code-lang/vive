@@ -1,6 +1,6 @@
 # Fixed-target `mp3float` antialias
 
-The checked Values procedure borrows one native-order 576-word hybrid plane and a separate scratch span. It stages 64 bytes per active subband boundary before writing the plane. A long block has 31 boundaries, a mixed short block has one and a pure short block has zero. A numerical refusal preserves the hybrid and result. Scratch is working storage and may contain a prepared prefix if a later leaf refuses.
+The checked Core procedure borrows one native-order 576-word hybrid plane and a separate scratch span. It stages 64 bytes per active subband boundary before writing the plane. A long block has 31 boundaries, a mixed short block has one and a pure short block has zero. A numerical refusal preserves the hybrid and result. Scratch is working storage and may contain a prepared prefix if a later leaf refuses.
 
 The straight-line arithmetic uses the Core IEEE region prototype at `3d11f3dd`. It accepts binary32 words, rounds each explicitly separate multiplication to binary32, and evaluates each explicit FMA with one rounding. The C bridge forwards the two checked scalar results and converts the region status to Values' boolean leaf ABI. The trusted module grant names `antialias.vive`. [Checked layout](antialias.vive) · [Typed arithmetic](antialias_regions.vive) · [ABI bridge](antialias_bridge.c) · [Core IEEE region](../../../../core/design/ieee/README.md)
 

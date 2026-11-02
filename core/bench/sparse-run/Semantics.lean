@@ -1,8 +1,8 @@
-import Vive.Values.IndexedBuffer
-import Vive.Values.Reference.Operations
+import Vive.Core.IndexedBuffer
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SparseRun
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- On success precisely one indexed store changes, its occupancy stays constant,
     and its cells are a permutation. Refusal retains the original frame and both

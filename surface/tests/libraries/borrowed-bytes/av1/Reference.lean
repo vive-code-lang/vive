@@ -1,11 +1,12 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 import Lean
 
-open Vive.Values Lean
+open Vive.Core Lean
 
 def main (args : List String) : IO UInt32 := do
   let [source, entry, cases] := args | IO.eprintln "expected source, entry, JSON cases"; return 2
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
   let mut accepted := 0
   for (row, index) in rows.toList.zipIdx do

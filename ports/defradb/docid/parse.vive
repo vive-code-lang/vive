@@ -2,7 +2,8 @@ host Byte value:word
 
 # Only the first ASCII hyphen ends the multibase version. UUID hyphens remain
 # in the second slice that Rust passes to its UUID parser.
-proc split_doc_id in text:slice.Byte offset byte value ok offset:word err offset:word
+proc split_doc_id in val text:slice.Byte offset?:word ok offset:word err offset:word
+  locals byte:Byte value:word
   set offset 0
   set value 0
 scan:
@@ -21,7 +22,8 @@ end
 
 # Both formats read one unsigned LEB128 version. Binary IDs reject short input
 # before reporting a bad version and locate the UUID by canonical version size.
-proc doc_id_version in input:slice.Byte binary:bool expected:word version uuid_start unsupported mode length i shift b chunk high uuid_end byte ok version:word uuid_start:word unsupported:bool err version:word uuid_start:word unsupported:bool
+proc doc_id_version in val input:slice.Byte val binary:bool val expected:word version?:word uuid_start?:word unsupported?:bool ok version:word uuid_start:word unsupported:bool err version:word uuid_start:word unsupported:bool
+  locals mode:word length:word i:word shift:word b:word chunk:word high:word uuid_end:word byte:Byte
   set version 0
   set uuid_start 0
   bool-set unsupported false

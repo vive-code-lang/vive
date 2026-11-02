@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import GroupEmit
-import Vive.Compiler.Program
+import Vive.Compiler.Load
 
 open Vive
 
@@ -15,7 +15,7 @@ def main (args : List String) : IO UInt32 := do
   try
     for file in files do
       let program ← Compiler.load file
-      let model ← if (program.graph.findProc? "main").isSome then IO.ofExcept (program.reachable "main" >>= FifoProgress.Client.prepare) else pure none
+      let model ← if (program.findProc? "main").isSome then IO.ofExcept (program.reachable "main" >>= FifoProgress.Client.prepare) else pure none
       let some client := model | do
         if emit then throw <| IO.userError "outside the System progress profile"
         IO.println s!"{file}\toutside the System progress profile"

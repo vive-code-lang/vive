@@ -55,6 +55,8 @@ def main():
         with (out / (section + '.jsonl')).open('a') as stream:
             stream.write(json.dumps(row) + '\n')
 
+    data["fault_diagnostic"] = controls.FAULT_DIAGNOSTIC
+
     def save(stage, label='', complete=False):
         summary = {k: v for k, v in data.items() if k not in ('commands', 'providers', 'subjects', 'runs', 'scope')}
         summary.update(stage=stage, last_label=label, command_count=len(data['commands']), subjects=len(data['subjects']))

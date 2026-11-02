@@ -1,9 +1,10 @@
-import Vive.Values.Run
-open Vive.Values
+import Vive.Compiler.Load
+import Vive.Core.Run
+open Vive.Core
 
 def main (argv : List String) : IO Unit := do
   let [source,tape] := argv | throw (IO.userError "expected checked source and histories")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut cases := 0
   for line in (← IO.FS.readFile tape).splitOn "\n" do
     if line.isEmpty then continue

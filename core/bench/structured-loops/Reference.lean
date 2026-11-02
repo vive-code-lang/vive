@@ -1,10 +1,11 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source] := args | throw (IO.userError "expected a loop source")
-  let program ← IO.ofExcept <| check (← readProgram source)
+  let program ← Vive.Compiler.load source
   let progress ← IO.ofExcept <| prepareHostEntry program "progress"
   let (finished,_) ← IO.ofExcept <| progress.runObserved [.word 0xffffffffffffffff]
   unless finished.ok && finished.outputs.map Prod.snd == [23] do

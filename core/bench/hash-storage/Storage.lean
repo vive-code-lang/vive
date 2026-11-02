@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.HashStorage
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The entry capacity exposed to a map client is the same strict bound used
     before insertion. A new distinct key fits up to and including that count. -/

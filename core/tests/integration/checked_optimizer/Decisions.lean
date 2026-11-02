@@ -1,7 +1,8 @@
-import Vive.Values.Optimize.Pipeline
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Optimize.Pipeline
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 @[noinline] private def bounds (source : Checked) (name : String) : Result (List Bool) := do
   let graph ← lowerKeys source name
@@ -12,7 +13,7 @@ open Vive.Values
 
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a Core fixture")
-  let source ← IO.ofExcept <| check (← readProgram path)
+  let source ← Vive.Compiler.load path
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true])] do
     let decisions ← IO.ofExcept (bounds source name)

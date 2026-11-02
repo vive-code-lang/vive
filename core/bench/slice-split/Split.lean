@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SlicePredicateSplit
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- At a separator the returned slice and the remaining slice partition the
     old range except for exactly that separator, including either empty edge. -/

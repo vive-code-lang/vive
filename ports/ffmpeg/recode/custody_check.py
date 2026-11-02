@@ -92,7 +92,7 @@ def check(bin_dir):
         run([bin_dir / "vive", "check", path])
         cases["external_gate_argument"] = run(
             [bin_dir / "nativeC", "export", path, "supplied", "vive_supplied"],
-            "value entry needs a non-generic procedure with word or borrowed word/byte views",
+            "host entry requires concrete scalar results and scalar or borrowed inputs",
         ).replace(str(path), path.name)
 
     def export(source, entry, grants, diagnostic=None):

@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 struct item { uint64_t tag; vv_owner box; };
 static struct { unsigned attempt; size_t position; } takes[128];

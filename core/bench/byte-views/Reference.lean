@@ -1,7 +1,8 @@
-import Vive.Values.Run
-import Vive.Values.Check
+import Vive.Compiler.Load
+import Vive.Core.Run
+import Vive.Core.Check
 
-open Vive.Values
+open Vive.Core
 
 private def bytes (xs : List UInt8) : ByteArray := ⟨xs.toArray⟩
 
@@ -39,12 +40,12 @@ private def checkFailures (p : Checked) (dst : ByteArray) : IO Unit := do
     match runHostObserved p "rejected" [.bytes dst] with | .error _ => true | .ok _ => false
 
 def main : IO Unit := do
-  let p ← IO.ofExcept <| check (← readProgram "bench/byte-views/reference.vive")
+  let p ← Vive.Compiler.load "bench/byte-views/reference.vive"
   let src := bytes [120, 128, 0]
   let dst := bytes [7, 8, 9]
   checkCopies p src dst
   checkFailures p dst
-  let loans ← IO.ofExcept <| check (← readProgram "bench/byte-views/native.vive")
+  let loans ← Vive.Compiler.load "bench/byte-views/native.vive"
   let (r, buffers) ← IO.ofExcept <| runHostObserved loans "reborrow" [.mutbytes src, .word 1]
   verify "two readers of one writable argument followed by a write" <|
     r.ok && r.word == some 256 && same buffers #[bytes [120, 42, 0]]

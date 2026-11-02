@@ -14,7 +14,7 @@ A repeated child, an aliased parked owner and a fault with a parked mandatory re
 
 ## Swapping inside a child
 
-`slice.swap child i j` checks both offsets against that child's own length before touching the backing. Equal valid indices succeed. A child can reverse its complete original residents without a replacement value. The checked reference operation preserves the backing capacity, allocation state and cells outside the child. [Library](../../../std/mutable_slice.vive) · [Reference and sibling proof](../../../Vive/Values/ExclusiveSliceBounds.lean)
+`slice.swap child i j` checks both offsets against that child's own length before touching the backing. Equal valid indices succeed. A child can reverse its complete original residents without a replacement value. The checked reference operation preserves the backing capacity, allocation state and cells outside the child. [Library](../../../std/mutable_slice.vive) · [Reference and sibling proof](../../../Vive/Core/ExclusiveSliceBounds.lean)
 
 At `98e46100` the public checker and normal native export rejected a swap through an immutable slice. The owning suite matched Rust 1.88 for 3,500 split/swap/reverse histories, comparing every original allocation's tag and release order. An independent 45-case reference replay and five setup allocation refusals passed. The forwarded-exchange regression suite retained its 2,450 stock histories. [Rust oracle](swap_stock.rs) · [Reproduction](check_swap.py)
 
@@ -35,7 +35,7 @@ The preserving source `be52343a` built 619 targets and audited 7,791 public decl
 
 ## Nested splits and rotation
 
-A live child can lend two smaller children with `split.call`. A cut counts from that child's start, including when it came from the right side of an earlier split. The callee regains its parent on return or refusal and can then continue to use it. A cut that fits the backing but exceeds the selected parent refuses before callback entry. A live shared view of the same backing prevents the nested mutable call. [Core rule and example](../../../spec/SPEC.md#two-mutable-children-of-one-buffer) · [Arithmetic proof](../../../Vive/Values/ExclusiveSliceBounds.lean)
+A live child can lend two smaller children with `split.call`. A cut counts from that child's start, including when it came from the right side of an earlier split. The callee regains its parent on return or refusal and can then continue to use it. A cut that fits the backing but exceeds the selected parent refuses before callback entry. A live shared view of the same backing prevents the nested mutable call. [Core rule and example](../../../spec/SPEC.md#two-mutable-children-of-one-buffer) · [Arithmetic proof](../../../Vive/Core/ExclusiveSliceBounds.lean)
 
 The receiver at `d7cd7edb` compared both outer halves, cuts at both endpoints, three nested levels and left/right rotation with Rust 1.88. It made 24,010 optimized and sanitized receiver calls across 4,802 distinct operation inputs and recorded 96,040 releases of original owning values. The Reference machine replayed 304 calls. In 476 distinct inputs an earlier edit survived a later refusal. The checker and native exporter both rejected forwarding one grandchild twice. The same outcomes passed with the integrated shared-view compiler. [Nested callers](nested_splits.vive) · [Rust oracle](swap_stock.rs) · [Checked replay](check_swap.py)
 

@@ -13,15 +13,15 @@ def Verdict.describe (n : Nat) : Verdict → String
 
 /-- The certificate names the graph passed to ordinary service emission. -/
 structure Client where
-  graph : Values.Checked
-  model : LowLevel.Checked
+  graph : Core.Checked
+  model : Model.Scheduler.Checked
   projected : Compiler.Scheduler.certify graph = some model
-  entry : LowLevel.Executable model
+  entry : Model.Scheduler.Executable model
 
-def Client.prepare (graph : Values.Checked) : Frontend.Result (Option Client) := do
+def Client.prepare (graph : Core.Checked) : Frontend.Result (Option Client) := do
   match h : Compiler.Scheduler.certify graph with
   | none => return none
-  | some model => return some ⟨graph,model,h,← LowLevel.checkExecutable model⟩
+  | some model => return some ⟨graph,model,h,← Model.Scheduler.checkExecutable model⟩
 
 def Client.code (c : Client) : Frontend.Result String :=
   C.TranslationUnit.render <$> Compiler.Service.executable c.graph

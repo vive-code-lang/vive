@@ -1,9 +1,10 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram (args.head?.getD "bench/optimizer/entry-spans/frames.vive")))
+  let p ← Vive.Compiler.load (args.head?.getD "bench/optimizer/entry-spans/frames.vive")
   let data := ((List.range 20).map fun i => UInt64.ofNat (20-i)).toArray
   let mut calls := 0
   for n in [:13] do

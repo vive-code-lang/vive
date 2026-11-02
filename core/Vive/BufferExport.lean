@@ -1,4 +1,4 @@
-import Vive.LowLevel
+import Vive.Model.Scheduler
 
 /-! Host admission for a call with one privately owned copy of an array of
 words. Both exits return an owner and a word. The returned owner can be a
@@ -14,7 +14,7 @@ private def context (result : System.Kind) (scratch : Nat) : Ctx :=
 def input (scratch : Nat) := context .vacant scratch
 def output (scratch : Nat) := context .word scratch
 
-structure Entry (p : LowLevel.Checked) where
+structure Entry (p : Model.Scheduler.Checked) where
   procId : Nat
   decl : Proc Ctx Op Cut
   lookup : p.core[procId]? = some decl
@@ -23,9 +23,9 @@ structure Entry (p : LowLevel.Checked) where
   accepts : decl.entry = input scratch
   returns : decl.exits = (output scratch, output scratch)
 
-def Entry.slots {p : LowLevel.Checked} (e : Entry p) := e.scratch + 2
+def Entry.slots {p : Model.Scheduler.Checked} (e : Entry p) := e.scratch + 2
 
-def check (p : LowLevel.Checked) (name : String) : Frontend.Result (Entry p) := do
+def check (p : Model.Scheduler.Checked) (name : String) : Frontend.Result (Entry p) := do
   let i ← Frontend.nameIndex "exported procedure" name p.names
   match host : p.checkHostEntry i 2, lookup : p.core[i]? with
   | .error message, _ => throw message
@@ -42,13 +42,13 @@ private def copied (words : Array System.Word) : System.Row := ⟨0, 1, .owner 0
 
 private def emptyTail (n : Nat) := (List.range n).map fun i => System.Row.empty (i + 1)
 
-def Entry.initial {p : LowLevel.Checked} (e : Entry p) (words : Array System.Word) : Local :=
+def Entry.initial {p : Model.Scheduler.Checked} (e : Entry p) (words : Array System.Word) : Local :=
   ((copied words :: emptyTail (e.scratch + 1), {owned := {}}), none, none)
 
-def Entry.grants {p : LowLevel.Checked} (e : Entry p) : LowLevel.Grants :=
+def Entry.grants {p : Model.Scheduler.Checked} (e : Entry p) : Vive.Runtime.Service.Grants :=
   ⟨e.slots, {}, false, false⟩
 
-private theorem heap_rep {p : LowLevel.Checked} (e : Entry p) (words : Array System.Word) :
+private theorem heap_rep {p : Model.Scheduler.Checked} (e : Entry p) (words : Array System.Word) :
     System.Rep (List.range e.slots) (input e.scratch).1.1 (e.initial words).1.1 := by
   constructor
   · simp [System.shape, Entry.initial, copied, emptyTail, input, context, System.Row.empty,
@@ -64,7 +64,7 @@ private theorem heap_rep {p : LowLevel.Checked} (e : Entry p) (words : Array Sys
     · obtain ⟨bank, _, rfl⟩ := List.mem_map.mp tail
       exact System.empty_accounted _
 
-private theorem initialBirths {p : LowLevel.Checked} (e : Entry p) (words : Array System.Word) :
+private theorem initialBirths {p : Model.Scheduler.Checked} (e : Entry p) (words : Array System.Word) :
     System.born (e.initial words).1.1 = [(0,0)] := by
   have tail : (List.range (e.scratch + 1)).flatMap (fun _ => ([] : List System.Identity)) = [] :=
     List.flatMap_eq_nil_iff.mpr fun _ _ => rfl
@@ -72,7 +72,7 @@ private theorem initialBirths {p : LowLevel.Checked} (e : Entry p) (words : Arra
     List.flatMap_map, Function.comp_def, tail]
   rfl
 
-private theorem represented {p : LowLevel.Checked} (e : Entry p) (words : Array System.Word) :
+private theorem represented {p : Model.Scheduler.Checked} (e : Entry p) (words : Array System.Word) :
     (Standard.model 1 Standard.ticket 0).rep e.grants.territory e.decl.entry
       (e.initial words) e.grants.shared := by
   rw [e.accepts]
@@ -89,7 +89,7 @@ structure Result (x : Local) (issued : List System.Identity) : Prop where
     (closed.flatMap System.Row.terminalIds).Perm issued ∧
     (closed.flatMap System.Row.terminalIds).Nodup
 
-private theorem result_of_rep {p : LowLevel.Checked} (e : Entry p)
+private theorem result_of_rep {p : Model.Scheduler.Checked} (e : Entry p)
     (h : (Standard.model 1 Standard.ticket 0).rep e.grants.territory
       (output e.scratch) x g) (births : (System.born x.1.1).Perm issued) : Result x issued := by
   obtain ⟨row, atSlot, kind⟩ := h.1.1.slotAt (i := 0) (k := .owner) rfl
@@ -115,7 +115,7 @@ image preserves its resource invariants. The initial allocation belongs to the
 wrapper; later births come from the actual execution. Unwinding the heap at
 any prefix accounts for all of them. On either return the wrapper can read its
 result word and release its one remaining owner, settling each birth once. -/
-theorem call_safe {p : LowLevel.Checked} (e : Entry p) (words : Array System.Word)
+theorem call_safe {p : Model.Scheduler.Checked} (e : Entry p) (words : Array System.Word)
     (turns : List (Turn Event)) :
     let start : Machine Local Cut := .active e.procId 0 (e.initial words)
     let shared := e.grants.shared
@@ -126,11 +126,10 @@ theorem call_safe {p : LowLevel.Checked} (e : Entry p) (words : Array System.Wor
       ∀ b x, s.result? = some (b,x) →
         model.rep e.grants.territory (output e.scratch) x g ∧ Result x issued := by
   have world : (Standard.model 1 Standard.ticket 0).world e.grants.shared := by
-    exact ⟨⟨True.intro, by constructor <;> simp [LowLevel.Grants.shared]⟩,
+    exact ⟨⟨True.intro, by constructor <;> simp [Vive.Runtime.Service.Grants.shared]⟩,
       Publish.empty_valid _, ⟨by change 0 ≤ 1; decide, Or.inl rfl⟩⟩
   obtain ⟨s,g,ran,typed,good,fin⟩ := checked_run (Standard.laws 1 Standard.ticket 0)
     p.admitted e.lookup (represented e words) world turns
-  rw [p.sameInstructions] at ran
   have custody := StandardHistory.typed_custody typed
   have unique := custody.names.nodup_iff.mpr custody.unique
   have actual := StandardHistory.run_births ran

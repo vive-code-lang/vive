@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "png_output.h"
-#include "values.h"
+#include "vive_core.h"
 
 #include <string.h>
 #include <zlib.h>

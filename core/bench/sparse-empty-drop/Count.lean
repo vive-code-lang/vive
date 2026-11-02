@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SparseCount
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 def residents (cells : Array (Option α)) : Nat := (cells.toList.filterMap id).length
 

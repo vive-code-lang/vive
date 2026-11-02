@@ -1,6 +1,6 @@
 # Frozen incoming-span candidate: source review
 
-Frozen source is `66f725ce1d776124acf511e5f55f57e95a4ec61d`, parent `66e8991b15a26e318097fada438d1f34731685bd`. The second manual pass reviewed exact Git-exported `Parallel.lean` and `Check/Effects.lean`; their cited line numbers refer to that source. It used the supporting type/loan/call definitions reviewed at baseline `bb4a59095369dc6db7ec940e81a1f0c1b2ba0499`. DefraLens then checked the actual candidate dependencies: those definitions and effect branches are unchanged; the only supporting import refinement is `Vive.Values.IR` to `Vive.Values.IR.Program` in `Instantiation.lean`. Source carry is recorded in the [main review](README.md).
+Frozen source is `66f725ce1d776124acf511e5f55f57e95a4ec61d`, parent `66e8991b15a26e318097fada438d1f34731685bd`. The second manual pass reviewed exact Git-exported `Parallel.lean` and `Check/Effects.lean`; their cited line numbers refer to that source. It used the supporting type/loan/call definitions reviewed at baseline `bb4a59095369dc6db7ec940e81a1f0c1b2ba0499`. DefraLens then checked the actual candidate dependencies: those definitions and effect branches are unchanged; the only supporting import refinement is `Vive.Core.IR` to `Vive.Core.IR.Program` in `Instantiation.lean`. Source carry is recorded in the [main review](README.md).
 
 ## Disposition
 

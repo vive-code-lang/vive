@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def words (s : String) := s.toNat!.toUInt64
 private def bytes (s : String) : ByteArray :=
@@ -8,7 +9,7 @@ private def bytes (s : String) : ByteArray :=
 
 def main (args : List String) : IO Unit := do
   let [source,rows] := args | throw (IO.userError "expected source and cases")
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let mut count := 0
   for row in (← IO.FS.readFile rows).splitOn "\n" do
     if row.isEmpty then continue

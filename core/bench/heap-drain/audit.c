@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 static const void *backing;
 static uint64_t n, phase, retained, originals;

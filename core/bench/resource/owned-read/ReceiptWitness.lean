@@ -1,7 +1,7 @@
 import ReceiptCallers
 import Lean.Elab.Deriving.FromToJson
 
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine Vive.Values.OwnedRead
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine Vive.Core.OwnedRead
 
 private def edit (source procedure old new : String) : Result String := do
   let [before, rest] := source.splitOn procedure | throw s!"expected one procedure {procedure}"

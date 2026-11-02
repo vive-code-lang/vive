@@ -1,0 +1,53 @@
+host Point value:word
+
+private proc successor in val x:word result?:word ok = result err =
+  add result x 1
+  return ok
+end
+
+proc guarded in val points:slice.Point val i:word result?:word ok = result err =
+  locals n:word point:Point value:word
+  len n points
+  lt i n -> read refused
+read:
+  get point points i else refused
+  field value point Point.value
+  call successor value result else refused
+  return ok
+refused:
+  return err
+end
+
+proc dynamic in val points:slice.Point val i:word result?:word ok = result err =
+  locals point:Point
+  get point points i else refused
+  field result point Point.value
+  return ok
+refused:
+  return err
+end
+
+proc stored in val point:Point result?:word ok = result err =
+  locals data:owner value:word
+  field value point Point.value
+  alloc data 1 else refused
+  store data 0 value else release_failed
+  load result data 0 else release_failed
+  release data
+  return ok
+release_failed:
+  release data
+refused:
+  return err
+end
+
+proc split_status in val x:word first?:word second?:word reason?:word ok = first second err = reason
+  eq x 0 -> refused present
+present:
+  set first x
+  add second x 1
+  return ok
+refused:
+  set reason 7
+  return err
+end

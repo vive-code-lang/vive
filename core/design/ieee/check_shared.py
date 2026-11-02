@@ -1,4 +1,4 @@
-"""Exercise the ordinary Values checker, reference machine, and exported C."""
+"""Exercise the ordinary Core checker, reference machine, and exported C."""
 import argparse
 import ctypes as C
 import json

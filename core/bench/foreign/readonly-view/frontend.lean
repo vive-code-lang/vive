@@ -1,8 +1,8 @@
-import Vive.Values.Check
+import Vive.Core.Check
 import Vive.Frontend
-import Vive.Values.Reference.Host
+import Vive.Core.Reference.Host
 
-open Vive.Values
+open Vive.Core
 
 /-- Both a parsed declaration and an already constructed procedure use this classifier. -/
 example (d : Proc) (s : Slot) (ty : s.ty = .bytes) :
@@ -28,7 +28,7 @@ def main : IO Unit := do
     unless why.endsWith "foreign byte views require noescape" do throw <| IO.userError why
     IO.println "Core rejects a frontend's unmarked foreign byte input and admits the explicit binding."
   | _, _ => throw <| IO.userError "unexpected foreign declaration admission"
-  let input ← readInput "bench/foreign/readonly-view/views.vive"
+  let input ← Vive.Source.load "bench/foreign/readonly-view/views.vive"
   let p ← IO.ofExcept <| parseProgram input.texts >>= check
   match prepareHostEntry p "direct" with
   | .error why =>

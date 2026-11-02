@@ -131,7 +131,7 @@ def native_policy(source, ports, core, compiler, cc, ar, run):
     return {"compiler": str(compiler), "cc": str(cc), "ar": str(ar),
             "flags": list(NATIVE_FLAGS), "include_directory": str(core / "runtime"),
             "headers": [str(core / "runtime" / name)
-                        for name in ("values.h", "runtime.h", "allocation.h")],
+                        for name in ("vive_core.h", "runtime.h", "allocation.h")],
             "policy_source": str(ports / "native_query/borrowed.vive"),
             "runtime_source": str(core / "runtime/runtime.c"),
             "archive": str(archive), "archive_members": [obj.name for obj in objects],

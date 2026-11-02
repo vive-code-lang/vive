@@ -1,6 +1,6 @@
 # Skipping destruction of an empty sparse table
 
-The C emitter reads the maintained live count before scanning an indexed table for disposable residents. When that count is zero it frees the backing directly. Nonempty tables retain their original reverse physical disposal order. A set of plain words already had an empty element disposer. The two word families produced identical native executables with and without the source change. [C emitter](../../Vive/Values/CLayout.lean) · [Exact physical comparison](results/physical-inputs.json)
+The C emitter reads the maintained live count before scanning an indexed table for disposable residents. When that count is zero it frees the backing directly. Nonempty tables retain their original reverse physical disposal order. A set of plain words already had an empty element disposer. The two word families produced identical native executables with and without the source change. [C emitter](../../Vive/Core/CLayout.lean) · [Exact physical comparison](results/physical-inputs.json)
 
 The experiment measures complete reserve, fill, clear, optional refill and drop lifetimes. It uses the same hash-storage drivers for the original Vive issuer `df1c23a5`, the modified issuer `136e62e5` and Rust 1.88. Each arm calibrated its repeat count to 175 ms. Across 80 cells, 480 of 742 three-arm attempts were admitted. Every cell included all six execution orders with at least 98% process CPU time and zero busy ticks on the sibling. The original trial without an exclusive physical-core lock was discarded.
 

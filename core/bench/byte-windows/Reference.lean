@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def bytes (xs : List UInt8) : ByteArray := ⟨xs.toArray⟩
 
@@ -34,13 +35,13 @@ private def checkPng (source : String) : IO Unit := do
   IO.println "PNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched"
 
 def main (args : List String) : IO Unit := do
-  let windows ← IO.ofExcept (check (← readProgram "bench/byte-windows/native.vive"))
+  let windows ← Vive.Compiler.load "bench/byte-windows/native.vive"
   let original := [10,20,30,40,50]
   for i in [0,2,5] do
     expect windows "empty_whole" [.mutbytes (bytes original), .word i] (some 85) [original]
   for i in [6,0xffffffffffffffff] do
     expect windows "empty_whole" [.mutbytes (bytes original), .word i] none [original]
-  let split ← IO.ofExcept (check (← readProgram "bench/byte-windows/split-at.vive"))
+  let split ← Vive.Compiler.load "bench/byte-windows/split-at.vive"
   let data := HostInput.mutbytes (bytes [10,20,30,40,50])
   expect split "swap_adjacent" [data, .word 2] (some 2) [[30,40,10,20,50]]
   expect split "swap_adjacent" [data, .word 3] none [[10,20,30,40,50]]
@@ -49,7 +50,7 @@ def main (args : List String) : IO Unit := do
   expect split "swap_after" [data, .word 2, .word 3] (some 2) [[40,50,30,10,20]]
   expect split "swap_after" [data, .word 2, .word 1] none [[10,20,30,40,50]]
   expect split "swap_after" [data, .word 2, .word 0xffffffffffffffff] none [[10,20,30,40,50]]
-  let p ← IO.ofExcept (check (← readProgram "bench/byte-windows/reference.vive"))
+  let p ← Vive.Compiler.load "bench/byte-windows/reference.vive"
   let original : List UInt8 := [10,20,30,40,50,60,70]
   let full := HostInput.mutbytes (bytes original)
   let nested := fun (mode : UInt64) => [full, .word 2, .word 4, .word mode]
@@ -76,7 +77,7 @@ def main (args : List String) : IO Unit := do
   expect p "mixed" [.mutbytes (bytes [10,20,30,40]), .word 1] (some 74) [[74,20,30,40]]
   expect p "logical_edge" [.mutbytes (bytes [10,20,30,40]), .word 1, .word 1] (some 9) [[10,111,30,40]]
   expect p "logical_edge" [.mutbytes (bytes [10,20,30,40]), .word 1, .word 0] none [[10,20,30,40]]
-  let sibling ← IO.ofExcept (check (← readProgram "bench/byte-windows/native.vive"))
+  let sibling ← Vive.Compiler.load "bench/byte-windows/native.vive"
   let full := HostInput.mutbytes (bytes original)
   expect sibling "siblings" [full, .word 0] (some 11) [[10,20,81,91,50,60,70]]
   expect sibling "siblings" [full, .word 1] none [[10,20,81,91,50,60,70]]

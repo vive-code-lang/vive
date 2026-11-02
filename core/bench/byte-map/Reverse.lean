@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def bytes (xs : List UInt8) : ByteArray := ⟨xs.toArray⟩
 
@@ -16,7 +17,7 @@ private def expect (p : Checked) (name : String) (source result : List UInt8)
     throw (IO.userError s!"{name}: {repr r}, {views.map ByteArray.data}")
 
 def main : IO Unit := do
-  let p ← IO.ofExcept <| check (← readProgram "bench/byte-map/reverse.vive")
+  let p ← Vive.Compiler.load "bench/byte-map/reverse.vive"
   expect p "alternate" [0,1,2,3,4] [5,2,3,0,1,231] [] (some 5)
   expect p "wider" [7,32,123] [0,123,0,32,0,7,231] [] (some 6)
   expect p "wider" [7,32,123] [231,231,231,231,231] [] none

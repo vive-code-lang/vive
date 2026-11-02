@@ -1,5 +1,5 @@
 /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
-#include "values.h"
+#include "vive_core.h"
 #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
 #if defined(__ELF__) && defined(__GNUC__)
 #pragma GCC visibility push(hidden)

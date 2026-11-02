@@ -1,7 +1,7 @@
-import Vive.Values.Compaction
+import Vive.Core.Compaction
 
 namespace Vive.Std.VectorDrain
-open Vive.Values
+open Vive.Core
 
 /-- The three interval reversals put the untouched tail before the selection.
     Both retain their original internal order. -/

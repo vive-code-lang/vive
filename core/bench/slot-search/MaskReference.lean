@@ -1,9 +1,10 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram "bench/slot-search/mask.vive"))
+  let p ← Vive.Compiler.load "bench/slot-search/mask.vive"
   let mut runs := 0
   for cap in [0,1,7,8,9,63,64,65,95,129] do
     for flags in ([0,1,0x8000000000000000,0x5555555555555555,0xfedcba9876543210,0xffffffffffffffff] : List UInt64) do

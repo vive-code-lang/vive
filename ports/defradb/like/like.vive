@@ -2,7 +2,8 @@ host Byte value:word
 
 # A percent first consumes zero bytes. On mismatch, extend the most recent
 # percent by one byte and retry the pattern that follows it.
-proc like_pattern in text:slice.Byte pattern:slice.Byte matched text_len i j after_percent retry_at byte literal actual ok matched:bool err matched:bool
+proc like_pattern in val text:slice.Byte val pattern:slice.Byte matched?:bool ok matched:bool err matched:bool
+  locals text_len:word i:word j:word after_percent:word retry_at:word byte:Byte literal:word actual:word
   bool-set matched false
   len text_len text
   set i 0

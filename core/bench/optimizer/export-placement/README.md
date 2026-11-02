@@ -2,7 +2,7 @@
 
 Keep the C compiler’s ordinary inlining policy as the default for caller-local exports. Forcing the private JPEG-LS worker into its checked wrapper helped a real decoder. The same directive increased code size under GCC when several callers used that entry. Forcing the public wrapper and the private worker together produced the largest growth in the caller-count experiment.
 
-A local Vive export has two functions relevant here. The public wrapper checks the C arguments, calls a private worker, and publishes output words on success. The worker executes the checked program. Both normally use `static inline`. This experiment varied the inlining directive on those functions separately. It kept all argument checks and the worker’s control flow. [Emitter](../../../Vive/Values/Native.lean) · [Host wrapper](../../../Vive/Values/Native/HostABI.lean)
+A local Vive export has two functions relevant here. The public wrapper checks the C arguments, calls a private worker, and publishes output words on success. The worker executes the checked program. Both normally use `static inline`. This experiment varied the inlining directive on those functions separately. It kept all argument checks and the worker’s control flow. [Emitter](../../../Vive/Core/Native.lean) · [Host wrapper](../../../Vive/Core/Native/HostABI.lean)
 
 ## JPEG-LS decoder and encoder
 

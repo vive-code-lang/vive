@@ -1,8 +1,8 @@
-import Vive.Values.Compaction
-import Vive.Values.Reference.Operations
+import Vive.Core.Compaction
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.VectorCursorSlice
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The native prefix offset can be added without wrapping once the relative
     start check passes, including at exhaustion. -/

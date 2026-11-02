@@ -4,7 +4,7 @@ import Vive.Std.Sha256
 /-! The checked word circuits supplied by the standard library and the C interfaces they implement. -/
 namespace Vive.Std.WordBlocks
 
-open Vive.Values
+open Vive.Core
 
 structure Symbols where
   family : String

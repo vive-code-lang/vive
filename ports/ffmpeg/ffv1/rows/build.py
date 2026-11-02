@@ -24,7 +24,7 @@ GRAY=("ffv1_gray_encode","ffv1_gray_decode","ffv1_gray_kind")
 
 def generate(link,native,cc,runtime,groups,header=None):
     link.mkdir(parents=True,exist_ok=True)
-    for h in ("values.h","allocation.h"):
+    for h in ("vive_core.h","allocation.h"):
         shutil.copyfile(runtime/h,link/h)
     objects=[]
     for source,exports in groups.items():

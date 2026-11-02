@@ -86,7 +86,7 @@ def walkSpec (nodes : List Node) (root : UInt64) : Answer := Id.run do
     zero cursor terminates the walk. A recursive call follows the successor,
     and its return continuation counts one visit while unwinding. -/
 def walker : Proc :=
-  let reg := IR.Arg.reg
+  let reg := Vive.Core.IR.Arg.reg
   ⟨live, (live, vacant), [
     (live, .prim (.test .eq (reg 1) (num 0)) 13 16),
     (live, .prim (.bin .mul 4 (reg 1) (num 3)) 2 14),
@@ -152,7 +152,7 @@ def treeSpec (nodes : List Branch) (root : UInt64) : Answer :=
     its return value before the right call. The numeric stack belongs to
     bank three and follows the call's frame. Neither call is in tail position. -/
 def treeWalker : Proc :=
-  let reg := IR.Arg.reg
+  let reg := Vive.Core.IR.Arg.reg
   ⟨live, (live, vacant), [
     (live, .prim (.test .eq (reg 1) (num 0)) 25 28),
     (live, .prim (.bin .mul 4 (reg 1) (num 4)) 2 26),

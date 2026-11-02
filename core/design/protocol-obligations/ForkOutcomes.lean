@@ -1,5 +1,6 @@
+import Vive.Compiler.Load
 import Vive.Language
-import Vive.Values.Check
+import Vive.Core.Check
 import Vive.Frontend
 
 /-! Separate ordinary worker outcomes on the existing Core fork. The native
@@ -69,12 +70,12 @@ theorem preserving_outcomes_injective {left : Bool → α} {right : Bool → β}
 
 /-- Checking the concatenated argument list rules out handing one nominal slot
     to both workers. Checking their argument lists separately would miss it. -/
-theorem other_arm_absent {d : Values.Proc} {left right : List (Nat × Values.Ty)}
-    {i : Nat} {name : String} {params : List Values.Ty}
-    (admitted : Values.checkCallArgs d ((left ++ right).map Prod.fst) (left ++ right) = .ok ())
-    (owned : (i, .named name params) ∈ left) {other : Values.Ty} : (i, other) ∉ right := by
+theorem other_arm_absent {d : Core.Proc} {left right : List (Nat × Core.Ty)}
+    {i : Nat} {name : String} {params : List Core.Ty}
+    (admitted : Core.checkCallArgs d ((left ++ right).map Prod.fst) (left ++ right) = .ok ())
+    (owned : (i, .named name params) ∈ left) {other : Core.Ty} : (i, other) ∉ right := by
   intro repeated
-  have once := (Values.checkCallArgs_named rfl admitted (List.mem_append_left right owned)).2
+  have once := (Core.checkCallArgs_named rfl admitted (List.mem_append_left right owned)).2
   have inLeft : i ∈ left.map Prod.fst := List.mem_map.mpr ⟨_, owned, rfl⟩
   have inRight : i ∈ right.map Prod.fst := List.mem_map.mpr ⟨_, repeated, rfl⟩
   have hl := List.count_pos_iff.mpr inLeft
@@ -85,7 +86,7 @@ theorem other_arm_absent {d : Values.Proc} {left right : List (Nat × Values.Ty)
 /-- For an actual Values signature, a named slot may be live on precisely one
     exit. Two independent calls with that signature cannot recover which caller
     slots remain live from their combined success bit. -/
-theorem changing_slot {d : Values.Proc} {slot : Values.Slot}
+theorem changing_slot {d : Core.Proc} {slot : Core.Slot}
     (changes : d.liveOnExit true slot ≠ d.liveOnExit false slot) :
     ¬ ∃ result : Bool → Bool × Bool, ∀ l r,
         result (l && r) = (d.liveOnExit l slot, d.liveOnExit r slot) := by
@@ -95,14 +96,14 @@ theorem changing_slot {d : Values.Proc} {slot : Values.Slot}
 
 end Vive.ForkOutcomes
 
-open Vive.Values
+open Vive.Core
 
 private def outstanding (p : Checked) (f : CheckedProc) (ok : Bool) : List (String × Bool) :=
   (f.decl.args.filter fun s => (s.ty.dropParams p.records).isNone).map fun s => (s.name, f.decl.liveOnExit ok s)
 
 def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "pass the read-jobs client")
-  let p ← IO.ofExcept (check (← readProgram file))
+  let p ← Vive.Compiler.load file
   for name in ["read_start", "read_cancel", "read_join", "read_join_cancelling", "cancel_and_join"] do
     let some f := p.procs.find? (·.decl.name == name) | throw (IO.userError name)
     IO.println s!"{name} success {repr (outstanding p f true)} refusal {repr (outstanding p f false)}"

@@ -1,7 +1,8 @@
-import Vive.Values.Check
-import Vive.Values.Reference.Host
+import Vive.Compiler.Load
+import Vive.Core.Check
+import Vive.Core.Reference.Host
 import Vive.Frontend
-open Vive.Values
+open Vive.Core
 
 private def bytes (n seed : Nat) := ByteArray.mk <| (List.range n).toArray.map fun i => (57*i+83*(i%7)+seed).toUInt8
 
@@ -55,8 +56,8 @@ private def checkRow (p : Checked) (n cap : Nat) (count step unit comp : UInt64)
 
 def main (args : List String) : IO Unit := do
   let [maps,row] := args | throw <| IO.userError "expected selection and original row sources"
-  let source ← IO.ofExcept <| check (← readProgram maps)
-  let rowSource ← IO.ofExcept <| check (← readProgram row)
+  let source ← Vive.Compiler.load maps
+  let rowSource ← Vive.Compiler.load row
   let forms : List (String × Nat × Bool) := [("lane2le",2,false),("lane2be",2,true),("lane3le",3,false),("lane3be",3,true),("lane4le",4,false),("lane4be",4,true),("othermask",2,false),("backwardsargs",2,false),("fallible",2,false),("marked",3,true),("refused",4,false)]
   let mut maps := 0
   for (name,w,big) in forms do

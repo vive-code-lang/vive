@@ -45,7 +45,7 @@ def main():
         planned = inputs.dimensions(families)
         assert planned == dict(families=176, artifacts=916, reference=13696, native=41088)
         data = run.data
-        data.update(providers=[], runs=[], reference_observations=0, native_observations=0,
+        data.update(fault_diagnostic=controls.FAULT_DIAGNOSTIC, providers=[], runs=[], reference_observations=0, native_observations=0,
                     core_admissions=0, source_emissions=0, manual_controls=0, deferred_wide_literals=576,
                     planned=planned, reference_chunk_subjects=8, native_projection=['inputs', 'ok', 'words'])
         run.run('compiler-version', ['clang-18', '--version'])

@@ -1,3 +1,3 @@
-import Vive.Values.Declarations
+import Vive.Core.Declarations
 
-def main := Vive.Values.Declarations.command fun i => (Lean.toJson i).compress
+def main := Vive.Core.Declarations.command fun i => (Lean.toJson i).compress

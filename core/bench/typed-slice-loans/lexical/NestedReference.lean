@@ -1,12 +1,13 @@
-import Vive.Values.Run
-open Vive.Values
+import Vive.Compiler.Load
+import Vive.Core.Run
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let (source,rows,name) ← match args with
     | [s,r] => pure (s,r,"nested_witness")
     | [s,r,n] => pure (s,r,n)
     | _ => throw (IO.userError "expected source, cases and optional entry")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let entry ← IO.ofExcept (prepareHostEntry p name)
   let mut count := 0
   for line in (← IO.FS.readFile rows).trim.splitOn "\n" do

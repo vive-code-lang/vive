@@ -1,3 +1,3 @@
-import Vive.Values.Declarations.Projection
+import Vive.Core.Declarations.Projection
 
-def main := Vive.Values.Declarations.command fun i => (Vive.JsonOutput.encode i).compress
+def main := Vive.Core.Declarations.command fun i => (Vive.JsonOutput.encode i).compress

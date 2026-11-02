@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def byteList (text : String) : IO ByteArray := do
   if text == "-" then return ⟨#[]⟩
@@ -11,7 +12,7 @@ private def byteList (text : String) : IO ByteArray := do
 
 def main (args : List String) : IO Unit := do
   let [source, cases] := args | throw <| IO.userError "expected map source and cases"
-  let p ← IO.ofExcept <| check (← readProgram source)
+  let p ← Vive.Compiler.load source
   let mut previous : Option (String × HostEntry) := none
   for line in (← IO.FS.readFile cases).splitOn "\n" do
     if line.isEmpty then continue

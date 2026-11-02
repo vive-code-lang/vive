@@ -1,6 +1,6 @@
-import Vive.Values.Optimize.FixedByteFacts
+import Vive.Core.Optimize.FixedByteFacts
 
-open Vive.Values.FixedBytes
+open Vive.Core.FixedBytes
 
 -- A strict lower bound on the success edge is one larger than its literal.
 example : threshold .lt true true 8 = 9 := by decide

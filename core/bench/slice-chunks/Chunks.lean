@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.SliceChunks
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The checked instruction used by both constructors returns the word quotient
     and remainder together. A zero width leaves both result slots vacant. -/

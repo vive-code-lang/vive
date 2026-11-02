@@ -1,10 +1,11 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source, pairs, cases] := args | throw (IO.userError "expected raw and paired sources and Rust position cases")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut total := 0
   for line in (← IO.FS.readFile cases).trim.splitOn "\n" do
     let root :: start :: count :: expected :: rest := line.splitOn " "
@@ -20,7 +21,7 @@ def main (args : List String) : IO Unit := do
       throw (IO.userError s!"{line}: {repr report}")
     total := total + 1
   IO.println s!"{total} raw byte-position Reference calls agree with Rust; inputs intact and zero modeled allocations"
-  let paired ← IO.ofExcept (check (← readProgram pairs))
+  let paired ← Vive.Compiler.load pairs
   let rows : List (List UInt8 × List UInt8 × Option UInt64) :=
     [([255,97],[97],none), ([],[195,169],some 195), ([97],[98],some 98),
      ([97],[97],some 97), ([97],[],none)]

@@ -11,7 +11,7 @@ A `compact<T>` owns a vector's backing allocation and its two live regions. Proc
 | `compact.close vec cur` | Transfers the original buffer when there are no holes or no unread elements. Otherwise the cursor stays live and the output stays vacant. |
 | `compact_finish<T>` | Checked library procedure that carries unread owners into vacancies and closes the cursor. |
 
-A live reference excludes advancement, insertion, close and destruction. Closing retains the original capacity. Destroying a cursor requires a disposable element type and settles only the kept and unread elements. The library finishes a separated cursor by taking and keeping one unread owner at a time. The Lean model proves that this loop returns exactly the kept prefix and unread suffix in order for every cursor. The native close checks two indices and transfers the existing buffer descriptor. [Checked finish](../../std/compaction.vive) · [Compaction model](../../Vive/Values/Compaction.lean)
+A live reference excludes advancement, insertion, close and destruction. Closing retains the original capacity. Destroying a cursor requires a disposable element type and settles only the kept and unread elements. The library finishes a separated cursor by taking and keeping one unread owner at a time. The Lean model proves that this loop returns exactly the kept prefix and unread suffix in order for every cursor. The native close checks two indices and transfers the existing buffer descriptor. [Checked finish](../../std/compaction.vive) · [Compaction model](../../Vive/Core/Compaction.lean)
 
 ```sh
 CC=clang python3 bench/vector-compact/check.py

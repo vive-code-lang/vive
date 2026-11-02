@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 static uint64_t n, k, offset, shape, mode, op;
 static const vv_owner *original;

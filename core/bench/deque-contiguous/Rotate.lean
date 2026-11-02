@@ -1,8 +1,8 @@
-import Vive.Values.IndexedBuffer
-import Vive.Values.Reference.Operations
+import Vive.Core.IndexedBuffer
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.DequeContiguous
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Failure leaves the whole frame intact. On success only this table's
     layout changes; the live count and all allocator state stay the same. -/

@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def bytes (xs : List UInt8) : ByteArray := ⟨xs.toArray⟩
 
@@ -12,7 +13,7 @@ private def expect (p : Checked) (proc : String) (inputs : List HostInput)
     throw (IO.userError s!"{proc}: {repr r}, expected {out}, buffers {mem.map ByteArray.data}")
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram "bench/byte-copy/copy.vive"))
+  let p ← Vive.Compiler.load "bench/byte-copy/copy.vive"
   let mut calls := 0
   for n in [0,1,2,3,4,5,6,7,8,9,15,16,17,23,24,31,32,33,63,64,65,388] do
     let src := (List.range n).map (fun i => (i*17+3).toUInt8)

@@ -1,12 +1,13 @@
-import Vive.Values.Run
-open Vive.Values
+import Vive.Compiler.Load
+import Vive.Core.Run
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let (source, tape, injected) ← match args with
     | [s, t] => pure (s, t, false)
     | [s, t, "deny"] => pure (s, t, true)
     | _ => throw (IO.userError "expected source, cases and optional deny mode")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let mut count := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let entry::fields := line.splitOn " " | throw (IO.userError "empty row")

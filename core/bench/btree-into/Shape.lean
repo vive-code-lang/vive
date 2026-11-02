@@ -1,5 +1,5 @@
 import Lean.Elab.Tactic.Omega
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.BTreeInto
 
@@ -62,7 +62,7 @@ theorem reset_words_fit {cap words : Nat} (reserved : 4 ≤ cap)
     (retained : (cap/4 + 3)*20 ≤ words) : 20 < words ∧ 30 < words ∧ 40+20 ≤ words := by
   omega
 
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The exact count used by empty recovery is the checked Reference operation's
     result. Reading it changes neither the indexed storage nor the allocator. -/

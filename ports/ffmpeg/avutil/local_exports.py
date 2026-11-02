@@ -31,7 +31,7 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
                   *, procedures=None, value_roots=()):
     directory = adapter.parent / (adapter.stem + '_exports')
     directory.mkdir(exist_ok=True)
-    for name in ('values.h', 'allocation.h'):
+    for name in ('vive_core.h', 'allocation.h'):
         shutil.copyfile(runtime / name, directory / name)
 
     command = [native, 'export-local', '--host-prototypes']

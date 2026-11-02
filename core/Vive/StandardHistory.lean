@@ -1,4 +1,4 @@
-import Vive.StandardFrontend
+import Vive.Model.Service
 
 /-! Observe the selected instruction on each scheduler turn of a mixed executable.
 An allocation's identity comes from the destination before that operation. The
@@ -45,7 +45,7 @@ private theorem putWord_births (rows : System.State) (i : Nat) (v : System.Word)
   | none => rw [System.putWord, List.modify_eq_self (List.getElem?_eq_none_iff.mp hi)]
   | some row =>
     have raw : System.exec (.set i (.lit v)) rows false = some (true, System.putWord rows i v) := by
-      simp [System.exec, hi, IR.Arg.eval]
+      simp [System.exec, hi, Vive.Core.IR.Arg.eval]
     simpa [System.opBirth] using System.exec_births raw
 
 private def baseBirthsOf (op : LinkProgram.Op) (rows : System.State) (b : Bool) :=
@@ -317,7 +317,7 @@ structure Returned (id : Nat) (issued : List System.Identity) (x : Standard.Loca
     (g : Standard.Shared 3) : Prop extends Standard.Closed Standard.ticket id x g where
   receipts : (x.1.1.flatMap System.Row.terminalIds).Perm issued
 
-theorem executable_safe_history {p : StandardFrontend.Checked} (e : StandardFrontend.Executable p)
+theorem executable_safe_history {p : Model.Service.Checked} (e : Model.Service.Executable p)
     (id : Nat) (turns : List (Turn Standard.Event)) :
     let n := e.decl.entry.1.1.length
     let start : Machine Standard.Local Standard.Cut := .active e.mainId 0 (Standard.initial n id)
@@ -338,7 +338,6 @@ theorem executable_safe_history {p : StandardFrontend.Checked} (e : StandardFron
     ⟨⟨True.intro,Channel.initial_valid _ _⟩,Publish.empty_valid _,⟨by decide,Or.inl rfl⟩⟩
   obtain ⟨s,g,ran,typed,good,fin⟩ := checked_run (Standard.laws 1 Standard.ticket id)
     p.admitted e.lookup (fresh ▸ init) world turns
-  rw [p.sameInstructions] at ran
   have custody := typed_custody typed
   have unique := custody.names.nodup_iff.mpr custody.unique
   have actual := initial_history ran

@@ -1,6 +1,6 @@
 # Checked word division
 
-Core Values procedures that import `storage` can use
+Core Core procedures that import `storage` can use
 `divmod quotient remainder dividend divisor else failed`. The four operands are
 unsigned 64-bit words. The two distinct destinations can be live or vacant slots.
 The dividend and divisor can be live slots or literals. On success the quotient

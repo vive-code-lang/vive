@@ -530,12 +530,12 @@ inductive Verdict where
   | stranded (trace : List (Turn Event))
   | inconclusive
 
-def initial {p : LowLevel.Checked} (e : LowLevel.Executable p) (id : Nat) : Config :=
+def initial {p : Model.Scheduler.Checked} (e : Model.Scheduler.Executable p) (id : Nat) : Config :=
   (.active e.mainId 0 (e.initial id),e.shared)
 
 /-- Admit only the modeled group. An unsupported or unproved program stays
     inconclusive unless an actual stranded trace is found in the supported image. -/
-def check (p : LowLevel.Checked) (e : LowLevel.Executable p) (n : Nat) : Verdict :=
+def check (p : Model.Scheduler.Checked) (e : Model.Scheduler.Executable p) (n : Nat) : Verdict :=
   if e.grants.transaction || !supported p.image then .inconclusive else
     let c := initial e 0
     if wave p.image n [c] then .admitted else
@@ -543,7 +543,7 @@ def check (p : LowLevel.Checked) (e : LowLevel.Executable p) (n : Nat) : Verdict
       | some ts => .stranded ts
       | none => .inconclusive
 
-theorem admitted_facts {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat}
+theorem admitted_facts {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat}
     (h : check p e n = .admitted) (id : Nat) :
     supported p.image = true ∧ live p.image n (initial e id) = true := by
   cases txn : e.grants.transaction with
@@ -561,7 +561,7 @@ theorem admitted_facts {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : N
 
 /-- At every real reachable unfinished group state there is a reliable changing
     scheduler turn for either host branch and allocation response. -/
-theorem checked_progress {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat}
+theorem checked_progress {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat}
     (h : check p e n = .admitted) (id : Nat) (ts : List (Turn Event)) :
     ∃ d, run rt p.image (initial e id).1 (initial e id).2 ts = some d ∧
     (d.1.result? = none → ∀ branch alloc, ∃ path d',
@@ -569,7 +569,7 @@ theorem checked_progress {p : LowLevel.Checked} {e : LowLevel.Executable p} {n :
   obtain ⟨sup,cert⟩ := admitted_facts h id
   exact no_stranded_prefix sup cert ts
 
-theorem checked_changes {p : LowLevel.Checked} {e : LowLevel.Executable p} {n k : Nat} {z : Config}
+theorem checked_changes {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n k : Nat} {z : Config}
     (h : check p e n = .admitted) (id : Nat) (ts : List (Turn Event))
     (ran : countRun p.image (initial e id) ts = some (z,k)) (spent : n ≤ k) :
     z.1.result?.isSome = true := by
@@ -578,7 +578,7 @@ theorem checked_changes {p : LowLevel.Checked} {e : LowLevel.Executable p} {n k 
 
 /-- Each reported counterexample reaches a genuinely unfinished parked FIFO
     group, with the exact machine and store fixed on every reliable suffix. -/
-theorem checked_stranded {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat} {ts : List (Turn Event)}
+theorem checked_stranded {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat} {ts : List (Turn Event)}
     (found : check p e n = .stranded ts) (id : Nat) :
     ∃ d, run rt p.image (initial e id).1 (initial e id).2 ts = some d ∧ d.1.result? = none ∧
       ∀ suffix : List (Turn Event), (∀ t ∈ suffix, t.env.1.2 = true) →

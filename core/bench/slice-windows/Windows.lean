@@ -1,8 +1,8 @@
-import Vive.Values.Reference.Operations
-import Vive.Values.ScopedRecords
+import Vive.Core.Reference.Operations
+import Vive.Core.ScopedRecords
 
 namespace Vive.Std.SliceWindows
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- A successful front or back step stays inside the original extent and
     removes exactly one start from the unread half-open interval. -/

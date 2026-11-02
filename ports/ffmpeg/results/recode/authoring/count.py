@@ -125,7 +125,7 @@ def product(ref, base, host_base, compiler, resolver_commits):
         return rows
 
     runtime = ("recode/host.c", "recode/host.h", "encode/native.h", "encode/host.c", "transcode/host.c")
-    resolver = ["core/Vive/Values/" + n + ".lean" for n in ("Check", "Syntax")]
+    resolver = ["core/Vive/Core/" + n + ".lean" for n in ("Check", "Syntax")]
     final_resolver = changes(resolver, resolver_commits[0] + "^", resolver_commits[-1])
     native = changes([PORT + p for p in runtime], host_base, ref)
     io = changes([PORT + p for p in ("media_io.c", "media_io.h", "remux/host.c")], host_base, ref)

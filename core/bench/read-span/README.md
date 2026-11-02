@@ -18,7 +18,7 @@ CC=clang python3 bench/read-span/host/check.py
 CC=gcc python3 bench/read-span/host/check.py --sanitize
 ```
 
-[Source examples](host/entries.vive) · [Physical boundary and standard search tests](host/check.c) · [Word extent and alias proofs](../../Vive/Values/ByteRanges.lean)
+[Source examples](host/entries.vive) · [Physical boundary and standard search tests](host/check.c) · [Word extent and alias proofs](../../Vive/Core/ByteRanges.lean)
 
 ## Generated code for the lookup
 

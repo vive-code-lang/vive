@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 static uint64_t n, before[trace_capacity], seen[trace_capacity];
 static unsigned initial_attempt[trace_capacity], released[trace_capacity];

@@ -1,9 +1,10 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram args.head!))
+  let p ← Vive.Compiler.load args.head!
   let mut calls := 0
   for n in [0, 1, 7, 8, 9, 16, 17, 31, 32, 41] do
     let xs := (List.range n).map (fun i => ((i * 13 + n) % 17).toUInt8)

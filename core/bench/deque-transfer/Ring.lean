@@ -1,8 +1,8 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 import Init.Data.Nat.Bitwise.Lemmas
 
 namespace Vive.Std.DequeTransfer
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private def physical (cap head offset : Nat) : Nat :=
   if head + offset < cap then head + offset else head + offset - cap

@@ -14,6 +14,7 @@ MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
 
 
 def validate(data):
+    diagnostic = controls.recorded_diagnostic(data)
     assert data['status'] == 'passed' and data['route'] == 'internal-word-fault-publication-v1'
     assert data['source_dirty'] is False and data['normal_admission'] is False
     assert data['oracle_freeze'] == '3ee094f8'
@@ -142,7 +143,7 @@ def validate(data):
             family = families[subject['family']]
             provider = '$RUNS/' + family['id'] + '/provider.vive'
             controls.validate_fault_sites(family, reply['fault_sites'], provider)
-            answers = [controls.reference_answer(c, provider, reply['fault_sites']) for c in subject['cases']]
+            answers = [controls.reference_answer(c, provider, reply['fault_sites'], diagnostic) for c in subject['cases']]
             assert reply['observed'] == answers
             key = subject['subject'], 'reference', 'reference'
             assert runs[key]['observed'] == answers and runs[key]['fault_sites'] == reply['fault_sites']

@@ -1,6 +1,6 @@
 # Owned channels on the typed Core target
 
-The ordinary Values checker now checks a structured pair of named procedures. A library supplies the capacity-one queue. A second library describes the permitted sequence of messages and their element layouts. The same `nativeC export` command generates each client and its two worker bodies. The caller supplies the trusted queue implementation and links pthreads. [Channel library](../../../std/owned_channel.vive) · [Session library](../../../std/buffer_session.vive) · [Native provider](../../../runtime/owned_channel.c)
+The ordinary Core checker now checks a structured pair of named procedures. A library supplies the capacity-one queue. A second library describes the permitted sequence of messages and their element layouts. The same `nativeC export` command generates each client and its two worker bodies. The caller supplies the trusted queue implementation and links pthreads. [Channel library](../../../std/owned_channel.vive) · [Session library](../../../std/buffer_session.vive) · [Native provider](../../../runtime/owned_channel.c)
 
 ```vive
 parallel write_session tx first second | read_session rx x y -> both failed received failed unstarted

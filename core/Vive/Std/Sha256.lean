@@ -1,12 +1,12 @@
-import Vive.Values.Optimize.WordCircuit.Execute
-import Vive.Values.Optimize.BoundedCopy
+import Vive.Core.Optimize.WordCircuit.Execute
+import Vive.Core.Optimize.BoundedCopy
 
 /-! Recognize the SHA-256 round circuit over a mutable view. The lookup table
     is a parameter of the circuit. Its values, worker names and local slot
     numbers need not agree with a particular library. -/
 namespace Vive.Std.Sha256
 
-open Vive.Values Vive.Values.WordCircuit
+open Vive.Core Vive.Core.WordCircuit
 
 private def rotate (x : Word) (n : Nat) : Build Word := do
   let a ← binary .shr x (← literal n.toUInt64)

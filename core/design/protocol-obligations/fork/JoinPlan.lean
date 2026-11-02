@@ -92,7 +92,7 @@ theorem ordinary_join {rules : Rules T Op Cut} {rt : Runtime X Op Cut E G}
     obtain ⟨z, joined, state⟩ := laws.recombine hj family leftState rightState world
     exact ⟨cal, z, rfl, joined, laws.widen entryAndExits.1 state, selected entryAndExits.2⟩
 
-private def heapOnly (p : LowLevel.Checked) := p.core.all fun proc => proc.blocks.all fun (_, ins) =>
+private def heapOnly (p : Model.Scheduler.Checked) := p.core.all fun proc => proc.blocks.all fun (_, ins) =>
   match ins with
   | .prim (.inl (.system _)) _ _ => true
   | .prim .. => false
@@ -118,7 +118,7 @@ private def render (cut left right : Nat) (k : Targets) (route : Route) : String
     "static bool joined(struct vive_row *rows, uint64_t *words) {"] ++ body ++ ["}"]
 
 /-- Emit the dispatch and the procedure bodies it actually reaches. -/
-def lower (program : Compiler.Program) (p : LowLevel.Checked) (caller : Proc Standard.Ctx Standard.Op Standard.Cut)
+def lower (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (caller : Proc Standard.Ctx Standard.Op Standard.Cut)
     (input : Standard.Ctx) (cut : Standard.Cut) (left right : Nat) (k : Targets) (fullTable : Bool) : Except String String :=
   if admits Standard.rules p.core caller input cut left right k then
     do
@@ -129,7 +129,7 @@ def lower (program : Compiler.Program) (p : LowLevel.Checked) (caller : Proc Sta
         "  bool ok = joined(rows, words);\n#if VIVE_OBSERVE\n" ++ s!"  vive_collect_receipts(rows, {input.1.1.length});" ++ "\n#endif\n  return ok;\n}\n"
   else .error "worker inputs, an outcome's continuation entry, or its returns do not fit"
 
-theorem lower_admitted {program : Compiler.Program} {p : LowLevel.Checked} {caller input cut left right k fullTable c}
+theorem lower_admitted {program : Vive.Core.Checked} {p : Model.Scheduler.Checked} {caller input cut left right k fullTable c}
     (emitted : lower program p caller input cut left right k fullTable = .ok c) :
     admits Standard.rules p.core caller input cut left right k = true := by
   unfold lower at emitted
@@ -137,7 +137,7 @@ theorem lower_admitted {program : Compiler.Program} {p : LowLevel.Checked} {call
   · assumption
   · cases emitted
 
-private def site (p : LowLevel.Checked) (parent : Nat) : Except String
+private def site (p : Model.Scheduler.Checked) (parent : Nat) : Except String
     (Proc Standard.Ctx Standard.Op Standard.Cut × Standard.Ctx × Standard.Cut) := do
   let some caller := p.core[parent]? | throw "unknown parent"
   let anchors := caller.blocks.filterMap fun (state, ins) => match ins with
@@ -149,11 +149,11 @@ private abbrev Owners := List (String × String)
 
 /-- Apply the same source-level privacy and nominal-frame checks as ordinary calls.
     The heap-only filter restricts the lab to its nonblocking fork adapter. -/
-def emit (program : Compiler.Program) (p : LowLevel.Checked) (owners : Owners) (parent left right : Nat) (k : Targets) (fullTable : Bool) : Except String String := do
+def emit (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (owners : Owners) (parent left right : Nat) (k : Targets) (fullTable : Bool) : Except String String := do
   unless heapOnly p do throw "prototype supports only the heap primitive library"
   let (caller, input, cut) ← site p parent
   let some source := p.symbols[parent]? | throw "unknown source procedure"
-  let check := fun (ins : LowLevel.Instruction) =>
+  let check := fun (ins : Model.Scheduler.Instruction) =>
     FrameCalls.check owners p.symbols source (fun cut : Standard.Cut => cut.1.1) ins
   check (.fork cut left right 0 0)
   for target in k.table do check (.tail target)
@@ -164,17 +164,17 @@ private def rt := Standard.runtime 1 Standard.ticket
 
 /-- The fixture is heap-only and acyclic. Use ordinary Core instructions for
     the workers and destination, carrying the world through either serial order. -/
-private def runProc (p : LowLevel.Checked) (id : Nat) (x : Standard.Local) (g : World) := do
+private def runProc (p : Model.Scheduler.Checked) (id : Nat) (x : Standard.Local) (g : World) := do
   let turn : Turn Standard.Event := ⟨[], true, (true, true), 1, ⟨some ⟨true, true⟩, false⟩⟩
   let (result, g') ← Language.run rt p.image (.active id 0 x) g (List.replicate 64 turn)
   return (← result.result?, g')
 
-private def reference (p : LowLevel.Checked) (cut : Standard.Cut) (left right : Nat) (k : Targets)
+private def reference (p : Model.Scheduler.Checked) (cut : Standard.Cut) (left right : Nat) (k : Targets)
     (l r reverse : Bool) : Option Lean.Json := do
   let flags := fun bank (v : Bool) => { System.Row.empty bank with
     val := .word v.toNat.toUInt64, saved := if bank == 3 then [83] else [] }
   let rows := [← (System.Row.empty 0).alloc? 1, flags 1 l, ← (System.Row.empty 2).alloc? 1, flags 3 r]
-  let grants : LowLevel.Grants := ⟨4, {}, false, false⟩
+  let grants : Vive.Runtime.Service.Grants := ⟨4, {}, false, false⟩
   let x : Standard.Local := ((rows, {owned := {}}), none, none)
   let (xl, xr) ← rt.split cut x
   let (a, b, g) ← if reverse then do
@@ -197,7 +197,7 @@ inductive Mode where
   | code | reference | table
   deriving BEq
 
-private def process (program : Compiler.Program) (p : LowLevel.Checked) (owners : Owners) (mode : Mode) (parent left right : String)
+private def process (program : Vive.Core.Checked) (p : Model.Scheduler.Checked) (owners : Owners) (mode : Mode) (parent left right : String)
     (targets : List String) : Except String String := do
   let find := fun name => Frontend.nameIndex "procedure" name p.names
   let [ff, ft, tf, tt] ← targets.mapM find | throw "expected four continuations in ff ft tf tt order"
@@ -215,10 +215,10 @@ private def process (program : Compiler.Program) (p : LowLevel.Checked) (owners 
       ("rightFirst", Lean.toJson reverse), ("result", result)])
   return (Lean.Json.arr rows).compress
 
-private def load (source : String) : IO (Compiler.Program × LowLevel.Checked × Owners) := do
+private def load (source : String) : IO (Vive.Core.Checked × Model.Scheduler.Checked × Owners) := do
   let modules ← IO.ofExcept (← Source.load source).modules
   let program ← IO.ofExcept (Compiler.check modules)
-  let some model := Compiler.Scheduler.certify program.graph | throw (IO.userError "outside the heap scheduler model")
+  let some model := Compiler.Scheduler.certify program | throw (IO.userError "outside the heap scheduler model")
   let frames ← IO.ofExcept (Frontend.Layouts.frames modules)
   return (program, model, frames.map fun f => (f.name, f.origin))
 

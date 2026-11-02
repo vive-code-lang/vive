@@ -4,7 +4,7 @@ Source pin: `58ab612edab4dd565dcfb68b76440b0e1a567689` (commit), tree `87f3ae14c
 
 ## Dispatch and refusal
 
-`Vive/Values/Native/Instructions.lean:147-169` emits one physical pthread start per binary joined site. The left procedure runs in the child; the right runs in the caller. A nonzero `pthread_create` result jumps directly to the site's authored `unstarted` label before either worker invocation. There is no second pthread start within that site, no sequential fallback there, and no automatic conversion of the refusal into a modeled fault. Frame initialization only captures addresses/read-only scalar values and initializes the private outcome bit (`142-169`).
+`Vive/Core/Native/Instructions.lean:147-169` emits one physical pthread start per binary joined site. The left procedure runs in the child; the right runs in the caller. A nonzero `pthread_create` result jumps directly to the site's authored `unstarted` label before either worker invocation. There is no second pthread start within that site, no sequential fallback there, and no automatic conversion of the refusal into a modeled fault. Frame initialization only captures addresses/read-only scalar values and initializes the private outcome bit (`142-169`).
 
 The reference instruction is `Reference/Primitive.lean:230`: joinStart returns its policy bit with unchanged slots and memory. The checker similarly returns the incoming state on both gate edges (`Check/Effects.lean:80-83`). The source meaning is the separate untouched fifth continuation, distinct from the first four worker-exit combinations (`spec/SPEC.md:661-665`; `Parallel.lean:28-51`). In particular, `neither` means both workers returned refusal and can have their declared post-call effects; `unstarted` means neither ran.
 
@@ -41,6 +41,6 @@ The existing reference policy has one fixed `admitParallel : Bool` (`Reference/P
 
 The precise typed rule uses one child plus the caller; the summary phrase about two joined pthread workers (`spec/SPEC.md:1306`) must not be interpreted as two pthread_create calls. The separate System runtime helper (`runtime/runtime.c:152-162`) has a different refusal/fallback policy and is not the typed emitter above.
 
-The separate owning-export route explicitly rejects reachable Fault and any parallel gate (`Vive/Values/Native.lean:88-91`). A scalar host entry can still create and retain owners internally; these findings must not be promoted to an owning-host ABI accepting external owners.
+The separate owning-export route explicitly rejects reachable Fault and any parallel gate (`Vive/Core/Native.lean:88-91`). A scalar host entry can still create and retain owners internally; these findings must not be promoted to an owning-host ABI accepting external owners.
 
 No producer results, native observations, probe source, compiler build, tests, execution or timing were read or run. C rendering/toolchain/OS behavior and declared foreign threadsafe/nounwind contracts remain trusted. Arbitrary foreign traps, abort, forced termination, nonreturning workers and failed host runtime calls do not acquire modeled fault cleanup by analogy (`spec/SPEC.md:674`; `Check.lean:96-99`). The exact caller's dispatch-site order and authored refusal-to-fault mapping remain matters for the separately owned client witness.

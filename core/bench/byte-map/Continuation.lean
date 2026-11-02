@@ -1,7 +1,8 @@
-import Vive.Values.Native
-import Vive.Values.Reference.Host
+import Vive.Compiler.Load
+import Vive.Core.Native
+import Vive.Core.Reference.Host
 
-open Vive.Values
+open Vive.Core
 
 private def changedBodies (p : Checked) (proc : CheckedProc) : IO Unit := do
   let some plan := IdentityMap.analyze p proc | throw (IO.userError "missing canonical pair")
@@ -21,7 +22,7 @@ private def changedBodies (p : Checked) (proc : CheckedProc) : IO Unit := do
 
 def main (args : List String) : IO Unit := do
   let [file, directory] := args | throw (IO.userError "expected map source and output directory")
-  let p ← IO.ofExcept (check (← readProgram file))
+  let p ← Vive.Compiler.load file
   for name in ["forward_pair","backward_pair","forward32","backward32",
       "forward64","backward64","fallible_pair"] do
     let some proc := p.procs.find? (·.decl.name == name) | throw (IO.userError name)

@@ -1,11 +1,12 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 import Lean
 
-open Vive.Values Lean
+open Vive.Core Lean
 
 def main (args : List String) : IO UInt32 := do
   let path :: entry :: inputs := args | IO.eprintln "expected source, entry and inputs"; return 2
-  let program ← IO.ofExcept (check (← readProgram path))
+  let program ← Vive.Compiler.load path
   for input in inputs do
     let some value := input.toNat? | IO.eprintln "expected unsigned input"; return 2
     unless value < 2^64 do throw (IO.userError "word transport exceeded")

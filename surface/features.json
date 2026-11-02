@@ -97,7 +97,7 @@
       ],
       "evidence": [
         "docs/vive/17-first-principles.md",
-        "core/Vive/Values/CLayout.lean"
+        "core/Vive/Core/CLayout.lean"
       ],
       "acceptance": "Keep physical constraints explicit at host/codec boundaries; reject unsupported layouts.",
       "limits": "No general foreign pointer-provenance or Rust-layout ABI theorem."
@@ -120,7 +120,7 @@
       ],
       "evidence": [
         "core/Vive/Transfer.lean",
-        "core/Vive/ScopedTraversalRust.lean"
+        "core/bench/defradb-slices/Emit.lean"
       ],
       "acceptance": "Reject illegal task/thread transfer and suspension of a restricted resource.",
       "limits": "A handle fitting in a word does not justify mobility; host contracts still matter."
@@ -165,7 +165,7 @@
         "REQ-018"
       ],
       "evidence": [
-        "core/Vive/Values/IR.lean",
+        "core/Vive/Core/IR.lean",
         "core/Vive/Builder.lean"
       ],
       "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
@@ -441,7 +441,7 @@
         "REQ-021"
       ],
       "evidence": [
-        "core/Vive/ScopedTraversalRust.lean",
+        "core/bench/defradb-slices/Emit.lean",
         "core/bench/defradb-slices/README.md"
       ],
       "acceptance": "Preserve indices and disjoint loans through serial thresholds and root/deeper spawn refusal; reject retained cell references.",
@@ -486,7 +486,7 @@
         "REQ-021"
       ],
       "evidence": [
-        "core/Vive/Values/Native/WorkerBody.lean"
+        "core/Vive/Core/Native/WorkerBody.lean"
       ],
       "acceptance": "Do not spawn known idle children; still run active siblings and preserve combined outcomes.",
       "limits": "Not permission to eliminate genuinely observable work or arbitrary scheduling semantics."
@@ -509,7 +509,7 @@
         "REQ-019"
       ],
       "evidence": [
-        "core/Vive/LowLevel.lean",
+        "core/Vive/Model/Scheduler.lean",
         "core/Vive/Elaborate.lean",
         "core/Vive/Link.lean"
       ],
@@ -784,12 +784,12 @@
         "REQ-015"
       ],
       "evidence": [
-        "core/Vive/RustHost.lean",
-        "core/RustHostMain.lean",
+        "core/Vive/HostView/Rust.lean",
+        "core/RustMain.lean",
         "core/bench/defradb-ordering/integration/direct/README.md"
       ],
-      "acceptance": "Emit through Vive.RustHost.compile / nativeRust export with read-only host rules and preserve error/result/custody contracts.",
-      "limits": "LowLevel.compileSource accepts System values, not these views; shared host-entry connector and host-operation preservation proof remain open."
+      "acceptance": "Emit the checked graph through nativeRust export with read-only host inputs and preserve the declared exits.",
+      "limits": "Surface must supply host bindings and preserve their lifetimes. General preservation for arbitrary host projections remains open."
     },
     {
       "id": "SF-035",
@@ -857,7 +857,7 @@
       ],
       "evidence": [
         "docs/vive/18-domain-frontend.md",
-        "core/Vive/LowLevel.lean"
+        "core/Vive/Model/Scheduler.lean"
       ],
       "acceptance": "Public dependency/access/effect/layout/outcome changes invalidate semantic dependents.",
       "limits": "A numeric API fingerprint is not an implemented Surface incremental compiler."

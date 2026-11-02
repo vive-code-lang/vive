@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 struct resident { uint64_t id; vv_owner box; };
 static unsigned snapshots,wrapped,distinct,same,refused;

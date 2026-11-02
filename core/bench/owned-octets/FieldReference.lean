@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 #print axioms Reference.octetLoad_refuses_past_slice
 #print axioms Reference.octetSearch_hit
@@ -12,7 +13,7 @@ private def number (s : String) : IO Nat :=
 def main (args : List String) : IO Unit := do
   let source :: tape :: rest := args | throw (IO.userError "expected octet source and tape")
   let entry := rest.headD "field"
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let mut total := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let start :: skip :: count :: atByte :: layout :: ok :: value :: raw ← (line.splitOn " ").mapM number

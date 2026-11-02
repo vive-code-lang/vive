@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 struct interval { size_t offset,len; };
 static struct interval intervals[96];

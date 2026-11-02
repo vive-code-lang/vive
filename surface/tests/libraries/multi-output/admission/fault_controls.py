@@ -28,14 +28,25 @@ def validate_fault_sites(family, sites, provider):
     assert actual == expected
 
 
-def reference_answer(case, provider, sites):
+FAULT_DIAGNOSTIC = "fault in procedure"
+
+
+def recorded_diagnostic(report):
+    # The retained transcripts store the compiler diagnostic verbatim.
+    if "fault_diagnostic" not in report:
+        return "fault in value procedure"
+    assert report["fault_diagnostic"] == FAULT_DIAGNOSTIC
+    return FAULT_DIAGNOSTIC
+
+
+def reference_answer(case, provider, sites, diagnostic=FAULT_DIAGNOSTIC):
     fault = case['fault']
     message = None
     if fault:
         location = provider + ':' + str(fault['line'])
         matching = [s for s in sites if (s['source_procedure'], s['location']) == (fault['procedure'], location)]
         assert len(matching) == 1
-        message = location + ": fault in value procedure '" + matching[0]['procedure'] + "'"
+        message = location + ": " + diagnostic + " '" + matching[0]['procedure'] + "'"
     return dict(inputs=case['inputs'], ok=case['ok'], words=case['words'], fault=message)
 
 

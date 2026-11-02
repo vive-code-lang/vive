@@ -1,7 +1,7 @@
-import Vive.Values.Check
+import Vive.Core.Check
 import Vive.Frontend
 
-open Vive.Values
+open Vive.Core
 
 /-- A raw caller can supply labels that look like disjoint windows with
     actually overlapping runtime coordinates. The ordinary program checker

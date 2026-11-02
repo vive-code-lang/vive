@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "kernelC", "scanC", "pipelineC", "hostC", "vive", "nativeC", "nativeRust"]
+defaultTargets = ["Vive", "vive", "nativeC", "nativeRust", "nativeOwn"]
 
 [[input_file]]
 name = "structuralKeys"
@@ -9,30 +9,35 @@ text = true
 
 [[lean_lib]]
 name = "Vive"
-# Build the public reference API and optimizer proofs with the full library.
-roots = ["Vive", "Vive.Values.Run", "Vive.Values.Proofs"]
+# Build every compiler module and its proof dependencies in the library.
+globs = ["Vive.*"]
 needs = ["structuralKeys"]
 
-# C generators for the kernel, scanner, pipeline and host benchmark suites.
+[[lean_lib]]
+name = "ScannerControl"
+srcDir = "bench"
+roots = ["scanner.Rendering"]
+
+# Standalone proof-model controls used by their respective benchmark suites.
 [[lean_exe]]
 name = "kernelC"
-srcDir = "tools/emitters"
-root = "KernelMain"
+srcDir = "bench"
+root = "kernels.KernelMain"
 
 [[lean_exe]]
 name = "scanC"
-srcDir = "tools/emitters"
-root = "ScanMain"
+srcDir = "bench"
+root = "scanner.ScanMain"
 
 [[lean_exe]]
 name = "pipelineC"
-srcDir = "tools/emitters"
-root = "PipelineMain"
+srcDir = "bench"
+root = "pipeline.PipelineMain"
 
 [[lean_exe]]
 name = "hostC"
-srcDir = "tools/emitters"
-root = "HostMain"
+srcDir = "bench"
+root = "host.HostMain"
 
 [[lean_exe]]
 name = "vive"
@@ -41,12 +46,10 @@ root = "FrontendMain"
 [[lean_exe]]
 name = "nativeC"
 root = "NativeMain"
-# Reference drivers use this API alongside the native compiler.
-needs = ["+Vive.Values.Run:olean"]
 
 [[lean_exe]]
 name = "nativeRust"
-root = "RustHostMain"
+root = "RustMain"
 
 [[lean_exe]]
 name = "nativeOwn"
@@ -56,8 +59,6 @@ root = "HostOwnMain"
 name = "declarations"
 srcDir = "tools"
 root = "CompiledDeclarations"
-# Build the interpreted facade through the same module jobs as the executable.
-needs = ["DeclarationAPI"]
 
 [[lean_exe]]
 name = "wordNarrowReference"
@@ -74,6 +75,3 @@ name = "optimizerBufferReference"
 srcDir = "bench/optimizer"
 root = "BufferReference"
 
-[[lean_lib]]
-name = "DeclarationAPI"
-roots = ["Vive.Values.Declarations"]

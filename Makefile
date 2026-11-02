@@ -101,13 +101,18 @@ test-surface-exports:
 
 .PHONY: test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
 
+.PHONY: test-core-host-integration
+test-core-host-integration:
+	cd core && lake build nativeC nativeRust
+	$(PYTHON) core/tests/integration/host_views.py
+
 .PHONY: test-core-linked-calls
 test-core-linked-calls:
 	cd core && lake build vive nativeC declarations
 	$(PYTHON) core/tests/integration/linked_calls.py
 
 test-core-byte-unit:
-	cd core && lake build Vive.Values.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean
+	cd core && lake build Vive.Core.Optimize.FixedByteFacts && lake env lean tests/unit/FixedByteReads.lean
 
 test-core-byte-integration:
 	cd core && lake build nativeC && lake build nativeRust

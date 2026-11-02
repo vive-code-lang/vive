@@ -85,7 +85,7 @@ def main():
                       lake=run('lake-version', [lake, '--version']).strip(),
                       oracle_freeze_commit={'returned': '5358380', 'forwarded': '214d826', 'matched': 'ac5355c', 'locals': '8bcdd07'}[args.suite], source_paths=[
                           'surface/compiler/', 'surface/tests/results/',
-                          'core/Vive/Values/Run.lean', 'core/Vive/Values/Native.lean'])
+                          'core/Vive/Core/Run.lean', 'core/Vive/Core/Native.lean'])
         if args.holdouts_only:
             if args.suite != 'locals':
                 raise RuntimeError('--holdouts-only requires --suite locals')

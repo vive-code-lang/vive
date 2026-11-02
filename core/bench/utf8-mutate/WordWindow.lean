@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 /-- A read of a child stays inside the logical byte extent and its initialized words. -/
 theorem window_read_extent (logical initialized first size child childSize index width : Nat)
@@ -96,7 +97,7 @@ theorem window_equal_pair_lane (left right : BitVec 64) (a b : BitVec 8) (k : Na
 
 def main (args : List String) : IO Unit := do
   let [source, tape, entry] := args | throw (IO.userError "expected window source, tape and entry")
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let mut count := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let parse := fun s : String => IO.ofExcept (s.toNat?.elim (.error s!"invalid {s}") Except.ok)

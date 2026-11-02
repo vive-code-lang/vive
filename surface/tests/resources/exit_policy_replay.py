@@ -102,7 +102,7 @@ def main():
         report.update(git_base=run('git', ['git', 'rev-parse', 'HEAD']).stdout.strip(),
                       compiler=run('cc', [cc, '--version']).stdout.splitlines()[0],
                       lake=run('lake', [lake, '--version']).stdout.strip(),
-                      source_paths=['surface/tests/resources/', 'core/Vive/Values/'])
+                      source_paths=['surface/tests/resources/', 'core/Vive/Core/'])
         corpus = json.loads((HERE / 'exit-policy.json').read_text())
         cases = corpus['cases']
         source = HERE / 'exit-policy.vive'

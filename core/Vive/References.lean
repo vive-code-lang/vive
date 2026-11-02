@@ -377,7 +377,7 @@ theorem resolved_read (g : guard s o i false = some v) (dst : Nat) (env : Bool) 
   obtain ⟨_,r,row,yes,_⟩ := resolved g
   obtain ⟨realm,bank,cells,val,hi⟩ := (matches_iff ..).mp yes
   refine ⟨r,cells,row,realm,bank,val,hi,?_⟩
-  simp [exec,g,liftBase,System.exec,IR.Arg.eval,row,val,System.Val.kind,Row.read?,hi]
+  simp [exec,g,liftBase,System.exec,Vive.Core.IR.Arg.eval,row,val,System.Val.kind,Row.read?,hi]
 
 theorem resolved_write (g : guard s o i true = some v) (word : Word) (env : Bool) :
     ∃ r cells, s.rows[o]? = some r ∧ v.realm = s.realm ∧ v.bank = r.bank ∧
@@ -387,7 +387,7 @@ theorem resolved_write (g : guard s o i true = some v) (word : Word) (env : Bool
   obtain ⟨_,r,row,yes,perm⟩ := resolved g
   obtain ⟨realm,bank,cells,val,hi⟩ := (matches_iff ..).mp yes
   refine ⟨r,cells,row,realm,bank,perm rfl,val,hi,?_⟩
-  simp [exec,g,liftBase,System.exec,IR.Arg.eval,row,val,System.Val.kind,Row.write?,hi]
+  simp [exec,g,liftBase,System.exec,Vive.Core.IR.Arg.eval,row,val,System.Val.kind,Row.write?,hi]
 
 /-- A sibling can receive a copy of a descriptor while the other sibling owns
     its bank. No owner slot in this child can authorize that descriptor. -/

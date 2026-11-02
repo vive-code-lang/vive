@@ -1,6 +1,6 @@
 # Generic record and loan rules
 
-All pointers refer to source `b8c1460222c4776a5280c7841e12f22d594476f2`. Library paths are relative to `core/`; compiler paths are relative to `core/Vive/Values/`. This is a manual source argument, with no checker or native execution.
+All pointers refer to source `b8c1460222c4776a5280c7841e12f22d594476f2`. Library paths are relative to `core/`; compiler paths are relative to `core/Vive/Core/`. This is a manual source argument, with no checker or native execution.
 
 ## Private construction
 

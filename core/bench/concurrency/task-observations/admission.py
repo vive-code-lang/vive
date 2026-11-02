@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Paired source changes observed through the ordinary Values frontend."""
+"""Paired source changes observed through the ordinary Core frontend."""
 import json
 import os
 from pathlib import Path

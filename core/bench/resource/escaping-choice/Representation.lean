@@ -1,6 +1,6 @@
-import Vive.Values.Reference.Primitive
+import Vive.Core.Reference.Primitive
 
-namespace Vive.Values.EscapingChoice
+namespace Vive.Core.EscapingChoice
 open Reference
 
 private def empty (capacity : Nat) : Value := .buffer capacity #[]
@@ -40,8 +40,8 @@ theorem consume_one (left : Bool) (v : Value) (mem : Memory) (prior : Nat) :
         {mem with held := prior}) := by
   cases left <;> rfl
 
-end Vive.Values.EscapingChoice
+end Vive.Core.EscapingChoice
 
-#print axioms Vive.Values.EscapingChoice.store_one
-#print axioms Vive.Values.EscapingChoice.denied_storage_preserves_item
-#print axioms Vive.Values.EscapingChoice.consume_one
+#print axioms Vive.Core.EscapingChoice.store_one
+#print axioms Vive.Core.EscapingChoice.denied_storage_preserves_item
+#print axioms Vive.Core.EscapingChoice.consume_one

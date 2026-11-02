@@ -13,7 +13,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('work', type=Path)
     parser.add_argument('--bin', type=Path, default=CORE / '.lake/build/bin')
-    parser.add_argument('--stock', type=Path, help='existing Values compiler and source without parallel declarations')
+    parser.add_argument('--stock', type=Path, help='existing Core compiler and source without parallel declarations')
     parser.add_argument('--clang', default='/usr/bin/clang-18')
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)

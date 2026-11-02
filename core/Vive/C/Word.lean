@@ -1,19 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IR.Word
+import Vive.Core.IR.Word
 
 namespace Vive.C
 
-def word (slot : Nat → String) : IR.Arg → String
+def word (slot : Nat → String) : Vive.Core.IR.Arg → String
   | .lit value => s!"UINT64_C({value})"
   | .reg index => slot index
 
-def compare (op : IR.Cmp) (x y : String) : String :=
+def compare (op : Vive.Core.IR.Cmp) (x y : String) : String :=
   x ++ (match op with | .eq => " == " | .lt => " < " | .le => " <= ") ++ y
 
-def signedShiftName (prefixName : String) (width : IR.WordWidth) :=
+def signedShiftName (prefixName : String) (width : Vive.Core.IR.WordWidth) :=
   prefixName ++ "ashr" ++ toString width.bits
 
-def binary (op : IR.Bin) (x y : String) (prefixName := "") : String := match op with
+def binary (op : Vive.Core.IR.Bin) (x y : String) (prefixName := "") : String := match op with
   | .add => s!"{x} + {y}" | .sub => s!"{x} - {y}" | .mul => s!"{x} * {y}"
   | .band => s!"{x} & {y}" | .bor => s!"{x} | {y}" | .xor => s!"{x} ^ {y}"
   | .shl => s!"{x} << ({y} & 63)" | .shr => s!"{x} >> ({y} & 63)"
@@ -23,7 +23,7 @@ def binary (op : IR.Bin) (x y : String) (prefixName := "") : String := match op 
 
 /-- GCC and Clang implement arithmetic right shift for negative signed integers.
     Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
-def signedHelper (namePrefix : String) (width : IR.WordWidth) : String :=
+def signedHelper (namePrefix : String) (width : Vive.Core.IR.WordWidth) : String :=
   let bits := width.bits
   String.intercalate "\n" [
     "static inline uint64_t " ++ signedShiftName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",

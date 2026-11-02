@@ -1,6 +1,6 @@
 # Binary32 and binary64 in Vive Core
 
-Values accepts `f32` and `f64` in locals, calls, returns, records, resources and generic storage. Its ordinary checker resolves every operand against the declared precision. The native emitter stores a four- or eight-byte bit pattern and uses the target's floating-point instructions for arithmetic. The public C entry accepts the existing word and borrowed-view forms. A library can convert there and keep typed floats throughout its implementation. [Checker](../../Vive/Values/Check.lean) · [Storage layout](../../Vive/Values/CLayout.lean) · [Native emitter](../../Vive/Values/Native.lean)
+Values accepts `f32` and `f64` in locals, calls, returns, records, resources and generic storage. Its ordinary checker resolves every operand against the declared precision. The native emitter stores a four- or eight-byte bit pattern and uses the target's floating-point instructions for arithmetic. The public C entry accepts the existing word and borrowed-view forms. A library can convert there and keep typed floats throughout its implementation. [Checker](../../Vive/Core/Check.lean) · [Storage layout](../../Vive/Core/CLayout.lean) · [Native emitter](../../Vive/Core/Native.lean)
 
 ## Observable behavior
 
@@ -23,7 +23,7 @@ An x86 caller may already have an unmasked x87 exception pending. The entry read
 
 ## Ordinary machine and native tests
 
-The source machine chooses one quiet NaN at each arithmetic instruction. A later bit read or branch sees that choice. Lean proves that a permitted scalar step preserves memory and every other slot, bit-only steps have one result, and an over-wide binary32 import preserves the complete frame. The deterministic reference supplies one allowed execution. Native instruction semantics, C compilation and the host thread controls remain trusted. [Arithmetic reference](../../Vive/IEEE.lean) · [Machine semantics and proofs](../../Vive/Values/ScalarReference.lean)
+The source machine chooses one quiet NaN at each arithmetic instruction. A later bit read or branch sees that choice. Lean proves that a permitted scalar step preserves memory and every other slot, bit-only steps have one result, and an over-wide binary32 import preserves the complete frame. The deterministic reference supplies one allowed execution. Native instruction semantics, C compilation and the host thread controls remain trusted. [Arithmetic reference](../../Vive/IEEE.lean) · [Machine semantics and proofs](../../Vive/Core/ScalarReference.lean)
 
 The ordinary machine and generated C under Clang 18 and GCC 13 each agreed with the independent SoftFloat corpus and library compositions on 30,473 calls. Each encountered seven checked refusals. The byte-view comparison covers 112 transfers or refusals per C compiler, including signaling NaNs, signed zero, endian selection and a one-byte-short destination. The aggregate test moves scalar patterns through generic vector storage and a linear resource. The native thread tests change rounding, enable flush-to-zero, or unmask an exception. A callback changes its host controls on success and refusal. [Machine comparison](check_shared.py) · [Byte views, resources and thread boundaries](../../bench/ieee/check.py)
 

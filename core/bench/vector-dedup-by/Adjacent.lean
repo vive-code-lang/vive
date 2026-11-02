@@ -1,7 +1,7 @@
-import Vive.Values.Compaction
+import Vive.Core.Compaction
 
 namespace Vive.Std.VectorDedup
-open Vive.Values
+open Vive.Core
 
 /-- The comparison has two vacancies, including the one holding the earlier element. -/
 theorem take_later (prior : Array α) (holes : Nat) (later : α) (suffix : List α) :

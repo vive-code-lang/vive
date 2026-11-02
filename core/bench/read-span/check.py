@@ -1,4 +1,4 @@
-"""Exercise scoped reads through the Values checker, reference and native C export."""
+"""Exercise scoped reads through the Core checker, reference and native C export."""
 import ctypes
 import json
 import os
@@ -71,7 +71,7 @@ def check_calls(temp):
             ref = subprocess.run([native, "reference", SOURCE, "query", *map(str, args), *flags],
                                  capture_output=True, text=True)
             if fault:
-                assert ref.returncode == 1 and "fault in value procedure" in ref.stderr, ref.stderr
+                assert ref.returncode == 1 and "fault in procedure" in ref.stderr, ref.stderr
             else:
                 assert ref.returncode == 0, ref.stderr
                 assert json.loads(ref.stdout) == {"status": "ok" if ok else "err", "result": expected}

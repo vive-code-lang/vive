@@ -12,13 +12,13 @@ lake -q exe declarations --within ../surface/tests/resources/pair.vive
 For a single query from an empty build cache, the interpreted driver needs only the declaration module.
 
 ```sh
-lake build Vive.Values.Declarations
+lake build Vive.Core.Declarations
 lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
 
 The command writes the library's public interface as one JSON object to stdout and exits 0. A parser or checker rejection exits 65 with its diagnostic on stderr. File or import I/O errors exit 1, and invalid command usage exits 2. A build failure, a crash or any other exit leaves the declaration query unavailable. Callers can use the query's exit status without interpreting diagnostic text.
 
-Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Values.Declarations` and use `fromFile path` or `withinFile path`. For loaded source text, `ofSource sources` returns the parser or checker result. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
+Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Core.Declarations` and use `fromFile path` or `withinFile path`. For loaded source text, `ofSource sources` returns the parser or checker result. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
 
 A source containing named byte layouts also reports `byteLayouts` in declaration order. Each entry gives `name`, the declared `sizeBytes`, and its ordered `fields`. Each field gives its `name`, `offsetBytes`, `widthBytes`, canonical `layout` spelling and `byteOrder` (`big`, `little`, or JSON `null` for one byte). For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8` declares three four-byte big-endian fields. A procedure can read the last one using `bytes.read kind view Form.kind ?`. Both file-query modes include these imported layout declarations. Lean callers with original source texts can use `ofSource`; `ofProgram` examines an already expanded program. Layout declarations describe byte positions and grant no pointer, authority or whole-view length guarantee.
 

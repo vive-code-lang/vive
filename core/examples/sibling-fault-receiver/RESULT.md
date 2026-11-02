@@ -32,7 +32,7 @@ The same-issuer distinct control retains its baseline observations, including th
 
 ## Semantic and validation limits
 
-The unchanged selected reference fault branch (`Vive/Values/Reference/Machine.lean:50`) releases current and saved frames, then stops rather than resuming an ordinary caller edge. `Reference/Primitive.lean:148` defines recursive structural release and host-release observations; borrowed references and slices do not own their contents. `Disposal.lean:92` includes retained caller values at reachable fault sites in disposal requirements. A Git diff in the selected issuer reports no changes to these three files between baseline8cb65a78 and RC1f5551dfd.
+The unchanged selected reference fault branch (`Vive/Core/Reference/Machine.lean:50`) releases current and saved frames, then stops rather than resuming an ordinary caller edge. `Reference/Primitive.lean:148` defines recursive structural release and host-release observations; borrowed references and slices do not own their contents. `Disposal.lean:92` includes retained caller values at reachable fault sites in disposal requirements. A Git diff in the selected issuer reports no changes to these three files between baseline8cb65a78 and RC1f5551dfd.
 
 These are synchronous `split.call`/`edit.call` cases with `buffer<owner>`. They do not qualify concurrent fork scheduling, asynchronous cancellation, arbitrary foreign traps, custom trusted host adapters or general compiler/native refinement. Exact finite admission and physical release behavior are established for these receivers only. The baseline's separate stored-view and mandatory-resource restrictions remain baseline observations, not newly rerun RC1 cases.
 

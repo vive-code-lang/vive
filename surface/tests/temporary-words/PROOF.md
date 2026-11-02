@@ -1,7 +1,7 @@
 # Word placement preserves resource custody
 
 [`WordCustody.lean`](WordCustody.lean) is an independent review contribution from
-Mogball, checked against Core's actual `Vive.Values.Reference.Primitive` module.
+Mogball, checked against Core's actual `Vive.Core.Reference.Primitive` module.
 It proves three bounded facts about copying a selected scalar and dropping its
 temporary slot:
 

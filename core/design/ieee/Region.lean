@@ -22,7 +22,7 @@ def main : List String → IO Unit
         let name :: xs := (ln.trim.splitOn " ").filter (!·.isEmpty) | throw (IO.userError "missing procedure")
         let some proc := procs.find? (·.name == name) | throw (IO.userError s!"unknown procedure '{name}'")
         let args ← xs.mapM fun x => do
-          let some word ← IO.ofExcept (Vive.Values.wordLiteral? x) | throw (IO.userError "expected word")
+          let some word ← IO.ofExcept (Vive.Core.wordLiteral? x) | throw (IO.userError "expected word")
           return word
         unless args.length == proc.inputs.length do throw (IO.userError s!"wrong host arity for '{name}'")
         out.putStrLn (match proc.run args with | some n => toString n | none => "refused")

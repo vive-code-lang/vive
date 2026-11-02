@@ -60,7 +60,7 @@ def build(args, out):
         for arm in arms[task]:
             link = cc
             argspec = 'const uint64_t *p, size_t n, uint64_t key, uint64_t *out'
-            header = '#include "values.h"\n'
+            header = '#include "vive_core.h"\n'
             if arm in ('span','copy','scalar'):
                 native, source, name = args.candidate, borrowed if fixed else STORAGE, export
                 if arm == 'copy':

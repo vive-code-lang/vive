@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.HashSetReplace
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The two checked instructions in a hit retain the occupied index, preserve
     allocator memory, and leave the original resident in the output slot. -/

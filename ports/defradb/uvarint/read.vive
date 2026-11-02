@@ -1,6 +1,7 @@
 host Byte value:word
 
-proc read_uvarint in input:slice.Byte width value first bias i octet byte ok width:word value:word err width:word value:word
+proc read_uvarint in val input:slice.Byte width?:word value?:word ok width:word value:word err width:word value:word
+  locals first:word bias:word i:word octet:word byte:Byte
   set width 0
   set value 0
   get byte input 0 else empty

@@ -1,7 +1,8 @@
 host Byte value:word
 
 # Legacy head values retain the partial priority at EOF. An eleventh byte clears it.
-proc head_priority in input:slice.Byte value i shift octet chunk byte ok value:word err value:word
+proc head_priority in val input:slice.Byte value?:word ok value:word err value:word
+  locals i:word shift:word octet:word chunk:word byte:Byte
   set value 0
   set i 0
   set shift 0

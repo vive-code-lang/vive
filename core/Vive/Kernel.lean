@@ -199,23 +199,6 @@ theorem run_refines (body : Lane r s) (f : Frame) (h : Heap) (call : Callable r 
     · simp only [run, if_neg (offset_ne (f.ptr 0) he)]
       exact ih (by omega) (by omega)
 
-private def Word.toC : Word → String
-  | .load slot => s!"v{slot}[i]"
-  | .arg slot => s!"a{slot}"
-  | .add a b => "(" ++ a.toC ++ " + " ++ b.toC ++ ")"
-  | .mul a b => "(" ++ a.toC ++ " * " ++ b.toC ++ ")"
-
-/-- C11 rendering for the target measured in bench/. On this ABI uint32_t is
-    unsigned int. Genuine live initialized uint32_t arrays, pointer provenance,
-    aligned native bounds, and the caller's read/write grants are FFI premises.
-    The Lean refinement above covers the loop IR, not the C toolchain. -/
-def emit (name : String) (body : Lane r s) : String :=
-  let inputs := (List.range r).map fun i => s!"const uint32_t *restrict v{i + 1}"
-  let args := (List.range s).map fun i => s!"uint32_t a{i}"
-  let params := ["uint32_t *restrict v0"] ++ inputs ++ ["size_t n"] ++ args
-  "void " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n" ++
-  "  for (size_t i = 0; i < n; ++i) v0[i] = " ++ body.lower.toC ++ ";\n}\n"
-
 def affine : Lane 0 2 := .add (.mul .old (.arg 0)) (.arg 1)
 def axpy : Lane 1 1 := .add .old (.mul (.arg 0) (.input 0))
 
@@ -236,9 +219,5 @@ example :
     let initial : Heap := fun addr => addr.2.toUInt32
     let copy : Lane 1 0 := .input 0
     (run copy.lower f initial 2 (0, 2), result copy f initial 1) = (0, 1) := by decide
-
-def translationUnit : String :=
-  "#include <stddef.h>\n#include <stdint.h>\n\n" ++
-  emit "vive_affine" affine ++ "\n" ++ emit "vive_axpy" axpy
 
 end Vive.Kernel

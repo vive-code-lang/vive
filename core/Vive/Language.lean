@@ -1,6 +1,6 @@
-import Vive.IR.Instruction
+import Std
 
-/-! The common source language is a finite table of recursive procedures.
+/-! The scheduler model is a finite table of recursive procedures.
 Entries and exits describe local state. A primitive produces a yes/no outcome
 or waits. A cut partitions local state, retaining a frame around a call or
 giving one part to each forked child. One global store is threaded through
@@ -9,7 +9,25 @@ namespace Vive.Language
 
 def pick (v : α × α) (b : Bool) : α := if b then v.1 else v.2
 
-abbrev Instr (Op Cut : Type) := IR.Instruction Op Cut .tasks
+inductive Instr (Op Cut : Type) where
+  | step (op : Op) (yes no : Nat)
+  | jump (target : Nat)
+  | branch (yes no : Nat)
+  | ret (success : Bool)
+  | call (cut : Cut) (callee yes no : Nat)
+  | tail (callee : Nat)
+  | fork (cut : Cut) (leftProc rightProc yes no : Nat)
+  deriving Repr
+
+instance [Inhabited Op] : Inhabited (Instr Op Cut) := ⟨.step default 0 0⟩
+
+def Instr.retarget (target : Nat → Nat) : Instr Op Cut → Instr Op Cut
+  | .step op yes no => .step op (target yes) (target no)
+  | .jump dst => .jump (target dst)
+  | .branch yes no => .branch (target yes) (target no)
+  | .call cut id yes no => .call cut id (target yes) (target no)
+  | .fork cut l r yes no => .fork cut l r (target yes) (target no)
+  | instr => instr
 
 @[match_pattern, inline] abbrev Instr.prim (op : Op) (yes no : Nat) : Instr Op Cut :=
   .step op yes no

@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.HeapRetain
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The retain predicate receives the original resident through a shared buffer loan. -/
 theorem original_probe (xs : Array Value) (pos : UInt64) (resident : xs[pos.toNat]? = some v) :

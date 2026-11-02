@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-#include "values.h"
+#include "vive_core.h"
 #include <pthread.h>
 
 /* Each open endpoint owns one reference. Its unique source owner excludes a

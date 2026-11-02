@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.BufferShrink
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 private def backing (cap : Nat) (live : Array Value) : Slots := #[some (.buffer cap live)]
 private def room (policy : RunPolicy) (mem : Memory) (target : Nat) : Bool :=

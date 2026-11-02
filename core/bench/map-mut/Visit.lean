@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.MapMut
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- The Reference take and put used by a mutable visit restore the original
     hash and key in the same bucket with the replacement. Both steps preserve

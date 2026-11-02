@@ -16,7 +16,7 @@ Both successful paths release the allocation exactly once. The second calls a me
 
 The current source checker rejects this library before generating code. It names `pending` and `ready` because their live fields are identical. Reordering fields cannot create a different state. The same check applies to a linked in-memory source document. A plain storage frame with one declared state still supports ordinary `cleanup` of its allocation.
 
-To keep a protocol obligation, use an opaque `resource`. The worker library uses `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>` over the same one-word handle. Clients must call a permitted transition or return the job to a caller. These two phases generated the same C as the previous pair of resource declarations. [Worker library](../../examples/resource/pending-read.vive) · [Type equality and call checking](../../Vive/Values/Check.lean)
+To keep a protocol obligation, use an opaque `resource`. The worker library uses `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>` over the same one-word handle. Clients must call a permitted transition or return the job to a caller. These two phases generated the same C as the previous pair of resource declarations. [Worker library](../../examples/resource/pending-read.vive) · [Type equality and call checking](../../Vive/Core/Check.lean)
 
 ## Checking the design in Lean
 

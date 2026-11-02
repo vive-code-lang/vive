@@ -1,7 +1,7 @@
-import Vive.Values.ByteRanges.NativeWordBounds
+import Vive.Core.ByteRanges.NativeWordBounds
 
-open Vive.Values.ByteRanges
-open Vive.Values.ByteRanges.AddressWord
+open Vive.Core.ByteRanges
+open Vive.Core.ByteRanges.AddressWord
 
 private def row (a b : Bool) (alo ahi blo bhi : Nat) (over : Bool) : String :=
   String.intercalate " " ([a.toNat, b.toNat, alo, ahi, blo, bhi, (a && b && over).toNat].map toString)

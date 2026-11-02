@@ -1,8 +1,8 @@
-import Vive.Values.Compaction
-import Vive.Values.Reference.Operations
+import Vive.Core.Compaction
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.VectorSuffix
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Consume the unread owners through the same front step as the library,
     then close the cursor. The list records the order of disposal. -/

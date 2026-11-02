@@ -1,7 +1,7 @@
-import Vive.Compiler.Program
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
 private def observed (names : List (String × String)) (f : Frame) : Result (Option String) := do
   if f.pc != 0 then return none

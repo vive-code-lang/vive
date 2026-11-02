@@ -12,7 +12,7 @@ The caller then calls a private specialized worker directly. Its checks for the 
 
 Each callee's range and store analyses run once per export. The compiler reuses the resulting tables to select call sites, to reserve generated symbols and to emit the worker. It groups eligible calls by procedure name, so ordinary procedures skip the store analysis entirely.
 
-[Call-site proof](../../../Vive/Values/CallBounds.lean) · [Control-flow proof](../../../Vive/Values/Clamped.lean) · [Unsigned endpoint arithmetic](../../../Vive/Values/ClampedArithmetic.lean) · [Owner capacities](../../../Vive/Values/OwnerCapacity.lean) · [Output stores](../../../Vive/Values/ConservedReference.lean) · [Interpreter histories](../../../Vive/Values/ReferenceHistory.lean)
+[Call-site proof](../../../Vive/Core/CallBounds.lean) · [Control-flow proof](../../../Vive/Core/Clamped.lean) · [Unsigned endpoint arithmetic](../../../Vive/Core/ClampedArithmetic.lean) · [Owner capacities](../../../Vive/Core/OwnerCapacity.lean) · [Output stores](../../../Vive/Core/ConservedReference.lean) · [Interpreter histories](../../../Vive/Core/ReferenceHistory.lean)
 
 ## Reproduce
 

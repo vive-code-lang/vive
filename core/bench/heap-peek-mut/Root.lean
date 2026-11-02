@@ -1,6 +1,6 @@
-import Vive.Values.Compaction.Cursor
+import Vive.Core.Compaction.Cursor
 
-open Vive.Values
+open Vive.Core
 
 namespace HeapRoot
 

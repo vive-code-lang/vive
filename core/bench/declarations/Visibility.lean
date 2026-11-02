@@ -1,6 +1,6 @@
-import Vive.Values.IR
+import Vive.Core.IR
 
-namespace Vive.Values.Declarations
+namespace Vive.Core.Declarations
 
 /-- The shared access rule gives exactly the previous pack/unpack decision
     for any checked module and nominal declaration. -/
@@ -23,4 +23,4 @@ theorem localRead (r : Record) (origin field : String) :
   cases r.isHostOwned <;> cases r.isPrivate || r.isResource <;>
     cases r.origin != origin <;> cases r.readableFields.contains field <;> rfl
 
-end Vive.Values.Declarations
+end Vive.Core.Declarations

@@ -44,7 +44,7 @@ def main():
         report.update(git_base=run('git',['git','rev-parse','HEAD']).strip(),
             compiler=run('compiler',[cc,'--version']).splitlines()[0],
             lake=run('lake-version',[lake,'--version'],env=env).strip(),
-            source_paths=['surface/tests/outcomes/','core/Vive/Values/Run.lean','core/Vive/Values/Native.lean'])
+            source_paths=['surface/tests/outcomes/','core/Vive/Core/Run.lean','core/Vive/Core/Native.lean'])
         source=HERE/'tagged.vive'; native=CORE/'.lake/build/bin/nativeC'
         run('admission',[CORE/'.lake/build/bin/vive','check',source])
         reference=run('reference',[lake,'env','lean','--run',HERE/'Reference.lean',source,*INPUTS],env=env)

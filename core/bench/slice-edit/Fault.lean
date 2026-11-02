@@ -1,10 +1,11 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main (args : List String) : IO Unit := do
   let [source] := args | throw (IO.userError "expected resident fault source")
-  let p ← IO.ofExcept (check (← readProgram source))
+  let p ← Vive.Compiler.load source
   let entry ← IO.ofExcept (prepareHostEntry p "fault_case")
   for (i, expected, abrupt) in [(0, some 1, false), (1, none, true), (8, some 0, false)] do
     let (r,_) ← IO.ofExcept (entry.runObserved [.word i] 100000)

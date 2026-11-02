@@ -1,7 +1,7 @@
 #ifndef VIVE_HOST_OWNED_STORAGE_H
 #define VIVE_HOST_OWNED_STORAGE_H
 
-#include "values.h"
+#include "vive_core.h"
 
 /* Rust uses the same Layout tuple to allocate and release each backing block.
    Allocation can refuse; callbacks never unwind through native frames. */

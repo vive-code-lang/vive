@@ -25,7 +25,7 @@ class CheckedQueryBoundary(unittest.TestCase):
                          patch('compiler.core_interface.subprocess.run', side_effect=[reply, reply]) as run:
                         self.assertEqual(read_projection(source, lake=sys.executable, engine=engine, projection=shape), envelope)
                         refresh, execute = [c.args[0] for c in run.call_args_list]
-                        self.assertEqual(refresh[1:], ['build', 'declarations' if engine == 'compiled' else 'Vive.Values.Declarations'])
+                        self.assertEqual(refresh[1:], ['build', 'declarations' if engine == 'compiled' else 'Vive.Core.Declarations'])
                         self.assertEqual(execute[-2:], ['--'+shape, str(source.resolve())])
                         self.assertEqual('--' in execute, engine == 'interpreted')
 
@@ -95,7 +95,7 @@ else:
             self.invoke('{"procedures":[],"nominals":[]}', 1, 'ticket must be vacant')
 
     def test_lean_stdout_diagnostic_survives_query_failure(self):
-        message = "error: object file 'Vive/Values/Declarations.olean' does not exist"
+        message = "error: object file 'Vive/Core/Declarations.olean' does not exist"
         with self.assertRaises(RuntimeError) as caught:
             self.invoke(message, 1, 'toolchain detail')
         self.assertIn('stdout:\n' + message, str(caught.exception))
@@ -129,7 +129,7 @@ else:
                 with self.assertRaisesRegex(RuntimeError, 'dependency build failed'):
                     query(source,lake=sys.executable)
                 self.assertEqual(run.call_count,1)
-                self.assertEqual(run.call_args.args[0][1:], ['build','Vive.Values.Declarations'])
+                self.assertEqual(run.call_args.args[0][1:], ['build','Vive.Core.Declarations'])
 
     def test_query_runs_only_after_dependency_refresh(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -139,7 +139,7 @@ else:
                 query(source,lake=sys.executable)
                 commands=[call.args[0] for call in run.call_args_list]
                 self.assertEqual(len(commands),2)
-                self.assertEqual(commands[0][1:],['build','Vive.Values.Declarations'])
+                self.assertEqual(commands[0][1:],['build','Vive.Core.Declarations'])
                 self.assertEqual(commands[1][1:4],['env','lean','--run'])
 
     def test_non_json_or_wrong_envelope_is_not_an_interface(self):

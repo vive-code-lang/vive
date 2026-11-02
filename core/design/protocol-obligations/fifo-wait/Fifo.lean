@@ -1,4 +1,5 @@
-import Vive.LowLevelRun
+import Vive.Compiler.Scheduler
+import Vive.Runtime.Observation
 import Vive.Deadlock
 
 namespace ClosedFifo
@@ -17,15 +18,15 @@ private def recognize (image : Image Op Cut) (main : Nat) : Option ((v : UInt64)
   | _,_ => none
 
 private def admitsWait (source : String) : Bool := (do
-  let p ← LowLevel.compile source
-  let e ← LowLevel.checkExecutable p
+  let p ← (Compiler.fromSource source >>= Compiler.Scheduler.project)
+  let e ← Model.Scheduler.checkExecutable p
   return e.mainId == 0 && e.grants.slots == 1 && e.grants.ends == Channel.Rights.both &&
     !e.grants.publication && !e.grants.transaction && (recognize p.image e.mainId).isSome).toOption.getD false
 
 #guard admitsWait (include_str "receive-first.vive")
 #guard !admitsWait (include_str "send-first.vive")
 
-private def grants : LowLevel.Grants := ⟨1,.both,false,false⟩
+private def grants : Vive.Runtime.Service.Grants := ⟨1,.both,false,false⟩
 private def afterSet (v : UInt64) : Local :=
   ((System.putWord (System.initial 1) 0 v, {owned := .both}), none, none)
 /-- A checked image beginning with the observed instructions enters the receive
@@ -69,8 +70,8 @@ theorem endpoint_policy (v : UInt64) : Deadlock.typed (network v true) = true �
 /-- Project the two consecutive blocking operations from the checked image.
     The host grant, destination slot and success edges must match this closed profile. -/
 private def policyOf (source : String) : Option (Bool × Bool) := do
-  let checked ← (LowLevel.compile source).toOption
-  let entry ← (LowLevel.checkExecutable checked).toOption
+  let checked ← ((Compiler.fromSource source >>= Compiler.Scheduler.project)).toOption
+  let entry ← (Model.Scheduler.checkExecutable checked).toOption
   guard (entry.grants.slots == 1 && entry.grants.ends == Channel.Rights.both &&
     !entry.grants.publication && !entry.grants.transaction)
   let .prim (.inl (.system (.set 0 (.lit v)))) 1 1 ← fetch checked.image entry.mainId 0 | none

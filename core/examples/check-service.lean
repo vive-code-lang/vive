@@ -1,5 +1,4 @@
-import Vive.LowLevel
-import Vive.SourceFiles
+import Vive.Compiler.Scheduler
 import Vive.Standard
 
 /-! Run `lake env lean examples/check-service.lean` to compare the current
@@ -7,26 +6,26 @@ editable pilot with its Lean witness, including every opcode and edge. -/
 open Vive
 
 -- Structural comparison of both instruction trees, including scoped view bodies.
-deriving instance DecidableEq for Memory.Program, IR.WordWidth, IR.Bin, IR.Cmp, System.Op,
-  LinkProgram.Op, Interface.Settlement.Action, ProtocolLibrary.Op, AtomicLibrary.Op, IR.Instruction
+deriving instance DecidableEq for Memory.Program, Vive.Core.IR.WordWidth, Vive.Core.IR.Bin, Vive.Core.IR.Cmp, System.Op,
+  LinkProgram.Op, Interface.Settlement.Action, ProtocolLibrary.Op, AtomicLibrary.Op, Language.Instr
 
 private instance : DecidableEq (Language.Instr Standard.Op Standard.Cut) := inferInstance
 private instance : DecidableEq Standard.Ctx := inferInstance
 
 private def matchesPilot (src : String) : Bool :=
-  match StandardFrontend.compile src with
+  match Compiler.fromSource src >>= Compiler.Scheduler.project with
   | .error _ => false
   | .ok p =>
     let expected := Standard.source 713
     decide (p.image = expected.map Elaborate.SourceProc.blocks ∧
       p.core.map (fun f => (f.entry,f.exits)) = expected.map (fun f => (f.entry,f.exits))) &&
-      (LowLevel.checkExecutable p).isOk
+      (Model.Scheduler.checkExecutable p).isOk
 
 #guard matchesPilot (include_str "service.vive")
 
 private def retry := include_str "service-retry.vive"
-#guard ! (StandardFrontend.compile retry).isOk
-#guard (StandardFrontend.compile (retry.replace "transaction.submit -> finish_applied abandon_attempt"
+#guard ! (Compiler.fromSource retry).isOk
+#guard (Compiler.fromSource (retry.replace "transaction.submit -> finish_applied abandon_attempt"
   "transaction.reconcile -> finish_applied abandon_attempt")).isOk
 
 -- A module can call a word-only helper while retaining its FIFO, publication
@@ -43,7 +42,7 @@ private def checkModuleCalls : IO Unit := IO.FS.withTempDir fun dir => do
   let checkFiles := fun (a b : String) => do
     IO.FS.writeFile root a
     IO.FS.writeFile lib b
-    return StandardFrontend.compileDocument (← readSource root)
+    return (← Source.load root).modules >>= Compiler.check >>= Compiler.Scheduler.project
   let p ← IO.ofExcept (← checkFiles (withTxn caller) (withTxn helper))
   unless p.cold == #[false, true, false] do throw (IO.userError "lost cold procedure annotation")
   for (a, b) in [(caller, withTxn helper), (withTxn caller, helper)] do

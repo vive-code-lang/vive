@@ -2,7 +2,8 @@ host Byte value:word
 
 # Stage 0 begins an update, 1 supplies its priority, 2 supplies the tied
 # value, and 3 begins a create. Only a tied update needs to read its value.
-proc merge_action in stage:word priority:word incoming_priority:word current:slice.Byte incoming:slice.Byte action i byte a b size ok action:word err action:word
+proc merge_action in val stage:word val priority:word val incoming_priority:word val current:slice.Byte val incoming:slice.Byte action?:word ok action:word err action:word
+  locals i:word byte:Byte a:word b:word size:word
   set i 0
   set a 0
   set b 0

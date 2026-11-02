@@ -1,8 +1,8 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 /-! A library describes exactly where its live elements are. Its description
     may wrap, contain holes, or change after moving an element. -/
-namespace Vive.Values.SlotRanges
+namespace Vive.Core.SlotRanges
 
 open Reference
 
@@ -239,4 +239,4 @@ theorem sparse_gap_step (policy : RunPolicy) (mem : Memory) (count : Nat)
       simp [present, absent]
     · simp [present, source]
 
-end Vive.Values.SlotRanges
+end Vive.Core.SlotRanges

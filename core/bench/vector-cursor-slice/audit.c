@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 struct member { uint64_t tag; vv_owner data; };
 static uint64_t nonempty, empty, refused, payloads, no_backing, with_holes;

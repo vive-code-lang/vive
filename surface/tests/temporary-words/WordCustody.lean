@@ -1,9 +1,9 @@
 /- Independent Core review by Mogball; Apache-2.0 WITH LLVM-exception.
    Actual Core primitive lemmas, not a Surface-emitter or native-refinement proof. -/
-import Vive.Values.Reference.Primitive
+import Vive.Core.Reference.Primitive
 
 namespace TemporaryWordReview
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- Slots after keeping the selected word in its continuation and vacating its call actual. -/
 def finish (slots : Slots) (src dst : Nat) (word : UInt64) : Slots :=

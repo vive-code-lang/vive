@@ -1,13 +1,14 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def natural (s : String) : IO Nat :=
   s.toNat?.elim (throw (IO.userError s)) pure
 
 def main (args : List String) : IO Unit := do
   let [src,cases] := args | throw (IO.userError "expected source and cases")
-  let p ← IO.ofExcept (check (← readProgram src))
+  let p ← Vive.Compiler.load src
   for line in (← IO.FS.readFile cases).splitOn "\n" do
     if line.isEmpty then continue
     let [input,result] := line.splitOn " " | throw (IO.userError line)

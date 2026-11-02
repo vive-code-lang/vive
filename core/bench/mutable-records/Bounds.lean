@@ -1,8 +1,8 @@
-import Vive.Values.FixedGroupBounds
+import Vive.Core.FixedGroupBounds
 
 namespace RecordSpan
 
-open Vive.Values.FixedGroups
+open Vive.Core.FixedGroups
 
 /-- Opening by quotient bounds every later record without an overflowing product. -/
 theorem field_end (base count stride len i field bytes : Nat)

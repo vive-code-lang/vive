@@ -35,15 +35,7 @@ semantic-contract corpus at S1, followed by one runnable connector at S2.
 Its [Core interface](../../surface/CORE_INTERFACE.md) specifies how to check
 emitted source and what the typed host prototype can accept. The root
 numeric-domain prototype and Core frontend are independent implementations.
-For `.vive` text, `LowLevel.compile` parses the input and passes the document
-to `LowLevel.compileDocument`. A frontend that has resolved procedure and
-block numbers can pass a named procedure table to `LowLevel.compileSource`.
-Both routes infer block contexts and check the graph.
-The standalone `checkExecutable` entry additionally checks that both exits
-discharge the executable's owners and granted obligations.
-[Current interface](../../core/Vive/LowLevel.lean),
-[source guide](../../core/examples/README.md),
-[numeric prototype](18-domain-frontend.md).
+Core checks linked files through `Vive.Compiler.load`, parsed modules through `Vive.Compiler.check` and an in-memory source string through `Vive.Compiler.fromSource`. All three produce `Vive.Core.Checked`. The optimizer and C emitter consume the reachable checked procedures. [Compiler API](../../core/Vive/Compiler/Load.lean)
 
 ## Values, outcomes and responsibility
 
@@ -182,7 +174,7 @@ state through synchronized host operations. The proof covers accesses through
 the supplied element reference. Agreement between this model and the generated
 program is tested at the Rust boundary. Panic handling, the renderer, the Rust
 compiler and scoped threads are part of that boundary.
-[Rust emitter](../../core/Vive/ScopedTraversalRust.lean).
+[Rust emitter](../../core/bench/defradb-slices/Emit.lean).
 
 This API is callable from Core Lean and its Rust emitter is a host adapter.
 The ordinary `.vive` parser does not yet expose this traversal. Surface should
@@ -205,7 +197,7 @@ children. An active sibling still runs when the idle sibling returns an error,
 and the combined outcome is preserved. This removes unnecessary threads for
 that known case without changing the source concurrency rule.
 [View lowering](../../core/Vive/NativeViews.lean),
-[fork lowering](../../core/Vive/Values/Native/WorkerBody.lean).
+[fork lowering](../../core/Vive/Core/Native/WorkerBody.lean).
 
 ## Lowering and performance policy
 
@@ -260,18 +252,7 @@ the initial acceptance plan.
 | Resource-bearing execution | Add pull operators, callbacks and transaction/worker handoffs. Account for partial initialization, uncertain commit, cancellation and shutdown on every outcome. |
 | Product deployment | Select feature-equivalent full/lean bundles. Require independent compatibility, persistence/recovery and mixed-node tests before matched throughput, startup, RSS and deployment-size conclusions. |
 
-The direct ordering pilot passes the original Rust host views through
-`nativeRust export`. Its entry, `Vive.RustHost.compile` (originally
-`HostLeaf.compile`), invokes `Frontend.elaborate` with read-only host
-rules and renders safe Rust. Rust type checking and integration tests validate
-this route. A preservation proof for those host operations remains open.
-The ordinary `LowLevel.compileSource` entry
-accepts System values. Support for those host views at that entry still needs
-a connector. K-means exercises mutable traversal inside the pinned Rust module.
-The ordering and scoped-slice records describe the original host inputs,
-results and reproduction steps. [Host renderer](../../core/Vive/RustHost.lean),
-[ordering integration](../../core/bench/defradb-ordering/integration/direct/README.md)
-and [scoped slices](../../core/bench/defradb-slices/README.md).
+The read-only Rust exporter uses the checked Core graph for words, shared memory and host records. It admits the reachable helpers and emits the accessors required by their host schemas. Scoped traversal retains its separate model and benchmark adapter. [Core host admission](../../core/spec/SPEC.md#vc-013)
 
 The storage pilot replaces one loop in the safe LZ4 decoder used by Regolith
 0.2.1. Rust lends a mutable output slice to a synchronous Vive call. The

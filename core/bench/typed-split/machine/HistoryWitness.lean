@@ -1,9 +1,10 @@
+import Vive.Compiler.Load
 import ExchangeHistory
 import SiblingOrder
-import Vive.Values.Check
+import Vive.Core.Check
 import Vive.Frontend
 
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine TypedSplit.MachineWorker
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine TypedSplit.MachineWorker
 
 private def ticket (id : Nat) : Value := .record [.word 7, .owner id #[7,7]]
 private def ticketId : Value → Option Nat
@@ -71,7 +72,7 @@ private def checkSchedules (p : Checked) (worker : CheckedProc) : IO Unit := do
 
 def main (files : List String) : IO UInt32 := do
   for file in files do
-    let p ← IO.ofExcept (check (← readProgram file))
+    let p ← Vive.Compiler.load file
     let [worker] := p.procs.filter (fun d => d.decl.origin == "<mutslice>")
       | throw (IO.userError "expected one generated exchange worker")
     let some ⟨_⟩ := inspect worker.code.toList | throw (IO.userError (reprStr worker.code))

@@ -126,7 +126,7 @@ private theorem enough_rounds {p : Image Op Cut} {c : Config} {n : Nat}
 
 /-- After N scheduling rounds the group has actually returned. No bound on
     the number of turns inside one round or on host wall time is assumed. -/
-theorem checked_rounds {p : LowLevel.Checked} {e : LowLevel.Executable p} {n : Nat}
+theorem checked_rounds {p : Model.Scheduler.Checked} {e : Model.Scheduler.Executable p} {n : Nat}
     (admit : check p e n = .admitted) (id : Nat) (ps : List Policy) (enough : n ≤ ps.length) :
     ∃ z ts, drive p.image (initial e id) ps = some (z,ts) ∧
       run rt p.image (initial e id).1 (initial e id).2 ts = some z ∧ z.1.result?.isSome = true := by

@@ -175,7 +175,7 @@ and paired references are reviewed together.
 The proposed strongest-Core screen exposed an incorrect earlier baseline claim:
 this checked storage body cannot omit `drop data`. Actual admission rejects at
 `return ok` with `'data' must be vacant`, consistent with `checkReturn` in
-`core/Vive/Values/Check.lean`, which requires non-scalar locals to be vacant.
+`core/Vive/Core/Check.lean`, which requires non-scalar locals to be vacant.
 The explicit release therefore remains in both sides. Only admitted shorthand,
 such as a single refusal label and an ordinary private name, can shorten the
 control; implicit fault disposal does not justify implicit ordinary-return cleanup.

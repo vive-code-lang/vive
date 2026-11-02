@@ -2,7 +2,8 @@ host Byte value:word
 
 # Kinds are Int64 (0), Float32 (1), Float64 (2). Success returns the original
 # bits. Failure returns 0 for a kind mismatch, 1 for a decrement, or the width.
-proc checked_value in expected:word actual:word allow_decrement:bool data:slice.Byte result width sign infinity length i octet byte allow ok result:word err result:word
+proc checked_value in val expected:word val actual:word val allow_decrement:bool val data:slice.Byte result?:word ok result:word err result:word
+  locals width:word sign:word infinity:word length:word i:word octet:word byte:Byte allow:word
   set result 0
   eq expected actual -> same_kind mismatch
 same_kind:

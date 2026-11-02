@@ -1,7 +1,7 @@
-import Vive.Values.Reference.Operations
+import Vive.Core.Reference.Operations
 
 namespace Vive.Std.BTreeReplace
-open Vive.Values Vive.Values.Reference
+open Vive.Core Vive.Core.Reference
 
 /-- `slots.take` leaves a vacant cell at the exact index it transfers. Packing
     the candidate with the old value does not alter this table. `slots.put`

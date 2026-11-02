@@ -1,8 +1,8 @@
 import Vive.Frontend
-import Vive.Values.Run
+import Vive.Core.Run
 import Vive.DeviceGrants
 
-namespace Vive.Values.OwnedRead
+namespace Vive.Core.OwnedRead
 open Reference
 
 private def matched : Array Instr := #[
@@ -54,10 +54,10 @@ private theorem match_exec (p : Checked) (d : CheckedProc) (body : d.code = matc
   by_cases same : gen = received
   · subst received
     cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
-       IR.Cmp.eval,bind,Except.bind,pure,Except.pure] <;> rfl
+       Vive.Core.IR.Cmp.eval,bind,Except.bind,pure,Except.pure] <;> rfl
   · have h : (gen == received) = false := beq_eq_false_iff_ne.mpr same
     cases stack <;> simp [Machine.exec,Machine.advance,matched,runOp,matchingSlots,readArg,liveAt,
-       IR.Cmp.eval,h,bind,Except.bind,pure,Except.pure] <;> rfl
+       Vive.Core.IR.Cmp.eval,h,bind,Except.bind,pure,Except.pure] <;> rfl
 
 /-- The actual library comparison preserves the affine generation and chooses the
 correct exit for every pair of words and arbitrary memory and allocation policy. -/
@@ -119,7 +119,7 @@ theorem recycle_generation (p : Checked) (d : CheckedProc) (body : d.code = rene
   subst code
   by_cases room : g < 18446744073709551615 <;>
     simp [Machine.exec,Machine.advance,renewed,runOp,renewIn,renewOut,token,readArg,liveAt,
-       IR.Cmp.eval,IR.Bin.eval,room,bind,Except.bind,pure,Except.pure] <;> rfl
+       Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,room,bind,Except.bind,pure,Except.pure] <;> rfl
 
 /-- Map each public receipt procedure to the type of operation it consumes
 and to the type it returns after success. Refusal must retain the incoming state. -/
@@ -178,8 +178,8 @@ theorem one_slot_wire_budget (top : Nat) : Reactor.FitsWire 1 top ↔ top < 2^63
   simp only [Reactor.FitsWire, Nat.mul_one]
   omega
 
-end Vive.Values.OwnedRead
-#print axioms Vive.Values.OwnedRead.receipt_generation
-#print axioms Vive.Values.OwnedRead.recycle_generation
-#print axioms Vive.Values.OwnedRead.remaining_rights
-#print axioms Vive.Values.OwnedRead.one_slot_wire_budget
+end Vive.Core.OwnedRead
+#print axioms Vive.Core.OwnedRead.receipt_generation
+#print axioms Vive.Core.OwnedRead.recycle_generation
+#print axioms Vive.Core.OwnedRead.remaining_rights
+#print axioms Vive.Core.OwnedRead.one_slot_wire_budget

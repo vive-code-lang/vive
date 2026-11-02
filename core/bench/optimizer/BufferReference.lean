@@ -1,12 +1,12 @@
 import Vive.BufferExport
-import Vive.SourceFiles
+import Vive.Compiler.Scheduler
 
 open Vive
 
 /-- Run the unoptimized image from the same private input copy as the C ABI. -/
 def main (args : List String) : IO Unit := do
   let path :: name :: inputs := args | throw (IO.userError "missing source or entry")
-  let program ← IO.ofExcept (LowLevel.compileDocument (← readSource path))
+  let program ← IO.ofExcept (Compiler.Scheduler.project (← Compiler.load path))
   let entry ← IO.ofExcept (BufferExport.check program name)
   let (allocation, inputs) := match inputs with
     | "deny" :: rest => (false, rest)

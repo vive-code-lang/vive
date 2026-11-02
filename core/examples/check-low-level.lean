@@ -1,10 +1,10 @@
-import Vive.LowLevel
+import Vive.Model.Scheduler
 
 /-! A producer of low-level IR supplies named procedures with already-resolved
 labels. Run `lake env lean examples/check-low-level.lean` from `core/`. -/
 open Vive
 
-open LowLevel (Procedure Instruction)
+open Model.Scheduler (Procedure Instruction)
 
 private def heap (op : System.Op) (yes no : Nat) : Instruction := .prim (.inl (.system op)) yes no
 private def slot : Standard.Ctx := (([.vacant], {}), none, none)
@@ -16,8 +16,8 @@ private def buffer : Procedure := ⟨slot, (slot, slot), [
   .ret true]⟩
 
 private def runMain (proc : Procedure) (acquire : Bool) : Frontend.Result (Bool × Standard.Local × Standard.Shared 3) := do
-  let p ← LowLevel.compileSource [("main", proc)]
-  let e ← LowLevel.checkExecutable p
+  let p ← Model.Scheduler.certifyNamed [("main", proc)]
+  let e ← Model.Scheduler.checkExecutable p
   let turns := List.replicate 3 (⟨[], true, (acquire, true), 1, ⟨none, false⟩⟩ : Language.Turn Standard.Event)
   let some (s, g) := Language.run (Standard.runtime 1 Standard.ticket) p.image
     (.active e.mainId 0 (e.initial 5)) e.shared turns | throw "fault"
@@ -29,9 +29,9 @@ private def bufferResult (acquire : Bool) := (runMain buffer acquire).toOption.m
 
 #guard bufferResult true == some (true, [(0,0)])
 #guard bufferResult false == some (false, [])
-#guard !(LowLevel.compileSource [("main", buffer), ("main", buffer)]).isOk
+#guard !(Model.Scheduler.certifyNamed [("main", buffer), ("main", buffer)]).isOk
 
-private def coldTable := LowLevel.compileSource [("main", buffer), ("slow", buffer)] (· == "slow")
+private def coldTable := Model.Scheduler.certifyNamed [("main", buffer), ("slow", buffer)] (· == "slow")
 #guard (coldTable.toOption.map (·.cold)) == some #[false, true]
 
 -- Only the send end starts open. A direct send must take its failure edge
@@ -56,6 +56,6 @@ private def forwardPublication : Procedure :=
   let ctx : Standard.Ctx := (([], {}), some .root, none)
   ⟨ctx, (ctx, ctx), [.ret true]⟩
 
-private def forwarding := LowLevel.compileSource [("main", forwardPublication)]
+private def forwarding := Model.Scheduler.certifyNamed [("main", forwardPublication)]
 #guard forwarding.isOk
-#guard !(forwarding.bind fun p => (LowLevel.checkExecutable p).map fun _ => ()).isOk
+#guard !(forwarding.bind fun p => (Model.Scheduler.checkExecutable p).map fun _ => ()).isOk

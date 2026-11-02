@@ -126,7 +126,7 @@ def check(sanitize,directional,set_range):
                 empty_invalid += 1
             if i%113==0:
                 ref=subprocess.run([NATIVE,'reference',HERE/'bounds.vive',entry,*map(str,c),'--fuel','2000000'],text=True,capture_output=True)
-                if kind=='fault':assert ref.returncode and 'fault in value procedure' in ref.stderr
+                if kind=='fault':assert ref.returncode and 'fault in procedure' in ref.stderr
                 else:assert ref.returncode==0 and json.loads(ref.stdout)==dict(status='ok' if kind=='ok' else 'err',result=h if kind=='ok' else None),(c,ref.stdout,ref.stderr)
                 ref_count+=1
         traces=trace_histories(tmp,sanitize,directional,entry,set_range)

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-#include "values.h"
+#include "vive_core.h"
 bool vv_owned_channel_new(uint64_t *);
 bool vv_owned_channel_send(uint64_t, vv_buffer, uint64_t);
 bool vv_owned_channel_receive(uint64_t, vv_buffer *, uint64_t);

@@ -1,7 +1,8 @@
+import Vive.Compiler.Load
 import Vive.Frontend
-import Vive.Values.Run
+import Vive.Core.Run
 
-open Vive.Values Vive.Values.Reference Vive.Values.Reference.Machine
+open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
 private def residentWord : Value → Result UInt64
   | .buffer 1 xs => match xs.toList with
@@ -47,7 +48,7 @@ private def trace (p : Checked) (client : String) (handlers : List (String × St
 
 def main : List String → IO Unit
   | [source] => do
-    let checked ← IO.ofExcept (check (← readProgram source))
+    let checked ← Vive.Compiler.load source
     let client ← IO.ofExcept (findProc checked "finish_read")
     let handlers ← IO.ofExcept (["on_pending","on_late","on_ready","on_retired"].mapM fun name => do
       let target ← findProc checked name

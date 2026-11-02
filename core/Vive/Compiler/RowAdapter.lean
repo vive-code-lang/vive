@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Program
-import Vive.Values.Native.Lowering
+import Vive.Compiler.Load
+import Vive.Core.Native.Lowering
 
 namespace Vive.Compiler.RowAdapter
 
 /-- Adapt a trusted row slice to a lowered worker. The caller owns the rows
     and supplies exactly the live words and owners of the declared entry. -/
-def unit (program : Compiler.Program) (name symbol : String) (freshBanks : Bool) : Except String String := do
+def unit (program : Vive.Core.Checked) (name symbol : String) (freshBanks : Bool) : Except String String := do
   let graph ← program.reachable name
-  let l ← Values.Native.Lowering.prepare graph name ("vv_" ++ symbol ++ "_") true freshBanks
+  let l ← Core.Native.Lowering.prepare graph name ("vv_" ++ symbol ++ "_") true freshBanks
   let q ← program.entry name
   unless q.decl.args.all (fun s => s.ty == .word || s.ty == .owner) && !l.faulty.contains name do
     throw "row entry requires word or owner arguments and ordinary exits"
@@ -21,7 +21,7 @@ def unit (program : Compiler.Program) (name symbol : String) (freshBanks : Bool)
   let banks := if !l.frames.banked name then [] else [if args.isEmpty then "NULL" else rows]
   let values := l.inputs[name]?.getD []
   let actuals := args.map fun (_,i) => (if values.contains i then "" else "&") ++ s!"a{i}"
-  let target := Values.Native.procName l.layout.namePrefix l.names name
+  let target := Core.Native.procName l.layout.namePrefix l.names name
   let invoke := s!"  bool ok = {target}(" ++ String.intercalate ", " (banks ++ actuals) ++ ");"
   let outputs := args.filterMap fun (s,i) =>
     let yes := q.decl.liveOnExit true s
@@ -33,7 +33,7 @@ def unit (program : Compiler.Program) (name symbol : String) (freshBanks : Bool)
   return {unit with definitions := unit.definitions ++ [wrapper]}.render
 
 def header := String.intercalate "\n" [
-  "#include \"service-values.h\"",
+  "#include \"vive_service.h\"",
   "static vv_owner take_owner(struct vive_row *r) {",
   "  vv_owner o = {.data = r->v.owner.cells, .len = r->v.owner.length};",
   "#if VIVE_OBSERVE", "  o.issued = true; o.bank = r->bank; o.epoch = r->v.owner.epoch;", "#endif",

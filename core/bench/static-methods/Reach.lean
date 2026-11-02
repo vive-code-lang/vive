@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Values.Instantiation
+import Vive.Core.Instantiation
 
-open Vive.Values
+open Vive.Core
 
 def main : IO Unit := do
   let a : ProcInstance := ⟨"same",[.word]⟩

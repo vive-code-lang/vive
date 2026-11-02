@@ -40,7 +40,7 @@ static void observed_free(void *p) {
 #define VV_REALLOC outer_alloc
 #define VV_MALLOC child_alloc
 #define VV_FREE observed_free
-#include "values.h"
+#include "vive_core.h"
 
 int main(void) {
     vv_slots s = {0};

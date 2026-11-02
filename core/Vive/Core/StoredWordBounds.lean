@@ -1,0 +1,384 @@
+import Vive.Core.StoredWordPlan
+import Vive.Core.RangeHistory
+import Vive.Core.CopyBytes.Writes
+import Vive.Core.CopyBytes.Fields
+
+namespace Vive.Core.StoredWord
+open Reference
+
+private def Valid (facts : Bounds) (s : Slots) :=
+  ∀ i code, facts[i]? = some code → Range.word s i ≤ decode code
+
+private theorem full (x : UInt64) : x.toNat ≤ wordMax :=
+  Nat.le_of_lt_succ x.toNat_lt
+
+private theorem encode_bound (h : n ≤ cap) (wide : n ≤ wordMax) : n ≤ decode (encode cap) := by
+  unfold encode
+  split <;> assumption
+
+private theorem arg_bound (valid : Valid facts s) (read : readArg s a = .ok x) :
+    x.toNat ≤ argBound facts a := by
+  cases a with
+  | lit k =>
+    change Except.ok k = Except.ok x at read
+    cases read
+    exact Nat.le_refl _
+  | reg i =>
+    cases found : facts[i]? with
+    | none => simpa [argBound,found,decode] using full x
+    | some cap => simpa [argBound,found,Range.seen read] using valid i cap found
+
+private theorem width_fits (n : Nat) : n < 2^(width n) := by
+  by_cases zero : n = 0
+  · simp [width,zero]
+  · simpa [width,zero] using (Nat.lt_log2_self (n := n))
+
+private theorem literal_left (cmp : Cmp) (k v : UInt64) :
+    v.toNat ≤ upper cmp true (cmp.eval k v) k.toNat := by
+  have bound := v.toNat_lt
+  cases edge : cmp.eval k v <;> cases cmp <;>
+    simp_all [IR.Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
+
+private theorem literal_right (cmp : Cmp) (k v : UInt64) :
+    v.toNat ≤ upper cmp false (cmp.eval v k) k.toNat := by
+  have bound := v.toNat_lt
+  cases edge : cmp.eval v k <;> cases cmp <;>
+    simp_all [IR.Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
+
+private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
+    (rb : readArg s b = .ok y) : (fn.eval x y).toNat ≤ binBound facts fn a b := by
+  have hx := arg_bound valid ra
+  have hy := arg_bound valid rb
+  have wide := full (fn.eval x y)
+  let bits := width (max (argBound facts a) (argBound facts b))
+  have xbits : x.toNat < 2^bits :=
+    Nat.lt_of_le_of_lt (Nat.le_trans hx (Nat.le_max_left ..)) (width_fits _)
+  have ybits : y.toNat < 2^bits :=
+    Nat.lt_of_le_of_lt (Nat.le_trans hy (Nat.le_max_right ..)) (width_fits _)
+  cases fn with
+  | band =>
+    change (x &&& y).toNat ≤ min _ _
+    rw [UInt64.toNat_and]
+    exact Nat.le_min.mpr ⟨Nat.le_trans Nat.and_le_left hx,Nat.le_trans Nat.and_le_right hy⟩
+  | bor =>
+    change (x ||| y).toNat ≤ 2^bits - 1
+    rw [UInt64.toNat_or]
+    have h := Nat.or_lt_two_pow xbits ybits
+    omega
+  | xor =>
+    change (x ^^^ y).toNat ≤ 2^bits - 1
+    rw [UInt64.toNat_xor]
+    have h := Nat.xor_lt_two_pow xbits ybits
+    omega
+  | add =>
+    apply Nat.le_min.mpr ⟨wide,?_⟩
+    change (x+y).toNat ≤ _
+    rw [UInt64.toNat_add]
+    exact Nat.le_trans (Nat.mod_le ..) (Nat.add_le_add hx hy)
+  | mul =>
+    apply Nat.le_min.mpr ⟨wide,?_⟩
+    change (x*y).toNat ≤ _
+    rw [UInt64.toNat_mul]
+    exact Nat.le_trans (Nat.mod_le ..) (Nat.mul_le_mul hx hy)
+  | shl =>
+    cases b with
+    | reg => exact wide
+    | lit k =>
+      change Except.ok k = Except.ok y at rb
+      cases rb
+      apply Nat.le_min.mpr ⟨wide,?_⟩
+      simp only [IR.Bin.eval,UInt64.toNat_shiftLeft,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftLeft_eq]
+      exact Nat.le_trans (Nat.mod_le ..) (Nat.mul_le_mul_right _ hx)
+  | shr =>
+    cases b with
+    | reg =>
+      change (x >>> (y % 64)).toNat ≤ _
+      rw [UInt64.toNat_shiftRight]
+      exact Nat.le_trans (Nat.shiftRight_le ..) hx
+    | lit k =>
+      change Except.ok k = Except.ok y at rb
+      cases rb
+      simp only [binBound,IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,
+        Nat.mod_mod,Nat.shiftRight_eq_div_pow]
+      exact (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).mpr (Nat.le_trans (Nat.div_mul_le_self ..) hx)
+  | order => simp only [IR.Bin.eval,binBound]; split <;> first | decide | (split <;> decide)
+  | sub =>
+    cases a with
+    | reg => exact wide
+    | lit k =>
+      change Except.ok k = Except.ok x at ra
+      cases ra
+      simp only [binBound]
+      split
+      · rename_i noWrap
+        change (x-y).toNat ≤ _
+        rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (Nat.le_trans hy noWrap))]
+        exact Nat.le_trans (Nat.sub_le ..) hx
+      · exact wide
+  | ashr | mulHi => exact wide
+
+private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op = .ok out)
+    (chosen : learned facts op out.ok = some (slot,w)) : Range.word out.slots slot ≤ w := by
+  cases op <;> try contradiction
+  case cmp cmp a b =>
+    obtain ⟨same,x,y,left,right,edge⟩ := Range.cmp_values raw
+    cases a <;> cases b <;> simp [learned] at chosen
+    case lit.reg k j =>
+      obtain ⟨rfl,rfl⟩ := chosen
+      change Except.ok k = Except.ok x at left
+      cases left
+      rw [same, Range.seen right, edge]
+      exact Nat.le_min.mpr ⟨arg_bound valid right,literal_left ..⟩
+    case reg.lit j k =>
+      obtain ⟨rfl,rfl⟩ := chosen
+      change Except.ok k = Except.ok y at right
+      cases right
+      rw [same, Range.seen left, edge]
+      exact Nat.le_min.mpr ⟨arg_bound valid left,literal_right ..⟩
+  case set d a =>
+    obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+    obtain ⟨x,read,done⟩ := bind_ok raw
+    cases done
+    exact Nat.le_trans (Range.set_word_le _ _) (arg_bound valid read)
+  case bin fn d a b =>
+    obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+    obtain ⟨x,left,more⟩ := bind_ok raw
+    obtain ⟨y,right,done⟩ := bind_ok more
+    cases done
+    exact Nat.le_trans (Range.set_word_le _ _) (bin_bound valid left right)
+  case select fn d a b yes no =>
+    obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+    obtain ⟨x,left,more⟩ := bind_ok raw
+    obtain ⟨y,right,more⟩ := bind_ok more
+    obtain ⟨v,read,done⟩ := bind_ok more
+    cases done
+    apply Nat.le_trans (Range.set_word_le _ _)
+    by_cases h : selectsMin fn a b yes no = true
+    · rw [if_pos h]
+      obtain ⟨cmp,rfl,rfl⟩ : (fn = .lt ∨ fn = .le) ∧ yes = a ∧ no = b := by
+        cases fn <;> simp [selectsMin] at h ⊢ <;> exact h
+      have picked : v = if fn.eval x y then x else y := by
+        cases test : fn.eval x y <;> simp [test,left,right] at read ⊢ <;> exact read.symm
+      have smallest : (if fn.eval x y then x else y).toNat = min x.toNat y.toNat := by
+        rcases cmp with rfl | rfl <;> simp only [IR.Cmp.eval, decide_eq_true_eq,
+          UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> split <;> omega
+      rw [picked,smallest]
+      have leftBound := arg_bound valid left
+      have rightBound := arg_bound valid right
+      omega
+    · rw [if_neg h]
+      split at read
+      · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_left ..)
+      · exact Nat.le_trans (arg_bound valid read) (Nat.le_max_right ..)
+  case byteLoad d src idx layout =>
+    obtain ⟨v,_,next⟩ := bind_ok raw
+    obtain ⟨off,_,done⟩ := bind_ok next
+    dsimp only at done
+    split at done <;> cases done
+    · contradiction
+    · obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+      exact Nat.le_trans (Range.set_word_le _ _)
+        (UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits v m off.toNat layout))
+
+private theorem forget_valid (slots : List Nat) (outside : ∀ i code, facts[i]? = some code →
+    i ∉ slots → Range.word t i ≤ decode code) : Valid (forget facts slots) t := by
+  induction slots generalizing facts with
+  | nil => intro i code hit; exact outside i code hit (by simp)
+  | cons j rest ih =>
+    apply ih
+    intro i code hit notRest
+    by_cases same : j = i
+    · subst j
+      rw [Array.getElem?_setIfInBounds_self] at hit
+      split at hit
+      · cases hit; exact full _
+      · contradiction
+    · rw [Array.getElem?_setIfInBounds_ne same] at hit
+      exact outside i code hit (by simp [Ne.symm same,notRest])
+
+private theorem transfer_sound (valid : Valid facts s)
+    (known : ∀ i w, learned facts op ok = some (i,w) → Range.word t i ≤ w)
+    (keeps : ∀ i, ((⟨i,i,i⟩ : Range.Rule).effect ok op).sameLimit → Range.word t i = Range.word s i) :
+    Valid (transfer facts op ok) t := by
+  let kept := match Range.writtenSlots ok op with
+    | some slots => forget facts slots
+    | none => Array.replicate facts.size 0
+  have retained : Valid kept t := by
+    cases writes : Range.writtenSlots ok op with
+    | none =>
+      intro i code hit
+      simp [kept,writes,Array.getElem?_replicate] at hit
+      rw [← hit.2]; exact full _
+    | some slots =>
+      simp only [kept,writes]
+      apply forget_valid
+      intro i code hit outside
+      have survives : (Range.writtenSlots ok op).any (!·.contains i) =
+          ((⟨i,i,i⟩ : Range.Rule).effect ok op).sameLimit := by
+        cases op <;> simp [Range.Rule.effect,Range.Rule.writes,Range.writtenSlots]
+      have frame : ((⟨i,i,i⟩ : Range.Rule).effect ok op).sameLimit := by
+        rw [← survives,writes]; simp [outside]
+      rw [keeps i frame]
+      exact valid i code hit
+  cases picked : learned facts op ok with
+  | none => simpa [transfer,picked,kept] using retained
+  | some pair =>
+    obtain ⟨dst,cap⟩ := pair
+    intro i code hit
+    simp only [transfer,picked] at hit
+    change (kept.setIfInBounds dst (encode cap))[i]? = some code at hit
+    by_cases same : dst = i
+    · subst dst
+      rw [Array.getElem?_setIfInBounds_self] at hit
+      split at hit
+      · cases hit
+        exact encode_bound (known i cap picked) (full _)
+      · contradiction
+    · rw [Array.getElem?_setIfInBounds_ne same] at hit
+      exact retained i code hit
+
+private theorem call_valid (valid : Valid facts s) (other : ∀ i, i ∉ args → t[i]? = s[i]?) :
+    Valid (transfer facts (.call name types args windows) ok) t :=
+  transfer_sound valid (by intros; contradiction) (fun _ => (Range.writes other).2.2.1)
+
+private theorem loop_bound (h : n ≤ cap) (wide : n ≤ wordMax) : n ≤ loopBound cap := by
+  unfold loopBound
+  repeat' split
+  all_goals first | omega | exact wide
+
+private theorem arrival_valid (valid : Valid facts s) : Valid (arrival pc dst facts) s := by
+  unfold arrival
+  split
+  · intro i w hit
+    simp only [Array.getElem?_map] at hit
+    cases h : facts[i]? with
+    | none => simp [h] at hit
+    | some code =>
+      simp [h] at hit
+      rw [← hit]
+      cases code with
+      | zero => exact full _
+      | succ cap =>
+        change Range.word s i ≤ decode (encode (loopBound cap))
+        exact encode_bound (loop_bound (valid i _ h) (full _)) (full _)
+  · exact valid
+
+private theorem edge_sound (valid : Valid facts s) (step : Range.RawStep proc policy pc s dst t) :
+    ∃ out, (dst,out) ∈ edges proc pc facts ∧ Valid out t := by
+  cases step with
+  | jump atPC => exact ⟨arrival pc dst facts,by simp [edges,atPC],arrival_valid valid⟩
+  | @op m instr out yes no atPC raw =>
+    refine ⟨arrival pc (if out.ok then yes else no) _,?_,arrival_valid (transfer_sound valid
+      (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1))⟩
+    cases e : out.ok <;> simp [edges,atPC,e]
+  | @windowRefused _ name types args w ws yes atPC =>
+    exact ⟨arrival pc dst (transfer facts (.call name types args (w::ws)) false),by simp [edges,atPC],
+      arrival_valid (call_valid valid (fun _ _ => rfl))⟩
+  | @call yes no args name types windows atPC ok returned =>
+    refine ⟨arrival pc (if ok then yes else no) (transfer facts (.call name types args windows) ok),?_,
+      arrival_valid (call_valid valid (Range.call_other _ returned _))⟩
+    cases ok <;> simp [edges,atPC]
+
+/-- The actual successful Reference operations of a straight-line worker. -/
+inductive SuccessfulOps (policy : RunPolicy) : List Op → Slots → Slots → Prop where
+  | done : SuccessfulOps policy [] s s
+  | step (raw : runOp policy s m op = .ok out) (ok : out.ok = true)
+      (rest : SuccessfulOps policy ops out.slots t) : SuccessfulOps policy (op :: ops) s t
+
+private theorem fold_valid (run : SuccessfulOps policy ops s t) (valid : Valid facts s) :
+    Valid (ops.foldl (fun bounds op => transfer bounds op true) facts) t := by
+  induction run generalizing facts with
+  | done => exact valid
+  | step raw ok _ ih =>
+    apply ih
+    simpa only [ok] using transfer_sound valid
+      (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1)
+
+/-- Any bounds established by a caller also bound slot zero on a successful return. -/
+theorem resultBound_sound (run : SuccessfulOps policy ops s t)
+    (atEntry : ∀ i code, facts[i]? = some code → Range.word s i ≤ decode code) :
+    Range.word t 0 ≤ resultBound facts ops := by
+  let out := ops.foldl (fun bounds op => transfer bounds op true) facts
+  have valid : Valid out t := fold_valid run atEntry
+  change Range.word t 0 ≤ argBound out (.reg 0)
+  cases h : out[0]? with
+  | none => simpa [argBound,h,decode] using (full _ : Range.word t 0 ≤ wordMax)
+  | some code => simpa [argBound,h] using valid 0 code h
+
+private theorem with_bound (valid : Valid facts s) (known : Range.word s slot ≤ cap) :
+    Valid (facts.setIfInBounds slot (encode cap)) s := by
+  intro i code hit
+  by_cases same : i = slot
+  · subst i
+    rw [Array.getElem?_setIfInBounds_self] at hit
+    split at hit
+    · cases hit; exact encode_bound known (full _)
+    · contradiction
+  · rw [Array.getElem?_setIfInBounds_ne (Ne.symm same)] at hit
+    exact valid _ _ hit
+
+/-- The decoded sample and the one capture guard suffice for the store in the counted loop. -/
+theorem guarded_result_fits (mapper : CheckedProc) (run : SuccessfulOps policy ops s t)
+    (sample : Range.word s 0 ≤ inputMax) (capture : Range.word s 1 ≤ outputMax)
+    (fits : resultBound (((entry mapper).setIfInBounds 0 (encode inputMax)).setIfInBounds 1
+      (encode outputMax)) ops ≤ outputMax) : Range.word t 0 ≤ outputMax := by
+  have initial : Valid (entry mapper) s := by
+    intro i code hit
+    simp [entry,Array.getElem?_replicate] at hit
+    rw [← hit.2]; exact full _
+  exact Nat.le_trans (resultBound_sound run (with_bound (with_bound initial sample) capture)) fits
+
+private theorem join_valid (right : Valid r s) : Valid (join l r) s := by
+  intro i w found
+  simp only [join,Array.getElem?_zipWith] at found
+  cases hl : l[i]? <;> cases hr : r[i]? <;> simp [hl,hr] at found
+  subst w
+  rename_i a b
+  cases a <;> cases b <;> simp [decode] at *
+  all_goals first | exact full _ | exact Nat.le_trans (right _ _ hr) (Nat.le_max_right ..)
+
+private theorem register_bound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.bound? pc j = some cap) (value : readArg s (.reg j) = .ok w) : w.toNat ≤ cap := by
+  cases plan with
+  | none => contradiction
+  | some c =>
+    obtain ⟨start,trace⟩ := reach.history
+    have initialOK : Valid (entry proc) start := by
+      intro i code found
+      simp [entry,Array.getElem?_replicate] at found
+      rw [← found.2]
+      exact full _
+    obtain ⟨facts,found,correct⟩ := Analysis.facts_on_visit c.closed initialOK
+      (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) edge_sound (Range.history_visit trace)
+    change (c.table[pc]?).join = some facts at found
+    change ((c.table[pc]?).join.bind fun fs => (fs[j]?).map decode) = some cap at hit
+    rw [found] at hit
+    cases atSlot : facts[j]? with
+    | none => simp [atSlot] at hit
+    | some code =>
+      simp [atSlot] at hit
+      simpa [← hit,Range.seen value] using correct j code atSlot
+
+/-- A reachable word has the compiler's upper bound after any loop backedge,
+    refused window or ordinary call return. -/
+theorem Plan.upper_bound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.upper? pc a = some cap) (value : readArg s a = .ok w) : w.toNat ≤ cap := by
+  cases a with
+  | lit k =>
+    change Except.ok k = Except.ok w at value
+    cases value
+    exact Nat.le_of_eq (Option.some.inj hit)
+  | reg j => exact register_bound plan reach hit value
+
+theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.admits pc arg layout = true) (value : readArg s arg = .ok w) : w ≤ layout.maxValue := by
+  cases arg with
+  | lit => contradiction
+  | reg j =>
+    cases found : plan.bound? pc j with
+    | none => simp [Plan.admits,found] at hit
+    | some cap =>
+      simp [Plan.admits,found] at hit
+      exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (register_bound plan reach found value) hit)
+
+end Vive.Core.StoredWord

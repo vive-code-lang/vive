@@ -1,0 +1,64 @@
+import Vive.Identifier
+import Vive.Core.Foreign.Parameters
+
+/-! C parameter lists and declarations shared by native workers and host wrappers. -/
+namespace Vive.Core.Native
+
+/-- Use (void) for a C11 prototype with no parameters. -/
+def HostABI.cParameters (parameters : List String) : String :=
+  if parameters.isEmpty then "void" else String.intercalate ", " parameters
+
+private def recordTag (symbol : String) (position : Nat) : String :=
+  s!"vv_foreign_{symbol}_out{position}"
+
+def foreignField (name : String) (index : Nat) : String :=
+  if Identifier.valid name then "out_" ++ name else "out" ++ toString index
+
+def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
+  match param with
+  | .wordIn | .wordOut => "uint64_t"
+  | .bufferIn | .bufferOut => "vv_buffer"
+  | .readBytes => "vv_bytes"
+  | .writeBytes => "vv_mutbytes"
+  | .recordOut _ => "struct " ++ recordTag symbol position
+
+private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
+  HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
+    let ty := foreignObjectType p symbol i
+    match p with
+    | .wordIn | .bufferIn => [ty]
+    | .wordOut | .bufferOut | .recordOut _ => [ty ++ " *"]
+    | .readBytes => ["const uint8_t *", "size_t"]
+    | .writeBytes => ["uint8_t *", "size_t"])
+
+private def recordDefinitions (symbol : String) (params : List Foreign.Param) : String :=
+  String.join <| params.zipIdx.filterMap fun (p,i) => do
+    let .recordOut fields := p | none
+    let tag := recordTag symbol i
+    let names := fields.zipIdx.map fun (name,n) => foreignField name n
+    -- Equal declarations share their definition. Different layouts for the same
+    -- tag must also be diagnosed when separately issued headers meet in C.
+    let guardName := names.foldl (fun g n => s!"{g}_{n.length}_{n}") ("VV_DEFINED_" ++ tag)
+    let members := names.map fun n => "  uint64_t " ++ n ++ ";"
+    return String.intercalate "\n" (["#ifndef " ++ guardName, "#define " ++ guardName, "struct " ++ tag ++ " {"] ++
+      members ++ ["};", "#endif", ""])
+
+def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
+  recordDefinitions symbol params ++ s!"extern bool {symbol}({foreignParams symbol params});"
+
+def foreignTypeCheck (symbol : String) (params : List Foreign.Param) : String :=
+  recordDefinitions symbol params ++
+    s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams symbol params}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
+
+def providerHeaderStart (symbol : String) : String :=
+  s!"/* Vive foreign providers for {symbol} */\n"
+
+def providerHeader? (symbol : String) (providers : List (String × List Foreign.Param)) : Option String := do
+  let records := providers.filter fun (_,params) => params.any (· matches .recordOut _)
+  guard (!records.isEmpty)
+  let hasBuffers := records.any fun (_,params) => params.any fun p => p == .bufferIn || p == .bufferOut
+  let includes := if hasBuffers then "#include \"vive_core.h\"\n" else "#include <stdbool.h>\n#include <stdint.h>\n"
+  let declarations := records.map fun (name,params) => foreignPrototype name params
+  return providerHeaderStart symbol ++ includes ++ String.intercalate "\n" declarations ++ "\n"
+
+end Vive.Core.Native

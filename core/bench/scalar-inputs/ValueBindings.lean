@@ -1,7 +1,8 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 import Vive.Frontend
 
-open Vive.Values
+open Vive.Core
 
 private def signature (p : Checked) (root : String) : Result (List (String × Ty × Bool × Bool × Bool × Bool)) := do
   let some proc := p.procs.find? (·.decl.name == root) | throw s!"missing '{root}'"
@@ -11,7 +12,7 @@ private def signature (p : Checked) (root : String) : Result (List (String × Ty
 
 def main (args : List String) : IO UInt32 := do
   let [path] := args | return (2 : UInt32)
-  let p ← IO.ofExcept <| check (← readProgram path)
+  let p ← Vive.Compiler.load path
   let original ← IO.ofExcept <| signature p "advance"
   let specialized ← IO.ofExcept <| lowerKeys p "advance"
   let again ← IO.ofExcept <| lowerKeys specialized "advance"

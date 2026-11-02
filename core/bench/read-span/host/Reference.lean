@@ -1,9 +1,10 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram "bench/read-span/host/entries.vive"))
+  let p ← Vive.Compiler.load "bench/read-span/host/entries.vive"
   let data : Array UInt64 := #[111,0xffffffffffffffff,9,81,222]
   let view := data.toSubarray 1 4
   for (v,n) in [(view,3),(data.toSubarray 4 4,0)] do

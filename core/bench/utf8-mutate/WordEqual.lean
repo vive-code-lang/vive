@@ -1,7 +1,8 @@
-import Vive.Values.Run
-import Vive.Values.RangeReference
+import Vive.Compiler.Load
+import Vive.Core.Run
+import Vive.Core.RangeReference
 
-open Vive.Values
+open Vive.Core
 
 private theorem sharedReads {left right : Result (Array UInt64)}
     {write : Array UInt64 → Array UInt64 → Reference.Slots}
@@ -26,7 +27,7 @@ theorem word_comparison_frame
 
 def main (args : List String) : IO Unit := do
   let [source, tape] := args | throw (IO.userError "expected word comparison source and tape")
-  let program ← IO.ofExcept (check (← readProgram source))
+  let program ← Vive.Compiler.load source
   let mut count := 0
   for line in (← IO.FS.readFile tape).trim.splitOn "\n" do
     let [mode, a, n, b, m, denied, ok, attempts, wanted] ←

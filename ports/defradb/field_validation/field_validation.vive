@@ -2,7 +2,8 @@ host Field presence:word nillable:word compatible:word array:word size:word leng
 
 # Field.presence is missing (0), null (1), or present (2). Ask for compatibility
 # only after the name and presence checks. A length of u64::MAX means uncounted.
-proc field_validation in name:str doc_id:str field:Field action fact rule ok action:word err action:word
+proc field_validation in val name:str val doc_id:str val field:Field action?:word ok action:word err action:word
+  locals fact:word rule:word
   set fact 0
   set rule 0
   str-eq name doc_id -> accept lookup

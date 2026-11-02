@@ -1,9 +1,10 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 def main : IO Unit := do
-  let p ← IO.ofExcept (check (← readProgram "bench/packed-bytes/probe.vive"))
+  let p ← Vive.Compiler.load "bench/packed-bytes/probe.vive"
   let mut cases := 0
   for n in [0,1,7,8,9,16,31,64,65] do
     for start in [0,3,7] do

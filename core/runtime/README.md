@@ -20,9 +20,9 @@ speedup from this change; it preserves information for general optimization.
 | --- | --- |
 | Vector, map, set, deque and other collection algorithms | [`../std/`](../std/) |
 | Structural key algorithms | [`../std/structural_keys.vive`](../std/structural_keys.vive) |
-| Packed-byte map elaboration to checked source | [`../Vive/Values/ByteMap.lean`](../Vive/Values/ByteMap.lean) |
-| Typed layouts, structural disposal and native instruction rendering | [`../Vive/Values/`](../Vive/Values/) |
-| Allocation, initialized storage and host view admission | [`values.h`](values.h), [`allocation.h`](allocation.h) |
+| Packed-byte map elaboration to checked source | [`../Vive/Core/ByteMap.lean`](../Vive/Core/ByteMap.lean) |
+| Typed layouts, structural disposal and native instruction rendering | [`../Vive/Core/`](../Vive/Core/) |
+| Allocation, initialized storage and host view admission | [`vive_core.h`](vive_core.h), [`allocation.h`](allocation.h) |
 | System-machine storage, saved words and thread launch | [`runtime.c`](runtime.c), [`runtime.h`](runtime.h) |
 | Linked channel, publication and transaction adapters | [`channel.h`](channel.h), [`publication.h`](publication.h), [`transaction.h`](transaction.h) |
 

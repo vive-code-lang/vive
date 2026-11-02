@@ -1,4 +1,4 @@
-import Vive.IR.Word
+import Vive.Core.IR.Word
 import Vive.Language
 import Vive.BitCount
 import Vive.SystemViewCheck
@@ -13,9 +13,9 @@ def shape (x : State) : Ctx := x.map (Val.kind ∘ Row.val)
 def banks (x : State) := x.map Row.bank
 def initial (n : Nat) : State := (List.range n).map Row.empty
 
-export IR (Arg Cmp)
+export Vive.Core.IR (Arg Cmp)
 
-abbrev Bin := IR.Bin
+abbrev Bin := Vive.Core.IR.Bin
 
 def trailingZeros (v : Word) : Word :=
   BitEnd.low.count v
@@ -24,11 +24,11 @@ def getWord? (x : State) (i : Nat) : Option Word := do
   let r ← x[i]?
   match r.val with | .word v => some v | _ => none
 
-def _root_.Vive.IR.Arg.eval (x : State) : Arg → Option Word
+def _root_.Vive.Core.IR.Arg.eval (x : State) : Arg → Option Word
   | .lit v => some v
   | .reg i => getWord? x i
 
-def _root_.Vive.IR.Arg.typed (t : Ctx) : Arg → Bool
+def _root_.Vive.Core.IR.Arg.typed (t : Ctx) : Arg → Bool
   | .lit _ => true
   | .reg i => t[i]? == some .word
 

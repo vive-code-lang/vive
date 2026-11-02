@@ -1,5 +1,5 @@
-#ifndef VIVE_VALUES_H
-#define VIVE_VALUES_H
+#ifndef VIVE_CORE_H
+#define VIVE_CORE_H
 
 #include <stdbool.h>
 #include <stddef.h>

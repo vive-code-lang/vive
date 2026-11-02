@@ -22,37 +22,26 @@ def main():
                     ops.append(('add', rng.randrange(7), j+1))
                 else:
                     ops.append(('test', rng.randrange(13), j+1, rng.randrange(n+1)))
-            source = ['proc review in result:word tick:word ok result:word err result:word', '  jump L0']
+            source = ['proc review in result:word tick:word out?:word ok = out err =', '  jump L0']
             for j, op in enumerate(ops):
                 source += [f'L{j}:', '  add tick tick 1', f'  le tick 16 -> B{j} L{n}', f'B{j}:']
                 if op[0] == 'add':
                     source += [f'  add result result {op[1]}', f'  jump L{op[2]}']
                 else:
                     source += [f'  lt result {op[1]} -> L{op[2]} L{op[3]}']
-            source += [f'L{n}:', '  return ok', 'end']
+            source += [f'L{n}:', '  set out result', '  return ok', 'end']
             path = work / f'flow{k}.vive'
             path.write_text('\n'.join(source)+'\n')
             cases.append((path, ops))
-        driver = work / 'Review.lean'
-        driver.write_text('''import Vive.RustHost
-
-def main (args : List String) : IO UInt32 := do
-  for name in args do
-    match Vive.RustHost.compile (← IO.FS.readFile name) "review" with
-    | .ok code => IO.FS.writeFile (name ++ ".rs") code
-    | .error err => IO.eprintln s!"{name}: {err}"
-  return 0
-''')
-        rendered = subprocess.run(['lake','env','lean','--run',str(driver),*(str(p) for p,_ in cases)], cwd=CORE, text=True, capture_output=True, check=True)
+        entries = [arg for path, _ in cases for arg in (str(path), 'review', str(path)+'.rs')]
+        subprocess.run([str(CORE/'.lake/build/bin/nativeRust'), 'export-many', *entries], cwd=CORE, check=True)
         source, tests = [], []
         admitted = 0
         for path, ops in cases:
             generated = Path(str(path)+'.rs')
-            if not generated.exists():
-                continue
             admitted += 1
             name = path.stem
-            source.append(f'mod {name} {{ include!("{generated}"); pub struct Test; impl Host for Test {{}} }}')
+            source.append(f'mod {name} {{ include!("{generated}"); }}')
             for value in [0,1,2,4,5,7,8,12,13,19,100,2**64-1]:
                 for initial_tick in [0,16,2**64-2]:
                     result, tick, pc = value, initial_tick, 0
@@ -66,7 +55,7 @@ def main (args : List String) : IO UInt32 := do
                             pc = op[2]
                         else:
                             pc = op[2] if result < op[1] else op[3]
-                    tests.append(f'assert_eq!({name}::evaluate::<{name}::Test>({value}u64,{initial_tick}u64),(true,{result}u64),"{name} {value} {initial_tick}");')
+                    tests.append(f'assert_eq!({name}::evaluate({value}u64,{initial_tick}u64),Some({result}u64),"{name} {value} {initial_tick}");')
         source += ['fn main() {', *tests, '}']
         program = work / 'main.rs'
         program.write_text('\n'.join(source))

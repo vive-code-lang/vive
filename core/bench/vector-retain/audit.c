@@ -1,5 +1,5 @@
 #include "../owned-vector/owner_trace.h"
-#include "values.h"
+#include "vive_core.h"
 
 static const vv_owner *backing;
 static unsigned snapshots, probes, kept, survivors[trace_capacity], earlier_drops[trace_capacity];

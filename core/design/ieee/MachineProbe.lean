@@ -1,6 +1,7 @@
-import Vive.Values.Run
+import Vive.Compiler.Load
+import Vive.Core.Run
 
-open Vive.Values
+open Vive.Core
 
 private def input (s : String) : Option HostInput := do
   if s.startsWith "b:" || s.startsWith "m:" then
@@ -19,7 +20,7 @@ private def render (bytes : ByteArray) :=
     calls. One line contains an entry name followed by its host inputs. -/
 def main (paths : List String) : IO Unit := do
   let [path] := paths | throw (IO.userError "expected one linked Vive program")
-  let checked ← IO.ofExcept <| check (← readProgram path)
+  let checked ← Vive.Compiler.load path
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
   repeat

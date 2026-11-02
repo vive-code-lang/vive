@@ -1,7 +1,8 @@
-import Vive.Values.Check
-import Vive.Values.PackedLane
+import Vive.Compiler.Load
+import Vive.Core.Check
+import Vive.Core.PackedLane
 import Vive.Frontend
-open Vive.Values
+open Vive.Core
 
 private def checkEntry (p : Checked) (f : CheckedProc) (plan : PackedLane.Plan p f) : IO Nat := do
   let .step _ body finish := f.code[plan.head]! | throw (IO.userError "expected map header")
@@ -26,7 +27,7 @@ private def checkEntry (p : Checked) (f : CheckedProc) (plan : PackedLane.Plan p
 
 def main (args : List String) : IO Unit := do
   let [file] := args | throw (IO.userError "expected source")
-  let p ← IO.ofExcept (check (← readProgram file))
+  let p ← Vive.Compiler.load file
   let mut controls := 0
   for f in p.procs do
     let name := f.decl.name

@@ -123,7 +123,7 @@ def main(args):
             expected.append(10 + start + index if ok else None)
         lines = [str(v) if v is not None else 'err' for v in expected]
         data = ''.join(f'{a} {b} {c}\n' for a, b, c in cases)
-        host_module = CORE / '.lake/build/lib/lean/Vive/Values/Reference/Host.olean'
+        host_module = CORE / '.lake/build/lib/lean/Vive/Core/Reference/Host.olean'
         if shutil.which('lake') and host_module.is_file():
             reference = accepted(['lake', 'env', 'lean', '--run', HERE / 'Reference.lean', source],
                                  cwd=CORE, input=data).splitlines()
