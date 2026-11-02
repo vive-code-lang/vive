@@ -1,0 +1,25 @@
+[
+  {
+    "id": "stdlib-nested-rotation-instructions",
+    "source": "58982583e11e74c59395f68988394822741f2623:core/bench/typed-slice-loans/lexical/profile_rotation.py",
+    "title": "Nested mutable slice rotation over words and owners",
+    "metrics": [
+      "guest instructions during outer split and child rotation",
+      "paired elapsed nanoseconds during the same operation"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/nested_rotation/README.md",
+      "benchmarks/studies/stdlib/nested_rotation/original.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/nested-rotation.json.gz",
+      "benchmarks/results/2026-11-02-history/nested-rotation.md"
+    ],
+    "scope": "The original Vive and Rust 1.88 programs split a prepared buffer and rotate the selected child left or right. Four inputs cover zero, one, half and one-from-end distances. --full restores all 32 inputs and their 64 original marks. --shipping compares frozen b5/c601, Clang++ std::rotate and Rust on the same marked inputs. --elapsed pairs six large child rotations, including a checked swap of equal halves.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/nested_rotation/run.py"
+      ]
+    }
+  }
+]

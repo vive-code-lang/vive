@@ -607,7 +607,8 @@
     "evidence": [
       "core/bench/typed-slice-loans/lexical/README.md",
       "core/bench/typed-slice-loans/lexical/rotation_cost.vive.in",
-      "core/bench/typed-slice-loans/lexical/rotation_meter.rs"
+      "core/bench/typed-slice-loans/lexical/rotation_meter.rs",
+      "benchmarks/coverage/stdlib-nested-rotation.json"
     ],
     "cases": [
       "std-slice-rotate-words-one-left",
@@ -617,7 +618,10 @@
       "std-slice-rotate-owners-half-right",
       "std-slice-rotate-owners-uneven-left"
     ],
-    "scope": "Inner-region timings on the original split/rotate operations. The release profile records guest instructions."
+    "scope": "The native cases time 256/257-resident split and rotation regions. stdlib-nested-rotation-instructions reproduces the 64 original marks on 4,096/49,152-resident children, and compares the frozen Vive compilers, Clang++ and Rust inside that same operation.",
+    "studies": [
+      "stdlib-nested-rotation-instructions"
+    ]
   },
   {
     "source": "core/bench/slice-bound-sort/owners.vive",

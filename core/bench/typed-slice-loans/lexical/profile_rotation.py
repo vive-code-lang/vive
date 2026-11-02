@@ -14,13 +14,9 @@ def run(args):
     return subprocess.run(args,text=True,check=True,stdout=subprocess.PIPE).stdout
 
 
-def profile(out):
-    out.mkdir()
-    cc,rust=os.environ['CC'],os.environ['RUSTC']
-    version=run([rust,'--version']).strip()
-    assert version.startswith('rustc 1.88.0 ')
-    template=(HERE/'rotation_cost.vive.in').read_text()
-    program='import '+os.path.relpath(CORE/'std/slice_rotate.vive',out)+'\n'
+def checked_objects(out, core, library, inputs, cc):
+    template=(inputs/'rotation_cost.vive.in').read_text()
+    program='import '+os.path.relpath(library,out)+'\n'
     program+='''private foreign trusted nounwind proc mark c rotation_meter in active:word ok = err =
 private proc rotate_suffix<T> in left:mutslice<T> right:mutslice<T> amount:word direction:word ok = err =
   eq direction 0 -> forward backward
@@ -39,16 +35,30 @@ end
     for kind in ('words','boxes'):
         entry='rotate_'+kind
         unit=out/(entry+'.c')
-        unit.write_text(run([CORE/'.lake/build/bin/nativeC','export',src,entry,'vive_'+entry,'--trust-foreign-module',src]))
+        unit.write_text(run([core/'.lake/build/bin/nativeC','export',src,entry,'vive_'+entry,'--trust-foreign-module',src]))
         obj=out/(entry+'.o')
-        run([cc,'-O3','-march=x86-64-v3','-std=c11','-I',CORE/'runtime','-c',unit,'-o',obj])
+        run([cc,'-O3','-march=x86-64-v3','-std=c11','-I',core/'runtime','-c',unit,'-o',obj])
         objs.append(obj)
+    return objs
+
+
+def link_client(out, inputs, cc, rust, objects, link_args=()):
     marker=out/'marker.o'
-    run([cc,'-O3','-c',HERE/'rotation_meter.c','-o',marker])
-    run(['ar','rcs',out/'librotation.a',*objs,marker])
+    run([cc,'-O3','-c',inputs/'rotation_meter.c','-o',marker])
+    run(['ar','rcs',out/'librotation.a',*objects,marker])
     client=out/'client'
-    run([rust,'--edition=2024','-O','-Ctarget-cpu=x86-64-v3','-Clinker='+cc,HERE/'rotation_meter.rs',
-         '-L','native='+str(out),'-l','static=rotation','-o',client])
+    run([rust,'--edition=2024','-O','-Ctarget-cpu=x86-64-v3','-Clinker='+cc,inputs/'rotation_meter.rs',
+         '-L','native='+str(out),'-l','static=rotation',*link_args,'-o',client])
+    return client
+
+
+def profile(out):
+    out.mkdir()
+    cc,rust=os.environ['CC'],os.environ['RUSTC']
+    version=run([rust,'--version']).strip()
+    assert version.startswith('rustc 1.88.0 ')
+    objects=checked_objects(out, CORE, CORE/'std/slice_rotate.vive', HERE, cc)
+    client=link_client(out, HERE, cc, rust, objects)
     rows=[]
     for n in (4096,65536):
         outer=0 if n==4096 else n//4
