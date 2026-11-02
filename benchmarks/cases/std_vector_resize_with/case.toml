@@ -1,0 +1,33 @@
+source = "core/bench/vector-resize/cost.vive.in"
+source_builder = "source.py"
+procedure = "resize_cost"
+description = "Resize with a word producer, count its calls, and drain the final vector."
+evidence = "core/bench/vector-resize/README.md"
+cpp_symbol = "cpp_vector_resize"
+rust_symbol = "bench_vector_resize"
+cpp = "benchmarks/cases/std_vector_common/predicates.cpp"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+
+[files]
+"historical.rs" = "core/bench/vector-resize/cost.rs"
+
+[[cases]]
+name = "vector-resize-one"
+shape = "vector-resize-one"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "vector-resize-spare"
+shape = "vector-resize-spare"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "vector-resize-shrink"
+shape = "vector-resize-shrink"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2

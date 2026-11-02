@@ -1,0 +1,49 @@
+source = "core/bench/sequence-shrink/lifecycle.vive.in"
+source_builder = "source.py"
+procedure = "seq_vector_owner"
+description = "Check five shrink modes on a 4,096-slot collection, including empty fit and both reserve floors, then drain the original residents."
+evidence = "core/bench/sequence-shrink/README.md"
+cpp = "benchmarks/cases/std_vector_common/shrink.cpp"
+rust = "core/bench/sequence-shrink/clock.rs"
+cpp_symbol = "run_seq_vector_owner"
+rust_symbol = "run_seq_vector_owner"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+
+[files]
+"word_ring.hpp" = "benchmarks/cases/std_queue_common/word_ring.hpp"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+
+[[cases]]
+name = "sequence-shrink-vector-owner"
+shape = "sequence-shrink-vector-owner"
+unit = "live element"
+units_per_call = 2048
+probe_calls = 4
+
+[[cases]]
+name = "sequence-shrink-vector-owner-sparse"
+shape = "sequence-shrink-vector-owner-sparse"
+unit = "live element"
+units_per_call = 256
+probe_calls = 4
+
+[[cases]]
+name = "sequence-shrink-vector-owner-floor"
+shape = "sequence-shrink-vector-owner-floor"
+unit = "live element"
+units_per_call = 2048
+probe_calls = 4
+
+[[cases]]
+name = "sequence-shrink-vector-owner-full-floor"
+shape = "sequence-shrink-vector-owner-full-floor"
+unit = "live element"
+units_per_call = 2048
+probe_calls = 4
+
+[[cases]]
+name = "sequence-shrink-vector-owner-empty"
+shape = "sequence-shrink-vector-owner-empty"
+unit = "empty collection"
+units_per_call = 1
+probe_calls = 4

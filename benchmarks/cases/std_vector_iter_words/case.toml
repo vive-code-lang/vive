@@ -1,0 +1,35 @@
+source = "core/bench/vector-iteration/iter_words.vive"
+procedure = "iter_words_run"
+description = "Consume a vector from the back or from both ends, hashing each yielded value."
+evidence = "core/bench/vector-iteration/README.md"
+cpp_symbol = "run_iter_words"
+rust_symbol = "run_iter_words"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+cpp_standard = "c++20"
+
+[files]
+"src/controls.cpp" = "core/bench/vector-iteration/controls.cpp"
+"src/controls.rs" = "core/bench/vector-iteration/controls.rs"
+"owned-collections/word_hash.h" = "core/bench/owned-collections/word_hash.h"
+"owned-collections/word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+
+[[cases]]
+name = "vector-iter-words-back"
+shape = "vector-iter-words-back"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-iter-words-both"
+shape = "vector-iter-words-both"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-iter-words-collect"
+shape = "vector-iter-words-collect"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4

@@ -1,0 +1,23 @@
+source = "core/bench/vector-truncate/workload.vive"
+procedure = "cut_word"
+description = "Truncate or clear a vector and refill its retained capacity."
+evidence = "core/bench/vector-truncate/README.md"
+cpp_symbol = "run_cut_word"
+rust_symbol = "run_cut_word"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+cpp = "benchmarks/cases/std_vector_common/lifecycle_controls.cpp"
+rust = "core/bench/vector-truncate/clock.rs"
+
+[[cases]]
+name = "vector-truncate-word"
+shape = "vector-truncate-word"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-clear-refill-word"
+shape = "vector-clear-refill-word"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4

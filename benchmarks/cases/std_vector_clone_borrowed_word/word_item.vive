@@ -1,0 +1,14 @@
+proc make_item in tag:word item?:word ok = item err =
+  set item tag
+  return ok
+end
+proc assign_item in old:word seed:ref<word> kind:word ok = err =
+  ref.word old seed
+  return ok
+end
+proc settle in item:word h:word ok h err h
+  mul h h 33
+  add h h item
+  drop item
+  return ok
+end

@@ -1,0 +1,34 @@
+source = "core/bench/sequence-resize/workload.vive.in"
+source_builder = "source.py"
+procedure = "resize_trace"
+description = "Resize from a repeated seed or producer, then return the complete vector or wrapped deque."
+evidence = "core/bench/sequence-resize/README.md"
+cpp_symbol = "bench_resize_frame"
+rust_symbol = "bench_resize_frame"
+rust_cfg = ["ring"]
+support = ["benchmarks/cases/std_vector_common/frame.hpp", "benchmarks/cases/std_vector_common/frame_models.hpp"]
+
+[files]
+"historical.cpp" = "core/bench/sequence-resize/cost.cpp"
+"historical.rs" = "core/bench/sequence-resize/cost.rs"
+
+[[cases]]
+name = "sequence-deque-word-seed-spare"
+shape = "sequence-deque-word-seed-spare"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "sequence-deque-word-seed-grow"
+shape = "sequence-deque-word-seed-grow"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "sequence-deque-word-generate"
+shape = "sequence-deque-word-generate"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2

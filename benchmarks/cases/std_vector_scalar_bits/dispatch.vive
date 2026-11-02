@@ -1,0 +1,14 @@
+proc extend_bits in input:bytes out:mutbytes kind:word n:word cap:word first:word stop:word result?:word ok = result err =
+  eq kind 0 -> word check_float
+word:
+  call extend_word input out n cap first stop result ?
+  return ok
+check_float:
+  eq kind 1 -> single double
+single:
+  call extend_f32 input out n cap first stop result ?
+  return ok
+double:
+  call extend_f64 input out n cap first stop result ?
+  return ok
+end

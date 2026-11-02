@@ -1,0 +1,16 @@
+source = "core/bench/vector-shifts/swap_edits.vive"
+procedure = "swap_edits_run"
+description = "Move nested owning records through 64 indexed edits and digest final order."
+evidence = "core/bench/vector-shifts/README.md"
+cpp_symbol = "run_swap_edits"
+rust_symbol = "run_swap_edits"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+cpp = "core/bench/vector-shifts/controls.cpp"
+rust = "core/bench/vector-shifts/controls.rs"
+
+[[cases]]
+name = "vector-index-swap"
+shape = "vector-index-swap"
+unit = "indexed edit"
+units_per_call = 64
+probe_calls = 4

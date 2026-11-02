@@ -1,0 +1,44 @@
+source = "core/bench/vector-transfer/workload.vive"
+procedure = "transfer_owner"
+description = "Transfer vector elements by append, split or reservation followed by refill."
+evidence = "core/bench/vector-transfer/README.md"
+cpp_symbol = "run_transfer_owner"
+rust_symbol = "run_transfer_owner"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+cpp = "benchmarks/cases/std_vector_common/lifecycle_controls.cpp"
+rust = "core/bench/vector-transfer/clock.rs"
+
+[[cases]]
+name = "vector-append-owner-spare"
+shape = "vector-append-owner-spare"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-append-owner-grow"
+shape = "vector-append-owner-grow"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-split-owner"
+shape = "vector-split-owner"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-reserve-owner"
+shape = "vector-reserve-owner"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-reserve-exact-owner"
+shape = "vector-reserve-exact-owner"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4

@@ -1,0 +1,26 @@
+source = "core/bench/vector-flatten/measure.vive"
+source_builder = "source.py"
+procedure = "measure_flatten"
+description = "Build typed fixed-width rows, flatten their backing allocation, and digest every word."
+evidence = "core/bench/vector-flatten/README.md"
+cpp_symbol = "cpp_vector_flatten"
+rust_symbol = "bench_vector_flatten"
+cpp = "benchmarks/cases/std_vector_common/predicates.cpp"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp", "benchmarks/cases/std_vector_common/markers.c"]
+
+[files]
+"measure.rs" = "core/bench/vector-flatten/measure.rs"
+
+[[cases]]
+name = "vector-flatten-width-three"
+shape = "vector-flatten-width-three"
+unit = "row"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "vector-flatten-width-eight"
+shape = "vector-flatten-width-eight"
+unit = "row"
+units_per_call = 4096
+probe_calls = 2

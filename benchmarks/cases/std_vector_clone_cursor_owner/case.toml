@@ -1,0 +1,27 @@
+source = "core/bench/clone-from-slice/owners.vive"
+procedure = "clone_case"
+description = "Clone a source slice into an existing interval, reporting every source and destination resident."
+evidence = "core/bench/clone-from-slice/README.md"
+cpp_symbol = "bench_clone_frame"
+rust_symbol = "bench_clone_frame"
+cpp = "benchmarks/cases/std_vector_common/clone_frame.cpp"
+rust = "benchmarks/cases/std_vector_common/clone_frame.rs"
+support = ["benchmarks/cases/std_vector_common/frame.hpp", "benchmarks/cases/std_vector_common/frame_models.hpp", "benchmarks/cases/std_vector_common/markers.c"]
+
+[files]
+"clone-source.cpp" = "core/bench/clone-from-slice/cost.cpp"
+"clone-source.rs" = "core/bench/clone-from-slice/cost.rs"
+
+[[cases]]
+name = "vector-clone-cursor-reuse"
+shape = "vector-clone-cursor-reuse"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "vector-clone-cursor-replace"
+shape = "vector-clone-cursor-replace"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2

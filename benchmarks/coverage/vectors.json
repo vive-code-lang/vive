@@ -1,0 +1,861 @@
+[
+  {
+    "source": "core/bench/owned-vector/README.md",
+    "title": "Growing and pre-reserved vectors of owned records",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/owned-vector/README.md",
+      "core/bench/owned-vector/timings.tsv",
+      "core/bench/owned-vector/allocations.tsv",
+      "core/bench/owned-vector/workload.vive",
+      "core/bench/owned-vector/records.cpp",
+      "core/bench/owned-vector/records.rs"
+    ],
+    "cases": [
+      "vector-owned-grow",
+      "vector-owned-reserved"
+    ],
+    "scope": "Direct whole-call replay at 4,096 records. The native loop pushes tagged two-word owners, pops half and destroys the rest. The archived Linux cohort also times 65,536 records and counts allocator and payload calls separately."
+  },
+  {
+    "source": "core/bench/vector-shifts/README.md",
+    "title": "Ordered and swap removal of nested owning records",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-shifts/RESULTS.md",
+      "core/bench/vector-shifts/results/timings.tsv",
+      "core/bench/vector-shifts/results/allocations.tsv",
+      "core/bench/vector-shifts/source-loops/timings.tsv",
+      "core/bench/vector-shifts/library-loops/timings.tsv",
+      "core/bench/vector-shifts/fieldwise/timings.tsv"
+    ],
+    "cases": [
+      "vector-index-ordered",
+      "vector-index-swap"
+    ],
+    "scope": "The released workload builds 4,096 nested records, moves them through 64 permuted edits and observes the final order. Historical source-loop, library-loop and fieldwise compilers ran the same operations at two sizes, including repeated front edits."
+  },
+  {
+    "source": "core/bench/vector-search/README.md",
+    "title": "Structural lower, upper and exact vector search",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-search/RESULTS.md",
+      "core/bench/vector-search/results/timings.tsv",
+      "core/bench/vector-search/results/allocations.tsv",
+      "core/bench/vector-search/results/slices/timings.tsv",
+      "core/bench/vector-search/results/slices/allocations.tsv"
+    ],
+    "cases": [
+      "vector-search-words-whole",
+      "vector-search-words-window",
+      "vector-search-owners-whole",
+      "vector-search-owners-window",
+      "vector-search-words-whole-sequential",
+      "vector-search-words-window-sequential",
+      "vector-search-owners-whole-sequential",
+      "vector-search-owners-window-sequential"
+    ],
+    "scope": "The 4,096-query cases exercise both whole-vector and 65-key windows in sequential and permuted order, with direct words or two-word owners. The retained full study adds 65,536 queries and separate physical-allocation audits."
+  },
+  {
+    "source": "core/bench/vector-dedup/README.md",
+    "title": "Adjacent structural deduplication of scalar and owning values",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/vector-dedup/RESULTS.md",
+      "core/bench/vector-dedup/results/timings.tsv",
+      "core/bench/vector-dedup/results/allocations.tsv",
+      "core/bench/vector-dedup/results/compaction/timings.tsv",
+      "core/bench/vector-dedup/results/compaction/allocations.tsv",
+      "core/bench/vector-dedup/results/borrow-scan/elapsed.tsv",
+      "core/bench/vector-dedup/results/borrow-scan/instructions.tsv"
+    ],
+    "cases": [
+      "vector-dedup-words-distinct",
+      "vector-dedup-words-runs",
+      "vector-dedup-owners-distinct",
+      "vector-dedup-owners-runs"
+    ],
+    "scope": "Direct whole-call distinct-input and eight-word-run workloads. Retained records compare the original and owning-cursor compaction and isolate the first-duplicate scan. Their one-run and alternating distributions, allocation ledgers and scoped instruction counts use the historical drivers."
+  },
+  {
+    "source": "core/bench/vector-dedup-by/README.md",
+    "title": "Adjacent equality and projection callbacks",
+    "metrics": [
+      "instruction count",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/vector-dedup-by/README.md",
+      "core/bench/vector-dedup-by/results/clang-unique.tsv",
+      "core/bench/vector-dedup-by/cost.vive.in",
+      "core/bench/vector-dedup-by/cost.cpp"
+    ],
+    "cases": [
+      "vector-dedup-by-projection",
+      "vector-dedup-by-equality"
+    ],
+    "scope": "Whole-call 65,536-word equality and low-byte projection cases use the measured checked callback and Clang std::unique. The retained table isolates the callback region for five shapes, word and owning descriptors. The new Rust control uses Vec::dedup_by."
+  },
+  {
+    "source": "core/bench/vector-compact/README.md",
+    "title": "Ownership and partial completion of an in-place compaction cursor",
+    "metrics": [
+      "correctness",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-compact/README.md",
+      "core/bench/vector-compact/trace.vive",
+      "core/bench/vector-compact/check.py",
+      "core/std/compaction.vive"
+    ],
+    "cases": [
+      "vector-finish-words-quarter",
+      "vector-finish-words-all",
+      "vector-finish-owners-quarter",
+      "vector-finish-owners-all"
+    ],
+    "scope": "Prefix-finish cases exercise the actual close and carry operations. The historical audit exercises replacement owners, partial abandonment, vacated slots, live loans and exact release identity.",
+    "command": {
+      "cwd": "core",
+      "argv": [
+        "python3",
+        "bench/vector-compact/check.py"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/compact-finish/README.md",
+    "title": "Carry unread owners to finish partial compaction",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/compact-finish/RESULTS.md",
+      "core/bench/compact-finish/results/timings.tsv",
+      "core/bench/compact-finish/results/allocations.tsv",
+      "core/bench/compact-finish/carry/timings.tsv",
+      "core/bench/compact-finish/carry/allocations.tsv"
+    ],
+    "cases": [
+      "vector-finish-words-quarter",
+      "vector-finish-words-all",
+      "vector-finish-owners-quarter",
+      "vector-finish-owners-all"
+    ],
+    "scope": "Direct full lifecycles at 4,096 entries remove a quarter or all entries, then close and digest the vector. The archived cohorts also compare historical implementations, the unchanged prefix and the half-prefix geometry."
+  },
+  {
+    "source": "core/bench/compact-finish/guards/README.md",
+    "title": "Generated-C interventions on compaction keep guards",
+    "metrics": [
+      "runtime",
+      "code size",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/compact-finish/guards/README.md",
+      "core/bench/compact-finish/guards/ratios.tsv",
+      "core/bench/compact-finish/guards/timings.tsv",
+      "core/bench/compact-finish/guards/qualified/qualified-ratios.tsv",
+      "core/bench/compact-finish/guards/qualified/qualified-timings.tsv",
+      "core/bench/compact-finish/guards/sources/receipt.py"
+    ],
+    "cases": [
+      "vector-finish-words-quarter",
+      "vector-dedup-words-distinct",
+      "vector-dedup-words-runs"
+    ],
+    "scope": "The native cases replay the checked procedures. The historical guard removals are compiler interventions on frozen generated C; the paired effect includes code layout and enclosing-function size changes."
+  },
+  {
+    "source": "core/bench/vector-iteration/README.md",
+    "title": "Forward, backward and mixed consuming vector iteration",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/vector-iteration/README.md",
+      "core/bench/vector-iteration/results/RESULTS.md",
+      "core/bench/vector-iteration/results/timings.tsv",
+      "core/bench/vector-iteration/results/allocations.tsv",
+      "core/bench/vector-iteration/results/timed-paths.tsv"
+    ],
+    "cases": [
+      "vector-iter-words-back",
+      "vector-iter-words-both",
+      "vector-iter-words-collect",
+      "vector-iter-owners-back",
+      "vector-iter-owners-both",
+      "vector-iter-owners-collect"
+    ],
+    "scope": "Direct dynamic backward, alternating-end and partial collect lifecycles on 4,096 words or two-word owners. The published parent cohort adds forward-only and partial-drop paths, larger vectors and allocation audits."
+  },
+  {
+    "source": "core/bench/vector-iteration/results/back-only/RESULTS.md",
+    "title": "Fixed backward iteration versus a runtime direction argument",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "code size",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-iteration/results/back-only/RESULTS.md",
+      "core/bench/vector-iteration/results/back-only/timings.tsv",
+      "core/bench/vector-iteration/results/back-only/ratios.tsv",
+      "core/bench/vector-iteration/results/back-only/allocations.tsv",
+      "core/bench/vector-iteration/results/back-only/sources/public.vive",
+      "core/bench/vector-iteration/results/back-only/sources/raw.vive",
+      "core/bench/vector-iteration/results/back-only/sources/direct.vive"
+    ],
+    "cases": [
+      "vector-iter-fixed-back",
+      "vector-iter-words-back"
+    ],
+    "scope": "Direct public fixed-direction and dynamic clients share the same structural hash. The archived controls additionally lower raw compact iteration and tail-pop sources and compare complete object text."
+  },
+  {
+    "source": "core/bench/vector-cursor-slice/README.md",
+    "title": "Observe the unread interval of consuming and draining cursors",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-cursor-slice/README.md",
+      "core/bench/vector-cursor-slice/results/ratios.tsv",
+      "core/bench/vector-cursor-slice/results/allocations.tsv",
+      "core/bench/vector-cursor-slice/results/fd05-vive-cpp.tsv",
+      "core/bench/vector-cursor-slice/results/fd05-vive-rust.tsv",
+      "core/bench/vector-cursor-slice/results/unread-extent.tsv"
+    ],
+    "cases": [
+      "vector-cursor-word-into",
+      "vector-cursor-word-drain",
+      "vector-cursor-word-partial",
+      "vector-cursor-owner-into",
+      "vector-cursor-owner-drain",
+      "vector-cursor-owner-partial"
+    ],
+    "scope": "Direct alternating-end, middle drain and partial-drop lifecycles at 4,096 entries. The retained clock also isolates the cursor-length observer and covers empty views, larger inputs and both link layouts."
+  },
+  {
+    "source": "core/bench/vector-drain/README.md",
+    "title": "Eager, deferred and first-yield bounded drain",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-drain/README.md",
+      "core/bench/vector-drain/results/eager-ratios.tsv",
+      "core/bench/vector-drain/results/deferred-comparison.tsv",
+      "core/bench/vector-drain/results/first-yield-comparison.tsv",
+      "core/bench/vector-drain/results/additional-geometries.tsv",
+      "core/bench/vector-drain/results/allocations.tsv",
+      "core/bench/vector-drain/source-lineage.json"
+    ],
+    "cases": [
+      "vector-drain-word-both",
+      "vector-drain-word-first",
+      "vector-drain-word-drop",
+      "vector-drain-owner-both",
+      "vector-drain-owner-first",
+      "vector-drain-owner-drop"
+    ],
+    "scope": "Direct current middle-range drain at both ends, first-only and drop-without-yield for words and owners. Historical cohort records preserve the three implementation revisions, endpoint geometries and allocator accounting."
+  },
+  {
+    "source": "core/bench/vector-transfer/README.md",
+    "title": "Append, split and relative vector reservation",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-transfer/README.md",
+      "core/bench/vector-transfer/results/direct-ratios.tsv",
+      "core/bench/vector-transfer/results/growth-comparison.tsv",
+      "core/bench/vector-transfer/results/allocations.tsv",
+      "core/bench/vector-transfer/source-lineage.json"
+    ],
+    "cases": [
+      "vector-append-word-spare",
+      "vector-append-word-grow",
+      "vector-split-word",
+      "vector-reserve-word",
+      "vector-reserve-exact-word",
+      "vector-append-owner-spare",
+      "vector-append-owner-grow",
+      "vector-split-owner",
+      "vector-reserve-owner",
+      "vector-reserve-exact-owner"
+    ],
+    "scope": "Direct 4,096-element append with spare or growing capacity, middle split, geometric reserve and exact reserve. The historical controls include build-only, split at both endpoints, growth from zero, 65,536 elements and allocator identity. The new C++ control uses std::vector moves and explicit geometric reserve."
+  },
+  {
+    "source": "core/bench/vector-truncate/README.md",
+    "title": "Public truncate and clear with retained-capacity refill",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-truncate/README.md",
+      "core/bench/vector-truncate/results/public-ratios.tsv",
+      "core/bench/vector-truncate/results/buffer-fill-ratios.tsv",
+      "core/bench/vector-truncate/results/rust-vec-1.88.tsv",
+      "core/bench/vector-truncate/results/allocations.tsv"
+    ],
+    "cases": [
+      "vector-truncate-word",
+      "vector-clear-refill-word",
+      "vector-truncate-owner",
+      "vector-clear-refill-owner"
+    ],
+    "scope": "Direct public half-truncate/refill and four clear/refill rounds for words and owners. The historical study also includes tail truncation, no-op calls and an earlier checked-buffer-fill diagnostic. The new C++ control uses vector erase and clear."
+  },
+  {
+    "source": "core/bench/vector-pop-if/README.md",
+    "title": "Conditional tail removal and restoration",
+    "metrics": [
+      "correctness",
+      "instruction count"
+    ],
+    "evidence": [
+      "core/bench/vector-pop-if/README.md",
+      "core/bench/vector-pop-if/cost.vive.in",
+      "core/bench/vector-pop-if/cost.rs",
+      "14791143b:core/bench/vector-pop-if/cost.vive.in"
+    ],
+    "cases": [
+      "vector-pop-if-keep",
+      "vector-pop-if-remove"
+    ],
+    "scope": "The timed word lifecycle mutates and keeps or removes the tail, then drains the result. The historical region fixture separates the tail decision, and the owning receiver checks predicate unwind and exact settlement. The repository retains the cost client and its marker boundaries."
+  },
+  {
+    "source": "core/bench/vector-extract/README.md",
+    "title": "Bounded mutable extraction and early iterator close",
+    "metrics": [
+      "correctness",
+      "instruction count",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-extract/README.md",
+      "core/bench/vector-extract/cost.vive.in",
+      "core/bench/vector-extract/cost.rs",
+      "core/bench/vector-extract/range.vive",
+      "core/bench/vector-extract/stock.rs",
+      "0f9f68c1a:core/bench/vector-extract/cost.vive.in"
+    ],
+    "cases": [
+      "vector-extract-middle",
+      "vector-extract-stop-one",
+      "vector-retain-mut"
+    ],
+    "scope": "Direct checked word fixture covers a middle predicate, first-only yield and whole-vector mutable retention. Invalid ranges verify the refusal and unchanged result. The independent owning receiver additionally observes interruptions, unvisited values and original allocation addresses."
+  },
+  {
+    "source": "core/bench/vector-retain/probe.vive",
+    "title": "Read-only and mutable vector retention histories",
+    "metrics": [
+      "correctness",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-retain/probe.vive",
+      "core/bench/vector-retain/stock.rs",
+      "core/bench/vector-retain/check.py",
+      "core/bench/vector-retain/held.vive",
+      "core/bench/vector-retain/held_check.py"
+    ],
+    "cases": [
+      "vector-retain-mut"
+    ],
+    "scope": "The registered mutable filter visits and compacts the whole vector. The historical receiver separately traces read-only decisions, mandatory owners, refused allocations and held-item restoration."
+  },
+  {
+    "source": "core/bench/vector-resize/README.md",
+    "title": "Resize with a producer across spare storage and relocation",
+    "metrics": [
+      "instruction count",
+      "correctness",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-resize/README.md",
+      "core/bench/vector-resize/cost.vive.in",
+      "core/bench/vector-resize/cost.rs",
+      "core/bench/vector-resize/stock.rs",
+      "core/bench/vector-resize/trace.vive"
+    ],
+    "cases": [
+      "vector-resize-one",
+      "vector-resize-spare",
+      "vector-resize-shrink"
+    ],
+    "scope": "Direct word lifecycle grows by one from capacity, fills spare capacity or shrinks. The impossible target checks refusal and the caller result. The published region counts additionally distinguish 8- and 16-byte owning descriptors, producer interruption and one-slot growth."
+  },
+  {
+    "source": "core/bench/sequence-reads/README.md",
+    "title": "Borrowed indexing and iteration over owned deque and list pairs",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/sequence-reads/RESULTS.md",
+      "core/bench/sequence-reads/results/timings.tsv",
+      "core/bench/sequence-reads/results/allocations.tsv",
+      "core/bench/sequence-reads/results/allocator-calls.tsv",
+      "core/bench/sequence-reads/deque_reads.vive",
+      "core/bench/sequence-reads/list_reads.vive"
+    ],
+    "cases": [
+      "sequence-deque-index",
+      "sequence-list-forward",
+      "sequence-list-reverse"
+    ],
+    "scope": "Direct 4,096-pair lifecycles rotate a quarter of the collection, observe both endpoints, and read permuted deque positions or the linked list in either direction. The archived cohorts also contain sequential deque reads and larger inputs."
+  },
+  {
+    "source": "core/bench/sequence-resize/README.md",
+    "title": "Seeded and generated resize of vectors and wrapped deques",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/sequence-resize/README.md",
+      "core/bench/sequence-resize/results/elapsed.tsv",
+      "core/bench/sequence-resize/results/generic-instructions.tsv",
+      "core/bench/sequence-resize/results/word-instructions.tsv",
+      "core/bench/sequence-resize/workload.vive.in",
+      "core/bench/sequence-resize/client.py",
+      "benchmarks/cases/std_vector_common/regions.py",
+      "benchmarks/cases/std_vector_common/region_meter.c"
+    ],
+    "cases": [
+      "sequence-vector-word-seed-spare",
+      "sequence-vector-word-seed-grow",
+      "sequence-vector-word-generate",
+      "sequence-vector-owner-seed-spare",
+      "sequence-vector-owner-seed-grow",
+      "sequence-vector-owner-generate",
+      "sequence-deque-word-seed-spare",
+      "sequence-deque-word-seed-grow",
+      "sequence-deque-word-generate",
+      "sequence-deque-owner-seed-spare",
+      "sequence-deque-owner-seed-grow",
+      "sequence-deque-owner-generate"
+    ],
+    "scope": "Direct checked word and owning clients cover seeded growth with spare capacity or relocation and generated growth. Each preflight also verifies shrink, complete output contents and impossible-capacity refusal. Historical clocks isolate the resize worker and compare repeated-word fill with the generic protocol. The bounded region study prepares real inputs, checks the entire result and collects elapsed time only between the operation markers. On Linux, --instructions freshly counts the same marked event with Callgrind. Use --check-only to exercise the oracle with both observers disabled.",
+    "id": "vectors-resize-region",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "resize"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/sequence-shrink/README.md",
+    "title": "Shrink vectors, binary heaps and wrapped deques at two occupancies",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/sequence-shrink/README.md",
+      "core/bench/sequence-shrink/results/shrink-ratios.tsv",
+      "core/bench/sequence-shrink/results/allocations.tsv",
+      "core/bench/sequence-shrink/results/qualification.json",
+      "core/bench/sequence-shrink/results/receiver-8ea.json",
+      "core/bench/sequence-shrink/results/shrink-protocol.json"
+    ],
+    "cases": [
+      "sequence-shrink-vector-word",
+      "sequence-shrink-vector-word-sparse",
+      "sequence-shrink-vector-word-floor",
+      "sequence-shrink-vector-word-full-floor",
+      "sequence-shrink-vector-word-empty",
+      "sequence-shrink-vector-owner",
+      "sequence-shrink-vector-owner-sparse",
+      "sequence-shrink-vector-owner-floor",
+      "sequence-shrink-vector-owner-full-floor",
+      "sequence-shrink-vector-owner-empty",
+      "sequence-shrink-heap-word",
+      "sequence-shrink-heap-word-sparse",
+      "sequence-shrink-heap-word-floor",
+      "sequence-shrink-heap-word-full-floor",
+      "sequence-shrink-heap-word-empty",
+      "sequence-shrink-heap-owner",
+      "sequence-shrink-heap-owner-sparse",
+      "sequence-shrink-heap-owner-floor",
+      "sequence-shrink-heap-owner-full-floor",
+      "sequence-shrink-heap-owner-empty",
+      "sequence-shrink-deque-word",
+      "sequence-shrink-deque-word-sparse",
+      "sequence-shrink-deque-word-floor",
+      "sequence-shrink-deque-word-full-floor",
+      "sequence-shrink-deque-word-empty",
+      "sequence-shrink-deque-owner",
+      "sequence-shrink-deque-owner-sparse",
+      "sequence-shrink-deque-owner-floor",
+      "sequence-shrink-deque-owner-full-floor",
+      "sequence-shrink-deque-owner-empty"
+    ],
+    "scope": "The direct 4,096-slot word and owner lifecycles exercise fit at half or one-sixteenth occupancy, an unchanged full floor, a three-quarter floor and an empty fit. The original Rust control uses each collection\u2019s real shrink API. C++ uses std::vector for vectors and heaps and an independently implemented contiguous ring with observable capacity for deques. The historical allocation audit and 65,536-slot cohort are retained separately."
+  },
+  {
+    "source": "core/bench/vector-extend-within/README.md",
+    "title": "Self-extension through a checked original range",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-extend-within/README.md",
+      "core/bench/vector-extend-within/results/elapsed.tsv",
+      "core/bench/vector-extend-within/results/instructions.tsv",
+      "core/bench/vector-extend-within/workload.vive.in",
+      "core/bench/vector-extend-within/client.py",
+      "core/bench/vector-extend-within/cost.rs",
+      "core/bench/vector-extend-within/cost.cpp",
+      "benchmarks/cases/std_vector_common/regions.py",
+      "benchmarks/cases/std_vector_common/region_meter.c"
+    ],
+    "cases": [
+      "vector-extend-word-spare",
+      "vector-extend-word-relocate",
+      "vector-extend-owner-spare",
+      "vector-extend-owner-relocate"
+    ],
+    "scope": "Direct 65,536-element lifecycles append the middle 32,768 words or heap payloads with and without relocation. Output checks compare every resident and refused original ranges. The historical cost records isolate extension and cover more sizes and geometry. The bounded region study prepares real inputs, checks the entire result and collects elapsed time only between the operation markers. On Linux, --instructions freshly counts the same marked event with Callgrind. Use --check-only to exercise the oracle with both observers disabled.",
+    "id": "vectors-extend-region",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "extend"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/scalar-extend/README.md",
+    "title": "Bit-preserving scalar self-extension and the word vector hybrid",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "correctness",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/scalar-extend/README.md",
+      "core/bench/scalar-extend/results/hybrid-elapsed.tsv",
+      "core/bench/scalar-extend/results/hybrid-instructions.tsv",
+      "core/bench/scalar-extend/results/release-elapsed.tsv",
+      "core/bench/scalar-extend/results/release-instructions.tsv",
+      "core/bench/scalar-extend/case.vive.in",
+      "core/bench/scalar-extend/matched.cpp"
+    ],
+    "cases": [
+      "vector-extend-word-spare",
+      "vector-extend-word-relocate",
+      "buffer-extend-word",
+      "buffer-extend-f32",
+      "buffer-extend-f64"
+    ],
+    "scope": "The measured historical worker is the word vector provider. The native suite also exercises the original raw word, binary32 and binary64 fixtures, checking special-value bits, untouched padding, invalid ranges and insufficient reserve. The float timings are new workload coverage."
+  },
+  {
+    "source": "core/bench/clone-from-slice/README.md",
+    "title": "Clone existing residents through a cursor or checked mutable child",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/clone-from-slice/README.md",
+      "core/bench/clone-from-slice/results/elapsed.tsv",
+      "core/bench/clone-from-slice/results/borrowed-elapsed.tsv",
+      "core/bench/clone-from-slice/owners.vive",
+      "core/bench/clone-from-slice/borrowed_range.vive.in",
+      "core/bench/clone-from-slice/fixture.py",
+      "core/bench/clone-from-slice/cost.rs",
+      "core/bench/clone-from-slice/cost.cpp",
+      "benchmarks/cases/std_vector_common/regions.py",
+      "benchmarks/cases/std_vector_common/region_meter.c"
+    ],
+    "cases": [
+      "vector-clone-cursor-reuse",
+      "vector-clone-cursor-replace",
+      "vector-clone-borrowed-reuse",
+      "vector-clone-borrowed-replace",
+      "vector-clone-borrowed-words"
+    ],
+    "scope": "The registered full-frame lifecycles copy 2,048 entries into a 4,096-entry vector, with payload reuse and replacement. They check every original source and resulting destination word, interruption and size mismatch. The retained clocks isolate only cloning and compare both checked interfaces to Rust and C++. The bounded region study prepares real inputs, checks the entire result and collects elapsed time only between the operation markers. On Linux, --instructions freshly counts the same marked event with Callgrind. Use --check-only to exercise the oracle with both observers disabled.",
+    "id": "vectors-clone-region",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "clone"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/vector-flatten/README.md",
+    "title": "Zero-copy flattening of fixed-width row vectors",
+    "metrics": [
+      "instruction count",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/vector-flatten/README.md",
+      "core/bench/vector-flatten/measure.vive",
+      "core/bench/vector-flatten/measure.rs",
+      "core/bench/vector-flatten/profile.py",
+      "core/bench/vector-flatten/owners.vive",
+      "benchmarks/cases/std_vector_common/regions.py",
+      "benchmarks/cases/std_vector_common/region_meter.c"
+    ],
+    "cases": [
+      "vector-flatten-width-three",
+      "vector-flatten-width-eight"
+    ],
+    "scope": "Whole-call width-three and width-eight cases build rows and digest every flat word. The retained Callgrind evidence isolates the conversion and length/capacity read at widths zero, one, three and eight. The C++ control traverses its vector of fixed-width arrays in flattened order, retaining the original allocation. The bounded region study prepares real inputs, checks the entire result and collects elapsed time only between the operation markers. On Linux, --instructions freshly counts the same marked event with Callgrind. Use --check-only to exercise the oracle with both observers disabled.",
+    "id": "vectors-flatten-region",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "flatten"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/vector-splice/README.md",
+    "title": "Replace a bounded vector interval and settle removed items",
+    "metrics": [
+      "instruction count",
+      "correctness",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/vector-splice/README.md",
+      "core/bench/vector-splice/measure.vive",
+      "core/bench/vector-splice/measure.rs",
+      "core/bench/vector-splice/profile.py",
+      "core/bench/vector-splice/auto_close.vive",
+      "core/bench/vector-splice/owners.vive",
+      "benchmarks/cases/std_vector_common/regions.py",
+      "benchmarks/cases/std_vector_common/region_meter.c"
+    ],
+    "cases": [
+      "vector-splice-middle-one",
+      "vector-splice-grow",
+      "vector-splice-remove"
+    ],
+    "scope": "Direct full lifecycles for one middle replacement, expansion and contraction of 65,536 words. Invalid ranges preserve the result. The historical counter isolates opening, removed-word traversal and finish, covers endpoint, empty and whole-vector geometries, and retains the earlier rotations. The bounded region study prepares real inputs, checks the entire result and collects elapsed time only between the operation markers. On Linux, --instructions freshly counts the same marked event with Callgrind. Use --check-only to exercise the oracle with both observers disabled.",
+    "id": "vectors-splice-region",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "splice"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/linked-extract/README.md",
+    "title": "Mutable linked-list extraction and early stop",
+    "metrics": [
+      "runtime",
+      "instruction count",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/linked-extract/README.md",
+      "core/bench/linked-extract/results/elapsed.tsv",
+      "core/bench/linked-extract/results/instructions.tsv",
+      "core/bench/linked-extract/cost.vive.in",
+      "core/bench/linked-extract/walk.vive.in",
+      "core/bench/linked-extract/cursor.vive.in",
+      "core/bench/linked-extract/mut_walk.vive.in"
+    ],
+    "cases": [
+      "sequence-linked-extract-half",
+      "sequence-linked-extract-stop",
+      "list-extract-keep-all",
+      "list-extract-extract-half",
+      "list-extract-extract-all",
+      "list-extract-stop-eight",
+      "list-extract-one-of-eight"
+    ],
+    "scope": "The sequence-linked cases time full 65,536-node lifecycles through the final survivor drain. The list-extract cases time the populated-list worker and cover all/none/half, stop-eight and one-of-eight selections. The historical cohort also compares the previous checked cursor. Double-ended mutable visits and replacement have separate receiver evidence."
+  },
+  {
+    "source": "core/bench/derived-keys/README.md",
+    "title": "Structural keys in owned collection lifecycles with allocation refusal preserved",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "code size",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/derived-keys/README.md",
+      "core/bench/derived-keys/results/allocator-preserving/timings.tsv",
+      "core/bench/derived-keys/results/allocator-preserving/allocations.tsv",
+      "core/bench/derived-keys/results/allocator-preserving/summary.json",
+      "core/bench/derived-keys/results/allocator-preserving/objects.json",
+      "core/bench/derived-keys/results/timings.tsv",
+      "core/bench/derived-keys/results/focused-map.tsv"
+    ],
+    "cases": [
+      "deque-owned-grow",
+      "hash-map-owned-grow",
+      "hash-map-owned-reserved",
+      "hash-set-owned-grow",
+      "hash-set-owned-reserved"
+    ],
+    "scope": "The registered owning collection clients reuse the five original workload variants at smaller sizes. The corrected historical comparison applies the same refusal-preserving allocator to both Vive compilers at 4,096 and 65,536 records. The earlier allocation-eliding measurements remain separate evidence."
+  },
+  {
+    "id": "vectors-octet-append-region",
+    "source": "core/bench/owned-octets/profile_append.py",
+    "title": "Prepared owning-octet and packed-string append",
+    "metrics": [
+      "marked guest instructions per append and public length/capacity read",
+      "elapsed nanoseconds per marked append"
+    ],
+    "evidence": [
+      "core/bench/owned-octets/README.md",
+      "954e6dd4385406fb07db3731112440daedaed152:core/bench/owned-octets/measure.vive",
+      "a669c13cd3f194e639160a49062ad2ca8da028de:core/bench/utf8-mutate/measure.vive",
+      "a55998169726c63cc220059f92273c43d686d7f4:core/bench/utf8-mutate/measure.vive",
+      "954e6dd4385406fb07db3731112440daedaed152:core/bench/utf8-mutate/measure.rs"
+    ],
+    "cases": [
+      "stdlib-octets-append-aligned-reserved",
+      "stdlib-octets-append-aligned-grow",
+      "stdlib-octets-append-shifted-reserved",
+      "stdlib-octets-append-shifted-grow",
+      "stdlib-octets-append-all-offsets"
+    ],
+    "scope": "Prepare real strings, append 64 KiB at the original three source/destination geometries, then read public length and capacity before closing the marker. The original Rust driver checks every byte and the poison suffix. The OctetText prototype, public octet Utf8String and published packed append receivers are pinned separately. The archived two-layout Clang++ and packed-append medians use their original products.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "octet-append",
+        "--rounds",
+        "8"
+      ]
+    }
+  },
+  {
+    "id": "vectors-octet-search-region",
+    "source": "core/bench/utf8-mutate/profile_search.py",
+    "title": "Marked packed versus owning-octet string search and split",
+    "metrics": [
+      "marked guest instructions per search or split",
+      "elapsed nanoseconds per marked search or split"
+    ],
+    "evidence": [
+      "core/bench/owned-octets/README.md",
+      "525e9b8c39369e8ea8b300751206d561ecef13e0:core/bench/utf8-mutate/search_region.vive",
+      "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06:core/bench/utf8-mutate/search_region.vive",
+      "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06:core/bench/utf8-mutate/search_regions.rs",
+      "b6a4c8ce554ab6e5e55218ae7cf880765d88dd06:core/bench/utf8-mutate/search_cpp.cc"
+    ],
+    "cases": [
+      "stdlib-octets-text-find-late-two",
+      "stdlib-octets-text-find-absent-two",
+      "stdlib-octets-text-rfind-late-two",
+      "stdlib-octets-text-rfind-absent-two",
+      "stdlib-octets-text-split-late-two",
+      "stdlib-octets-text-split-absent-two",
+      "stdlib-octets-text-split-dense-one",
+      "stdlib-octets-text-split-overlap-three"
+    ],
+    "scope": "Run both original Git-pinned String representations, the original Rust str control and the Clang++ string_view control through the same marker. Inputs cover late/absent two-byte find, reverse find, split-once and full split, plus the dense one-byte and overlapping three-byte 8 KiB split. The original driver independently checks the complete output outside the marker.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "octet-search",
+        "--rounds",
+        "8"
+      ]
+    }
+  },
+  {
+    "id": "vectors-octet-collections-region",
+    "source": "core/bench/owned-octets/profile_collections.py",
+    "title": "Whole-history instructions for octet-key hash and ordered maps",
+    "metrics": [
+      "marked guest instructions per complete collection history",
+      "elapsed nanoseconds per complete collection history"
+    ],
+    "evidence": [
+      "core/bench/owned-octets/README.md",
+      "6292736c042c797303011d10f10179a680507ba6:core/bench/owned-octets/collections.vive",
+      "6292736c042c797303011d10f10179a680507ba6:core/bench/owned-octets/collection_region.c",
+      "6292736c042c797303011d10f10179a680507ba6:core/bench/owned-octets/collection_regions.rs",
+      "6292736c042c797303011d10f10179a680507ba6:core/bench/owned-collections/word_hash.rs"
+    ],
+    "cases": [
+      "stdlib-octets-collections-empty",
+      "stdlib-octets-collections-ascending-16",
+      "stdlib-octets-collections-ascending-256",
+      "stdlib-octets-collections-reverse-256",
+      "stdlib-octets-collections-permuted-256",
+      "stdlib-octets-collections-repeated-1024",
+      "stdlib-octets-collections-eight-keys-4096"
+    ],
+    "scope": "The original caller counts construction, insertion into HashMap and BTreeMap, borrowed query, ordered removal, all output writes and destruction. All seven original histories through 4,096 inserts are checked against the complete independent Rust output and poison suffix. Linux Callgrind keeps its direct client requests in the original C caller.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_vector_common/regions.py",
+        "octet-collections"
+      ]
+    }
+  }
+]

@@ -1,0 +1,23 @@
+source = "core/bench/sequence-reads/list_reads.vive"
+procedure = "list_reads_run"
+description = "Rotate owned pairs and read their payloads through borrowed deque or list access."
+evidence = "core/bench/sequence-reads/README.md"
+cpp_symbol = "run_list_reads"
+rust_symbol = "run_list_reads"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+cpp = "core/bench/sequence-reads/controls.cpp"
+rust = "core/bench/sequence-reads/controls.rs"
+
+[[cases]]
+name = "sequence-list-forward"
+shape = "sequence-list-forward"
+unit = "resident read"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "sequence-list-reverse"
+shape = "sequence-list-reverse"
+unit = "resident read"
+units_per_call = 4096
+probe_calls = 4

@@ -1,0 +1,23 @@
+source = "core/bench/owned-vector/workload.vive"
+procedure = "owned_run"
+description = "Build a vector of tagged owners, remove half, and drop the remaining payloads."
+evidence = "core/bench/owned-vector/README.md"
+cpp_symbol = "run_owned_vector"
+rust_symbol = "run_owned_vector"
+support = ["benchmarks/cases/std_vector_common/lifecycle.hpp"]
+cpp = "core/bench/owned-vector/records.cpp"
+rust = "core/bench/owned-vector/records.rs"
+
+[[cases]]
+name = "vector-owned-grow"
+shape = "vector-owned-grow"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-owned-reserved"
+shape = "vector-owned-reserved"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
