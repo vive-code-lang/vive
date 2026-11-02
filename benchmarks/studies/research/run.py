@@ -14,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.studies.research import arithmetic, bend, forms, layout, paired, private_names, reference, schedule
+from benchmarks.measure import host
 
 STUDIES = {
     "native-arithmetic": arithmetic.native,
@@ -74,6 +75,7 @@ def main():
         versions = {tool: subprocess.check_output([exe, "--version"], text=True).splitlines()[0]
                     for tool in compilers if (exe := shutil.which(tool))}
         report = dict(study=args.study, platform=platform.platform(), machine=platform.machine(),
+                      host=host(None),
                       python=platform.python_version(), tool_versions=versions, check_only=args.check_only,
                       suite_revision=subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip(),
                       result=(paired.run if args.before_core else STUDIES[args.study])(out, args))

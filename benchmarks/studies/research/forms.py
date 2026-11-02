@@ -8,6 +8,7 @@ import platform
 import runpy
 import shutil
 import subprocess
+import sys
 
 from .common import HERE, ROOT
 from .reference import older_core
@@ -69,7 +70,11 @@ def fork_protocol(out, args):
     if args.fork_units:
         provenance = json.loads((args.fork_units / "report.json").read_text())["result"]["generator_revision"]
     else:
-        probe = [lake_for(core, args.lake), "env", "lean", "--run", source / "JoinPlan.lean"]
+        lake = lake_for(core, args.lake)
+        # The internal fork planner imports two compiler modules outside nativeC.
+        subprocess.run([lake, "build", "Vive.Compiler.Scheduler", "Vive.Compiler.RowAdapter"],
+                       cwd=core, stdout=sys.stderr, check=True)
+        probe = [lake, "env", "lean", "--run", source / "JoinPlan.lean"]
         provenance = subprocess.check_output(["git", "-C", core, "rev-parse", "HEAD"], text=True).strip()
     elf = (platform.system(), platform.machine()) == ("Linux", "x86_64")
     rows = []

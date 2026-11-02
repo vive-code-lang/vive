@@ -3,9 +3,7 @@
 These lemmas justify specific redundant index checks only. They are not a
 verification of the compiler, FFI pointers, memory model, or whole program.
 """
-import hashlib
 import time
-from pathlib import Path
 
 
 def prove_layouts(layouts):
@@ -44,7 +42,7 @@ def prove_layouts(layouts):
                 solver_wall_seconds=time.perf_counter()-started,
                 layouts=len(layouts),proved_obligations=len(results),non_vacuous=True,results=results,
                 missing_alignment_counterexample=missing_invariant_counterexample,
-                signed_sum_overflow_possible=True,checker_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                signed_sum_overflow_possible=True,
                 assumptions=['len is a stride multiple; rows=len/stride; row indexes are aligned',
                              'descriptor field fits one record; descriptors and kind dispatch are validated',
                              'data points to the actual len-byte allocation and out is an aligned writable i64 pointer'],

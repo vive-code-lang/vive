@@ -25,7 +25,7 @@ The layout solver uses the pinned dependency in `requirements/research.txt`. Run
 
 The word OR study uses `tiktoken` with the original `o200k_base` and `cl100k_base` encodings. Its two small Vive files reproduce the full channelmap procedure from the linked revisions. For the worker protocol and Bend studies, `--check-only` on macOS executes a host correctness smoke. Their full section-size and linked ELF measurements run on x86-64 Linux.
 
-To run the worker protocol on a Linux machine without Lean, use `fork-protocol-size --emit-only --artifacts /tmp/fork-units` on the compiler host. Copy that directory to the worker and run `fork-protocol-size --fork-units /tmp/fork-units`. The worker compiles and executes the same generated C and reports the originating Core revision.
+The worker protocol study builds its two Lean planner modules on first use. To run it on a Linux machine without Lean, use `fork-protocol-size --emit-only --artifacts /tmp/fork-units` on the compiler host. Copy that directory to the worker and run `fork-protocol-size --fork-units /tmp/fork-units`. The worker compiles and executes the same generated C and reports the originating Core revision.
 
 For the reference and scalar compilation studies, `--before-core /path/to/before/core --core /path/to/after/core --samples 12` compares the same work in balanced process pairs. The report gives raw samples, median after/before ratios and order-statistic 95% intervals. The reference probe adapts the older loader outside the timed section and times entry preparation independently. Both compilers receive the same scalar procedures. A CLI usage invocation and a single-add export isolate startup and small-program costs.
 
