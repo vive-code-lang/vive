@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../ports/ffmpeg/flac.vive
+
+# Fix the two verbatim subframes and 256-sample block geometry. flac_frame
+# still admits its header and footer CRC, reconstructs and packs both planes.
+proc stereo_frame in src:bytes dst:mutbytes pcm?:word consumed?:word ok = pcm consumed err =
+  locals sync:word field:word at:word bits:word
+  bytes.read sync src 0 u24be ?
+  eq sync 0xfff889 ?
+  bytes.load field src 4 ?
+  eq field 0 ?
+  bytes.load field src 6 ?
+  eq field 2 ?
+  bytes.load field src 3 ?
+  eq field 0x18 -> s16 side
+side: eq field 0xa8 -> s16 s24
+s24: eq field 0x1c ?
+  set bits 24
+  set at 775
+  jump second
+s16: set bits 16
+  set at 519
+second: bytes.load field src at ?
+  eq field 2 ?
+  call flac_frame src dst 2 44100 bits 256 pcm consumed ?
+  return ok
+end

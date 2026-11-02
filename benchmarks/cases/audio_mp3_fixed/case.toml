@@ -1,0 +1,14 @@
+source = "benchmarks/cases/audio_mp3_fixed/kernel.vive"
+procedure = "fixed_f32"
+description = "The standalone fixed decoder scales the interleaved S16 frame directly to F32LE. Four actual stereo MPEG2 frames come from its original l3-test45.bit input."
+evidence = "2331f9585:ports/ffmpeg/mpaudio/float/fixed-f32-benchmark.json and benchmarks/cases/audio_history/reports.json"
+
+[[cases]]
+name = "mp3-fixed-s16-f32"
+shape = "stereo"
+unit = "sample"
+units_per_call = 1152
+probe_calls = 32
+
+[files]
+"pcm.bin" = "benchmarks/cases/audio_mp3_fixed/pcm.bin"

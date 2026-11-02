@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import lpc.vive
+
+proc analysis_stage in src:bytes dst:mutbytes n:word stage:word count?:word ok = count err =
+  eq n 256 -> shape large
+large: eq n 4096 ?
+shape: eq stage 0 -> window correlation
+window: call flac_lpc_window src dst n 4 0 count ?
+  return ok
+correlation: eq stage 1 ?
+  call flac_lpc_autocorr src dst n 8 1 count ?
+  return ok
+end

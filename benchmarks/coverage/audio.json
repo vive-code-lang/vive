@@ -1,0 +1,720 @@
+[
+  {
+    "source": "ports/ffmpeg/codec_bench.py",
+    "title": "G.711 A-law and \u00b5-law packet encode/decode",
+    "metrics": [
+      "runtime",
+      "samples_per_second"
+    ],
+    "evidence": [
+      "ports/ffmpeg/g711.vive",
+      "ports/ffmpeg/results/mac-codec-original/summary.tsv",
+      "ports/ffmpeg/results/mac-codec-map/summary.tsv",
+      "ports/ffmpeg/results/mac-codec-tabulated/summary.tsv",
+      "98627bcaa:ports/ffmpeg/README.md"
+    ],
+    "cases": [
+      "mulaw-decode-160",
+      "mulaw-decode-4096",
+      "alaw-decode-160",
+      "alaw-decode-4096",
+      "mulaw-encode-160",
+      "mulaw-encode-4096",
+      "alaw-encode-160",
+      "alaw-encode-4096"
+    ],
+    "scope": "The original AVCodec send/receive loop measured 160- and 4,096-sample packets. Fast cases isolate the four real map calls at both sizes, including checked capacities. The historical map records predate the correction to native map lowering.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/codec_bench.py",
+        "--out",
+        ".research-cache/bench-coverage/g711-avcodec"
+      ]
+    },
+    "requires": [
+      "stock and selected FFmpeg 8.1.1 static builds"
+    ],
+    "studies": [
+      "ffmpeg-command-g711",
+      "ffmpeg-command-audio"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/upstream/pcm24_bench.py",
+    "title": "Packed big-endian PCM24 wire/frame conversion",
+    "metrics": [
+      "runtime",
+      "samples_per_second"
+    ],
+    "evidence": [
+      "ports/ffmpeg/pcm24.vive",
+      "ports/ffmpeg/results/pcm24/upstream-benchmark.json",
+      "ports/ffmpeg/results/pcm24/upstream-memcpy-benchmark.json",
+      "ports/ffmpeg/results/pcm24/upstream-release.json"
+    ],
+    "cases": [
+      "pcm24-decode-160",
+      "pcm24-decode-4096",
+      "pcm24-encode-160",
+      "pcm24-encode-4096"
+    ],
+    "scope": "The stock registered encoder and decoder include packet and plane handling. The fast cases convert packed signed 24-bit samples to/from left-aligned 32-bit lanes and verify full outputs and refusal at both packet sizes.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/upstream/pcm24_bench.py",
+        "--out",
+        ".research-cache/bench-coverage/pcm24-avcodec"
+      ]
+    },
+    "requires": [
+      "stock and selected FFmpeg 8.1.1 static builds"
+    ],
+    "studies": [
+      "ffmpeg-command-pcm24"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/volume.vive",
+    "title": "Signed PCM16 Q8 volume and filter ownership",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/mac-volume-controls/README.md",
+      "ports/ffmpeg/results/mac-volume-original/summary.tsv",
+      "ports/ffmpeg/results/mac-volume-map/summary.tsv",
+      "ports/ffmpeg/results/mac-volume-signed/summary.tsv",
+      "ports/ffmpeg/results/mac-volume-controls/summary.tsv"
+    ],
+    "cases": [
+      "volume-q8-384",
+      "volume-q8-65536"
+    ],
+    "scope": "The retained AVFilter trials cover writable and shared packed/planar frames. The fast cases cover multiplication, rounding and saturation at Q8 gains 384 and 65536 on one freshly restored 4,096-sample plane. The restore is part of the common timed workload.",
+    "studies": [
+      "ffmpeg-command-volume"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/upstream/ima_check.py",
+    "title": "IMA WAV ADPCM plane decoding",
+    "metrics": [
+      "runtime",
+      "samples_per_second"
+    ],
+    "evidence": [
+      "ports/ffmpeg/adpcm_ima.vive",
+      "ports/ffmpeg/upstream/ima_check.py",
+      "ports/ffmpeg/results/combined/127e50cc-linux/external-ima.json",
+      "b4877e0aa:ports/ffmpeg/upstream/ima_check.py"
+    ],
+    "cases": [
+      "ima-plane-1-32",
+      "ima-plane-1-1024",
+      "ima-plane-2-32",
+      "ima-plane-2-1024"
+    ],
+    "scope": "The original AVCodec benchmark used one/two channels and 32/1,024-byte blocks. Four of its 17 stock-encoded synthetic packets per shape feed the selected plane in the fast cases. Expected PCM comes from the stock decoder.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/upstream/ima_check.py",
+        "--profile",
+        "--report",
+        ".research-cache/bench-coverage/ima-avcodec.json"
+      ]
+    },
+    "requires": [
+      "stock and selected FFmpeg 8.1.1 static builds"
+    ],
+    "studies": [
+      "ffmpeg-command-ima"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/upstream/flac_upstream_check.py",
+    "title": "FLAC frame decoding, fixed/LPC reconstruction, cached Rice and CRC",
+    "metrics": [
+      "runtime",
+      "samples_per_second"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/flac/README.md",
+      "ports/ffmpeg/results/flac/optimization.json",
+      "ports/ffmpeg/results/flac/upstream-final.json",
+      "ports/ffmpeg/results/flac/heldout-linux-fba61b1.json",
+      "fa562163b:ports/ffmpeg/flac_subframe.vive",
+      "f3fe56ea8:ports/ffmpeg/flac_subframe.vive"
+    ],
+    "cases": [
+      "flac-rice-fixed0",
+      "flac-rice-fixed1"
+    ],
+    "scope": "The historic registered frame study measured Rice prefixes, prediction and CRC together. The fast decoder feeds real stock subframes to flac_subframe, including all Rice bits and the fixed-order reconstruction. Its two 256-sample blocks cover orders 0/1 and Rice parameters 4/3. LPC, CRC, stereo reconstruction and the application boundary have separate scope.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/upstream/flac_upstream_check.py",
+        "--profile",
+        "--report",
+        ".research-cache/bench-coverage/flac-avcodec.json"
+      ]
+    },
+    "requires": [
+      "stock and selected FFmpeg 8.1.1 static builds",
+      "original FATE derivatives for held-out comparisons"
+    ],
+    "studies": [
+      "ffmpeg-command-flac"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/flac.vive",
+    "title": "FLAC independent channels and stereo plane interleave",
+    "metrics": [
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "9b137a2da:ports/ffmpeg/flac.vive",
+      "3336c2a6b:ports/ffmpeg/flac.vive",
+      "ports/ffmpeg/results/flac/registered-precision.json",
+      "ports/ffmpeg/upstream/flac_upstream_check.py"
+    ],
+    "cases": [
+      "flac-stereo-independent16",
+      "flac-stereo-mid-side16",
+      "flac-stereo-independent24"
+    ],
+    "scope": "The historic comparison ran registered Clang decoders on derivatives of FATE audio. Independent assignments can skip cross-channel reconstruction, and stereo planes can be interleaved in a single pass. Whole-frame CPU ratios include entropy decode, CRC and writes. Three fast 256-frame verbatim packets include full CRC checks, independent S16/S24 and S16 mid-side reconstruction. Original paired trial products for the later stereo changes were maintained outside this checkout.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/upstream/flac_upstream_check.py",
+        "--profile",
+        "--report",
+        ".research-cache/bench-coverage/flac-stereo.json"
+      ]
+    },
+    "requires": [
+      "matching FFmpeg builds and original stereo media"
+    ],
+    "studies": [
+      "ffmpeg-command-flac"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/upstream/flac_encode_compare.py",
+    "title": "FLAC fixed-predictor and stereo planning",
+    "metrics": [
+      "runtime",
+      "samples_per_second",
+      "encoded_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/flac_encode_subframe.vive",
+      "ports/ffmpeg/results/flac-encode/planner.json",
+      "ports/ffmpeg/results/flac-encode/planner.md",
+      "ports/ffmpeg/results/flac-encode/left-bound.patch",
+      "ports/ffmpeg/upstream/flac_encode_check.py"
+    ],
+    "cases": [
+      "flac-plan-stereo-256",
+      "flac-plan-stereo-4096"
+    ],
+    "scope": "The stock/original/left-only/selected public AVCodec study compared complete packets. Fast cases use the same seeded stereo texture and four of eight blocks at 256 and 4,096 samples. They isolate the order and Rice upper/lower bounds for left, right and side. Stereo choice, tight-buffer resolution and encoding remain in the registered replay.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/upstream/flac_encode_compare.py",
+        "--report",
+        ".research-cache/bench-coverage/flac-planner.json"
+      ]
+    },
+    "requires": [
+      "stock and selected FFmpeg 8.1.1 static builds",
+      "nativeC"
+    ],
+    "studies": [
+      "ffmpeg-command-flac"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/wavpack/decoder/residual.vive",
+    "title": "WavPack sign, bounded unary runs and adaptive channel state",
+    "metrics": [
+      "cpu_time",
+      "wall_time",
+      "runtime"
+    ],
+    "evidence": [
+      "ports/ffmpeg/wavpack/decoder/unpack.vive",
+      "ports/ffmpeg/wavpack/decoder/residual.vive",
+      "core/std/bit_reader_le.vive",
+      "9577ed473:ports/ffmpeg/wavpack/decoder/residual.vive",
+      "ceed53f95:ports/ffmpeg/wavpack/decoder/residual.vive"
+    ],
+    "cases": [
+      "wavpack-sign",
+      "wavpack-residual-mono",
+      "wavpack-residual-stereo",
+      "wavpack-residual-hybrid"
+    ],
+    "scope": "The six-input registered study compared stereo, mono, hybrid, float and DSD on two upstream source distributions. The fast sign probe preserves the literal-one call. The three complete residual blocks exercise checked channel views, unary coding, medians, truncated binary tails, parity flags and hybrid bitrate midpoint decisions. Shortened inputs check the exact residual prefix, updated state, cursor and stop reason. Full FATE media and paired process products for the decoder revisions live outside this repository."
+  },
+  {
+    "source": "ports/ffmpeg/wavpack/decoder/predictor.vive",
+    "title": "WavPack decorrelation passes, joint stereo and block CRC",
+    "metrics": [
+      "cpu_time",
+      "wall_time",
+      "runtime"
+    ],
+    "evidence": [
+      "dcfa45024:ports/ffmpeg/wavpack/decoder/predictor.vive",
+      "ports/ffmpeg/wavpack/decoder/unpack.vive",
+      "ports/ffmpeg/wavpack/decoder/predictor.vive"
+    ],
+    "cases": [
+      "wavpack-predict-mono",
+      "wavpack-predict-stereo",
+      "wavpack-predict-hybrid"
+    ],
+    "scope": "Each fast call runs one captured 256-frame sequence through the actual adaptive predictors, preserves state across frames, and returns the block CRC. Mono16 and joint stereo16 use two passes. Hybrid24 uses five. Fresh input state is copied in the timed region for every arm. The full original decoder study included residuals, side streams and output."
+  },
+  {
+    "source": "ports/ffmpeg/wavpack/decoder/pcm_output.vive",
+    "title": "WavPack hybrid clipping and direct integer output",
+    "metrics": [
+      "cpu_time",
+      "wall_time",
+      "runtime"
+    ],
+    "evidence": [
+      "7f562187a:ports/ffmpeg/wavpack/decoder/unpack.vive",
+      "b9e44e603:ports/ffmpeg/wavpack/decoder/unpack.vive",
+      "ports/ffmpeg/wavpack/decoder/pcm_output.vive"
+    ],
+    "cases": [
+      "wavpack-hybrid-clip"
+    ],
+    "scope": "One 24-bit hybrid packet supplies its pre-clip predictor PCM. The timed plane shifts the limits once and clips and aligns all 256 samples. Full stock S32 output is checked. Separate controls reach saturation with a nonzero declared shift. Direct lossless stores, float/WVX and DSD remain part of the full-program qualification."
+  },
+  {
+    "source": "ports/ffmpeg/mace/bench.py",
+    "title": "MACE3 and MACE6 registered QuickTime decoding",
+    "metrics": [
+      "wall_time",
+      "guest_instructions"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mace/decode.vive",
+      "ports/ffmpeg/mace/qualification.json",
+      "ports/ffmpeg/mace/README.md",
+      "ports/ffmpeg/mace/bench.py"
+    ],
+    "cases": [
+      "mace3-plane-1",
+      "mace3-plane-2",
+      "mace6-plane-1",
+      "mace6-plane-2"
+    ],
+    "scope": "Four original FATE QuickTime movies were measured by decoding the full file to PCM on Clang 18 x86-64, with elapsed and Callgrind counts. The external/static and in-translation-unit linkage modes are independently qualified. The fast cases replay the final 97-byte packet of the public packet/refusal history for all four codec/channel layouts, including the earlier packets\u2019 retained predictor state. Original movies and historical binaries are external inputs.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/mace/bench.py",
+        "--build",
+        ".research-cache/ffmpeg/mace",
+        "--samples",
+        ".research-cache/ffmpeg/fate-suite",
+        "--observed",
+        ".research-cache/ffmpeg/mace/observed",
+        "--out",
+        ".research-cache/bench-coverage/mace"
+      ]
+    },
+    "requires": [
+      "FFmpeg 8.1.1 stock/selected programs",
+      "four upstream qt-surge-suite movies",
+      "previous check.py stock PCM",
+      "Valgrind"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/amr_bits/reorder.vive",
+    "title": "AMR-NB/WB speech field unpacking, adaptive pitch, pulses and gains",
+    "metrics": [
+      "wall_time",
+      "cpu_time"
+    ],
+    "evidence": [
+      "4f64adc25:ports/ffmpeg/amr_bits/reorder.vive",
+      "df1b61551:ports/ffmpeg/amr_bits/pitch.vive",
+      "0a879267e:ports/ffmpeg/amr_bits/narrowband_pitch.vive",
+      "c07a45d9b:ports/ffmpeg/amr_bits/narrowband_pulses.vive",
+      "46d301a5b:ports/ffmpeg/amr_bits/acelp_pulses.vive",
+      "2bfcd2140:ports/ffmpeg/amr_bits/narrowband_pulses.vive",
+      "fad99fae9:ports/ffmpeg/amr_bits/narrowband_gains.vive",
+      "ports/ffmpeg/amr_bits/check.py"
+    ],
+    "cases": [
+      "amr-pitch-nb",
+      "amr-pitch-wb"
+    ],
+    "scope": "The historical full-process comparisons used separately encoded synthetic speech on a Xeon 8573C. Their raw input and timing archives are external. Reordering, adaptive pitch, low-mode fixed pulses, 10.2/12.2-kbit pulse families and gain selection entered the registered decoder in separate revisions. The fast pitch cases replay four subframes per packet over the public 64-frame mixed-mode NB/WB fixture. Field indices come from stock mode tables, and the expected pitch and phase come from the corresponding stock FFmpeg C routines. The public check.py compares complete PCM."
+  },
+  {
+    "source": "core/bench/ieee/cost/fir.c",
+    "title": "FFmpeg floating-point FIR and fixed registration wrappers",
+    "metrics": [
+      "runtime",
+      "object_bytes"
+    ],
+    "evidence": [
+      "core/bench/ieee/cost/README.md",
+      "core/bench/ieee/cost/inputs/fir.tar.gz",
+      "core/bench/ieee/cost/results/clang-fir.csv",
+      "core/bench/ieee/cost/results/gcc-fir.csv",
+      "core/bench/ieee/cost/results/clang-fixed.csv",
+      "core/bench/ieee/cost/results/gcc-fixed.csv"
+    ],
+    "cases": [
+      "fir-f32-linear-scalar",
+      "fir-f32-linear-fma3"
+    ],
+    "scope": "The callback study exercised finite f32/f64 inputs, scalar and selected FMA3 profiles, 8/32 taps and 1/128 outputs. Its external FFmpeg context and stock runtime-selected callback remain a separate comparison from C++/Rust language controls. The two fast 32-tap/128-output cases materialize the original checked source and original finite input and bank formula, with full output bits and all three returned cursor fields. The public integer SWR registration records correctness only.",
+    "studies": [
+      "ffmpeg-command-resample"
+    ]
+  },
+  {
+    "source": "core/bench/optimizer/finite-fma/registered.json",
+    "title": "Finite eight-lane FMA in the full registered resampler",
+    "metrics": [
+      "cpu_time",
+      "wall_time",
+      "guest_instructions",
+      "object_bytes"
+    ],
+    "evidence": [
+      "core/bench/optimizer/finite-fma/README.md",
+      "core/bench/optimizer/finite-fma/elapsed.json",
+      "core/bench/optimizer/finite-fma/registered.json",
+      "core/bench/optimizer/finite-fma/accumulate.vive"
+    ],
+    "cases": [
+      "opt-finite-fma-row"
+    ],
+    "scope": "The optimizer case exercises eight simultaneously observable FMA accumulators. Registered FFmpeg movie decode includes resampling, dispatch, container reads, PCM output, startup and other audio work. The exact private movie and linked products are external. The original retained 443,299,028 versus 577,338,833 guest instructions are whole-command counts.",
+    "studies": [
+      "ffmpeg-command-resample"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/pcm/linear.vive",
+    "title": "32/64-bit PCM forward endian maps",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/byte-map/FORWARD16.md",
+      "ports/ffmpeg/pcm/linear.vive",
+      "ports/ffmpeg/pcm/registered-fc5d5d53.json",
+      "ports/ffmpeg/pcm/README.md"
+    ],
+    "cases": [
+      "pcm-endian-s32be",
+      "pcm-endian-s64be"
+    ],
+    "scope": "The real registered linear PCM paths include a captured sign mask, which is zero for signed integer and raw float byte swaps. Complete opposite-endian words at the packet boundary exercise their width-specific checked maps. The 25 registered PCM codec pairs were qualified for correctness; their count alone supplies no timing."
+  },
+  {
+    "source": "benchmarks/cases/audio_lpc/lpc.vive",
+    "title": "FLAC Welch window, paired autocorrelation and registered LPC analysis",
+    "metrics": [
+      "runtime",
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/cases/audio_lpc/lpc.vive",
+      "ports/ffmpeg/upstream/flac_encode_check.py"
+    ],
+    "cases": [
+      "flac-lpc-welch-256",
+      "flac-lpc-correlation-256",
+      "flac-lpc-welch-4096",
+      "flac-lpc-correlation-4096"
+    ],
+    "scope": "Review revisions b17768312 and e81f0ca43 measured registered encoding and complete LPC analysis on 256/4,096-sample mono/stereo texture blocks. Phase measurements covered Welch windowing, autocorrelation, Levinson-Durbin and coefficient quantization. Fast cases use the exact retained Welch and paired-lag procedures, with the original seed-3421 left plane and all nine binary64 lag results. Original full products used the off-main registered FFmpeg build.",
+    "studies": [
+      "ffmpeg-command-flac"
+    ]
+  },
+  {
+    "source": "benchmarks/cases/audio_mp3_alias/antialias.vive",
+    "title": "MP3 floating-point antialias granules and registered decode cost",
+    "metrics": [
+      "runtime",
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/cases/audio_mp3_alias/antialias.vive",
+      "ports/ffmpeg/mpaudio/float/registered_dsp_probe.c",
+      "ports/ffmpeg/mpaudio/float/registered-results.json"
+    ],
+    "cases": [
+      "mp3-antialias-long",
+      "mp3-antialias-mixed"
+    ],
+    "scope": "The source at 2331f9585 times whole registered MP3 float decodes with the split-product antialias procedure, region, fixed window and fixed DCT controls. The fast long and mixed granules preserve all 576 coefficients, the 64-byte-per-boundary scratch and both split-product results. Pure short blocks are a validated zero-work control. The long input is l3-test45.bit packet 18 and the mixed input is l3-he_mode packet 92. Both use stock post-reorder spectra, with every changed and retained bit checked against the original stock post-antialias stage.",
+    "studies": [
+      "ffmpeg-command-mp3"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/mpaudio/float/window.vive",
+    "title": "MP3 floating-point polyphase synthesis window",
+    "metrics": [
+      "runtime",
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/mpaudio/float/window.vive",
+      "ports/ffmpeg/mpaudio/float/registered_dsp_probe.c"
+    ],
+    "cases": [
+      "mp3-synthesis-scalar",
+      "mp3-synthesis-x86"
+    ],
+    "scope": "At 63663d65f the x86 synthesis callback reused loads across four outputs. Eight repeated whole-file demux loops decoded compl.bit, he_44khz.bit and l3-test45.bit to f32le. The retained report preserves separate stock, original and grouped medians. Other fixed/float MP3 registrations have independent correctness results.",
+    "studies": [
+      "ffmpeg-command-mp3"
+    ]
+  },
+  {
+    "source": "core/bench/optimizer/finite-fma/accumulate.vive",
+    "title": "Contiguous eight-lane F32 resampling on matched MP3 input",
+    "metrics": [
+      "runtime",
+      "cpu_time",
+      "wall_time",
+      "sampled_instruction_pointers"
+    ],
+    "evidence": [
+      "690a52076:ports/ffmpeg/swresample/results/public-swr-cost-profile-linux.json",
+      "benchmarks/cases/audio_history/reports.json",
+      "core/bench/optimizer/finite-fma/accumulate.vive",
+      "core/bench/optimizer/finite-fma/registered.json"
+    ],
+    "cases": [
+      "opt-finite-fma-row",
+      "fir-f32-contiguous-mp3"
+    ],
+    "scope": "The off-main d6f3a9d5f/4cadff80d/690a52076 studies measured the public swr_convert path on decoded MP3 input and separated strided FMA, finite-only and contiguous portable controls. The contiguous case uses the source plane, 441-phase 32-tap bank and offsets captured from the stock SWR callback on the original decoded he_32khz.bit corpus. The isolated compiler row has eight accumulators; it omits rate conversion, phase clocks and application I/O. An ordinary scalar/linear callback has its own separate FIR entry.",
+    "studies": [
+      "ffmpeg-command-resample"
+    ]
+  },
+  {
+    "source": "ports/ffmpeg/pcm/linear.vive",
+    "title": "PCM signedness XOR, little/big-endian 16-bit, planar and packed codec paths",
+    "metrics": [
+      "runtime",
+      "wall_time"
+    ],
+    "evidence": [
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/pcm/linear.vive",
+      "ports/ffmpeg/pcm/registered-fc5d5d53.json"
+    ],
+    "cases": [
+      "pcm-s8-bias",
+      "pcm-s16le-copy",
+      "pcm-s16be-swap",
+      "pcm-u16be-bias",
+      "pcm-u32be-bias"
+    ],
+    "scope": "The 1a4e2cf28 report measured the five registered U8, S16LE/BE and planar S16LE/BE codec pairs in whole NUT FFmpeg decode/encode. 819cdd9ed measured signed/unsigned PCM under named XOR lowering at 64 KiB and 16 MiB. Fast packet cases isolate actual PCM map bias and byte order. Container allocation, startup and planar ownership remain in the whole-command measurements."
+  },
+  {
+    "source": "ports/ffmpeg/pcm/special/samples.vive",
+    "title": "D-Cinema PCM and SMPTE 302M sample bit reversal",
+    "metrics": [
+      "runtime",
+      "wall_time"
+    ],
+    "evidence": [
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/pcm/special/samples.vive",
+      "ports/ffmpeg/pcm/s302m/aes3.vive",
+      "ports/ffmpeg/pcm/bit-reverse-results.json"
+    ],
+    "cases": [
+      "pcm-daud-encode",
+      "pcm-daud-decode",
+      "aes3-pack-stereo16",
+      "aes3-pack-surround24",
+      "aes3-unpack-surround24"
+    ],
+    "scope": "The 6aefdae81 report compared the named bit-reversal compiler and earlier registered implementations with stock FFmpeg, including 64-KiB/16-MiB NUT command trials. DAUD sample conversion and AES3 channel-pair packing are codec payload operations. Container framing and packet lifetime have separate studies."
+  },
+  {
+    "source": "ports/ffmpeg/pcm/disc/disc.vive",
+    "title": "DVD and Blu-ray LPCM payload packing and channel order",
+    "metrics": [
+      "runtime",
+      "wall_time"
+    ],
+    "evidence": [
+      "ports/ffmpeg/pcm/disc/disc.vive",
+      "ports/ffmpeg/pcm/disc/results.json",
+      "benchmarks/cases/audio_history/README.md"
+    ],
+    "cases": [
+      "disc-dvd24-stereo-encode",
+      "disc-dvd24-stereo-decode",
+      "disc-dvd16-surround-encode",
+      "disc-dvd16-surround-decode",
+      "disc-bd24-surround-encode",
+      "disc-bd24-surround-decode",
+      "disc-bd16-stereo-encode",
+      "disc-bd16-stereo-decode"
+    ],
+    "scope": "The off-main owned-disc bench at d3e4467fb timed complete DVD/Blu-ray encode and decode, stereo and multichannel, S16/S24, at 64 KiB and 16 MiB of stereo-equivalent PCM. It verified native bytes and the stock diagnostic streams. The fast payload calls use checked plane views; AVFrame/packet ownership, muxer and read clocks remain in the original command."
+  },
+  {
+    "source": "ports/ffmpeg/wavpack/encoder/residual.vive",
+    "title": "WavPack encoding under contextual call specialization",
+    "metrics": [
+      "cpu_time",
+      "object_bytes",
+      "compiler_cpu_time"
+    ],
+    "evidence": [
+      "ports/ffmpeg/wavpack/encoder/residual.vive",
+      "ports/ffmpeg/wavpack/encoder/header.vive",
+      "ports/ffmpeg/wavpack/README.md",
+      "benchmarks/cases/audio_history/README.md"
+    ],
+    "cases": [
+      "wavpack-encoder-score-mono",
+      "wavpack-encoder-score-stereo",
+      "wavpack-encoder-score-hybrid"
+    ],
+    "scope": "The original issuer comparison ran complete stock/selected FFmpeg 8.1.1 encoders on a 745,672-sample-per-channel stereo input. It measured both the compiler and changed encoder object. The original command, input and paired Xeon processes were retained outside the public checkout. Decoder residual and predictor cells have a distinct boundary."
+  },
+  {
+    "source": "2331f9585:ports/ffmpeg/mpaudio/float/dct32-benchmark.json",
+    "title": "MP3 floating-point DCT32 source scheduling and complete decoder cost",
+    "metrics": [
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "2331f9585:ports/ffmpeg/mpaudio/float/dct32-benchmark.json",
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/mpaudio/README.md"
+    ],
+    "cases": [
+      "mp3-dct32-portable"
+    ],
+    "scope": "The historical complete commands measured the statically scheduled butterflies against table-driven DCT32, then compared scalar/AVX/SSE2 checked providers. The direct case applies the archived 32-value transform in the portable rounding order.",
+    "studies": [
+      "ffmpeg-command-mp3"
+    ]
+  },
+  {
+    "source": "2331f9585:ports/ffmpeg/mpaudio/float/short-benchmark.json",
+    "title": "MP3 short-band IMDCT and overlap",
+    "metrics": [
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "2331f9585:ports/ffmpeg/mpaudio/float/short-benchmark.json",
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/mpaudio/README.md"
+    ],
+    "cases": [
+      "mp3-imdct-short-band"
+    ],
+    "scope": "The original complete command changed the three short-window inverse transforms, overlap and PCM publication at one band. The direct case preserves the three interleaved six-coefficient inputs, twelve window factors and the 18 output and history words.",
+    "studies": [
+      "ffmpeg-command-mp3"
+    ]
+  },
+  {
+    "source": "2331f9585:ports/ffmpeg/mpaudio/float/imdct-benchmark.json",
+    "title": "Complete MP3 granule IMDCT and overlap state",
+    "metrics": [
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "2331f9585:ports/ffmpeg/mpaudio/float/imdct-benchmark.json",
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/mpaudio/README.md"
+    ],
+    "cases": [
+      "mp3-imdct-portable-granule"
+    ],
+    "scope": "The complete portable case processes a 576-line, 32-band l3-test45.bit granule and a 12-active-band he_44khz.bit granule, including the 20 inactive-band overlap drains. The x86 grouped and remainder long transforms and complete mixed blocks were measured only in the historical whole-command study. A separate short-band cell covers its transform. The retained whole-command reports compare the complete transform with the previous short-only provider on the original files.",
+    "studies": [
+      "ffmpeg-command-mp3"
+    ]
+  },
+  {
+    "source": "2331f9585:ports/ffmpeg/mpaudio/float/fixed-f32-benchmark.json",
+    "title": "Fixed MP3 decode with direct packed binary32 output",
+    "metrics": [
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "2331f9585:ports/ffmpeg/mpaudio/float/fixed-f32-benchmark.json",
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/mpaudio/README.md"
+    ],
+    "cases": [
+      "mp3-fixed-s16-f32"
+    ],
+    "scope": "The process study compared a fixed-decoder frame converted directly to interleaved binary32 against a checked two-plane conversion. The standalone arm also changes binary linkage. Direct conversion and whole-process medians are kept separate.",
+    "studies": [
+      "ffmpeg-command-mp3"
+    ]
+  },
+  {
+    "source": "2331f9585:ports/ffmpeg/mpaudio/float/standalone-benchmark.json",
+    "title": "Standalone float MP3 versus registered and stock FFmpeg",
+    "metrics": [
+      "cpu_time",
+      "wall_time"
+    ],
+    "evidence": [
+      "2331f9585:ports/ffmpeg/mpaudio/float/standalone-benchmark.json",
+      "benchmarks/cases/audio_history/reports.json",
+      "ports/ffmpeg/mpaudio/README.md"
+    ],
+    "cases": [],
+    "scope": "The original twelve paired whole-process rounds decoded complete compl.bit, he_44khz.bit and l3-test45.bit to F32LE and S16LE, and compared the standalone Vive command, registered FFmpeg and stock FFmpeg. The public ffmpeg-command-mp3 replay qualifies registered float FFmpeg on eight original frames each. Its process includes FFmpeg libraries. Historical standalone executable timings retain their own boundary.",
+    "studies": [
+      "ffmpeg-command-mp3"
+    ]
+  }
+]

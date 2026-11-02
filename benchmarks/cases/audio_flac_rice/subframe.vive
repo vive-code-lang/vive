@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../ports/ffmpeg/flac_subframe.vive
+
+# 16-bit fixed order 0 or 1, one normal Rice partition. Publish only a
+# complete subframe, as the registered frame decoder does with its scratch.
+proc fixed_rice in src:bytes dst:mutbytes count:word next?:word ok = next err =
+  locals head:word at:word prefix:word cap:word len:word pos:word samples:owner i:word value:word
+  le 1 count ?
+  le count 65535 ?
+  bytes.len cap dst
+  mul len count 2
+  le len cap ?
+  bytes.load head src 0 ?
+  eq head 16 -> zero one
+zero: set at 1
+  jump partition
+one: eq head 18 ?
+  set at 3
+partition: bytes.read prefix src at u16be ?
+  shr prefix prefix 6
+  lt prefix 15 ?
+  owner.new samples count ?
+  set pos 0
+  call flac_subframe src pos count 16 samples else free
+  set i 0
+copy: owner.load value samples i else free
+  mul at i 2
+  and value value 65535
+  bytes.write dst at u16le value else free
+  drop value
+  add i i 1
+  lt i count -> copy done
+done: drop samples
+  set next pos
+  return ok
+free: drop samples
+  return err
+end

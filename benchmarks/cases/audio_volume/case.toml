@@ -1,0 +1,18 @@
+source = "ports/ffmpeg/volume.vive"
+procedure = "volume_s16le"
+description = "FFmpeg fixed-point gain and saturation on one fresh writable S16 plane; identical input restore included."
+evidence = "ports/ffmpeg/results/mac-volume-controls/README.md and ports/ffmpeg/results/mac-volume-signed/summary.tsv"
+
+[[cases]]
+name = "volume-q8-384"
+shape = "q8-384"
+unit = "sample"
+units_per_call = 4096
+probe_calls = 256
+
+[[cases]]
+name = "volume-q8-65536"
+shape = "q8-65536"
+unit = "sample"
+units_per_call = 4096
+probe_calls = 256

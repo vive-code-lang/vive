@@ -1,0 +1,22 @@
+source = "ports/ffmpeg/flac_encode_subframe.vive"
+procedure = "flac_encode_plan"
+description = "Compute fixed-predictor and Rice bit bounds for the left, right and side channels from the original encoder texture corpus."
+evidence = "ports/ffmpeg/results/flac-encode/planner.json and ports/ffmpeg/upstream/flac_encode_compare.py"
+
+[[cases]]
+name = "flac-plan-stereo-256"
+shape = "256"
+unit = "sample"
+units_per_call = 256
+probe_calls = 32
+
+[[cases]]
+name = "flac-plan-stereo-4096"
+shape = "4096"
+unit = "sample"
+units_per_call = 4096
+probe_calls = 4
+
+[files]
+"256.bin" = "benchmarks/cases/audio_flac_plan/256.bin"
+"4096.bin" = "benchmarks/cases/audio_flac_plan/4096.bin"

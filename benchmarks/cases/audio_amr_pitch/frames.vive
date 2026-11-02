@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../ports/ffmpeg/amr_bits/narrowband_pitch.vive
+import ../../../ports/ffmpeg/amr_bits/pitch.vive
+
+# The decoder supplies four extracted indices per speech frame and carries
+# its pitch search state between successive subframes.
+proc pitch_frames in frames:bytes dst:mutbytes wide:word final?:word ok = final err =
+  locals n:word count:word tail:word cap:word need:word at:word off:word mode:word max:word subframe:word index:word state:word lag?:word fraction?:word next?:word
+  le wide 1 ?
+  bytes.len n frames
+  divmod count tail n 9 ?
+  eq tail 0 ?
+  bytes.len cap dst
+  shl need count 3
+  le need cap ?
+  add max 7 wide
+  set at 0
+  set off 0
+  set state 0
+frame: lt at n -> header done
+header: bytes.load mode frames at ?
+  le mode max ?
+  add at at 1
+  set subframe 0
+read: bytes.read index frames at u16le ?
+  add at at 2
+  eq wide 0 -> narrow broad
+narrow: call amrnb_pitch mode subframe index state lag fraction ?
+  set state lag
+  jump write
+broad: call amrwb_pitch mode subframe index state lag fraction next ?
+  set state next
+  drop next
+write: bytes.store dst off lag ?
+  add off off 1
+  bytes.store dst off fraction ?
+  add off off 1
+  drop lag
+  drop fraction
+  add subframe subframe 1
+  lt subframe 4 -> read frame
+done: set final state
+  return ok
+end

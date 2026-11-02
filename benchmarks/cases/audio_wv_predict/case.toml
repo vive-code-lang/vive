@@ -1,0 +1,30 @@
+source = "benchmarks/cases/audio_wv_predict/stream.vive"
+procedure = "predict_stream"
+description = "Decode one captured mono, joint-stereo or hybrid predictor history using the registered 80-byte pass views."
+evidence = "dcfa45024:ports/ffmpeg/wavpack/decoder/predictor.vive, ports/ffmpeg/wavpack/decoder/unpack.vive"
+
+[[cases]]
+name = "wavpack-predict-mono"
+shape = "mono"
+unit = "sample frame"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "wavpack-predict-stereo"
+shape = "stereo"
+unit = "sample frame"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "wavpack-predict-hybrid"
+shape = "hybrid"
+unit = "sample frame"
+units_per_call = 256
+probe_calls = 16
+
+[files]
+"mono.bin" = "benchmarks/cases/audio_wv_predict/mono.bin"
+"stereo.bin" = "benchmarks/cases/audio_wv_predict/stereo.bin"
+"hybrid.bin" = "benchmarks/cases/audio_wv_predict/hybrid.bin"

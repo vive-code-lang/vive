@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import floating.vive
+
+# Same public callback geometry as core/bench/ieee/cost/fir.c, shape IDs 5/7.
+proc linear_f32 in src:bytes bank:bytes dst:mutbytes profile:word used?:word phase?:word fraction?:word ok = used phase fraction err =
+  eq profile 0 -> run fused
+fused: eq profile 5 ?
+run: call swr_fir_float src bank dst 128 32 32 2 0 37 113 2 2 1 0 4 profile used phase fraction ?
+  return ok
+end

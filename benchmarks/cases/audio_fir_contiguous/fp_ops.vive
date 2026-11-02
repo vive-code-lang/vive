@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswresample FMA3 order, copyright Michael Niedermayer and FFmpeg contributors.
+proc swr_add_f32 in a:word b:word result?:word ok = result err =
+  locals x:f32 y:f32 value:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.add value x y
+  fp.bits result value
+  return ok
+end
+
+proc swr_add_f64 in a:word b:word result?:word ok = result err =
+  locals x:f64 y:f64 value:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.add value x y
+  fp.bits result value
+  return ok
+end
+
+proc swr_fp_add in unit:word a:word b:word ok = err =
+  locals value:word
+  eq unit 4 -> add32 add64
+add32: call swr_add_f32 a b value ?
+  jump done
+add64: call swr_add_f64 a b value ?
+  jump done
+done: set a value
+  return ok
+end
+
+proc swr_discard_add in unit:word a:word b:word ok = err =
+  locals mask:word infinity:word quiet:word observed:word
+  set observed a
+  call swr_fp_add unit observed b ?
+  select.eq mask unit 4 0x7fffffff 0x7fffffffffffffff
+  select.eq infinity unit 4 0x7f800000 0x7ff0000000000000
+  and observed observed mask
+  le observed infinity -> done nan
+nan: select.eq quiet unit 4 0x400000 0x8000000000000
+  and observed observed quiet
+  lt 0 observed ?
+done: return ok
+end

@@ -1,0 +1,3946 @@
+[
+  {
+    "revision": "1a4e2cf289200325df66252a4ba3d3cf9f95eeae",
+    "source": "ports/ffmpeg/pcm/codec/linux-ca9e0f1f.json",
+    "method": {
+      "comparison": "Whole stock/Vive FFmpeg decode and encode of the same codec, real NUT input and output, one codec thread, complete output bytes compared first. Sizes describe the original stereo 44.1 kHz S16LE source.",
+      "pairs": 32,
+      "warmups": 4,
+      "cpu": 54,
+      "ratio": "median per-pair Vive/stock wall time including process startup"
+    },
+    "rows": [
+      {
+        "codec": "pcm_u8",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "frames": 16384,
+        "median_paired_ratio": 1.0003521684167946,
+        "median_ms": {
+          "stock": 1.865243,
+          "vive": 1.8644425
+        }
+      },
+      {
+        "codec": "pcm_s16le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0003412690188185,
+        "median_ms": {
+          "stock": 1.906195,
+          "vive": 1.9063805
+        }
+      },
+      {
+        "codec": "pcm_s16be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0311169579881156,
+        "median_ms": {
+          "stock": 1.909371,
+          "vive": 1.96783
+        }
+      },
+      {
+        "codec": "pcm_s16le_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "frames": 16384,
+        "median_paired_ratio": 1.0008986632976449,
+        "median_ms": {
+          "stock": 1.9019935,
+          "vive": 1.9060085
+        }
+      },
+      {
+        "codec": "pcm_s16be_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "frames": 16384,
+        "median_paired_ratio": 1.0280244388092865,
+        "median_ms": {
+          "stock": 1.919444,
+          "vive": 1.972816
+        }
+      },
+      {
+        "codec": "pcm_u8",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0266500648264447,
+        "median_ms": {
+          "stock": 17.9427555,
+          "vive": 18.388868
+        }
+      },
+      {
+        "codec": "pcm_s16le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0284536729670295,
+        "median_ms": {
+          "stock": 23.764585,
+          "vive": 24.3895225
+        }
+      },
+      {
+        "codec": "pcm_s16be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.7616061033293497,
+        "median_ms": {
+          "stock": 27.86999,
+          "vive": 48.9943635
+        }
+      },
+      {
+        "codec": "pcm_s16le_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0203409807441215,
+        "median_ms": {
+          "stock": 24.6447035,
+          "vive": 25.0834985
+        }
+      },
+      {
+        "codec": "pcm_s16be_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "frames": 4194304,
+        "median_paired_ratio": 1.7665774954726428,
+        "median_ms": {
+          "stock": 27.743703,
+          "vive": 49.091233
+        }
+      }
+    ]
+  },
+  {
+    "revision": "819cdd9edfb6499cd1cb81d16471201b55fe3e44",
+    "source": "ports/ffmpeg/pcm/codec/linux-67502b05.json",
+    "method": {
+      "pairs": 24,
+      "warmups": 4,
+      "cpu": 54
+    },
+    "rows": [
+      {
+        "codec": "pcm_s8",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "frames": 16384,
+        "median_paired_ratio": 1.0008672345871346,
+        "median_ms": {
+          "stock": 1.8577275,
+          "vive": 1.848321
+        },
+        "previous_ratio": 1.0238794394891966,
+        "previous_median_ms": {
+          "stock": 1.873483,
+          "vive": 1.9203975
+        }
+      },
+      {
+        "codec": "pcm_u8",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "frames": 16384,
+        "median_paired_ratio": 1.005765547712751,
+        "median_ms": {
+          "stock": 1.833649,
+          "vive": 1.8429085
+        },
+        "previous_ratio": 1.0059616280079302,
+        "previous_median_ms": {
+          "stock": 1.859957,
+          "vive": 1.85716
+        }
+      },
+      {
+        "codec": "pcm_s16le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0020490768521522,
+        "median_ms": {
+          "stock": 1.911187,
+          "vive": 1.914501
+        },
+        "previous_ratio": 1.010849779499691,
+        "previous_median_ms": {
+          "stock": 1.928933,
+          "vive": 1.9415325
+        }
+      },
+      {
+        "codec": "pcm_s16be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0022878341244021,
+        "median_ms": {
+          "stock": 1.896812,
+          "vive": 1.9039785
+        },
+        "previous_ratio": 1.0047340324091012,
+        "previous_median_ms": {
+          "stock": 1.918791,
+          "vive": 1.918971
+        }
+      },
+      {
+        "codec": "pcm_u16le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 0.9918764317419047,
+        "median_ms": {
+          "stock": 1.891126,
+          "vive": 1.8862335
+        },
+        "previous_ratio": 1.0353012513530304,
+        "previous_median_ms": {
+          "stock": 1.922673,
+          "vive": 1.9931875
+        }
+      },
+      {
+        "codec": "pcm_u16be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0008638989253358,
+        "median_ms": {
+          "stock": 1.8924145,
+          "vive": 1.8901015
+        },
+        "previous_ratio": 1.0391592659230549,
+        "previous_median_ms": {
+          "stock": 1.9399985,
+          "vive": 2.0159155
+        }
+      },
+      {
+        "codec": "pcm_s24le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.014719003950567,
+        "median_ms": {
+          "stock": 1.992066,
+          "vive": 2.0206695
+        },
+        "previous_ratio": 1.0133710656924928,
+        "previous_median_ms": {
+          "stock": 2.1432515,
+          "vive": 2.185671
+        }
+      },
+      {
+        "codec": "pcm_s24be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.0148992707281739,
+        "median_ms": {
+          "stock": 1.993658,
+          "vive": 2.0247965
+        },
+        "previous_ratio": 1.0108802824451886,
+        "previous_median_ms": {
+          "stock": 2.0581895,
+          "vive": 2.123873
+        }
+      },
+      {
+        "codec": "pcm_u24le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.0076243394175473,
+        "median_ms": {
+          "stock": 2.0157925,
+          "vive": 2.027634
+        },
+        "previous_ratio": 1.0080589464857255,
+        "previous_median_ms": {
+          "stock": 2.034465,
+          "vive": 2.054884
+        }
+      },
+      {
+        "codec": "pcm_u24be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.0086735683582715,
+        "median_ms": {
+          "stock": 2.0316165,
+          "vive": 2.052602
+        },
+        "previous_ratio": 1.0040619573499305,
+        "previous_median_ms": {
+          "stock": 2.0405175,
+          "vive": 2.0540725
+        }
+      },
+      {
+        "codec": "pcm_s32le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 0.9984645033955671,
+        "median_ms": {
+          "stock": 2.004808,
+          "vive": 2.0095425
+        },
+        "previous_ratio": 1.0018828218319435,
+        "previous_median_ms": {
+          "stock": 2.039419,
+          "vive": 2.032366
+        }
+      },
+      {
+        "codec": "pcm_s32be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 1.012623679620459,
+        "median_ms": {
+          "stock": 2.033205,
+          "vive": 2.0526095
+        },
+        "previous_ratio": 0.9986213147192091,
+        "previous_median_ms": {
+          "stock": 2.041357,
+          "vive": 2.0416195
+        }
+      },
+      {
+        "codec": "pcm_u32le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 0.9949359604868268,
+        "median_ms": {
+          "stock": 2.006312,
+          "vive": 1.9962205
+        },
+        "previous_ratio": 1.0307702576991629,
+        "previous_median_ms": {
+          "stock": 2.031189,
+          "vive": 2.089557
+        }
+      },
+      {
+        "codec": "pcm_u32be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 0.9956486245486066,
+        "median_ms": {
+          "stock": 2.0366925,
+          "vive": 2.022682
+        },
+        "previous_ratio": 1.019460858860061,
+        "previous_median_ms": {
+          "stock": 2.0364775,
+          "vive": 2.075629
+        }
+      },
+      {
+        "codec": "pcm_s64le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 1.0013541960357948,
+        "median_ms": {
+          "stock": 2.2005685,
+          "vive": 2.207885
+        },
+        "previous_ratio": 1.0030804076703468,
+        "previous_median_ms": {
+          "stock": 2.233923,
+          "vive": 2.24358
+        }
+      },
+      {
+        "codec": "pcm_s64be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 0.9995332915901712,
+        "median_ms": {
+          "stock": 2.218368,
+          "vive": 2.2234165
+        },
+        "previous_ratio": 1.0061820682620437,
+        "previous_median_ms": {
+          "stock": 2.225523,
+          "vive": 2.2498425
+        }
+      },
+      {
+        "codec": "pcm_f32le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 1.001448595772427,
+        "median_ms": {
+          "stock": 2.007414,
+          "vive": 2.007818
+        },
+        "previous_ratio": 0.9944935995629477,
+        "previous_median_ms": {
+          "stock": 2.011141,
+          "vive": 2.0052565
+        }
+      },
+      {
+        "codec": "pcm_f32be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 1.0115677168886559,
+        "median_ms": {
+          "stock": 2.029379,
+          "vive": 2.0513695
+        },
+        "previous_ratio": 1.0041587401526546,
+        "previous_median_ms": {
+          "stock": 2.0299205,
+          "vive": 2.0258265
+        }
+      },
+      {
+        "codec": "pcm_f64le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 1.010495606558889,
+        "median_ms": {
+          "stock": 2.217406,
+          "vive": 2.2181145
+        },
+        "previous_ratio": 1.007540082038227,
+        "previous_median_ms": {
+          "stock": 2.2226035,
+          "vive": 2.221472
+        }
+      },
+      {
+        "codec": "pcm_f64be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 1.0023982812594152,
+        "median_ms": {
+          "stock": 2.223137,
+          "vive": 2.235662
+        },
+        "previous_ratio": 1.0155748354540113,
+        "previous_median_ms": {
+          "stock": 2.22587,
+          "vive": 2.263233
+        }
+      },
+      {
+        "codec": "pcm_s8_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 33083,
+        "output_bytes": 33060,
+        "frames": 16384,
+        "median_paired_ratio": 0.9997207511257604,
+        "median_ms": {
+          "stock": 1.8348925,
+          "vive": 1.839221
+        },
+        "previous_ratio": 1.021870315078391,
+        "previous_median_ms": {
+          "stock": 1.8578145,
+          "vive": 1.898372
+        }
+      },
+      {
+        "codec": "pcm_s16le_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "frames": 16384,
+        "median_paired_ratio": 1.002229756257873,
+        "median_ms": {
+          "stock": 1.8930585,
+          "vive": 1.898059
+        },
+        "previous_ratio": 1.0030736466529344,
+        "previous_median_ms": {
+          "stock": 1.9125525,
+          "vive": 1.9153585
+        }
+      },
+      {
+        "codec": "pcm_s16be_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "frames": 16384,
+        "median_paired_ratio": 1.006153442510342,
+        "median_ms": {
+          "stock": 1.8897845,
+          "vive": 1.899634
+        },
+        "previous_ratio": 0.9968902866946239,
+        "previous_median_ms": {
+          "stock": 1.929846,
+          "vive": 1.932582
+        }
+      },
+      {
+        "codec": "pcm_s24le_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98669,
+        "output_bytes": 98646,
+        "frames": 16384,
+        "median_paired_ratio": 1.0023213598554634,
+        "median_ms": {
+          "stock": 2.0121105,
+          "vive": 2.0142855
+        },
+        "previous_ratio": 1.0017045546861088,
+        "previous_median_ms": {
+          "stock": 2.0523065,
+          "vive": 2.0726755
+        }
+      },
+      {
+        "codec": "pcm_s32le_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131437,
+        "output_bytes": 131414,
+        "frames": 16384,
+        "median_paired_ratio": 1.0067793818338435,
+        "median_ms": {
+          "stock": 2.016152,
+          "vive": 2.017752
+        },
+        "previous_ratio": 1.0028281525984801,
+        "previous_median_ms": {
+          "stock": 2.016281,
+          "vive": 2.01841
+        }
+      },
+      {
+        "codec": "pcm_s8",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0279065468454929,
+        "median_ms": {
+          "stock": 18.0303295,
+          "vive": 18.432114
+        },
+        "previous_ratio": 2.124469718271577,
+        "previous_median_ms": {
+          "stock": 18.3401835,
+          "vive": 38.851837
+        }
+      },
+      {
+        "codec": "pcm_u8",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0381647871908242,
+        "median_ms": {
+          "stock": 17.5068915,
+          "vive": 18.102697
+        },
+        "previous_ratio": 1.04872907435931,
+        "previous_median_ms": {
+          "stock": 17.5236105,
+          "vive": 18.313937
+        }
+      },
+      {
+        "codec": "pcm_s16le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0286043060397425,
+        "median_ms": {
+          "stock": 23.001244,
+          "vive": 23.862813
+        },
+        "previous_ratio": 1.0196875433979606,
+        "previous_median_ms": {
+          "stock": 23.271297,
+          "vive": 24.0555165
+        }
+      },
+      {
+        "codec": "pcm_s16be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0157949481170792,
+        "median_ms": {
+          "stock": 25.6667205,
+          "vive": 26.132491
+        },
+        "previous_ratio": 1.0968000202673447,
+        "previous_median_ms": {
+          "stock": 25.2538665,
+          "vive": 27.5030145
+        }
+      },
+      {
+        "codec": "pcm_u16le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9277037099322754,
+        "median_ms": {
+          "stock": 27.566226,
+          "vive": 25.563363
+        },
+        "previous_ratio": 1.764621687704605,
+        "previous_median_ms": {
+          "stock": 27.5801845,
+          "vive": 48.7668055
+        }
+      },
+      {
+        "codec": "pcm_u16be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0347740516756376,
+        "median_ms": {
+          "stock": 27.039232,
+          "vive": 28.008079
+        },
+        "previous_ratio": 1.8756762767184683,
+        "previous_median_ms": {
+          "stock": 28.0401655,
+          "vive": 52.6329375
+        }
+      },
+      {
+        "codec": "pcm_s24le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.127999295198277,
+        "median_ms": {
+          "stock": 43.12628,
+          "vive": 48.7753315
+        },
+        "previous_ratio": 1.1326481006911573,
+        "previous_median_ms": {
+          "stock": 43.0899775,
+          "vive": 48.7474685
+        }
+      },
+      {
+        "codec": "pcm_s24be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1353485944527508,
+        "median_ms": {
+          "stock": 42.923742,
+          "vive": 48.744556
+        },
+        "previous_ratio": 1.1267727202613917,
+        "previous_median_ms": {
+          "stock": 43.697827,
+          "vive": 49.041791
+        }
+      },
+      {
+        "codec": "pcm_u24le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1143653520191834,
+        "median_ms": {
+          "stock": 43.8287465,
+          "vive": 48.814829
+        },
+        "previous_ratio": 1.1171716538192518,
+        "previous_median_ms": {
+          "stock": 44.600675,
+          "vive": 49.5120055
+        }
+      },
+      {
+        "codec": "pcm_u24be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1317105303621997,
+        "median_ms": {
+          "stock": 42.7208895,
+          "vive": 48.396859
+        },
+        "previous_ratio": 1.1110502646024667,
+        "previous_median_ms": {
+          "stock": 43.9647495,
+          "vive": 49.1997115
+        }
+      },
+      {
+        "codec": "pcm_s32le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0047004521003946,
+        "median_ms": {
+          "stock": 33.221022,
+          "vive": 33.3520355
+        },
+        "previous_ratio": 1.0024943017253571,
+        "previous_median_ms": {
+          "stock": 32.4479315,
+          "vive": 32.545882
+        }
+      },
+      {
+        "codec": "pcm_s32be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.179981059597798,
+        "median_ms": {
+          "stock": 37.1642175,
+          "vive": 43.9720515
+        },
+        "previous_ratio": 1.0068544643714,
+        "previous_median_ms": {
+          "stock": 38.432795,
+          "vive": 38.6649055
+        }
+      },
+      {
+        "codec": "pcm_u32le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9916173369993204,
+        "median_ms": {
+          "stock": 32.3577865,
+          "vive": 32.086955
+        },
+        "previous_ratio": 1.4063289918125959,
+        "previous_median_ms": {
+          "stock": 34.7803455,
+          "vive": 48.625501
+        }
+      },
+      {
+        "codec": "pcm_u32be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 0.8894872496071884,
+        "median_ms": {
+          "stock": 39.0867,
+          "vive": 34.797699
+        },
+        "previous_ratio": 1.1767747535047324,
+        "previous_median_ms": {
+          "stock": 41.224798,
+          "vive": 48.5896575
+        }
+      },
+      {
+        "codec": "pcm_s64le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9922139139030839,
+        "median_ms": {
+          "stock": 44.4217815,
+          "vive": 44.0485355
+        },
+        "previous_ratio": 1.002152898531247,
+        "previous_median_ms": {
+          "stock": 46.0061665,
+          "vive": 46.0763545
+        }
+      },
+      {
+        "codec": "pcm_s64be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 1.005705534098559,
+        "median_ms": {
+          "stock": 44.390761,
+          "vive": 44.568663
+        },
+        "previous_ratio": 1.1124145590464,
+        "previous_median_ms": {
+          "stock": 48.1987715,
+          "vive": 53.3333365
+        }
+      },
+      {
+        "codec": "pcm_f32le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0104714412098565,
+        "median_ms": {
+          "stock": 31.537659,
+          "vive": 31.958456
+        },
+        "previous_ratio": 1.0061432273436859,
+        "previous_median_ms": {
+          "stock": 33.730659,
+          "vive": 33.8867915
+        }
+      },
+      {
+        "codec": "pcm_f32be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1724961624523242,
+        "median_ms": {
+          "stock": 36.337601,
+          "vive": 43.176066
+        },
+        "previous_ratio": 0.9967834607412205,
+        "previous_median_ms": {
+          "stock": 38.611979,
+          "vive": 38.5096265
+        }
+      },
+      {
+        "codec": "pcm_f64le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 1.00260680015516,
+        "median_ms": {
+          "stock": 42.7344525,
+          "vive": 42.8810725
+        },
+        "previous_ratio": 0.997637893980141,
+        "previous_median_ms": {
+          "stock": 46.0605655,
+          "vive": 45.847396
+        }
+      },
+      {
+        "codec": "pcm_f64be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0050844562926153,
+        "median_ms": {
+          "stock": 46.283393,
+          "vive": 46.511394
+        },
+        "previous_ratio": 1.108789207749741,
+        "previous_median_ms": {
+          "stock": 48.79605,
+          "vive": 54.089625
+        }
+      },
+      {
+        "codec": "pcm_s8_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 8401425,
+        "output_bytes": 8401402,
+        "frames": 4194304,
+        "median_paired_ratio": 1.030279272336904,
+        "median_ms": {
+          "stock": 20.0126575,
+          "vive": 20.6662965
+        },
+        "previous_ratio": 1.9316014219213589,
+        "previous_median_ms": {
+          "stock": 20.529708,
+          "vive": 39.7709735
+        }
+      },
+      {
+        "codec": "pcm_s16le_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0028439933256452,
+        "median_ms": {
+          "stock": 24.326844,
+          "vive": 24.5112905
+        },
+        "previous_ratio": 1.006779053093518,
+        "previous_median_ms": {
+          "stock": 24.850442,
+          "vive": 25.0917885
+        }
+      },
+      {
+        "codec": "pcm_s16be_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "frames": 4194304,
+        "median_paired_ratio": 0.975610219703304,
+        "median_ms": {
+          "stock": 27.698967,
+          "vive": 27.161793
+        },
+        "previous_ratio": 1.0205765264874314,
+        "previous_median_ms": {
+          "stock": 28.0482105,
+          "vive": 28.5844945
+        }
+      },
+      {
+        "codec": "pcm_s24le_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195015,
+        "output_bytes": 25194992,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1378047243658285,
+        "median_ms": {
+          "stock": 43.3010445,
+          "vive": 49.267878
+        },
+        "previous_ratio": 1.1325667532893502,
+        "previous_median_ms": {
+          "stock": 44.156178,
+          "vive": 49.8367095
+        }
+      },
+      {
+        "codec": "pcm_s32le_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583623,
+        "output_bytes": 33583600,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0012650534273568,
+        "median_ms": {
+          "stock": 33.8409365,
+          "vive": 33.91901
+        },
+        "previous_ratio": 1.0038098940064164,
+        "previous_median_ms": {
+          "stock": 33.2308,
+          "vive": 33.2927925
+        }
+      }
+    ]
+  },
+  {
+    "revision": "6aefdae8159a35baad5f289254a313eaf2e81344",
+    "source": "ports/ffmpeg/pcm/codec/linux-6e323103.json",
+    "method": {
+      "description": "Whole FFmpeg processes on the same native CPU, alternating pinned stock/checked order with 4 warmup runs per arm and 24 paired measurements per cell; timings include I/O, container and program startup.",
+      "raw_sizes": [
+        65536,
+        16777216
+      ]
+    },
+    "rows": [
+      {
+        "codec": "pcm_s8",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "frames": 16384,
+        "median_paired_ratio": 1.0080291276249578,
+        "median_ms": {
+          "stock": 1.8772045,
+          "vive": 1.893057
+        }
+      },
+      {
+        "codec": "pcm_u8",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 33076,
+        "output_bytes": 33053,
+        "frames": 16384,
+        "median_paired_ratio": 0.9935643139027936,
+        "median_ms": {
+          "stock": 1.883785,
+          "vive": 1.8715195
+        }
+      },
+      {
+        "codec": "pcm_s16le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0051973696817704,
+        "median_ms": {
+          "stock": 1.9641945,
+          "vive": 1.9649435
+        }
+      },
+      {
+        "codec": "pcm_s16be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0052080540357167,
+        "median_ms": {
+          "stock": 1.953135,
+          "vive": 1.9655275
+        }
+      },
+      {
+        "codec": "pcm_u16le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0015575425549155,
+        "median_ms": {
+          "stock": 1.937869,
+          "vive": 1.943119
+        }
+      },
+      {
+        "codec": "pcm_u16be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65894,
+        "output_bytes": 65871,
+        "frames": 16384,
+        "median_paired_ratio": 1.0026264264623295,
+        "median_ms": {
+          "stock": 1.913934,
+          "vive": 1.92123
+        }
+      },
+      {
+        "codec": "pcm_s24le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.0113596643080358,
+        "median_ms": {
+          "stock": 2.11047,
+          "vive": 2.1543905
+        }
+      },
+      {
+        "codec": "pcm_s24be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.0088273530544738,
+        "median_ms": {
+          "stock": 2.0376365,
+          "vive": 2.062779
+        }
+      },
+      {
+        "codec": "pcm_u24le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.0131456571705084,
+        "median_ms": {
+          "stock": 2.0517805,
+          "vive": 2.0690015
+        }
+      },
+      {
+        "codec": "pcm_u24be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98662,
+        "output_bytes": 98639,
+        "frames": 16384,
+        "median_paired_ratio": 1.0120530152823184,
+        "median_ms": {
+          "stock": 2.049213,
+          "vive": 2.058594
+        }
+      },
+      {
+        "codec": "pcm_s32le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 0.9977828347838054,
+        "median_ms": {
+          "stock": 2.0520955,
+          "vive": 2.0386345
+        }
+      },
+      {
+        "codec": "pcm_s32be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 1.0091085003835942,
+        "median_ms": {
+          "stock": 2.061511,
+          "vive": 2.0812635
+        }
+      },
+      {
+        "codec": "pcm_u32le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 1.0070246460117471,
+        "median_ms": {
+          "stock": 2.063558,
+          "vive": 2.069726
+        }
+      },
+      {
+        "codec": "pcm_u32be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 0.98909016862252,
+        "median_ms": {
+          "stock": 2.087415,
+          "vive": 2.0750765
+        }
+      },
+      {
+        "codec": "pcm_s64le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 1.000212007046446,
+        "median_ms": {
+          "stock": 2.26481,
+          "vive": 2.261151
+        }
+      },
+      {
+        "codec": "pcm_s64be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 1.0051846953755188,
+        "median_ms": {
+          "stock": 2.2518355,
+          "vive": 2.256871
+        }
+      },
+      {
+        "codec": "pcm_f32le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 1.0063286869211268,
+        "median_ms": {
+          "stock": 2.028923,
+          "vive": 2.0541005
+        }
+      },
+      {
+        "codec": "pcm_f32be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131430,
+        "output_bytes": 131407,
+        "frames": 16384,
+        "median_paired_ratio": 1.005598587599575,
+        "median_ms": {
+          "stock": 2.0473025,
+          "vive": 2.054286
+        }
+      },
+      {
+        "codec": "pcm_f64le",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 0.9930296449853624,
+        "median_ms": {
+          "stock": 2.271219,
+          "vive": 2.2463805
+        }
+      },
+      {
+        "codec": "pcm_f64be",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 262522,
+        "output_bytes": 262499,
+        "frames": 16384,
+        "median_paired_ratio": 1.0065483227613354,
+        "median_ms": {
+          "stock": 2.2550655,
+          "vive": 2.2666555
+        }
+      },
+      {
+        "codec": "pcm_s8_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 33083,
+        "output_bytes": 33060,
+        "frames": 16384,
+        "median_paired_ratio": 0.9979894203882875,
+        "median_ms": {
+          "stock": 1.8834265,
+          "vive": 1.8760505
+        }
+      },
+      {
+        "codec": "pcm_s16le_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "frames": 16384,
+        "median_paired_ratio": 1.0000830356053607,
+        "median_ms": {
+          "stock": 1.973278,
+          "vive": 1.950545
+        }
+      },
+      {
+        "codec": "pcm_s16be_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 65901,
+        "output_bytes": 65878,
+        "frames": 16384,
+        "median_paired_ratio": 1.0052527566795306,
+        "median_ms": {
+          "stock": 1.943489,
+          "vive": 1.9574405
+        }
+      },
+      {
+        "codec": "pcm_s24le_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 98669,
+        "output_bytes": 98646,
+        "frames": 16384,
+        "median_paired_ratio": 1.0127498418100722,
+        "median_ms": {
+          "stock": 2.05581,
+          "vive": 2.0850395
+        }
+      },
+      {
+        "codec": "pcm_s32le_planar",
+        "source_s16le_bytes": 65536,
+        "encoded_input_bytes": 131437,
+        "output_bytes": 131414,
+        "frames": 16384,
+        "median_paired_ratio": 0.9934556728272921,
+        "median_ms": {
+          "stock": 2.084896,
+          "vive": 2.0764975
+        }
+      },
+      {
+        "codec": "pcm_s8",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9154849727117642,
+        "median_ms": {
+          "stock": 21.5314045,
+          "vive": 19.742078
+        }
+      },
+      {
+        "codec": "pcm_u8",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 8401418,
+        "output_bytes": 8401395,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0072059184788702,
+        "median_ms": {
+          "stock": 18.8131935,
+          "vive": 18.9373985
+        }
+      },
+      {
+        "codec": "pcm_s16le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0019128856880053,
+        "median_ms": {
+          "stock": 24.207825,
+          "vive": 24.576979
+        }
+      },
+      {
+        "codec": "pcm_s16be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 0.956812513624013,
+        "median_ms": {
+          "stock": 27.9965805,
+          "vive": 26.837739
+        }
+      },
+      {
+        "codec": "pcm_u16le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1057049787628035,
+        "median_ms": {
+          "stock": 25.6505025,
+          "vive": 28.4783575
+        }
+      },
+      {
+        "codec": "pcm_u16be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806400,
+        "output_bytes": 16806377,
+        "frames": 4194304,
+        "median_paired_ratio": 1.033900946311483,
+        "median_ms": {
+          "stock": 28.0152505,
+          "vive": 28.9633455
+        }
+      },
+      {
+        "codec": "pcm_s24le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.132803378004914,
+        "median_ms": {
+          "stock": 43.350247,
+          "vive": 48.9444705
+        }
+      },
+      {
+        "codec": "pcm_s24be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1310903073801433,
+        "median_ms": {
+          "stock": 43.478297,
+          "vive": 48.9539145
+        }
+      },
+      {
+        "codec": "pcm_u24le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1136833898603706,
+        "median_ms": {
+          "stock": 44.193152,
+          "vive": 49.1451605
+        }
+      },
+      {
+        "codec": "pcm_u24be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195008,
+        "output_bytes": 25194985,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1151689933075528,
+        "median_ms": {
+          "stock": 43.8939395,
+          "vive": 48.8950215
+        }
+      },
+      {
+        "codec": "pcm_s32le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0022458650174224,
+        "median_ms": {
+          "stock": 34.2454795,
+          "vive": 34.231845
+        }
+      },
+      {
+        "codec": "pcm_s32be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0031166874117123,
+        "median_ms": {
+          "stock": 38.042166,
+          "vive": 38.1319435
+        }
+      },
+      {
+        "codec": "pcm_u32le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0010206633619514,
+        "median_ms": {
+          "stock": 33.421286,
+          "vive": 33.604755
+        }
+      },
+      {
+        "codec": "pcm_u32be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 0.893471773107871,
+        "median_ms": {
+          "stock": 41.1665765,
+          "vive": 36.8684515
+        }
+      },
+      {
+        "codec": "pcm_s64le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9989062408188147,
+        "median_ms": {
+          "stock": 43.999984,
+          "vive": 43.891879
+        }
+      },
+      {
+        "codec": "pcm_s64be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0010114973466848,
+        "median_ms": {
+          "stock": 46.386145,
+          "vive": 46.3467795
+        }
+      },
+      {
+        "codec": "pcm_f32le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0027976354388703,
+        "median_ms": {
+          "stock": 33.2910965,
+          "vive": 33.275563
+        }
+      },
+      {
+        "codec": "pcm_f32be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583616,
+        "output_bytes": 33583593,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9984417208664029,
+        "median_ms": {
+          "stock": 38.041902,
+          "vive": 38.066643
+        }
+      },
+      {
+        "codec": "pcm_f64le",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9999343304414761,
+        "median_ms": {
+          "stock": 45.0119895,
+          "vive": 44.994283
+        }
+      },
+      {
+        "codec": "pcm_f64be",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 67143168,
+        "output_bytes": 67143145,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9998720826881158,
+        "median_ms": {
+          "stock": 47.4840805,
+          "vive": 47.4118345
+        }
+      },
+      {
+        "codec": "pcm_s8_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 8401425,
+        "output_bytes": 8401402,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0493143072544568,
+        "median_ms": {
+          "stock": 20.0803565,
+          "vive": 21.0967085
+        }
+      },
+      {
+        "codec": "pcm_s16le_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0261083856371054,
+        "median_ms": {
+          "stock": 24.8381265,
+          "vive": 25.2635675
+        }
+      },
+      {
+        "codec": "pcm_s16be_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 16806407,
+        "output_bytes": 16806384,
+        "frames": 4194304,
+        "median_paired_ratio": 0.9763809614950931,
+        "median_ms": {
+          "stock": 27.943194,
+          "vive": 27.304394
+        }
+      },
+      {
+        "codec": "pcm_s24le_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 25195015,
+        "output_bytes": 25194992,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1364515190543505,
+        "median_ms": {
+          "stock": 42.9110095,
+          "vive": 48.8363015
+        }
+      },
+      {
+        "codec": "pcm_s32le_planar",
+        "source_s16le_bytes": 16777216,
+        "encoded_input_bytes": 33583623,
+        "output_bytes": 33583600,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0004973976592042,
+        "median_ms": {
+          "stock": 33.886268,
+          "vive": 33.984751
+        }
+      },
+      {
+        "codec": "pcm_alaw",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 65536,
+        "frames": 16384,
+        "median_paired_ratio": 1.026182286498063,
+        "median_ms": {
+          "vive": 1.9521915,
+          "stock": 1.9177125
+        }
+      },
+      {
+        "codec": "pcm_alaw",
+        "direction": "encode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 32814,
+        "frames": 16384,
+        "median_paired_ratio": 1.0107318613055578,
+        "median_ms": {
+          "vive": 1.978087,
+          "stock": 1.99036
+        }
+      },
+      {
+        "codec": "pcm_mulaw",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 65536,
+        "frames": 16384,
+        "median_paired_ratio": 1.0120922038936628,
+        "median_ms": {
+          "vive": 1.9031775,
+          "stock": 1.8829105
+        }
+      },
+      {
+        "codec": "pcm_mulaw",
+        "direction": "encode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 32814,
+        "frames": 16384,
+        "median_paired_ratio": 1.0046144274674924,
+        "median_ms": {
+          "vive": 1.8842645,
+          "stock": 1.8858805
+        }
+      },
+      {
+        "codec": "pcm_vidc",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 65536,
+        "frames": 16384,
+        "median_paired_ratio": 1.0307610402378513,
+        "median_ms": {
+          "vive": 1.989197,
+          "stock": 1.936697
+        }
+      },
+      {
+        "codec": "pcm_vidc",
+        "direction": "encode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 32768,
+        "frames": 16384,
+        "median_paired_ratio": 1.007756969513155,
+        "median_ms": {
+          "vive": 1.894312,
+          "stock": 1.88693
+        }
+      },
+      {
+        "codec": "pcm_s24daud",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 196608,
+        "frames": 16384,
+        "median_paired_ratio": 1.018323177040009,
+        "median_ms": {
+          "vive": 2.3878675,
+          "stock": 2.341706
+        }
+      },
+      {
+        "codec": "pcm_s24daud",
+        "direction": "encode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 294948,
+        "frames": 16384,
+        "median_paired_ratio": 1.0434554701225354,
+        "median_ms": {
+          "vive": 2.4595235,
+          "stock": 2.360462
+        }
+      },
+      {
+        "codec": "pcm_sga",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 16384,
+        "frames": 16384,
+        "median_paired_ratio": 1.0044010550643936,
+        "median_ms": {
+          "vive": 1.9270305,
+          "stock": 1.9039245
+        }
+      },
+      {
+        "codec": "pcm_lxf",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 131072,
+        "frames": 16384,
+        "median_paired_ratio": 1.0012554927625197,
+        "median_ms": {
+          "vive": 2.162985,
+          "stock": 2.149078
+        }
+      },
+      {
+        "codec": "pcm_f16le",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 131072,
+        "frames": 16384,
+        "median_paired_ratio": 0.938276614491051,
+        "median_ms": {
+          "vive": 2.216718,
+          "stock": 2.3773925
+        }
+      },
+      {
+        "codec": "pcm_f24le",
+        "direction": "decode",
+        "source_s16le_bytes": 65536,
+        "output_bytes": 131072,
+        "frames": 16384,
+        "median_paired_ratio": 0.9422543168026336,
+        "median_ms": {
+          "vive": 2.06583,
+          "stock": 2.2052315
+        }
+      },
+      {
+        "codec": "pcm_alaw",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 16777216,
+        "frames": 4194304,
+        "median_paired_ratio": 1.2241371588077037,
+        "median_ms": {
+          "vive": 32.2722055,
+          "stock": 26.3966825
+        }
+      },
+      {
+        "codec": "pcm_alaw",
+        "direction": "encode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 8388654,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0554186790412003,
+        "median_ms": {
+          "vive": 35.2038035,
+          "stock": 33.306152
+        }
+      },
+      {
+        "codec": "pcm_mulaw",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 16777216,
+        "frames": 4194304,
+        "median_paired_ratio": 1.2209119269446456,
+        "median_ms": {
+          "vive": 31.642983,
+          "stock": 25.984749
+        }
+      },
+      {
+        "codec": "pcm_mulaw",
+        "direction": "encode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 8388654,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0595696850248193,
+        "median_ms": {
+          "vive": 35.353841,
+          "stock": 33.3111885
+        }
+      },
+      {
+        "codec": "pcm_vidc",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 16777216,
+        "frames": 4194304,
+        "median_paired_ratio": 1.3690482869913714,
+        "median_ms": {
+          "vive": 58.0998115,
+          "stock": 42.563865
+        }
+      },
+      {
+        "codec": "pcm_vidc",
+        "direction": "encode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 8388608,
+        "frames": 4194304,
+        "median_paired_ratio": 1.2140454851894864,
+        "median_ms": {
+          "vive": 40.511094,
+          "stock": 33.244307
+        }
+      },
+      {
+        "codec": "pcm_s24daud",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 50331648,
+        "frames": 4194304,
+        "median_paired_ratio": 1.1460919443221087,
+        "median_ms": {
+          "vive": 111.3076205,
+          "stock": 97.178095
+        }
+      },
+      {
+        "codec": "pcm_s24daud",
+        "direction": "encode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 75505864,
+        "frames": 4194304,
+        "median_paired_ratio": 1.4237352003463317,
+        "median_ms": {
+          "vive": 70.127074,
+          "stock": 49.2263885
+        }
+      },
+      {
+        "codec": "pcm_sga",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 4194304,
+        "frames": 4194304,
+        "median_paired_ratio": 1.2526769577549657,
+        "median_ms": {
+          "vive": 40.634525,
+          "stock": 32.135706
+        }
+      },
+      {
+        "codec": "pcm_lxf",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 33554432,
+        "frames": 4194304,
+        "median_paired_ratio": 1.0526803540289404,
+        "median_ms": {
+          "vive": 59.9234855,
+          "stock": 56.844514
+        }
+      },
+      {
+        "codec": "pcm_f16le",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 33554432,
+        "frames": 4194304,
+        "median_paired_ratio": 0.593816452696878,
+        "median_ms": {
+          "vive": 52.100127,
+          "stock": 87.8028245
+        }
+      },
+      {
+        "codec": "pcm_f24le",
+        "direction": "decode",
+        "source_s16le_bytes": 16777216,
+        "output_bytes": 33554432,
+        "frames": 4194304,
+        "median_paired_ratio": 0.5945488968946275,
+        "median_ms": {
+          "vive": 52.1203685,
+          "stock": 87.6828625
+        }
+      }
+    ],
+    "d_cinema_direct": [
+      {
+        "direction": "decode",
+        "nominal_size": 65536,
+        "input_bytes": 294948,
+        "output_bytes": 196608,
+        "median_ratio_to_stock": {
+          "e411": 1.2543040760869335,
+          "bit": 1.024838033537479
+        },
+        "median_ms": {
+          "stock": 2.285273,
+          "e411": 2.843635,
+          "bit": 2.340716
+        }
+      },
+      {
+        "direction": "encode",
+        "nominal_size": 65536,
+        "input_bytes": 196608,
+        "output_bytes": 294948,
+        "median_ratio_to_stock": {
+          "e411": 1.2598238781918343,
+          "bit": 1.04446565197996
+        },
+        "median_ms": {
+          "stock": 2.156567,
+          "e411": 2.71955,
+          "bit": 2.257515
+        }
+      },
+      {
+        "direction": "decode",
+        "nominal_size": 16777216,
+        "input_bytes": 75505864,
+        "output_bytes": 50331648,
+        "median_ratio_to_stock": {
+          "e411": 2.4499344766634796,
+          "bit": 1.135747694406879
+        },
+        "median_ms": {
+          "stock": 97.151426,
+          "e411": 237.911142,
+          "bit": 110.349766
+        }
+      },
+      {
+        "direction": "encode",
+        "nominal_size": 16777216,
+        "input_bytes": 50331648,
+        "output_bytes": 75505864,
+        "median_ratio_to_stock": {
+          "e411": 3.8033041077861807,
+          "bit": 1.4170223267360296
+        },
+        "median_ms": {
+          "stock": 49.3356275,
+          "e411": 187.4091575,
+          "bit": 69.9731695
+        }
+      }
+    ]
+  },
+  {
+    "revision": "b177683127b68b85cc93517272ce52da33c86791",
+    "source": "ports/ffmpeg/results/flac-encode/lpc-timings.json",
+    "method": "12 matched triples per case, each of six orders twice. Each client warms with the same eight submitted frames or their captured analysis planes. Stock pilots choose one fixed pass count per case. Counts and output data agree across the three arms. No CPU cycle counter is used.",
+    "host": "Intel Xeon Platinum 8573C",
+    "summaries": {
+      "registered": {
+        "scope": "registered AVCodec send/receive",
+        "pairs": 12,
+        "inputs": "8 deterministic packed PCM16 texture frames at 44.1 kHz per warm corpus and measured pass",
+        "summary": [
+          {
+            "channels": 1,
+            "frame_samples": 256,
+            "samples_per_trial": 3895296,
+            "calls_per_trial": 15216,
+            "median_ms": {
+              "stock": 79.034469,
+              "previous": 209.6006565,
+              "checked": 251.8278085
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                2.6432745480199924,
+                2.6473161876227413,
+                2.6618500473014444
+              ],
+              "checked_over_stock": [
+                3.163827613633874,
+                3.1909067730169447,
+                3.235524481852483
+              ],
+              "checked_over_previous": [
+                1.193787743067836,
+                1.2092016142991189,
+                1.2147341325766925
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 256,
+            "samples_per_trial": 2113536,
+            "calls_per_trial": 8256,
+            "median_ms": {
+              "stock": 79.7687965,
+              "previous": 214.802715,
+              "checked": 266.108388
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                2.6903644429223523,
+                2.7007301383842655,
+                2.7109957701743754
+              ],
+              "checked_over_stock": [
+                3.3223761742995745,
+                3.339097728078257,
+                3.3598495911503203
+              ],
+              "checked_over_previous": [
+                1.2312346522761732,
+                1.2409076033946538,
+                1.2460302429539636
+              ]
+            }
+          },
+          {
+            "channels": 1,
+            "frame_samples": 4096,
+            "samples_per_trial": 6946816,
+            "calls_per_trial": 1696,
+            "median_ms": {
+              "stock": 79.7761405,
+              "previous": 212.0655685,
+              "checked": 268.8058915
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                2.644303069260009,
+                2.6857418881074295,
+                2.713896564780554
+              ],
+              "checked_over_stock": [
+                3.357010938318382,
+                3.375249587569892,
+                3.4524824058706467
+              ],
+              "checked_over_previous": [
+                1.255104571473424,
+                1.2633167295969634,
+                1.2951366928923624
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 4096,
+            "samples_per_trial": 2981888,
+            "calls_per_trial": 728,
+            "median_ms": {
+              "stock": 81.7784015,
+              "previous": 221.5264305,
+              "checked": 279.870547
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                2.690564974225317,
+                2.713270234672867,
+                2.722131404447105
+              ],
+              "checked_over_stock": [
+                3.4008070507264003,
+                3.423714093146182,
+                3.445896420889691
+              ],
+              "checked_over_previous": [
+                1.2569310191668324,
+                1.2661606779772807,
+                1.2719404993935401
+              ]
+            }
+          }
+        ]
+      },
+      "lpc": {
+        "scope": "LPC analysis",
+        "pairs": 12,
+        "inputs": "8 deterministic packed PCM16 texture frames at 44.1 kHz per warm corpus and measured pass",
+        "summary": [
+          {
+            "channels": 1,
+            "frame_samples": 256,
+            "samples_per_trial": 39784448,
+            "calls_per_trial": 155408,
+            "median_ms": {
+              "stock": 78.732931,
+              "previous": 76.8152915,
+              "checked": 560.036237
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                0.9611854468103261,
+                0.9683006131211285,
+                0.9823727010604619
+              ],
+              "checked_over_stock": [
+                7.08475438056681,
+                7.129369851365212,
+                7.162100213031458
+              ],
+              "checked_over_previous": [
+                7.320341069424518,
+                7.358011478859273,
+                7.399022920679514
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 256,
+            "samples_per_trial": 36364288,
+            "calls_per_trial": 142048,
+            "median_ms": {
+              "stock": 79.003887,
+              "previous": 76.4658935,
+              "checked": 526.61267
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                0.9624310911094759,
+                0.9701344618612735,
+                0.9774493332346623
+              ],
+              "checked_over_stock": [
+                6.643170554129972,
+                6.656381850569315,
+                6.683108610627507
+              ],
+              "checked_over_previous": [
+                6.830301717036249,
+                6.8697340294748495,
+                6.9334496433198165
+              ]
+            }
+          },
+          {
+            "channels": 1,
+            "frame_samples": 4096,
+            "samples_per_trial": 51216384,
+            "calls_per_trial": 12504,
+            "median_ms": {
+              "stock": 83.2448465,
+              "previous": 83.2616195,
+              "checked": 674.283734
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                0.9960415800697142,
+                0.9999684424016575,
+                1.0071276360543313
+              ],
+              "checked_over_stock": [
+                8.071545448600922,
+                8.120432510758654,
+                8.228580091315017
+              ],
+              "checked_over_previous": [
+                8.12340131782031,
+                8.157637557852123,
+                8.175273921131842
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 4096,
+            "samples_per_trial": 50462720,
+            "calls_per_trial": 12320,
+            "median_ms": {
+              "stock": 82.2950695,
+              "previous": 82.0570245,
+              "checked": 659.313491
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                0.9919219518447392,
+                0.9947417537246916,
+                1.0027114441283467
+              ],
+              "checked_over_stock": [
+                7.911148310866897,
+                7.999077278940058,
+                8.100455872063828
+              ],
+              "checked_over_previous": [
+                7.936326691939934,
+                8.032196989341063,
+                8.109569061743903
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "revision": "e81f0ca438910c94890b8eb70de60e222030225e",
+    "source": "ports/ffmpeg/results/flac-encode/lpc-paired-timings.json",
+    "method": "12 matched stock/previous/checked triples per case; exact pass counts from lpc-timings.json with all six arm orderings twice. Registered timing uses the public AVCodec client. LPC timing uses upstream-captured sample planes from that client. Lower is faster.",
+    "host": "Intel Xeon Platinum 8573C",
+    "summaries": {
+      "registered": {
+        "scope": "registered AVCodec send/receive",
+        "pairs": 12,
+        "inputs": "8 deterministic packed PCM16 texture frames at 44.1 kHz per warm corpus and measured pass",
+        "summary": [
+          {
+            "channels": 1,
+            "frame_samples": 256,
+            "samples_per_trial": 3895296,
+            "calls_per_trial": 15216,
+            "median_ms": {
+              "stock": 79.5081985,
+              "previous": 252.548772,
+              "checked": 226.955625
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                3.164572531850065,
+                3.18182517415688,
+                3.1936006831215886
+              ],
+              "checked_over_stock": [
+                2.8182515578495178,
+                2.8408773802258027,
+                2.8624866454535787
+              ],
+              "checked_over_previous": [
+                0.886994533498889,
+                0.8968283435510789,
+                0.9024023074023549
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 256,
+            "samples_per_trial": 2113536,
+            "calls_per_trial": 8256,
+            "median_ms": {
+              "stock": 79.5014985,
+              "previous": 264.800623,
+              "checked": 235.954301
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                3.3142779957683453,
+                3.342270639549442,
+                3.3615059607606943
+              ],
+              "checked_over_stock": [
+                2.9477061682139323,
+                2.984450848626424,
+                2.999119769706743
+              ],
+              "checked_over_previous": [
+                0.8835701567381706,
+                0.8890407966566884,
+                0.8968936950009158
+              ]
+            }
+          },
+          {
+            "channels": 1,
+            "frame_samples": 4096,
+            "samples_per_trial": 6946816,
+            "calls_per_trial": 1696,
+            "median_ms": {
+              "stock": 79.4609395,
+              "previous": 270.498168,
+              "checked": 230.258342
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                3.3782907495660415,
+                3.393551990841961,
+                3.4552010925387155
+              ],
+              "checked_over_stock": [
+                2.8775854763217286,
+                2.916332740149109,
+                2.9701998423591527
+              ],
+              "checked_over_previous": [
+                0.8483181733915316,
+                0.8553484306136965,
+                0.8613884137093607
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 4096,
+            "samples_per_trial": 2981888,
+            "calls_per_trial": 728,
+            "median_ms": {
+              "stock": 81.59903,
+              "previous": 280.75842,
+              "checked": 239.7995865
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                3.4230018020020374,
+                3.4376762936245924,
+                3.4664593608009775
+              ],
+              "checked_over_stock": [
+                2.9359984780143007,
+                2.946243995637314,
+                2.967171094336402
+              ],
+              "checked_over_previous": [
+                0.8519664956847728,
+                0.8577249328539149,
+                0.8739925146541246
+              ]
+            }
+          }
+        ]
+      },
+      "lpc": {
+        "scope": "LPC analysis",
+        "pairs": 12,
+        "inputs": "8 deterministic packed PCM16 texture frames at 44.1 kHz per warm corpus and measured pass",
+        "summary": [
+          {
+            "channels": 1,
+            "frame_samples": 256,
+            "samples_per_trial": 39784448,
+            "calls_per_trial": 155408,
+            "median_ms": {
+              "stock": 78.9771725,
+              "previous": 570.1532155,
+              "checked": 261.0455685
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                7.144536328519883,
+                7.257059325989847,
+                7.303468474672003
+              ],
+              "checked_over_stock": [
+                3.249443844807215,
+                3.3083310886307276,
+                3.342666523079428
+              ],
+              "checked_over_previous": [
+                0.451032698649083,
+                0.4570594009952773,
+                0.4631406167365293
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 256,
+            "samples_per_trial": 36364288,
+            "calls_per_trial": 142048,
+            "median_ms": {
+              "stock": 78.7177145,
+              "previous": 530.0729505,
+              "checked": 245.5746285
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                6.626502349354968,
+                6.75566777734208,
+                6.85270642411818
+              ],
+              "checked_over_stock": [
+                3.091652940413562,
+                3.1279264638938713,
+                3.180848019117795
+              ],
+              "checked_over_previous": [
+                0.44916334343687675,
+                0.4606349337352254,
+                0.4703694285155329
+              ]
+            }
+          },
+          {
+            "channels": 1,
+            "frame_samples": 4096,
+            "samples_per_trial": 51216384,
+            "calls_per_trial": 12504,
+            "median_ms": {
+              "stock": 82.3242455,
+              "previous": 664.949066,
+              "checked": 288.0767885
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                8.003712697335983,
+                8.122014584786356,
+                8.287111454823652
+              ],
+              "checked_over_stock": [
+                3.4597580462661797,
+                3.4950782042466746,
+                3.563508144558098
+              ],
+              "checked_over_previous": [
+                0.4253990732867259,
+                0.4306232080852157,
+                0.4390055335322386
+              ]
+            }
+          },
+          {
+            "channels": 2,
+            "frame_samples": 4096,
+            "samples_per_trial": 50462720,
+            "calls_per_trial": 12320,
+            "median_ms": {
+              "stock": 81.805519,
+              "previous": 667.097721,
+              "checked": 283.6878
+            },
+            "paired_q25_median_q75": {
+              "previous_over_stock": [
+                7.7923578308690935,
+                8.023153443015527,
+                8.247095677587604
+              ],
+              "checked_over_stock": [
+                3.419281415487272,
+                3.50260071940436,
+                3.5550479136850033
+              ],
+              "checked_over_previous": [
+                0.41588925552764866,
+                0.4321959225146741,
+                0.4368855061745357
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "original_phases": [
+      {
+        "case": "1-256",
+        "phase": "Welch window",
+        "median_checked_over_stock": 24.358480764024613,
+        "median_ns_per_call": {
+          "checked": 996.7096600080711,
+          "stock": 40.35813828356201
+        }
+      },
+      {
+        "case": "1-256",
+        "phase": "autocorrelation",
+        "median_checked_over_stock": 6.472345585105883,
+        "median_ns_per_call": {
+          "checked": 2374.875989583333,
+          "stock": 367.8804389880952
+        }
+      },
+      {
+        "case": "1-256",
+        "phase": "Levinson-Durbin and reflections",
+        "median_checked_over_stock": 2.102657763772525,
+        "median_ns_per_call": {
+          "checked": 165.57109762841782,
+          "stock": 79.54232901201225
+        }
+      },
+      {
+        "case": "1-256",
+        "phase": "coefficient quantization",
+        "median_checked_over_stock": 1.8979865468057855,
+        "median_ns_per_call": {
+          "checked": 17.08440258230611,
+          "stock": 8.892358259054905
+        }
+      },
+      {
+        "case": "2-4096",
+        "phase": "Welch window",
+        "median_checked_over_stock": 14.164440758043877,
+        "median_ns_per_call": {
+          "checked": 16538.51464770158,
+          "stock": 1176.5123398643557
+        }
+      },
+      {
+        "case": "2-4096",
+        "phase": "autocorrelation",
+        "median_checked_over_stock": 6.39561879724774,
+        "median_ns_per_call": {
+          "checked": 36330.965740740736,
+          "stock": 5609.866898148148
+        }
+      },
+      {
+        "case": "2-4096",
+        "phase": "Levinson-Durbin and reflections",
+        "median_checked_over_stock": 2.1223083089279244,
+        "median_ns_per_call": {
+          "checked": 170.59293558353585,
+          "stock": 80.50619538238792
+        }
+      },
+      {
+        "case": "2-4096",
+        "phase": "coefficient quantization",
+        "median_checked_over_stock": 1.943485055097702,
+        "median_ns_per_call": {
+          "checked": 52.64140547834062,
+          "stock": 27.12740041184563
+        }
+      }
+    ]
+  },
+  {
+    "revision": "63663d65f60b5f519734ca3a4018ca4c22314460",
+    "source": "ports/ffmpeg/mpaudio/float/window-benchmark.json",
+    "method": "Single-threaded ffmpeg mp3float decode to raw f32le, with eight demux loops and warm inputs.",
+    "rounds": 12,
+    "repeats": 8,
+    "rows": [
+      {
+        "input": "compl.bit",
+        "bytes": 7999488,
+        "summary": {
+          "stock": {
+            "wall_median_ms": 49.210288,
+            "cpu_median_ms": 48.8025
+          },
+          "original": {
+            "wall_median_ms": 118.1724425,
+            "cpu_median_ms": 117.69099999999999
+          },
+          "grouped": {
+            "wall_median_ms": 102.299476,
+            "cpu_median_ms": 101.85
+          }
+        }
+      },
+      {
+        "input": "he_44khz.bit",
+        "bytes": 15114240,
+        "summary": {
+          "stock": {
+            "wall_median_ms": 87.716882,
+            "cpu_median_ms": 87.21299999999998
+          },
+          "original": {
+            "wall_median_ms": 191.7068465,
+            "cpu_median_ms": 191.146
+          },
+          "grouped": {
+            "wall_median_ms": 162.2808395,
+            "cpu_median_ms": 161.8005
+          }
+        }
+      },
+      {
+        "input": "l3-test45.bit",
+        "bytes": 30302208,
+        "summary": {
+          "stock": {
+            "wall_median_ms": 224.500583,
+            "cpu_median_ms": 224.00599999999997
+          },
+          "original": {
+            "wall_median_ms": 546.4755865,
+            "cpu_median_ms": 545.9559999999999
+          },
+          "grouped": {
+            "wall_median_ms": 487.736795,
+            "cpu_median_ms": 487.20699999999994
+          }
+        }
+      }
+    ]
+  },
+  {
+    "revision": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+    "source": "ports/ffmpeg/mpaudio/float/runtime-results.json",
+    "profile": {
+      "processes": 672,
+      "ips": 50951,
+      "standalone_ips": 34124,
+      "stock_ips": 16827,
+      "lost": 0,
+      "throttled": 0
+    },
+    "confirmation": {
+      "f32le": {
+        "start": "2026-10-27T06:04:51.013525+00:00",
+        "end": "2026-10-27T06:05:41.355060+00:00",
+        "cpu": 22,
+        "core": 11,
+        "siblings": "22-23",
+        "rounds": 12,
+        "repeats": 8,
+        "decoder": "mp3float",
+        "format": "f32le",
+        "method": "independent complete processes",
+        "cases": [
+          {
+            "input": "compl.bit",
+            "pcm_bytes": 7999488,
+            "programs": {
+              "stock": {
+                "wall_ms": 54.837,
+                "cpu_ms": 52.199
+              },
+              "registered_before": {
+                "wall_ms": 127.741,
+                "cpu_ms": 124.825
+              },
+              "registered": {
+                "wall_ms": 126.406,
+                "cpu_ms": 123.481
+              },
+              "standalone_before": {
+                "wall_ms": 132.657,
+                "cpu_ms": 130.005
+              },
+              "standalone": {
+                "wall_ms": 98.861,
+                "cpu_ms": 96.29
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 1.04,
+                "median_paired_percent": 0.84,
+                "faster_rounds": 11,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 25.48,
+                "median_paired_percent": 25.28,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "pcm_bytes": 15114240,
+            "programs": {
+              "stock": {
+                "wall_ms": 78.281,
+                "cpu_ms": 75.656
+              },
+              "registered_before": {
+                "wall_ms": 197.43,
+                "cpu_ms": 194.007
+              },
+              "registered": {
+                "wall_ms": 194.636,
+                "cpu_ms": 191.492
+              },
+              "standalone_before": {
+                "wall_ms": 208.538,
+                "cpu_ms": 205.681
+              },
+              "standalone": {
+                "wall_ms": 146.189,
+                "cpu_ms": 143.464
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 1.42,
+                "median_paired_percent": 1.18,
+                "faster_rounds": 10,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 29.9,
+                "median_paired_percent": 29.91,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "pcm_bytes": 30302208,
+            "programs": {
+              "stock": {
+                "wall_ms": 217.231,
+                "cpu_ms": 213.707
+              },
+              "registered_before": {
+                "wall_ms": 558.714,
+                "cpu_ms": 554.709
+              },
+              "registered": {
+                "wall_ms": 556.589,
+                "cpu_ms": 552.792
+              },
+              "standalone_before": {
+                "wall_ms": 496.847,
+                "cpu_ms": 493.423
+              },
+              "standalone": {
+                "wall_ms": 421.688,
+                "cpu_ms": 418.413
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 0.38,
+                "median_paired_percent": 0.26,
+                "faster_rounds": 8,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 15.13,
+                "median_paired_percent": 15.2,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          },
+          {
+            "input": "l3-he_mode.bit",
+            "pcm_bytes": 4718592,
+            "programs": {
+              "stock": {
+                "wall_ms": 45.719,
+                "cpu_ms": 43.155
+              },
+              "registered_before": {
+                "wall_ms": 105.114,
+                "cpu_ms": 102.133
+              },
+              "registered": {
+                "wall_ms": 104.613,
+                "cpu_ms": 101.824
+              },
+              "standalone_before": {
+                "wall_ms": 119.227,
+                "cpu_ms": 116.497
+              },
+              "standalone": {
+                "wall_ms": 95.393,
+                "cpu_ms": 92.88
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 0.48,
+                "median_paired_percent": 0.54,
+                "faster_rounds": 10,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 19.99,
+                "median_paired_percent": 20.06,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          }
+        ]
+      },
+      "s16le": {
+        "start": "2026-10-27T06:05:41.398985+00:00",
+        "end": "2026-10-27T06:06:35.376390+00:00",
+        "cpu": 22,
+        "core": 11,
+        "siblings": "22-23",
+        "rounds": 12,
+        "repeats": 8,
+        "decoder": "mp3float",
+        "format": "s16le",
+        "method": "independent complete processes",
+        "cases": [
+          {
+            "input": "compl.bit",
+            "pcm_bytes": 3999744,
+            "programs": {
+              "stock": {
+                "wall_ms": 54.044,
+                "cpu_ms": 51.455
+              },
+              "registered_before": {
+                "wall_ms": 126.426,
+                "cpu_ms": 123.39
+              },
+              "registered": {
+                "wall_ms": 125.288,
+                "cpu_ms": 122.565
+              },
+              "standalone_before": {
+                "wall_ms": 157.681,
+                "cpu_ms": 155.032
+              },
+              "standalone": {
+                "wall_ms": 123.109,
+                "cpu_ms": 120.545
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 0.9,
+                "median_paired_percent": 0.96,
+                "faster_rounds": 9,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 21.93,
+                "median_paired_percent": 21.95,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "pcm_bytes": 7557120,
+            "programs": {
+              "stock": {
+                "wall_ms": 77.427,
+                "cpu_ms": 74.771
+              },
+              "registered_before": {
+                "wall_ms": 193.866,
+                "cpu_ms": 190.741
+              },
+              "registered": {
+                "wall_ms": 192.511,
+                "cpu_ms": 189.258
+              },
+              "standalone_before": {
+                "wall_ms": 236.56,
+                "cpu_ms": 233.666
+              },
+              "standalone": {
+                "wall_ms": 173.026,
+                "cpu_ms": 170.31
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 0.7,
+                "median_paired_percent": 0.63,
+                "faster_rounds": 11,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 26.86,
+                "median_paired_percent": 26.84,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "pcm_bytes": 15151104,
+            "programs": {
+              "stock": {
+                "wall_ms": 215.406,
+                "cpu_ms": 211.861
+              },
+              "registered_before": {
+                "wall_ms": 554.616,
+                "cpu_ms": 550.657
+              },
+              "registered": {
+                "wall_ms": 554.138,
+                "cpu_ms": 550.371
+              },
+              "standalone_before": {
+                "wall_ms": 605.226,
+                "cpu_ms": 601.938
+              },
+              "standalone": {
+                "wall_ms": 527.348,
+                "cpu_ms": 524.256
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 0.09,
+                "median_paired_percent": 0.1,
+                "faster_rounds": 7,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 12.87,
+                "median_paired_percent": 12.72,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          },
+          {
+            "input": "l3-he_mode.bit",
+            "pcm_bytes": 2359296,
+            "programs": {
+              "stock": {
+                "wall_ms": 45.616,
+                "cpu_ms": 43.038
+              },
+              "registered_before": {
+                "wall_ms": 104.427,
+                "cpu_ms": 101.509
+              },
+              "registered": {
+                "wall_ms": 103.987,
+                "cpu_ms": 101.161
+              },
+              "standalone_before": {
+                "wall_ms": 124.217,
+                "cpu_ms": 121.583
+              },
+              "standalone": {
+                "wall_ms": 100.909,
+                "cpu_ms": 98.435
+              }
+            },
+            "candidate_vs_before": {
+              "registered": {
+                "reduction_percent": 0.42,
+                "median_paired_percent": 0.23,
+                "faster_rounds": 9,
+                "paired_rounds": 12
+              },
+              "standalone": {
+                "reduction_percent": 18.76,
+                "median_paired_percent": 18.74,
+                "faster_rounds": 12,
+                "paired_rounds": 12
+              }
+            }
+          }
+        ]
+      }
+    },
+    "first_float_ablation": {
+      "rounds": 12,
+      "repeats": 8,
+      "decoder": "mp3float",
+      "format": "f32le",
+      "method": "independent complete processes",
+      "cases": [
+        {
+          "input": "compl.bit"
+        },
+        {
+          "input": "he_44khz.bit"
+        },
+        {
+          "input": "l3-test45.bit"
+        },
+        {
+          "input": "l3-he_mode.bit"
+        }
+      ]
+    },
+    "fixed_paired_window": {
+      "rounds": 12,
+      "repeats": 8,
+      "decoder": "mp3",
+      "format": "f32le",
+      "method": "independent complete processes",
+      "cases": [
+        {
+          "input": "compl.bit"
+        },
+        {
+          "input": "he_44khz.bit"
+        },
+        {
+          "input": "l3-test45.bit"
+        },
+        {
+          "input": "l3-he_mode.bit"
+        }
+      ]
+    },
+    "fixed_first_dct": {
+      "rounds": 12,
+      "repeats": 8,
+      "decoder": "mp3",
+      "format": "f32le",
+      "method": "independent complete processes",
+      "cases": [
+        {
+          "input": "compl.bit"
+        },
+        {
+          "input": "he_44khz.bit"
+        },
+        {
+          "input": "l3-test45.bit"
+        },
+        {
+          "input": "l3-he_mode.bit"
+        }
+      ]
+    }
+  },
+  {
+    "revision": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+    "source": "ports/ffmpeg/mpaudio/float/dct32-benchmark.json",
+    "programs": {
+      "source_form": {
+        "rounds": 12,
+        "repeats": 8,
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 7999488,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 48.622171,
+                "cpu_median_ms": 48.18749999999999
+              },
+              "window": {
+                "wall_median_ms": 100.6489465,
+                "cpu_median_ms": 100.21900000000001
+              },
+              "compact_f48": {
+                "wall_median_ms": 124.9097855,
+                "cpu_median_ms": 124.46799999999999
+              },
+              "scheduled_f48": {
+                "wall_median_ms": 107.8657215,
+                "cpu_median_ms": 107.42299999999999
+              },
+              "compact_e216": {
+                "wall_median_ms": 123.319877,
+                "cpu_median_ms": 122.86449999999999
+              },
+              "scheduled_e216": {
+                "wall_median_ms": 107.6039375,
+                "cpu_median_ms": 107.1675
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 15114240,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 86.2083995,
+                "cpu_median_ms": 85.764
+              },
+              "window": {
+                "wall_median_ms": 158.536602,
+                "cpu_median_ms": 158.09849999999997
+              },
+              "compact_f48": {
+                "wall_median_ms": 204.0186775,
+                "cpu_median_ms": 203.5495
+              },
+              "scheduled_f48": {
+                "wall_median_ms": 171.798903,
+                "cpu_median_ms": 171.356
+              },
+              "compact_e216": {
+                "wall_median_ms": 198.754346,
+                "cpu_median_ms": 198.293
+              },
+              "scheduled_e216": {
+                "wall_median_ms": 172.425635,
+                "cpu_median_ms": 171.97099999999998
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 30302208,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 221.214572,
+                "cpu_median_ms": 220.744
+              },
+              "window": {
+                "wall_median_ms": 480.8774115,
+                "cpu_median_ms": 480.39500000000004
+              },
+              "compact_f48": {
+                "wall_median_ms": 572.043214,
+                "cpu_median_ms": 571.5669999999999
+              },
+              "scheduled_f48": {
+                "wall_median_ms": 507.3504545,
+                "cpu_median_ms": 506.8459999999999
+              },
+              "compact_e216": {
+                "wall_median_ms": 560.322822,
+                "cpu_median_ms": 559.8274999999999
+              },
+              "scheduled_e216": {
+                "wall_median_ms": 509.6060285,
+                "cpu_median_ms": 509.1019999999999
+              }
+            }
+          }
+        ]
+      },
+      "final": {
+        "rounds": 12,
+        "repeats": 8,
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 7999488,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 49.201641,
+                "cpu_median_ms": 48.8
+              },
+              "window": {
+                "wall_median_ms": 101.619299,
+                "cpu_median_ms": 101.1545
+              },
+              "dct_f48": {
+                "wall_median_ms": 108.218648,
+                "cpu_median_ms": 107.7615
+              },
+              "dct_e216": {
+                "wall_median_ms": 107.087213,
+                "cpu_median_ms": 106.61850000000001
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 15114240,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 87.552161,
+                "cpu_median_ms": 87.11449999999999
+              },
+              "window": {
+                "wall_median_ms": 162.5293705,
+                "cpu_median_ms": 162.0745
+              },
+              "dct_f48": {
+                "wall_median_ms": 173.44284,
+                "cpu_median_ms": 172.97849999999997
+              },
+              "dct_e216": {
+                "wall_median_ms": 173.305722,
+                "cpu_median_ms": 172.81599999999997
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 30302208,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 222.3146325,
+                "cpu_median_ms": 221.8515
+              },
+              "window": {
+                "wall_median_ms": 487.056914,
+                "cpu_median_ms": 486.5855
+              },
+              "dct_f48": {
+                "wall_median_ms": 512.055694,
+                "cpu_median_ms": 511.58349999999996
+              },
+              "dct_e216": {
+                "wall_median_ms": 505.1326825,
+                "cpu_median_ms": 504.65000000000003
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "revision": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+    "source": "ports/ffmpeg/mpaudio/float/short-benchmark.json",
+    "programs": {
+      "registered": {
+        "rounds": 10,
+        "repeats": 8,
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 7999488,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 49.0561795,
+                "cpu_median_ms": 48.596000000000004
+              },
+              "dct_f48": {
+                "wall_median_ms": 108.4782325,
+                "cpu_median_ms": 108.028
+              },
+              "short_f48": {
+                "wall_median_ms": 107.100064,
+                "cpu_median_ms": 106.6435
+              },
+              "dct_e216": {
+                "wall_median_ms": 108.120882,
+                "cpu_median_ms": 107.656
+              },
+              "short_e216": {
+                "wall_median_ms": 108.3598485,
+                "cpu_median_ms": 107.8905
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 15114240,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 88.165885,
+                "cpu_median_ms": 87.6885
+              },
+              "dct_f48": {
+                "wall_median_ms": 173.82593,
+                "cpu_median_ms": 173.36
+              },
+              "short_f48": {
+                "wall_median_ms": 176.6849175,
+                "cpu_median_ms": 176.2025
+              },
+              "dct_e216": {
+                "wall_median_ms": 173.5863695,
+                "cpu_median_ms": 173.087
+              },
+              "short_e216": {
+                "wall_median_ms": 174.381802,
+                "cpu_median_ms": 173.8825
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 30302208,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 221.4649255,
+                "cpu_median_ms": 220.98549999999997
+              },
+              "dct_f48": {
+                "wall_median_ms": 506.042639,
+                "cpu_median_ms": 505.54699999999997
+              },
+              "short_f48": {
+                "wall_median_ms": 513.1404005,
+                "cpu_median_ms": 512.6275
+              },
+              "dct_e216": {
+                "wall_median_ms": 507.04184,
+                "cpu_median_ms": 506.5824999999999
+              },
+              "short_e216": {
+                "wall_median_ms": 514.1184965,
+                "cpu_median_ms": 513.5889999999999
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "revision": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+    "source": "ports/ffmpeg/mpaudio/float/imdct-benchmark.json",
+    "programs": {
+      "registered": {
+        "rounds": 12,
+        "repeats": 8,
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 7999488,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 49.915506,
+                "cpu_median_ms": 49.507
+              },
+              "short_f48": {
+                "wall_median_ms": 111.1176955,
+                "cpu_median_ms": 110.57549999999999
+              },
+              "imdct_f48": {
+                "wall_median_ms": 116.7497955,
+                "cpu_median_ms": 116.257
+              },
+              "short_e216": {
+                "wall_median_ms": 111.4142105,
+                "cpu_median_ms": 110.8695
+              },
+              "staged_e216": {
+                "wall_median_ms": 116.191323,
+                "cpu_median_ms": 115.7135
+              },
+              "imdct_e216": {
+                "wall_median_ms": 116.9750765,
+                "cpu_median_ms": 116.45849999999999
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 15114240,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 90.021578,
+                "cpu_median_ms": 89.5285
+              },
+              "short_f48": {
+                "wall_median_ms": 179.0605815,
+                "cpu_median_ms": 178.5825
+              },
+              "imdct_f48": {
+                "wall_median_ms": 186.851025,
+                "cpu_median_ms": 186.35999999999999
+              },
+              "short_e216": {
+                "wall_median_ms": 179.0774125,
+                "cpu_median_ms": 178.60199999999998
+              },
+              "staged_e216": {
+                "wall_median_ms": 185.1850065,
+                "cpu_median_ms": 184.68849999999998
+              },
+              "imdct_e216": {
+                "wall_median_ms": 186.8828905,
+                "cpu_median_ms": 186.394
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 30302208,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 228.319797,
+                "cpu_median_ms": 227.83199999999997
+              },
+              "short_f48": {
+                "wall_median_ms": 524.4203375,
+                "cpu_median_ms": 523.897
+              },
+              "imdct_f48": {
+                "wall_median_ms": 537.061306,
+                "cpu_median_ms": 536.513
+              },
+              "short_e216": {
+                "wall_median_ms": 526.591335,
+                "cpu_median_ms": 526.116
+              },
+              "staged_e216": {
+                "wall_median_ms": 535.2639275,
+                "cpu_median_ms": 534.755
+              },
+              "imdct_e216": {
+                "wall_median_ms": 538.7422405,
+                "cpu_median_ms": 538.2335
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "revision": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+    "source": "ports/ffmpeg/mpaudio/float/fixed-f32-benchmark.json",
+    "programs": {
+      "programs": {
+        "rounds": 12,
+        "repeats": 8,
+        "decoder": "mp3",
+        "format": "f32le",
+        "method": "independent complete processes",
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 7999488,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 67.241697,
+                "cpu_median_ms": 64.7685
+              },
+              "registered-c87": {
+                "wall_median_ms": 147.140631,
+                "cpu_median_ms": 144.172
+              },
+              "linked-bdd5": {
+                "wall_median_ms": 110.569448,
+                "cpu_median_ms": 107.94050000000001
+              },
+              "standalone": {
+                "wall_median_ms": 96.799552,
+                "cpu_median_ms": 94.1985
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 15114240,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 106.5403105,
+                "cpu_median_ms": 103.6995
+              },
+              "registered-c87": {
+                "wall_median_ms": 228.8561085,
+                "cpu_median_ms": 225.9215
+              },
+              "linked-bdd5": {
+                "wall_median_ms": 161.3412855,
+                "cpu_median_ms": 158.76649999999998
+              },
+              "standalone": {
+                "wall_median_ms": 144.2487825,
+                "cpu_median_ms": 141.637
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 30302208,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 271.373671,
+                "cpu_median_ms": 268.026
+              },
+              "registered-c87": {
+                "wall_median_ms": 611.992094,
+                "cpu_median_ms": 608.3915
+              },
+              "linked-bdd5": {
+                "wall_median_ms": 442.950248,
+                "cpu_median_ms": 439.88300000000004
+              },
+              "standalone": {
+                "wall_median_ms": 424.0978165,
+                "cpu_median_ms": 421.08599999999996
+              }
+            }
+          },
+          {
+            "input": "l3-he_mode.bit",
+            "bytes": 4718592,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 57.722681,
+                "cpu_median_ms": 55.129
+              },
+              "registered-c87": {
+                "wall_median_ms": 122.400636,
+                "cpu_median_ms": 119.505
+              },
+              "linked-bdd5": {
+                "wall_median_ms": 97.384685,
+                "cpu_median_ms": 94.91549999999998
+              },
+              "standalone": {
+                "wall_median_ms": 89.947514,
+                "cpu_median_ms": 87.505
+              }
+            }
+          }
+        ]
+      },
+      "direct_conversion": {
+        "rounds": 12,
+        "repeats": 8,
+        "decoder": "mp3",
+        "format": "f32le",
+        "method": "independent complete processes",
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 7999488,
+            "summary": {
+              "two-planes": {
+                "wall_median_ms": 103.3945475,
+                "cpu_median_ms": 100.97449999999999
+              },
+              "direct": {
+                "wall_median_ms": 95.8861455,
+                "cpu_median_ms": 93.59299999999998
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 15114240,
+            "summary": {
+              "two-planes": {
+                "wall_median_ms": 155.0466685,
+                "cpu_median_ms": 152.68599999999998
+              },
+              "direct": {
+                "wall_median_ms": 144.1600105,
+                "cpu_median_ms": 141.6555
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 30302208,
+            "summary": {
+              "two-planes": {
+                "wall_median_ms": 455.077107,
+                "cpu_median_ms": 451.84349999999995
+              },
+              "direct": {
+                "wall_median_ms": 426.225704,
+                "cpu_median_ms": 423.29949999999997
+              }
+            }
+          },
+          {
+            "input": "l3-he_mode.bit",
+            "bytes": 4718592,
+            "summary": {
+              "two-planes": {
+                "wall_median_ms": 88.7228685,
+                "cpu_median_ms": 86.58300000000001
+              },
+              "direct": {
+                "wall_median_ms": 89.533322,
+                "cpu_median_ms": 87.31249999999999
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "revision": "2331f9585d725e4d5a07aa124db642bc759b48b8",
+    "source": "ports/ffmpeg/mpaudio/float/standalone-benchmark.json",
+    "programs": {
+      "f32le": {
+        "rounds": 12,
+        "repeats": 8,
+        "format": "f32le",
+        "method": "independent complete processes",
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 7999488,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 54.094141,
+                "cpu_median_ms": 51.526999999999994
+              },
+              "registered-c87": {
+                "wall_median_ms": 124.872954,
+                "cpu_median_ms": 121.98800000000001
+              },
+              "standalone": {
+                "wall_median_ms": 132.2137385,
+                "cpu_median_ms": 129.71949999999998
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 15114240,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 77.0031295,
+                "cpu_median_ms": 74.3865
+              },
+              "registered-c87": {
+                "wall_median_ms": 190.1895075,
+                "cpu_median_ms": 187.2575
+              },
+              "standalone": {
+                "wall_median_ms": 207.186148,
+                "cpu_median_ms": 204.716
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 30302208,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 206.5067285,
+                "cpu_median_ms": 203.5715
+              },
+              "registered-c87": {
+                "wall_median_ms": 529.4176075,
+                "cpu_median_ms": 526.016
+              },
+              "standalone": {
+                "wall_median_ms": 483.469203,
+                "cpu_median_ms": 480.81449999999995
+              }
+            }
+          },
+          {
+            "input": "l3-he_mode.bit",
+            "bytes": 4718592,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 45.2534125,
+                "cpu_median_ms": 42.73199999999999
+              },
+              "registered-c87": {
+                "wall_median_ms": 102.642343,
+                "cpu_median_ms": 99.95499999999998
+              },
+              "standalone": {
+                "wall_median_ms": 118.567769,
+                "cpu_median_ms": 116.0665
+              }
+            }
+          }
+        ]
+      },
+      "s16le": {
+        "rounds": 12,
+        "repeats": 8,
+        "format": "s16le",
+        "method": "independent complete processes",
+        "cases": [
+          {
+            "input": "compl.bit",
+            "bytes": 3999744,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 53.558022,
+                "cpu_median_ms": 50.9465
+              },
+              "registered-c87": {
+                "wall_median_ms": 124.943902,
+                "cpu_median_ms": 121.99849999999999
+              },
+              "standalone": {
+                "wall_median_ms": 157.909966,
+                "cpu_median_ms": 155.2535
+              }
+            }
+          },
+          {
+            "input": "he_44khz.bit",
+            "bytes": 7557120,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 75.7011695,
+                "cpu_median_ms": 73.14450000000001
+              },
+              "registered-c87": {
+                "wall_median_ms": 191.2604105,
+                "cpu_median_ms": 188.37449999999998
+              },
+              "standalone": {
+                "wall_median_ms": 237.198593,
+                "cpu_median_ms": 234.36200000000002
+              }
+            }
+          },
+          {
+            "input": "l3-test45.bit",
+            "bytes": 15151104,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 211.1345955,
+                "cpu_median_ms": 207.975
+              },
+              "registered-c87": {
+                "wall_median_ms": 542.8175465,
+                "cpu_median_ms": 539.285
+              },
+              "standalone": {
+                "wall_median_ms": 604.94237,
+                "cpu_median_ms": 601.752
+              }
+            }
+          },
+          {
+            "input": "l3-he_mode.bit",
+            "bytes": 2359296,
+            "summary": {
+              "stock": {
+                "wall_median_ms": 45.2834885,
+                "cpu_median_ms": 42.7405
+              },
+              "registered-c87": {
+                "wall_median_ms": 103.6192125,
+                "cpu_median_ms": 100.8425
+              },
+              "standalone": {
+                "wall_median_ms": 124.9317185,
+                "cpu_median_ms": 122.35799999999999
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "revision": "d6f3a9d5ff8726703495ffa1042cb1ec5081aae4",
+    "source": "ports/ffmpeg/swresample/results/public-swr-bench-8b.json",
+    "fixture": "mp3-conformance/he_32khz.bit",
+    "rate_hz": [
+      32000,
+      44100
+    ],
+    "chunk_frames": 1152,
+    "results": [
+      {
+        "input_frames": 16384,
+        "output_frames": 22580,
+        "repeats": 96,
+        "median_cpu_ns": {
+          "stock": 152602.08333333334,
+          "checked": 5861381.25
+        },
+        "cpu_ratios_to_stock": {
+          "stock": 1.0,
+          "checked": 38.40957555734549
+        }
+      },
+      {
+        "input_frames": 172800,
+        "output_frames": 238140,
+        "repeats": 12,
+        "median_cpu_ns": {
+          "stock": 1988016.6666666667,
+          "checked": 62338866.666666664
+        },
+        "cpu_ratios_to_stock": {
+          "stock": 1.0,
+          "checked": 31.357315917874597
+        }
+      }
+    ]
+  },
+  {
+    "revision": "4cadff80d0f047b4f4b3daa168b347651d56ab0d",
+    "source": "ports/ffmpeg/swresample/results/public-swr-bench-contiguous.json",
+    "fixture": "mp3-conformance/he_32khz.bit",
+    "rate_hz": [
+      32000,
+      44100
+    ],
+    "chunk_frames": 1152,
+    "results": [
+      {
+        "input_frames": 16384,
+        "output_frames": 22580,
+        "repeats": 96,
+        "median_cpu_ns": {
+          "stock": 150288.54166666666,
+          "baseline": 5770377.083333333,
+          "checked": 491843.75
+        },
+        "cpu_ratios_to_stock": {
+          "stock": 1.0,
+          "baseline": 38.39532288583766,
+          "checked": 3.272663002418958
+        }
+      },
+      {
+        "input_frames": 172800,
+        "output_frames": 238140,
+        "repeats": 12,
+        "median_cpu_ns": {
+          "stock": 1977858.3333333333,
+          "baseline": 61874066.666666664,
+          "checked": 5514991.666666667
+        },
+        "cpu_ratios_to_stock": {
+          "stock": 1.0,
+          "baseline": 31.283366267385176,
+          "checked": 2.7883653615231965
+        }
+      }
+    ]
+  },
+  {
+    "revision": "690a52076ff972aeb4360d00366b7c4631c7a8a0",
+    "source": "ports/ffmpeg/swresample/results/public-swr-cost-controls-linux.json",
+    "controls": {
+      "strided-mfma": {
+        "fixture": "mp3-conformance/he_32khz.bit",
+        "rate_hz": [
+          32000,
+          44100
+        ],
+        "chunk_frames": 1152,
+        "results": [
+          {
+            "input_frames": 16384,
+            "output_frames": 22580,
+            "repeats": 96,
+            "median_cpu_ns": {
+              "stock": 151768.75,
+              "baseline": 4794394.791666667,
+              "checked": 497610.4166666667
+            },
+            "cpu_ratios_to_stock": {
+              "stock": 1.0,
+              "baseline": 31.59013164216393,
+              "checked": 3.278740957322681
+            }
+          },
+          {
+            "input_frames": 172800,
+            "output_frames": 238140,
+            "repeats": 12,
+            "median_cpu_ns": {
+              "stock": 1969633.3333333333,
+              "baseline": 50888225.0,
+              "checked": 5591591.666666667
+            },
+            "cpu_ratios_to_stock": {
+              "stock": 1.0,
+              "baseline": 25.836395098918583,
+              "checked": 2.8388997952241537
+            }
+          }
+        ]
+      },
+      "strided-finite-only": {
+        "fixture": "mp3-conformance/he_32khz.bit",
+        "rate_hz": [
+          32000,
+          44100
+        ],
+        "chunk_frames": 1152,
+        "results": [
+          {
+            "input_frames": 16384,
+            "output_frames": 22580,
+            "repeats": 96,
+            "median_cpu_ns": {
+              "stock": 150323.95833333334,
+              "baseline": 5236483.333333333,
+              "checked": 489087.5
+            },
+            "cpu_ratios_to_stock": {
+              "stock": 1.0,
+              "baseline": 34.83465570885102,
+              "checked": 3.2535565549403715
+            }
+          },
+          {
+            "input_frames": 172800,
+            "output_frames": 238140,
+            "repeats": 12,
+            "median_cpu_ns": {
+              "stock": 1957858.3333333333,
+              "baseline": 55009116.666666664,
+              "checked": 5508391.666666667
+            },
+            "cpu_ratios_to_stock": {
+              "stock": 1.0,
+              "baseline": 28.096576616455906,
+              "checked": 2.8134781627884213
+            }
+          }
+        ]
+      },
+      "contiguous-portable": {
+        "fixture": "mp3-conformance/he_32khz.bit",
+        "rate_hz": [
+          32000,
+          44100
+        ],
+        "chunk_frames": 1152,
+        "results": [
+          {
+            "input_frames": 16384,
+            "output_frames": 22580,
+            "repeats": 96,
+            "median_cpu_ns": {
+              "stock": 152248.95833333334,
+              "baseline": 2201000.0,
+              "checked": 492497.9166666667
+            },
+            "cpu_ratios_to_stock": {
+              "stock": 1.0,
+              "baseline": 14.456584952004324,
+              "checked": 3.234819614255708
+            }
+          },
+          {
+            "input_frames": 172800,
+            "output_frames": 238140,
+            "repeats": 12,
+            "median_cpu_ns": {
+              "stock": 1936875.0,
+              "baseline": 23184608.333333332,
+              "checked": 5565583.333333333
+            },
+            "cpu_ratios_to_stock": {
+              "stock": 1.0,
+              "baseline": 11.970110788426373,
+              "checked": 2.873486070775519
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "revision": "690a52076ff972aeb4360d00366b7c4631c7a8a0",
+    "source": "ports/ffmpeg/swresample/results/public-swr-cost-profile-linux.json",
+    "input": "mp3-conformance/he_32khz.bit, stock-decoded mono FLTP",
+    "input_frames": 172800,
+    "output_frames": 238140,
+    "input_rate": 32000,
+    "output_rate": 44100,
+    "input_chunk": 1152,
+    "measured_conversions": 80,
+    "sampler": "ITIMER_PROF, 500 us requested. Record interrupted x86-64 R_IP only during swr_convert input and drain; aggregate after program exit. Addresses mapped with /proc/self/maps and addr2line on non-PIE native binary.",
+    "delivered_samples": 1062,
+    "sampled_objects": {
+      "checked": 1044,
+      "libm.so.6": 18
+    },
+    "source_mapping": {
+      "vv_p_5": "swr_fp_lane and inlined callees, strided tap reads and accumulation",
+      "vv_p_12": "swr_x86_nan, x86 NaN result/operand ordering",
+      "libm.so.6:__fmaf_fma3": "glibc fmaf implementation"
+    },
+    "percent_of_delivered_samples": {
+      "checked:vv_p_5": 52.92,
+      "checked:vv_p_12": 14.31,
+      "libm.so.6:__fmaf_fma3": 1.69
+    }
+  }
+]

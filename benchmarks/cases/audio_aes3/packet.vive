@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../ports/ffmpeg/pcm/s302m/aes3.vive
+
+# Encoding includes the four-byte header. The registered decoder has
+# already consumed it before passing the six-channel payload to aes3_unpack.
+proc aes3_payload in src:bytes dst:mutbytes mode:word phase:word written?:word next?:word kind?:word ok = written next kind err =
+  eq mode 0 -> stereo wide
+stereo: call aes3_pack src dst 2 16 0 phase written next ?
+  set kind 0
+  return ok
+wide: eq mode 1 -> surround unpack
+surround: call aes3_pack src dst 6 24 0 phase written next ?
+  set kind 0
+  return ok
+unpack: eq mode 2 ?
+  call aes3_unpack src dst 6 24 0 3 written next kind ?
+  return ok
+end

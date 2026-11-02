@@ -1,0 +1,23 @@
+source = "benchmarks/cases/audio_fir/linear.vive"
+source_builder = "source.py"
+procedure = "linear_f32"
+description = "Archived FFmpeg f32 linear resampler callback, 32 taps and 128 outputs on the original sample and coefficient bank."
+evidence = "core/bench/ieee/cost/fir.c and core/bench/ieee/cost/results/clang-fir.csv"
+
+[[cases]]
+name = "fir-f32-linear-scalar"
+shape = "scalar"
+unit = "output sample"
+units_per_call = 128
+probe_calls = 8
+
+[[cases]]
+name = "fir-f32-linear-fma3"
+shape = "fma3"
+unit = "output sample"
+units_per_call = 128
+probe_calls = 8
+
+[files]
+"scalar.bin" = "benchmarks/cases/audio_fir/scalar.bin"
+"fma3.bin" = "benchmarks/cases/audio_fir/fma3.bin"

@@ -1,0 +1,38 @@
+source = "ports/ffmpeg/adpcm_ima.vive"
+procedure = "decode_ima_wav_plane"
+description = "Registered 4-bit IMA WAV plane from a stock-encoded mono or stereo block."
+evidence = "ports/ffmpeg/upstream/ima.md, ports/ffmpeg/upstream/ima-results.json, ports/ffmpeg/upstream/ima_check.py"
+
+[[cases]]
+name = "ima-plane-1-32"
+shape = "1-32"
+unit = "sample"
+units_per_call = 57
+probe_calls = 96
+
+[[cases]]
+name = "ima-plane-1-1024"
+shape = "1-1024"
+unit = "sample"
+units_per_call = 2041
+probe_calls = 96
+
+[[cases]]
+name = "ima-plane-2-32"
+shape = "2-32"
+unit = "sample"
+units_per_call = 25
+probe_calls = 96
+
+[[cases]]
+name = "ima-plane-2-1024"
+shape = "2-1024"
+unit = "sample"
+units_per_call = 1017
+probe_calls = 96
+
+[files]
+"1-32.bin" = "benchmarks/cases/audio_ima/1-32.bin"
+"1-1024.bin" = "benchmarks/cases/audio_ima/1-1024.bin"
+"2-32.bin" = "benchmarks/cases/audio_ima/2-32.bin"
+"2-1024.bin" = "benchmarks/cases/audio_ima/2-1024.bin"

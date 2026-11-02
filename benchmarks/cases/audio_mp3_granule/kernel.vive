@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import granule.vive
+
+proc portable_granule in prefix:mutbytes old:bytes wins:bytes tmp:mutbytes out:mutbytes next:mutbytes active?:word longs?:word ok = active longs err =
+  locals block:word mixed:word profile:word
+  set block 0
+  set mixed 0
+  set profile 0
+  call mp3_imdct_float prefix old wins tmp out next block mixed profile active longs ?
+  return ok
+end

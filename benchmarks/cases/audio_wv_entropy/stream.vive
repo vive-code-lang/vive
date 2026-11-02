@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../ports/ffmpeg/wavpack/decoder/residual.vive
+
+# Timed profiles cover lossless mono/stereo and mono hybrid bitrate mode.
+proc entropy_block in src:bytes entropy:mutbytes dst:mutbytes count:word stereo:word hybrid:word completed?:word cursor?:word status?:word ok = completed cursor status err =
+  locals n:word needed:word limit:word i:word channel:word rate:word at:word pos:word value?:word after?:word last?:word
+  le stereo 1 ?
+  le hybrid 1 ?
+  add n stereo hybrid
+  le n 1 ?
+  bytes.len n entropy
+  le 68 n ?
+  le count 0x3fffffff ?
+  shl needed count 2
+  bytes.len n dst
+  le needed n ?
+  bytes.len limit src
+  shl limit limit 3
+  shl rate hybrid 9
+  shl hybrid hybrid 3
+  set pos 0
+  set i 0
+loop: lt i count -> sample done
+sample: and channel i stereo
+  call wv_residual src entropy pos limit channel stereo hybrid rate value after last ?
+  set pos after
+  eq last 0 -> write stop
+write: shl at i 2
+  bytes.write dst at u32le value ?
+  drop value
+  drop after
+  drop last
+  add i i 1
+  jump loop
+stop: set status last
+  jump publish
+done: set status 0
+publish: set completed i
+  set cursor pos
+  return ok
+end

@@ -1,0 +1,22 @@
+source = "benchmarks/cases/audio_flac_rice/subframe.vive"
+procedure = "fixed_rice"
+description = "Registered checked FLAC subframe decoding with its MSB-first Rice cache, fixed reconstruction and success-only PCM publication."
+evidence = "f3fe56ea8:ports/ffmpeg/flac_subframe.vive and ports/ffmpeg/results/flac/optimization.json"
+
+[[cases]]
+name = "flac-rice-fixed0"
+shape = "fixed0"
+unit = "sample"
+units_per_call = 256
+probe_calls = 64
+
+[[cases]]
+name = "flac-rice-fixed1"
+shape = "fixed1"
+unit = "sample"
+units_per_call = 256
+probe_calls = 64
+
+[files]
+"fixed0.bin" = "benchmarks/cases/audio_flac_rice/fixed0.bin"
+"fixed1.bin" = "benchmarks/cases/audio_flac_rice/fixed1.bin"

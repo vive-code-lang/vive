@@ -1,0 +1,53 @@
+source = "benchmarks/cases/audio_pcm_maps/packet.vive"
+procedure = "pcm_packet"
+description = "Registered PCM signedness, byte order and D-Cinema sample bit reversal on a 1,024-sample packet from the original 40503-stride PCM corpus."
+evidence = "benchmarks/cases/audio_history/reports.json, original 1a4e2cf28, 819cdd9ed and 6aefdae81"
+
+[[cases]]
+name = "pcm-s8-bias"
+shape = "0"
+unit = "sample"
+units_per_call = 1024
+probe_calls = 128
+
+[[cases]]
+name = "pcm-s16le-copy"
+shape = "1"
+unit = "sample"
+units_per_call = 1024
+probe_calls = 128
+
+[[cases]]
+name = "pcm-s16be-swap"
+shape = "2"
+unit = "sample"
+units_per_call = 1024
+probe_calls = 128
+
+[[cases]]
+name = "pcm-u16be-bias"
+shape = "3"
+unit = "sample"
+units_per_call = 1024
+probe_calls = 128
+
+[[cases]]
+name = "pcm-u32be-bias"
+shape = "4"
+unit = "sample"
+units_per_call = 1024
+probe_calls = 128
+
+[[cases]]
+name = "pcm-daud-encode"
+shape = "5"
+unit = "sample"
+units_per_call = 1024
+probe_calls = 128
+
+[[cases]]
+name = "pcm-daud-decode"
+shape = "6"
+unit = "sample"
+units_per_call = 1024
+probe_calls = 128

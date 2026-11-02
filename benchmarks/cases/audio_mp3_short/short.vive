@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Layer III short IMDCT and overlap, from FFmpeg's mpegaudiodec_template.c.
+
+private proc short_sample in hybrid:bytes offset:word value?:f32 ok = value err =
+  locals bits:word
+  bytes.read bits hybrid offset u32le ?
+  fp.from_bits value bits ?
+  add offset offset 12
+  return ok
+end
+
+# One of the three interleaved six-coefficient windows in a short band.
+private proc short_imdct12 in hybrid:bytes offset:word out:mutbytes ok = err =
+  locals a:f32 b:f32 c:f32 d:f32 e:f32 f:f32 t1:f32 t2:f32 gain:f32 y:f32 bits:word
+  call short_sample hybrid offset a ?
+  call short_sample hybrid offset b ?
+  call short_sample hybrid offset c ?
+  call short_sample hybrid offset d ?
+  call short_sample hybrid offset e ?
+  call short_sample hybrid offset f ?
+  fp.add f f e
+  fp.add e e d
+  fp.add d d c
+  fp.add c c b
+  fp.add b b a
+  fp.add f f d
+  fp.add d d b
+  fp.from_bits gain 0x3f5db3d7 ?
+  fp.mul c gain c
+  fp.from_bits gain 0x3fddb3d7 ?
+  fp.mul d gain d
+
+  fp.sub t1 a e
+  fp.sub t2 b f
+  fp.from_bits gain 0x3f3504f3 ?
+  fp.mul t2 gain t2
+  fp.add y t1 t2
+  fp.bits bits y
+  bytes.write out 28 u32le bits ?
+  bytes.write out 40 u32le bits ?
+  fp.sub y t1 t2
+  fp.bits bits y
+  bytes.write out 4 u32le bits ?
+  bytes.write out 16 u32le bits ?
+
+  fp.from_bits gain 0x3f000000 ?
+  fp.mul y e gain
+  fp.add a a y
+  fp.add e a c
+  fp.from_bits gain 0x40000000 ?
+  fp.mul y gain b
+  fp.add f f y
+  fp.add b f d
+  fp.from_bits gain 0x3e8483ee ?
+  fp.mul b gain b
+  fp.add y e b
+  fp.bits bits y
+  bytes.write out 32 u32le bits ?
+  bytes.write out 36 u32le bits ?
+  fp.sub y e b
+  fp.bits bits y
+  bytes.write out 8 u32le bits ?
+  bytes.write out 12 u32le bits ?
+
+  fp.sub a a c
+  fp.sub f f d
+  fp.from_bits gain 0x3f7746ea ?
+  fp.mul f gain f
+  fp.sub y a f
+  fp.bits bits y
+  bytes.write out 0 u32le bits ?
+  bytes.write out 20 u32le bits ?
+  fp.add y a f
+  fp.bits bits y
+  bytes.write out 24 u32le bits ?
+  bytes.write out 44 u32le bits ?
+  return ok
+end
+
+# The native overlap plane is interleaved in groups of four bands. Complete
+# this band's eighteen output and overlap values before publishing either.
+proc mp3_imdct_short_band in hybrid:bytes overlap:bytes win:bytes tmp:mutbytes pcm:mutbytes next:mutbytes pcmStep:word nextStep:word written?:word ok = written err =
+  locals n:word phase:word i:word at:word offset:word bits:word pos:word dst:word pcmHop:word nextHop:word
+  locals low:f32 high:f32 value:f32 carry:f32 product:f32
+  bytes.len n hybrid
+  le 72 n ?
+  bytes.len n overlap
+  le 276 n ?
+  bytes.len n win
+  le 48 n ?
+  bytes.len n tmp
+  le 144 n ?
+  bytes.len n pcm
+  le 72 n ?
+  bytes.len n next
+  le 72 n ?
+  set phase 0
+  call short_imdct12 hybrid phase tmp[0,48] ?
+  set phase 4
+  call short_imdct12 hybrid phase tmp[48,48] ?
+  set phase 8
+  call short_imdct12 hybrid phase tmp[96,48] ?
+  mul pcmHop pcmStep 6
+  mul nextHop nextStep 6
+  set i 0
+line:
+  shl at i 2
+  bytes.read bits win at u32le ?
+  fp.from_bits low bits ?
+  add offset at 24
+  bytes.read bits win offset u32le ?
+  fp.from_bits high bits ?
+
+  shl pos i 4
+  bytes.read bits overlap pos u32le ?
+  mul dst i pcmStep
+  bytes.write pcm dst u32le bits ?
+  add pos pos 96
+  bytes.read bits overlap pos u32le ?
+  fp.from_bits carry bits ?
+  bytes.read bits tmp at u32le ?
+  fp.from_bits value bits ?
+  fp.mul product low value
+  fp.add product product carry
+  fp.bits bits product
+  add dst dst pcmHop
+  bytes.write pcm dst u32le bits ?
+
+  bytes.read bits tmp offset u32le ?
+  fp.from_bits value bits ?
+  fp.mul carry high value
+  add offset at 48
+  bytes.read bits tmp offset u32le ?
+  fp.from_bits value bits ?
+  fp.mul product low value
+  fp.add product product carry
+  fp.bits bits product
+  add dst dst pcmHop
+  bytes.write pcm dst u32le bits ?
+
+  add offset at 72
+  bytes.read bits tmp offset u32le ?
+  fp.from_bits value bits ?
+  fp.mul carry high value
+  add offset at 96
+  bytes.read bits tmp offset u32le ?
+  fp.from_bits value bits ?
+  fp.mul product low value
+  fp.add product product carry
+  fp.bits bits product
+  mul dst i nextStep
+  bytes.write next dst u32le bits ?
+
+  add offset at 120
+  bytes.read bits tmp offset u32le ?
+  fp.from_bits value bits ?
+  fp.mul product high value
+  fp.bits bits product
+  add dst dst nextHop
+  bytes.write next dst u32le bits ?
+  add dst dst nextHop
+  bytes.write next dst u32le 0 ?
+  add i i 1
+  lt i 6 -> line done
+done:
+  set written 18
+  return ok
+end
+
+# A single band's contiguous outputs are convenient for direct callers.
+proc mp3_imdct_short_float in hybrid:bytes overlap:bytes win:bytes tmp:mutbytes pcm:mutbytes next:mutbytes written?:word ok = written err =
+  locals pcmStep:word nextStep:word
+  set pcmStep 4
+  set nextStep 4
+  call mp3_imdct_short_band hybrid overlap win tmp pcm next pcmStep nextStep written ?
+  return ok
+end
