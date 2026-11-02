@@ -5710,10 +5710,98 @@
               4132
             ]
           }
+        },
+        {
+          "method": "Compare the complete original and committed rewritten file. Count added lines ending in ?, removed block labels, and the difference in UTF-8 bytes.",
+          "compare_refusal_edits": true,
+          "parts": [
+            [
+              "7a43dfea9946813fea3330207319f798a50ae98d:ports/ffmpeg/flac.vive"
+            ],
+            [
+              "e170029fc1979bce6fa87d2a0a4ab832d1001bc5:ports/ffmpeg/flac.vive"
+            ]
+          ],
+          "fields": {
+            "2.sites": [
+              "sites",
+              23
+            ],
+            "2.removed_blocks": [
+              "removed_blocks",
+              4
+            ],
+            "2.bytes_saved": [
+              "bytes_saved",
+              341
+            ]
+          }
+        },
+        {
+          "method": "Compare the complete original and committed rewritten file. Count added lines ending in ?, removed block labels, and the difference in UTF-8 bytes.",
+          "compare_refusal_edits": true,
+          "parts": [
+            [
+              "7a43dfea9946813fea3330207319f798a50ae98d:ports/ffmpeg/flac_framing.vive"
+            ],
+            [
+              "e170029fc1979bce6fa87d2a0a4ab832d1001bc5:ports/ffmpeg/flac_framing.vive"
+            ]
+          ],
+          "fields": {
+            "5.sites": [
+              "sites",
+              104
+            ],
+            "5.removed_blocks": [
+              "removed_blocks",
+              12
+            ],
+            "5.bytes_saved": [
+              "bytes_saved",
+              1292
+            ]
+          }
+        },
+        {
+          "method": "Compare the complete original and committed rewritten file. Count added lines ending in ?, removed block labels, and the difference in UTF-8 bytes.",
+          "compare_refusal_edits": true,
+          "parts": [
+            [
+              "7a43dfea9946813fea3330207319f798a50ae98d:ports/ffmpeg/flac_subframe.vive"
+            ],
+            [
+              "e170029fc1979bce6fa87d2a0a4ab832d1001bc5:ports/ffmpeg/flac_subframe.vive"
+            ]
+          ],
+          "fields": {
+            "6.sites": [
+              "sites",
+              83
+            ],
+            "6.removed_blocks": [
+              "removed_blocks",
+              7
+            ],
+            "6.bytes_saved": [
+              "bytes_saved",
+              1067
+            ]
+          }
         }
       ],
       "indexed_values": 28,
-      "additional_recounted": [],
+      "additional_recounted": [
+        "2.sites",
+        "2.removed_blocks",
+        "2.bytes_saved",
+        "5.sites",
+        "5.removed_blocks",
+        "5.bytes_saved",
+        "6.sites",
+        "6.removed_blocks",
+        "6.bytes_saved"
+      ],
       "archived": {
         "0.b1_o200k": {
           "value": 335,
@@ -5754,6 +5842,68 @@
           "value": 2127,
           "classification": "archived source variant",
           "reason": "The table reports a proposed source spelling for this file. The release committed three FLAC rewrites and retained the remaining comparisons as measurements."
+        }
+      },
+      "additional_archived": {
+        "0.sites": {
+          "value": 8,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "0.removed_blocks": {
+          "value": 1,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "0.bytes_saved": {
+          "value": 101,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "1.sites": {
+          "value": 17,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "1.removed_blocks": {
+          "value": 4,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "1.bytes_saved": {
+          "value": 275,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "3.sites": {
+          "value": 36,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "3.removed_blocks": {
+          "value": 5,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "3.bytes_saved": {
+          "value": 506,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "4.sites": {
+          "value": 29,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "4.removed_blocks": {
+          "value": 3,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
+        },
+        "4.bytes_saved": {
+          "value": 353,
+          "classification": "archived source variant",
+          "reason": "The proposed rewritten file and its exact edit generator were not retained."
         }
       }
     },

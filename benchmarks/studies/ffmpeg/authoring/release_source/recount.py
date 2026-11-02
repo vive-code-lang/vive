@@ -2,8 +2,10 @@
 """Recount frozen FFmpeg source extents with their original line and token conventions."""
 import argparse
 from functools import lru_cache
+from collections import Counter
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,6 +35,14 @@ def measures(parts, join):
         encoder = tiktoken.get_encoding(name)
         result[name] = sum(len(encoder.encode(s, disallowed_special=())) for s in parts)
     return result
+
+
+def refusal_edits(before, after):
+    original, rewritten = Counter(before.splitlines()), Counter(after.splitlines())
+    return {"sites":sum(n for line,n in (rewritten-original).items() if line.rstrip().endswith("?")),
+            "removed_blocks":sum(n for line,n in (original-rewritten).items()
+                                 if re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*:", line)),
+            "bytes_saved":len(before.encode())-len(after.encode())}
 
 
 class Sources:
@@ -99,7 +109,7 @@ def recount(manifest, sources):
             parts = [extent(sources.text(p[0]), p[1] if len(p) > 1 else None) for p in subject["parts"]]
             if subject.get("strip_end_newline"):
                 parts = [p.removesuffix("\n") for p in parts]
-            counts = measures(parts, subject.get("join"))
+            counts = refusal_edits(*parts) if subject.get("compare_refusal_edits") else measures(parts, subject.get("join"))
             for field, (metric, expected) in subject["fields"].items():
                 actual = counts[metric]
                 if actual != expected:
@@ -110,7 +120,8 @@ def recount(manifest, sources):
         records.append({"path": record["path"], "revision": record["revision"],
                         "indexed_values": record["indexed_values"], "additional_recounted": record["additional_recounted"],
                         "recounted": fresh, "fresh_only": supplemental,
-                        "archived": record.get("archived", {}), "existing_studies": record.get("existing_studies", [])})
+                        "archived": record.get("archived", {}), "existing_studies": record.get("existing_studies", []),
+                        **({"additional_archived":record["additional_archived"]} if record.get("additional_archived") else {})})
     return {"study": "ffmpeg-authoring-release-source", "tiktoken": tiktoken.__version__,
             "tokenizers": ["o200k_base", "cl100k_base"], "records": records,
             "indexed_values": sum(r["indexed_values"] for r in records),
@@ -119,6 +130,7 @@ def recount(manifest, sources):
                 for value in r["archived"].values()) for kind in sorted({v["classification"] for r in records
                 for v in r["archived"].values()})},
             "additional_original_fields": sum(len(r["additional_recounted"]) for r in records),
+            "additional_archived_fields": sum(len(r.get("additional_archived", {})) for r in records),
             "recounted_fields": sum(len(r["recounted"]) for r in records),
             "records_with_recount": sum(bool(r["recounted"]) for r in records)}
 

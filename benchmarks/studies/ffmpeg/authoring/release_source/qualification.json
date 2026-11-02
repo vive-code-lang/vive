@@ -12,8 +12,8 @@
     "compiled object": 22,
     "media extent": 3
   },
-  "additional_original_fields": 69,
-  "recounted_fields": 680,
+  "additional_original_fields": 78,
+  "recounted_fields": 689,
   "records_with_recount": 39,
   "frozen_receipts": 40,
   "original_git_source_host": "Scoped original source objects from the original Linux repository, with exact public blob matches or retained inputs in the source inventory.",
@@ -263,8 +263,9 @@
       "revision": "da9517f2cb44dada2e7a8b5f5eff23ca009bcf2f",
       "indexed": 28,
       "recounted_indexed": 20,
-      "additional_recounted": 0,
-      "remaining": 8
+      "additional_recounted": 9,
+      "remaining": 8,
+      "additional_archived": 12
     },
     {
       "path": "ports/ffmpeg/results/transcode/ergonomics/replay-receipt.json",
@@ -354,5 +355,6 @@
       "additional_recounted": 0,
       "remaining": 0
     }
-  ]
+  ],
+  "additional_archived_fields": 12
 }

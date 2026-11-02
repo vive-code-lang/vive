@@ -10,7 +10,10 @@
       "o200k_base",
       "cl100k_base",
       "generated_c_bytes",
-      "generated_c_lines"
+      "generated_c_lines",
+      "refusal_propagation_sites",
+      "removed_refusal_blocks",
+      "source_bytes_saved"
     ],
     "evidence": [
       "99965a595a:ports/ffmpeg/probe/scalar-linux.json",
