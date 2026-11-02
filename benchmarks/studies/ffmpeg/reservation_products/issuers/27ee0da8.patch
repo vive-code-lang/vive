@@ -1,0 +1,437 @@
+diff --git a/core/Vive/Values/CallEffects.lean b/core/Vive/Values/CallEffects.lean
+index 41fd07b3d..5552da567 100644
+--- a/core/Vive/Values/CallEffects.lean
++++ b/core/Vive/Values/CallEffects.lean
+@@ -44,7 +44,8 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
+     let d := proc.decl
+     if workers && d.foreignSymbol.isSome && !d.threadSafeForeign then direct := d.name :: direct
+     if let some bindings := p.methods.lookup d.name then
+-      if !bindings.hasDefault && bindings.targets.isEmpty then openMethods := d.name :: openMethods
++      if !bindings.hasDefault && bindings.targets.isEmpty && (workers || d.methodKind != .noFault) then
++        openMethods := d.name :: openMethods
+       for (_, target) in bindings.targets do edges := (d.name, target) :: edges
+     let sites ← proc.filterMapReachable fun ins _ => match ins with
+       | .step (.call name ..) .. => if workers then none else some (Site.call name)
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index ca20502eb..e925e388e 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -7,6 +7,7 @@ import Vive.Values.ScalarOutputs
+ import Vive.Values.Parallel
+ import Vive.Values.TableCheck
+ import Vive.Values.Methods
++import Vive.Values.MethodEffects
+ import Vive.Values.KeyLower.Concrete
+ import Vive.Values.AdmissionInstances
+ 
+@@ -83,6 +84,7 @@ private def checkBindings (p : Program) (rechecking : Bool)
+   unless specialized do ScalarInputs.checkCalls checked p.procs
+   finiteNativeInstantiations checked
+   let instances ← checked.methodInstances
++  checked.checkMethodEffects
+   let (safety, instances) ← if specialized then do
+     let (safety, visits, sources) ← AdmissionInstances.prepare checked instances p.procs
+     ScalarInputs.checkCalls safety sources
+diff --git a/core/Vive/Values/Check/Arguments.lean b/core/Vive/Values/Check/Arguments.lean
+index 5603e76f2..8752ea813 100644
+--- a/core/Vive/Values/Check/Arguments.lean
++++ b/core/Vive/Values/Check/Arguments.lean
+@@ -128,12 +128,12 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
+     | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
+ 
+ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (spec : String) (names : List String)
+-    (resolved : Option (List Ty)) : Result Op := do
++    (line : Line) : Result Op := do
+   let (name, spellings) ← nameArg spec
+   let callee ← scope.resolve d.origin name
+   -- Keep nominal identities chosen inside aliases; a caller may bind the very
+   -- same spelling as a type parameter. Hand-built lines have only raw syntax.
+-  let types ← match resolved with
++  let types ← match line.resolvedCall with
+     | some ts => pure ts
+     | none => spellings.mapM (parseTy d.params)
+   let readActuals := fun () => do
+@@ -158,6 +158,9 @@ def Check.resolveCall (p : Program) (scope : ProcedureScope) (methods : MethodTa
+     | none => readActuals ()
+   let indices := actuals.map Prod.fst
+   let windows := actuals.filterMap Prod.snd
++  for (i, source) in line.parallelReads do
++    let formal := callee.args[i]!
++    unless formal.live do throw s!"shared '{source}' cannot supply output '{name}.{formal.name}'"
+   if windows.isEmpty then
+     checkCallArgs d indices (callArguments indices callee.args bindings)
+   else
+diff --git a/core/Vive/Values/Check/Resolve.lean b/core/Vive/Values/Check/Resolve.lean
+index 5d442fe46..2d401be0f 100644
+--- a/core/Vive/Values/Check/Resolve.lean
++++ b/core/Vive/Values/Check/Resolve.lean
+@@ -64,7 +64,7 @@ private def resolveScalar (d : Proc) (name dst : String) (args : List String) :
+ private def resolveStorageOp (d : Proc) (words : List String) : Result Op :=
+   if (words.headD "").startsWith "slots." then resolveSparseOp d words else resolveBufferOp d words
+ 
+-private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
++private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (words : List String) (line : Line) : Result Op := do
+   let i := slotIndex d
+   let w := wordArg d
+   let dst := fun n => typedSlot d n .word
+@@ -77,6 +77,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
+     if name.startsWith "fp." then return ← resolveScalar d name target args
+   match words with
+   | ["parallel dispatch"] => return .joinStart
++  | ["capture scalar", to, from_] => do
++    let target ← i to
++    let ty := (slotAt d target).ty
++    unless ty.isScalar do throw s!"parallel capture '{to}' must be scalar"
++    return .scalar target (.copy (← typedSlot d from_ ty))
+   | ["set", x, a] => return .set (← dst x) (← w a)
+   | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
+   | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
+@@ -98,7 +103,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (methods : MethodTa
+     return .drop src
+   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
+   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
+-  | "call" :: spec :: names => resolveCall p scope methods d spec names callTypes
++  | "call" :: spec :: names => resolveCall p scope methods d spec names line
+   | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
+   | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
+   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
+@@ -222,7 +227,7 @@ def Check.resolveLine (p : Program) (scope : ProcedureScope) (methods : MethodTa
+         let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
+         table.check
+         pure (.lookup (← typedSlot d index .word) table)
+-      | none => resolveOp p scope methods d words line.resolvedCall
++      | none => resolveOp p scope methods d words line
+     match suffix with
+     | [] =>
+       if op.mayFail then throw "a fallible operation requires a failure edge"
+diff --git a/core/Vive/Values/ExclusiveSlices.lean b/core/Vive/Values/ExclusiveSlices.lean
+index 62dc69292..f0977ea17 100644
+--- a/core/Vive/Values/ExclusiveSlices.lean
++++ b/core/Vive/Values/ExclusiveSlices.lean
+@@ -195,7 +195,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
+   let call := {loc d (["call",name,n.root,"0",n.cut,n.cut,n.right] ++ ordinary.map (·.name) ++ ["else",n.refusal]) with
+     resolvedCall := some (d.params.map Ty.var)}
+   let wrapper := {d with
+-    name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
++    name := name++"_split", isPrivate := true, methodKind := .ordinary, args := splitHead++ordinary
+     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
+     yes := outputs splitHead d.yes, no := outputs splitHead d.no
+     labels := [(n.refusal,5)], valueInputs := [], stagedResults := [], tabulate := none, byteMap := none
+diff --git a/core/Vive/Values/IR/Declarations.lean b/core/Vive/Values/IR/Declarations.lean
+index 7272b7365..64cc00ab7 100644
+--- a/core/Vive/Values/IR/Declarations.lean
++++ b/core/Vive/Values/IR/Declarations.lean
+@@ -248,6 +248,8 @@ structure Line where
+       record and a procedure parameter can collapse to the same spelling. -/
+   resolvedCall : Option (List Ty) := none
+   literalTable : Option WordTable := none
++  /-- Original actuals shared by this worker call, indexed by its formal positions. -/
++  parallelReads : List (Nat × String) := []
+   deriving Repr, Inhabited
+ 
+ /-- Native code may cache the ordinary result for inputs `0 .. count - 1`.
+@@ -310,6 +312,10 @@ structure ChildWindow where
+   count : Nat
+   deriving Repr, Inhabited
+ 
++inductive MethodKind where
++  | ordinary | abstractMethod | noFault
++  deriving BEq, Repr, Inhabited
++
+ structure Proc where
+   name : String
+   params : List String
+@@ -337,7 +343,7 @@ structure Proc where
+   /-- Its sole type parameter ranges over the two IEEE precisions. -/
+   floatFamily : Bool := false
+   /-- A source signature whose implementation is selected by concrete type arguments. -/
+-  isMethod : Bool := false
++  methodKind : MethodKind := .ordinary
+   childWindows : List ChildWindow := []
+   deriving Repr, Inhabited
+ 
+@@ -354,6 +360,8 @@ def Proc.floatInstanceName (d : Proc) (precision : IEEE.Precision) : String :=
+ /-- Initially vacant formals keep their original parameter indices. -/
+ def vacantParams (args : List (Slot × Nat)) := args.filter fun (s, _) => !s.live
+ 
++def Proc.isMethod (d : Proc) : Bool := d.methodKind != .ordinary
++
+ def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
+   (if ok then d.yes else d.no).contains s.name
+ 
+diff --git a/core/Vive/Values/IR/Program.lean b/core/Vive/Values/IR/Program.lean
+index bc45aa33a..ec822b19d 100644
+--- a/core/Vive/Values/IR/Program.lean
++++ b/core/Vive/Values/IR/Program.lean
+@@ -36,6 +36,8 @@ inductive RefRelation where
+ /-- An FP instruction fixes the precision and the arity of each register read.
+     Only word inputs accept integer literals. -/
+ inductive ScalarInstr where
++  /-- Copy raw scalar bits into a separate worker capture. -/
++  | copy (src : Nat)
+   | octetOfWord (a : Arg)
+   | wordOfOctet (a : Nat)
+   | readOctet (ref : Nat)
+@@ -52,12 +54,12 @@ inductive ScalarInstr where
+ def ScalarInstr.inputs : ScalarInstr → List Nat
+   | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
+   | .octetOfWord (.lit _) | .fromBits _ (.lit _) | .ofWord _ (.lit _) => []
+-  | .wordOfOctet i | .readOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
++  | .copy i | .wordOfOctet i | .readOctet i | .bits _ i | .convert _ _ i | .neg _ i | .sqrt _ i => [i]
+   | .binary _ _ a b => [a,b]
+   | .fma _ a b c => [a,b,c]
+ 
+ def ScalarInstr.arithmetic : ScalarInstr → Bool
+-  | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
++  | .copy .. | .octetOfWord .. | .wordOfOctet .. | .readOctet .. | .fromBits .. | .bits .. | .neg .. => false
+   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
+ 
+ inductive Op where
+diff --git a/core/Vive/Values/MethodEffects.lean b/core/Vive/Values/MethodEffects.lean
+new file mode 100644
+index 000000000..053dae4cd
+--- /dev/null
++++ b/core/Vive/Values/MethodEffects.lean
+@@ -0,0 +1,41 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.CallEffects
++import Vive.Values.Instantiation
++
++namespace Vive.Values.MethodEffects
++
++def canFault (entry : Instr × Nat) : Bool := (entry.1.faultArgs []).isSome
++
++/-- Check instructions on the admitted CFG. Calls are checked at their selected
++    concrete targets, including generic forwarding and recursive cycles. -/
++def checkInstances (p : Checked) (method target : String) : List ProcInstance → Result Unit
++  | [] => .ok ()
++  | inst :: rest => do
++    let some proc := p.findProc? inst.name | throw s!"unknown procedure '{inst.name}'"
++    let instructions ← proc.reachable
++    if let some (_, pc) := instructions.find? canFault then
++      throw s!"{proc.decl.body[pc]!.location}: implementation '{target}' of nofault method '{method}' can fault in '{inst.name}'"
++    checkInstances p method target rest
++
++def checkBinding (p : Checked) (method target : String) : Result Unit := do
++  let found ← ProcInstance.reachableFromRoots [⟨target, []⟩] p.methodCallees
++  checkInstances p method target found
++
++end Vive.Values.MethodEffects
++
++namespace Vive.Values
++
++/-- Closed implementations of explicitly marked abstract declarations. -/
++def Checked.noFaultBindings (p : Checked) : List (String × String) :=
++  p.procs.flatMap fun proc =>
++    if proc.decl.methodKind != .noFault then [] else
++      match p.methods.lookup proc.decl.name with
++      | none => []
++      | some bindings => bindings.targets.map fun (_,target) => (proc.decl.name,target)
++
++/-- An abstract promise is available to the generic caller. Each implementation
++    supplied at link time must satisfy it on its actual selected call graph. -/
++def Checked.checkMethodEffects (p : Checked) : Result Unit :=
++  p.noFaultBindings.forM fun (method,target) => MethodEffects.checkBinding p method target
++
++end Vive.Values
+diff --git a/core/Vive/Values/Native/Instructions.lean b/core/Vive/Values/Native/Instructions.lean
+index 3a188266b..6b7fac92d 100644
+--- a/core/Vive/Values/Native/Instructions.lean
++++ b/core/Vive/Values/Native/Instructions.lean
+@@ -115,6 +115,7 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
+     "vv_ieee_bits" ++ toString p.width ++ "(" ++ value ++ ")"
+   let cast := fun (p : IEEE.Precision) value => (if p == .binary32 then "(float)" else "(double)") ++ value
+   match op with
++  | .copy i => return e.place i
+   | .octetOfWord a => return "(uint8_t)(" ++ e.arg a ++ ")"
+   | .wordOfOctet i => return "(uint64_t)" ++ e.place i
+   | .readOctet i => return "*" ++ e.place i
+diff --git a/core/Vive/Values/Reference/Primitive.lean b/core/Vive/Values/Reference/Primitive.lean
+index 20ba10ed9..92ef8ed78 100644
+--- a/core/Vive/Values/Reference/Primitive.lean
++++ b/core/Vive/Values/Reference/Primitive.lean
+@@ -205,6 +205,11 @@ private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (I
+   throw s!"reference: expected {p.spelling} at slot {i}"
+ 
+ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
++  | .copy i => do
++    let v ← liveAt slots i
++    match v with
++    | .word _ | .octet _ | .fp .. => return some v
++    | _ => throw "reference: expected a scalar input"
+   | .octetOfWord a => do
+     let w ← readArg slots a
+     return if w.toNat < 256 then some (.octet w.toUInt8) else none
+diff --git a/core/Vive/Values/ScalarInputs.lean b/core/Vive/Values/ScalarInputs.lean
+index 26b01750f..f23ecd1b9 100644
+--- a/core/Vive/Values/ScalarInputs.lean
++++ b/core/Vive/Values/ScalarInputs.lean
+@@ -63,7 +63,8 @@ private def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat)
+   let mut calls := []
+   for h : pc in [:caller.code.size] do
+     if let .step (.call name _ args _) .. := caller.code[pc] then
+-      unless args.Nodup && (slotCount == firstLiteral || args.all (· < firstLiteral)) do
++      unless args.Nodup && (slotCount == firstLiteral || args.all (· < firstLiteral)) &&
++          caller.decl.body[pc]!.parallelReads.isEmpty do
+         calls := (pc, name, args) :: calls
+   return calls.reverse
+ 
+@@ -79,9 +80,10 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
+     if calls.isEmpty then continue
+     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
+     for (pc, name, args) in calls do
+-      let selected := args.zipIdx.filter fun (slot, _) =>
++      let line := caller.decl.body[pc]!
++      let selected := args.zipIdx.filter fun (slot, position) =>
+         let actual := slots[slot]!
+-        actual.ty.isScalar && ((slot ≥ firstLiteral &&
++        actual.ty.isScalar && ((line.parallelReads.lookup position).isSome || (slot ≥ firstLiteral &&
+           (isLiteralSlot actual.name || FieldProjection.isActual actual.name)) || args.count slot > 1)
+       if selected.isEmpty then continue
+       let some target := program.findProc? name | throw s!"unknown procedure '{name}'"
+@@ -89,9 +91,10 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
+         let key := (name, position)
+         if verified.contains key then continue
+         let actual := slots[slot]!.name
+-        let what := if FieldProjection.isActual actual then actual
++        let what := if let some name := line.parallelReads.lookup position then s!"shared '{name}'"
++          else if FieldProjection.isActual actual then actual
+           else if slot ≥ firstLiteral then "a word literal" else s!"repeated '{actual}'"
+-        problemAt caller.decl.body[pc]!.location (requireReadOnly program target position what)
++        problemAt line.location (requireReadOnly program target position what)
+         verified := verified.insert key
+ 
+ end Vive.Values.ScalarInputs
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 87c030e0e..ba94039d8 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -1,4 +1,5 @@
+ import Vive.Values.Aliases
++import Vive.Values.WordLiteral
+ import Vive.Values.ByteFields
+ import Vive.Values.ByteMap
+ import Vive.Values.LayoutFamilies
+@@ -177,19 +178,37 @@ private def appendInstruction (resolve : Resolve) (records : List Record) (p : P
+     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
+   | _ => return { p with body := p.body.push ln }
+ 
+-/-- Each worker keeps a distinct physical capture. An immutable incoming view
+-    can supply several descriptors of the same bytes without transferring storage. -/
+-private def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
++/-- Canonicalize integer spellings before deciding which arguments repeat. -/
++private def parallelActual (a : String) : Result String := do
++  return (← wordLiteral? a).map toString |>.getD a
++
++private def scalarType? (p : Proc) (name : String) : Option Ty := do
++  if name.toNat?.isSome then return .word
++  let slot ← p.slots.find? (·.name == name)
++  guard slot.ty.isScalar
++  return slot.ty
++
++/-- Repeated scalars get gate-local snapshots. Repeated immutable byte
++    descriptors can use their incoming value throughout the procedure. -/
++private def parallelInputs (p : Proc) (seen actuals : List String) (ln : Line) :
+     Proc × List String := Id.run do
+   let mut proc := p
+   let mut used := seen
+   let mut args := #[]
+   for a in actuals do
+-    let source := if used.contains a then p.args.findIdx? (fun s => s.name == a && s.ty == .bytes) else none
+-    if let some i := source then
++    if !used.contains a then
++      args := args.push a
++    else if let some ty := scalarType? p a then
++      let name := s!"parallel scalar {proc.locals.length}"
++      let slot : Slot := { name, ty, location := some ln.location }
++      let op := if ty == .word then "set" else "capture scalar"
++      let copy := {ln with words := [op,name,a]}
++      proc := {proc with locals := proc.locals ++ [slot], body := proc.body.push copy}
++      args := args.push name
++    else if let some i := p.args.findIdx? (fun s => s.name == a && s.ty == .bytes) then
+       let name := s!"shared input {i} of parallel {p.body.size} at {proc.locals.length}"
+-      let capture : Slot := {name, ty := .bytes, live := true, byteSource := some (.input i), location := some ln.location}
+-      proc := {proc with locals := proc.locals ++ [capture]}
++      let slot : Slot := { name, ty := .bytes, live := true, byteSource := some (.input i), location := some ln.location }
++      proc := {proc with locals := proc.locals ++ [slot]}
+       args := args.push name
+     else args := args.push a
+     used := a :: used
+@@ -204,20 +223,22 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
+     | throw "parallel requires both, left-only, right-only, neither and unstarted labels"
+   let l :: largs := left | throw "parallel requires two named workers"
+   let r :: rargs := right | throw "parallel requires two named workers"
++  let largs ← largs.mapM parallelActual
++  let rargs ← rargs.mapM parallelActual
++  let actuals := largs ++ rargs
++  let shared := fun (args : List String) => args.zipIdx.filterMap fun (a,i) =>
++    if actuals.count a > 1 && (scalarType? p a).isSome then some (i,a) else none
+   let (p,xs) := parallelInputs p [] largs ln
+   let (p,ys) := parallelInputs p largs rargs ln
+-  let left := l :: xs
+-  let right := r :: ys
+   let start := p.body.size
+   let hidden := fun (suffix : String) => s!"parallel {start} {suffix}"
+   let labels := [(hidden "left", start+1), (hidden "left yes", start+2), (hidden "left no", start+3)]
+-  let calls := [["parallel dispatch", "->", hidden "left", unstarted],
+-    ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
+-    ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
+-  let lines ← calls.mapM fun ws => do
+-    let line := { ln with words := ws }
+-    if let "call" :: target :: _ := ws then resolveCall resolve p.params line target
+-    else pure line
++  let worker := fun name args reads yes no => resolveCall resolve p.params
++    { ln with words := ["call", name] ++ args ++ ["->", yes, no], parallelReads := reads } name
++  let dispatch := { ln with words := ["parallel dispatch", "->", hidden "left", unstarted] }
++  let left ← worker l xs (shared largs) (hidden "left yes") (hidden "left no")
++  let right := worker r ys (shared rargs)
++  let lines := [dispatch, left, ← right both leftOnly, ← right rightOnly neither]
+   return {p with body := p.body ++ lines.toArray, labels := p.labels ++ labels}
+ 
+ private def appendLine (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
+@@ -293,10 +314,10 @@ private def parseFile (path : String) (source : String) : Result Source := do
+       | "private" :: "foreign" :: args =>
+         let decl ← problemAt loc (RawProc.foreign ln args)
+         doc := { doc with procs := doc.procs ++ [decl] }
+-      | "method" :: name :: sig =>
+-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := false, isMethod := true }] }
+-      | "private" :: "method" :: name :: sig =>
+-        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, isMethod := true }] }
++      | "method" :: args =>
++        doc := { doc with procs := doc.procs ++ [← problemAt loc (RawProc.methodDecl ln false args)] }
++      | "private" :: "method" :: args =>
++        doc := { doc with procs := doc.procs ++ [← problemAt loc (RawProc.methodDecl ln true args)] }
+       | "bind" :: _ => doc := { doc with bindings := doc.bindings ++ [ln] }
+       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
+       | "private" :: "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := true }
+@@ -351,7 +372,7 @@ private def procedure (mapProcedure : MapProcedure) (resolve : Resolve) (records
+   if let some spec := raw.byteMap then return mapProcedure spec raw.name file loc raw.isPrivate
+   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
+   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
+-  if raw.isMethod then return { p with isMethod := true }
++  if raw.methodKind != .ordinary then return { p with methodKind := raw.methodKind }
+   if let some symbol := raw.foreignSymbol then
+     return { p with foreignSymbol := some symbol, foreignMode := raw.foreignMode }
+   if fields.isEmpty then
+diff --git a/core/Vive/Values/Syntax/RawProc.lean b/core/Vive/Values/Syntax/RawProc.lean
+index 870bf1041..1b42b30a8 100644
+--- a/core/Vive/Values/Syntax/RawProc.lean
++++ b/core/Vive/Values/Syntax/RawProc.lean
+@@ -20,9 +20,16 @@ structure RawProc where
+   tableWidth : Option WordWidth := none
+   foreignSymbol : Option String := none
+   foreignMode : ForeignMode := .localCall
+-  isMethod : Bool := false
++  methodKind : MethodKind := .ordinary
+   deriving Inhabited
+ 
++def RawProc.methodDecl (line : Line) (isPrivate : Bool) (words : List String) : Result RawProc := do
++  let (kind, header) := match words with
++    | "nofault" :: rest => (MethodKind.noFault, rest)
++    | rest => (.abstractMethod, rest)
++  let name :: sig := header | throw "expected a method name and signature"
++  return {header := line, name, sig, isPrivate, methodKind := kind}
++
+ def RawProc.expandMap (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+   let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
+   let name :: layouts := args | throw message

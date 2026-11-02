@@ -1,0 +1,35 @@
+[
+  {
+    "id": "ffmpeg-fits-row-effects",
+    "source": "work/2026-10-24/01a16eb3-ab62-74a2-a03f-3ed9abd3dc2b-colang, effects-before-refusal at 27ee0da8",
+    "title": "FITS scalar and record parameters, eager refusal and guarded fallback",
+    "metrics": [
+      "generated_c_bytes",
+      "elf_object_bytes",
+      "text_bytes",
+      "constant_section_bytes",
+      "relocation_records",
+      "full_frame_output_bytes",
+      "floating_point_exception_flags",
+      "bytes_written_before_refusal",
+      "focused_output_and_flag_comparisons"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/fits_effects/sources.json",
+      "benchmarks/studies/ffmpeg/fits_effects/evidence/original.json.gz",
+      "benchmarks/studies/ffmpeg/fits_effects/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/issuers/27ee0da8.json",
+      "benchmarks/studies/ffmpeg/reservation_products/image_rows/fits-signed16/study.json",
+      "benchmarks/studies/ffmpeg/fits_effects/evidence/linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original signed-16 fixed row and four checked variants process the 512\u00d7512 FFmpeg FATE primary HDU at four floating-point rounding modes. Two finite observers exercise refusals, NaNs, infinities and subnormals. Clang 18 reissues each x86-64 object and the receiver compares its complete instruction and constant sections, relocations and generated C extent with the original managed capture. The historical study measured code size and effects.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/fits_effects/run.py"
+      ]
+    }
+  }
+]

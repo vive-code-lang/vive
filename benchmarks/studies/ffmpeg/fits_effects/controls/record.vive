@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../vive-r57-fits-s16/trace/project/core/std/ambient_f64.vive
+record Scale low:word factor:word
+private foreign trusted nounwind proc round c ff_fits_round in value:word out?:word ok = out err =
+private proc pixel in raw:word state:Scale ok = err =
+  locals value:word delta:word full:word scaled:word result:word low:word factor:word
+  unpack state low factor
+  sext raw raw 16
+  call ambient_f64_from_i32 raw value else refused
+  call ambient_f64_subtract value low delta else refused
+  call ambient_f64_multiply delta 0x40efffe000000000 full else refused
+  call ambient_f64_multiply full factor scaled else refused
+  call round scaled result else refused
+  and raw result 65535
+  pack state low factor
+  return ok
+refused:
+  pack state low factor
+  return err
+end
+proc fits_s16_record in src:bytes dst:mutbytes low:word factor:word ok = err =
+  locals n:word i:word raw:word state:Scale copy_low:word copy_factor:word
+  bytes.len n src
+  set copy_low low
+  set copy_factor factor
+  pack state copy_low copy_factor
+  set i 0
+loop: lt i n else done
+  bytes.read raw src i u16be else failed
+  call pixel raw state else failed
+  bytes.write dst i u16le raw else failed
+  add i i 2
+  jump loop
+done: drop state
+  return ok
+failed: drop state
+  return err
+end
