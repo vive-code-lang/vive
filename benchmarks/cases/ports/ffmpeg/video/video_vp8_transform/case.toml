@@ -1,0 +1,57 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_vp8_transform/program.vive"
+procedure = "vp8_transform_block"
+description = "VP8 fixed-point inverse DCT and Walsh block scattering on the zero, DC and AC classes counted by the original decoder."
+evidence = "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-residual-linux.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"transforms.bin" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/transforms.bin"
+"batches.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/batches.hpp"
+[[cases]]
+name = "vp8-idct-zero"
+shape = "idct-zero"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-idct-dc"
+shape = "idct-dc"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-idct-ac"
+shape = "idct-ac"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-walsh-zero"
+shape = "walsh-zero"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-walsh-dc"
+shape = "walsh-dc"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-walsh-ac"
+shape = "walsh-ac"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-idct-dc-only"
+shape = "idct-dc-only"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-walsh-dc-only"
+shape = "walsh-dc-only"
+unit = "coefficient"
+units_per_call = 16
+probe_calls = 1024

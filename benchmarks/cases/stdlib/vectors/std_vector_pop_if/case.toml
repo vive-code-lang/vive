@@ -1,0 +1,24 @@
+source = "core/bench/vector-pop-if/cost.vive.in"
+source_builder = "source.py"
+procedure = "pop_cost"
+description = "Mutate the last word, conditionally pop it, then drain the surviving words."
+evidence = "core/bench/vector-pop-if/README.md"
+cpp_symbol = "cpp_vector_pop"
+rust_symbol = "rust_pop_work"
+cpp = "benchmarks/cases/stdlib/vectors/std_vector_common/predicates.cpp"
+rust = "core/bench/vector-pop-if/cost.rs"
+support = ["benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle.hpp"]
+
+[[cases]]
+name = "vector-pop-if-keep"
+shape = "vector-pop-if-keep"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "vector-pop-if-remove"
+shape = "vector-pop-if-remove"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 2

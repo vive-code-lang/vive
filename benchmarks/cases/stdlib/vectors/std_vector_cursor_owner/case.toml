@@ -1,0 +1,31 @@
+source = "core/bench/vector-cursor-slice/workload.vive"
+procedure = "cursor_owner"
+description = "Observe the unread slice while consuming or draining a vector."
+evidence = "core/bench/vector-cursor-slice/README.md"
+cpp_symbol = "run_cursor_owner"
+rust_symbol = "run_cursor_owner"
+support = ["benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle.hpp"]
+cpp = "core/bench/vector-cursor-slice/clock.cpp"
+rust = "core/bench/vector-cursor-slice/clock.rs"
+cpp_standard = "c++20"
+
+[[cases]]
+name = "vector-cursor-owner-into"
+shape = "vector-cursor-owner-into"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-cursor-owner-drain"
+shape = "vector-cursor-owner-drain"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-cursor-owner-partial"
+shape = "vector-cursor-owner-partial"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4

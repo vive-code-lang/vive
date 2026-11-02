@@ -1,0 +1,39 @@
+source_builder = "source.py"
+source = "core/bench/map-residents/client.vive.in"
+procedure = "visit_pair"
+description = "Lower the original two-cell edit, visit sparse or dense mandatory owners, then consume all surviving cells."
+evidence = "core/bench/map-residents/README.md"
+cpp_symbol = "visit"
+rust_symbol = "visit"
+cpp_standard = "c++20"
+
+[files]
+"history.hpp" = "benchmarks/cases/stdlib/hash/std_hash_common/history.hpp"
+
+[[cases]]
+name = "hash-map-residents-swap-sparse"
+shape = "swap-sparse"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-residents-swap-dense"
+shape = "swap-dense"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-residents-replace-sparse"
+shape = "replace-sparse"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-residents-replace-dense"
+shape = "replace-dense"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

@@ -1,0 +1,20 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_vp8_packet/program.vive"
+procedure = "vp8_packet_ranges"
+description = "Uncompressed header and token-partition extents for both original packet-plan trial clips."
+evidence = "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-packet-plan-linux.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"packets.tsv" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/packets.tsv"
+[[cases]]
+name = "vp8-packet-key"
+shape = "key"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "vp8-packet-inter"
+shape = "inter"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048

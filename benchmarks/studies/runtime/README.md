@@ -35,8 +35,8 @@ Linux is required for GNU linker wrapping, the glibc allocation interposer, stat
 To diagnose first-call costs in the ordered tree traversal, run the original checked map and set drivers with lazy and eager ELF binding.
 
 ```sh
-python3 benchmarks/cases/std_btree_history/replay.py iteration --instructions --compiler "$PWD/core/.lake/build/bin/nativeC"
-LD_BIND_NOW=1 python3 benchmarks/cases/std_btree_history/replay.py iteration --instructions --compiler "$PWD/core/.lake/build/bin/nativeC"
+python3 benchmarks/studies/stdlib/ordered/replay.py iteration --instructions --compiler "$PWD/core/.lake/build/bin/nativeC"
+LD_BIND_NOW=1 python3 benchmarks/studies/stdlib/ordered/replay.py iteration --instructions --compiler "$PWD/core/.lake/build/bin/nativeC"
 ```
 
 The dynamic linker can resolve `memcpy` during the first cursor clone. With eager binding it resolves that symbol before the worker starts. Compare the 9-key and 127-key controls across both compiler revisions.

@@ -1,0 +1,21 @@
+source = "ports/ffmpeg/amr/format.vive"
+procedure = "amrwb_probe"
+description = "Score the original 116-frame AMR probe shape and repeated-payload control."
+evidence = "02ec1af23e9de726304d218088eceb2f6ef15925:ports/ffmpeg/amr/format.vive"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp","benchmarks/cases/ports/ffmpeg/formats/format_amr_nb/probe_workload.hpp"]
+cpp = "benchmarks/cases/ports/ffmpeg/formats/format_amr_nb/baseline.cpp"
+rust = "benchmarks/cases/ports/ffmpeg/formats/format_amr_nb/baseline.rs"
+
+[[cases]]
+name = "amr-wb-probe"
+shape = "wb-normal"
+unit = "probe"
+units_per_call = 1
+probe_calls = 512
+
+[[cases]]
+name = "amr-wb-repeated-probe"
+shape = "wb-repeat"
+unit = "probe"
+units_per_call = 1
+probe_calls = 512

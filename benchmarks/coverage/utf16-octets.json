@@ -11,7 +11,7 @@
       "30b3e9a40072df57d001713bc3ac4dbc9742a114:core/bench/utf16/README.md",
       "30b3e9a40072df57d001713bc3ac4dbc9742a114:core/bench/utf16/cost.py",
       "30b3e9a40072df57d001713bc3ac4dbc9742a114:core/bench/utf16/cost.rs",
-      "benchmarks/cases/std_primitive_utf16/oracle.tsv"
+      "benchmarks/cases/stdlib/primitives/std_primitive_utf16/oracle.tsv"
     ],
     "cases": [
       "stdlib-utf16-strict-ascii",

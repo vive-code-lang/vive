@@ -1,0 +1,42 @@
+source = "benchmarks/cases/stdlib/hash/std_hash_common/set_iteration/set_owners.vive"
+procedure = "set_owners_run"
+description = "Run the archived set iterator on current stdlib. Consuming scans release owned keys and sparse setup erases three of every four residents."
+evidence = "addd9feb65:core/bench/set-iteration/results/RESULTS.md"
+cpp_symbol = "run_set_owners"
+rust_symbol = "run_set_owners"
+cpp_standard = "c++20"
+
+[files]
+"history.hpp" = "benchmarks/cases/stdlib/hash/std_hash_common/history.hpp"
+"original/controls.cpp" = "benchmarks/cases/stdlib/hash/std_hash_common/set_iteration/controls.cpp"
+"original/controls.rs" = "benchmarks/cases/stdlib/hash/std_hash_common/set_iteration/controls.rs"
+"owned-collections/word_hash.h" = "core/bench/owned-collections/word_hash.h"
+"owned-collections/word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+
+[[cases]]
+name = "hash-set-owners-iteration-shared-dense"
+shape = "shared-dense"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owners-iteration-consuming-dense"
+shape = "consuming-dense"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owners-iteration-shared-sparse"
+shape = "shared-sparse"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owners-iteration-consuming-sparse"
+shape = "consuming-sparse"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

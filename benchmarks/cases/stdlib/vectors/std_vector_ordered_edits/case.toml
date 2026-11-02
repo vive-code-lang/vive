@@ -1,0 +1,16 @@
+source = "core/bench/vector-shifts/ordered_edits.vive"
+procedure = "ordered_edits_run"
+description = "Move nested owning records through 64 indexed edits and digest final order."
+evidence = "core/bench/vector-shifts/README.md"
+cpp_symbol = "run_ordered_edits"
+rust_symbol = "run_ordered_edits"
+support = ["benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle.hpp"]
+cpp = "core/bench/vector-shifts/controls.cpp"
+rust = "core/bench/vector-shifts/controls.rs"
+
+[[cases]]
+name = "vector-index-ordered"
+shape = "vector-index-ordered"
+unit = "indexed edit"
+units_per_call = 64
+probe_calls = 4

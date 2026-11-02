@@ -1,0 +1,14 @@
+source = "benchmarks/cases/ports/ffmpeg/audio/audio_mp3_dct/kernel.vive"
+procedure = "portable_dct32"
+description = "Portable 32-value synthesis DCT on four observed spectral slots from the original l3-test45.bit scalar decoder."
+evidence = "2331f9585:ports/ffmpeg/mpaudio/float/dct32-benchmark.json and benchmarks/studies/ffmpeg/audio/reports.json"
+
+[[cases]]
+name = "mp3-dct32-portable"
+shape = "portable"
+unit = "DCT coefficient"
+units_per_call = 32
+probe_calls = 64
+
+[files]
+"bands.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_mp3_dct/bands.bin"

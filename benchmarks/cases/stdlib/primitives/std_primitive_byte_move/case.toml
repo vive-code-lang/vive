@@ -1,0 +1,49 @@
+source = "core/bench/byte-ranges/ranges.vive"
+procedure = "move_checked"
+description = "Move an overlapping or disjoint byte range while cycling the source and destination offsets."
+evidence = "bbf23d4ea7:core/bench/byte-ranges/results/baseline/ratios.tsv"
+cpp_symbol = "cpp_move"
+rust_symbol = "rust_move"
+cpp_standard = "c++20"
+support = ["benchmarks/cases/stdlib/primitives/std_primitive_common/range_workload.hpp"]
+
+[files]
+"range_control.cpp" = "benchmarks/cases/stdlib/primitives/std_primitive_common/range_control.cpp"
+"range_control.rs" = "benchmarks/cases/stdlib/primitives/std_primitive_common/range_control.rs"
+"views.hpp" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs"
+
+[[cases]]
+name = "stdlib-byte-move-left-4"
+shape = "left-4"
+unit = "transferred byte"
+units_per_call = 4
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-byte-move-right-8"
+shape = "right-8"
+unit = "transferred byte"
+units_per_call = 8
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-byte-move-left-388"
+shape = "left-388"
+unit = "transferred byte"
+units_per_call = 388
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-byte-move-right-388"
+shape = "right-388"
+unit = "transferred byte"
+units_per_call = 388
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-byte-move-disjoint-4096"
+shape = "disjoint-4096"
+unit = "transferred byte"
+units_per_call = 4096
+probe_calls = 512

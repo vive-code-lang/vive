@@ -1,0 +1,12 @@
+source = "ports/defradb/dag_cbor_head/encode.vive"
+procedure = "encode"
+description = "Write the canonical DAG-CBOR item heads from a pinned DefraDB parent block."
+evidence = "ports/defradb/dag_cbor_head/block.rs"
+support = ["benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.hpp", "benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.rs", "benchmarks/cases/ports/defradb/db_cbor_head/parent_block.hpp"]
+
+[[cases]]
+name = "defradb-cbor-parent-heads"
+shape = "canonical-parent"
+unit = "item head"
+units_per_call = 31
+probe_calls = 8192

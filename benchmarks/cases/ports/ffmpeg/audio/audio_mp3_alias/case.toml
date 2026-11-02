@@ -1,0 +1,22 @@
+source = "benchmarks/cases/ports/ffmpeg/audio/audio_mp3_alias/antialias.vive"
+procedure = "mp3_antialias_float"
+description = "The measured split-product MP3 float antialias procedure over a long or mixed granule, including complete staged pairs."
+evidence = "2331f9585:ports/ffmpeg/mpaudio/float/runtime-results.json and ports/ffmpeg/mpaudio/float/registered-results.json"
+
+[[cases]]
+name = "mp3-antialias-long"
+shape = "long"
+unit = "butterfly pair"
+units_per_call = 248
+probe_calls = 128
+
+[[cases]]
+name = "mp3-antialias-mixed"
+shape = "mixed"
+unit = "butterfly pair"
+units_per_call = 8
+probe_calls = 128
+
+[files]
+"long.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_mp3_alias/long.bin"
+"mixed.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_mp3_alias/mixed.bin"

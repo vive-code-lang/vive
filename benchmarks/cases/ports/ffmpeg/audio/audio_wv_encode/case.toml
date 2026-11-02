@@ -1,0 +1,34 @@
+source = "ports/ffmpeg/wavpack/encoder/score.vive"
+procedure = "wv_search_score"
+description = "Registered WavPack encoder predictor scoring with adaptive magnitude limit and separate mono/stereo residual planes."
+evidence = "ports/ffmpeg/wavpack/encoder/wv_score_registered.h and benchmarks/studies/ffmpeg/audio/README.md"
+support = ["benchmarks/cases/ports/ffmpeg/audio/audio_wv_entropy/tables.c"]
+
+[[cases]]
+name = "wavpack-encoder-score-mono"
+shape = "mono"
+unit = "residual"
+units_per_call = 256
+probe_calls = 128
+
+[[cases]]
+name = "wavpack-encoder-score-stereo"
+shape = "stereo"
+unit = "residual"
+units_per_call = 512
+probe_calls = 128
+
+[[cases]]
+name = "wavpack-encoder-score-hybrid"
+shape = "hybrid"
+unit = "residual"
+units_per_call = 256
+probe_calls = 128
+
+[files]
+"mono.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_wv_predict/mono.bin"
+"mono.score" = "benchmarks/cases/ports/ffmpeg/audio/audio_wv_encode/mono.score"
+"stereo.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_wv_predict/stereo.bin"
+"stereo.score" = "benchmarks/cases/ports/ffmpeg/audio/audio_wv_encode/stereo.score"
+"hybrid.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_wv_predict/hybrid.bin"
+"hybrid.score" = "benchmarks/cases/ports/ffmpeg/audio/audio_wv_encode/hybrid.score"

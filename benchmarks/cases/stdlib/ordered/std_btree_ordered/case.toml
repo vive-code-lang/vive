@@ -1,0 +1,20 @@
+source = "benchmarks/cases/stdlib/ordered/std_btree_ordered/dispatch.vive"
+procedure = "lifecycle"
+cpp_standard = "c++20"
+description = "Insert keys, recover duplicates, check membership, extract keys and drain in order. The map also edits payloads in bounded and full scans."
+evidence = "core/bench/ordered/README.md"
+support = ["benchmarks/cases/stdlib/ordered/std_btree_borrowed/lifecycle.hpp", "core/bench/ordered/controls.cpp", "core/bench/ordered/controls.rs"]
+
+[[cases]]
+name = "btree-map-mutate"
+shape = "permuted-mutable-ranges-and-removal"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 16
+
+[[cases]]
+name = "btree-set-mutate"
+shape = "ascending-duplicates-and-removal"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 16

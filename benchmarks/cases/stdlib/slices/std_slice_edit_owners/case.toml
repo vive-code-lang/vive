@@ -1,0 +1,33 @@
+source = "core/bench/slice-edit/measure.vive"
+procedure = "mutation_case"
+description = "Edit owners on borrowed mutable slices"
+evidence = "core/bench/slice-edit/README.md"
+rust = "benchmarks/cases/stdlib/slices/std_slice_common/edit.rs"
+cpp_symbol = "vive_mutation"
+rust_symbol = "vive_mutation"
+support = ["benchmarks/cases/stdlib/slices/std_slice_common/scalar.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/resident.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/mutation.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
+source_builder = "source.py"
+trusted_modules = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.vive"]
+providers = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
+cpp_standard = "c++20"
+rust_cfg = ["owner"]
+
+[files]
+"historical.rs" = "core/bench/slice-edit/measure.rs"
+"edit.cpp" = "benchmarks/cases/stdlib/slices/std_slice_common/edit.cpp"
+
+[[cases]]
+name = "std-slice-edit-owners-forward"
+shape = "forward"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 256
+
+[[cases]]
+name = "std-slice-edit-owners-permuted"
+shape = "permuted"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 256

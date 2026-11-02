@@ -1,0 +1,45 @@
+source = "benchmarks/cases/stdlib/primitives/std_primitive_periodic/periodic.vive"
+procedure = "periodic_rows"
+description = "Exercise the historical four-lane byte loops with gathered low bits, mapped digits, projected indices and comparisons."
+evidence = "5c95ab87f:core/bench/byte-views/native.vive"
+cpp_symbol = "cpp_periodic"
+rust_symbol = "rust_periodic"
+
+[files]
+"views.hpp" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs"
+
+[[cases]]
+name = "core-periodic-gather"
+shape = "gather"
+unit = "loop iteration"
+units_per_call = 64
+probe_calls = 1024
+
+[[cases]]
+name = "core-periodic-map"
+shape = "map"
+unit = "loop iteration"
+units_per_call = 192
+probe_calls = 1024
+
+[[cases]]
+name = "core-periodic-project-samples"
+shape = "project-samples"
+unit = "loop iteration"
+units_per_call = 64
+probe_calls = 1024
+
+[[cases]]
+name = "core-periodic-project-limit"
+shape = "project-limit"
+unit = "loop iteration"
+units_per_call = 64
+probe_calls = 1024
+
+[[cases]]
+name = "core-periodic-project-override"
+shape = "project-override"
+unit = "loop iteration"
+units_per_call = 64
+probe_calls = 1024

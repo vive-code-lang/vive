@@ -1,0 +1,33 @@
+providers = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+support = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+trusted_modules = ["core/bench/linked-list/clear_cost.vive"]
+source = "core/bench/linked-list/clear_cost.vive"
+procedure = "clear_region"
+description = "linked-list historical clear_region lifecycle"
+evidence = "core/bench/linked-list/README.md"
+cpp_symbol = "run_clear"
+rust_symbol = "bench_stock"
+cpp = "benchmarks/cases/stdlib/queues/std_queue_common/clear.cpp"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"region.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/stdlib/queues/std_queue_common/region.rs"
+"element.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/element.hpp"
+"src/stock.rs" = "core/bench/linked-list/clear_cost.rs"
+
+[[cases]]
+name = "list-clear-sequential"
+shape = "sequential"
+unit = "visited resident"
+units_per_call = 255
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "list-clear-mixed-holes-refill"
+shape = "mixed-holes-refill"
+unit = "visited resident"
+units_per_call = 255
+probe_calls = 16
+max_calls = 512

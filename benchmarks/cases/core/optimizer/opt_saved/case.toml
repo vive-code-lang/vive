@@ -1,0 +1,15 @@
+source = "core/bench/optimizer/saved-words/digest.vive"
+procedure = "saved_digest"
+description = "Fold runtime words through an adjacent save and restore."
+evidence = "core/bench/optimizer/saved-words/README.md"
+legacy_storage = false
+cpp_symbol = "opt_private_copy"
+support = ["benchmarks/cases/core/optimizer/opt_support/copy.c"]
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+[[cases]]
+name = "opt-saved-digest"
+shape = "saved"
+unit = "payload word"
+units_per_call = 256
+probe_calls = 256

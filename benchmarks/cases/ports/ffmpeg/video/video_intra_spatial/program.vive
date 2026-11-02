@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../../ports/ffmpeg/h264_pred.vive
+
+proc intra_spatial in plane:mutbytes origin:word stride:word depth:word height:word mode:word right:word kind:word written?:word ok = written err =
+  eq kind 0 -> direction chroma
+direction: eq height 4 ?
+  eq depth 8 ?
+  le right 0xffffffff ?
+  call h264_pred_direction4 plane origin stride depth mode right written ?
+  return ok
+chroma: eq kind 1 ?
+  eq mode 3 ?
+  eq depth 8 -> render high
+high: eq depth 10 ?
+render: call h264_pred_chroma plane origin stride depth height mode written ?
+  return ok
+end

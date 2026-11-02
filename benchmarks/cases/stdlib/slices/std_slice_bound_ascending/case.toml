@@ -1,0 +1,41 @@
+source = "core/bench/slice-bound-sort/probe.vive"
+procedure = "timed_case"
+description = "Bound ascending"
+evidence = "core/bench/slice-bound-sort/README.md"
+rust = "benchmarks/cases/stdlib/slices/std_slice_common/bound.rs"
+cpp_symbol = "vive_bound_sort"
+rust_symbol = "vive_bound_sort"
+support = ["benchmarks/cases/stdlib/slices/std_slice_common/scalar.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/resident.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/mutation.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
+source_builder = "source.py"
+providers = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
+trusted_modules = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.vive"]
+cpp_standard = "c++20"
+rust_cfg = ["sort_window"]
+
+[files]
+"historical.rs" = "core/bench/slice-bound-sort/stock.rs"
+"bound.cpp" = "benchmarks/cases/stdlib/slices/std_slice_common/bound.cpp"
+
+[[cases]]
+name = "std-slice-bound-ascending-nearly-ordered"
+shape = "nearly-ordered"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-bound-ascending-mixed"
+shape = "mixed"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-bound-ascending-repeated-prefix"
+shape = "repeated-prefix"
+unit = "operation"
+units_per_call = 1
+probe_calls = 8
+max_calls = 1024

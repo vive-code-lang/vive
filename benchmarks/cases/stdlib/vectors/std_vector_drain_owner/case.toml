@@ -1,0 +1,30 @@
+source = "core/bench/vector-drain/workload.vive"
+procedure = "drain_owner"
+description = "Drain a middle range, including partial iteration and disposal of unread elements."
+evidence = "core/bench/vector-drain/README.md"
+cpp_symbol = "run_drain_owner"
+rust_symbol = "run_drain_owner"
+support = ["benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle.hpp"]
+cpp = "benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle_controls.cpp"
+rust = "core/bench/vector-drain/clock.rs"
+
+[[cases]]
+name = "vector-drain-owner-both"
+shape = "vector-drain-owner-both"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-drain-owner-first"
+shape = "vector-drain-owner-first"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-drain-owner-drop"
+shape = "vector-drain-owner-drop"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4

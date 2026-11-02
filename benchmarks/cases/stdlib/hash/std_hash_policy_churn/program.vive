@@ -1,0 +1,19 @@
+import ../../../../../core/bench/hash-bound/churn.vive
+
+proc policy_churn in mode:word n:word rounds:word seed:word result?:word ok = result err =
+  eq mode 0 -> rotate test_constant
+test_constant:
+  eq mode 1 -> constant test_band
+test_band:
+  eq mode 2 -> band refused
+rotate:
+  call rotate_churn n rounds seed result -> done refused
+constant:
+  call constant_churn n rounds seed result -> done refused
+band:
+  call band_churn n rounds seed result -> done refused
+done:
+  return ok
+refused:
+  return err
+end

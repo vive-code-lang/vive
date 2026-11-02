@@ -1,0 +1,43 @@
+source = "ports/ffmpeg/h264_mc_luma/qpel.vive"
+procedure = "h264_qpel_predict"
+description = "H.264 integer and six-tap quarter-pixel luma prediction on retained callback shapes"
+evidence = "ports/ffmpeg/h264_mc_luma/fractional.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+[[cases]]
+name = "h264-luma-integer8"
+shape = "integer8"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 2048
+[[cases]]
+name = "h264-luma-axis8"
+shape = "axis8"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 2048
+[[cases]]
+name = "h264-luma-corner8"
+shape = "corner8"
+unit = "pixel"
+units_per_call = 64
+probe_calls = 2048
+[[cases]]
+name = "h264-luma-diagonal8"
+shape = "diagonal8"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 2048
+[[cases]]
+name = "h264-luma-vertical10"
+shape = "vertical10"
+unit = "pixel"
+units_per_call = 64
+probe_calls = 2048
+[[cases]]
+name = "h264-luma-diagonal10"
+shape = "diagonal10"
+unit = "pixel"
+units_per_call = 64
+probe_calls = 2048

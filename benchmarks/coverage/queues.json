@@ -85,7 +85,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py",
         "deque-occupancy"
       ]
     }
@@ -1010,7 +1010,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_bounded_fifo/component.py",
+        "benchmarks/cases/stdlib/queues/std_queue_bounded_fifo/component.py",
         "--scope",
         "component"
       ]
@@ -1041,7 +1041,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_bounded_fifo/component.py",
+        "benchmarks/cases/stdlib/queues/std_queue_bounded_fifo/component.py",
         "--scope",
         "application"
       ]
@@ -1118,7 +1118,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py",
         "heap-placement"
       ]
     }
@@ -1145,7 +1145,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py",
         "heap-trim"
       ]
     }
@@ -1195,7 +1195,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py",
         "heap-priority"
       ]
     }
@@ -1235,7 +1235,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py",
         "run-occupancy"
       ]
     }
@@ -1268,7 +1268,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_queue_bounded_fifo/component.py",
+        "benchmarks/cases/stdlib/queues/std_queue_bounded_fifo/component.py",
         "--scope",
         "split"
       ]

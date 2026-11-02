@@ -439,7 +439,7 @@
     "scope": "The real registered linear PCM paths include a captured sign mask, which is zero for signed integer and raw float byte swaps. Complete opposite-endian words at the packet boundary exercise their width-specific checked maps. The 25 registered PCM codec pairs were qualified for correctness; their count alone supplies no timing."
   },
   {
-    "source": "benchmarks/cases/audio_lpc/lpc.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/audio/audio_lpc/lpc.vive",
     "title": "FLAC Welch window, paired autocorrelation and registered LPC analysis",
     "metrics": [
       "runtime",
@@ -447,8 +447,8 @@
       "wall_time"
     ],
     "evidence": [
-      "benchmarks/cases/audio_history/reports.json",
-      "benchmarks/cases/audio_lpc/lpc.vive",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
+      "benchmarks/cases/ports/ffmpeg/audio/audio_lpc/lpc.vive",
       "ports/ffmpeg/upstream/flac_encode_check.py"
     ],
     "cases": [
@@ -463,7 +463,7 @@
     ]
   },
   {
-    "source": "benchmarks/cases/audio_mp3_alias/antialias.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/audio/audio_mp3_alias/antialias.vive",
     "title": "MP3 floating-point antialias granules and registered decode cost",
     "metrics": [
       "runtime",
@@ -471,8 +471,8 @@
       "wall_time"
     ],
     "evidence": [
-      "benchmarks/cases/audio_history/reports.json",
-      "benchmarks/cases/audio_mp3_alias/antialias.vive",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
+      "benchmarks/cases/ports/ffmpeg/audio/audio_mp3_alias/antialias.vive",
       "ports/ffmpeg/mpaudio/float/registered_dsp_probe.c",
       "ports/ffmpeg/mpaudio/float/registered-results.json"
     ],
@@ -494,7 +494,7 @@
       "wall_time"
     ],
     "evidence": [
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/mpaudio/float/window.vive",
       "ports/ffmpeg/mpaudio/float/registered_dsp_probe.c"
     ],
@@ -518,7 +518,7 @@
     ],
     "evidence": [
       "690a52076:ports/ffmpeg/swresample/results/public-swr-cost-profile-linux.json",
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "core/bench/optimizer/finite-fma/accumulate.vive",
       "core/bench/optimizer/finite-fma/registered.json"
     ],
@@ -539,7 +539,7 @@
       "wall_time"
     ],
     "evidence": [
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/pcm/linear.vive",
       "ports/ffmpeg/pcm/registered-fc5d5d53.json"
     ],
@@ -560,7 +560,7 @@
       "wall_time"
     ],
     "evidence": [
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/pcm/special/samples.vive",
       "ports/ffmpeg/pcm/s302m/aes3.vive",
       "ports/ffmpeg/pcm/bit-reverse-results.json"
@@ -584,7 +584,7 @@
     "evidence": [
       "ports/ffmpeg/pcm/disc/disc.vive",
       "ports/ffmpeg/pcm/disc/results.json",
-      "benchmarks/cases/audio_history/README.md"
+      "benchmarks/studies/ffmpeg/audio/README.md"
     ],
     "cases": [
       "disc-dvd24-stereo-encode",
@@ -610,7 +610,7 @@
       "ports/ffmpeg/wavpack/encoder/residual.vive",
       "ports/ffmpeg/wavpack/encoder/header.vive",
       "ports/ffmpeg/wavpack/README.md",
-      "benchmarks/cases/audio_history/README.md"
+      "benchmarks/studies/ffmpeg/audio/README.md"
     ],
     "cases": [
       "wavpack-encoder-score-mono",
@@ -628,7 +628,7 @@
     ],
     "evidence": [
       "2331f9585:ports/ffmpeg/mpaudio/float/dct32-benchmark.json",
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/mpaudio/README.md"
     ],
     "cases": [
@@ -648,7 +648,7 @@
     ],
     "evidence": [
       "2331f9585:ports/ffmpeg/mpaudio/float/short-benchmark.json",
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/mpaudio/README.md"
     ],
     "cases": [
@@ -668,7 +668,7 @@
     ],
     "evidence": [
       "2331f9585:ports/ffmpeg/mpaudio/float/imdct-benchmark.json",
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/mpaudio/README.md"
     ],
     "cases": [
@@ -688,7 +688,7 @@
     ],
     "evidence": [
       "2331f9585:ports/ffmpeg/mpaudio/float/fixed-f32-benchmark.json",
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/mpaudio/README.md"
     ],
     "cases": [
@@ -708,7 +708,7 @@
     ],
     "evidence": [
       "2331f9585:ports/ffmpeg/mpaudio/float/standalone-benchmark.json",
-      "benchmarks/cases/audio_history/reports.json",
+      "benchmarks/studies/ffmpeg/audio/reports.json",
       "ports/ffmpeg/mpaudio/README.md"
     ],
     "cases": [],

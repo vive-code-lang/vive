@@ -1,0 +1,15 @@
+source = "core/bench/optimizer/byte-loops/loops.vive"
+procedure = "sum_range"
+description = "Sum a bounded interval of a borrowed byte view."
+evidence = "core/bench/optimizer/byte-loops/README.md"
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-byte-range-sum"
+shape = "128"
+unit = "byte"
+units_per_call = 128
+probe_calls = 1024

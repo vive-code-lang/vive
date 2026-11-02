@@ -1009,7 +1009,7 @@
       "core/bench/map-iteration/measure.py",
       "core/bench/map-iteration/results/allocations.tsv",
       "addd9feb65:core/bench/set-iteration/results/allocations.tsv",
-      "benchmarks/cases/std_hash_common/set_iteration/workload.vive",
+      "benchmarks/cases/stdlib/hash/std_hash_common/set_iteration/workload.vive",
       "core/bench/owned-vector/alloc_audit.c"
     ],
     "cases": [

@@ -1,0 +1,31 @@
+source = "core/std/byte_search.vive"
+procedure = "byte_find"
+description = "Search a shifted borrowed byte view in word-size groups with an early, late or absent needle."
+evidence = "core/bench/byte-search/host.c"
+cpp_symbol = "cpp_find_byte"
+rust_symbol = "rust_find_byte"
+
+[files]
+"views.hpp" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs"
+
+[[cases]]
+name = "stdlib-byte-find-early"
+shape = "early"
+unit = "search"
+units_per_call = 1
+probe_calls = 65536
+
+[[cases]]
+name = "stdlib-byte-find-late"
+shape = "late"
+unit = "search"
+units_per_call = 1
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-byte-find-absent"
+shape = "absent"
+unit = "search"
+units_per_call = 1
+probe_calls = 8192

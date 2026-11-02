@@ -1,0 +1,22 @@
+source = "ports/ffmpeg/packet_probe/probe.vive"
+procedure = "show_packets"
+description = "Run the checked FFprobe packet-shell lifecycle over interleaved metadata."
+evidence = "ports/ffmpeg/packet_probe/benchmark.json"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shell/packet_host.c","benchmarks/cases/ports/ffmpeg/formats/format_shell/packet_host.h"]
+
+trusted_modules = ["ports/ffmpeg/packet_probe/demux.vive"]
+providers = ["benchmarks/cases/ports/ffmpeg/formats/format_shell/packet_host.c"]
+
+[[cases]]
+name = "ffprobe-shell-all"
+shape = "all"
+unit = "input packet"
+units_per_call = 110
+probe_calls = 256
+
+[[cases]]
+name = "ffprobe-shell-audio"
+shape = "audio"
+unit = "input packet"
+units_per_call = 110
+probe_calls = 256

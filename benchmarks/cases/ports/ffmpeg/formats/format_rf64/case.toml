@@ -1,0 +1,26 @@
+source = "ports/ffmpeg/wav_container.vive"
+procedure = "wav_ds64"
+description = "Read RF64/BW64 ds64 lengths with adjacent or scattered outputs."
+evidence = "core/bench/optimizer/result-ranges/README.md"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "rf64-ds64-ascending"
+shape = "ascending"
+unit = "header"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "rf64-ds64-descending"
+shape = "descending"
+unit = "header"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "rf64-ds64-scattered"
+shape = "scattered"
+unit = "header"
+units_per_call = 1
+probe_calls = 32768

@@ -1,0 +1,38 @@
+source = "benchmarks/cases/ports/ffmpeg/audio/audio_lpc/stages.vive"
+procedure = "analysis_stage"
+description = "Checked AVX2-order Welch window and paired SSE2-order autocorrelation, with the retained eight-order stereo texture workload."
+evidence = "e81f0ca43:ports/ffmpeg/results/flac-encode/lpc-paired-timings.json and b17768312:ports/ffmpeg/upstream/flac_lpc_stage_bench.c"
+
+[[cases]]
+name = "flac-lpc-welch-256"
+shape = "welch-256"
+unit = "sample"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "flac-lpc-correlation-256"
+shape = "correlation-256"
+unit = "sample"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "flac-lpc-welch-4096"
+shape = "welch-4096"
+unit = "sample"
+units_per_call = 4096
+probe_calls = 2
+
+[[cases]]
+name = "flac-lpc-correlation-4096"
+shape = "correlation-4096"
+unit = "sample"
+units_per_call = 4096
+probe_calls = 2
+
+[files]
+"256.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_flac_plan/256.bin"
+"256.gold" = "benchmarks/cases/ports/ffmpeg/audio/audio_lpc/256.gold"
+"4096.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_flac_plan/4096.bin"
+"4096.gold" = "benchmarks/cases/ports/ffmpeg/audio/audio_lpc/4096.gold"

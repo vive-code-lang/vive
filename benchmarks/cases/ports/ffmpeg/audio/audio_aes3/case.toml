@@ -1,0 +1,29 @@
+source = "benchmarks/cases/ports/ffmpeg/audio/audio_aes3/packet.vive"
+procedure = "aes3_payload"
+description = "Registered SMPTE 302M bit reversal, framing phase and native sample transport on the 197-frame public packet sequence."
+evidence = "benchmarks/studies/ffmpeg/audio/reports.json and ports/ffmpeg/pcm/s302m/check.py"
+
+[[cases]]
+name = "aes3-pack-stereo16"
+shape = "0"
+unit = "sample frame"
+units_per_call = 197
+probe_calls = 128
+
+[[cases]]
+name = "aes3-pack-surround24"
+shape = "1"
+unit = "sample frame"
+units_per_call = 197
+probe_calls = 128
+
+[[cases]]
+name = "aes3-unpack-surround24"
+shape = "2"
+unit = "sample frame"
+units_per_call = 197
+probe_calls = 128
+
+[files]
+"stereo.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_aes3/stereo.bin"
+"surround.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_aes3/surround.bin"

@@ -1,0 +1,77 @@
+source_builder = "source.py"
+providers = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+support = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+trusted_modules = ["benchmarks/cases/stdlib/queues/std_queue_common/region.vive"]
+rust_cfg = ["clock", "owned"]
+source = "core/bench/deque-exact/cost.vive.in"
+procedure = "bench_reserve"
+description = "Time exact reservation or front/back cycling on a prepared ring and verify actual capacity and every resident afterwards."
+evidence = "core/bench/deque-exact/README.md"
+cpp_symbol = "run_exact_owner"
+rust_symbol = "run_exact"
+cpp = "benchmarks/cases/stdlib/queues/std_queue_common/exact.cpp"
+rust = "benchmarks/cases/stdlib/queues/std_queue_common/exact.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"region.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/stdlib/queues/std_queue_common/region.rs"
+"element.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/element.hpp"
+"word_ring.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/word_ring.hpp"
+"src/stock.rs" = "core/bench/deque-exact/cost.rs"
+
+[[cases]]
+name = "deque-exact-owner-spare"
+shape = "spare"
+unit = "resident in ring"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-exact-owner-contiguous-one"
+shape = "contiguous-one"
+unit = "resident in ring"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-exact-owner-wrapped-one"
+shape = "wrapped-one"
+unit = "resident in ring"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-exact-owner-quarter-head-half"
+shape = "quarter-head-half"
+unit = "resident in ring"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-exact-owner-quarter-tail-half"
+shape = "quarter-tail-half"
+unit = "resident in ring"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-exact-owner-large-growth"
+shape = "large-growth"
+unit = "resident in ring"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-exact-owner-cycle-ends"
+shape = "cycle-ends"
+unit = "resident in ring"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512

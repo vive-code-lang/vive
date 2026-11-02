@@ -1,0 +1,39 @@
+source = "core/bench/deque-rotate/rotate_owners.vive"
+procedure = "rotate_owners_run"
+description = "deque-rotate historical rotate_owners_run lifecycle"
+evidence = "core/bench/deque-rotate/README.md"
+cpp_symbol = "run_rotate_owners"
+rust_symbol = "run_rotate_owners"
+cpp = "core/bench/deque-rotate/controls.cpp"
+rust = "core/bench/deque-rotate/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "rotate-owners-full-left"
+shape = "full-left"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "rotate-owners-full-right"
+shape = "full-right"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "rotate-owners-spare-left"
+shape = "spare-left"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "rotate-owners-spare-right"
+shape = "spare-right"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

@@ -1,0 +1,26 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_vp8_edge/program.vive"
+procedure = "vp8_edge_tile"
+description = "Original clipped reference-tile copy for fractional-motion blocks at a picture edge."
+evidence = "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-direct-linux.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"tiles.bin" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/tiles.bin"
+[[cases]]
+name = "vp8-edge-9"
+shape = "tile9"
+unit = "reference pixel"
+units_per_call = 81
+probe_calls = 512
+[[cases]]
+name = "vp8-edge-13"
+shape = "tile13"
+unit = "reference pixel"
+units_per_call = 169
+probe_calls = 512
+[[cases]]
+name = "vp8-edge-21"
+shape = "tile21"
+unit = "reference pixel"
+units_per_call = 441
+probe_calls = 512

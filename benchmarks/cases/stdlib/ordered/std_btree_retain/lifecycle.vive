@@ -1,0 +1,15 @@
+import ../../../../../core/bench/btree-retain/cost.vive
+
+proc lifecycle in n:word mode:word h?:word ok = h err =
+  locals mask:word shape:word
+  set shape 2
+  eq mode 0 -> map set
+map:
+  set mask 255
+  call measure_map n mask shape h ?
+  return ok
+set:
+  set mask 85
+  call measure_set n mask shape h ?
+  return ok
+end

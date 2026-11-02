@@ -1,0 +1,50 @@
+source = "core/bench/owned-collections/set.vive"
+procedure = "set_run"
+description = "Build, probe, edit and destroy the original two-word owning set at small growth boundaries."
+evidence = "core/bench/owned-collections/README.md"
+cpp_symbol = "run_set"
+rust_symbol = "run_set"
+cpp_standard = "c++20"
+cpp = "core/bench/owned-collections/collections.cpp"
+rust = "core/bench/owned-collections/collections.rs"
+
+[files]
+"history.hpp" = "benchmarks/cases/stdlib/hash/std_hash_common/history.hpp"
+"word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+
+[[cases]]
+name = "hash-set-owned-grow"
+shape = "grow"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owned-reserved"
+shape = "reserved"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owned-grow-after-power-of-two"
+shape = "grow-after-power-of-two"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-set-owned-grow-4096"
+shape = "4096"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 2
+max_calls = 32
+
+[[cases]]
+name = "hash-set-owned-reserved-4096"
+shape = "reserved-4096"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 2
+max_calls = 32

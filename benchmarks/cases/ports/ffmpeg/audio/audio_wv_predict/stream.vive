@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../../ports/ffmpeg/wavpack/decoder/predictor.vive
+
+# The registered unpack loop keeps the pass history and CRC across samples.
+proc predict_stream in state:mutbytes input:bytes output:mutbytes terms:word stereo:word narrow:word joint:word final?:word ok = final err =
+  locals n:word cap:word width:word frames:word tail:word off:word pos:word crc:word a:word b:word x?:word y?:word next?:word valid?:word
+  le stereo 1 ?
+  le terms 16 ?
+  bytes.len cap state
+  mul n terms 80
+  le n cap ?
+  bytes.len n input
+  bytes.len cap output
+  le n cap ?
+  shl width 4 stereo
+  divmod frames tail n width ?
+  eq tail 0 ?
+  set off 0
+  set pos 0
+  set crc 0xffffffff
+loop: lt off n -> left done
+left: bytes.read a input off u32le ?
+  eq stereo 0 -> mono right
+mono: set b 0
+  jump predict
+right: add cap off 4
+  bytes.read b input cap u32le ?
+predict: call wv_predict state terms pos stereo narrow joint a b crc x y next valid ?
+  eq valid 1 ?
+  bytes.write output off u32le x ?
+  eq stereo 0 -> advance publish_right
+publish_right: add cap off 4
+  bytes.write output cap u32le y ?
+advance: set crc next
+  drop next
+  drop valid
+  drop x
+  drop y
+  add off off width
+  add pos pos 1
+  and pos pos 7
+  jump loop
+done: set final crc
+  return ok
+end

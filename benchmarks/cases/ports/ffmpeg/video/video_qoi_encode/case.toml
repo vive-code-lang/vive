@@ -1,0 +1,26 @@
+source = "ports/ffmpeg/qoi.vive"
+procedure = "qoi_encode"
+description = "QOI encode of twelve rows from each historical 128×96 RGBA source"
+evidence = "ports/ffmpeg/results/qoi/bench/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"qoi.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/qoi.hpp"
+"qoi.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/qoi.rs"
+"qoi_workload.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/qoi_workload.hpp"
+"repeating.rgba" = "benchmarks/cases/ports/ffmpeg/video/video_common/qoi-repeating.rgba"
+"repeating.qoi" = "benchmarks/cases/ports/ffmpeg/video/video_common/qoi-repeating.qoi"
+"noisy.rgba" = "benchmarks/cases/ports/ffmpeg/video/video_common/qoi-noisy.rgba"
+"noisy.qoi" = "benchmarks/cases/ports/ffmpeg/video/video_common/qoi-noisy.qoi"
+[[cases]]
+name = "qoi-encode-repeating"
+shape = "repeating"
+unit = "pixel"
+units_per_call = 1536
+probe_calls = 128
+[[cases]]
+name = "qoi-encode-noisy"
+shape = "noisy"
+unit = "pixel"
+units_per_call = 1536
+probe_calls = 128

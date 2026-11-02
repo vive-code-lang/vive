@@ -36,7 +36,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "owned-collections"
       ]
     }
@@ -76,7 +76,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "set-diagnostics"
       ]
     }
@@ -117,7 +117,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "borrowed-hash"
       ]
     }
@@ -155,7 +155,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "map-entry"
       ]
     }
@@ -192,7 +192,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "map-iteration"
       ]
     }
@@ -226,7 +226,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "set-algebra"
       ]
     }
@@ -319,7 +319,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "hash-storage"
       ]
     }
@@ -372,7 +372,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "hash-storage/region"
       ]
     }
@@ -435,7 +435,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "hash-resize"
       ]
     }
@@ -499,7 +499,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "hash-drain"
       ]
     }
@@ -542,7 +542,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "hash-set-replace"
       ]
     }
@@ -581,7 +581,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "sparse-empty-drop"
       ]
     }
@@ -674,7 +674,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "map-filter"
       ]
     }
@@ -781,7 +781,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "map-mut"
       ]
     }
@@ -844,8 +844,8 @@
       "addd9feb65:core/bench/set-iteration/results/RESULTS.md",
       "addd9feb65:core/bench/set-iteration/results/ratios.tsv",
       "addd9feb65:core/bench/set-iteration/results/allocations.tsv",
-      "benchmarks/cases/std_hash_common/set_iteration/workload.vive",
-      "benchmarks/cases/std_hash_common/set_iteration/allocations.tsv"
+      "benchmarks/cases/stdlib/hash/std_hash_common/set_iteration/workload.vive",
+      "benchmarks/cases/stdlib/hash/std_hash_common/set_iteration/allocations.tsv"
     ],
     "cases": [
       "hash-set-words-iteration-shared-dense",
@@ -864,7 +864,7 @@
         "python3",
         "-I",
         "-S",
-        "benchmarks/cases/std_hash_common/replay.py",
+        "benchmarks/cases/stdlib/hash/std_hash_common/replay.py",
         "set-iteration"
       ]
     }

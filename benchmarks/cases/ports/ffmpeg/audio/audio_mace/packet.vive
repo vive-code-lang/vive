@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../../ports/ffmpeg/mace/decode.vive
+
+# FFmpeg truncates incomplete groups before passing the selected plane to
+# mace_plane. Predictor state remains live across successful packets.
+proc decode_packet in src:bytes dst:mutbytes state:mutbytes channels:word channel:word mode3:word samples?:word ok = samples err =
+  locals size:word cap:word need:word used?:word count?:word tail?:word
+  call mace_channels channels ?
+  lt channel channels ?
+  le mode3 1 ?
+  bytes.len size src
+  call mace_packet size channels mode3 used count tail ?
+  lt tail 2 ?
+  bytes.len cap state
+  le 10 cap ?
+  bytes.len cap dst
+  shl need count 1
+  le need cap ?
+  call mace_plane src[0,used] dst state channels channel mode3 ?
+  set samples count
+  return ok
+end

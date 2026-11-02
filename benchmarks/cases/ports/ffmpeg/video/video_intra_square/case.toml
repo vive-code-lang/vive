@@ -1,0 +1,26 @@
+source = "ports/ffmpeg/h264_pred.vive"
+procedure = "h264_pred_square"
+description = "H.264 luma square intra predictor with in-place edge samples."
+evidence = "ports/ffmpeg/upstream/h264_pred.md,ports/ffmpeg/upstream/h264_pred_guard.c,ports/ffmpeg/upstream/h264_pred_results.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+
+[[cases]]
+name = "h264-intra4-dc"
+shape = "h264-intra4-dc"
+unit = "pixel"
+units_per_call = 16
+probe_calls = 2048
+[[cases]]
+name = "h264-intra16-edges"
+shape = "h264-intra16-edges"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 512
+[[cases]]
+name = "h264-intra16-plane10"
+shape = "h264-intra16-plane10"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 512

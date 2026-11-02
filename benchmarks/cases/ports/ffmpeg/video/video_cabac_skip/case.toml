@@ -1,0 +1,30 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_cabac_skip/program.vive"
+procedure = "cabac_skip"
+description = "Archived fused CABAC skip flag and terminal decision, against native FFmpeg decoder state."
+evidence = "64e5a9889:ports/ffmpeg/h264_cabac/skip-linux/timing.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"cabac.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_cabac_common/cabac.hpp"
+"cabac.rs" = "benchmarks/cases/ports/ffmpeg/video/video_cabac_common/cabac.rs"
+"replay.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_cabac_common/replay.hpp"
+"batches.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/batches.hpp"
+"cabac-capture.bin" = "benchmarks/cases/ports/ffmpeg/video/video_cabac_common/cabac-capture.bin"
+[[cases]]
+name = "h264-cabac-skip-coded"
+shape = "coded"
+unit = "macroblock"
+units_per_call = 1
+probe_calls = 1024
+[[cases]]
+name = "h264-cabac-skip-continue"
+shape = "continue"
+unit = "macroblock"
+units_per_call = 1
+probe_calls = 1024
+[[cases]]
+name = "h264-cabac-skip-end"
+shape = "end"
+unit = "macroblock"
+units_per_call = 1
+probe_calls = 1024

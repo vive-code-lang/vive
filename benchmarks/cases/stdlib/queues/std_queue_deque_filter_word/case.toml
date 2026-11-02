@@ -1,0 +1,66 @@
+support = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+providers = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+trusted_modules = ["benchmarks/cases/stdlib/queues/std_queue_common/region.vive"]
+source_builder = "source.py"
+source = "core/bench/deque-filter/trace.vive.in"
+procedure = "retained"
+description = "deque-filter historical retained lifecycle"
+evidence = "core/bench/deque-filter/README.md"
+cpp_symbol = "vive_retained"
+rust_symbol = "vive_retained"
+cpp = "core/bench/deque-filter/cost.cpp"
+rust = "core/bench/deque-filter/cost.rs"
+cpp_standard = "c++20"
+
+[files]
+"region.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/stdlib/queues/std_queue_common/region.rs"
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "deque-filter-word-keep-all"
+shape = "keep-all"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-filter-word-remove-all"
+shape = "remove-all"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-filter-word-alternating"
+shape = "alternating"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-filter-word-early-close"
+shape = "early-close"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-filter-word-mutate"
+shape = "mutate"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-filter-word-replace"
+shape = "replace"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512

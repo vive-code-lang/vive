@@ -1,0 +1,48 @@
+import ../../../../../core/bench/slice-bound-sort/host.vive
+import ../std_slice_common/clock.vive
+
+import ../std_slice_common/order_input.vive
+
+proc cached_case in n:word cut:word reverse:word shape:word result?:word ok = result err =
+  locals items:Vector<word> i:word item:word h:word weight:word term:word
+  eq n 18446744073709551615 -> clock build
+clock:
+  call slice_elapsed cut result ?
+  return ok
+build:
+  call words_create n items ?
+  set i 0
+fill:
+  lt i n else begin
+  call order_input i n shape item else failed
+  shl item item 32
+  or item item i
+  call words_push items item else lost
+  add i i 1
+  jump fill
+begin:
+  call slice_begin 0 -> sort sort
+sort:
+  call words_cached_child items cut 1 reverse else failed
+  call slice_end 0 -> drain drain
+drain:
+  set h 0
+  set weight 1
+next:
+  call words_pop items item else done
+  mul term item weight
+  add h h term
+  mul weight weight 33
+  drop item
+  jump next
+done:
+  drop items
+  mul term weight 7
+  add result h term
+  return ok
+lost:
+  drop item
+failed:
+  drop items
+  return err
+end

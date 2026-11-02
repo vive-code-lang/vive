@@ -5,7 +5,7 @@ import random
 import statistics
 import subprocess
 
-from benchmarks.cases.opt_diagnostics.probe import collect, export
+from benchmarks.studies.core.optimizer.probe import collect, export
 from benchmarks.measure import median_interval, orders
 from .common import HERE, ROOT
 from . import private_names, reference

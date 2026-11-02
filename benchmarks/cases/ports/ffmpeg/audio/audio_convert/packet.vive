@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../../ports/ffmpeg/g711.vive
+import ../../../../../../ports/ffmpeg/pcm24.vive
+
+proc convert_packet in src:bytes dst:mutbytes mode:word written?:word ok = written err =
+  eq mode 0 -> mu_decode a1
+a1: eq mode 1 -> a_decode a2
+a2: eq mode 2 -> mu_encode a3
+a3: eq mode 3 -> a_encode a4
+a4: eq mode 4 -> pcm_decode pcm_encode
+mu_decode: call decode_mulaw src dst written ?
+  return ok
+a_decode: call decode_alaw src dst written ?
+  return ok
+mu_encode: call encode_mulaw src dst written ?
+  return ok
+a_encode: call encode_alaw src dst written ?
+  return ok
+pcm_decode: call decode_s24be src dst written ?
+  return ok
+pcm_encode: call encode_s24be src dst written ?
+  return ok
+end

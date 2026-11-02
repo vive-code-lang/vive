@@ -1,0 +1,25 @@
+source = "core/bench/boxed-slice/trace.vive"
+procedure = "boxed_word_cost"
+description = "Fill a vector of word elements, trim it into a boxed slice, restore the vector and drain it in reverse."
+evidence = "core/bench/boxed-slice/README.md"
+rust = "core/bench/boxed-slice/cost.rs"
+rust_symbol = "rust_boxed_work"
+cpp_symbol = "cpp_boxed"
+
+[files]
+"boxed.hpp" = "benchmarks/cases/core/runtime/runtime_boxed_word/boxed.hpp"
+"boxed_workload.hpp" = "benchmarks/cases/core/runtime/runtime_boxed_word/boxed_workload.hpp"
+
+[[cases]]
+name = "runtime-boxed-word-exact"
+shape = "exact"
+unit = "element"
+units_per_call = 256
+probe_calls = 8
+
+[[cases]]
+name = "runtime-boxed-word-trim"
+shape = "trim"
+unit = "element"
+units_per_call = 256
+probe_calls = 8

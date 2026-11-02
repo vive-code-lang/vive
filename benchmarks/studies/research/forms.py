@@ -14,7 +14,7 @@ from .common import HERE, ROOT
 from .reference import older_core
 from artifacts import inspect_elf
 from benchmarks.build import lake_for
-from benchmarks.cases.opt_diagnostics.probe import text_bytes
+from benchmarks.studies.core.optimizer.probe import text_bytes
 
 
 def word_or(out, args):

@@ -1,0 +1,50 @@
+source = "benchmarks/cases/ports/ffmpeg/avutil/ff_avutil_fifo/program.vive"
+procedure = "exchange_part"
+description = "Complete resident FIFO write/read exchange at the six recorded widths, plane counts and sample counts."
+evidence = "benchmarks/studies/avutil/evidence/fifo/benchmark/resident.tsv.gz"
+cpp_symbol = "transfer"
+rust_symbol = "transfer"
+cpp_standard = "c++20"
+trusted_modules = ["benchmarks/studies/avutil/subjects/fifo/fifo.vive"]
+
+[[cases]]
+name = "avutil-fifo-stream"
+shape = "stream"
+unit = "exchange"
+units_per_call = 1
+probe_calls = 128
+
+[[cases]]
+name = "avutil-fifo-frame"
+shape = "frame"
+unit = "exchange"
+units_per_call = 1
+probe_calls = 128
+
+[[cases]]
+name = "avutil-fifo-s16-97"
+shape = "s16-97"
+unit = "exchange"
+units_per_call = 1
+probe_calls = 128
+
+[[cases]]
+name = "avutil-fifo-s16-1024"
+shape = "s16-1024"
+unit = "exchange"
+units_per_call = 1
+probe_calls = 128
+
+[[cases]]
+name = "avutil-fifo-fltp-97"
+shape = "fltp-97"
+unit = "exchange"
+units_per_call = 1
+probe_calls = 128
+
+[[cases]]
+name = "avutil-fifo-fltp-1024"
+shape = "fltp-1024"
+unit = "exchange"
+units_per_call = 1
+probe_calls = 128

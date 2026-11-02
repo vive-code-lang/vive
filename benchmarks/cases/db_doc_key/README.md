@@ -1,3 +1,0 @@
-# Document-index keys
-
-The checked writer produces the complete primary short-ID key or alias-scan prefix in the adapter's 15-byte buffer. The workload alternates those calls across eight constructed IDs from zero to `u64::MAX`, including both transitions at 240 and 2,288. The oracle supplies literal ordered integer encodings and verifies every output byte, including untouched suffixes. Timing ends before Rust allocates the returned key, reads an index or scans aliases. [Pinned key replacements](../../../ports/defradb/doc_index_key/upstream.patch) · [Native binding](../../../ports/defradb/doc_index_key/binding.rs)

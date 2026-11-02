@@ -454,8 +454,8 @@
       "core/bench/sequence-resize/results/word-instructions.tsv",
       "core/bench/sequence-resize/workload.vive.in",
       "core/bench/sequence-resize/client.py",
-      "benchmarks/cases/std_vector_common/regions.py",
-      "benchmarks/cases/std_vector_common/region_meter.c"
+      "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
+      "benchmarks/cases/stdlib/vectors/std_vector_common/region_meter.c"
     ],
     "cases": [
       "sequence-vector-word-seed-spare",
@@ -477,7 +477,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "resize"
       ]
     }
@@ -547,8 +547,8 @@
       "core/bench/vector-extend-within/client.py",
       "core/bench/vector-extend-within/cost.rs",
       "core/bench/vector-extend-within/cost.cpp",
-      "benchmarks/cases/std_vector_common/regions.py",
-      "benchmarks/cases/std_vector_common/region_meter.c"
+      "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
+      "benchmarks/cases/stdlib/vectors/std_vector_common/region_meter.c"
     ],
     "cases": [
       "vector-extend-word-spare",
@@ -562,7 +562,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "extend"
       ]
     }
@@ -611,8 +611,8 @@
       "core/bench/clone-from-slice/fixture.py",
       "core/bench/clone-from-slice/cost.rs",
       "core/bench/clone-from-slice/cost.cpp",
-      "benchmarks/cases/std_vector_common/regions.py",
-      "benchmarks/cases/std_vector_common/region_meter.c"
+      "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
+      "benchmarks/cases/stdlib/vectors/std_vector_common/region_meter.c"
     ],
     "cases": [
       "vector-clone-cursor-reuse",
@@ -627,7 +627,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "clone"
       ]
     }
@@ -646,8 +646,8 @@
       "core/bench/vector-flatten/measure.rs",
       "core/bench/vector-flatten/profile.py",
       "core/bench/vector-flatten/owners.vive",
-      "benchmarks/cases/std_vector_common/regions.py",
-      "benchmarks/cases/std_vector_common/region_meter.c"
+      "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
+      "benchmarks/cases/stdlib/vectors/std_vector_common/region_meter.c"
     ],
     "cases": [
       "vector-flatten-width-three",
@@ -659,7 +659,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "flatten"
       ]
     }
@@ -679,8 +679,8 @@
       "core/bench/vector-splice/profile.py",
       "core/bench/vector-splice/auto_close.vive",
       "core/bench/vector-splice/owners.vive",
-      "benchmarks/cases/std_vector_common/regions.py",
-      "benchmarks/cases/std_vector_common/region_meter.c"
+      "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
+      "benchmarks/cases/stdlib/vectors/std_vector_common/region_meter.c"
     ],
     "cases": [
       "vector-splice-middle-one",
@@ -693,7 +693,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "splice"
       ]
     }
@@ -780,7 +780,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "octet-append",
         "--rounds",
         "8"
@@ -817,7 +817,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "octet-search",
         "--rounds",
         "8"
@@ -853,7 +853,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_vector_common/regions.py",
+        "benchmarks/cases/stdlib/vectors/std_vector_common/regions.py",
         "octet-collections"
       ]
     }

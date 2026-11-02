@@ -1,0 +1,3 @@
+# VVC Annex B packet planning
+
+The checked public planner reads complete length-prefixed packets and chooses where to insert cached parameter sets. The fixture recreates six registered packet sequences at all four length widths. All arms call the same grow-packet recorder. It checks each offset, NAL size and insertion size and injects one allocation failure before timing. FFmpeg allocation, byte copying and decoding belong to the original public filter and command results. [Caller fixtures](../../../../../../ports/ffmpeg/bsf/vvc_annexb/check.py) · [Historical timings](../../../../../../ports/ffmpeg/bsf/vvc_annexb/README.md)

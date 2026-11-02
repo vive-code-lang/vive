@@ -1,0 +1,40 @@
+source_builder = "source.py"
+source = "core/bench/heap-bulk/workload.vive"
+procedure = "incremental"
+description = "Push the same input ranks individually, then pop the same 16 maxima as the bottom-up heap construction cases."
+evidence = "core/bench/heap-bulk/README.md"
+cpp_symbol = "run_incremental_words"
+rust_symbol = "run_incremental_words"
+cpp = "benchmarks/cases/stdlib/queues/std_queue_common/incremental.cpp"
+rust = "benchmarks/cases/stdlib/queues/std_queue_common/incremental.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "heap-incremental-word-permuted"
+shape = "permuted"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-incremental-word-ascending"
+shape = "ascending"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-incremental-word-descending"
+shape = "descending"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-incremental-word-duplicate-ranks"
+shape = "duplicate-ranks"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

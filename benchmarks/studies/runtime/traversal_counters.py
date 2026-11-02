@@ -21,7 +21,7 @@ def heap_observer(b):
 
 
 def archived_set_inputs(b):
-    source = ROOT / "benchmarks/cases/std_hash_common/set_iteration"
+    source = ROOT / "benchmarks/cases/stdlib/hash/std_hash_common/set_iteration"
     controls = b.out / "set-iteration-controls"
     controls.mkdir(exist_ok=True)
     helpers = b.out / "owned-collections"

@@ -1,0 +1,15 @@
+source = "core/bench/optimizer/literal-branches/branches.vive"
+procedure = "joined"
+description = "Select a literal at a comparison join with an independent bypass predecessor."
+evidence = "core/bench/optimizer/literal-branches/check.py"
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-literal-branch"
+shape = "mixed"
+unit = "decision"
+units_per_call = 1
+probe_calls = 65536

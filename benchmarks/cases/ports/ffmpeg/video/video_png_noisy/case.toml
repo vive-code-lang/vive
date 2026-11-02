@@ -1,0 +1,26 @@
+source = "ports/ffmpeg/png.vive"
+procedure = "png_unfilter"
+description = "All ordinary filters on noisy rows of both original registered PNG sizes."
+evidence = "ports/ffmpeg/results/png/packed/rows/summary.tsv"
+cpp = "benchmarks/cases/ports/ffmpeg/video/png/baseline.cpp"
+rust = "benchmarks/cases/ports/ffmpeg/video/png/baseline.rs"
+cpp_symbol = "cpp_png"
+rust_symbol = "rust_png"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"batches.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/batches.hpp"
+"png_rows.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/png_rows.hpp"
+"png-scanlines.bin" = "benchmarks/cases/ports/ffmpeg/video/video_common/png-scanlines.bin"
+[[cases]]
+name = "png-ordinary-noisy-128"
+shape = "noisy-128"
+unit = "scanline"
+units_per_call = 1
+probe_calls = 512
+[[cases]]
+name = "png-ordinary-noisy-512"
+shape = "noisy-512"
+unit = "scanline"
+units_per_call = 1
+probe_calls = 512

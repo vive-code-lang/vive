@@ -389,7 +389,7 @@
       "linked entry instructions"
     ],
     "evidence": [
-      "benchmarks/cases/key_compare/README.md",
+      "benchmarks/cases/stdlib/primitives/key_compare/README.md",
       "ports/defradb/unique_index/binding.rs",
       "benchmarks/results/2026-11-02-unification/README.md",
       "9061b923c:ports/defradb/unique_delete/action.vive"

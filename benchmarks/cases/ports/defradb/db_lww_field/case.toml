@@ -1,0 +1,12 @@
+source = "ports/defradb/genesis_block/lww.vive"
+procedure = "genesis_lww"
+description = "Write the two canonical last-writer-wins field blocks in the DefraDB Users genesis fixture."
+evidence = "ports/defradb/genesis_block/test_create.py"
+support = ["benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.hpp", "benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.rs"]
+
+[[cases]]
+name = "defradb-lww-genesis-fields"
+shape = "users-genesis"
+unit = "field block"
+units_per_call = 2
+probe_calls = 2048

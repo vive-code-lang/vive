@@ -31,7 +31,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/video_swscale_common/replay.py",
+        "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py",
         "packed"
       ]
     }
@@ -62,7 +62,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/video_swscale_common/replay.py",
+        "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py",
         "packed-ir"
       ]
     }
@@ -96,7 +96,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/video_swscale_common/replay.py",
+        "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py",
         "resize"
       ]
     }
@@ -125,7 +125,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/video_swscale_common/replay.py",
+        "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py",
         "resize"
       ]
     }
@@ -154,7 +154,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/video_swscale_common/replay.py",
+        "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py",
         "gray-filter"
       ]
     }
@@ -180,7 +180,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/video_swscale_common/replay.py",
+        "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py",
         "gray-stages"
       ]
     }
@@ -211,7 +211,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/video_swscale_common/replay.py",
+        "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py",
         "planar"
       ]
     }

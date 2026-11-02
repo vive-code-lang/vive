@@ -1,0 +1,53 @@
+source = "benchmarks/cases/stdlib/primitives/std_primitive_bit_fields/fields.vive"
+procedure = "field"
+description = "Read bounded MSB-first, signed, LSB-first and unary codec fields, observing both the value and committed cursor."
+evidence = "core/bench/bit-reader/check.py"
+cpp_symbol = "cpp_field"
+rust_symbol = "rust_field"
+cpp_standard = "c++20"
+
+[files]
+"views.hpp" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs"
+
+[[cases]]
+name = "stdlib-bit-msb-header-13"
+shape = "msb-header-13"
+unit = "bit field"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-bit-msb-cross-word-64"
+shape = "msb-cross-word-64"
+unit = "bit field"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-bit-signed-residual-17"
+shape = "signed-residual-17"
+unit = "bit field"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-bit-le-field-11"
+shape = "le-field-11"
+unit = "bit field"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-bit-le-cross-word-64"
+shape = "le-cross-word-64"
+unit = "bit field"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-bit-le-unary"
+shape = "le-unary"
+unit = "bit field"
+units_per_call = 1
+probe_calls = 32768

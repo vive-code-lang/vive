@@ -1,6 +1,6 @@
 # Vive performance benchmarks
 
-Run one procedure or a short recorded call sequence against its Clang C++ and Rust controls. Each case owns its input history, independent expected outputs, refusal checks and unit of work. The [case directories](cases/) link the procedure to its caller and to the original development evidence.
+Run one procedure or a short recorded call sequence against its Clang C++ and Rust controls. Each case owns its input history, independent expected outputs, refusal checks and unit of work. Browse by component. [Core](cases/core/) · [Standard library](cases/stdlib/) · [Ports](cases/ports/) · [Surface](cases/surface/)
 
 Use `coverage` to find the benchmark behind an earlier performance result. The registry distinguishes native call timing from compiler, allocation, instruction, artifact, authoring and application studies. Each record gives the original source, the observation boundary and its runnable cases or study. The [history inventory](HISTORY.md) describes how the repository and retained development branches were searched.
 
@@ -65,7 +65,7 @@ The result records the runner revision as well as the source revision used to pr
 
 `catalog.py` loads case definitions, `build.py` prepares sources and builds native libraries, and `measure.py` pairs observations and calculates the report. `coverage.py` connects the historical records in `coverage/` to the native cases and bounded studies. `native/` contains the shared host ABI loader and clock.
 
-A case directory supplies a `case.toml`, a native workload and the C++ and Rust controls. The manifest can select existing controls and symbols, the C++ dialect, Rust configurations, fixture files and trusted Core providers. A case-local `source_builder` can instantiate an original typed or generated source with `write_source(root, work)` and optionally materialize its recorded assets with `write_fixtures(root, work, prepared)`. Both compiler revisions receive the same instantiated source. Provider C objects link against their respective Vive runtimes. Control support objects link into the C++ and Rust arms.
+Place a new case beside related cases. Its unique leaf directory name is the kernel key used in export symbols. A case directory supplies a `case.toml`, a native workload and the C++ and Rust controls. The manifest can select existing controls and symbols, the C++ dialect, Rust configurations, fixture files and trusted Core providers. A case-local `source_builder` can instantiate an original typed or generated source with `write_source(root, work)` and optionally materialize its recorded assets with `write_fixtures(root, work, prepared)`. Both compiler revisions receive the same instantiated source. Provider C objects link against their respective Vive runtimes. Control support objects link into the C++ and Rust arms.
 
 The workload implements `bench::exercise`, validates complete results and relevant refusals, then times the declared operation. Cases that isolate an inner operation use the original marker boundary and may set `max_calls` per shape. A history record can name native `cases`, a bounded `replay` command, and the original full `command`. The scope explains what is measured live and which observations are read from archived evidence.
 

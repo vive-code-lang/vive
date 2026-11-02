@@ -1,0 +1,15 @@
+source = "ports/ffmpeg/bsf/vvc_annexb/wire.vive"
+procedure = "vvc_annexb_packet"
+description = "Plan length-prefixed VVC packets and record parameter-set insertion."
+evidence = "ports/ffmpeg/bsf/vvc_annexb/timing.tsv"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/packet_job.c","benchmarks/cases/ports/ffmpeg/formats/format_shared/packet_job.h","benchmarks/cases/ports/ffmpeg/formats/format_shared/packet_plan.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/packet_plan.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/plan_workload.hpp"]
+
+trusted_modules = ["ports/ffmpeg/bsf/vvc_annexb/wire.vive"]
+providers = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/packet_job.c"]
+
+[[cases]]
+name = "vvc-annexb-plan"
+shape = "public-contexts"
+unit = "packet"
+units_per_call = 1
+probe_calls = 8192

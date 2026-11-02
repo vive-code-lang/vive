@@ -1,0 +1,12 @@
+source = "ports/ffmpeg/bsf/imx.vive"
+procedure = "bsf_imx_write"
+description = "Write an MXF essence-element key, three-byte BER length and MPEG-2 payload."
+evidence = "ports/ffmpeg/bsf/imx_probe.c"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "imx-klv-write"
+shape = "ber-boundaries"
+unit = "packet"
+units_per_call = 1
+probe_calls = 256

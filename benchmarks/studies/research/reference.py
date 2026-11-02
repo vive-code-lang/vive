@@ -12,7 +12,7 @@ from .common import HERE, ROOT
 
 sys.path.insert(0, str(ROOT))
 from benchmarks.build import lake_for
-from benchmarks.cases.opt_diagnostics.probe import text_bytes
+from benchmarks.studies.core.optimizer.probe import text_bytes
 
 
 def older_core(core):
@@ -88,7 +88,7 @@ def disposer(out, args):
 def scalar_inputs(out, args):
     # Keep each export separate so a larger caller cannot hide the cost of
     # checking an immediate, a repeated by-value float, or a loop-bound literal.
-    probe = ROOT / "benchmarks/cases/opt_diagnostics/probe.py"
+    probe = ROOT / "benchmarks/studies/core/optimizer/probe.py"
     source = scalar_source(out, args.core)
     result = {}
     for name in ("integer", "float_bits", "counted_prefix"):

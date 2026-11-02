@@ -1,0 +1,26 @@
+source = "ports/ffmpeg/cyuv/cyuv.vive"
+procedure = "cyuv_row"
+description = "One Creative YUV or Auravision differential row at the original film widths; packed bottom-up UYVY control"
+evidence = "ports/ffmpeg/cyuv/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"cyuv-cases.bin" = "benchmarks/cases/ports/ffmpeg/video/video_common/cyuv-cases.bin"
+[[cases]]
+name = "cyuv-predicted"
+shape = "cyuv"
+unit = "pixel"
+units_per_call = 176
+probe_calls = 2048
+[[cases]]
+name = "aura-predicted"
+shape = "aura"
+unit = "pixel"
+units_per_call = 160
+probe_calls = 2048
+[[cases]]
+name = "cyuv-raw"
+shape = "raw"
+unit = "pixel"
+units_per_call = 176
+probe_calls = 2048

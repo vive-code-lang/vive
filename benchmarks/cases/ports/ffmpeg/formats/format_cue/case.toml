@@ -1,0 +1,12 @@
+source = "ports/ffmpeg/mkv_mux/index.vive"
+procedure = "mkv_cue_point"
+description = "Serialize actual Matroska CuePoint timestamps and relative packet positions."
+evidence = "ports/ffmpeg/mkv_mux/bench/results/summary.json"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "matroska-cue-point"
+shape = "indexed-keys"
+unit = "cue"
+units_per_call = 1
+probe_calls = 32768

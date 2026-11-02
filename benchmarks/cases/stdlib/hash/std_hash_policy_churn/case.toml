@@ -1,0 +1,34 @@
+providers = ["benchmarks/cases/stdlib/hash/std_hash_policy_churn/marker.c"]
+trusted_modules = ["core/bench/hash-bound/churn.vive"]
+source = "benchmarks/cases/stdlib/hash/std_hash_policy_churn/program.vive"
+procedure = "policy_churn"
+description = "Reserve once, remove alternating keys and refill the holes over three full waves under three collision policies."
+evidence = "core/bench/hash-bound/README.md"
+cpp_symbol = "churn_history"
+rust_symbol = "churn_history"
+cpp_standard = "c++20"
+
+[files]
+"history.hpp" = "benchmarks/cases/stdlib/hash/std_hash_common/history.hpp"
+"original/churn_stock.rs" = "core/bench/hash-bound/churn_stock.rs"
+
+[[cases]]
+name = "hash-policy-churn-dispersed"
+shape = "dispersed"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-policy-churn-single-digest"
+shape = "single-digest"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-policy-churn-four-digests"
+shape = "four-digests"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

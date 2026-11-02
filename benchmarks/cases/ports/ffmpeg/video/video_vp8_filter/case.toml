@@ -1,0 +1,27 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_vp8_filter/program.vive"
+procedure = "vp8_edge"
+description = "Original stock VP8 deblock callbacks captured on the historical 176×144 and 352×288 clips."
+evidence = "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-motion-linux.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"edges.bin" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/edges.bin"
+"batches.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/batches.hpp"
+[[cases]]
+name = "vp8-filter-inner"
+shape = "inner"
+unit = "edge sample"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-filter-outer"
+shape = "outer"
+unit = "edge sample"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-filter-chroma"
+shape = "chroma"
+unit = "edge sample"
+units_per_call = 8
+probe_calls = 1024

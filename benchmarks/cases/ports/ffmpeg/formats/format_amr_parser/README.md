@@ -1,0 +1,3 @@
+# AMR parser state
+
+The registered parser client emits 64 frames covering all 16 TOC modes. The fast cases replay its 61-byte narrowband fragments, single-byte wideband fragments and complete 1,024-byte wideband chunks. They preserve all frame boundaries and TOC bytes. Each process checks every update of the seven little-endian state words against frame positions derived from the known wire lengths. The original process also allocates the AVCodec parser, assembles fragment buffers and accounts for emitted packet bytes. [Registered client](../../../../../../ports/ffmpeg/amr_parser/parser_client.c) · [Original stream and feed shapes](../../../../../../ports/ffmpeg/amr_parser/check.py)

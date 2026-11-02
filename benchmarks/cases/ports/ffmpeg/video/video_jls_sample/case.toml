@@ -1,0 +1,29 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_jls_sample/program.vive"
+procedure = "sample_lossless_line"
+description = "JPEG-LS RGB24 lossless regular prediction, run expansion and run interruption with a common scripted entropy reader."
+evidence = "ports/ffmpeg/mjpeg/jpegls_sample/README.md"
+trusted_modules = ["ports/ffmpeg/mjpeg/jpegls_sample/sample.vive"]
+support = ["benchmarks/cases/ports/ffmpeg/video/video_jls_sample/entropy.c"]
+providers = ["benchmarks/cases/ports/ffmpeg/video/video_jls_sample/entropy.c"]
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"job.h" = "benchmarks/cases/ports/ffmpeg/video/video_jls_sample/job.h"
+[[cases]]
+name = "jls-sample-regular"
+shape = "regular"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 128
+[[cases]]
+name = "jls-sample-run"
+shape = "run"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 512
+[[cases]]
+name = "jls-sample-interrupt"
+shape = "interrupt"
+unit = "pixel"
+units_per_call = 256
+probe_calls = 128

@@ -163,7 +163,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_btree_history/aux_store.py",
+        "benchmarks/studies/stdlib/ordered/aux_store.py",
         "--linked"
       ]
     }
@@ -288,7 +288,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_btree_history/clock.py",
+        "benchmarks/studies/stdlib/ordered/clock.py",
         "hints"
       ]
     }
@@ -414,7 +414,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_btree_history/clock.py",
+        "benchmarks/studies/stdlib/ordered/clock.py",
         "replacement"
       ]
     }
@@ -439,7 +439,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_btree_history/replay.py",
+        "benchmarks/studies/stdlib/ordered/replay.py",
         "iteration",
         "--instructions"
       ]
@@ -465,7 +465,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_btree_history/replay.py",
+        "benchmarks/studies/stdlib/ordered/replay.py",
         "projection",
         "--instructions"
       ]
@@ -490,7 +490,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_btree_history/replay.py",
+        "benchmarks/studies/stdlib/ordered/replay.py",
         "mutable"
       ]
     }
@@ -514,7 +514,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_btree_history/regions.py"
+        "benchmarks/studies/stdlib/ordered/regions.py"
       ]
     },
     "command": {

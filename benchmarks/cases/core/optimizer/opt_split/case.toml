@@ -1,0 +1,23 @@
+source = "core/bench/optimizer/value-ranges/split.vive"
+procedure = "run"
+description = "Split packed words into two owned columns with complete and short cursor limits."
+evidence = "core/bench/optimizer/value-ranges/README.md"
+cpp = "core/bench/optimizer/value-ranges/split.cpp"
+rust = "core/bench/optimizer/value-ranges/split.rs"
+cpp_symbol = "run_split"
+rust_symbol = "run_split"
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+[[cases]]
+name = "opt-split-complete"
+shape = "complete"
+unit = "source word"
+units_per_call = 256
+probe_calls = 128
+
+[[cases]]
+name = "opt-split-refusal"
+shape = "short"
+unit = "source word"
+units_per_call = 256
+probe_calls = 128

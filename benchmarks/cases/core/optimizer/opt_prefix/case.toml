@@ -1,0 +1,17 @@
+source = "core/bench/optimizer/workloads/prefix.vive"
+procedure = "prefix_digest"
+description = "Copy a checked owner, write wrapping prefix sums and digest the rewritten prefix backwards."
+evidence = "core/bench/optimizer/results/README.md"
+legacy_storage = false
+cpp = "core/bench/optimizer/workloads/prefix.cpp"
+cpp_standard = "c++20"
+cpp_symbol = "vive_prefix"
+support = ["core/bench/optimizer/workloads/copy-adapter.c", "core/bench/optimizer/workloads/prefix.rs"]
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+[[cases]]
+name = "opt-prefix-digest"
+shape = "prefix"
+unit = "payload word"
+units_per_call = 256
+probe_calls = 256

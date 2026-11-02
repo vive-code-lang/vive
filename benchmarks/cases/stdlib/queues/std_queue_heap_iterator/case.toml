@@ -1,0 +1,40 @@
+source = "core/bench/heap-storage/probe.vive"
+procedure = "heap_iter_trace"
+description = "heap-storage historical heap_iter_trace lifecycle"
+evidence = "core/bench/heap-storage/README.md"
+cpp_symbol = "run_heap_iterator"
+rust_symbol = "rust_heap_iter"
+cpp = "benchmarks/cases/stdlib/queues/std_queue_common/heap_iterator.cpp"
+rust = "core/bench/heap-storage/iterator.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/element.hpp"
+
+[[cases]]
+name = "heap-iterator-forward"
+shape = "forward"
+unit = "iterator step"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "heap-iterator-reverse"
+shape = "reverse"
+unit = "iterator step"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "heap-iterator-cloned-alternating"
+shape = "cloned-alternating"
+unit = "iterator step"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "heap-iterator-exhausted-clone"
+shape = "exhausted-clone"
+unit = "iterator step"
+units_per_call = 264
+probe_calls = 16

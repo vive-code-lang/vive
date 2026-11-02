@@ -17,7 +17,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/result-ranges/publish.vive",
         "publish"
@@ -52,7 +52,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/bit-counts/words.vive",
         "count_ends"
@@ -76,7 +76,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/bounds/loop.vive"
       ]
@@ -105,7 +105,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/byte-equality/cases.vive",
         "text_equal"
@@ -125,7 +125,7 @@
       "core/bench/optimizer/byte-loops/cells.tsv",
       "core/bench/optimizer/byte-loops/compile-cells.tsv",
       "core/bench/optimizer/byte-loops/check.py",
-      "benchmarks/cases/opt_diagnostics/history/multiview.vive"
+      "benchmarks/studies/core/optimizer/history/multiview.vive"
     ],
     "cases": [
       "opt-byte-range-sum"
@@ -135,7 +135,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/byte-loops/loops.vive",
         "sum_range"
@@ -163,7 +163,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "predicate"
       ]
     }
@@ -221,7 +221,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/call-bounds/weave.vive",
         "run"
@@ -245,7 +245,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/call-effects/histogram.vive"
       ]
@@ -268,7 +268,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/constants/control.vive"
       ]
@@ -291,7 +291,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/copy/moved.vive"
       ]
@@ -322,7 +322,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/copy-runs/maps.vive",
         "captured"
@@ -353,7 +353,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/cursor-bounds/select-odd.vive",
         "select_odd"
@@ -377,7 +377,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/descriptors/replace.vive"
       ]
@@ -400,7 +400,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/differential/chase.vive"
       ]
@@ -432,7 +432,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "endian"
       ]
     }
@@ -466,7 +466,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/entry-spans/frames.vive",
         "frame"
@@ -499,7 +499,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "placement"
       ]
     }
@@ -527,7 +527,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/finite-fma/accumulate.vive",
         "repeat_rows"
@@ -556,7 +556,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/fixed-byte-bounds/fields.vive",
         "fields"
@@ -595,7 +595,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/fixed-loads/reads.vive",
         "observe"
@@ -624,7 +624,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/forward-loads/mirror.vive",
         "mirror"
@@ -655,7 +655,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/holdout/compact.vive",
         "compact"
@@ -682,7 +682,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/linear-byte-fold/fold.vive",
         "fold"
@@ -710,7 +710,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/literal-branches/branches.vive",
         "joined"
@@ -749,7 +749,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/literal-bytes/paths.vive",
         "projected_header"
@@ -776,7 +776,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/instructions.py",
+        "benchmarks/studies/core/optimizer/instructions.py",
         "defradb-lww-genesis-fields"
       ]
     }
@@ -816,7 +816,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/loop-version/owned-prefix.vive",
         "transform_frame"
@@ -859,7 +859,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/reserved_map.py"
+        "benchmarks/studies/core/optimizer/reserved_map.py"
       ]
     }
   },
@@ -887,7 +887,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/range-version/scan.vive",
         "scan"
@@ -911,7 +911,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/reach/export.vive",
         "constant"
@@ -935,7 +935,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/reach-fork/forks.vive",
         "both_ok"
@@ -962,7 +962,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/reach-memory/forwarded-load.vive"
       ]
@@ -985,7 +985,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/reach-scratch/cascade.vive"
       ]
@@ -1016,7 +1016,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/remaining-bounds/windows.vive",
         "fill16"
@@ -1044,7 +1044,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/repeated-stores/fields.vive",
         "fill"
@@ -1071,7 +1071,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/result-ranges/publish.vive",
         "publish"
@@ -1099,7 +1099,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/saved-words/digest.vive",
         "saved_digest"
@@ -1123,7 +1123,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/scalars/call-loop.vive"
       ]
@@ -1150,7 +1150,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "scaling"
       ]
     }
@@ -1172,7 +1172,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/scratch/fixtures/nested.vive"
       ]
@@ -1198,7 +1198,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "reach"
       ]
     }
@@ -1228,7 +1228,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/span-window/walk.vive",
         "run"
@@ -1256,7 +1256,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/strip-loops/prefix.vive",
         "observe"
@@ -1302,7 +1302,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/value-ranges/split.vive",
         "run"
@@ -1329,7 +1329,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "ports/defradb/sha256/sha256.vive",
         "sha256_update"
@@ -1362,7 +1362,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/word-narrow/words.vive",
         "rolling"
@@ -1388,7 +1388,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/workloads/prefix.vive",
         "prefix_digest"
@@ -1420,7 +1420,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/reserved_map.py"
+        "benchmarks/studies/core/optimizer/reserved_map.py"
       ]
     }
   },
@@ -1469,7 +1469,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "callers"
       ]
     }
@@ -1521,7 +1521,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "forms"
       ]
     }
@@ -1573,7 +1573,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "measured"
       ]
     }
@@ -1623,7 +1623,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "callers"
       ]
     }
@@ -1652,7 +1652,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "ports/ffmpeg/mkv_mux/ebml.vive",
         "ebml_float_bits"
@@ -1682,7 +1682,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/bit-counts/words.vive",
         "count_ends"
@@ -1712,7 +1712,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/word-narrow/words.vive",
         "rolling"
@@ -1754,7 +1754,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "planning"
       ]
     }
@@ -1808,7 +1808,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "reference"
       ]
     }
@@ -1855,7 +1855,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/algorithms/stable.vive",
         "stable_run"
@@ -1897,7 +1897,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/value-ranges/split.vive",
         "run"
@@ -1936,7 +1936,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "headers"
       ]
     }
@@ -1961,7 +1961,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "reach"
       ]
     }
@@ -2001,7 +2001,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/value-ranges/interleave.vive",
         "run"
@@ -2041,7 +2041,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/value-ranges/walk.vive",
         "run"
@@ -2077,7 +2077,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/kernel_dsl.py"
+        "benchmarks/studies/core/optimizer/kernel_dsl.py"
       ]
     }
   },
@@ -2109,7 +2109,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/kernel_dsl.py"
+        "benchmarks/studies/core/optimizer/kernel_dsl.py"
       ]
     }
   },
@@ -2142,7 +2142,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/kernel_dsl.py",
+        "benchmarks/studies/core/optimizer/kernel_dsl.py",
         "--epilogue"
       ]
     }
@@ -2176,7 +2176,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "shapes"
       ]
     }
@@ -2208,7 +2208,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/workloads/prefix.vive",
         "prefix_digest"
@@ -2240,7 +2240,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/reserved_map.py"
+        "benchmarks/studies/core/optimizer/reserved_map.py"
       ]
     }
   },
@@ -2273,7 +2273,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "core/bench/optimizer/span-window/walk.vive",
         "run"
@@ -2281,7 +2281,7 @@
     }
   },
   {
-    "source": "benchmarks/cases/opt_diagnostics/history/byte-order/README.md",
+    "source": "benchmarks/studies/core/optimizer/history/byte-order/README.md",
     "title": "Unsigned lexicographic ordering of real DefraDB keys",
     "metrics": [
       "runtime",
@@ -2290,14 +2290,14 @@
       "correctness"
     ],
     "evidence": [
-      "benchmarks/cases/opt_diagnostics/history/byte-order/README.md",
-      "benchmarks/cases/opt_diagnostics/history/byte-order/compiler-cells.tsv",
-      "benchmarks/cases/opt_diagnostics/history/byte-order/db-replay.json",
-      "benchmarks/cases/opt_diagnostics/history/byte-order/native-cells.tsv",
-      "benchmarks/cases/opt_diagnostics/history/byte-order/native-ratios.tsv",
-      "benchmarks/cases/opt_order/order.vive",
-      "benchmarks/cases/opt_order/baseline.cpp",
-      "benchmarks/cases/opt_order/baseline.rs",
+      "benchmarks/studies/core/optimizer/history/byte-order/README.md",
+      "benchmarks/studies/core/optimizer/history/byte-order/compiler-cells.tsv",
+      "benchmarks/studies/core/optimizer/history/byte-order/db-replay.json",
+      "benchmarks/studies/core/optimizer/history/byte-order/native-cells.tsv",
+      "benchmarks/studies/core/optimizer/history/byte-order/native-ratios.tsv",
+      "benchmarks/cases/core/optimizer/opt_order/order.vive",
+      "benchmarks/cases/core/optimizer/opt_order/baseline.cpp",
+      "benchmarks/cases/core/optimizer/opt_order/baseline.rs",
       "ports/defradb/unique_index/compare.vive",
       "core/std/byte_order.vive"
     ],
@@ -2312,7 +2312,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "ports/defradb/unique_index/compare.vive",
         "byte_compare"
@@ -2320,7 +2320,7 @@
     }
   },
   {
-    "source": "benchmarks/cases/opt_diagnostics/history/layout-maps/README.md",
+    "source": "benchmarks/studies/core/optimizer/history/layout-maps/README.md",
     "title": "Equal-width byte permutations in WAVE PCM layout maps",
     "metrics": [
       "runtime",
@@ -2329,12 +2329,12 @@
       "correctness"
     ],
     "evidence": [
-      "benchmarks/cases/opt_diagnostics/history/layout-maps/README.md",
-      "benchmarks/cases/opt_diagnostics/history/layout-maps/compiler-cells.tsv",
-      "benchmarks/cases/opt_diagnostics/history/layout-maps/native-cells.tsv",
-      "benchmarks/cases/opt_diagnostics/history/layout-maps/native-ratios.tsv",
-      "benchmarks/cases/opt_pcm/baseline.cpp",
-      "benchmarks/cases/opt_pcm/baseline.rs",
+      "benchmarks/studies/core/optimizer/history/layout-maps/README.md",
+      "benchmarks/studies/core/optimizer/history/layout-maps/compiler-cells.tsv",
+      "benchmarks/studies/core/optimizer/history/layout-maps/native-cells.tsv",
+      "benchmarks/studies/core/optimizer/history/layout-maps/native-ratios.tsv",
+      "benchmarks/cases/core/optimizer/opt_pcm/baseline.cpp",
+      "benchmarks/cases/core/optimizer/opt_pcm/baseline.rs",
       "ports/ffmpeg/wav_container.vive"
     ],
     "cases": [
@@ -2345,7 +2345,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "source",
         "ports/ffmpeg/wav_container.vive",
         "wav_swap_pcm"
@@ -2353,20 +2353,20 @@
     }
   },
   {
-    "source": "benchmarks/cases/opt_diagnostics/history/source-flow/README.md",
+    "source": "benchmarks/studies/core/optimizer/history/source-flow/README.md",
     "title": "Preserve source control flow for byte-copy, field-map and order operations",
     "metrics": [
       "correctness",
       "compiled code identity"
     ],
     "evidence": [
-      "benchmarks/cases/opt_diagnostics/history/source-flow/README.md",
-      "benchmarks/cases/opt_diagnostics/history/source-flow/results/clang.jsonl.gz",
-      "benchmarks/cases/opt_diagnostics/history/source-flow/results/compiled.json",
-      "benchmarks/cases/opt_diagnostics/history/source-flow/results/gcc.jsonl.gz",
-      "benchmarks/cases/opt_diagnostics/history/source-flow/results/ref.jsonl.gz",
-      "benchmarks/cases/opt_xor/xor.vive",
-      "benchmarks/cases/opt_order/order.vive"
+      "benchmarks/studies/core/optimizer/history/source-flow/README.md",
+      "benchmarks/studies/core/optimizer/history/source-flow/results/clang.jsonl.gz",
+      "benchmarks/studies/core/optimizer/history/source-flow/results/compiled.json",
+      "benchmarks/studies/core/optimizer/history/source-flow/results/gcc.jsonl.gz",
+      "benchmarks/studies/core/optimizer/history/source-flow/results/ref.jsonl.gz",
+      "benchmarks/cases/core/optimizer/opt_xor/xor.vive",
+      "benchmarks/cases/core/optimizer/opt_order/order.vive"
     ],
     "cases": [
       "opt-identity-copy",
@@ -2413,7 +2413,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/opt_diagnostics/probe.py",
+        "benchmarks/studies/core/optimizer/probe.py",
         "multi"
       ]
     }

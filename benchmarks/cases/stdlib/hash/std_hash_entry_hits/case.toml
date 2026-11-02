@@ -1,0 +1,42 @@
+source = "core/bench/map-entry/entry_hits.vive"
+procedure = "entry_hits_run"
+description = "Open occupied and vacant tickets, consume or replace resident owners, then remove every key."
+evidence = "core/bench/map-entry/README.md"
+cpp_symbol = "run_entry_hits"
+rust_symbol = "run_entry_hits"
+cpp_standard = "c++20"
+
+[files]
+"history.hpp" = "benchmarks/cases/stdlib/hash/std_hash_common/history.hpp"
+"original/controls.cpp" = "core/bench/map-entry/controls.cpp"
+"original/controls.rs" = "core/bench/map-entry/controls.rs"
+"owned-collections/word_hash.h" = "core/bench/owned-collections/word_hash.h"
+"owned-collections/word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+
+[[cases]]
+name = "hash-map-entry-hits-ordered-grow"
+shape = "ordered-grow"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-entry-hits-permuted-grow"
+shape = "permuted-grow"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-entry-hits-ordered-reserved"
+shape = "ordered-reserved"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-entry-hits-permuted-reserved"
+shape = "permuted-reserved"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8

@@ -1,0 +1,44 @@
+source = "ports/ffmpeg/hflip.vive"
+procedure = "hflip_row"
+description = "Reverse planar bytes and RGB24 pixels across the six direct hflip row shapes"
+evidence = "ports/ffmpeg/results/transcode/hflip/optimization/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+
+[[cases]]
+name = "hflip-32x3"
+shape = "32x3"
+unit = "pixel"
+units_per_call = 32
+probe_calls = 8192
+[[cases]]
+name = "hflip-383x3"
+shape = "383x3"
+unit = "pixel"
+units_per_call = 383
+probe_calls = 8192
+[[cases]]
+name = "hflip-384x3"
+shape = "384x3"
+unit = "pixel"
+units_per_call = 384
+probe_calls = 8192
+[[cases]]
+name = "hflip-160x1"
+shape = "160x1"
+unit = "pixel"
+units_per_call = 160
+probe_calls = 8192
+[[cases]]
+name = "hflip-319x1"
+shape = "319x1"
+unit = "pixel"
+units_per_call = 319
+probe_calls = 8192
+[[cases]]
+name = "hflip-320x1"
+shape = "320x1"
+unit = "pixel"
+units_per_call = 320
+probe_calls = 8192

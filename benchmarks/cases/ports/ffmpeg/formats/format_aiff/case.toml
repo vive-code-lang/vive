@@ -1,0 +1,12 @@
+source = "ports/ffmpeg/aiff/container.vive"
+procedure = "aiff_packet"
+description = "Size AIFF PCM packets and produce timestamps for the measured stereo streams."
+evidence = "ports/ffmpeg/aiff/macos-timing.json"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "aiff-packet-policy"
+shape = "stereo-s16be"
+unit = "packet"
+units_per_call = 1
+probe_calls = 32768

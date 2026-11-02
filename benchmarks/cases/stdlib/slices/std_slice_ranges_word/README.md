@@ -1,0 +1,5 @@
+# Transfer word ranges across separate buffers or sibling views
+
+The same historical Core template and C++ control swap equal spans, reject overlaps for swaps and copy overlapping words in either direction. Rust uses swap_with_slice or copy_within. Only the transfer is timed. A full ordered digest observes both buffers, including untouched prefixes and suffixes.
+
+[Original workload and evidence](../../../../../core/bench/slice-range-transforms/README.md)

@@ -42,11 +42,13 @@ class Kernel:
 
 def load_catalog():
     kernels, cases = {}, {}
-    for manifest in sorted((MODULE / "cases").glob("*/case.toml")):
+    for manifest in sorted((MODULE / "cases").rglob("case.toml")):
         data = tomllib.loads(manifest.read_text())
         folder, key = manifest.parent, manifest.parent.name
         def source(language, default):
             return ROOT / data[language] if language in data else folder / default
+        if key in kernels:
+            raise ValueError(f"duplicate kernel key {key!r} in {kernels[key].directory} and {folder}")
         kernels[key] = Kernel(
             key=key, source=data["source"], procedure=data["procedure"],
             legacy_storage=data.get("legacy_storage", True),

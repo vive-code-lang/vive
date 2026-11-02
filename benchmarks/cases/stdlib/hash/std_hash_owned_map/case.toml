@@ -1,0 +1,35 @@
+source = "core/bench/owned-collections/map.vive"
+procedure = "map_run"
+description = "Build, probe, edit and destroy the original two-word owning map at small growth boundaries."
+evidence = "core/bench/owned-collections/README.md"
+cpp_symbol = "run_map"
+rust_symbol = "run_map"
+cpp_standard = "c++20"
+cpp = "core/bench/owned-collections/collections.cpp"
+rust = "core/bench/owned-collections/collections.rs"
+
+[files]
+"history.hpp" = "benchmarks/cases/stdlib/hash/std_hash_common/history.hpp"
+"word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+
+[[cases]]
+name = "hash-map-owned-grow"
+shape = "grow"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-owned-reserved"
+shape = "reserved"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 8
+
+[[cases]]
+name = "hash-map-owned-reserved-4096"
+shape = "4096"
+unit = "lifecycle"
+units_per_call = 1
+probe_calls = 2
+max_calls = 32

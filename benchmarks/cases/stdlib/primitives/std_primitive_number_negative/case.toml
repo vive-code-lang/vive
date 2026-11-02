@@ -1,0 +1,21 @@
+source = "core/design/ieee/consumers/number.vive"
+procedure = "number_negative"
+description = "Project the negative serde_json Number payload through its checked Core binary64 boundary."
+evidence = "core/bench/ieee/cost/results/number.csv"
+cpp = "core/bench/ieee/cost/number.cc"
+rust = "benchmarks/cases/stdlib/primitives/std_primitive_common/number_control.rs"
+cpp_symbol = "cpp_negative"
+rust_symbol = "rust_negative"
+cpp_standard = "c++20"
+support = ["benchmarks/cases/stdlib/primitives/std_primitive_common/number_workload.hpp"]
+
+[files]
+"ieee.h" = "core/runtime/ieee.h"
+"number_x86.rs" = "core/bench/ieee/cost/number.rs"
+
+[[cases]]
+name = "stdlib-number-negative"
+shape = "negative"
+unit = "Number projection"
+units_per_call = 1
+probe_calls = 65536

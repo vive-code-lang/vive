@@ -1,0 +1,24 @@
+source = "core/bench/packed-bytes/probe.vive"
+procedure = "packed_case"
+description = "Compare, prefix-test and digest two packed keys after materializing them from a length-prefixed wire frame."
+evidence = "core/bench/packed-bytes/results/timings.tsv"
+cpp = "core/bench/packed-bytes/controls.cpp"
+rust = "core/bench/packed-bytes/controls.rs"
+cpp_symbol = "vive_packed_pair"
+rust_symbol = "vive_packed_pair"
+cpp_standard = "c++20"
+support = ["benchmarks/cases/stdlib/primitives/std_primitive_common/packed_corpus.hpp"]
+
+[[cases]]
+name = "stdlib-packed-pair-short"
+shape = "packed-pair-short"
+unit = "key pair"
+units_per_call = 1
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-packed-pair-shared-prefix"
+shape = "packed-pair-shared-prefix"
+unit = "key pair"
+units_per_call = 1
+probe_calls = 8192

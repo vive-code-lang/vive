@@ -1,0 +1,25 @@
+source = "core/bench/linked-list/list_ends.vive"
+procedure = "list_ends_run"
+description = "linked-list historical list_ends_run lifecycle"
+evidence = "core/bench/linked-list/README.md"
+cpp_symbol = "run_list_ends"
+rust_symbol = "run_list_ends"
+cpp = "core/bench/linked-list/controls.cpp"
+rust = "core/bench/linked-list/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "list-ends-back-forward"
+shape = "back-forward"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "list-ends-mixed-reverse"
+shape = "mixed-reverse"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

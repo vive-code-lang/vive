@@ -1,0 +1,14 @@
+source = "ports/ffmpeg/mjpeg/jpegls_golomb/golomb.vive"
+procedure = "jls_golomb_k"
+description = "JPEG-LS Rice parameter over sampled original guard states."
+evidence = "ports/ffmpeg/mjpeg/jpegls_golomb/timing.tsv"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+
+[[cases]]
+name = "jls-golomb-k"
+shape = "k"
+unit = "context"
+units_per_call = 1
+probe_calls = 8192

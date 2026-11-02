@@ -1,0 +1,25 @@
+source = "ports/ffmpeg/mkv_mux/ebml.vive"
+procedure = "ebml_float_bits"
+description = "Encode integer metadata as binary64 bits, including halfway values above 2^53."
+evidence = "core/bench/optimizer/bit-counts/ebml-cells.tsv"
+cpp_standard = "c++20"
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+"cast.cpp" = "core/bench/optimizer/bit-counts/ebml/controls.cpp"
+"cast.rs" = "core/bench/optimizer/bit-counts/ebml/controls.rs"
+
+[[cases]]
+name = "opt-ebml-f64-ties"
+shape = "ties"
+unit = "conversion"
+units_per_call = 1
+probe_calls = 65536
+
+[[cases]]
+name = "opt-ebml-f64-mixed"
+shape = "mixed"
+unit = "conversion"
+units_per_call = 1
+probe_calls = 65536

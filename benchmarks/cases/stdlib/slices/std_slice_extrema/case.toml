@@ -1,0 +1,43 @@
+source = "benchmarks/cases/stdlib/slices/std_slice_extrema/queries.vive"
+procedure = "order_queries_run"
+description = "Sorted prefix and extrema over record slices"
+evidence = "benchmarks/cases/stdlib/slices/std_slice_extrema/README.md"
+cpp_symbol = "run_order_queries"
+rust_symbol = "run_order_queries"
+support = ["benchmarks/cases/stdlib/slices/std_slice_common/scalar.hpp"]
+cpp_standard = "c++20"
+
+[[cases]]
+name = "std-slice-extrema-full-prefix"
+shape = "full-prefix"
+unit = "query"
+units_per_call = 64
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-extrema-early-unsorted"
+shape = "early-unsorted"
+unit = "query"
+units_per_call = 64
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-extrema-minmax"
+shape = "minmax"
+unit = "query"
+units_per_call = 64
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-extrema-separate-extrema"
+shape = "separate-extrema"
+unit = "query"
+units_per_call = 64
+probe_calls = 4
+
+[[cases]]
+name = "std-slice-extrema-short-minmax"
+shape = "short-minmax"
+unit = "query"
+units_per_call = 64
+probe_calls = 4

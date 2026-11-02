@@ -139,7 +139,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_primitive_span_mixed/worker.py"
+        "benchmarks/cases/stdlib/primitives/std_primitive_span_mixed/worker.py"
       ]
     }
   },

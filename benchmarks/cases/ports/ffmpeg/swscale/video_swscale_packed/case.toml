@@ -1,0 +1,44 @@
+source = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/band.vive"
+procedure = "packed_band"
+description = "Checked FFmpeg packed band with captured stock frame outputs"
+evidence = "ports/ffmpeg/swscale/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"band.hpp" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/band.hpp"
+"gray-rgba.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/gray-rgba.input"
+"gray-rgba.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/gray-rgba.stock"
+"rgb24-rgba.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/rgb24-rgba.input"
+"rgb24-rgba.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/rgb24-rgba.stock"
+"rgba-rgb24.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/rgba-rgb24.input"
+"rgba-rgb24.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/rgba-rgb24.stock"
+"rgba-gray.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/rgba-gray.input"
+"rgba-gray.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_packed/rgba-gray.stock"
+
+[[cases]]
+name = "swscale-packed-gray-rgba"
+shape = "gray-rgba"
+unit = "output pixel"
+units_per_call = 124
+probe_calls = 32
+
+[[cases]]
+name = "swscale-packed-rgb24-rgba"
+shape = "rgb24-rgba"
+unit = "output pixel"
+units_per_call = 124
+probe_calls = 32
+
+[[cases]]
+name = "swscale-packed-rgba-rgb24"
+shape = "rgba-rgb24"
+unit = "output pixel"
+units_per_call = 124
+probe_calls = 32
+
+[[cases]]
+name = "swscale-packed-rgba-gray"
+shape = "rgba-gray"
+unit = "output pixel"
+units_per_call = 124
+probe_calls = 32

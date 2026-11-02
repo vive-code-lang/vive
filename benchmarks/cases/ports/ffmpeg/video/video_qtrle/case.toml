@@ -1,0 +1,38 @@
+source = "ports/ffmpeg/qtrle.vive"
+procedure = "qtrle_rgb24"
+description = "Three 160-pixel RGB24 rows modeling stock QuickTime Animation literal/repeat keys, sparse updates, unchanged packets, and mixed runs"
+evidence = "ports/ffmpeg/results/qtrle/opt/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+
+[[cases]]
+name = "qtrle-literal"
+shape = "literal"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "qtrle-repeat"
+shape = "repeat"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "qtrle-delta"
+shape = "delta"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "qtrle-duplicate"
+shape = "duplicate"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "qtrle-mixed"
+shape = "mixed"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048

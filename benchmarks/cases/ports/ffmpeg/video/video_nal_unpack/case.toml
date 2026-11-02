@@ -1,0 +1,20 @@
+source = "ports/ffmpeg/h264_nal.vive"
+procedure = "h264_nal_unpack"
+description = "Unescape the historical 8,192-byte H.264 NAL with 40 emulation-prevention bytes"
+evidence = "ports/ffmpeg/results/h264/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+
+[[cases]]
+name = "h264-rbsp-untracked"
+shape = "untracked"
+unit = "wire byte"
+units_per_call = 8192
+probe_calls = 512
+[[cases]]
+name = "h264-rbsp-tracked"
+shape = "tracked"
+unit = "wire byte"
+units_per_call = 8192
+probe_calls = 512

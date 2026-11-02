@@ -1,0 +1,34 @@
+source = "ports/ffmpeg/png.vive"
+procedure = "png_unfilter_inplace"
+description = "Adam7 pass scanlines from both content generators and both sizes in the original registered PNG study."
+evidence = "ports/ffmpeg/results/png/packed/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"batches.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/batches.hpp"
+"png_rows.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/png_rows.hpp"
+"png-scanlines.bin" = "benchmarks/cases/ports/ffmpeg/video/video_common/png-scanlines.bin"
+[[cases]]
+name = "png-adam7-repeating-128"
+shape = "repeating-128"
+unit = "pass scanline"
+units_per_call = 1
+probe_calls = 512
+[[cases]]
+name = "png-adam7-repeating-512"
+shape = "repeating-512"
+unit = "pass scanline"
+units_per_call = 1
+probe_calls = 512
+[[cases]]
+name = "png-adam7-noisy-128"
+shape = "noisy-128"
+unit = "pass scanline"
+units_per_call = 1
+probe_calls = 512
+[[cases]]
+name = "png-adam7-noisy-512"
+shape = "noisy-512"
+unit = "pass scanline"
+units_per_call = 1
+probe_calls = 512

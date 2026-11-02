@@ -610,7 +610,7 @@
     "scope": "Conformance only. The general probe qualification compares metadata and exact output. The reusable-shell command cohort and the Linux scalar-call study have their own rows."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/daud_write.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/daud_write.vive",
     "title": "D-Cinema packet framing through complete FFmpeg stream copies",
     "metrics": [
       "runtime",
@@ -671,7 +671,7 @@
     "scope": "The registered owner cohort measures complete DVD and Blu-ray encode/decode processes and checks mux diagnostics. This fast case writes the Blu-ray header and physical length for its stereo/5.1 and 16-/24-bit encode configurations. Disc sample conversion belongs to the audio portfolio."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/rawvideo_packet.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/rawvideo_packet.vive",
     "title": "Rawvideo compact and padded YUV420P file-to-null stream copy",
     "metrics": [
       "runtime",
@@ -696,7 +696,7 @@
     ]
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/caf_index.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_index.vive",
     "title": "CAF variable-packet ALAC indexing, seeking and remux",
     "metrics": [
       "runtime",
@@ -724,7 +724,7 @@
     ]
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/caf_chunks.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_chunks.vive",
     "title": "CAF file and pipe traversal across free chunks and ALAC packets",
     "metrics": [
       "runtime",
@@ -742,7 +742,7 @@
     "scope": "The source study timed open/close with 0, 64 and 4,096 free chunks and ALAC seeks. The fast row checks the actual seekable-header decisions on its 64-chunk sequence."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/caf_fixed.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_fixed.vive",
     "title": "CAF fixed packet count, PCM and IMA4 trimming",
     "metrics": [
       "runtime",
@@ -760,7 +760,7 @@
     "scope": "The fast case reproduces the stereo PCM and IMA4 inferred late-table cases. The original opened those files plus QDM2 and Microsoft ADPCM."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/caf_frames.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_frames.vive",
     "title": "CAF compressed packet frame sizes in registered metadata writes",
     "metrics": [
       "runtime",
@@ -779,7 +779,7 @@
     "scope": "The portable row computes the five frame counts observed in the registered muxer study. FFmpeg metadata setup and output writing are present only in the registered operations."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/caf_cookie.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_cookie.vive",
     "title": "CAF magic-cookie processing on ALAC, FLAC, Opus, AAC and QDM2 inputs",
     "metrics": [
       "runtime",
@@ -799,7 +799,7 @@
     "scope": "The fast case uses the 24-byte original ALAC cookie and verifies all 36 output bytes. The retained original open cohort separately includes FLAC, Opus, AAC-LC, HE-AAC and QDM2."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/caf_info.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_info.vive",
     "title": "CAF metadata open, truncation, buffered copying and borrowed mux writes",
     "metrics": [
       "runtime",
@@ -821,7 +821,7 @@
     "scope": "The registered study opens, copies dictionaries and writes metadata. The portable cases use the 40,000-byte key and 46,000-byte value and the actual 31/1,023-byte public truncation limits, then admit the borrowed dictionary strings."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/caf_channel.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_channel.vive",
     "title": "QuickTime channel layout parsing in CAF open and metadata mux",
     "metrics": [
       "runtime",
@@ -840,7 +840,7 @@
     "scope": "The original nine-pair CAF cohorts include named, bitmap, explicit, real ALAC/QDM2 and wide masks. The fast row runs the actual channel-header planner on four registered layouts."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/ogg_flac_packet.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/ogg_flac_packet.vive",
     "title": "Registered Ogg FLAC seek qualification and chained packet-drain clocks",
     "metrics": [
       "runtime",
@@ -901,7 +901,7 @@
     "scope": "The original eight-profile complete-parser study includes parser allocation, fragment assembly and output accounting. The fast stream replay validates all seven checked state words through 61-byte narrowband, one-byte wideband and complete 1,024-byte chunks. The published integration records the source and public conformance client."
   },
   {
-    "source": "benchmarks/cases/mkv_laces/blocks.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_laces/blocks.vive",
     "title": "Registered Matroska block lacing across Xiph, fixed and EBML packets",
     "metrics": [
       "runtime",
@@ -920,7 +920,7 @@
     "scope": "The portable checked lacing pass runs actual wire blocks from the registered corpus. The original thread-CPU and wall-time pairs include FFmpeg demux, AVPacket delivery and full packet drains."
   },
   {
-    "source": "benchmarks/cases/mkv_fifo/queue.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_fifo/queue.vive",
     "title": "Registered Matroska packet delivery queue and public packet drains",
     "metrics": [
       "runtime",
@@ -936,7 +936,7 @@
     "scope": "The fast replay isolates FIFO policy over retained source units. The historical pairs measure the linked FFmpeg public packet-delivery path."
   },
   {
-    "source": "benchmarks/cases/mkv_frame/acquire.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_frame/acquire.vive",
     "title": "Matroska packet-frame sharing and adoption in registered workers",
     "metrics": [
       "runtime",
@@ -972,7 +972,7 @@
     "scope": "The public 64-KiB and 16-MiB process comparison includes the size decision and complete packet receive/publish path. The fast custody case drives the current shared checked handoff with a common in-memory provider and verifies complete, short and EOF status, stream index, corrupt mask, bytes and offset. The portable size case covers the called sizing policy."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/probe_raw_chunk.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/probe_raw_chunk.vive",
     "title": "Live raw FFprobe throughput and resident memory versus buffered input",
     "metrics": [
       "runtime",
@@ -1014,7 +1014,7 @@
     "scope": "The 1,600-process cohort used the actual THX D-Cinema packet or its decoded six-channel PCM, with 40 paired samples per cell. Fast cases replay the complete small stream and six raw packets of the larger stream, checking each custody action and byte count. FFmpeg allocations, copy work, fractional-clock calculation and mux/AVIO remain in the registered measurement."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/mov_audio_group.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/mov_audio_group.vive",
     "title": "MOV PCM index grouping cached per physical chunk versus per emitted packet",
     "metrics": [
       "runtime",
@@ -1034,7 +1034,7 @@
     "scope": "Recreating the stock five-minute MOV yielded 55 physical chunks of 258,048 frames and a final chunk of 207,360. The two fast schedules make 56 or 14,063 checked calls and account for 57,600,000 bytes. The registered timer constructs actual AVIndexEntries, closes contexts and optionally reads every packet."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/mov_chan_select.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/mov_chan_select.vive",
     "title": "Registered MOV channel atom selection and mux output",
     "metrics": [
       "runtime",
@@ -1052,7 +1052,7 @@
     "scope": "The registered study times seven MOV metadata writers, including original ALAC and QDM2. The fast case uses FFmpeg 8.1.1’s actual 578-word registry and 12-word PCM preferences to select named, bitmap and explicitly ordered layouts. Atom serialization and I/O are covered only by the complete writer."
   },
   {
-    "source": "benchmarks/cases/format_shared/archive/ogg_vorbis_frame.vive",
+    "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/ogg_vorbis_frame.vive",
     "title": "Registered Ogg Vorbis packet drains with native or checked callbacks",
     "metrics": [
       "runtime",

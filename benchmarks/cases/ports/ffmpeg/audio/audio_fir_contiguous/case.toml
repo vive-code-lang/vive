@@ -1,0 +1,14 @@
+source = "benchmarks/cases/ports/ffmpeg/audio/audio_fir_contiguous/block.vive"
+procedure = "common_block"
+description = "Replay 128 real selections of the 32-tap common F32 resampler, including the 441-phase bank and original decoded MP3 source window."
+evidence = "benchmarks/studies/ffmpeg/audio/reports.json and 802e71e6a:ports/ffmpeg/swresample/f32x8.vive"
+
+[[cases]]
+name = "fir-f32-contiguous-mp3"
+shape = "128"
+unit = "output sample"
+units_per_call = 128
+probe_calls = 16
+
+[files]
+"callback.bin" = "benchmarks/cases/ports/ffmpeg/audio/audio_fir_contiguous/callback.bin"

@@ -1,0 +1,76 @@
+import ../../../../../core/bench/slice-bound-sort/host.vive
+import ../std_slice_common/order_input.vive
+import ../std_slice_common/clock.vive
+
+proc select_case in n:word cut:word shape:word rank:word result?:word ok = result err =
+  locals items:Vector<word> i:word value:word pos:word prefix:word lows:word lowx:word pivot:word highs:word highx:word
+  eq n 18446744073709551615 -> clock build
+clock:
+  call slice_elapsed cut result ?
+  return ok
+build:
+  call words_create n items ?
+  set i 0
+fill:
+  lt i n else begin
+  call order_input i n shape value else failed
+  call words_push items value else lost
+  add i i 1
+  jump fill
+begin:
+  call slice_begin 0 -> select select
+select:
+  call words_select_child items cut 1 0 rank else failed
+  call slice_end 0 -> drain drain
+drain:
+  add pos cut rank
+  set prefix 7
+  set lows 0
+  set lowx 0
+  set pivot 0
+  set highs 0
+  set highx 0
+next:
+  call words_pop items value else done
+  sub i i 1
+  lt i cut -> sibling compare
+sibling:
+  mul prefix prefix 33
+  add prefix prefix value
+  jump consumed
+compare:
+  lt i pos -> lower test
+lower:
+  add lows lows value
+  xor lowx lowx value
+  jump consumed
+test:
+  eq i pos -> middle upper
+middle:
+  set pivot value
+  jump consumed
+upper:
+  add highs highs value
+  xor highx highx value
+consumed:
+  drop value
+  jump next
+done:
+  drop items
+  mul result prefix 33
+  add result result lows
+  mul result result 33
+  add result result lowx
+  mul result result 33
+  add result result pivot
+  mul result result 33
+  add result result highs
+  mul result result 33
+  add result result highx
+  return ok
+lost:
+  drop value
+failed:
+  drop items
+  return err
+end

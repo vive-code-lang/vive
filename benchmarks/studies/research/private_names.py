@@ -7,7 +7,7 @@ import subprocess
 
 from .common import ROOT
 from .reference import older_core
-from benchmarks.cases.opt_diagnostics.probe import collect
+from benchmarks.studies.core.optimizer.probe import collect
 
 
 def jobs(out, core, with_checker=True):

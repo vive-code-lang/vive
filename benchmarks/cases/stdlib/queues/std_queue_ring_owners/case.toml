@@ -1,0 +1,56 @@
+source = "core/bench/deque-iteration/ring_owners.vive"
+procedure = "ring_owners_run"
+description = "deque-iteration historical ring_owners_run lifecycle"
+evidence = "core/bench/deque-iteration/README.md"
+cpp_symbol = "run_ring_owners"
+rust_symbol = "run_ring_owners"
+cpp_standard = "c++20"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"src/controls.cpp" = "core/bench/deque-iteration/controls.cpp"
+"src/controls.rs" = "core/bench/deque-iteration/controls.rs"
+"owned-collections/word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+"owned-collections/word_hash.h" = "core/bench/owned-collections/word_hash.h"
+
+[[cases]]
+name = "ring-owners-straight-alternating"
+shape = "straight-alternating"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "ring-owners-wrapped-alternating"
+shape = "wrapped-alternating"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "ring-owners-wrapped-front"
+shape = "wrapped-front"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "ring-owners-wrapped-back"
+shape = "wrapped-back"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "ring-owners-partial-drop"
+shape = "partial-drop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "ring-owners-partial-finish"
+shape = "partial-finish"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

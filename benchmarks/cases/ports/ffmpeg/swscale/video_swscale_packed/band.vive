@@ -1,0 +1,19 @@
+import ../../../../../../ports/ffmpeg/swscale/image.vive
+
+proc packed_band in src:bytes dst:mutbytes mode:word out?:word ok = out err =
+  eq mode 0 -> gray next
+gray:
+  call sws_image src dst 2 6 31 4 31 124 out ?
+  return ok
+next: eq mode 1 -> expand remaining
+expand:
+  call sws_image src dst 4 6 31 4 93 124 out ?
+  return ok
+remaining: eq mode 2 -> compact luma
+compact:
+  call sws_image src dst 6 4 31 4 124 93 out ?
+  return ok
+luma: eq mode 3 ?
+  call sws_image src dst 6 2 31 4 124 31 out ?
+  return ok
+end

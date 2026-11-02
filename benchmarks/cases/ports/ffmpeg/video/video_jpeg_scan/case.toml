@@ -1,0 +1,26 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_jpeg_scan/program.vive"
+procedure = "scan_segment"
+description = "JPEG and JPEG-LS scan unescaping with the exact stuffing positions of retained MXPEG and JPEG-LS FATE inputs."
+evidence = "ports/ffmpeg/mjpeg/mjpeg_tables/scan-timing.tsv; ports/ffmpeg/mjpeg/mjpeg_tables/jpegls-timing.tsv"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"fixtures/scans.tsv" = "benchmarks/cases/ports/ffmpeg/video/video_jpeg_scan/scans.tsv"
+[[cases]]
+name = "mjpeg-scan"
+shape = "mxpeg"
+unit = "512-byte scan crop"
+units_per_call = 1
+probe_calls = 1024
+[[cases]]
+name = "jls-scan-ilv0"
+shape = "ilv0"
+unit = "restart segment"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "jls-scan-ilv1"
+shape = "ilv1"
+unit = "restart segment"
+units_per_call = 1
+probe_calls = 1024

@@ -1,0 +1,32 @@
+source = "benchmarks/cases/ports/ffmpeg/video/video_vp8_coeff/program.vive"
+procedure = "vp8_tokens"
+description = "Original native VP8 coefficient callback with an empty, sparse or later-ending 4×4 block."
+evidence = "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-perf-linux.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"range.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/range.hpp"
+"range.rs" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/range.rs"
+"replay.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/entropy_replay.hpp"
+"mode-table.inc" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/mode-table.inc"
+"tables.bin" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/tables.bin"
+"entropy.bin" = "benchmarks/cases/ports/ffmpeg/video/video_vp8_common/entropy.bin"
+"batches.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/batches.hpp"
+[[cases]]
+name = "vp8-coeff-empty"
+shape = "empty"
+unit = "transform block"
+units_per_call = 1
+probe_calls = 1024
+[[cases]]
+name = "vp8-coeff-sparse"
+shape = "sparse"
+unit = "transform block"
+units_per_call = 1
+probe_calls = 1024
+[[cases]]
+name = "vp8-coeff-dense"
+shape = "dense"
+unit = "transform block"
+units_per_call = 1
+probe_calls = 1024

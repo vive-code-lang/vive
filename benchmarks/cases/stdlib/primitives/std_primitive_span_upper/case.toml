@@ -1,0 +1,23 @@
+source = "core/std/search.vive"
+procedure = "upper_bound"
+description = "Find a upper search position in an offset word span with duplicate runs."
+evidence = "core/bench/read-span/HOST.md"
+cpp = "benchmarks/cases/stdlib/primitives/std_primitive_span_lower/baseline.cpp"
+rust = "benchmarks/cases/stdlib/primitives/std_primitive_span_lower/baseline.rs"
+cpp_symbol = "cpp_span_upper"
+rust_symbol = "rust_span_upper"
+support = ["benchmarks/cases/stdlib/primitives/std_primitive_span_lower/span_admission.hpp", "benchmarks/cases/stdlib/primitives/std_primitive_span_lower/span_admission.rs", "benchmarks/cases/stdlib/primitives/std_primitive_span_lower/search_workload.hpp", "benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.hpp", "benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.rs"]
+
+[[cases]]
+name = "core-span-upper-64"
+shape = "64"
+unit = "search"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "core-span-upper-4096"
+shape = "4096"
+unit = "search"
+units_per_call = 1
+probe_calls = 32768

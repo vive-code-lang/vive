@@ -1,0 +1,25 @@
+source = "core/bench/algorithms/heap.vive"
+procedure = "heap_run"
+description = "Online priority queue with alternating insert/pop and refill. Run identical 384 two-word owned tickets with or without a capacity reservation."
+evidence = "core/bench/algorithms/README.md"
+cpp_symbol = "run_heap"
+rust_symbol = "run_heap"
+cpp = "core/bench/algorithms/controls.cpp"
+rust = "core/bench/algorithms/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "heap-online-growing"
+shape = "growing"
+unit = "owned ticket insertion"
+units_per_call = 384
+probe_calls = 16
+
+[[cases]]
+name = "heap-online-reserved"
+shape = "reserved"
+unit = "owned ticket insertion"
+units_per_call = 384
+probe_calls = 16

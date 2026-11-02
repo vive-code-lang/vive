@@ -1,0 +1,19 @@
+source = "ports/defradb/index_ranker/rank.vive"
+procedure = "rank_select"
+description = "Rank all packed filter indexes using the Rust planner selector's real batch format."
+evidence = "ports/defradb/index_ranker/selector.rs"
+support = ["benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.hpp", "benchmarks/cases/ports/defradb/db_cbor_head/byte_abi.rs"]
+
+[[cases]]
+name = "defradb-rank-four"
+shape = "four-indexes"
+unit = "index selection"
+units_per_call = 1
+probe_calls = 4096
+
+[[cases]]
+name = "defradb-rank-hundred"
+shape = "hundred-indexes"
+unit = "index selection"
+units_per_call = 1
+probe_calls = 64

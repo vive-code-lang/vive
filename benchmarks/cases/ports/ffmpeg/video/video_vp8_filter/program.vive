@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../../ports/ffmpeg/vp8/filter.vive
+proc vp8_edge in img:mutbytes family:word vertical:word outer:word threshold:word interior:word hev:word written?:word ok = written err =
+  locals length:word normal:word along:word edge:word simple:word cap:word n:word
+  le family 3 ?
+  le vertical 1 ?
+  le outer 1 ?
+  le threshold 255 ?
+  le interior 255 ?
+  le hev 255 ?
+  select.eq length family 3 8 16
+  mul n length 8
+  bytes.len cap img
+  le n cap ?
+  select.eq normal vertical 1 length 1
+  select.eq along vertical 1 1 8
+  mul edge normal 4
+  select.eq simple family 0 1 0
+  call vp8_filter_edge img edge normal along length threshold interior hev simple outer written ?
+  return ok
+end

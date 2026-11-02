@@ -1,0 +1,63 @@
+source = "benchmarks/cases/stdlib/slices/std_slice_cached_words/words.vive"
+procedure = "cached_case"
+description = "Stable sort with cached projected word keys"
+evidence = "core/bench/slice-bound-sort/README.md"
+cpp_symbol = "vive_cached_case"
+rust_symbol = "vive_cached_case"
+providers = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
+support = ["benchmarks/cases/stdlib/slices/std_slice_common/scalar.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/resident.hpp", "benchmarks/cases/stdlib/slices/std_slice_common/clock.c"]
+trusted_modules = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.vive"]
+cpp_standard = "c++20"
+
+[files]
+"historical.cpp" = "core/bench/slice-bound-sort/cached_clock.cpp"
+"historical.rs" = "core/bench/slice-bound-sort/cached_clock.rs"
+"order_inputs.rs" = "core/bench/slice-bound-sort/order_inputs.rs"
+
+[[cases]]
+name = "std-slice-cached-words-scattered"
+shape = "scattered"
+unit = "projected resident"
+units_per_call = 496
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-cached-words-repeated"
+shape = "repeated"
+unit = "projected resident"
+units_per_call = 496
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-cached-words-already-ordered"
+shape = "already-ordered"
+unit = "projected resident"
+units_per_call = 496
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-cached-words-equal"
+shape = "equal"
+unit = "projected resident"
+units_per_call = 496
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-cached-words-reverse-order"
+shape = "reverse-order"
+unit = "projected resident"
+units_per_call = 496
+probe_calls = 8
+max_calls = 1024
+
+[[cases]]
+name = "std-slice-cached-words-two-runs"
+shape = "two-runs"
+unit = "projected resident"
+units_per_call = 496
+probe_calls = 8
+max_calls = 1024

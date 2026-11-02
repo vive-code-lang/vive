@@ -1,0 +1,44 @@
+source = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/band.vive"
+procedure = "resize_band"
+description = "Checked FFmpeg resize band with captured stock frame outputs"
+evidence = "ports/ffmpeg/swscale/geometry-timing.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"band.hpp" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/band.hpp"
+"nearest-gray.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/nearest-gray.input"
+"nearest-gray.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/nearest-gray.stock"
+"nearest-rgba.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/nearest-rgba.input"
+"nearest-rgba.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/nearest-rgba.stock"
+"bilinear-gray.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/bilinear-gray.input"
+"bilinear-gray.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/bilinear-gray.stock"
+"bicubic-gray.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/bicubic-gray.input"
+"bicubic-gray.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_resize/bicubic-gray.stock"
+
+[[cases]]
+name = "swscale-resize-nearest-gray"
+shape = "nearest-gray"
+unit = "output pixel"
+units_per_call = 153
+probe_calls = 32
+
+[[cases]]
+name = "swscale-resize-nearest-rgba"
+shape = "nearest-rgba"
+unit = "output pixel"
+units_per_call = 153
+probe_calls = 32
+
+[[cases]]
+name = "swscale-resize-bilinear-gray"
+shape = "bilinear-gray"
+unit = "output pixel"
+units_per_call = 64
+probe_calls = 32
+
+[[cases]]
+name = "swscale-resize-bicubic-gray"
+shape = "bicubic-gray"
+unit = "output pixel"
+units_per_call = 64
+probe_calls = 32

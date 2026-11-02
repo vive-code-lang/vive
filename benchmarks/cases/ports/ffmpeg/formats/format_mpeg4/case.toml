@@ -1,0 +1,19 @@
+source = "ports/ffmpeg/bsf/mpeg4_unpack/wire.vive"
+procedure = "unpack_scan"
+description = "Scan packed MPEG-4 VOP and DivX user-data start codes."
+evidence = "ports/ffmpeg/bsf/mpeg4_unpack/caller-local-timing.tsv"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp","benchmarks/cases/ports/ffmpeg/formats/format_mpeg4/fate_packets.hpp"]
+
+[[cases]]
+name = "mpeg4-packed-scan"
+shape = "packets"
+unit = "packet"
+units_per_call = 1
+probe_calls = 16384
+
+[[cases]]
+name = "mpeg4-packed-original-scan"
+shape = "fate"
+unit = "scan"
+units_per_call = 1
+probe_calls = 1024

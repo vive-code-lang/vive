@@ -1,0 +1,9 @@
+import ../../../../../core/bench/btree-bounds/bounds.vive
+
+proc lifecycle in n:word owned:word h?:word ok = h err =
+  locals mixed:word passes:word
+  set mixed 1
+  set passes 2
+  call bound_sweep n mixed passes owned h ?
+  return ok
+end

@@ -1,0 +1,19 @@
+source = "ports/ffmpeg/bsf/mjpegadump/wire.vive"
+procedure = "mjpega_plan"
+description = "Locate QuickTime MJPEG-A table, frame, and scan offsets."
+evidence = "ports/ffmpeg/bsf/mjpegadump/timing.tsv"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "mjpeg-a-directory"
+shape = "public-packets"
+unit = "packet"
+units_per_call = 1
+probe_calls = 16384
+
+[[cases]]
+name = "mjpeg-a-original-scan"
+shape = "original-baseline"
+unit = "packet"
+units_per_call = 1
+probe_calls = 8192

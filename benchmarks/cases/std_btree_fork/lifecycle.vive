@@ -1,9 +1,0 @@
-import ../../../core/bench/btree-set-algebra/clone_clock.vive
-
-proc fork_union in n:word mode:word out?:word ok = out err =
-  locals scenario:word
-  le mode 1 ?
-  select.eq scenario mode 0 0 24
-  call clone_clock n scenario out ?
-  return ok
-end

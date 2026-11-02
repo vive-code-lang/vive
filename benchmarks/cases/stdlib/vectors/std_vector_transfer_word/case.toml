@@ -1,0 +1,44 @@
+source = "core/bench/vector-transfer/workload.vive"
+procedure = "transfer_word"
+description = "Transfer vector elements by append, split or reservation followed by refill."
+evidence = "core/bench/vector-transfer/README.md"
+cpp_symbol = "run_transfer_word"
+rust_symbol = "run_transfer_word"
+support = ["benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle.hpp"]
+cpp = "benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle_controls.cpp"
+rust = "core/bench/vector-transfer/clock.rs"
+
+[[cases]]
+name = "vector-append-word-spare"
+shape = "vector-append-word-spare"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-append-word-grow"
+shape = "vector-append-word-grow"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-split-word"
+shape = "vector-split-word"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-reserve-word"
+shape = "vector-reserve-word"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4
+
+[[cases]]
+name = "vector-reserve-exact-word"
+shape = "vector-reserve-exact-word"
+unit = "input element"
+units_per_call = 4096
+probe_calls = 4

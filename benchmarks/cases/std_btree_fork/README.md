@@ -1,3 +1,0 @@
-# Forked ordered-set union
-
-The public benchmark caller selects modes 0 and 24 of the historical clone clock. Both build two sets of tagged, individually owned payloads and release both in ascending order. One copies an interleaved union before consuming either side. The other copies each position of an equal-set union for eight items of look-ahead. An independent rank/tag fold checks the complete observable digest at sizes 0, 1, 32 and 128. [Checked clock](../../../core/bench/btree-set-algebra/clone_clock.vive) · [Rust control](../../../core/bench/btree-set-algebra/stock.rs) · [Retained elapsed times](../../../core/bench/btree-set-algebra/results/clones.tsv)

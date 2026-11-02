@@ -1,0 +1,14 @@
+source = "ports/ffmpeg/avformat/packet/read.vive"
+procedure = "ff_packet_read"
+description = "Read and publish an owned raw PCM packet using the registered corruption mask."
+evidence = "5bd5fa15245bd123119377889d669eff42956e7a:ports/ffmpeg/pcm/format/read-linux.json"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp","benchmarks/cases/ports/ffmpeg/formats/format_packet_read/packet_read.h","benchmarks/cases/ports/ffmpeg/formats/format_packet_read/packet_read.c"]
+trusted_modules = ["ports/ffmpeg/avformat/packet/read.vive"]
+providers = ["benchmarks/cases/ports/ffmpeg/formats/format_packet_read/packet_read.c"]
+
+[[cases]]
+name = "pcm-packet-read-custody"
+shape = "44100-stereo"
+unit = "packet"
+units_per_call = 1
+probe_calls = 2048

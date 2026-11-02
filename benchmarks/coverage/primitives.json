@@ -29,7 +29,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_primitive_common/study.py",
+        "benchmarks/cases/stdlib/primitives/std_primitive_common/study.py",
         "utf8"
       ]
     }
@@ -251,7 +251,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_primitive_common/study.py",
+        "benchmarks/cases/stdlib/primitives/std_primitive_common/study.py",
         "packed-bytes"
       ]
     }
@@ -285,7 +285,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_primitive_common/study.py",
+        "benchmarks/cases/stdlib/primitives/std_primitive_common/study.py",
         "packed-lookup"
       ]
     }
@@ -486,7 +486,7 @@
       "cwd": ".",
       "argv": [
         "python3",
-        "benchmarks/cases/std_primitive_common/study.py",
+        "benchmarks/cases/stdlib/primitives/std_primitive_common/study.py",
         "md5"
       ]
     }

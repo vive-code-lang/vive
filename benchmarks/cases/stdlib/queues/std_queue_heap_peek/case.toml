@@ -1,0 +1,54 @@
+source = "core/bench/heap-peek-mut/heap_edit.vive"
+procedure = "heap_edit_clock"
+description = "heap-peek-mut historical heap_edit_clock lifecycle"
+evidence = "core/bench/heap-peek-mut/README.md"
+cpp_symbol = "run_heap_edit"
+rust_symbol = "bench_heap_edit"
+cpp = "benchmarks/cases/stdlib/queues/std_queue_common/heap_edit.cpp"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/element.hpp"
+"src/stock.rs" = "core/bench/heap-peek-mut/stock.rs"
+
+[[cases]]
+name = "heap-peek-inspect"
+shape = "inspect"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-peek-lower-rank"
+shape = "lower-rank"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-peek-raise-rank"
+shape = "raise-rank"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-peek-alternate-pop"
+shape = "alternate-pop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-peek-pop"
+shape = "pop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-peek-build-drop"
+shape = "build-drop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

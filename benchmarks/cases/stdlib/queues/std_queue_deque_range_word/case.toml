@@ -1,0 +1,147 @@
+source_builder = "source.py"
+providers = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+support = ["benchmarks/cases/stdlib/queues/std_queue_common/region.c"]
+trusted_modules = ["benchmarks/cases/stdlib/queues/std_queue_common/region.vive"]
+source = "core/bench/deque-range/resident/workload.vive"
+procedure = "range_word"
+description = "Batch 64 range queries on one prepared queue with distinct resident pivots; mark query time only."
+evidence = "core/bench/deque-range/README.md"
+cpp_symbol = "run_range_word"
+rust_symbol = "run_ranges"
+cpp = "benchmarks/cases/stdlib/queues/std_queue_common/range.cpp"
+rust = "benchmarks/cases/stdlib/queues/std_queue_common/range.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"region.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/stdlib/queues/std_queue_common/region.rs"
+"element.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/element.hpp"
+"src/stock.rs" = "core/bench/deque-range/resident/stock.rs"
+
+[[cases]]
+name = "deque-range-word-index-straight"
+shape = "index-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-index-wrapped"
+shape = "index-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-empty-straight"
+shape = "empty-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-empty-wrapped"
+shape = "empty-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-singleton-straight"
+shape = "singleton-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-singleton-wrapped"
+shape = "singleton-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-cross-run-straight"
+shape = "cross-run-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-cross-run-wrapped"
+shape = "cross-run-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-interior-front-straight"
+shape = "interior-front-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-interior-front-wrapped"
+shape = "interior-front-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-interior-back-straight"
+shape = "interior-back-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-interior-back-wrapped"
+shape = "interior-back-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-interior-alternating-straight"
+shape = "interior-alternating-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-interior-alternating-wrapped"
+shape = "interior-alternating-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-whole-straight"
+shape = "whole-straight"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-range-word-whole-wrapped"
+shape = "whole-wrapped"
+unit = "resident query"
+units_per_call = 64
+probe_calls = 16
+max_calls = 512

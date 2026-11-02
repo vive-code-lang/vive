@@ -1,0 +1,17 @@
+source = "ports/ffmpeg/wav_container.vive"
+procedure = "wav_swap_pcm"
+cpp_standard = "c++20"
+cpp_symbol = "vive_entry"
+rust_symbol = "vive_entry"
+description = "Permute the three bytes of every packed big-endian 24-bit PCM sample into WAVE order."
+evidence = "ports/ffmpeg/wav_container.vive"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+
+[[cases]]
+name = "opt-pcm24-swap"
+shape = "64"
+unit = "24-bit sample"
+units_per_call = 64
+probe_calls = 2048

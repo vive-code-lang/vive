@@ -1,0 +1,55 @@
+source_builder = "source.py"
+source = "core/bench/heap-retain/lifecycle.vive.in"
+procedure = "retain_owner"
+description = "heap-retain historical retain_owner lifecycle"
+evidence = "core/bench/heap-retain/README.md"
+cpp_symbol = "run_retain_owner"
+rust_symbol = "run_retain_owner"
+cpp = "benchmarks/cases/stdlib/queues/std_queue_common/heap_retain.cpp"
+rust = "core/bench/heap-retain/clock.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/element.hpp"
+
+[[cases]]
+name = "heap-retain-owner-build-drop"
+shape = "build-drop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-owner-keep-all"
+shape = "keep-all"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-owner-remove-all"
+shape = "remove-all"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-owner-keep-half"
+shape = "keep-half"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-owner-remove-sparse"
+shape = "remove-sparse"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-owner-keep-sparse"
+shape = "keep-sparse"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

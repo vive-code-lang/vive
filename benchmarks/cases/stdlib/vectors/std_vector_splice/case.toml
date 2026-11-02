@@ -1,0 +1,33 @@
+source = "core/bench/vector-splice/measure.vive"
+source_builder = "source.py"
+procedure = "splice_words"
+description = "Replace a bounded vector range and digest both the removed sequence and final contents."
+evidence = "core/bench/vector-splice/README.md"
+cpp_symbol = "cpp_vector_splice"
+rust_symbol = "bench_vector_splice"
+cpp = "benchmarks/cases/stdlib/vectors/std_vector_common/predicates.cpp"
+support = ["benchmarks/cases/stdlib/vectors/std_vector_common/lifecycle.hpp", "benchmarks/cases/stdlib/vectors/std_vector_common/markers.c"]
+
+[files]
+"measure.rs" = "core/bench/vector-splice/measure.rs"
+
+[[cases]]
+name = "vector-splice-middle-one"
+shape = "vector-splice-middle-one"
+unit = "input element"
+units_per_call = 65536
+probe_calls = 2
+
+[[cases]]
+name = "vector-splice-grow"
+shape = "vector-splice-grow"
+unit = "input element"
+units_per_call = 65536
+probe_calls = 2
+
+[[cases]]
+name = "vector-splice-remove"
+shape = "vector-splice-remove"
+unit = "input element"
+units_per_call = 65536
+probe_calls = 2

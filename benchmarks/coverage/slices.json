@@ -451,16 +451,16 @@
     "scope": "The quick cases preserve the timed suffix sort and complete stable-order digest, including single-projection and tied keys."
   },
   {
-    "source": "benchmarks/cases/std_slice_extrema/README.md",
+    "source": "benchmarks/cases/stdlib/slices/std_slice_extrema/README.md",
     "title": "Indexed and carried slice extrema over varying subranges",
     "metrics": [
       "runtime",
       "allocation"
     ],
     "evidence": [
-      "benchmarks/cases/std_slice_extrema/evidence/carried-ratios.tsv",
-      "benchmarks/cases/std_slice_extrema/evidence/indexed-ratios.tsv",
-      "benchmarks/cases/std_slice_extrema/evidence/allocations.json"
+      "benchmarks/cases/stdlib/slices/std_slice_extrema/evidence/carried-ratios.tsv",
+      "benchmarks/cases/stdlib/slices/std_slice_extrema/evidence/indexed-ratios.tsv",
+      "benchmarks/cases/stdlib/slices/std_slice_extrema/evidence/allocations.json"
     ],
     "cases": [
       "std-slice-extrema-full-prefix",

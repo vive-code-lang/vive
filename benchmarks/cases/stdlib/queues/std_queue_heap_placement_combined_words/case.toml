@@ -1,0 +1,40 @@
+source_builder = "source.py"
+source = "core/bench/heap-append/append_words.vive"
+procedure = "append_words_run"
+description = "Apply the archived combined policy to checked heap append and run the same input, observer and controls as ordinary heap append."
+evidence = "core/bench/heap-append/README.md"
+cpp_symbol = "run_append_words"
+rust_symbol = "run_append_words"
+cpp = "core/bench/heap-append/controls.cpp"
+rust = "core/bench/heap-append/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/stdlib/queues/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "heap-placement-combined-words-equal-halves"
+shape = "equal-halves"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16
+
+[[cases]]
+name = "heap-placement-combined-words-small-donor"
+shape = "small-donor"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16
+
+[[cases]]
+name = "heap-placement-combined-words-small-receiver"
+shape = "small-receiver"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16
+
+[[cases]]
+name = "heap-placement-combined-words-reserved-small-receiver"
+shape = "reserved-small-receiver"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16

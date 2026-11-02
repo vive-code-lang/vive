@@ -1,0 +1,19 @@
+source = "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_info.vive"
+procedure = "caf_info_text"
+description = "Consume CAF metadata across AVIO windows while retaining 31 key or 1023 value bytes."
+evidence = "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info_cost.json"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp","benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs","benchmarks/cases/ports/ffmpeg/formats/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "caf-info-long-key"
+shape = "key"
+unit = "string"
+units_per_call = 1
+probe_calls = 128
+
+[[cases]]
+name = "caf-info-long-value"
+shape = "value"
+unit = "string"
+units_per_call = 1
+probe_calls = 128
