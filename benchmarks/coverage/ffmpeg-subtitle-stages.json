@@ -232,5 +232,31 @@
         "subtitle-sami"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-subtitle-srt-decimal",
+    "source": "FFmpeg registered SRT styled decimal formatting inside the registered encoder",
+    "title": "SRT styled decimal formatting inside the registered encoder",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/srt-decimal/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/srt-decimal/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/srt-decimal/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/srt-decimal/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered sRT styled decimal formatting inside the registered encoder. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-srt-decimal"
+      ]
+    }
   }
 ]
