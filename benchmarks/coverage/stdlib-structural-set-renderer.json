@@ -1,0 +1,37 @@
+[
+  {
+    "id": "stdlib-structural-set-renderer-clock",
+    "source": "core/bench/owned-collections/set.vive",
+    "title": "Structural owning-set renderer and held malloc clock",
+    "metrics": [
+      "complete set lifecycle elapsed nanoseconds",
+      "paired four-role order statistics",
+      "16-byte payload allocations",
+      "malloc, calloc, initial realloc, resize and free calls",
+      "allocation call sites and object symbol extents"
+    ],
+    "evidence": [
+      "890b83c3f:core/bench/owned-collections/set.vive",
+      "ba754bdd8:core/Vive/Values/KeyLower.lean",
+      "890b83c3f:core/bench/owned-collections/oracle.py",
+      "890b83c3f:core/bench/owned-vector/driver.c",
+      "benchmarks/studies/stdlib/structural_set_renderer/history.json.gz",
+      "benchmarks/studies/stdlib/structural_set_renderer/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "The exact scalar/structural owning-key compiler experiment, its checked, Rust and Clang++ lifecycle controls, and the separately linked held-malloc objects. The full source clock retains all 768 timed child positions at 4,096 and 65,536 records with reserved and unreserved backing.",
+    "requires": [
+      "Linux x86-64, Clang/Clang++ 18, Rust 1.88.0, Lean 4.19.0 and glibc"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/structural_set_renderer/run.py"
+      ]
+    }
+  }
+]
