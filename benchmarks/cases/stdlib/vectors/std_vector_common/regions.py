@@ -262,7 +262,7 @@ def main():
     if args.instructions and (platform.system() != "Linux" or not shutil.which("valgrind")):
         cli.error("--instructions needs Linux Valgrind and its callgrind.h development header")
     with tempfile.TemporaryDirectory(prefix="vive-vector-region-") as scratch:
-        out = args.out.resolve() if args.out else Path(scratch)
+        out = (args.out or Path(scratch)).resolve()
         out.mkdir(parents=True, exist_ok=True)
         build = Build(out, args)
         if args.study in ("flatten", "splice"):
