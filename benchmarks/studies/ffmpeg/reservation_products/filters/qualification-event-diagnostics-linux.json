@@ -577,7 +577,8 @@
         "case": "git-320x180-yuv420p-default-held1",
         "output_bytes": 172800
       }
-    ]
+    ],
+    "issue": "https://github.com/vive-code-lang/vive/issues/238"
   },
   "adelay": {
     "case": "git-dblp-2048-4096-Ir",
