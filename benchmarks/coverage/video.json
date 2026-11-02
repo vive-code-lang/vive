@@ -2540,5 +2540,32 @@
         "benchmarks/studies/ffmpeg/reservation_products/video/mjpeg_cli_artifacts.py"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-png-encoder-workspace",
+    "source": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:ports/ffmpeg/results/png/standalone/png_encode-macos.json",
+    "title": "Live standalone PNG encoder workspace on ordinary and Adam7 multi-IDAT images",
+    "metrics": [
+      "adapter_workspace_bytes",
+      "idat_chunks",
+      "filtered_bytes",
+      "complete_rgba_bytes"
+    ],
+    "cases": [],
+    "evidence": [
+      "46e7f1c01:ports/ffmpeg/png_encode_driver.c",
+      "46e7f1c01:ports/ffmpeg/png_output.c",
+      "46e7f1c01:ports/ffmpeg/png_encode_check.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/png_workspace.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/png-encoder-workspace.json.gz"
+    ],
+    "scope": "The original allocation hook records the actual size passed to malloc and checks exclusive residence and release. Both issuers encode the same seeded 257×91 RGBA image with Paeth in ordinary and Adam7 order. Independent scanlines, an 8.1.1 PNG reference and complete decoded pixels qualify each result.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/png_workspace.py"
+      ]
+    }
   }
 ]
