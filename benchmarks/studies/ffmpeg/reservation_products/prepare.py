@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Restore a reserved port's source roles and build the products used by its bounded receiver."""
 import argparse
-from contextlib import contextmanager
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -15,17 +13,10 @@ HERE=Path(__file__).resolve().parent
 FFMPEG=HERE.parent
 ROOT=FFMPEG.parents[2]
 sys.path[:0]=[str(FFMPEG),str(ROOT)]
+from benchmarks.toolchain_sources import issuer_lock
 from benchmarks.studies.ffmpeg.prepare import stage_snapshot
 from model import cache_path
 from reservation_products import studies
-
-
-@contextmanager
-def issuer_lock(target):
-    target.parent.mkdir(parents=True,exist_ok=True)
-    with (target.parent/(target.name+'.lock')).open('a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
-        yield
 
 
 def source_patches(directory,record):
@@ -35,6 +26,9 @@ def source_patches(directory,record):
 
 def stage_named_source(repo, target, manifest, *, with_ffmpeg):
     record = json.loads(manifest.read_text())
+    revision = target/'revision'
+    if revision.is_file() and revision.read_text().strip() == record['revision']:
+        return target
     with issuer_lock(target):
         return stage_snapshot(repo, target.parent, target.name, record['base'], record,
                               with_ffmpeg=with_ffmpeg, patches=source_patches(manifest.parent, record))

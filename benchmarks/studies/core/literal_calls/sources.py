@@ -1,21 +1,20 @@
 """Restore the original compiler and the two actual N64 source forms from public Git inputs."""
-import io
 import os
 import re
 from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 FFMPEG = ROOT / 'benchmarks/studies/ffmpeg'
 sys.path[:0] = [str(ROOT), str(FFMPEG)]
+from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
 from benchmarks.studies.ffmpeg.prepare import stage_snapshot
 from reservation_products import studies
-from reservation_products.prepare import issuer_lock, source_patches
+from reservation_products.prepare import source_patches
 
 PARENT = '1ff4112a6fe0412c58d6c8634db397f5e8f472b7'
 CANDIDATE = 'f744557e516a3ba40911775641bc1200f876ddf9'
@@ -28,12 +27,6 @@ CASES = {'unrolled': (N64, PROCEDURE), 'factored': (N64, PROCEDURE),
          'resource': ('core/bench/resource/fault-stack/frame-occupancy.vive', 'call_transfer'),
          'http-header': ('ports/defradb/natural_http/response.vive', 'natural_http_response_header'),
          'http-response': ('ports/defradb/natural_http/response.vive', 'natural_http_response')}
-
-
-def archive(repo, pin, paths, destination):
-    data = subprocess.check_output(['git', '-C', repo, 'archive', pin, '--', *paths])
-    with tarfile.open(fileobj=io.BytesIO(data)) as files:
-        files.extractall(destination, filter='data')
 
 
 def tree(repo, cache, storage):
@@ -63,21 +56,6 @@ def tree(repo, cache, storage):
                         src.write_text(re.sub(r'(?m)^import storage[ \t]*\n', '', text))
             out.rename(target)
     return target
-
-
-def prepare_core(repo, cache, pin):
-    target = cache / 'issuers' / pin
-    with issuer_lock(target):
-        if not target.is_dir():
-            top = subprocess.check_output(['git', '-C', repo, 'ls-tree', '--name-only', pin + ':core'], text=True).splitlines()
-            paths = ['core/' + n for n in top if n.endswith(('.lean', '.toml', '.json')) or n in ('Vive','runtime','std','lean-toolchain')]
-            with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
-                source = Path(scratch) / 'source'; source.mkdir()
-                archive(repo, pin, paths, source)
-                revision = subprocess.check_output(['git', '-C', repo, 'rev-parse', pin], text=True)
-                (source / 'revision').write_text(revision)
-                source.rename(target)
-    return target / 'core'
 
 
 def arguments(parser):
