@@ -4,7 +4,7 @@
 
 The ordinary quick start builds the case's native driver and three libraries, checks its outputs and times eight balanced blocks. Both hosts began with the current Core compiler already built. On this run, `./benchmarks/bench run compact-mixed --quick --out "$OUT"` took **1.57 s on the Xeon Platinum 8573C** and **8.22 s on the Apple M5 Max**. [Measured checkout](https://github.com/vive-code-lang/vive/tree/a25ef68ca42213323bc8b14fd9a54aacc9882e2c) · [Both hosts' toolchains, timings and witnesses](2113/developer-quick-start.json.gz)
 
-Running `./benchmarks/bench diagnose compact-mixed --out "$OUT"` produced the Vive, Clang C++ and Rust disassemblies in 0.095 s on Linux and 0.317 s on macOS. On Linux, `./benchmarks/bench replay compact-mixed --built "$OUT" --arm rust --calls 8 --seed 71` took 0.056 s and returned checksum `9689079785657621856`. The benchmark module's 19 tests took 1.35 s on the same Linux host. [Commands and prerequisites](../../../README.md)
+Running `./benchmarks/bench diagnose compact-mixed --out "$OUT"` produced the Vive, Clang C++ and Rust disassemblies in 0.095 s on Linux and 0.317 s on macOS. The command `./benchmarks/bench replay compact-mixed --built "$OUT" --arm rust --calls 8 --seed 71` returned checksum `9689079785657621856` on both hosts in 0.056 s on Linux and 0.073 s on macOS. All 19 module tests passed in 1.35 s on Linux. The Mac ran the same target in 2.42 s, passing 18 tests and skipping one Linux-specific fixture. The Mac replay and module target used the later runner at `391587a8d`. [Commands and prerequisites](../../../README.md)
 
 ## Complete 2,113-input run
 
