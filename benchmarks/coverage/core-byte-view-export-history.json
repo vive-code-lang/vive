@@ -1,0 +1,33 @@
+[
+  {
+    "id": "core-byte-view-export-instructions",
+    "source": "benchmarks/studies/core/byte_view_exports/run.py",
+    "title": "Byte-view proof cost for six whole compiler exports",
+    "metrics": [
+      "whole-compiler guest instructions",
+      "generated C bytes",
+      "Clang object bytes",
+      "generated C and object equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/byte_view_exports/README.md",
+      "benchmarks/studies/core/byte_view_exports/originals.json.gz",
+      "benchmarks/studies/core/byte_view_exports/first-proof.patch",
+      "benchmarks/studies/core/byte_view_exports/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/core/byte-view-exports/exports.json.gz"
+    ],
+    "cases": [],
+    "scope": "Use six source closures and their original public or experimental compiler revisions. Count each whole nativeC invocation and compile its emitted C with Clang 18 in the four-process stock, selected, selected, stock order for each of two treatments.",
+    "requires": [
+      "Linux x86-64 and prepared products as described in benchmarks/studies/core/byte_view_exports/README.md"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/byte_view_exports/run.py",
+        "run"
+      ]
+    }
+  }
+]
