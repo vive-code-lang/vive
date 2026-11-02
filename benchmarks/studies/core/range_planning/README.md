@@ -99,3 +99,5 @@ Use the same paired runner with `--stage identity` to compare word propagation a
 ```
 
 `record-field` and `png-copy` measure the copy-free path. `record-copy-join` tests a remaining-length guard forwarded through two branches. `selected-copies` compares two words whose original sources can differ across the join. `av1-header` measures the FFmpeg port’s sized OBU reader with real calls, copies and error exits. Use `--case NAME --phase pass` for a short iteration.
+
+The [M5 Max comparison](../../../results/2026-11-02-word-identity/README.md) retains both seeds, optimizer decisions and native qualification.
