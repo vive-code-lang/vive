@@ -23,3 +23,9 @@ Select `git-initial-encoder-rgb24` or any corresponding `initial-` job to includ
 The source snapshots preserve the initial b7007e8e port, the cc0ed7c7 cache repair and the 369e0053 checked driver. Three ordered patches stage only the required project sources from public Git. The earlier uncommitted whole-payload, inlining and projected-row experiments have their original observations and accepted-group denominators in the history record. The two installed callbacks and their same-object relink have live public-source replays. [Historical measurements](history.json) · [Build and source roles](study.json) · [Fresh qualification](qualification.json)
 
 The original Core and test-client contributions use the project license. The PCX port and upstream-derived patches retain their original FFmpeg notices. The public stager includes the project license and the FFmpeg license directory with each recovered port.
+
+The Linux layout diagnostic links the previous and selected registrations against the same SDK. It places `pcx_encode_frame` and `vive_pcx_pack_line` at the same addresses in both programs and repeats the comparison at four alignments. All packets are compared with stock. The shipped selected/previous wall ratio was 1.233×. The four matched-address ratios were 0.941×, 0.997×, 1.003× and 0.997×. The separate instruction profile identifies the checked RLE work against stock. The independent six-round confirmation measured 1.201× in the shipped layout and 0.991–1.061× at the matched placements. [Qualified placements](qualification.json) · [RGB24 performance issue #173](https://github.com/vive-code-lang/vive/issues/173)
+
+```sh
+python3 benchmarks/studies/ffmpeg/reservation_products/images/pcx/layout.py --cache "$CACHE" --out /tmp/pcx-layout
+```

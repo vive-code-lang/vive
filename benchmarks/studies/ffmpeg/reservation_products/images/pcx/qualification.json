@@ -2848,5 +2848,173 @@
         }
       }
     }
+  },
+  "matched_code_addresses": {
+    "operation": "registered 640\u00d796 RGB24 encoder, eight frames",
+    "qualified_packet_bytes": 147788,
+    "all_complete_packet_checks": 130,
+    "warmups_per_arm_per_layout": 1,
+    "paired_rounds_per_layout": 12,
+    "rows": [
+      {
+        "layout": "original",
+        "addresses": null,
+        "selected_over_previous": {
+          "wall_ns": 1.2333812605611731,
+          "cpu_ns": 1.2062636467682533
+        }
+      },
+      {
+        "layout": "matched-0",
+        "addresses": {
+          "previous": {
+            "pcx_encode_frame": 10485760,
+            "vive_pcx_pack_line": 11534336
+          },
+          "selected": {
+            "pcx_encode_frame": 10485760,
+            "vive_pcx_pack_line": 11534336
+          }
+        },
+        "selected_over_previous": {
+          "wall_ns": 0.9407296294332526,
+          "cpu_ns": 0.9502441998850573
+        }
+      },
+      {
+        "layout": "matched-16",
+        "addresses": {
+          "previous": {
+            "pcx_encode_frame": 10485776,
+            "vive_pcx_pack_line": 11534352
+          },
+          "selected": {
+            "pcx_encode_frame": 10485776,
+            "vive_pcx_pack_line": 11534352
+          }
+        },
+        "selected_over_previous": {
+          "wall_ns": 0.99661866300247,
+          "cpu_ns": 0.9987876649469591
+        }
+      },
+      {
+        "layout": "matched-32",
+        "addresses": {
+          "previous": {
+            "pcx_encode_frame": 10485792,
+            "vive_pcx_pack_line": 11534368
+          },
+          "selected": {
+            "pcx_encode_frame": 10485792,
+            "vive_pcx_pack_line": 11534368
+          }
+        },
+        "selected_over_previous": {
+          "wall_ns": 1.0029055552953432,
+          "cpu_ns": 1.0016443327340467
+        }
+      },
+      {
+        "layout": "matched-48",
+        "addresses": {
+          "previous": {
+            "pcx_encode_frame": 10485808,
+            "vive_pcx_pack_line": 11534384
+          },
+          "selected": {
+            "pcx_encode_frame": 10485808,
+            "vive_pcx_pack_line": 11534384
+          }
+        },
+        "selected_over_previous": {
+          "wall_ns": 0.9971665324483673,
+          "cpu_ns": 1.002590663086116
+        }
+      }
+    ],
+    "public_replay_confirmation": {
+      "paired_rounds_per_layout": 6,
+      "all_complete_packet_checks": 70,
+      "rows": [
+        {
+          "layout": "shipped",
+          "addresses": null,
+          "selected_over_previous": {
+            "wall_ns": 1.2007317437483767,
+            "cpu_ns": 1.1868623372249587
+          }
+        },
+        {
+          "layout": "matched-0",
+          "addresses": {
+            "previous": {
+              "pcx_encode_frame": 10485760,
+              "vive_pcx_pack_line": 11534336
+            },
+            "selected": {
+              "pcx_encode_frame": 10485760,
+              "vive_pcx_pack_line": 11534336
+            }
+          },
+          "selected_over_previous": {
+            "wall_ns": 0.9908500791587604,
+            "cpu_ns": 0.9769129220250856
+          }
+        },
+        {
+          "layout": "matched-16",
+          "addresses": {
+            "previous": {
+              "pcx_encode_frame": 10485776,
+              "vive_pcx_pack_line": 11534352
+            },
+            "selected": {
+              "pcx_encode_frame": 10485776,
+              "vive_pcx_pack_line": 11534352
+            }
+          },
+          "selected_over_previous": {
+            "wall_ns": 1.0157474515902731,
+            "cpu_ns": 1.011120487737669
+          }
+        },
+        {
+          "layout": "matched-32",
+          "addresses": {
+            "previous": {
+              "pcx_encode_frame": 10485792,
+              "vive_pcx_pack_line": 11534368
+            },
+            "selected": {
+              "pcx_encode_frame": 10485792,
+              "vive_pcx_pack_line": 11534368
+            }
+          },
+          "selected_over_previous": {
+            "wall_ns": 0.9949887691228223,
+            "cpu_ns": 0.9949723658470859
+          }
+        },
+        {
+          "layout": "matched-48",
+          "addresses": {
+            "previous": {
+              "pcx_encode_frame": 10485808,
+              "vive_pcx_pack_line": 11534384
+            },
+            "selected": {
+              "pcx_encode_frame": 10485808,
+              "vive_pcx_pack_line": 11534384
+            }
+          },
+          "selected_over_previous": {
+            "wall_ns": 1.0613200597563293,
+            "cpu_ns": 1.0470078051450367
+          }
+        }
+      ]
+    },
+    "issue": "https://github.com/vive-code-lang/vive/issues/173"
   }
 }
