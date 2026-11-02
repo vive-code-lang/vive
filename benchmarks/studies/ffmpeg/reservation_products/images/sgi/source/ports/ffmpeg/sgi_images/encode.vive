@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+resource SgiPacket read owner:word
+private foreign trusted nounwind proc project c ff_sgi_input in job:word active:word height:word ok = err =
+private foreign trusted nounwind proc acquire c ff_sgi_get_packet in job:word capacity:word scratch:word code?:word ok = err = code
+private foreign trusted nounwind proc header c ff_sgi_header in job:word w:word h:word channels:word unit:word rle:word ok = err =
+private foreign trusted nounwind proc row c ff_sgi_encode_row in job:word y:word at:word w:word unit:word channels:word z:word little:word rle:word index:word rows:word after?:word ok = after err =
+private foreign trusted nounwind proc publish c ff_sgi_publish_packet in job:word size:word ok = err =
+private foreign trusted nounwind proc discard c ff_sgi_discard_packet in job:word ok = err =
+
+proc sgi_encode_frame in job:word w:word h:word channels:word unit:word little:word rle:word invalid:word code?:word ok = code err =
+  locals at?:word maximum?:word active:word scratch:word rows:word z:word y:word index:word next?:word owner:word packet:SgiPacket
+  call sgi_layout w h channels unit rle at maximum else bad
+  mul scratch w unit
+  mul active scratch channels
+  call project job active h else bad
+  select.eq scratch rle 0 0 scratch
+  call acquire job maximum scratch code else done
+  set owner job
+  pack packet owner
+  call header job w h channels unit rle else cancel
+  mul rows h channels
+  set z 0
+  set index 0
+plane: eq z channels -> complete begin
+begin: set y h
+scan: sub y y 1
+  call row job y at w unit channels z little rle index rows next else cancel
+  set at next
+  drop next
+  add index index 1
+  eq y 0 -> next_plane scan
+next_plane: add z z 1
+  jump plane
+complete: set code 0
+  unpack packet owner
+  call publish owner at -> done done
+cancel: unpack packet owner
+  set code invalid
+  call discard owner -> done done
+bad: set code invalid
+done: return ok
+end

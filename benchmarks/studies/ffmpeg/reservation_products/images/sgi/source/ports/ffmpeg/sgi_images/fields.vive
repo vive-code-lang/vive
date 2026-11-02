@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_ranges.vive
+
+bytefields SgiHeader 512 magic:u16be@0 storage:u8@2 precision:u8@3 dimensions:u16be@4 width:u16be@6 height:u16be@8 channels:u16be@10 maximum:u32be@16
+
+proc sgi_header in packet:bytes w?:word h?:word channels?:word unit?:word rle?:word ok = w h channels unit rle err =
+  locals size:word magic:word dim:word
+  stage results
+  bytes.len size packet
+  le SgiHeader.extent size ?
+  bytes.read magic packet SgiHeader.magic ?
+  eq magic 474 ?
+  bytes.read rle packet SgiHeader.storage ?
+  le rle 1 ?
+  bytes.read unit packet SgiHeader.precision ?
+  eq unit 1 -> dims wide
+wide: eq unit 2 ?
+dims: bytes.read dim packet SgiHeader.dimensions ?
+  eq dim 2 -> shape multi
+multi: eq dim 3 ?
+shape: bytes.read w packet SgiHeader.width ?
+  bytes.read h packet SgiHeader.height ?
+  bytes.read channels packet SgiHeader.channels ?
+  eq channels 1 -> done colors
+colors: eq channels 3 -> done rgba
+rgba: eq channels 4 ?
+done: return ok
+end
+
+proc sgi_dimensions in w:word h:word ok = err =
+  lt 0 w ?
+  le w 65535 ?
+  lt 0 h ?
+  le h 65535 ?
+  return ok
+end
+
+# Verbatim samples are planar. Compressed images have two big-endian u32
+# tables, recording the offset and byte count for each channel's bottom-up rows.
+proc sgi_layout in w:word h:word channels:word unit:word rle:word start?:word maximum?:word ok = start maximum err =
+  locals rows:word total:word
+  stage results
+  call sgi_dimensions w h ?
+  mul rows h channels
+  mul total rows w
+  mul total total unit
+  set start SgiHeader.extent
+  eq rle 0 -> size tables
+tables: shl maximum rows 3
+  add start start maximum
+  shl total total 1
+size: add maximum start total
+  le maximum 0x7fffffbf ?
+  return ok
+end
+
+proc sgi_start_image in dst:mutbytes w:word h:word channels:word unit:word rle:word ok = err =
+  locals dim:word max:word
+  call byte_fill dst 0 SgiHeader.extent 0 ?
+  bytes.write dst SgiHeader.magic 474 ?
+  bytes.write dst SgiHeader.storage rle ?
+  bytes.write dst SgiHeader.precision unit ?
+  select.eq dim channels 1 2 3
+  bytes.write dst SgiHeader.dimensions dim ?
+  bytes.write dst SgiHeader.width w ?
+  bytes.write dst SgiHeader.height h ?
+  bytes.write dst SgiHeader.channels channels ?
+  select.eq max unit 1 255 65535
+  bytes.write dst SgiHeader.maximum max ?
+  return ok
+end

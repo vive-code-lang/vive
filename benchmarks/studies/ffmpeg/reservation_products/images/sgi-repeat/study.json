@@ -1,0 +1,27 @@
+{
+  "id": "sgi-repeat",
+  "title": "SGI repeat decoding at fixed linked addresses",
+  "foundation": "sgi",
+  "port": "sgi_images",
+  "scope": "400 calls per synthetic RLE input, 128 per FATE image; four equal-address linked programs. Normal selected SGI registers and the original six-file and pipe transcodes.",
+  "observers": {
+    "registered": "400 calls per synthetic RLE input, 128 per FATE image; four equal-address linked programs.",
+    "installed": "Normal selected SGI registers and the original six-file and pipe transcodes."
+  },
+  "source_revision": "074bfb9ee99bb218152e23902eb3475747017df8",
+  "original_core": "51cc2bed86a2f47908636470682629cc1a4f073f",
+  "arms": {
+    "base": "controls/base",
+    "split": "controls/split",
+    "blocks64": "controls/blocks64",
+    "standardhybrid": "controls/standardhybrid"
+  },
+  "sources": {
+    "variants": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "074bfb9ee99bb218152e23902eb3475747017df8",
+      "files": [],
+      "directory": "changes"
+    }
+  }
+}

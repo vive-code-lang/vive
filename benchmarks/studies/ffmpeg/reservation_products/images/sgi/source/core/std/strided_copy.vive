@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import byte_ranges.vive
+import strided_disjoint.vive
+
+# A signed-pitch read can span two immutable regions separated by an
+# inaccessible interval. Empty rows require no storage. An empty suffix
+# describes the ordinary case of one contiguous allocation.
+proc byte_rows_readable in first:word prefix_len:word suffix_at:word suffix_len:word width:word rows:word pitch:word ok = err =
+  locals extent:word fits?:word low:word step:word distance:word gap:word active_width:word active_rows:word relation?:word
+  eq width 0 -> done count
+count: eq rows 0 -> done storage
+storage: eq suffix_len 0 -> single split
+single: call byte_rows_within first prefix_len width rows pitch fits ?
+  eq fits 1 ?
+  return ok
+split: le prefix_len suffix_at ?
+  add extent suffix_at suffix_len
+  le suffix_at extent ?
+  call byte_rows_within first extent width rows pitch fits ?
+  eq fits 1 ?
+  set low first
+  set step pitch
+  lt pitch 0x8000000000000000 -> grid descending
+descending: sub step 0 pitch
+  sub distance rows 1
+  mul distance distance step
+  sub low first distance
+grid: set active_width width
+  set active_rows rows
+  le width step -> relation_check contiguous
+# Overlapping or repeated input rows cover one continuous interval.
+contiguous: sub distance rows 1
+  mul distance distance step
+  add active_width width distance
+  set active_rows 1
+  set step 0
+relation_check: sub gap suffix_at prefix_len
+  call byte_rows_relation low active_width active_rows step prefix_len gap 1 0 relation ?
+  lt relation 2 ?
+done: return ok
+end
+
+# Pack the active rows in display order. Validate both views before writing
+# any byte. The fast path copies all tightly packed rows in one operation.
+proc byte_copy_rows in prefix:bytes suffix:bytes dst:mutbytes first:word pitch:word width:word rows:word suffix_at:word copied?:word ok = copied err =
+  locals left:word right:word capacity:word room:word rem:word total:word at:word pos:word n:word start:word
+  eq width 0 -> empty count
+count: eq rows 0 -> empty views
+empty: set copied 0
+  return ok
+views: bytes.len left prefix
+  bytes.len right suffix
+  call byte_rows_readable first left suffix_at right width rows pitch ?
+  bytes.len capacity dst
+  divmod room rem capacity width ?
+  le rows room ?
+  mul total width rows
+  eq right 0 -> tight init
+tight: eq pitch width -> bulk single
+bulk: call byte_copy prefix[first,total] dst[0,total] copied ?
+  return ok
+single: set at first
+  set pos 0
+single_row: lt pos total else done
+  call byte_copy_bulk prefix[at,width] dst[pos,width] n ?
+  drop n
+  add pos pos width
+  add at at pitch
+  jump single_row
+init: set at first
+  set pos 0
+row: lt pos total else done
+  lt at left -> from_prefix from_suffix
+from_prefix: sub room left at
+  le width room -> whole joined
+whole: call byte_copy_bulk prefix[at,width] dst[pos,width] n ?
+  jump next
+# An empty gap can put the boundary between the two reads inside a row.
+joined: call byte_copy_bulk prefix[at,room] dst[pos,room] n ?
+  sub rem width room
+  add start pos room
+  drop n
+  call byte_copy_bulk suffix[0,rem] dst[start,rem] n ?
+  jump next
+from_suffix: sub start at suffix_at
+  call byte_copy_bulk suffix[start,width] dst[pos,width] n ?
+next: drop n
+  add pos pos width
+  add at at pitch
+  jump row
+done: set copied pos
+  return ok
+end
+
+# Copy a rectangle between independently pitched byte views. Validate both
+# complete rectangles before writing; either first row can be the high row.
+proc byte_blit_rows in src:bytes dst:mutbytes source:word sstride:word target:word dstride:word width:word rows:word ok = err =
+  locals slen:word dlen:word fit?:word from:word to:word left:word total:word copied?:word
+  eq width 0 -> done count
+count: eq rows 0 -> done bounds
+bounds: bytes.len slen src
+  bytes.len dlen dst
+  call byte_rows_within source slen width rows sstride fit ?
+  eq fit 1 ?
+  drop fit
+  call byte_rows_within target dlen width rows dstride fit ?
+  eq fit 1 ?
+  set from source
+  set to target
+  eq rows 1 -> one stride
+stride: eq sstride width -> next setup
+next: eq dstride width else setup
+  mul total width rows
+  call byte_copy_bulk src[from,total] dst[to,total] copied ?
+  return ok
+one: call byte_copy_bulk src[from,width] dst[to,width] copied ?
+  return ok
+setup: set left rows
+row: call byte_copy_bulk src[from,width] dst[to,width] copied ?
+  sub left left 1
+  eq left 0 -> done advance
+advance: drop copied
+  add from from sstride
+  add to to dstride
+  jump row
+done: return ok
+end
+
+# Fill the first row with a repeating byte pattern, then copy that row to the
+# remaining disjoint rows. A zero-sized rectangle touches no byte.
+proc byte_fill_rows in pattern:bytes dst:mutbytes start:word stride:word width:word rows:word ok = err =
+  locals step:word size:word fits?:word pitch:word first:word written?:word pos:word left:word
+  eq width 0 -> done height
+height: eq rows 0 -> done bounds
+bounds: bytes.len step pattern
+  lt 0 step ?
+  bytes.len size dst
+  call byte_rows_within start size width rows stride fits ?
+  eq fits 1 ?
+  le rows 1 -> seed signed
+signed: set pitch stride
+  lt stride 0x8000000000000000 -> separate negative
+negative: sub pitch 0 stride
+separate: le width pitch ?
+seed: set first step
+  le step width -> write prefix
+prefix: set first width
+write: call byte_copy pattern[0,first] dst[start,first] written ?
+  call byte_repeat_prefix dst[start,width] first ?
+  set left rows
+  set pos start
+row: sub left left 1
+  eq left 0 -> done copy
+copy: add pos pos stride
+  call byte_move dst start pos width ?
+  jump row
+done: return ok
+end

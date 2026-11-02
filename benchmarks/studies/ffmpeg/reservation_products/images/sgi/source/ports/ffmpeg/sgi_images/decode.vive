@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+resource SgiFrame read owner:word
+private foreign trusted nounwind proc acquire c ff_sgi_get_frame in job:word w:word h:word channels:word unit:word code?:word ok = err = code
+private foreign trusted nounwind proc project c ff_sgi_output in job:word plane:word host_plane:word active:word height:word ok = err =
+private foreign trusted nounwind proc decode c ff_sgi_decode_row in job:word plane:word y:word index:word rows:word unit:word rle:word ok = err =
+private foreign trusted nounwind proc publish c ff_sgi_publish_frame in job:word ok = err =
+private foreign trusted nounwind proc discard c ff_sgi_discard_frame in job:word ok = err =
+
+proc sgi_decode_frame in job:word packet:bytes invalid:word code?:word ok = code err =
+  locals w?:word h?:word channels?:word unit?:word rle?:word size:word active:word rows:word needed:word z:word y:word index:word host:word owner:word frame:SgiFrame
+  call sgi_header packet w h channels unit rle else bad
+  bytes.len size packet
+  mul active w unit
+  mul rows channels h
+  eq rle 0 -> raw table
+raw: mul needed rows active
+  jump required
+table: shl needed rows 3
+required: add needed needed SgiHeader.extent
+  le needed size else bad
+  call acquire job w h channels unit code else done
+  set owner job
+  pack frame owner
+  set z 0
+planes: eq z channels -> start project_one
+project_one: set host z
+  eq channels 1 -> map mapped
+mapped: select.eq host z 0 2 host
+  select.eq host z 1 0 host
+  select.eq host z 2 1 host
+map: call project job z host active h else cancel
+  add z z 1
+  jump planes
+start: set z 0
+  set index 0
+planes_loop: eq z channels -> complete begin
+begin: set y h
+scan: sub y y 1
+  call decode job z y index rows unit rle else cancel
+  add index index 1
+  eq y 0 -> next_plane scan
+next_plane: add z z 1
+  jump planes_loop
+complete: set code size
+  unpack frame owner
+  call publish owner -> done done
+cancel: unpack frame owner
+  set code invalid
+  call discard owner -> done done
+bad: set code invalid
+done: return ok
+end

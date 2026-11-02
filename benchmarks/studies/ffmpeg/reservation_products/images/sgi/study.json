@@ -1,0 +1,78 @@
+{
+  "id": "sgi",
+  "title": "SGI registered codec and complete FFmpeg transcodes",
+  "port": "sgi_images",
+  "original_core": "51cc2bed86a2f47908636470682629cc1a4f073f",
+  "upstream": "FFmpeg 8.1.1",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "ed2ecbe002b417579ee886e6466676748bc2b49b",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/values.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avutil/overlap_view.h",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/sgi_images/README.md",
+        "ports/ffmpeg/sgi_images/build.py",
+        "ports/ffmpeg/sgi_images/decode.h",
+        "ports/ffmpeg/sgi_images/decode.vive",
+        "ports/ffmpeg/sgi_images/encode.h",
+        "ports/ffmpeg/sgi_images/encode.vive",
+        "ports/ffmpeg/sgi_images/ffmpeg.patch",
+        "ports/ffmpeg/sgi_images/fields.vive",
+        "ports/ffmpeg/sgi_images/native-fixes.patch",
+        "ports/ffmpeg/sgi_images/pack.vive",
+        "ports/ffmpeg/sgi_images/sgi_vive.h",
+        "ports/ffmpeg/sgi_images/unpack.vive",
+        "ports/ffmpeg/sgi_images/view.h"
+      ],
+      "directory": "source"
+    }
+  },
+  "arms": {
+    "repaired": "repaired/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "scope": "Encode or decode the original resident frames 18 times, then transcode six original SGI images from a file or pipe.",
+  "fixtures": {
+    "libav_gray8.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_gray8.sgi",
+    "libav_gray8_rle.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_gray8_rle.sgi",
+    "libav_gray16.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_gray16.sgi",
+    "libav_gray16_rle.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_gray16_rle.sgi",
+    "libav_rgb24.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgb24.sgi",
+    "libav_rgb24_rle.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgb24_rle.sgi",
+    "libav_rgb48.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgb48.sgi",
+    "libav_rgb48_rle.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgb48_rle.sgi",
+    "libav_rgba.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgba.sgi",
+    "libav_rgba_rle.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgba_rle.sgi",
+    "libav_rgba64.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgba64.sgi",
+    "libav_rgba64_rle.sgi": "https://fate-suite.ffmpeg.org/sgi/libav_rgba64_rle.sgi"
+  },
+  "configure": [
+    "--disable-autodetect",
+    "--disable-everything",
+    "--disable-debug",
+    "--disable-doc",
+    "--disable-ffplay",
+    "--enable-pic",
+    "--enable-protocol=file,pipe",
+    "--enable-demuxer=image2,image2pipe,rawvideo,image_sgi_pipe",
+    "--enable-muxer=image2,image2pipe,rawvideo,framecrc,framemd5,null,crc",
+    "--enable-decoder=sgi,rawvideo,pgmyuv",
+    "--enable-encoder=sgi,rawvideo,pgmyuv",
+    "--enable-filter=scale,format,setpts"
+  ],
+  "feature": "--enable-libvive-sgi-images",
+  "header": "sgi_vive.h"
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "id": "ffmpeg-port-sgi",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/sgi/study.json",
+    "title": "SGI registered codec and complete FFmpeg transcodes",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/sgi/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/sgi.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "Encode or decode the original resident frames 18 times, then transcode six original SGI images from a file or pipe.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build sgi --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-sgi"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-sgi-repeat",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/sgi-repeat/study.json",
+    "title": "SGI repeat decoding at fixed linked addresses",
+    "metrics": [
+      "operation_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "registered frames",
+      "complete active pixel or packet equality"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/sgi-repeat/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_receiver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/variant_build.py",
+      "benchmarks/studies/ffmpeg/reservation_products/images/archive.py",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/original-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-images/sgi-repeat.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/images/issuers/sources.json"
+    ],
+    "cases": [],
+    "scope": "400 calls per synthetic RLE input, 128 per FATE image; four equal-address linked programs. Normal selected SGI registers and the original six-file and pipe transcodes.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0, Clang 18, GNU binutils and pkg-config",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build sgi-repeat --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-sgi-repeat"
+      ]
+    }
+  }
+]

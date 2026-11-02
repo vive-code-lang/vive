@@ -1,0 +1,106 @@
+--- a/libavcodec/sgidec.c
++++ b/libavcodec/sgidec.c
+@@ -54,6 +54,9 @@
+             return AVERROR_INVALIDDATA;
+         }
+ 
++        if (bytestream2_get_bytes_left(g) < 1 * (pixel & 0x80 ? count : 1))
++            return AVERROR_INVALIDDATA;
++
+         if (pixel & 0x80) {
+             while (count--)
+                 *out_buf++ = bytestream2_get_byte(g);
+@@ -87,6 +90,9 @@
+             av_log(logctx, AV_LOG_ERROR, "Invalid pixel count.\n");
+             return AVERROR_INVALIDDATA;
+         }
++
++        if (bytestream2_get_bytes_left(g) < 2 * (pixel & 0x80 ? count : 1))
++            return AVERROR_INVALIDDATA;
+ 
+         if (pixel & 0x80) {
+             while (count--) {
+@@ -118,7 +124,7 @@
+                         unsigned nb_components, unsigned bytes_per_channel)
+ {
+     unsigned int len = height * nb_components * 4;
+-    GetByteContext g_table = *g;
++    GetByteContext g_table = *g, lengths = *g;
+     unsigned int start_offset;
+     int ret;
+ 
+@@ -127,15 +133,22 @@
+         return AVERROR_INVALIDDATA;
+     }
+ 
++    bytestream2_skipu(&lengths, len);
+     for (unsigned z = 0; z < nb_components; z++) {
+         uint8_t *dest_row = out[z] + (height - 1) * stride[z];
+         while (1) {
+             start_offset = bytestream2_get_be32(&g_table);
+-            bytestream2_seek(g, start_offset, SEEK_SET);
++            unsigned size = bytestream2_get_be32u(&lengths);
++            unsigned total = g->buffer_end - g->buffer_start;
++            GetByteContext row;
++            if (start_offset < SGI_HEADER_SIZE + 2 * len || start_offset > total ||
++                size > total - start_offset)
++                return AVERROR_INVALIDDATA;
++            bytestream2_init(&row, g->buffer_start + start_offset, size);
+             if (bytes_per_channel == 1)
+-                ret = expand_rle_row8(logctx, dest_row, g, width);
++                ret = expand_rle_row8(logctx, dest_row, &row, width);
+             else
+-                ret = expand_rle_row16(logctx, (uint16_t *)dest_row, g, width);
++                ret = expand_rle_row16(logctx, (uint16_t *)dest_row, &row, width);
+             if (ret != width)
+                 return AVERROR_INVALIDDATA;
+             if (dest_row == out[z])
+@@ -202,6 +215,9 @@
+     width                = bytestream2_get_be16u(&g);
+     height               = bytestream2_get_be16u(&g);
+     nb_components        = bytestream2_get_be16u(&g);
++
++    if (rle > 1)
++        return AVERROR_INVALIDDATA;
+ 
+     if (bytes_per_channel != 1 && bytes_per_channel != 2) {
+         av_log(avctx, AV_LOG_ERROR, "wrong channel number\n");
+--- a/libavcodec/sgienc.c
++++ b/libavcodec/sgienc.c
+@@ -201,7 +201,7 @@
+             return AVERROR(ENOMEM);
+ 
+         for (z = 0; z < depth; z++) {
+-            const uint8_t *in_buf = p->data[0] + p->linesize[0] * (height - 1) + z * bytes_per_channel;
++            const uint8_t *in_buf = p->data[0] + (int64_t)p->linesize[0] * (height - 1) + z * bytes_per_channel;
+ 
+             for (y = 0; y < height; y++) {
+                 bytestream2_put_be32(&taboff_pcb, bytestream2_tell_p(&pbc));
+@@ -225,14 +225,15 @@
+                 }
+ 
+                 bytestream2_put_be32(&tablen_pcb, length);
+-                in_buf -= p->linesize[0];
++                if (y + 1 < height)
++                    in_buf -= p->linesize[0];
+             }
+         }
+ 
+         av_free(encode_buf);
+     } else {
+         for (z = 0; z < depth; z++) {
+-            const uint8_t *in_buf = p->data[0] + p->linesize[0] * (height - 1) + z * bytes_per_channel;
++            const uint8_t *in_buf = p->data[0] + (int64_t)p->linesize[0] * (height - 1) + z * bytes_per_channel;
+ 
+             for (y = 0; y < height; y++) {
+                 for (x = 0; x < width * depth; x += depth)
+@@ -244,7 +245,8 @@
+                         else
+                             bytestream2_put_le16(&pbc, ((uint16_t *)in_buf)[x]);
+ 
+-                in_buf -= p->linesize[0];
++                if (y + 1 < height)
++                    in_buf -= p->linesize[0];
+             }
+         }
+     }

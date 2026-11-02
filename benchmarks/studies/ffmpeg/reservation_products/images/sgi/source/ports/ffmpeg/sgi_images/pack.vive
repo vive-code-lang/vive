@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import ../../../core/std/byte_copy.vive
+
+# Extract one packed input channel in SGI wire byte order.
+private proc gather in src:bytes dst:mutbytes unit:word channels:word plane:word little:word ok = err =
+  locals n:word i:word j:word step:word value:word
+  bytes.len n dst
+  mul i plane unit
+  mul step channels unit
+  set j 0
+  eq channels 1 -> mono setup
+mono: eq unit 1 -> copy endian
+endian: eq little 0 -> copy setup
+copy: call byte_copy_into src[0,n] dst ?
+  return ok
+setup: eq unit 1 -> bytes words
+bytes: eq j n -> done byte
+byte: bytes.load value src i ?
+  bytes.store dst j value ?
+  add i i step
+  add j j 1
+  jump bytes
+words: eq little 0 -> big lewords
+big: eq j n -> done readbig
+readbig: bytes.read value src i u16be ?
+  bytes.write dst j u16be value ?
+  add i i step
+  add j j 2
+  jump big
+lewords: eq j n -> done readle
+readle: bytes.read value src i u16le ?
+  bytes.write dst j u16be value ?
+  add i i step
+  add j j 2
+  jump lewords
+done: return ok
+end
+
+private proc sample in src:bytes at:word unit:word v?:word ok = v err =
+  eq unit 1 -> byte wide
+byte: bytes.load v src at ?
+  return ok
+wide: bytes.read v src at u16be ?
+  return ok
+end
+
+# FFmpeg's literal partition includes isolated equal-byte pairs. Equal 16-bit
+# pairs always begin a repeat packet. Both kinds have at most 127 samples.
+private proc sgi_pack in src:bytes dst:mutbytes unit:word used?:word ok = used err =
+  locals size:word at:word pos:word limit:word next:word prev:word v?:word ahead?:word count:word step:word mode:word mark:word length:word word?:word
+  bytes.len size src
+  set at 0
+  set pos 0
+packet: eq at size -> done first
+first: call sample src at unit word ?
+  set prev word
+  drop word
+  add next at unit
+  mul limit unit 127
+  add limit limit at
+  le limit size -> choose shrink
+shrink: set limit size
+choose: set count 1
+  lt next limit else single
+  call sample src next unit v ?
+  eq v prev -> rep lit
+rep: drop v
+  set mode 0
+reps: add count count 1
+  add next next unit
+  lt next limit else emit
+  call sample src next unit v ?
+  eq v prev -> rep repeated
+repeated: drop v
+  jump emit
+lit: set prev v
+  drop v
+  set mode 128
+literal: add count count 1
+  add next next unit
+  lt next limit else emit
+  call sample src next unit v ?
+  eq v prev -> pair lit
+pair: drop v
+  eq unit 1 else back
+  add step next 1
+  lt step limit else back
+  call sample src step unit ahead ?
+  eq ahead prev -> leave isolated
+leave: drop ahead
+  jump back
+isolated: drop ahead
+  jump literal
+back: sub count count 1
+  jump emit
+single: set mode 128
+emit: add mark mode count
+  eq unit 1 -> markbyte markword
+markbyte: bytes.store dst pos mark ?
+  jump body
+markword: bytes.write dst pos u16be mark ?
+body: add pos pos unit
+  mul step count unit
+  select.eq length mode 0 unit step
+  call byte_copy_into src[at,length] dst[pos,length] ?
+  add at at step
+  add pos pos length
+  jump packet
+done: set used pos
+  return ok
+end
+
+proc sgi_encode_row in src:bytes dst:mutbytes scratch:mutbytes at:word w:word unit:word channels:word plane:word little:word rle:word index:word rows:word after?:word ok = after err =
+  locals row_bytes:word size:word space:word loc:word entry:word used?:word
+  mul row_bytes w unit
+  eq rle 0 -> raw packed
+raw: call gather src dst[at,row_bytes] unit channels plane little ?
+  add after at row_bytes
+  return ok
+packed: call gather src scratch[0,row_bytes] unit channels plane little ?
+  bytes.len size dst
+  le at size ?
+  sub space size at
+  call sgi_pack scratch[0,row_bytes] dst[at,space] unit used ?
+  shl loc index 2
+  add loc loc SgiHeader.extent
+  bytes.write dst loc u32be at ?
+  shl entry rows 2
+  add loc loc entry
+  bytes.write dst loc u32be used ?
+  add after at used
+  return ok
+end
