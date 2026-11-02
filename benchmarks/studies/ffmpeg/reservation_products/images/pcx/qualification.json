@@ -1310,6 +1310,740 @@
           }
         }
       ]
+    },
+    "initial": {
+      "warmups": 0,
+      "jobs": 24,
+      "paired_process_samples": 240,
+      "rows": [
+        {
+          "job": "git-initial-encoder-rgb24",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 147788,
+          "rounds": 2,
+          "selected_ns_per_unit": 436033.6,
+          "selected_over_control": {
+            "stock": 1.267464,
+            "fixed-c": 0.940863,
+            "original": 0.802634,
+            "tuned": 1.048064
+          }
+        },
+        {
+          "job": "git-initial-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 2,
+          "selected_ns_per_unit": 146064.1,
+          "selected_over_control": {
+            "stock": 1.42565,
+            "fixed-c": 0.952736,
+            "original": 0.766634,
+            "tuned": 1.043215
+          }
+        },
+        {
+          "job": "git-initial-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 2,
+          "selected_ns_per_unit": 8055.1,
+          "selected_over_control": {
+            "stock": 0.758716,
+            "fixed-c": 0.774532,
+            "original": 0.572692,
+            "tuned": 0.950453
+          }
+        },
+        {
+          "job": "git-initial-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 319177.6,
+          "selected_over_control": {
+            "stock": 0.505988,
+            "fixed-c": 0.392602,
+            "original": 0.907588,
+            "tuned": 0.878791
+          }
+        },
+        {
+          "job": "git-initial-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 109854.8,
+          "selected_over_control": {
+            "stock": 1.100767,
+            "fixed-c": 1.020205,
+            "original": 0.899753,
+            "tuned": 0.879739
+          }
+        },
+        {
+          "job": "git-initial-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 2,
+          "selected_ns_per_unit": 98402.5,
+          "selected_over_control": {
+            "stock": 0.363101,
+            "fixed-c": 0.395424,
+            "original": 0.861876,
+            "tuned": 0.765769
+          }
+        },
+        {
+          "job": "git-initial-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 2,
+          "selected_ns_per_unit": 74831.2,
+          "selected_over_control": {
+            "stock": 0.280064,
+            "fixed-c": 0.230984,
+            "original": 0.988379,
+            "tuned": 0.985218
+          }
+        },
+        {
+          "job": "git-initial-encode-file",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 2,
+          "selected_ns_per_unit": 869129.0,
+          "selected_over_control": {
+            "stock": 0.796464,
+            "fixed-c": 0.795446,
+            "original": 0.602532,
+            "tuned": 0.927905
+          }
+        },
+        {
+          "job": "git-initial-encode-pipe",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 2,
+          "selected_ns_per_unit": 976477.8,
+          "selected_over_control": {
+            "stock": 1.032479,
+            "fixed-c": 0.903955,
+            "original": 0.948781,
+            "tuned": 1.012248
+          }
+        },
+        {
+          "job": "git-initial-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 2080795.5,
+          "selected_over_control": {
+            "stock": 0.762901,
+            "fixed-c": 0.781134,
+            "original": 0.912056,
+            "tuned": 1.001918
+          }
+        },
+        {
+          "job": "git-initial-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 2295140.0,
+          "selected_over_control": {
+            "stock": 0.752376,
+            "fixed-c": 0.829604,
+            "original": 0.960687,
+            "tuned": 1.037022
+          }
+        },
+        {
+          "job": "git-initial-vsynth-file",
+          "units": 2,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 719883,
+          "rounds": 2,
+          "selected_ns_per_unit": 4227699.2,
+          "selected_over_control": {
+            "stock": 1.058027,
+            "fixed-c": 1.301361,
+            "original": 1.054931,
+            "tuned": 1.039576
+          }
+        },
+        {
+          "job": "official-initial-encoder-rgb24",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 147788,
+          "rounds": 2,
+          "selected_ns_per_unit": 355294.6,
+          "selected_over_control": {
+            "stock": 1.287217,
+            "fixed-c": 0.799976,
+            "original": 0.803736,
+            "tuned": 1.075468
+          }
+        },
+        {
+          "job": "official-initial-encoder-pal8",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 50212,
+          "rounds": 2,
+          "selected_ns_per_unit": 135608.8,
+          "selected_over_control": {
+            "stock": 1.588443,
+            "fixed-c": 1.333878,
+            "original": 1.055713,
+            "tuned": 1.347069
+          }
+        },
+        {
+          "job": "official-initial-encoder-monob",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 2190,
+          "rounds": 2,
+          "selected_ns_per_unit": 6111.6,
+          "selected_over_control": {
+            "stock": 0.80227,
+            "fixed-c": 0.566319,
+            "original": 0.60394,
+            "tuned": 0.95331
+          }
+        },
+        {
+          "job": "official-initial-decoder-rgb-compressed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 171256.2,
+          "selected_over_control": {
+            "stock": 0.380763,
+            "fixed-c": 0.35661,
+            "original": 0.973435,
+            "tuned": 0.907049
+          }
+        },
+        {
+          "job": "official-initial-decoder-rgb-raw",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 86423.6,
+          "selected_over_control": {
+            "stock": 1.064262,
+            "fixed-c": 0.838542,
+            "original": 0.832343,
+            "tuned": 0.897472
+          }
+        },
+        {
+          "job": "official-initial-decoder-packed",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 2,
+          "selected_ns_per_unit": 114118.0,
+          "selected_over_control": {
+            "stock": 0.477656,
+            "fixed-c": 0.52699,
+            "original": 0.986615,
+            "tuned": 0.869467
+          }
+        },
+        {
+          "job": "official-initial-decoder-planar",
+          "units": 8,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 62464,
+          "rounds": 2,
+          "selected_ns_per_unit": 50968.0,
+          "selected_over_control": {
+            "stock": 0.271344,
+            "fixed-c": 0.249012,
+            "original": 1.010747,
+            "tuned": 1.014796
+          }
+        },
+        {
+          "job": "official-initial-encode-file",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 2,
+          "selected_ns_per_unit": 1134762.2,
+          "selected_over_control": {
+            "stock": 1.329972,
+            "fixed-c": 1.060242,
+            "original": 0.588031,
+            "tuned": 0.977486
+          }
+        },
+        {
+          "job": "official-initial-encode-pipe",
+          "units": 3,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 413355,
+          "rounds": 2,
+          "selected_ns_per_unit": 1347902.3,
+          "selected_over_control": {
+            "stock": 1.035572,
+            "fixed-c": 1.076683,
+            "original": 0.95631,
+            "tuned": 0.976495
+          }
+        },
+        {
+          "job": "official-initial-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 1871198.0,
+          "selected_over_control": {
+            "stock": 0.595538,
+            "fixed-c": 0.615789,
+            "original": 0.906627,
+            "tuned": 0.982479
+          }
+        },
+        {
+          "job": "official-initial-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 184320,
+          "rounds": 2,
+          "selected_ns_per_unit": 2150537.5,
+          "selected_over_control": {
+            "stock": 0.718262,
+            "fixed-c": 0.79934,
+            "original": 1.022695,
+            "tuned": 1.002119
+          }
+        },
+        {
+          "job": "official-initial-vsynth-file",
+          "units": 2,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 719883,
+          "rounds": 2,
+          "selected_ns_per_unit": 3348141.0,
+          "selected_over_control": {
+            "stock": 0.991118,
+            "fixed-c": 0.961632,
+            "original": 1.002142,
+            "tuned": 0.94444
+          }
+        }
+      ]
+    },
+    "initial-full": {
+      "warmups": 0,
+      "jobs": 24,
+      "paired_process_samples": 240,
+      "rows": [
+        {
+          "job": "git-initial-full-encoder-rgb24",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 553845,
+          "rounds": 2,
+          "selected_ns_per_unit": 1476792.7,
+          "selected_over_control": {
+            "stock": 1.240679,
+            "fixed-c": 1.06831,
+            "original": 0.778618,
+            "tuned": 1.055268
+          }
+        },
+        {
+          "job": "git-initial-full-encoder-pal8",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 185828,
+          "rounds": 2,
+          "selected_ns_per_unit": 512775.5,
+          "selected_over_control": {
+            "stock": 1.398397,
+            "fixed-c": 0.991729,
+            "original": 0.772967,
+            "tuned": 1.057761
+          }
+        },
+        {
+          "job": "git-initial-full-encoder-monob",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 7862,
+          "rounds": 2,
+          "selected_ns_per_unit": 34421.8,
+          "selected_over_control": {
+            "stock": 0.86214,
+            "fixed-c": 0.685579,
+            "original": 0.630934,
+            "tuned": 1.037757
+          }
+        },
+        {
+          "job": "git-initial-full-decoder-rgb-compressed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 1049896.0,
+          "selected_over_control": {
+            "stock": 0.399222,
+            "fixed-c": 0.380341,
+            "original": 0.941711,
+            "tuned": 0.904756
+          }
+        },
+        {
+          "job": "git-initial-full-decoder-rgb-raw",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 348161.6,
+          "selected_over_control": {
+            "stock": 0.917983,
+            "fixed-c": 0.951478,
+            "original": 0.911693,
+            "tuned": 0.854742
+          }
+        },
+        {
+          "job": "git-initial-full-decoder-packed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 559954.7,
+          "selected_over_control": {
+            "stock": 0.422741,
+            "fixed-c": 0.589287,
+            "original": 1.25333,
+            "tuned": 1.115296
+          }
+        },
+        {
+          "job": "git-initial-full-decoder-planar",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 992598.2,
+          "selected_over_control": {
+            "stock": 0.386761,
+            "fixed-c": 0.433983,
+            "original": 2.211308,
+            "tuned": 3.049063
+          }
+        },
+        {
+          "job": "git-initial-full-encode-file",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 2224600.2,
+          "selected_over_control": {
+            "stock": 1.128684,
+            "fixed-c": 0.905799,
+            "original": 0.928064,
+            "tuned": 0.952842
+          }
+        },
+        {
+          "job": "git-initial-full-encode-pipe",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 5446083.4,
+          "selected_over_control": {
+            "stock": 0.864426,
+            "fixed-c": 0.906944,
+            "original": 0.846916,
+            "tuned": 0.824419
+          }
+        },
+        {
+          "job": "git-initial-full-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 29565280.5,
+          "selected_over_control": {
+            "stock": 1.816275,
+            "fixed-c": 0.778375,
+            "original": 0.830569,
+            "tuned": 0.965036
+          }
+        },
+        {
+          "job": "git-initial-full-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 5718391.0,
+          "selected_over_control": {
+            "stock": 0.633771,
+            "fixed-c": 0.647253,
+            "original": 1.026216,
+            "tuned": 1.026637
+          }
+        },
+        {
+          "job": "git-initial-full-vsynth-file",
+          "units": 13,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 4680399,
+          "rounds": 2,
+          "selected_ns_per_unit": 3486903.5,
+          "selected_over_control": {
+            "stock": 1.201152,
+            "fixed-c": 1.231302,
+            "original": 0.993355,
+            "tuned": 0.959727
+          }
+        },
+        {
+          "job": "official-initial-full-encoder-rgb24",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 553845,
+          "rounds": 2,
+          "selected_ns_per_unit": 2353498.9,
+          "selected_over_control": {
+            "stock": 1.296716,
+            "fixed-c": 1.031768,
+            "original": 0.822844,
+            "tuned": 1.000082
+          }
+        },
+        {
+          "job": "official-initial-full-encoder-pal8",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 185828,
+          "rounds": 2,
+          "selected_ns_per_unit": 522795.3,
+          "selected_over_control": {
+            "stock": 1.266654,
+            "fixed-c": 1.287127,
+            "original": 0.982841,
+            "tuned": 1.113161
+          }
+        },
+        {
+          "job": "official-initial-full-encoder-monob",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 7862,
+          "rounds": 2,
+          "selected_ns_per_unit": 35827.2,
+          "selected_over_control": {
+            "stock": 0.870849,
+            "fixed-c": 0.682646,
+            "original": 0.643055,
+            "tuned": 0.563615
+          }
+        },
+        {
+          "job": "official-initial-full-decoder-rgb-compressed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 1148420.9,
+          "selected_over_control": {
+            "stock": 0.393699,
+            "fixed-c": 0.37821,
+            "original": 0.9038,
+            "tuned": 0.806599
+          }
+        },
+        {
+          "job": "official-initial-full-decoder-rgb-raw",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 396654.3,
+          "selected_over_control": {
+            "stock": 1.249284,
+            "fixed-c": 1.175786,
+            "original": 0.992885,
+            "tuned": 1.02744
+          }
+        },
+        {
+          "job": "official-initial-full-decoder-packed",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 631498.3,
+          "selected_over_control": {
+            "stock": 0.601777,
+            "fixed-c": 0.567433,
+            "original": 0.982455,
+            "tuned": 1.029759
+          }
+        },
+        {
+          "job": "official-initial-full-decoder-planar",
+          "units": 32,
+          "unit": "image",
+          "metric": "operation_ns",
+          "complete_bytes": 231424,
+          "rounds": 2,
+          "selected_ns_per_unit": 242955.8,
+          "selected_over_control": {
+            "stock": 0.203318,
+            "fixed-c": 0.198167,
+            "original": 0.957691,
+            "tuned": 0.960466
+          }
+        },
+        {
+          "job": "official-initial-full-encode-file",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 2091625.8,
+          "selected_over_control": {
+            "stock": 1.185607,
+            "fixed-c": 1.044745,
+            "original": 1.070752,
+            "tuned": 1.134225
+          }
+        },
+        {
+          "job": "official-initial-full-encode-pipe",
+          "units": 12,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 6195216,
+          "rounds": 2,
+          "selected_ns_per_unit": 2388582.4,
+          "selected_over_control": {
+            "stock": 1.050379,
+            "fixed-c": 0.891167,
+            "original": 0.827213,
+            "tuned": 0.966054
+          }
+        },
+        {
+          "job": "official-initial-full-decode-file",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 6355536.5,
+          "selected_over_control": {
+            "stock": 0.645551,
+            "fixed-c": 0.628328,
+            "original": 0.996174,
+            "tuned": 1.038502
+          }
+        },
+        {
+          "job": "official-initial-full-decode-pipe",
+          "units": 1,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 691200,
+          "rounds": 2,
+          "selected_ns_per_unit": 6273371.0,
+          "selected_over_control": {
+            "stock": 0.600288,
+            "fixed-c": 0.615787,
+            "original": 0.964253,
+            "tuned": 0.966684
+          }
+        },
+        {
+          "job": "official-initial-full-vsynth-file",
+          "units": 13,
+          "unit": "frame",
+          "metric": "wall_ns",
+          "complete_bytes": 4680399,
+          "rounds": 2,
+          "selected_ns_per_unit": 1889214.4,
+          "selected_over_control": {
+            "stock": 1.124642,
+            "fixed-c": 0.965915,
+            "original": 0.876835,
+            "tuned": 0.921257
+          }
+        }
+      ]
     }
   },
   "retained_product_scope": "Original archived actors. Other groups use freshly compiled products from the frozen project source and FFmpeg 8.1.1.",
