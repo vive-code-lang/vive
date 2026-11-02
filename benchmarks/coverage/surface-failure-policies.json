@@ -1,0 +1,73 @@
+[
+  {
+    "id": "surface-failure-policy-costs",
+    "title": "Checked failure-policy source and compiled products",
+    "source": "surface/tests/resources/failure-scope/measure.py",
+    "metrics": [
+      "syntax nodes",
+      "source_tokens",
+      "context_tokens",
+      "generated Core lines",
+      "generated C bytes",
+      "O2 text bytes",
+      "linked ELF bytes"
+    ],
+    "evidence": [
+      "fcbb98ebb:surface/tests/resources/failure-scope/COSTS.md",
+      "docs/research/results/failure-scope-costs-before.json",
+      "docs/research/results/failure-scope-costs-after.json"
+    ],
+    "cases": [],
+    "scope": "The two explicit inline clients directly observe the expansion, original tokenizers, generated Core/C and linked O2 text/ELF with independent physical resource observations. --original executes the original 12-product and full declaration-context accountant in both editions and qualifies its native and reference histories.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/run.py",
+        "scope"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/run.py",
+        "scope"
+      ]
+    }
+  },
+  {
+    "id": "surface-temporary-word-footprints",
+    "title": "Temporary-word lowering against handwritten Core failure policies",
+    "source": "surface/tests/temporary-words/emit.py",
+    "metrics": [
+      "generated C bytes",
+      "O2 text bytes",
+      "linked ELF bytes",
+      "entry symbol bytes"
+    ],
+    "evidence": [
+      "d1fa1ad7a2:surface/tests/temporary-words/README.md",
+      "docs/research/results/temporary-words/measurements.json",
+      "docs/research/results/temporary-words/resources.json"
+    ],
+    "cases": [],
+    "scope": "Compile the original inline replacement/preservation clients and handwritten Core controls at 11389f23/ceb812f2. --original also measures the shared clients and runs all original-provider histories for every O2 product.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/run.py",
+        "temporary"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/run.py",
+        "temporary"
+      ]
+    }
+  }
+]

@@ -1,0 +1,70 @@
+[
+  {
+    "id": "surface-reader-loop-costs",
+    "source": "surface/tests/resources/failure-scope/loops/measure.py",
+    "title": "Scoped and explicit reader cleanup source and native footprints",
+    "metrics": [
+      "source_tokens",
+      "context_tokens",
+      "generated C bytes",
+      "O2 text bytes",
+      "linked ELF bytes",
+      "entry symbol bytes"
+    ],
+    "evidence": [
+      "surface/tests/resources/failure-scope/loops/COSTS.md",
+      "docs/research/results/module-failure-loops/size-before.json"
+    ],
+    "cases": [],
+    "scope": "Keep and replace the ordinary cleanup error on the original simultaneous read/close failure, including physical file cleanup. Count both clients, common provider and observer under both original tokenizers. --original qualifies the two separate historical issuers and measures the original sixteen physical executables across run/early and inline/shared.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/readers.py",
+        "cleanup"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/readers.py",
+        "cleanup"
+      ]
+    }
+  },
+  {
+    "id": "surface-reader-terminal-footprints",
+    "source": "surface/tests/resources/failure-scope/loops/terminal-sharing/measure.py",
+    "title": "Shared terminal cleanup in complete reader executables",
+    "metrics": [
+      "generated C bytes",
+      "O2 text bytes",
+      "linked ELF bytes",
+      "entry symbol bytes"
+    ],
+    "evidence": [
+      "surface/tests/resources/failure-scope/loops/terminal-sharing/SIZES.md",
+      "docs/research/results/module-failure-loops/terminal-sharing/size.json"
+    ],
+    "cases": [],
+    "scope": "Compare explicit cleanup, original duplicated tails and shared terminals for the original physical read/close failure. --original qualifies all eleven source groups including malformed, wrong-break, narrow, shadow and nested controls, then measures the twenty-four matched O2 executables.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/readers.py",
+        "sharing"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/failure_policies/readers.py",
+        "sharing"
+      ]
+    }
+  }
+]
