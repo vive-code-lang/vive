@@ -1,0 +1,96 @@
+diff --git a/core/std/slice_match.vive b/core/std/slice_match.vive
+index 881fd96e1..4f8707657 100644
+--- a/core/std/slice_match.vive
++++ b/core/std/slice_match.vive
+@@ -23,34 +23,83 @@ invalid:
+   return err
+ end
+ 
++# Compare a whole group before testing the answer. Both fixed-length slices
++# have already been checked; word equality can combine adjacent comparisons.
++private proc slice_match_eight<T:key> in left:slice<T> right:slice<T> same?:word ok = same err =
++  locals i:word a:ref<T> b:ref<T> equal:word
++  set same 1
++  set i 0
++next:
++  lt i 8 else done
++  slice.get a left i else invalid
++  slice.get b right i else release
++  ref.eq equal a b
++  drop a
++  drop b
++  and same same equal
++  add i i 1
++  jump next
++done:
++  return ok
++release:
++  drop a
++invalid:
++  drop same
++  return err
++end
++
+ private proc slice_edge_match<T:key> in data:slice<T> pattern:slice<T> back:word same?:word ok = same err =
+-  locals n:word k:word first:word i:word at:word a:ref<T> b:ref<T> equal:word
++  locals n:word k:word first:word i:word remain:word edge:slice<T> left:slice<T> right:slice<T> a:ref<T> b:ref<T> equal:word
+   slice.len n data
+   slice.len k pattern
+   le k n else absent
+   sub first n k
+   select.eq first back 0 0 first
++  slice.open edge data first k else invalid
+   set i 0
+-next:
++group:
++  sub remain k i
++  le 8 remain else tail
++  slice.open left edge i 8 else bad_edge
++  slice.open right pattern i 8 else bad_left
++  call slice_match_eight<T> left right equal else bad_right
++  drop right
++  drop left
++  eq equal 0 -> different more
++more:
++  drop equal
++  add i i 8
++  jump group
++tail:
+   lt i k else matches
+-  add at first i
+-  slice.get a data at else invalid
+-  slice.get b pattern i else release
++  slice.get a edge i else bad_edge
++  slice.get b pattern i else bad_a
+   ref.eq equal a b
+   drop a
+   drop b
+-  eq equal 0 -> absent advance
++  eq equal 0 -> different advance
+ advance:
++  drop equal
+   add i i 1
+-  jump next
++  jump tail
+ matches:
++  drop edge
+   set same 1
+   return ok
++different:
++  drop edge
+ absent:
+   set same 0
+   return ok
+-release:
++bad_a:
+   drop a
++  jump bad_edge
++bad_right:
++  drop right
++bad_left:
++  drop left
++bad_edge:
++  drop edge
+ invalid:
+   return err
+ end

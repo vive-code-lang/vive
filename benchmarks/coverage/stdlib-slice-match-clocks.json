@@ -1,0 +1,150 @@
+[
+  {
+    "id": "stdlib-slice-match-lifecycle-clock",
+    "source": "ab82a641c77b1a99845ee94e13f65c6f2783ed75:core/bench/slice-match/measure.py",
+    "title": "Complete shared-slice construction, scan, query and destruction",
+    "metrics": [
+      "paired elapsed nanoseconds",
+      "whole-child CPU and sibling admission",
+      "independently checked result words"
+    ],
+    "cases": [
+      "std-slice-match-lifecycle-word-allocation-control",
+      "std-slice-match-lifecycle-word-contains-tail",
+      "std-slice-match-lifecycle-word-prefix-last-miss",
+      "std-slice-match-lifecycle-word-sorted-last-miss",
+      "std-slice-match-lifecycle-owner-allocation-control",
+      "std-slice-match-lifecycle-owner-contains-tail",
+      "std-slice-match-lifecycle-owner-prefix-last-miss",
+      "std-slice-match-lifecycle-owner-sorted-last-miss"
+    ],
+    "scope": "Two real link orders over word and owning elements include the whole input lifecycle. The original carrier reproduces all eight clock executables. The default uses two original geometries. --original runs the full 175 ms schedule, --events regrade checks every saved child, and --frozen compares both frozen Core compilers with Clang++ and Rust.",
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_match_clock/README.md",
+      "benchmarks/studies/stdlib/slice_match_clock/original-observations.json.gz",
+      "benchmarks/results/2026-11-02-history/slice-match-clocks.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clock-samples.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/slice_match_clock/run.py",
+        "whole"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-slice-match-prepared-clock",
+    "source": "d5196080ccd0556ea173379bc9b02d5791e79a10:core/bench/slice-match/query-only/measure.py",
+    "title": "Prepared shared-slice matching and ordering",
+    "metrics": [
+      "paired elapsed nanoseconds",
+      "whole-child CPU and sibling admission",
+      "independently checked result words"
+    ],
+    "cases": [
+      "std-slice-match-word-contains-tail",
+      "std-slice-match-word-prefix",
+      "std-slice-match-word-suffix",
+      "std-slice-match-word-prefix-last-miss",
+      "std-slice-match-word-strip-prefix",
+      "std-slice-match-word-sorted",
+      "std-slice-match-word-sorted-last-miss",
+      "std-slice-match-owner-contains-tail",
+      "std-slice-match-owner-prefix-last-miss",
+      "std-slice-match-owner-sorted"
+    ],
+    "scope": "The original bridge constructs both input vectors before the clock and disposes them after the last query. The clock includes only the query. The default uses two original geometries. --original runs the full 175 ms schedule, --events regrade checks every saved child, and --frozen compares both frozen Core compilers with Clang++ and Rust.",
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_match_clock/README.md",
+      "benchmarks/studies/stdlib/slice_match_clock/original-observations.json.gz",
+      "benchmarks/results/2026-11-02-history/slice-match-clocks.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clock-samples.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/slice_match_clock/run.py",
+        "query"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-slice-match-grouped-clock",
+    "source": "benchmarks/studies/stdlib/slice_match_clock/source/grouped.patch",
+    "title": "Checked eight-element slice comparisons against the scalar loop",
+    "metrics": [
+      "paired elapsed nanoseconds",
+      "whole-child CPU and sibling admission",
+      "independently checked result words"
+    ],
+    "cases": [
+      "std-slice-match-word-contains-tail",
+      "std-slice-match-word-prefix",
+      "std-slice-match-word-suffix",
+      "std-slice-match-word-prefix-last-miss",
+      "std-slice-match-word-strip-prefix",
+      "std-slice-match-word-sorted",
+      "std-slice-match-word-sorted-last-miss",
+      "std-slice-match-owner-contains-tail",
+      "std-slice-match-owner-prefix-last-miss",
+      "std-slice-match-owner-sorted"
+    ],
+    "scope": "Three real actors compare scalar Core, checked eight-element groups and Rust on the same prepared vectors. The default uses two original geometries. --original runs the full 175 ms schedule, --events regrade checks every saved child, and --frozen compares both frozen Core compilers with Clang++ and Rust.",
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_match_clock/README.md",
+      "benchmarks/studies/stdlib/slice_match_clock/original-observations.json.gz",
+      "benchmarks/results/2026-11-02-history/slice-match-clocks.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clock-samples.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/slice_match_clock/run.py",
+        "blocks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-slice-match-edge-clock",
+    "source": "benchmarks/studies/stdlib/slice_match_clock/source/edge-fixture.patch",
+    "title": "Short and mismatched prefix queries across the eight-element boundary",
+    "metrics": [
+      "paired elapsed nanoseconds",
+      "whole-child CPU and sibling admission",
+      "independently checked result words"
+    ],
+    "cases": [
+      "std-slice-match-word-prefix",
+      "std-slice-match-word-prefix-last-miss",
+      "std-slice-match-word-strip-prefix",
+      "std-slice-match-owner-prefix-last-miss"
+    ],
+    "scope": "The selected prefix fixture measures empty, short, matching and mismatched patterns with scalar Core, checked groups and Rust. The default uses two original geometries. --original runs the full 175 ms schedule, --events regrade checks every saved child, and --frozen compares both frozen Core compilers with Clang++ and Rust.",
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_match_clock/README.md",
+      "benchmarks/studies/stdlib/slice_match_clock/original-observations.json.gz",
+      "benchmarks/results/2026-11-02-history/slice-match-clocks.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clocks.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/slice-match-clock-samples.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/slice_match_clock/run.py",
+        "edges"
+      ]
+    }
+  }
+]

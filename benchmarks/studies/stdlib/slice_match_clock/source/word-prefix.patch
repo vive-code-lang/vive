@@ -1,0 +1,48 @@
+diff --git a/core/bench/slice-match/workload.vive b/core/bench/slice-match/workload.vive
+--- a/core/bench/slice-match/workload.vive
++++ b/core/bench/slice-match/workload.vive
+@@ -87,6 +87,35 @@
+   return err
+ end
+ 
++private proc word_edge_query in data:slice<word> pat:slice<word> mode:word h?:word ok = h err =
++  locals n:word k:word first:word edge:slice<word> flag:word
++  eq mode 2 -> compare suffix
++suffix:
++  eq mode 3 -> compare mismatch
++mismatch:
++  eq mode 4 else other
++compare:
++  slice.len n data
++  slice.len k pat
++  le k n else unequal
++  sub first n k
++  select.eq first mode 3 first 0
++  slice.open edge data first k ?
++  call slice_equal_words edge pat flag else held
++  drop edge
++  add h flag 13
++  return ok
++held:
++  drop edge
++  return err
++unequal:
++  set h 13
++  return ok
++other:
++  call query<word> data pat mode h ?
++  return ok
++end
++
+ private proc fill_word in vec:Vector<word> count:word base:word mode:word pattern:word ok = err =
+   locals i:word v:word item:word
+   set i 0
+@@ -139,7 +168,7 @@
+   slice.open data vec 0 n else discard_other
+   slice.open pat other 0 k else discard_data
+   call sum_word data sum else discard_pat
+-  call query<word> data pat mode h else discard_pat
++  call word_edge_query data pat mode h else discard_pat
+   mul result sum 33
+   add result result h
+   drop pat

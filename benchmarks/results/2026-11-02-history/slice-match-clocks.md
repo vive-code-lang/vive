@@ -1,0 +1,24 @@
+# Shared slice matching on complete calls and prepared inputs
+
+On 65,536 matching words, the original complete checked call took 0.398 times Rust in both link orders. It constructed and filled both vectors, summed the haystack, matched the prefix and disposed of the owners. With the same data prepared before timing, the original checked query took 3.75 and 5.00 times Rust. The complete and prepared clocks answer different questions. [Original observations](../../studies/stdlib/slice_match_clock/original-observations.json.gz)
+
+| Historical clock | Geometries | Original accepted groups | Original children | Warm two-geometry default |
+|---|---:|---:|---:|---:|
+| Complete checked and Rust calls | 64 | 512 pairs | 1,548 | 2.55 s |
+| Prepared checked and Rust queries | 64 | 512 pairs | 1,438 | 2.79 s |
+| Prepared scalar, eight-element and Rust queries | 64 | 384 three-way groups | 2,007 | 3.05 s |
+| Prepared scalar, eight-element and Rust edge queries | 96 | 576 three-way groups | 2,634 | 2.15 s |
+
+All four source-built schedules completed on a Xeon Platinum 8573C with Clang 18.1.3 and Rust 1.88. The fresh full-geometry runs used a 30 ms target per child. The original target was 175 ms. The receiver independently regraded all 7,627 original child records and all 608 published median and quartile comparisons. The four defaults, four historical schedules, six frozen compiler and baseline schedules, and four checked source controls produced 27,815 fresh child records, including pilots and rejected groups. A further 324 one-call Callgrind runs measured each named region separately. [Source and commands](../../studies/stdlib/slice_match_clock/README.md) · [Comparisons and counters](evidence/stdlib/slice-match-clocks.json.gz) · [Fresh child and admission records](evidence/stdlib/slice-match-clock-samples.json.gz)
+
+## Frozen compiler and baseline comparisons
+
+Both frozen compilers consumed the same checked source. The six combinations of complete, prepared or edge fixture with word or owning elements produced byte-identical kernel objects and all twelve linked executables. No after/before or complete-lifecycle comparison crossed the screen. We required an after/baseline median of at least 1.05 in both seeds and both paired 95% lower bounds above 1. Across 672 geometry/baseline comparisons, 118 prepared query comparisons crossed it. [Products, comparisons and per-row dispositions](evidence/stdlib/slice-match-clocks.json.gz)
+
+- **Word membership.** All eight tail-hit comparisons crossed the screen. At 65,536 words, the checked scan took 1.42–1.49 times Clang++ and 2.30–2.32 times Rust across both seeds and link orders. These measurements extend the existing full-width membership investigation. [Issue #95](https://github.com/vive-code-lang/vive/issues/95)
+
+- **Prefix, suffix, strip and adjacent ordering.** One hundred comparisons crossed the screen. For a matching 65,536-word prefix the scalar checked query retired 262,167 guest instructions, the historical eight-element loop retired 77,861, and a checked source control using the existing word-slice equality primitive retired 34,883. Clang++ retired 34,885 and Rust 34,874. The checked bulk control took 0.194–0.257 times the scalar query across seeds and placements. At a one-word prefix it took 1.41–1.65 times the scalar query, and an immediate mismatch cost 1.56–1.97 times the scalar query. A cutoff needs to preserve short matches and early exits. Sorted words form a separate path. Vive retired 393,227 guest instructions against Rust’s 88,303 and Clang++’s 458,787. The elapsed evidence and the counts are recorded independently. [Issue #142](https://github.com/vive-code-lang/vive/issues/142)
+
+- **Dispatch controls.** The ten remaining comparisons call the prepared owning entry with its no-query mode. The checked bridge loads four resident-state words and tail-calls the checked worker. It retired 27 guest instructions against Clang++’s 38 and Rust’s 26. The checked call took 2.80–3.22 ns across the slower comparisons. The real empty owning prefix crossed the screen against Clang++ in the clock-first layout at both sizes, about 3.36 ns versus 2.62–2.67 ns, and is included in the hundred query comparisons above. The no-query rows provide the fixed call cost for interpreting this short query. [Dispatch observations](evidence/stdlib/slice-match-clocks.json.gz)
+
+The independent Clang++ and Rust subjects grade the same resident contents and returned word. The owning fixture stores two independent words per element. Each source-built product passed its complete original size, mode, repeat and link-order output grid. The 36 product bindings supplied 5,440 functional checks, including 320 checks for the diagnostic bulk treatment. [Original source roles and fixtures](../../studies/stdlib/slice_match_clock/README.md)

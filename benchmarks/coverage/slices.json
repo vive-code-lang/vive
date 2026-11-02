@@ -441,7 +441,12 @@
       "std-slice-match-owner-prefix-last-miss",
       "std-slice-match-owner-sorted"
     ],
-    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts."
+    "scope": "Query-region time on freshly prepared word and owning fixtures. Retained fixed-resident measurements isolate the same original queries and record their allocation counts.",
+    "studies": [
+      "stdlib-slice-match-prepared-clock",
+      "stdlib-slice-match-grouped-clock",
+      "stdlib-slice-match-edge-clock"
+    ]
   },
   {
     "source": "core/bench/slice-bound-sort/cached_clock.rs",
@@ -744,7 +749,10 @@
       "std-slice-match-lifecycle-owner-prefix-last-miss",
       "std-slice-match-lifecycle-owner-sorted-last-miss"
     ],
-    "scope": "Matched complete construction, source checksum, query and disposal; separate prebuilt clocks measure only the query."
+    "scope": "Matched complete construction, source checksum, query and disposal; separate prebuilt clocks measure only the query.",
+    "studies": [
+      "stdlib-slice-match-lifecycle-clock"
+    ]
   },
   {
     "source": "core/bench/slice-iter/traversal/owner-order/README.md",
