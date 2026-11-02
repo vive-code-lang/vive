@@ -1,0 +1,258 @@
+diff --git a/core/Vive/Values/Aliases.lean b/core/Vive/Values/Aliases.lean
+index 7fdb2adc4..cfa9160c3 100644
+--- a/core/Vive/Values/Aliases.lean
++++ b/core/Vive/Values/Aliases.lean
+@@ -65,24 +65,25 @@ private def builtinAtom : String → Option Ty
+ 
+ def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice"].contains name
+ 
+-/-- A procedure can declare `K:key`; records and aliases need only names. -/
+-def declaredProc (source : String) : Result (String × List String × List String) := do
++/-- A procedure can require structural keys or ordering alone. -/
++def declaredProc (source : String) : Result (String × List String × List String × List String) := do
+   let (name, args) ← application source
+   let binds ← args.mapM fun arg => do
+-    let (param, key) ← match (arg.splitOn ":").map String.trim with
+-      | [n] => pure (n, false)
+-      | [n, "key"] => pure (n, true)
+-      | _ => throw s!"expected a type parameter name or 'name:key', got '{arg}'"
++    let (param, bound) ← match (arg.splitOn ":").map String.trim with
++      | [n] => pure (n, "")
++      | [n, "key"] => pure (n, "key")
++      | [n, "ord"] => pure (n, "ord")
++      | _ => throw s!"expected a type parameter name, 'name:key', or 'name:ord', got '{arg}'"
+     let n ← SourceSlots.identifier param
+     if reservedTypeName n then throw s!"reserved type name '{n}'"
+-    return (n, key)
++    return (n, bound)
+   let params := binds.map Prod.fst
+   unless params.Nodup do throw s!"duplicate type parameter in '{name}'"
+-  return (name, params, (binds.filter Prod.snd).map Prod.fst)
++  return (name, params, (binds.filter (·.2 == "key")).map Prod.fst, (binds.filter (·.2 == "ord")).map Prod.fst)
+ 
+ def declaredName (source : String) : Result (String × List String) := do
+-  let (name, params, keys) ← declaredProc source
+-  unless keys.isEmpty do throw "key constraints belong in procedure declarations"
++  let (name, params, keys, orders) ← declaredProc source
++  unless keys.isEmpty && orders.isEmpty do throw "type constraints belong in procedure declarations"
+   return (name, params)
+ 
+ def parseAlias (location : String) (words : List String) : Result Alias := do
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index f28aa1928..91017632d 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -66,25 +66,31 @@ private def checkRecords (p : Program) : Result (List Record) := do
+     pending := rest
+   return sorted
+ 
+-/-- Equality and hashing observe contents, never storage descriptors or addresses.
+-    Definitions have already been checked for cycles and applications for arity. -/
+-private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
++/-- Structural keys observe contents. A record may instead choose fields for
++    shared ordering alone, leaving the other fields outside the comparison. -/
++private partial def eligible (p : Program) (bounded : List String) (ordering : Bool) : Ty → Bool
+   | .word | .owner => true
+   | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
+   | .var n => bounded.contains n
+   | .named n args =>
+     match p.records.find? (·.name == n) with
+     | none => false
+-    | some r => !r.isResource && (r.fieldsAt args).all fun f => keyEligible p bounded f.ty
++    | some r =>
++      if r.hasOrderProjection then
++        ordering && (r.orderFieldsAt args).all fun f => eligible p bounded true f.ty
++      else !r.isResource && (r.fieldsAt args).all fun f => eligible p bounded ordering f.ty
+ 
+ private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+-  unless keyEligible p d.keyParams t do throw s!"'{t.spelling}' does not satisfy the key bound"
++  unless eligible p d.keyParams false t do throw s!"'{t.spelling}' does not satisfy the key bound"
++
++private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
++  unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
+ 
+ private def checkDecl (d : Proc) : Result Unit := do
+   checkParams d.params
+-  unique "key constraint" d.keyParams
+-  for n in d.keyParams do
+-    unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
++  unique "type constraint" (d.keyParams ++ d.orderParams)
++  for n in d.keyParams ++ d.orderParams do
++    unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
+   unique "slot name" (d.slots.map (·.name))
+   for a in d.args do
+     if let some src := a.loanFrom then
+@@ -107,7 +113,7 @@ private def checkDecl (d : Proc) : Result Unit := do
+   for (name, pc) in d.labels do
+     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
+   if let some symbol := d.foreignSymbol then
+-    unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty &&
++    unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+         d.args.all (·.ty == .word) && d.locals.isEmpty && d.labels.isEmpty &&
+         d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
+       throw "foreign leaves must be private, non-generic, word-only declarations without a body"
+@@ -286,6 +292,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec
+   for (param, t) in bindings do
+     validTy p d.params t
+     if callee.keyParams.contains param then requireKey p d t
++    if callee.orderParams.contains param then requireOrder p d t
+   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
+   let actuals ← names.zipIdx.mapM fun (token, i) => callActual d token i
+   let indices := actuals.map Prod.fst
+@@ -364,7 +371,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
+   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
+   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
+   | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
+-    let l ← i left; let t ← refElem d l; requireKey p d t
++    let l ← i left; let t ← refElem d l
++    if op == "ref.cmp" then requireOrder p d t else requireKey p d t
+     return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← typedSlot d right (.ref t))
+   | ["span.open", a, b, start, count] =>
+     let view ← typedSlot d a .span
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index 19a8a78be..5d8c7f22a 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -86,6 +86,7 @@ structure Field where
+   name : String
+   ty : Ty
+   location : Option String := none
++  isOrderField : Bool := false
+   deriving Repr, Inhabited
+ structure Record where
+   name : String
+@@ -101,6 +102,12 @@ structure Record where
+ def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
+   r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
+ 
++def Record.hasOrderProjection (r : Record) : Bool := r.fields.any (·.isOrderField)
++
++def Record.orderFieldsAt (r : Record) (args : List Ty) : List Field :=
++  let fields := r.fieldsAt args
++  if r.hasOrderProjection then fields.filter (·.isOrderField) else fields
++
+ /-- Disposing a polymorphic value requires disposal of the parameters it
+     contains. A declared resource has no implicit disposer. -/
+ partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
+@@ -205,6 +212,7 @@ structure Proc where
+   origin : String := ""
+   isPrivate : Bool := false
+   keyParams : List String := []
++  orderParams : List String := []
+   tabulate : Option TableSpec := none
+   byteMap : Option MapSpec := none
+   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
+diff --git a/core/Vive/Values/KeyLower.lean b/core/Vive/Values/KeyLower.lean
+index fdb159568..d307ead98 100644
+--- a/core/Vive/Values/KeyLower.lean
++++ b/core/Vive/Values/KeyLower.lean
+@@ -23,13 +23,14 @@ private partial def instances (p : Checked) (at_ : Instance) (seen : List Instan
+       instances p ⟨name, types.map (·.subst bindings)⟩ found
+     else pure found) (seen ++ [at_])
+ 
+-private partial def keyTypes (p : Checked) (seen : List Ty) (t : Ty) : Result (List Ty) := do
++private partial def keyTypes (p : Checked) (seen : List Ty) (t : Ty) (ordering := false) : Result (List Ty) := do
+   if seen.contains t then return seen
+   match t with
+   | .word | .owner => return seen ++ [t]
+   | .named name args =>
+     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
+-    return (← (record.fieldsAt args).foldlM (fun found f => keyTypes p found f.ty) seen) ++ [t]
++    let fields := if ordering then record.orderFieldsAt args else record.fieldsAt args
++    return (← fields.foldlM (fun found f => keyTypes p found f.ty ordering) seen) ++ [t]
+   | _ => throw s!"unresolved key type '{t.spelling}'"
+ 
+ private def freshPrefix (entry : String) : String := Id.run do
+@@ -115,6 +116,7 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
+     byteMap := d.byteMap.map fun spec => { spec with mapper := instanceName ⟨spec.mapper, []⟩ }
+     params := []
+     keyParams := []
++    orderParams := []
+     args := d.args.map concrete
+     locals := locals
+     labels := labels
+@@ -148,7 +150,7 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
+           ordered ← keyTypes p ordered (proc.decl.slots[key]!.ty.subst bindings)
+         | .relateRefs relation _ key _ =>
+           let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
+-          let closure ← keyTypes p [] t
++          let closure ← keyTypes p [] t (relation == .compare)
+           borrowed := (borrowed ++ closure.map (relation, ·)).eraseDups
+         | _ => pure ()
+   let types := (keys ++ ordered ++ borrowed.map Prod.snd ++ readHashes).eraseDups
+diff --git a/core/Vive/Values/KeyProcedures.lean b/core/Vive/Values/KeyProcedures.lean
+index ddb834244..f874b61e5 100644
+--- a/core/Vive/Values/KeyProcedures.lean
++++ b/core/Vive/Values/KeyProcedures.lean
+@@ -47,10 +47,10 @@ private def specialize (source : Proc) (kind : Kind) (ty : Ty) (origin : String)
+     origin := origin
+     isPrivate := false }
+ 
+-private def record (records : List Record) (ty : Ty) : Result (String × List Field) := do
++private def record (records : List Record) (ty : Ty) (ordered := false) : Result (String × List Field) := do
+   let .named name args := ty | throw s!"not a structural key record: {ty.spelling}"
+   let some r := records.find? (·.name == name) | throw s!"unknown key record '{name}'"
+-  return (r.origin, r.fieldsAt args)
++  return (r.origin, if ordered then r.orderFieldsAt args else r.fieldsAt args)
+ 
+ private def fold (library : Program) (records : List Record) (ty : Ty)
+     (name : Kind → Ty → String) : Result Proc := do
+@@ -161,7 +161,7 @@ private def relateRefs (library : Program) (records : List Record) (relation : R
+   | .word => return specialize (← template library (stem ++ "word")) kind ty "" name
+   | .owner => return specialize (← template library (stem ++ "owner")) kind ty "" name
+   | .named .. =>
+-    let (origin, fields) ← record records ty
++    let (origin, fields) ← record records ty (relation == .compare)
+     let args := [slot "left" (.ref ty) true, slot "right" (.ref ty) true, slot "order" .word true]
+     let mut blocks : List Block := [("entry", [["set", "order", "1"]])]
+     let mut locals := []
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index a1f05c74f..74e95a813 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -71,7 +71,7 @@ private def exitNames (args : List Slot) (words : List String) : Result (List St
+   return names
+ 
+ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : Bool) (sig : List String) : Result Proc := do
+-  let (name, params, keyParams) ← declaredProc name
++  let (name, params, keyParams, orderParams) ← declaredProc name
+   let "in" :: sig := sig | throw "expected 'in <slots> ok <slots> err <slots>'"
+   let (entry, rest) ← clause "ok" sig
+   let (yes, no) ← clause "err" rest
+@@ -80,7 +80,7 @@ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : B
+   let yes ← exitNames args yes
+   let no ← exitNames args no
+   return { name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
+-           origin, isPrivate, keyParams }
++           origin, isPrivate, keyParams, orderParams }
+ 
+ private structure RecordSource where
+   location : String
+@@ -104,19 +104,19 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource :=
+ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+   let mut fields := #[]
+   let mut readable := #[]
+-  let mut readNext := false
++  let mut markers : List String := []
+   for token in r.fields do
+-    if token == "read" then
+-      if readNext then throw "'read' must precede a field"
+-      readNext := true
++    if token == "read" || token == "order" then
++      if markers.contains token then throw s!"'{token}' must precede a field"
++      markers := token :: markers
+     else
+       let s ← slot resolve r.params r.location token
+       if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
+       unless s.live do throw s!"record field '{s.name}' cannot be vacant"
+-      fields := fields.push s.toField
+-      if readNext then readable := readable.push s.name
+-      readNext := false
+-  if readNext then throw "'read' must precede a field"
++      fields := fields.push { s.toField with isOrderField := markers.contains "order" }
++      if markers.contains "read" then readable := readable.push s.name
++      markers := []
++  if let mark :: _ := markers then throw s!"'{mark}' must precede a field"
+   distinct "record field" (fields.toList.map (·.name))
+   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+            isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList }

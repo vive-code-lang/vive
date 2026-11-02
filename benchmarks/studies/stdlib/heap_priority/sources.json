@@ -1,0 +1,75 @@
+{
+  "public_base": "cb7d34f6d277f544a9432135739db7bca0cce6fd",
+  "parent": "a740e72d1d1dab29b0c1e3c42ecd681543238f5e",
+  "candidate": "35217097d8d904478021139a8d431dbc0230004b",
+  "issuer": "95efa0031abc7653704814b887aee0df2057ead1",
+  "issuer_base": "1c078515f859307a48f7f67b6c68d6b32578aa64",
+  "evidence": "891a340f10061f0765eb85cb5f622b58752b64db",
+  "base_files": [
+    "core/bench/algorithms/controls.cpp",
+    "core/bench/algorithms/controls.rs",
+    "core/bench/algorithms/heap.vive",
+    "core/bench/algorithms/measure.py",
+    "core/bench/heap-append/append.vive",
+    "core/bench/heap-append/append_owners.vive",
+    "core/bench/heap-append/append_words.vive",
+    "core/bench/heap-append/controls.cpp",
+    "core/bench/heap-append/controls.rs",
+    "core/bench/heap-append/measure.py",
+    "core/bench/heap-append/workload.vive",
+    "core/bench/heap-bulk/controls.cpp",
+    "core/bench/heap-bulk/controls.rs",
+    "core/bench/heap-bulk/heap_build_owners.vive",
+    "core/bench/heap-bulk/heap_build_words.vive",
+    "core/bench/heap-bulk/heap_sorted_owners.vive",
+    "core/bench/heap-bulk/heap_sorted_words.vive",
+    "core/bench/heap-bulk/measure.py",
+    "core/bench/heap-bulk/workload.vive",
+    "core/bench/lifecycles.py",
+    "core/bench/owned-vector/alloc_audit.c",
+    "core/bench/owned-vector/driver.c",
+    "core/std/binary_heap.vive",
+    "core/std/owned_vector.vive"
+  ],
+  "source_files": [
+    "core/bench/algorithms/controls.cpp",
+    "core/bench/algorithms/controls.rs",
+    "core/bench/algorithms/heap.vive",
+    "core/bench/algorithms/measure.py",
+    "core/bench/heap-append/append.vive",
+    "core/bench/heap-append/append_owners.vive",
+    "core/bench/heap-append/append_words.vive",
+    "core/bench/heap-append/controls.cpp",
+    "core/bench/heap-append/controls.rs",
+    "core/bench/heap-append/measure.py",
+    "core/bench/heap-append/workload.vive",
+    "core/bench/heap-bulk/controls.cpp",
+    "core/bench/heap-bulk/controls.rs",
+    "core/bench/heap-bulk/heap_build_owners.vive",
+    "core/bench/heap-bulk/heap_build_words.vive",
+    "core/bench/heap-bulk/heap_sorted_owners.vive",
+    "core/bench/heap-bulk/heap_sorted_words.vive",
+    "core/bench/heap-bulk/measure.py",
+    "core/bench/heap-bulk/workload.vive",
+    "core/bench/lifecycles.py",
+    "core/bench/owned-vector/alloc_audit.c",
+    "core/bench/owned-vector/driver.c",
+    "core/std/binary_heap.vive",
+    "core/std/owned_vector.vive"
+  ],
+  "roots": {
+    "heap-append": [
+      "append_words",
+      "append_owners"
+    ],
+    "heap-bulk": [
+      "heap_build_words",
+      "heap_build_owners",
+      "heap_sorted_words",
+      "heap_sorted_owners"
+    ],
+    "algorithms": [
+      "heap"
+    ]
+  }
+}

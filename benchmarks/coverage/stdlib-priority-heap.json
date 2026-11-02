@@ -1,0 +1,29 @@
+[
+  {
+    "id": "stdlib-priority-heap-lifecycles",
+    "source": "891a340f10061f0765eb85cb5f622b58752b64db:core/bench/heap-append/priority-results/RESULTS.md",
+    "title": "Resource-aware BinaryHeap append, construction, sorted extraction and online updates",
+    "metrics": [
+      "complete call elapsed nanoseconds",
+      "paired ratios",
+      "malloc, calloc, initial realloc, free, resize and 16-byte allocations",
+      "ordered payload digests"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_priority/README.md",
+      "benchmarks/studies/stdlib/heap_priority/qualification-linux.json.gz",
+      "benchmarks/studies/stdlib/heap_priority/history.json.gz",
+      "benchmarks/studies/stdlib/heap_priority/sources.json"
+    ],
+    "scope": "Runs the original direct heap append and explicit-settlement priority bodies under their one measured issuer, with the original independent Clang++ and Rust controls and a separate frozen compiler cohort. Four bounded 4,096-entry shapes are the default. --original restores all 52 geometries, 208 allocations and 4,992 full timing children at the 180-ms target. --history checks 416 earlier pilots and all retained timing rows.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_priority/run.py"
+      ]
+    }
+  }
+]

@@ -1225,7 +1225,10 @@
       "heap-online-growing",
       "heap-online-reserved"
     ],
-    "scope": "Seven canonical workloads reproduce the priority heap change. The saved cohort compares candidate, previous library, Rust and Clang++ for 4,096 and 65,536 entries. The replay verifies all 4,992 child intervals before computing paired ratios.",
+    "studies": [
+      "stdlib-priority-heap-lifecycles"
+    ],
+    "scope": "The source-built study runs the seven original append, construction, sorted extraction and online workloads for 4,096 and 65,536 entries, with a bounded four-cell default. The saved receipt grades the original 4,992 timed children and retains their paired ratios.",
     "replay": {
       "cwd": ".",
       "argv": [
