@@ -703,8 +703,11 @@
   {
     "id": "surface-call-sharing-artifacts",
     "source": "c7d3bd5b6:surface/tests/call_sharing.py",
-    "title": "Private-call sharing through the common linked ELF driver",
+    "title": "Private-call sharing emission clocks and linked ELF products",
     "metrics": [
+      "surface_emission_seconds",
+      "core_c_emission_seconds",
+      "compile_seconds",
       "core_bytes",
       "generated_c_bytes",
       "object_bytes",
@@ -715,10 +718,12 @@
       "docs/spec/results/surface-call-sharing.json",
       "surface/tests/call_sharing.py",
       "benchmarks/studies/surface/artifacts/README.md",
-      "benchmarks/studies/surface/artifacts/qualification.json"
+      "benchmarks/studies/surface/artifacts/qualification.json",
+      "benchmarks/studies/surface/artifacts/call-sharing-clocks.json",
+      "benchmarks/results/2026-11-02-history/evidence/surface/call-sharing-clocks.json.gz"
     ],
     "cases": [],
-    "scope": "Run the original one- and eight-site private helper through inline and shared Surface lowering, Core reference and both GCC/Clang O2 and Os common-driver ELFs. Preserve the original .text section sum separately from the relocatable and complete linked file sizes.",
+    "scope": "Run the pinned Surface producer for one and eight repeated private calls, or all four original counts with --full. Preserve each Surface emission, Core C emission and C-to-object process clock, semantic return or trap, and linked ELF extent. --compare-core repeats the same procedure bodies on the b5/c601 checked issuers using their accepted storage import spellings.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -726,7 +731,16 @@
         "benchmarks/studies/surface/artifacts/run.py",
         "call-sharing"
       ]
-    }
+    },
+    "workloads": [
+      "inline",
+      "shared",
+      "1-site",
+      "2-sites",
+      "4-sites",
+      "8-sites",
+      "32-site-capacity"
+    ]
   },
   {
     "id": "surface-public-export-artifacts",

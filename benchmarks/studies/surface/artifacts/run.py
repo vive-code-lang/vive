@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import runpy
 import shutil
 import subprocess
 import sys
@@ -28,50 +27,82 @@ def elf(path):
     return path.stat().st_size
 
 
+SHARING_CORES = ("b5df8260c36f9208b1617c1a51c9fc84aace0bed", "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd")
+
+
+def sharing_products(report, compiler):
+    rows = []
+    emissions = []
+    for entry in report["counts"]:
+        count = entry["repeated_calls"]
+        inputs = sorted(map(int, entry["cases"]))
+        for strategy, stats in entry["strategies"].items():
+            cell = dict(calls=count, strategy=strategy, compiler=compiler)
+            emissions.append(dict(cell, surface_emission_seconds=stats["surface_emission_seconds"],
+                                  core_c_emission_seconds=stats["core_c_emission_seconds"]))
+            for opt, product in stats["native"].items():
+                rows.append(dict(cell, optimization=opt, core_bytes=stats["core_bytes"],
+                                 generated_c_bytes=stats["c_bytes"], object_bytes=product["object_bytes"],
+                                 object_text_bytes=product["text_bytes"], linked_driver_bytes=product["driver_executable_bytes"],
+                                 compile_seconds=product["compile_seconds"], qualified_inputs=inputs))
+    return rows, emissions
+
+
+def sharing_admissions(work, lane, compiler, counts, cores):
+    controls = []
+    programs = [(str(count), strategy) for count in counts for strategy in ("inline", "shared")]
+    for sites, strategy in [*programs, ("capacity-32", "shared")]:
+        relative = Path(lane)/sites/(strategy+".vive")
+        historical = work/"historical"/relative
+        before = work/"before"/relative
+        after = work/"after"/relative
+        if historical.read_bytes() != before.read_bytes() or before.read_bytes().removeprefix(b"import storage\n") != after.read_bytes():
+            raise ValueError(f"The Core procedure bodies differ for {relative}")
+        for role, source in (("before", after), ("after", before)):
+            native = cores[role][1]/".lake/build/bin/nativeC"
+            for command, argument in (("export", "vive_sharing"), ("reference", "0")):
+                result = subprocess.run([native, command, source, "surface_export", argument], capture_output=True, text=True)
+                controls.append(dict(compiler=compiler, calls=sites, strategy=strategy, core=role, command=command,
+                                     exit_status=result.returncode, stdout_bytes=len(result.stdout.encode()),
+                                     diagnostic=result.stderr.replace(str(source), "SOURCE").strip()))
+    return controls
+
+
 def call_sharing(sources, work, args):
     tree = sources / SHARING[:9]
-    original = runpy.run_path(str(tree / "surface/tests/call_sharing.py"))
-    core = tree / "core"
-    native = core / ".lake/build/bin/nativeC"
-    driver = work / "driver.c"
-    driver.write_text(original["DRIVER"])
-    rows = []
-    for count in (1, 8):
-        fixture = work / f"calls-{count}.vive"
-        fixture.write_text(original["source"](count))
-        limit = original["LIMIT"]
-        last = (limit - (81 * count * (count - 1) // 2 + 40 * count)) // (81 * count)
-        values = sorted({0, 1, 2, 7, 100, last-1, last, last+1, 12345, limit, limit+1, 2**64-1})
-        for calls in ("inline", "shared"):
-            prefix = work / f"{count}-{calls}"
-            program, c = prefix.with_suffix(".vive"), prefix.with_suffix(".c")
-            output(sys.executable, tree/"surface/vive", "emit-core-export", fixture, "--entry", "solve",
-                   "--calls", calls, "--output", program, "--map", prefix.with_suffix(".map.json"))
-            c.write_text(output(native, "export", program, "surface_export", "vive_sharing"))
-            for value in values:
-                expected = original["expected"](count, value)
-                result = json.loads(output(native, "reference", program, "surface_export", value))
-                if result != ({"status":"ok", "result":expected["value"]} if expected["status"] == "ok"
-                              else {"status":"err", "result":None}):
-                    raise ValueError(f"reference disagreed on {count} {calls} {value}")
-            for cc in args.cc:
-                for optimization in ("O2", "Os"):
-                    base = work / f"{count}-{calls}-{Path(cc).name}-{optimization}"
-                    obj = base.with_suffix(".o")
-                    flags = [cc, "-std=c11", "-"+optimization]
-                    output(*flags, "-ffunction-sections", "-fdata-sections", "-I", core/"runtime",
-                           "-c", c, "-o", obj)
-                    output(*flags, "-Wl,--gc-sections", "-Wl,--build-id=none", "-s", obj, driver, "-o", base)
-                    sections = output("size", "-A", "-d", obj)
-                    text_bytes = sum(int(line.split()[1]) for line in sections.splitlines() if line.startswith(".text"))
-                    for value in values:
-                        if json.loads(output(base, value)) != original["expected"](count, value):
-                            raise ValueError(f"common driver disagreed on {base.name} {value}")
-                    rows.append(dict(calls=count, strategy=calls, compiler=cc, optimization=optimization,
-                        core_bytes=program.stat().st_size, generated_c_bytes=c.stat().st_size,
-                        object_bytes=elf(obj), object_text_bytes=text_bytes, linked_driver_bytes=elf(base),
-                        qualified_inputs=values))
-    return {"source_revision": SHARING, "rows": rows}
+    cores = {"historical": (SHARING, tree/"core")}
+    if args.compare_core:
+        before, after = args.compare_core
+        cores["before"] = (SHARING_CORES[0], before.resolve())
+        cores["after"] = (SHARING_CORES[1], after.resolve())
+    producer = work/"call_sharing.py"
+    patch = Path(__file__).with_name("call_sharing.patch")
+    subprocess.run(["patch", "--silent", "--fuzz=0", "-o", producer, tree/"surface/tests/call_sharing.py", patch], check=True)
+    counts = [1, 2, 4, 8] if args.full else [1, 8]
+    results = {role:dict(core_revision=pin, rows=[], emissions=[], capacity_controls=[]) for role,(pin,_) in cores.items()}
+    admissions = []
+    for lane, cc in enumerate(args.cc):
+        lane_name = str(lane)+"-"+Path(cc).name
+        comparison = list(cores)[1:]
+        roles = ["historical", *(reversed(comparison) if lane % 2 else comparison)]
+        for role in roles:
+            pin, core = cores[role]
+            dest = work/role/lane_name
+            report_path = dest.parent/(lane_name+".json")
+            env = dict(os.environ, VIVE_SHARING_SOURCE=str(tree), VIVE_SHARING_CORE=str(core),
+                       VIVE_SHARING_COUNTS=json.dumps(counts), VIVE_SHARING_SOURCE_REVISION=SHARING,
+                       VIVE_SHARING_CORE_REVISION=pin, VIVE_SHARING_CORE_ROLE=role, VIVE_SHARING_BOUNDED=str(int(not args.full)))
+            subprocess.run([sys.executable, "-I", "-S", producer, "--artifacts", dest, "--report", report_path,
+                            "--cc", cc], env=env, check=True, stdout=sys.stderr)
+            report = json.loads(report_path.read_text())
+            rows, emissions = sharing_products(report, cc)
+            results[role]["rows"].extend(rows)
+            results[role]["emissions"].extend(emissions)
+            results[role]["capacity_controls"].append(dict(compiler=cc, **report["capacity_control"]))
+        if comparison:
+            admissions.extend(sharing_admissions(work, lane_name, cc, counts, cores))
+    historical = results.pop("historical")
+    return dict(source_revision=SHARING, **historical, core_comparison=results, admission_controls=admissions)
 
 
 def check_export(library, cases):
@@ -180,11 +211,23 @@ def main():
     p.add_argument("--sources", type=Path, help="prepared public source and Lean build cache")
     p.add_argument("--artifacts", type=Path, help="new directory for measured products and JSON")
     p.add_argument("--cc", action="append", help="call-sharing C compiler; repeat for multiple controls")
+    p.add_argument("--full", action="store_true", help="call sharing: run all four original site counts")
+    p.add_argument("--compare-core", nargs=2, type=Path, metavar=("BEFORE_CORE", "AFTER_CORE"),
+                   help="call sharing: also run with the prepared b5df8260 and c6014b6e Core directories")
     p.add_argument("--clang", default="clang-18", help="public-export C compiler")
     p.add_argument("--lake", default="lake")
     a = p.parse_args()
     if a.history:
         record = json.loads((Path(__file__).resolve().parent / "history.json").read_text())[a.study]
+        if a.study == "call-sharing":
+            archive = json.loads((ROOT/record["source"]).read_text())
+            counts = (1, 2, 4, 8) if a.full else (1, 8)
+            record.update(classification="archived single-process phase times and ELF products", rows=[], emissions=[])
+            for cc, report in archive["runs"].items():
+                selected = dict(report, counts=[row for row in report["counts"] if row["repeated_calls"] in counts])
+                rows, emissions = sharing_products(selected, cc)
+                record["rows"].extend(rows)
+                record["emissions"].extend(emissions)
         print(json.dumps(record, indent=2))
         return
     if platform.system() != "Linux":
