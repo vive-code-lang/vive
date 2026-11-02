@@ -1,0 +1,30 @@
+[
+  {
+    "id": "core-modular-byte-products",
+    "source": "benchmarks/studies/core/modular_byte_products/inputs/products.vive",
+    "title": "Low-byte multiplication, checked failure prefixes and invariant arithmetic modes",
+    "metrics": [
+      "marked guest instructions",
+      "returned status and complete destination bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/checked_lanes/issuer-sources.json.gz",
+      "benchmarks/studies/core/modular_byte_products/original.json.gz",
+      "benchmarks/studies/core/modular_byte_products/inputs/modes.vive",
+      "benchmarks/studies/core/modular_byte_products/qualification.json",
+      "benchmarks/studies/core/modular_byte_products/README.md"
+    ],
+    "cases": [],
+    "scope": "The original 126 Callgrind regions cover masked affine bytes, a checked product that stops at the first overflow, and a mode selected by an invariant argument. The stock C++ and Rust functions implement the same byte operations. The two checked compiler revisions, GCC and Clang, and the original SSE2 and AVX2 target options are retained per program. The checked failure cases grade the untouched destination suffix.",
+    "requires": [
+      "Linux x86-64 with AVX2, Lean 4.19.0, Valgrind with headers, Clang/Clang++ 18, GCC/G++ 13, and Rust 1.75.0 and 1.95.0"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/modular_byte_products/run.py"
+      ]
+    }
+  }
+]

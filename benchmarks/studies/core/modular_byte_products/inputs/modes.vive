@@ -1,0 +1,51 @@
+import storage
+
+private proc pixel in x:word mode:word key:word out?:word ok = out err =
+  eq mode 0 -> invert test
+test:
+  eq mode 1 -> bias other
+invert:
+  xor out x key
+  return ok
+bias:
+  add out x key
+  return ok
+other:
+  mul out x mode
+  xor out out key
+  return ok
+end
+
+private proc map in src:bytes dst:mutbytes n:word mode:word key:word ok = err =
+  locals i:word x:word y?:word
+  set i 0
+loop:
+  lt i n else done
+  bytes.load x src i ?
+  call pixel x mode key y ?
+  and y y 255
+  bytes.store dst i y ?
+  drop y
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+
+proc transform in src:bytes dst:mutbytes n:word kind:word key:word ok = err =
+  locals mode:word
+  eq kind 0 -> invert test
+test:
+  eq kind 1 -> bias other
+invert:
+  set mode 0
+  call map src dst n mode key ?
+  return ok
+bias:
+  set mode 1
+  call map src dst n mode key ?
+  return ok
+other:
+  call map src dst n kind key ?
+  return ok
+end
