@@ -1,0 +1,111 @@
+{
+  "id": "gif-demux",
+  "title": "Registered GIF demuxer and AVIO delivery",
+  "scope": "Read original GIF packets through seekable and streaming AVIO, preserving packet bytes, duration, timestamps and read behavior. Whole FFmpeg and FFprobe jobs measure the command boundary.",
+  "upstream": "FFmpeg n8.1.1",
+  "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "corrected-c": "corrected-c/ffmpeg",
+    "first": "first/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "default_jobs": [
+    "resident-m4nb-seek-header",
+    "resident-m4nb-seek-parsed",
+    "ffprobe-m4nb-file"
+  ],
+  "sources": {
+    "demux-first": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "3185f1308efe242286df42ddab0fc2252397a99b",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_demux/build.py",
+        "ports/ffmpeg/gif_demux/ffmpeg.patch",
+        "ports/ffmpeg/gif_demux/gif_demux_avio.h",
+        "ports/ffmpeg/gif_demux/input.vive",
+        "ports/ffmpeg/gif_demux/packet.vive",
+        "ports/ffmpeg/gif_demux/probe.vive",
+        "ports/ffmpeg/gif_demux/vive_gif_demux.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/demux-first.patch"
+      ],
+      "port": "gif_demux"
+    },
+    "demux": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "abded4b132ba81f46045c3475777c53a02a90e33",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_demux/build.py",
+        "ports/ffmpeg/gif_demux/ffmpeg.patch",
+        "ports/ffmpeg/gif_demux/gif_demux_avio.h",
+        "ports/ffmpeg/gif_demux/input.vive",
+        "ports/ffmpeg/gif_demux/packet.vive",
+        "ports/ffmpeg/gif_demux/probe.vive",
+        "ports/ffmpeg/gif_demux/vive_gif_demux.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/demux-first.patch",
+        "../sources/demux.patch"
+      ],
+      "port": "gif_demux"
+    },
+    "compiler": {
+      "issuer": "29176212"
+    }
+  },
+  "products": {
+    "stock": {},
+    "corrected-c": {
+      "patches": [
+        "../sources/demux-c.patch"
+      ],
+      "components": [
+        "libavformat/gifdec"
+      ]
+    },
+    "first": {
+      "providers": [
+        "demux-first"
+      ]
+    },
+    "checked": {
+      "providers": [
+        "demux"
+      ]
+    }
+  },
+  "client": "bench.c",
+  "compiler": "compiler"
+}
