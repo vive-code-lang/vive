@@ -21,7 +21,8 @@ def command(args, *, cwd=None, env=None, log=None):
         log.append(args)
     p = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True)
     if p.returncode:
-        raise RuntimeError(f"{shlex.join(args)}\n{p.stderr or p.stdout}")
+        output = "\n".join(stream for stream in (p.stdout, p.stderr) if stream)
+        raise RuntimeError(f"{shlex.join(args)}\n{output}")
     return p.stdout
 
 
