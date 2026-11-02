@@ -1,0 +1,12 @@
+[
+  {
+    "id": "surface-lexical-source-accounts",
+    "source": "benchmarks/studies/surface/operation_accounts/run.py",
+    "title": "Complete wrapped, direct and staged resource clients with their original adapters",
+    "metrics": ["source_tokens", "source_token_comparison"],
+    "evidence": ["docs/research/results/lexical-operation-source-counts.json", "docs/research/results/direct-lexical-source-counts.json", "docs/research/results/staged-operation-source-counts.json"],
+    "cases": [],
+    "scope": "Regenerate the Surface checked units from the original provider declaration responses, restore the actual observed finite receiver records, and run the source accountant at its recorded Git revision. Preserve all client, provider, observer, adapter, entry, resolved contract and request/reply boundaries under both original tokenizers.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/operation_accounts/run.py"]}
+  }
+]
