@@ -1361,7 +1361,9 @@
       "2850ab0bd:core/bench/packed-lanes/results/products.json",
       "core/bench/packed-lanes/packed-row.vive",
       "d0dc43a13:core/Vive/Values/Native.lean",
-      "2aac4550c:core/Vive/Values/Native.lean"
+      "2aac4550c:core/Vive/Values/Native.lean",
+      "benchmarks/studies/ffmpeg/video/results/packed-r20-exact.json.gz",
+      "benchmarks/studies/ffmpeg/video/controls/extractplanes-r20/resident-components.patch"
     ],
     "cases": [],
     "command": {
@@ -1378,7 +1380,7 @@
         "benchmarks/studies/ffmpeg/video/packed.py"
       ]
     },
-    "scope": "Four original byte patterns feed all ten filter/format/resolution combinations. Native FFmpeg 8.1.1, previous compiler, packed-lane compiler and compact Clang controls run the resident AVFilter graph and the original multi-output CLI shapes. Each child records wait4 user and system CPU. The resident clock separately marks graph work after four warm frames. The bounded checked registration is reconstructed from the pinned FFmpeg source and retained 2,321-byte map. Child resource observations retain minor and major page faults and voluntary and involuntary context switches."
+    "scope": "The original R20 registration, eight checked exports and packed map run the real resident AVFilter and multi-output FFmpeg CLI. Four byte patterns feed ten filter/format/resolution combinations. Each child records wait4 user and system CPU, page faults and context switches. The resident marks graph work after four warm frames. Its setup selects three outputs for RGB24 and RGB48. Two seeds qualified every output plane and admitted 320 balanced groups."
   },
   {
     "id": "ffmpeg-extractplanes-code-size",
@@ -1396,7 +1398,9 @@
       "2850ab0bd:core/bench/packed-lanes/results/products.json",
       "core/bench/packed-lanes/packed-row.vive",
       "d0dc43a13:core/Vive/Values/Native.lean",
-      "2aac4550c:core/Vive/Values/Native.lean"
+      "2aac4550c:core/Vive/Values/Native.lean",
+      "benchmarks/studies/ffmpeg/video/results/packed-r20-exact.json.gz",
+      "benchmarks/studies/ffmpeg/video/controls/extractplanes-r20/ports/ffmpeg/avfilter/extractplanes/rows.vive"
     ],
     "cases": [],
     "command": {
@@ -1415,7 +1419,7 @@
         "sizes"
       ]
     },
-    "scope": "The receiver reads ELF .text and whole-file sizes from the actually built FFmpeg, resident graph, row archives and row objects, and rechecks complete rows and short-input/short-output refusal prefixes. Parent, expanded and final issuers run with Clang and GCC -O2/-Os/-Oz. Clang hint toggles and the retained generic scalar body are checked separately. Historical private R20 shipping and absolute binary sizes remain in the original receipt."
+    "scope": "Reissue the original R20 shipping row and retained alternate map. Compare generated C, real linked ELF file and text sizes, complete row objects and archives under the original compiler policies and Clang/GCC optimization controls. Both shipping policies reproduce 3,675 C bytes and 377 row text bytes. The cumulative release's 30,308,824-byte FFmpeg is an archived broader product. The isolated registered shipping FFmpeg is freshly linked at 6,151,472 bytes."
   },
   {
     "id": "ffmpeg-packed-lane-unaffected-exports",
@@ -2140,7 +2144,9 @@
     "evidence": [
       "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-direct-original.json.gz",
-      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-direct-public.json.gz"
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-direct-public.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/NATIVE.md",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-native-targets.json.gz"
     ],
     "cases": [
       "ffmpeg-vc3-weights-changing",
@@ -2168,8 +2174,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/diagnostics.py",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-fixed-address-original.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vc3-fixed-address-public.json.gz",
-      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/public_products.py",
-      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/NATIVE.md"
+      "benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/public_products.py"
     ],
     "cases": [],
     "scope": "Execute the original R50 or R51 clients and compare complete table or frame outputs before timing. The fixed-address study rechecks all 2,205 text addresses. Source-built registered decoders also swap equal-sized weight export sections and check the complete common function-address map before decoding.",
@@ -2467,7 +2472,7 @@
     }
   },
   {
-    "source": "work/2026-10-31/vp6-decoder-f89-vp6-decoder, VP56 vector predictor",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89, VP56 vector predictor",
     "cases": [
       "ffmpeg-vp56-vector-previous",
       "ffmpeg-vp56-vector-golden"
@@ -2484,7 +2489,9 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/vp6/registered.c",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-public-media.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-public-clock.json.gz",
-      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-native-capture.json"
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-native-capture.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp56-vector/NATIVE.md",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-native-isa.json.gz"
     ],
     "scope": "Six public films reproduce every original packet-tape byte. Stock, repaired C, the previous model provider and both public compiler issuers decode twelve resident packets per film. Each qualification compares all output pixels and retained packet/frame ownership.",
     "replay": {
@@ -2497,7 +2504,7 @@
     }
   },
   {
-    "source": "work/2026-10-31/vp6-decoder-f89-vp6-decoder, VP56 vector predictor",
+    "source": "work/2026-10-29/mogball-ffmpeg-ogg-demux-ffmpeg-vp6-header-f89, VP56 vector predictor",
     "cases": [
       "ffmpeg-vp56-vector-previous",
       "ffmpeg-vp56-vector-golden"
