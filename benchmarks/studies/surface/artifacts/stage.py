@@ -3,7 +3,9 @@
 import argparse
 from io import BytesIO
 from pathlib import Path
+import os
 import subprocess
+import sys
 import tarfile
 import tempfile
 
@@ -16,10 +18,21 @@ DISPATCH_GROUP = "e30e2448e5f34e6e7aeb565ef34b7638489490e4"
 PROVIDER_BEFORE = "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba"
 PROVIDER_AFTER = "2ff9ccb29a08845bc88cd768e491eed3b8800f2d"
 PROVIDER_FIXTURES = "a798341306207444bb741b81e1ac20c0f52ad707"
+DECLARATION_PARENT = "7470562f382f6a048a9538ba6585659201fe0122"
+DECLARATION_CANDIDATE = "08fdd9a27e188d1e2a4e17a9622168475514a1c5"
+DECLARATION_INPUTS = {
+    "core/examples/resource/cursor.vive",
+    "surface/tests/resources/cleanup-policy.vive",
+    "surface/tools/provider_snapshot.lean",
+    "surface/tools/provider_sources.lean",
+    "surface/bench/provider_queries.py",
+}
 PINS = {"call-sharing": [SHARING], "public-exports": [EXPORT_CORE, PUBLIC_GROUP, DEFERRED_GROUP, DISPATCH_GROUP],
-        "provider-tool": [PROVIDER_BEFORE, PROVIDER_AFTER, PROVIDER_FIXTURES]}
+        "provider-tool": [PROVIDER_BEFORE, PROVIDER_AFTER, PROVIDER_FIXTURES],
+        "declaration-snapshot": [DECLARATION_PARENT, DECLARATION_CANDIDATE]}
 TARGETS = {SHARING: ["nativeC"], EXPORT_CORE: ["vive", "nativeC"],
-           PROVIDER_BEFORE: ["declarations"], PROVIDER_AFTER: ["declarations"]}
+           PROVIDER_BEFORE: ["declarations"], PROVIDER_AFTER: ["declarations"],
+           DECLARATION_PARENT: ["declarations"], DECLARATION_CANDIDATE: ["declarations"]}
 
 
 def files(repo, pin):
@@ -27,7 +40,7 @@ def files(repo, pin):
                                     "--", "core", "surface", "LICENSE", "NOTICE"], text=True).splitlines()
     result = []
     for name in tree:
-        if name in ("LICENSE", "NOTICE"):
+        if name in ("LICENSE", "NOTICE") or pin == DECLARATION_CANDIDATE and name in DECLARATION_INPUTS:
             result.append(name)
         elif pin == PROVIDER_FIXTURES and (name == "surface/authoring/provider-edits/tasks.json" or
                 name.startswith(("surface/tests/editing/provider-snapshot/fixtures/", "surface/tests/editing/physical-files/"))
@@ -66,11 +79,25 @@ def stage(repo, output, studies):
                 staged.rename(target)
 
 
+def ensure_binaries(sources, study, lake):
+    for pin in PINS[study]:
+        targets = TARGETS.get(pin, [])
+        core = sources / pin[:9] / "core"
+        if any(not (core / ".lake/build/bin" / target).is_file() for target in targets):
+            env = os.environ
+            if targets == ["declarations"]:
+                # The historical executable and its explicit library prerequisite share this import graph.
+                env = {**env, "LEAN_NUM_THREADS": "1"}
+                subprocess.run([lake, "build", "+Vive.Values.Declarations.Projection:c.o"],
+                               cwd=core, env=env, check=True, stdout=sys.stderr)
+            subprocess.run([lake, "build", *targets], cwd=core, env=env, check=True, stdout=sys.stderr)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repo", type=Path, default=ROOT)
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("studies", nargs="*", help="call-sharing, public-exports or provider-tool")
+    p.add_argument("studies", nargs="*", help="study IDs: " + ", ".join(PINS))
     a = p.parse_args()
     if set(a.studies) - PINS.keys():
         p.error("unknown study")

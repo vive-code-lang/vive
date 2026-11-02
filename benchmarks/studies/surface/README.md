@@ -24,6 +24,8 @@ Build the normal tools with `lake build vive declarations nativeC` in `core/` be
 
 For a checkout comparison, run the same command twice with `VIVE_BENCH_CHECKOUT` pointing to each complete checkout. The JSON records the selected source revision. Keep each checkout's Core tools built at that revision. `--core-tools` can point artifact-only runs at a prepared executable directory. Public provider queries perform their usual Lake dependency refresh inside the selected checkout. `--lake`, `--clang`, `--cxx` and `--rustc` select toolchains.
 
+The `surface-declaration-snapshot` study measures ordinary declaration queries and the snapshot and source readers on the original cursor and cleanup-policy providers. [Run the declaration study](declarations/README.md)
+
 On macOS 26, the bundled Lean 4.19 linker can produce an unloadable declaration executable. Use the repository's Apple Clang link settings for the build and refresh (`LEAN_CC=/usr/bin/clang`, `MACOSX_DEPLOYMENT_TARGET=26.0`, and `LIBRARY_PATH` including the pinned Lean `lib/lean` and `lib` directories).
 
 The original experiments distinguish an implemented source form from a spelling sketch, an in-process check from a cold build, and an observed provider request from a model target. The receivers preserve those boundaries. Historical agent attempts require no new model calls. Held-out agent work, broad incremental-compiler budgets and complete matched runtime profiles remain in [#76](https://github.com/vive-code-lang/vive/issues/76), [#77](https://github.com/vive-code-lang/vive/issues/77) and [#79](https://github.com/vive-code-lang/vive/issues/79).

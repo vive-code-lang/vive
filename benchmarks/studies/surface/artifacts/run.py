@@ -12,26 +12,13 @@ import subprocess
 import sys
 import tempfile
 
-from stage import (ROOT, PINS, TARGETS, SHARING, EXPORT_CORE, PUBLIC_GROUP, DEFERRED_GROUP,
-                   DISPATCH_GROUP, PROVIDER_BEFORE, PROVIDER_AFTER, PROVIDER_FIXTURES, stage)
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from benchmarks.studies.surface.artifacts.stage import (ROOT, PINS, SHARING, EXPORT_CORE, PUBLIC_GROUP, DEFERRED_GROUP,
+                   DISPATCH_GROUP, PROVIDER_BEFORE, PROVIDER_AFTER, PROVIDER_FIXTURES, ensure_binaries, stage)
 
 
 def output(*args):
     return subprocess.check_output([str(arg) for arg in args], text=True)
-
-
-def ensure_binaries(sources, study, lake):
-    for pin in PINS[study]:
-        targets = TARGETS.get(pin, [])
-        core = sources / pin[:9] / "core"
-        if any(not (core / ".lake/build/bin" / target).is_file() for target in targets):
-            env = os.environ
-            if targets == ["declarations"]:
-                # The historical executable and its explicit library prerequisite share this import graph.
-                env = {**env, "LEAN_NUM_THREADS": "1"}
-                subprocess.run([lake, "build", "+Vive.Values.Declarations.Projection:c.o"],
-                               cwd=core, env=env, check=True, stdout=sys.stderr)
-            subprocess.run([lake, "build", *targets], cwd=core, env=env, check=True, stdout=sys.stderr)
 
 
 def elf(path):
@@ -187,7 +174,7 @@ def provider(sources, work, args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("study", choices=list(PINS))
+    p.add_argument("study", choices=("call-sharing", "public-exports", "provider-tool"))
     p.add_argument("--history", action="store_true", help="read the separate archived measurements on any host")
     p.add_argument("--repo", type=Path, default=ROOT)
     p.add_argument("--sources", type=Path, help="prepared public source and Lean build cache")

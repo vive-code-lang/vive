@@ -1,0 +1,41 @@
+[
+  {
+    "id": "surface-declaration-snapshot",
+    "source": "08fdd9a27:core/Vive/Values/Declarations/Projection.lean",
+    "title": "Public declarations, Surface provider snapshots and exact source queries",
+    "metrics": [
+      "fresh process wall time",
+      "child peak RSS",
+      "stdout bytes",
+      "declaration executable file bytes"
+    ],
+    "evidence": [
+      "7470562f3:core/tools/CompiledDeclarations.lean",
+      "08fdd9a27:core/Vive/Values/Declarations/Projection.lean",
+      "08fdd9a27:core/tools/CompiledDeclarations.lean",
+      "08fdd9a27:surface/tools/provider_snapshot.lean",
+      "08fdd9a27:surface/tools/provider_sources.lean",
+      "08fdd9a27:surface/bench/provider_queries.py",
+      "benchmarks/studies/surface/declarations/README.md",
+      "benchmarks/studies/surface/declarations/qualification.json.gz"
+    ],
+    "cases": [],
+    "scope": "Two genuine providers compare the parent and candidate ordinary Core declaration query, then compare Surface's interpreted Lean snapshot and source adapters with the candidate's compiled CLI modes. The fast replay runs 12 processes. The original 12-block schedule runs 144, checks complete output within each operation and observes each child's peak RSS.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/declarations_snapshot.py"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/declarations_snapshot.py",
+        "--blocks",
+        "12"
+      ]
+    }
+  }
+]
