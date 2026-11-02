@@ -1,0 +1,1197 @@
+diff --git a/core/runtime/ieee.h b/core/runtime/ieee.h
+new file mode 100644
+index 000000000..85741425e
+--- /dev/null
++++ b/core/runtime/ieee.h
+@@ -0,0 +1,89 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#ifndef VIVE_IEEE_H
++#define VIVE_IEEE_H
++
++#include <stdint.h>
++#include <stdbool.h>
++#include <string.h>
++#include <float.h>
++#include <math.h>
++#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
++#error "Vive floating point requires strict IEEE arithmetic"
++#endif
++#if defined(__clang__)
++#pragma STDC FENV_ACCESS ON
++#pragma STDC FP_CONTRACT OFF
++#elif defined(__GNUC__)
++#pragma GCC optimize ("no-fast-math","rounding-math","fp-contract=off")
++#endif
++_Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
++               FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 && FLT_MAX_EXP == 128 &&
++               DBL_MAX_EXP == 1024 && (FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 16), "Vive binary32/64 target");
++
++static inline float vv_ieee_f32(uint32_t bits) {
++    float value; memcpy(&value,&bits,sizeof(value)); return value;
++}
++static inline double vv_ieee_f64(uint64_t bits) {
++    double value; memcpy(&value,&bits,sizeof(value)); return value;
++}
++static inline uint32_t vv_ieee_bits32(float value) {
++    uint32_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
++}
++static inline uint64_t vv_ieee_bits64(double value) {
++    uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
++}
++
++/* An admitted synchronous export owns the thread's FP controls. Foreign calls
++   can change them. Restore the controls on both exits, before continuing. */
++#if defined(__x86_64__)
++#include <xmmintrin.h>
++typedef struct { unsigned mxcsr; uint16_t cw; } vv_ieee_control;
++static inline vv_ieee_control vv_ieee_save(void) {
++    vv_ieee_control c = {.mxcsr = _mm_getcsr()};
++    __asm__ volatile("fnstcw %0" : "=m"(c.cw));
++    return c;
++}
++static inline bool vv_ieee_admitted(void) {
++    if ((_mm_getcsr() & 0xffc0u) != 0x1f80u) return false;
++    /* Clang may append FWAIT to strict inline assembly. Branch out of the
++       no-wait read before that instruction if an x87 exception is unmasked. */
++    uint16_t cw;
++    uint16_t bits;
++    __asm__ goto("fnstcw %[cw]\n\t"
++                 "mov{w %[cw],%[bits]| %[bits],%[cw]}\n\t"
++                 "and{w $0x0c3f,%[bits]| %[bits],0x0c3f}\n\t"
++                 "cmp{w $0x003f,%[bits]| %[bits],0x003f}\n\t"
++                 "jne %l[refused]"
++                 : [cw] "=m"(cw), [bits] "=&r"(bits) : : "cc" : refused);
++    return true;
++refused:
++    return false;
++}
++static inline void vv_ieee_restore(vv_ieee_control c) {
++    unsigned flags = _mm_getcsr() & 0x3fu;
++    _mm_setcsr((c.mxcsr & ~0x3fu) | flags);
++    /* A foreign callee can return with an exception pending and unmasked.
++       FNSTENV masks it without clearing its sticky flag before FLDCW. */
++    unsigned char environment[28];
++    __asm__ volatile("fnstenv %0\n\tfldcw %1" : "=&m"(environment) : "m"(c.cw) : "memory");
++}
++#elif defined(__aarch64__)
++typedef uint64_t vv_ieee_control;
++static inline vv_ieee_control vv_ieee_save(void) {
++    uint64_t c;
++    __asm__ volatile("mrs %0, fpcr" : "=r"(c));
++    return c;
++}
++static inline bool vv_ieee_admitted(void) {
++    return !(vv_ieee_save() & ((UINT64_C(1)<<24)|(UINT64_C(3)<<22)|0x9f00u|3u));
++}
++static inline void vv_ieee_restore(vv_ieee_control c) {
++    __asm__ volatile("msr fpcr, %0\n\tisb" :: "r"(c) : "memory");
++}
++#else
++typedef unsigned vv_ieee_control;
++static inline vv_ieee_control vv_ieee_save(void) { return 0; }
++static inline bool vv_ieee_admitted(void) { return false; }
++static inline void vv_ieee_restore(vv_ieee_control c) { (void)c; }
++#endif
++#endif
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index c7d6d1c39..83baabc45 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -2,12 +2,21 @@
+ #define VIVE_VALUES_H
+ 
+ #include <stdbool.h>
++#include <limits.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include "allocation.h"
+ 
++/* Enable fixed byte permutations only when the target has a native shuffle. */
++#if defined(__has_builtin) && (defined(__SSSE3__) || defined(__ARM_NEON))
++#if __has_builtin(__builtin_shufflevector)
++typedef uint8_t vv_vec16 __attribute__((vector_size(16)));
++#define VV_SHUFFLE16(x, y, ...) __builtin_shufflevector(x, y, __VA_ARGS__)
++#endif
++#endif
++
+ /* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+ #if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+@@ -26,6 +35,34 @@
+ #endif
+ #endif
+ 
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
+ static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
+ #ifdef __clang__
+     return __builtin_unpredictable(test) ? yes : no;
+@@ -110,6 +147,24 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+     return width < n || y + tail - x < width;
+ }
+ 
++/* Clang can leave thin copy wrappers out of line even when their checked
++   lengths and disjoint ranges are already known in the caller. */
++#if defined(__clang__) && defined(__x86_64__)
++#define VV_COPY_INLINE static inline __attribute__((always_inline))
++#else
++#define VV_COPY_INLINE static inline
++#endif
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
+diff --git a/core/std/byte_copy.vive b/core/std/byte_copy.vive
+new file mode 100644
+index 000000000..a61f67cad
+--- /dev/null
++++ b/core/std/byte_copy.vive
+@@ -0,0 +1,25 @@
++import byte_io.vive
++
++private map byte_copy_bulk u8 u8 word_identity
++
++# Copy into the destination prefix. A short destination keeps every byte.
++proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
++  locals size:word value:word
++  bytes.len size src
++  eq size 8 -> word check_four
++check_four:
++  eq size 4 -> half bulk
++word:
++  bytes.read value src 0 u64le ?
++  bytes.write dst 0 u64le value ?
++  set count 8
++  return ok
++half:
++  bytes.read value src 0 u32le ?
++  bytes.write dst 0 u32le value ?
++  set count 4
++  return ok
++bulk:
++  call byte_copy_bulk src dst count ?
++  return ok
++end
+diff --git a/core/std/byte_swap.vive b/core/std/byte_swap.vive
+new file mode 100644
+index 000000000..95d514852
+--- /dev/null
++++ b/core/std/byte_swap.vive
+@@ -0,0 +1,6 @@
++import byte_io.vive
++
++# Reverse the bytes within each element.
++map byte_swap16 u16le u16be word_identity
++map byte_swap32 u32le u32be word_identity
++map byte_swap64 u64le u64be word_identity
+diff --git a/ports/ffmpeg/pcm/codec/bench.py b/ports/ffmpeg/pcm/codec/bench.py
+new file mode 100644
+index 000000000..92f25fd6a
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/bench.py
+@@ -0,0 +1,97 @@
++"""Time real PCM decode/encode jobs in paired, alternating stock/Vive processes."""
++import argparse
++import json
++import os
++from pathlib import Path
++import statistics
++import subprocess
++import sys
++import time
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from pcm.codec.build import CODECS
++
++SIZES = (64 * 1024, 16 * 1024 * 1024)
++COMMON = ["-v", "error", "-nostdin", "-y", "-threads", "1", "-fflags", "+bitexact"]
++
++
++def run(exe, *opts, capture=False):
++    return subprocess.run([exe, *opts], stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
++                          stderr=subprocess.PIPE, check=True).stdout
++
++
++def cpu_ticks(cpus):
++    wanted = {"cpu" + str(cpu) for cpu in cpus}
++    return {fields[0]: list(map(int, fields[1:9])) for line in Path("/proc/stat").read_text().splitlines()
++            if (fields := line.split()) and fields[0] in wanted}
++
++
++def timed(exe, opts):
++    start = time.perf_counter_ns()
++    proc = subprocess.Popen([exe, *opts, "/dev/null"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
++    affinity = sorted(os.sched_getaffinity(proc.pid))
++    _, stderr = proc.communicate()
++    end = time.perf_counter_ns()
++    if proc.returncode or stderr:
++        raise RuntimeError((proc.args, proc.returncode, stderr))
++    return dict(pid=proc.pid, affinity=affinity, start_ns=start, wall_ns=end - start)
++
++
++def source(work, size):
++    path = work / f"stereo-{size}.s16le"
++    # Different per channel and across blocks, with all possible low bytes.
++    block = b"".join(((i * 40503 + 19) & 65535).to_bytes(2, "little") for i in range(32768))
++    path.write_bytes(block * (size // len(block)))
++    return path
++
++
++def compare(a):
++    os.sched_setaffinity(0, {a.cpu})
++    mask = int(Path(f"/sys/devices/system/cpu/cpu{a.cpu}/topology/thread_siblings").read_text().strip().replace(",", ""), 16)
++    siblings = [i for i in range(mask.bit_length()) if mask & (1 << i)]
++    root, work = a.build.resolve(), a.work.resolve()
++    work.mkdir(parents=True, exist_ok=True)
++    exes = {arm: root / arm / "ffmpeg" for arm in ("stock", "vive")}
++    cells = []
++    for size in SIZES:
++        raw = source(work, size)
++        for codec in CODECS:
++            coded = work / f"{codec}-{size}.nut"
++            # NUT preserves packed and planar codec IDs and packet boundaries.
++            run(exes["stock"], *COMMON, "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", raw,
++                "-c:a", codec, "-flags:a", "+bitexact", "-f", "nut", coded)
++            opts = [*COMMON, "-i", str(coded), "-map", "0:a", "-c:a", codec, "-threads:a", "1",
++                    "-flags:a", "+bitexact", "-fflags", "+bitexact", "-f", "nut"]
++            outputs = [run(exe, *opts, "pipe:1", capture=True) for exe in exes.values()]
++            assert outputs[0] == outputs[1] and outputs[0], (size, codec)
++            for _ in range(a.warmup):
++                for exe in exes.values():
++                    timed(exe, opts)
++            before = cpu_ticks(siblings)
++            pairs = []
++            for rep in range(a.pairs):
++                order = ("stock", "vive") if rep % 2 == 0 else ("vive", "stock")
++                pair = {arm: timed(exes[arm], opts) for arm in order}
++                assert all(sample["affinity"] == [a.cpu] for sample in pair.values())
++                pairs.append(pair)
++            after = cpu_ticks(siblings)
++            ratios = [p["vive"]["wall_ns"] / p["stock"]["wall_ns"] for p in pairs]
++            cells.append(dict(codec=codec, source_s16le_bytes=size, encoded_input_bytes=coded.stat().st_size,
++                              output_bytes=len(outputs[0]), frames=size // 4, args=opts, pairs=pairs,
++                              median_paired_ratio=statistics.median(ratios),
++                              median_ms={arm: statistics.median(p[arm]["wall_ns"] for p in pairs) / 1e6 for arm in exes},
++                              cpu_ticks={cpu:[y-x for x,y in zip(before[cpu], after[cpu])] for cpu in before}))
++            print(codec, size, cells[-1]["median_ms"], round(cells[-1]["median_paired_ratio"], 4), flush=True)
++    return dict(cpu=a.cpu, siblings=siblings, pairs=a.pairs, warmups=a.warmup, cells=cells)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    for name in ("build", "work", "report"):
++        p.add_argument("--" + name, type=Path, required=True)
++    p.add_argument("--cpu", type=int, required=True)
++    p.add_argument("--pairs", type=int, default=16)
++    p.add_argument("--warmup", type=int, default=3)
++    args = p.parse_args()
++    args.report.write_text(json.dumps(compare(args), indent=2) + "\n")
+diff --git a/ports/ffmpeg/pcm/codec/build.py b/ports/ffmpeg/pcm/codec/build.py
+new file mode 100644
+index 000000000..a5dd29c0e
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/build.py
+@@ -0,0 +1,82 @@
++"""Build FFmpeg 8.1.1 with the registered PCM codec callbacks."""
++import argparse
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++CORE = HERE.parents[3] / "core"
++sys.path.insert(0, str(HERE.parents[1]))
++from upstream.build import prepare
++from pcm.build import PACKED, PLANAR
++
++NAMES = ("pcm_codec_kind", "pcm_codec_init", "pcm_codec_bytes", "pcm_codec_frame")
++CODECS = tuple("pcm_" + name for name in (*PACKED, *PLANAR))
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++
++
++def library(link, native, runtime, cc, flags=(), source=HERE / "codec.vive"):
++    link.mkdir(parents=True, exist_ok=True)
++    for name in ("pcm_codec_vive.h", "pcm_codec_adapter.h"):
++        shutil.copyfile(HERE / name, link / name)
++    objs = []
++    for entry in NAMES:
++        generated = link / (entry + ".c")
++        obj = generated.with_suffix(".o")
++        with generated.open("w") as out:
++            subprocess.run([native, "export", source, entry, "vive_" + entry,
++                            "--trust-foreign-module", source], stdout=out, check=True)
++        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", runtime,
++                        "-c", generated, "-o", obj], check=True)
++        objs.append(obj)
++    archive = link / "libvive_pcm_codec.a"
++    subprocess.run(["ar", "rcs", archive, *objs], check=True)
++    return archive
++
++
++def build(a):
++    root = a.out.resolve()
++    root.mkdir(parents=True, exist_ok=True)
++    src, dest = root / ("src-" + a.mode), root / a.mode
++    prepare(src, a.archive.resolve())
++    dest.mkdir(exist_ok=True)
++    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(root))
++    san = SAN if a.sanitize else []
++    cflags, ldflags = list(san), list(san)
++    formats = "wav,nut,mov,voc,au,pcm_s16le,pcm_s16be,pcm_u8"
++    configure = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
++                 "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
++                 "--enable-protocol=file,pipe,md5", "--enable-filter=aresample,aformat,anull",
++                 "--enable-muxer=" + formats + ",framecrc,crc,null", "--enable-demuxer=" + formats,
++                 "--enable-encoder=" + ",".join(CODECS), "--enable-decoder=" + ",".join(CODECS),
++                 "--cc=" + a.cc]
++    if a.mode == "vive":
++        patch = HERE / "ffmpeg.patch"
++        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
++                          capture_output=True).returncode:
++            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        link = root / "link"
++        library(link, a.native.resolve(), a.runtime.resolve(), a.cc, san)
++        cflags += ["-I" + str(link)]
++        ldflags += ["-L" + str(link)]
++        configure += ["--enable-libvive-pcm-codec"]
++    if cflags:
++        configure += ["--extra-cflags=" + " ".join(cflags), "--extra-ldflags=" + " ".join(ldflags)]
++    if not (dest / "config.h").exists():
++        subprocess.run([src / "configure", *configure], cwd=dest, env=env, check=True)
++    subprocess.run(["make", "-j" + str(a.jobs), "ffmpeg", "ffprobe"], cwd=dest, env=env, check=True)
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("mode", choices=("stock", "vive"))
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--native", type=Path, default=CORE / ".lake/build/bin/nativeC")
++    p.add_argument("--runtime", type=Path, default=CORE / "runtime")
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("-j", "--jobs", type=int, default=2)
++    build(p.parse_args())
+diff --git a/ports/ffmpeg/pcm/codec/check.py b/ports/ffmpeg/pcm/codec/check.py
+new file mode 100644
+index 000000000..b43c54d40
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/check.py
+@@ -0,0 +1,110 @@
++"""Compare the real PCM codec callbacks, transports, and retained output references."""
++import argparse
++import json
++import re
++from pathlib import Path
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from pcm.codec.build import CODECS
++from upstream.avclient import client_link
++from pcm.check import samples, convert
++
++
++def run(argv, data=None):
++    return subprocess.run(argv, input=data, capture_output=True, check=True)
++
++
++def client(build, dest, source, archive=None):
++    cmd=client_link(build)
++    if archive:
++        cmd[cmd.index("-lvive_pcm_codec")]=str(archive)
++    pos=cmd.index("ffprobe_g")
++    cmd[pos:pos+1]=[str(dest),"-std=c11","-I",str(build),"-I",str((build/"src").resolve()),str(source)]
++    subprocess.run(cmd,cwd=build,check=True)
++    return dest
++
++
++def suite(root, work):
++    work.mkdir(parents=True,exist_ok=True)
++    binary={name:root/name for name in ("stock","vive")}
++    life={name:client(build,work/("life-"+name),HERE/"lifetime.c") for name,build in binary.items()}
++    api={name:client(build,work/("bytes-"+name),HERE.parent/"api.c") for name,build in binary.items()}
++    framing={name:client(build,work/("framing-"+name),HERE/"framing.c") for name,build in binary.items()}
++    lifetimes, widths, media, consumed = [], [], [], []
++    for codec in CODECS:
++        bits=int(re.search(r"\d+",codec)[0]); width=bits//8; native_width=4 if width==3 else width
++        kind=codec[4]
++        endian="big" if "be" in codec else "little"
++        for ch,rate in [(1,8000),(2,44100),(9,48000)]:
++            ref,got=[run([exe,codec,str(ch)]) for exe in framing.values()]
++            assert (ref.stdout,ref.stderr)==(got.stdout,got.stderr)
++            consumed.append(dict(codec=codec,channels=ch,reads=[list(map(int,s.split())) for s in got.stdout.splitlines()]))
++            for direction in ("encode","decode"):
++                for fail in (0,1):
++                    for tail in ((0,1) if not fail and direction=="decode" and width*ch>1 else (0,)):
++                        args=[direction,codec,str(ch),str(rate),str(tail),str(fail)]
++                        ref,got=[run([exe,*args]) for exe in life.values()]
++                        assert (ref.stdout,ref.stderr)==(got.stdout,got.stderr),(args,ref.stderr,got.stderr)
++                        events=got.stderr.decode().splitlines()
++                        final=list(map(int,events[-1].split()[1:]))
++                        assert final[0]==final[1] and (final[0]==0 if fail else final[0]>0)
++                        if not fail:
++                            output_width=width if direction=="encode" else native_width
++                            first=257*ch*output_width
++                            assert len(got.stdout)==(257*2+7)*ch*output_width and got.stdout[:first]==got.stdout[-first:]
++                            assert int(events[-2].split()[2])<final[0]
++                        lifetimes.append(dict(args=args,events=events,bytes=len(got.stdout)))
++                full_range=1 << (width*8)
++                counts=(1,7,32,513,full_range) if ch==1 and width<=2 else (1,7,32,513)
++                for n in counts:
++                    in_width=width if direction=="decode" else native_width
++                    values=range(full_range) if n==full_range else samples(in_width*8,n*ch,209+ch)
++                    wire=b"".join(x.to_bytes(in_width,endian if direction=="decode" else sys.byteorder) for x in values)
++                    ref,got=[run([exe,direction,codec,str(ch),str(len(wire))],wire) for exe in api.values()]
++                    assert (ref.stdout,ref.stderr)==(got.stdout,got.stderr)
++                    expected=convert(wire, kind, width*8, endian, direction=="encode")
++                    assert got.stdout==expected,(codec,direction,ch,n)
++                    widths.append(dict(codec=codec,direction=direction,channels=ch,samples=n,bytes=len(got.stdout)))
++            raw=work/"source.s16le"
++            raw.write_bytes(b"".join(x.to_bytes(2,"little") for x in samples(16,3059*ch,109)))
++            fmt="wav" if codec in ("pcm_u8","pcm_s16le") else "mov" if codec=="pcm_s16be" else "nut"
++            for input_pipe in (False,True):
++                for output_pipe in (False,True):
++                    containers=[]
++                    for arm,build in binary.items():
++                        exe=build/"ffmpeg"; dest=work/"result.media"
++                        opts=["-v","error","-y","-threads","1","-fflags","+bitexact","-f","s16le",
++                              "-ar",str(rate),"-ac",str(ch),"-i","pipe:0" if input_pipe else raw,
++                              "-map","0:a","-c:a",codec,"-flags:a","+bitexact","-fflags","+bitexact","-f",fmt]
++                        if fmt=="mov":
++                            opts+=["-movflags","frag_keyframe+empty_moov+default_base_moof" if output_pipe else "+faststart"]
++                        write=run([exe,*opts,"pipe:1" if output_pipe else dest],raw.read_bytes() if input_pipe else None)
++                        coded=write.stdout if output_pipe else dest.read_bytes()
++                        dest.write_bytes(coded)
++                        meta=json.loads(run([build/"ffprobe","-v","error","-show_packets","-show_streams","-of","json",dest]).stdout)
++                        decoded=run([exe,"-v","error","-i",dest,"-c:a","pcm_s16le","-f","s16le","pipe:1"]).stdout
++                        streamed=run([exe,"-v","error","-i","pipe:0","-c:a","pcm_s16le","-f","s16le","pipe:1"],coded).stdout
++                        assert streamed==decoded,(codec,ch,fmt)
++                        containers.append((coded,meta,decoded))
++                    assert containers[0]==containers[1],(codec,ch,input_pipe,output_pipe)
++                    coded,meta,decoded=containers[1]
++                    assert meta["streams"][0]["codec_name"]==codec and len(decoded)==len(raw.read_bytes())
++                    if width>=2:
++                        assert decoded==raw.read_bytes()
++                    media.append(dict(codec=codec,channels=ch,rate=rate,stdin=input_pipe,stdout=output_pipe,
++                                      format=fmt,packets=len(meta["packets"]),container_bytes=len(coded),decoded_bytes=len(decoded),
++                                      decoded_from_file_and_pipe=True))
++    return {"lifetime":lifetimes,"sample_bytes":widths,"containers":media,"consumed":consumed}
++
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    for name in ("build","work","report"):
++        p.add_argument("--"+name,type=Path,required=True)
++    args=p.parse_args()
++    result=suite(args.build.resolve(),args.work.resolve())
++    args.report.write_text(json.dumps(result,indent=2)+"\n")
++    print({k:len(v) for k,v in result.items()})
+diff --git a/ports/ffmpeg/pcm/codec/codec.vive b/ports/ffmpeg/pcm/codec/codec.vive
+new file mode 100644
+index 000000000..ce9cad6bc
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/codec.vive
+@@ -0,0 +1,267 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/pcm.c. Copyright (c) 2001 Fabrice Bellard.
++import ../linear.vive
++import ../../../../core/std/byte_swap.vive
++import ../../../../core/std/byte_copy.vive
++
++# Wire width is in bits 0..3; bit 4 selects big endian, bit 5 the sign
++# bit bias, bit 6 planar storage. Bits 8..11 select an ABI sample format.
++# Indices follow AVCodecID starting at AV_CODEC_ID_PCM_S16LE. Zero leaves
++# a non-linear or separately registered ID to its original callback.
++# Sample format tags are U8/S16/S16P/S32/S32P/S64/FLT/DBL/U8P.
++table pcm_layout u16
++  0x102 0x112 0x122 0x132 0x021 0x001 0 0
++  0x304 0x314 0x324 0x334 0x303 0x313 0x323 0x333
++  0 0 0x242 0 0x614 0x604 0x718 0x708
++  0 0 0 0x861 0x443 0x444 0x252 0x508 0x518
++end
++
++proc pcm_codec_kind in id:word kind?:word ok = kind err =
++  locals value:word
++  set value id
++  call pcm_layout value -> found unknown
++found: set kind value
++  return ok
++unknown: set kind 0
++  return ok
++end
++
++proc pcm_codec_init in kind:word channels:word rate:word format?:word width?:word bits?:word align?:word bitrate?:word frame_size?:word raw_bits?:word ok = format width bits align bitrate frame_size raw_bits err =
++  locals unit:word sample:word block:word coded:word octets:word
++  and unit kind 15
++  shr sample kind 8
++  mul block channels unit
++  mul coded unit 8
++  mul octets block rate
++  mul bitrate octets 8
++  set format sample
++  set width unit
++  set bits coded
++  set align block
++  set frame_size 0
++  eq sample 3 -> raw unspecified
++raw: set raw_bits coded
++  return ok
++unspecified: set raw_bits 0
++  return ok
++end
++
++# Equal-width integer maps may treat the input as little endian. When the
++# real input is big endian its high sign bit is in byte zero. This leaves
++# just two operations for each width: preserve or reverse the byte order.
++proc pcm_codec_bytes in src:bytes dst:mutbytes kind:word encode:word host_big:word written?:word ok = written err =
++  locals width:word wire_big:word input_big:word output_big:word swap:word biased:word mask:word shift:word
++  and width kind 15
++  shr wire_big kind 4
++  and wire_big wire_big 1
++  eq encode 0 -> from_wire to_wire
++from_wire:
++  set input_big wire_big
++  set output_big host_big
++  jump select
++to_wire:
++  set input_big host_big
++  set output_big wire_big
++select:
++  xor swap input_big output_big
++  and biased kind 32
++  set mask 0
++  eq width 3 -> convert24 equal_width
++equal_width:
++  eq biased 0 -> unbiased signbit
++unbiased:
++  eq width 1 -> copy order
++order:
++  eq swap 0 -> copy reverse
++reverse:
++  eq width 2 -> reverse16 larger
++reverse16: call byte_swap16 src dst written ?
++  return ok
++larger: eq width 4 -> reverse32 reverse64
++reverse32: call byte_swap32 src dst written ?
++  return ok
++reverse64: call byte_swap64 src dst written ?
++  return ok
++signbit:
++  eq input_big 0 -> last_byte first_byte
++first_byte:
++  set mask 0x80
++  jump mapped
++last_byte:
++  mul shift width 8
++  sub shift shift 1
++  shl mask 1 shift
++mapped:
++  eq width 1 -> map8 choose16
++map8: call pcm_u8 src dst mask written ?
++  return ok
++choose16: eq width 2 -> map16 choose32
++map16: eq swap 0 -> keep16 swap16
++keep16: call pcm_16_ll src dst mask written ?
++  return ok
++swap16: call pcm_16_lb src dst mask written ?
++  return ok
++choose32: eq width 4 -> map32 map64
++map32: eq swap 0 -> keep32 swap32
++keep32: call pcm_32_ll src dst mask written ?
++  return ok
++swap32: call pcm_32_lb src dst mask written ?
++  return ok
++map64: eq swap 0 -> keep64 swap64
++keep64: call pcm_64_ll src dst mask written ?
++  return ok
++swap64: call pcm_64_lb src dst mask written ?
++  return ok
++copy: call byte_copy src dst written ?
++  return ok
++convert24:
++  eq biased 0 -> choose24 sign24
++sign24:
++  set mask 0x800000
++choose24:
++  eq encode 0 -> expand24 shrink24
++expand24: eq input_big 0 -> expand24l expand24b
++expand24l: eq output_big 0 -> expand24ll expand24lb
++expand24ll: call pcm_unpack24_ll src dst mask written ?
++  return ok
++expand24lb: call pcm_unpack24_lb src dst mask written ?
++  return ok
++expand24b: eq output_big 0 -> expand24bl expand24bb
++expand24bl: call pcm_unpack24_bl src dst mask written ?
++  return ok
++expand24bb: call pcm_unpack24_bb src dst mask written ?
++  return ok
++shrink24: eq input_big 0 -> shrink24l shrink24b
++shrink24l: eq output_big 0 -> shrink24ll shrink24lb
++shrink24ll: call pcm_pack24_ll src dst mask written ?
++  return ok
++shrink24lb: call pcm_pack24_lb src dst mask written ?
++  return ok
++shrink24b: eq output_big 0 -> shrink24bl shrink24bb
++shrink24bl: call pcm_pack24_bl src dst mask written ?
++  return ok
++shrink24bb: call pcm_pack24_bb src dst mask written ?
++  return ok
++end
++
++# The native codec owns a reusable output shell. Once FFmpeg allocates its
++# buffer, exactly one of publish or discard must consume this obligation.
++resource BuiltPcm handle:word
++private foreign trusted nounwind proc allocate c ff_vive_codec_alloc in job:word frames:word bytes:word status?:word ok = status err =
++private foreign trusted nounwind proc transfer c ff_vive_codec_transfer in job:word index:word offset:word wire:word native:word kind:word status?:word ok = status err =
++private foreign trusted nounwind proc publish c ff_vive_codec_publish in job:word ok = err =
++private foreign trusted nounwind proc discard c ff_vive_codec_discard in job:word ok = err =
++private foreign trusted nounwind proc refuse c ff_vive_codec_refuse in job:word reason:word minimum:word code?:word ok = code err =
++
++private proc copy_plane in item:BuiltPcm index:word offset:word wire:word native:word kind:word code?:word ok item index offset wire native kind code err item index offset wire native kind
++  locals handle:word result?:word
++  unpack item handle
++  call transfer handle index offset wire native kind result -> transferred refused
++transferred:
++  pack item handle
++  set code result
++  return ok
++refused:
++  pack item handle
++  return err
++end
++
++private proc deliver in item:BuiltPcm ok - err -
++  locals handle:word
++  unpack item handle
++  call publish handle -> done done
++done: return ok
++end
++
++private proc release in item:BuiltPcm ok - err -
++  locals handle:word
++  unpack item handle
++  call discard handle -> done done
++done: return ok
++end
++
++proc pcm_codec_frame in job:word kind:word requested:word channels:word count:word encode:word status?:word ok = status err =
++  locals unit:word planar_store:word minimum:word frames:word bytes:word remainder:word span:word native_span:word lanes:word planes:word i:word offset:word handle:word reason:word code?:word item:BuiltPcm
++  and unit kind 15
++  mul minimum channels unit
++  eq channels 0 -> no_channels match
++match:
++  eq kind requested -> size mismatch
++size:
++  eq encode 0 -> decode encoded
++encoded:
++  set frames count
++  mul bytes frames minimum
++  le bytes 0x7fffffff -> setup too_large
++decode:
++  divmod frames remainder count minimum ?
++  eq frames 0 -> tiny decoded
++tiny:
++  eq count 0 -> decoded short_packet
++decoded:
++  sub bytes count remainder
++setup:
++  and planar_store kind 64
++  eq planar_store 0 -> packed planar
++planar:
++  set planes channels
++  set lanes frames
++  jump spans
++packed:
++  set planes 1
++  mul lanes frames channels
++spans:
++  mul span lanes unit
++  eq unit 3 -> wider equal
++wider:
++  mul native_span lanes 4
++  jump reserve
++equal:
++  set native_span span
++reserve:
++  call allocate job frames bytes code ?
++  eq code 0 -> take failed
++take:
++  set handle job
++  pack item handle
++  set i 0
++  set offset 0
++copy:
++  lt i planes else complete
++  drop code
++  call copy_plane item i offset span native_span kind code else conversion_error
++  eq code 0 -> advance conversion_failed
++advance:
++  add offset offset span
++  add i i 1
++  jump copy
++complete:
++  call deliver item -> success success
++success:
++  eq encode 0 -> consumed accepted
++consumed:
++  set status bytes
++  return ok
++accepted:
++  set status 0
++  return ok
++conversion_error:
++  call release item -> internal internal
++internal: return err
++conversion_failed:
++  call release item -> failed failed
++failed:
++  set status code
++  return ok
++no_channels: set reason 1
++  jump invalid
++mismatch: set reason 2
++  jump invalid
++short_packet: set reason 3
++  jump invalid
++too_large: set reason 4
++invalid:
++  call refuse job reason minimum code ?
++  set status code
++  return ok
++end
+diff --git a/ports/ffmpeg/pcm/codec/ffmpeg.patch b/ports/ffmpeg/pcm/codec/ffmpeg.patch
+new file mode 100644
+index 000000000..7148862d1
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/ffmpeg.patch
+@@ -0,0 +1,63 @@
++--- a/configure
+++++ b/configure
++@@ -239,4 +239,5 @@
++   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
++   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+++  --enable-libvive-pcm-codec enable checked PCM codec frame and packet ownership [no]
++   --enable-libgme          enable Game Music Emu via libgme [no]
++   --enable-libgsm          enable GSM de/encoding via libgsm [no]
++@@ -2051,4 +2052,5 @@
++     libharfbuzz
++     libglslang
+++    libvive_pcm_codec
++     libgme
++     libgsm
++@@ -7275,4 +7277,6 @@
++                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
++ fi
+++enabled libvive_pcm_codec && { require libvive_pcm_codec pcm_codec_vive.h vive_pcm_codec_init -lvive_pcm_codec;
+++                               avcodec_extralibs="$avcodec_extralibs libvive_pcm_codec_extralibs"; }
++ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
++                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++--- a/libavcodec/pcm.c
+++++ b/libavcodec/pcm.c
++@@ -38,2 +38,5 @@
++ #include "encode.h"
+++#if CONFIG_LIBVIVE_PCM_CODEC
+++#include "pcm_codec_adapter.h"
+++#endif
++ #include "pcm_tablegen.h"
++@@ -42,2 +45,6 @@
++ {
+++#if CONFIG_LIBVIVE_PCM_CODEC
+++    unsigned kind = pcm_codec_kind(avctx->codec->id);
+++    if (kind) return pcm_codec_open(avctx, kind, NULL);
+++#endif
++     avctx->frame_size = 0;
++@@ -119,2 +126,9 @@
++ 
+++#if CONFIG_LIBVIVE_PCM_CODEC
+++    unsigned kind = pcm_codec_kind(avctx->codec->id);
+++    if (kind) {
+++        PcmCodecJob job = { .ctx = avctx, .src = frame, .pkt = avpkt, .got = got_packet_ptr };
+++        return pcm_codec_run(&job, kind);
+++    }
+++#endif
++     sample_size = av_get_bits_per_sample(avctx->codec->id) / 8;
++@@ -294,2 +308,6 @@
++ 
+++#if CONFIG_LIBVIVE_PCM_CODEC
+++    unsigned kind = pcm_codec_kind(avctx->codec_id);
+++    if (kind) return pcm_codec_open(avctx, kind, &s->sample_size);
+++#endif
++     for (unsigned i = 0; i < FF_ARRAY_ELEMS(codec_id_to_samplefmt); ++i) {
++@@ -415,2 +433,9 @@
++ 
+++#if CONFIG_LIBVIVE_PCM_CODEC
+++    unsigned kind = pcm_codec_kind(avctx->codec->id);
+++    if (kind) {
+++        PcmCodecJob job = { .ctx = avctx, .dst = frame, .pkt = avpkt, .got = got_frame_ptr };
+++        return pcm_codec_run(&job, kind);
+++    }
+++#endif
++     samples_per_block = 1;
+diff --git a/ports/ffmpeg/pcm/codec/framing.c b/ports/ffmpeg/pcm/codec/framing.c
+new file mode 100644
+index 000000000..6c8f5316e
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/framing.c
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include <stdio.h>
++#include <stdlib.h>
++#include "libavcodec/avcodec.h"
++#include "libavcodec/codec_internal.h"
++
++int main(int argc, char **argv)
++{
++    if (argc!=3) return 2;
++    const AVCodec *codec=avcodec_find_decoder_by_name(argv[1]);
++    int ch=atoi(argv[2]), size=av_get_bits_per_sample(codec->id)/8, align=size*ch;
++    AVCodecContext *ctx=avcodec_alloc_context3(codec);
++    AVFrame *f=av_frame_alloc(); AVPacket *p=av_packet_alloc();
++    if (!ctx || !f || !p) return 2;
++    av_channel_layout_default(&ctx->ch_layout,ch);
++    ctx->sample_rate=44100; ctx->thread_count=1;
++    av_log_set_level(AV_LOG_QUIET);
++    if (avcodec_open2(ctx,codec,NULL)<0) return 2;
++    const int lengths[]={1,align,align+1,5*align-1,257*align+1};
++    for (unsigned i=0;i<sizeof(lengths)/sizeof(*lengths);i++) {
++        int n=lengths[i];
++        if (av_new_packet(p,n)<0) return 2;
++        for (int j=0;j<n;j++) p->data[j]=(11+j*97+i)&255;
++        int got=0, ret=ffcodec(codec)->cb.decode(ctx,f,&got,p);
++        printf("%d %d %d %d\n",n,ret,got,f->nb_samples);
++        if (ret>=0) {
++            if (ret!=n-n%align || !got || f->nb_samples!=n/align) return 1;
++        } else if (n>=align || got || ret!=AVERROR_INVALIDDATA) return 1;
++        av_packet_unref(p); av_frame_unref(f);
++    }
++    avcodec_free_context(&ctx);av_frame_free(&f);av_packet_free(&p);
++    return 0;
++}
+diff --git a/ports/ffmpeg/pcm/codec/lifetime.c b/ports/ffmpeg/pcm/codec/lifetime.c
+new file mode 100644
+index 000000000..370878eac
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/lifetime.c
+@@ -0,0 +1,125 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include <inttypes.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "libavcodec/avcodec.h"
++#include "libavutil/mem.h"
++#include "libavutil/samplefmt.h"
++
++static int acquired, released, fail_alloc;
++static void release_ref(void *opaque, uint8_t *data)
++{
++    AVBufferRef *inner = opaque;
++    av_buffer_unref(&inner);
++    released++;
++}
++
++static int watch(AVBufferRef **ref)
++{
++    AVBufferRef *owner = *ref;
++    AVBufferRef *observed = av_buffer_create(owner->data, owner->size, release_ref, owner, 0);
++    if (!observed) return AVERROR(ENOMEM);
++    *ref = observed;
++    acquired++;
++    return 0;
++}
++
++static int get_frame(AVCodecContext *ctx, AVFrame *f, int flags)
++{
++    if (fail_alloc) return AVERROR(ENOMEM);
++    int ret = avcodec_default_get_buffer2(ctx, f, flags);
++    for (int i = 0; ret >= 0 && i < AV_NUM_DATA_POINTERS && f->buf[i]; i++)
++        ret = watch(&f->buf[i]);
++    for (int i = 0; ret >= 0 && i < f->nb_extended_buf; i++)
++        ret = watch(&f->extended_buf[i]);
++    return ret;
++}
++
++static int get_packet(AVCodecContext *ctx, AVPacket *p, int flags)
++{
++    if (fail_alloc) return AVERROR(ENOMEM);
++    int ret = avcodec_default_get_encode_buffer(ctx, p, flags);
++    return ret < 0 ? ret : watch(&p->buf);
++}
++
++static void fill(uint8_t *data, int n, int seed)
++{
++    for (int i=0; i<n; i++) data[i]=(i*73 + seed*47 + 11) & 255;
++}
++
++static void frame_data(AVFrame *f, int read, int seed)
++{
++    int n = f->ch_layout.nb_channels;
++    int planes = av_sample_fmt_is_planar(f->format) ? n : 1;
++    int bytes = f->nb_samples * av_get_bytes_per_sample(f->format) * (n/planes);
++    for (int i=0; i<planes; i++) {
++        if (read) fwrite(f->extended_data[i], 1, bytes, stdout);
++        else fill(f->extended_data[i], bytes, seed+i);
++    }
++}
++
++int main(int argc, char **argv)
++{
++    if (argc!=7) return 2;
++    int enc=!strcmp(argv[1],"encode"), ch=atoi(argv[3]), rate=atoi(argv[4]);
++    int tail=atoi(argv[5]);
++    fail_alloc=atoi(argv[6]);
++    const AVCodec *codec=enc ? avcodec_find_encoder_by_name(argv[2]) : avcodec_find_decoder_by_name(argv[2]);
++    AVCodecContext *c=avcodec_alloc_context3(codec);
++    AVFrame *f=av_frame_alloc(), *saved_frame=av_frame_alloc();
++    AVPacket *p=av_packet_alloc(), *saved_packet=av_packet_alloc();
++    if (!codec || !c || !f || !p || !saved_frame || !saved_packet) return 2;
++    av_log_set_level(AV_LOG_QUIET);
++    av_channel_layout_default(&c->ch_layout,ch);
++    c->sample_rate=rate; c->time_base=(AVRational){1,rate}; c->thread_count=1;
++    const void *fmts;
++    if (enc) {
++        if (avcodec_get_supported_config(c,codec,AV_CODEC_CONFIG_SAMPLE_FORMAT,0,&fmts,NULL)<0) return 2;
++        c->sample_fmt=*(const enum AVSampleFormat *)fmts;
++        c->get_encode_buffer=get_packet;
++    } else c->get_buffer2=get_frame;
++    if (avcodec_open2(c,codec,NULL)<0) return 2;
++    fprintf(stderr,"open %d %d %d %"PRId64" %d %d\n",c->sample_fmt,c->bits_per_coded_sample,c->block_align,c->bit_rate,c->frame_size,c->bits_per_raw_sample);
++    int saved=0;
++    for (int i=0; i<2; i++) {
++        int samples=i ? 7 : 257, sent, got;
++        if (enc) {
++            f->format=c->sample_fmt; f->sample_rate=rate; f->nb_samples=samples; f->pts=73+i*257;
++            if (av_channel_layout_copy(&f->ch_layout,&c->ch_layout)<0 || av_frame_get_buffer(f,0)<0) return 2;
++            frame_data(f,0,5+i);
++            sent=avcodec_send_frame(c,f); av_frame_unref(f);
++            got=avcodec_receive_packet(c,p);
++        } else {
++            int bytes=samples*ch*(av_get_bits_per_sample(codec->id)/8)+(i ? tail : 0);
++            if (av_new_packet(p,bytes)<0) return 2;
++            fill(p->data,bytes,5+i); p->pts=73+i*257;
++            sent=avcodec_send_packet(c,p); av_packet_unref(p);
++            got=avcodec_receive_frame(c,f);
++        }
++        fprintf(stderr,"frame %d %d %d %d %"PRId64" %"PRId64" %d %d\n",i,sent,got,enc?p->size:f->nb_samples,
++                enc?p->pts:f->pts,enc?p->duration:f->duration,acquired,released);
++        if (got==0) {
++            if (enc) {
++                fwrite(p->data,1,p->size,stdout);
++                if (!i && av_packet_ref(saved_packet,p)<0) return 2;
++            } else {
++                frame_data(f,1,0);
++                if (!i && av_frame_ref(saved_frame,f)<0) return 2;
++            }
++            if (!i) saved=1;
++        }
++        av_frame_unref(f); av_packet_unref(p);
++        if (fail_alloc) break;
++    }
++    avcodec_free_context(&c);
++    fprintf(stderr,"closed %d %d\n",acquired,released);
++    if (saved) {
++        if (enc) fwrite(saved_packet->data,1,saved_packet->size,stdout);
++        else frame_data(saved_frame,1,0);
++    }
++    av_frame_free(&saved_frame); av_packet_free(&saved_packet);
++    fprintf(stderr,"released %d %d\n",acquired,released);
++    av_packet_free(&p); av_frame_free(&f);
++    return acquired!=released;
++}
+diff --git a/ports/ffmpeg/pcm/codec/pcm_codec_adapter.h b/ports/ffmpeg/pcm/codec/pcm_codec_adapter.h
+new file mode 100644
+index 000000000..a3e401585
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/pcm_codec_adapter.h
+@@ -0,0 +1,122 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_PCM_CODEC_ADAPTER_H
++#define VIVE_PCM_CODEC_ADAPTER_H
++#include "pcm_codec_vive.h"
++
++static unsigned pcm_codec_kind(enum AVCodecID id)
++{
++    uint64_t kind;
++    return vive_pcm_codec_kind((unsigned)id - AV_CODEC_ID_PCM_S16LE, &kind) ? kind : 0;
++}
++
++static int pcm_codec_open(AVCodecContext *ctx, unsigned kind, int *decode_width)
++{
++    static const enum AVSampleFormat formats[] = {
++        AV_SAMPLE_FMT_U8, AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_S16P, AV_SAMPLE_FMT_S32,
++        AV_SAMPLE_FMT_S32P, AV_SAMPLE_FMT_S64, AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_DBL, AV_SAMPLE_FMT_U8P,
++    };
++    uint64_t format, width, bits, align, rate, frame_size, raw_bits;
++    if (!vive_pcm_codec_init(kind, ctx->ch_layout.nb_channels, ctx->sample_rate,
++                             &format, &width, &bits, &align, &rate, &frame_size, &raw_bits))
++        return AVERROR_EXTERNAL;
++    if (decode_width) {
++        ctx->sample_fmt = formats[format];
++        *decode_width = width;
++        if (raw_bits) ctx->bits_per_raw_sample = raw_bits;
++    } else {
++        ctx->bits_per_coded_sample = bits;
++        ctx->block_align = align;
++        ctx->bit_rate = rate;
++        ctx->frame_size = frame_size;
++    }
++    return 0;
++}
++
++typedef struct {
++    AVCodecContext *ctx;
++    const AVFrame *src;
++    AVFrame *dst;
++    AVPacket *pkt;
++    int *got;
++} PcmCodecJob;
++
++static int pcm_codec_run(PcmCodecJob *job, unsigned kind)
++{
++    bool encode = !!job->src;
++    uint64_t status;
++    if (!vive_pcm_codec_frame((uintptr_t)job, kind, pcm_codec_kind(job->ctx->codec_id),
++                              job->ctx->ch_layout.nb_channels,
++                              encode ? job->src->nb_samples : job->pkt->size,
++                              encode, &status))
++        return AVERROR_EXTERNAL;
++    return (int)(int64_t)status;
++}
++
++bool ff_vive_codec_alloc(uint64_t h, uint64_t samples, uint64_t bytes, uint64_t *status)
++{
++    PcmCodecJob *job = (void *)(uintptr_t)h;
++    if (job->src)
++        *status = ff_get_encode_buffer(job->ctx, job->pkt, bytes, 0);
++    else {
++        job->dst->nb_samples = samples;
++        *status = ff_get_buffer(job->ctx, job->dst, 0);
++    }
++    return true;
++}
++
++bool ff_vive_codec_transfer(uint64_t h, uint64_t plane, uint64_t offset, uint64_t wire_len,
++                            uint64_t native_len, uint64_t kind, uint64_t *status)
++{
++    PcmCodecJob *job = (void *)(uintptr_t)h;
++    const AVFrame *frame = job->src ? job->src : job->dst;
++    uint8_t *pcm = frame->extended_data[plane];
++    AVBufferRef *ref = av_frame_get_plane_buffer(frame, plane);
++    uintptr_t at = (uintptr_t)pcm;
++    *status = AVERROR_INVALIDDATA;
++    if (!ref || at < (uintptr_t)ref->data || at - (uintptr_t)ref->data > ref->size ||
++        native_len > ref->size - (at - (uintptr_t)ref->data) ||
++        offset > job->pkt->size || wire_len > job->pkt->size - offset)
++        return true;
++    uint8_t *wire = job->pkt->data + offset;
++    uint64_t written;
++    bool encode = !!job->src;
++    uint64_t src_size = encode ? native_len : wire_len, dst_size = encode ? wire_len : native_len;
++    *status = vive_pcm_codec_bytes(encode ? pcm : wire, src_size, encode ? wire : pcm,
++                                   dst_size, kind, encode, HAVE_BIGENDIAN, &written)
++              && written == dst_size ? 0 : AVERROR_EXTERNAL;
++    return true;
++}
++
++bool ff_vive_codec_publish(uint64_t h)
++{
++    PcmCodecJob *job = (void *)(uintptr_t)h;
++    *job->got = 1;
++    return true;
++}
++
++bool ff_vive_codec_discard(uint64_t h)
++{
++    PcmCodecJob *job = (void *)(uintptr_t)h;
++    if (job->src) av_packet_unref(job->pkt);
++    else av_frame_unref(job->dst);
++    *job->got = 0;
++    return true;
++}
++
++bool ff_vive_codec_refuse(uint64_t h, uint64_t reason, uint64_t minimum, uint64_t *status)
++{
++    PcmCodecJob *job = (void *)(uintptr_t)h;
++    *status = AVERROR(EINVAL);
++    switch (reason) {
++    case 1: av_log(job->ctx, AV_LOG_ERROR, "Invalid number of channels\n"); break;
++    case 2: av_log(job->ctx, AV_LOG_ERROR, "codec ids mismatch\n"); break;
++    case 3:
++        av_log(job->ctx, AV_LOG_ERROR,
++               "Invalid PCM packet, data has size %d but at least a size of %d was expected\n",
++               job->pkt->size, (int)minimum);
++        *status = AVERROR_INVALIDDATA;
++        break;
++    }
++    return true;
++}
++#endif
+diff --git a/ports/ffmpeg/pcm/codec/pcm_codec_vive.h b/ports/ffmpeg/pcm/codec/pcm_codec_vive.h
+new file mode 100644
+index 000000000..7ec463806
+--- /dev/null
++++ b/ports/ffmpeg/pcm/codec/pcm_codec_vive.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_PCM_CODEC_H
++#define VIVE_PCM_CODEC_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_pcm_codec_kind(uint64_t, uint64_t *);
++bool vive_pcm_codec_init(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *,
++                         uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_pcm_codec_bytes(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_pcm_codec_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t *);
++
++bool ff_vive_codec_alloc(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_codec_transfer(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_codec_publish(uint64_t);
++bool ff_vive_codec_discard(uint64_t);
++bool ff_vive_codec_refuse(uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif

@@ -1,0 +1,471 @@
+diff --git a/core/Vive/Frontend.lean b/core/Vive/Frontend.lean
+index 597fe7a80..e41c0bfa8 100644
+--- a/core/Vive/Frontend.lean
++++ b/core/Vive/Frontend.lean
+@@ -221,7 +221,6 @@ def systemPrimitive (locals : List String) (words : List String) : Result System
+   | ["sub", dst, a, b] => return .bin .sub (← slot dst) (← value a) (← value b)
+   | ["mul", dst, a, b] => return .bin .mul (← slot dst) (← value a) (← value b)
+   | ["and", dst, a, b] => return .bin .band (← slot dst) (← value a) (← value b)
+-  | ["or", dst, a, b] => return .bin .bor (← slot dst) (← value a) (← value b)
+   | ["xor", dst, a, b] => return .bin .bxor (← slot dst) (← value a) (← value b)
+   | ["ctz", dst, a] => return .ctz (← slot dst) (← value a)
+   | ["shl", dst, a, b] => return .bin .shl (← slot dst) (← value a) (← value b)
+diff --git a/core/Vive/Native.lean b/core/Vive/Native.lean
+index d7f1c3eb9..0c47d0cb0 100644
+--- a/core/Vive/Native.lean
++++ b/core/Vive/Native.lean
+@@ -31,7 +31,6 @@ private def binExpr (a b : String) : Bin → String
+   | .sub => s!"{a} - {b}"
+   | .mul => s!"{a} * {b}"
+   | .band => s!"{a} & {b}"
+-  | .bor => s!"{a} | {b}"
+   | .bxor => s!"{a} ^ {b}"
+   | .shl => s!"{a} << ({b} & 63)"
+   | .shr => s!"{a} >> ({b} & 63)"
+diff --git a/core/Vive/Optimize/Constants.lean b/core/Vive/Optimize/Constants.lean
+index 1d82330a4..eed2c5e6c 100644
+--- a/core/Vive/Optimize/Constants.lean
++++ b/core/Vive/Optimize/Constants.lean
+@@ -41,15 +41,15 @@ private def foldBin (f : Bin) : Arg → Arg → Option Arg
+   | .reg i, .reg j =>
+     if i != j then none else match f with
+     | .sub | .bxor => some (.lit 0)
+-    | .band | .bor => some (.reg i)
++    | .band => some (.reg i)
+     | _ => none
+   | .reg i, .lit n => match f with
+-    | .add | .sub | .bxor | .bor => if n == 0 then some (.reg i) else none
++    | .add | .sub | .bxor => if n == 0 then some (.reg i) else none
+     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
+     | .band => if n == 0 then some (.lit 0) else none
+     | .shl | .shr => if n % 64 == 0 then some (.reg i) else none
+   | .lit n, .reg i => match f with
+-    | .add | .bxor | .bor => if n == 0 then some (.reg i) else none
++    | .add | .bxor => if n == 0 then some (.reg i) else none
+     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
+     | .band => if n == 0 then some (.lit 0) else none
+     | _ => none
+diff --git a/core/Vive/SystemOps.lean b/core/Vive/SystemOps.lean
+index 0b00e783d..eecaa98cb 100644
+--- a/core/Vive/SystemOps.lean
++++ b/core/Vive/SystemOps.lean
+@@ -23,7 +23,7 @@ def initial (n : Nat) : State := (List.range n).map Row.empty
+ inductive Arg where | lit (v : Word) | reg (i : Nat)
+   deriving Repr
+ 
+-inductive Bin where | add | sub | mul | band | bor | bxor | shr | shl
++inductive Bin where | add | sub | mul | band | bxor | shr | shl
+   deriving Repr
+ inductive Cmp where | eq | lt | le
+   deriving Repr
+@@ -33,7 +33,6 @@ def Bin.eval : Bin → Word → Word → Word
+   | .sub => (· - ·)
+   | .mul => (· * ·)
+   | .band => (· &&& ·)
+-  | .bor => (· ||| ·)
+   | .bxor => (· ^^^ ·)
+   | .shr => fun a b => a >>> (b % 64)
+   | .shl => fun a b => a <<< (b % 64)
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index 9b2adfb33..5c93d51b3 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -2,7 +2,7 @@ import Vive.Values.Syntax
+ import Vive.Values.ScalarInputs
+ import Vive.Values.Disposal
+ import Vive.Values.TableCheck
+-import Vive.Values.ScopedRecords
++import Vive.Values.Loans
+ import Vive.Values.VacantSuffix
+ 
+ /-! Check element procedures once, with the element type abstract. Each edge of a
+@@ -27,7 +27,7 @@ private def checkParams (params : List String) : Result Unit := do
+   for name in params do
+     if reservedTypeName name then throw s!"reserved type parameter '{name}'"
+ 
+-private partial def validTy (p : Program) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
++private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
+   | .word | .fp _ | .owner => pure ()
+   | .span => throw "a borrowed span cannot be stored or used as a type argument"
+   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
+@@ -37,10 +37,8 @@ private partial def validTy (p : Program) (params : List String) (scopedSlot : B
+   | .named n args => do
+     let r ← findRecord p n
+     unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
+-    if r.anchor.isSome && !scopedSlot then
+-      throw s!"scoped record '{n}' cannot be stored or used as a type argument"
+-    args.forM (validTy p params false)
+-  | .buf e | .slots e | .compact e => validTy p params false e
++    args.forM (validTy p params)
++  | .buf e | .slots e | .compact e => validTy p params e
+ 
+ private partial def recordDeps : Ty → List String
+   | .word | .fp _ | .owner | .span | .bytes | .mutbytes | .var _ => []
+@@ -55,12 +53,9 @@ private def checkRecords (p : Program) : Result (List Record) := do
+   for r in p.records do
+     if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
+     checkParams r.params
+-    if let some root := r.anchor then
+-      unless r.isPrivate && !r.isResource do throw "an anchored record must be private"
+-      validTy p r.params false root
+     unique s!"field in '{r.name}'" (r.fields.map (·.name))
+     for f in r.fields do
+-      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params false f.ty)
++      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params f.ty)
+   let mut sorted : List Record := []
+   let mut pending := p.records
+   for _ in [:p.records.length] do
+@@ -93,22 +88,13 @@ private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+ private def requireOrder (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+   unless eligible p (d.keyParams ++ d.orderParams) true t do throw s!"'{t.spelling}' does not satisfy the order bound"
+ 
+-private def checkDecl (p : Program) (d : Proc) : Result Unit := do
++private def checkDecl (d : Proc) : Result Unit := do
+   checkParams d.params
+   unique "type constraint" (d.keyParams ++ d.orderParams)
+   for n in d.keyParams ++ d.orderParams do
+     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
+   unique "slot name" (d.slots.map (·.name))
+-  for s in d.slots do
+-    if let some root := s.ty.scopeRoot? p.records then
+-      let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
+-      let some parent := d.slots.find? (·.name == src) | throw s!"unknown scoped view '{src}'"
+-      unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
+-      if d.args.any (·.name == s.name) then
+-        unless d.args.any (fun arg => arg.name == src && arg.live) && d.yes.contains src && d.no.contains src do
+-          throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
+   for a in d.args do
+-    if (a.ty.scopeRoot? p.records).isSome then continue
+     if let some src := a.loanFrom then
+       unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
+         throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
+@@ -118,8 +104,7 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
+     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
+       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
+   for s in d.locals do
+-    if s.loanFrom.isSome && (s.ty.scopeRoot? p.records).isNone then
+-      throw "only borrowed results or scoped records can declare a borrow source"
++    if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
+     if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
+     if s.live then throw s!"local '{s.name}' must start vacant"
+   for names in [d.yes, d.no] do
+@@ -376,7 +361,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec
+   unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
+   let bindings := callee.params.zip types
+   for (param, t) in bindings do
+-    validTy p d.params false t
++    validTy p d.params t
+     if callee.keyParams.contains param then requireKey p d t
+     if callee.orderParams.contains param then requireOrder p d t
+   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
+@@ -392,7 +377,7 @@ private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec
+ 
+ private def wordBin : String → Option Bin
+   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
+-  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | "or" => some .bor | _ => none
++  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | _ => none
+ 
+ private def wordCmp : String → Option Cmp
+   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
+@@ -685,24 +670,11 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+   | .lookup index _ => unchanged do need index; pure s
+   | .select _ dst a b yes no => unchanged do
+     fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
+-  | .move src dst => unchanged do
+-    need src; fresh dst
+-    let moved := mark s src false
+-    if let some root := (slotAt d dst).loanFrom then
+-      let parent ← slotIndex d root
+-      ScopedRecords.checkSource s[src]! parent
+-      pure (moved.set! dst (.borrowed parent))
+-    else pure (mark moved dst true)
+-  | .compactOpen dst src | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
++  | .move src dst | .compactOpen dst src | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
+   | .drop i => unchanged do need i; pure (mark s i false)
+   | .pack dst fields => unchanged do
+     fresh dst; fields.forM need
+-    let moved := fields.foldl (fun a i => mark a i false) s
+-    if let some root := (slotAt d dst).loanFrom then
+-      let parent ← slotIndex d root
+-      read parent
+-      pure (moved.set! dst (.borrowed parent))
+-    else pure (mark moved dst true)
++    pure (mark (fields.foldl (fun a i => mark a i false) s) dst true)
+   | .unpack src fields => unchanged do
+     need src; fields.forM fresh
+     pure (fields.foldl (fun a i => mark a i true) (mark s src false))
+@@ -750,17 +722,9 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+       requireState d s actual formal.live
+       if let some source := formal.loanFrom then
+         let parent := args[← slotIndex callee source]!
+-        if (formal.ty.scopeRoot? p.records).isSome then
+-          let some root := (slotAt d actual).loanFrom | throw "scoped actual must name its view"
+-          unless (← slotIndex d root) == parent do throw "scoped record belongs to a different view"
+-          if formal.live then ScopedRecords.checkSource s[actual]! parent
+-          available actual
+-          yes := yes.set! actual (ScopedRecords.onExit parent (callee.liveOnExit true formal))
+-          no := no.set! actual (ScopedRecords.onExit parent (callee.liveOnExit false formal))
+-        else
+-          let state ← borrowState d s actual parent
+-          if callee.liveOnExit true formal then yes := yes.set! actual state
+-          if callee.liveOnExit false formal then no := no.set! actual state
++        let state ← borrowState d s actual parent
++        if callee.liveOnExit true formal then yes := yes.set! actual state
++        if callee.liveOnExit false formal then no := no.set! actual state
+       else if !formal.ty.isBorrowed then
+         available actual
+         yes := mark yes actual (callee.liveOnExit true formal)
+@@ -787,10 +751,7 @@ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
+ /-- Each new visit either reaches an instruction for the first time or removes at
+     least one definite scalar fact. Affine facts must agree immediately. -/
+ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
+-  let entry : Live ← d.slots.toArray.mapM fun slot => do
+-    if !slot.live then return .vacant
+-    if let some root := slot.loanFrom then return .borrowed (← slotIndex d root)
+-    return .live
++  let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
+   let mut seen : Array (Option Live) := Array.replicate code.size none
+   let mut work := [(0, entry)]
+   let vacancies := VacantSuffix.analyze code
+@@ -845,12 +806,12 @@ def check (p : Program) : Result Checked := do
+   let records ← checkRecords p
+   for d in p.procs do
+     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
+-    atSource d.location (checkDecl p d)
++    atSource d.location (checkDecl d)
+     for s in d.slots do
+       let validate := match s.ty with
+         | .span | .bytes | .mutbytes => pure ()
+-        | .ref t | .slice t => validTy p d.params false t
+-        | t => validTy p d.params true t
++        | .ref t | .slice t => validTy p d.params t
++        | t => validTy p d.params t
+       atSource (s.location.getD d.location) validate
+   let procs ← p.procs.mapM fun d => do
+     if d.foreignSymbol.isSome then
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index f42c9eca8..8dfa9fdff 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -105,8 +105,6 @@ structure Record where
+   isResource : Bool := false
+   /-- Fields clients may project through a shared reference to a private record. -/
+   readableFields : List String := []
+-  /-- An owned local record can require an exact shared view for its lifetime. -/
+-  anchor : Option Ty := none
+   deriving Repr, Inhabited
+ 
+ def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
+@@ -274,14 +272,14 @@ structure CallWindow where
+   count : Arg
+   deriving Repr, Inhabited
+ 
+-inductive Bin where | add | sub | mul | xor | shl | shr | band | bor | order | ashr (width : WordWidth)
++inductive Bin where | add | sub | mul | xor | shl | shr | band | order | ashr (width : WordWidth)
+   deriving Repr, Inhabited
+ inductive Cmp where | eq | lt | le
+   deriving Repr, Inhabited
+ 
+ def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
+   | .add => a + b | .sub => a - b | .mul => a * b
+-  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b | .bor => a ||| b
++  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b
+   | .order => if a < b then 0 else if a == b then 1 else 2
+   | .ashr width => width.signedShift a b
+ 
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 97ad2f377..96bb85da7 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -79,7 +79,7 @@ private def signedName (width : WordWidth) := "vv_ashr" ++ toString width.bits
+ 
+ private def binExpr (op : Bin) (x y : String) := match op with
+   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
+-  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y | .bor => x ++ " | " ++ y
++  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
+   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
+   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
+   | .ashr width => s!"{signedName width}({x}, {y})"
+diff --git a/core/Vive/Values/RangeFacts.lean b/core/Vive/Values/RangeFacts.lean
+index f5cf70117..225320415 100644
+--- a/core/Vive/Values/RangeFacts.lean
++++ b/core/Vive/Values/RangeFacts.lean
+@@ -80,8 +80,7 @@ def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
+     observation. A call can replace each of its arguments on either return. -/
+ def writtenSlots (ok : Bool) : Op → Option (List Nat)
+   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .drop d => some [d]
+-  | .scalar d _ | .load d .. | .store d .. | .lookup d _ | .byteLoad d .. => some (if ok then [d] else [])
+-  | .byteStore .. => some []
++  | .scalar d _ | .load d .. | .store d .. | .lookup d _ => some (if ok then [d] else [])
+   | .move src dst => some [src,dst]
+   | .divmod q r .. => some (if ok then [q,r] else [])
+   | .cmp .. => some []
+@@ -92,6 +91,8 @@ def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
+   let base := ((writtenSlots ok op).map r.writes).getD {}
+   match op with
+   | .store .. => { base with sameLength := true }
++  | .byteStore .. => r.writes []
++  | .byteLoad dst .. => r.writes (if ok then [dst] else [])
+   | .cmp fn a b => { base with compared := r.comparison fn a b ok }
+   | .len d s => { base with measured := d == r.limit && s == r.storage && d != s }
+   | _ => base
+diff --git a/core/Vive/Values/RangeReference.lean b/core/Vive/Values/RangeReference.lean
+index f85129141..17aaa6216 100644
+--- a/core/Vive/Values/RangeReference.lean
++++ b/core/Vive/Values/RangeReference.lean
+@@ -212,32 +212,32 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+   case len d src =>
+     obtain ⟨n,_,done⟩ := bind_ok raw
+     cases done; cases known; exact set_other d _
++
++theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
++    (r.effect out.ok op).permits (project r s) (project r out.slots) := by
++  have ordinary : (((writtenSlots out.ok op).map r.writes).getD ({} : Effect)).permits
++      (project r s) (project r out.slots) := by
++    cases known : writtenSlots out.ok op with
++    | none => exact cleared
++    | some changed => exact writes (reference_writes raw known)
++  cases op <;> try exact ordinary
+   case byteLoad dst src idx layout =>
+     obtain ⟨view,_,next⟩ := bind_ok raw
+     obtain ⟨v,_,done⟩ := bind_ok next
+     dsimp only at done
+-    split at done <;> cases done <;> cases known
+-    · exact fun _ _ => rfl
+-    · exact set_other dst _
++    split at done <;> cases done
++    · exact writes (fun _ _ => rfl)
++    · exact writes (set_other dst _)
+   case byteStore dst idx arg layout =>
+     obtain ⟨view,_,next⟩ := bind_ok raw
+     obtain ⟨v,_,next⟩ := bind_ok next
+     obtain ⟨w,_,done⟩ := bind_ok next
+     dsimp only at done
+     split at done
+-    · cases done; cases known; exact fun _ _ => rfl
++    · cases done; exact writes (fun _ _ => rfl)
+     · obtain ⟨_,_,last⟩ := bind_ok done
+       obtain ⟨_,_,finish⟩ := bind_ok last
+-      cases finish; cases known; exact fun _ _ => rfl
+-
+-theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
+-    (r.effect out.ok op).permits (project r s) (project r out.slots) := by
+-  have ordinary : (((writtenSlots out.ok op).map r.writes).getD ({} : Effect)).permits
+-      (project r s) (project r out.slots) := by
+-    cases known : writtenSlots out.ok op with
+-    | none => exact cleared
+-    | some changed => exact writes (reference_writes raw known)
+-  cases op <;> try exact ordinary
++      cases finish; exact writes (fun _ _ => rfl)
+   case cmp fn a b =>
+     obtain ⟨v,left,next⟩ := bind_ok raw
+     obtain ⟨w,right,done⟩ := bind_ok next
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 0a27c2346..34524cf36 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -102,13 +102,10 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource :=
+   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource⟩
+ 
+ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+-  let (anchor, tokens) ← match r.fields with
+-    | "anchored" :: root :: fields => do pure (some (← resolve r.params root), fields)
+-    | tokens => pure (none, tokens)
+   let mut fields := #[]
+   let mut readable := #[]
+   let mut markers : List String := []
+-  for token in tokens do
++  for token in r.fields do
+     if token == "read" || token == "order" then
+       if markers.contains token then throw s!"'{token}' must precede a field"
+       markers := token :: markers
+@@ -122,7 +119,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
+   if let mark :: _ := markers then throw s!"'{mark}' must precede a field"
+   distinct "record field" (fields.toList.map (·.name))
+   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+-           isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList, anchor }
++           isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList }
+ 
+ private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
+   if let "call" :: target :: _ := ln.words then
+diff --git a/core/Vive/Values/WordNarrow.lean b/core/Vive/Values/WordNarrow.lean
+index d2fc06c37..c3324eb9d 100644
+--- a/core/Vive/Values/WordNarrow.lean
++++ b/core/Vive/Values/WordNarrow.lean
+@@ -39,7 +39,7 @@ private def arg (narrow : List Nat) : Arg → Bool
+ 
+ private def bin (narrow : List Nat) (op : Bin) (a b : Arg) : Bool := match op with
+   | .band => arg narrow a || arg narrow b
+-  | .xor | .bor => arg narrow a && arg narrow b
++  | .xor => arg narrow a && arg narrow b
+   | .shr => arg narrow a || highCount b
+   | .order => true
+   | _ => false
+@@ -79,10 +79,6 @@ private theorem bin_fits (h : Holds s narrow) (known : bin narrow op a b = true)
+     change (x ^^^ y).toNat < 2^32
+     rw [UInt64.toNat_xor]
+     exact Nat.xor_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
+-  case bor =>
+-    change (x ||| y).toNat < 2^32
+-    rw [UInt64.toNat_or]
+-    exact Nat.or_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
+   case shr =>
+     rcases known with left|right
+     · change (x >>> (y % 64)).toNat < 2^32
+@@ -257,6 +253,16 @@ private theorem op_preserves (h : Holds s narrow) (mark : i ∈ narrow)
+     · apply set_preserves old
+       rintro rfl
+       exact byte_fits view m v.toNat (by simpa [keeps] using known)
++  case byteStore dst idx arg layout =>
++    obtain ⟨view,_,next⟩ := bind_ok raw
++    obtain ⟨v,_,next⟩ := bind_ok next
++    obtain ⟨w,_,done⟩ := bind_ok next
++    dsimp only at done
++    split at done
++    · cases done; exact old
++    · obtain ⟨_,_,last⟩ := bind_ok done
++      obtain ⟨_,_,finish⟩ := bind_ok last
++      cases finish; exact old
+   case call => contradiction
+ 
+ 
+diff --git a/core/Vive/Values/XorMap.lean b/core/Vive/Values/XorMap.lean
+index 373aed4c2..208de77e8 100644
+--- a/core/Vive/Values/XorMap.lean
++++ b/core/Vive/Values/XorMap.lean
+@@ -1,4 +1,5 @@
+ import Vive.Values.IdentityMap
++import Std.Tactic.BVDecide
+ 
+ /-! Specialize a checked equal-width map only when its scalar exclusively
+     XORs the sample with the captured word and immediately succeeds. -/
+@@ -25,25 +26,14 @@ def Plan.ofShape (shape : IdentityMap.Shape prog p) : Option (Plan prog p) :=
+ theorem stored_byte (input mask shift : UInt64) :
+     (((input ^^^ mask) >>> shift).toUInt8) =
+       ((input >>> shift).toUInt8 ^^^ (mask >>> shift).toUInt8) := by
+-  apply UInt8.toNat_inj.mp
+-  simp only [UInt64.toNat_toUInt8, UInt8.toNat_xor, UInt64.toNat_shiftRight, UInt64.toNat_xor,
+-    Nat.shiftRight_xor_distrib, Nat.xor_mod_two_pow]
++  apply UInt8.toBitVec_inj.mp
++  simp only [UInt64.toBitVec_toUInt8, UInt64.toBitVec_xor, UInt64.toBitVec_shiftRight, UInt8.toBitVec_xor]
++  bv_decide
+ 
+ /-- A field that fits the layout stays representable exactly when the mask fits.
+     Thus a nonempty map with an oversized mask refuses at its first store. -/
+ theorem fits (layout : ByteLayout) (input mask : UInt64) (h : input ≤ layout.maxValue) :
+     (input ^^^ mask) ≤ layout.maxValue ↔ mask ≤ layout.maxValue := by
+-  have limit : layout.maxValue.toNat + 1 = 2^(8 * layout.bytes) := by cases layout <;> decide
+-  have inputBound := UInt64.le_iff_toNat_le.mp h
+-  have small : input.toNat < 2^(8 * layout.bytes) := by omega
+-  simp only [UInt64.le_iff_toNat_le, UInt64.toNat_xor]
+-  constructor
+-  · intro fits
+-    have cancel := Nat.xor_lt_two_pow small (show input.toNat ^^^ mask.toNat < 2^(8 * layout.bytes) by omega)
+-    rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor] at cancel
+-    omega
+-  · intro fits
+-    have result := Nat.xor_lt_two_pow small (show mask.toNat < 2^(8 * layout.bytes) by omega)
+-    omega
++  cases layout <;> simp only [ByteLayout.maxValue, ByteLayout.bytes] at * <;> bv_decide
+ 
+ end Vive.Values.XorMap
