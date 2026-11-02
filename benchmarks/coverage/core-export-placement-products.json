@@ -1,0 +1,65 @@
+[
+  {
+    "id": "core-export-placement-objects",
+    "components": [
+      "core",
+      "ffmpeg",
+      "defradb"
+    ],
+    "source": "aee1cbbf4:core/bench/optimizer/export-placement/results/objects.tsv",
+    "title": "FFmpeg and DefraDB caller-local placement objects",
+    "metrics": [
+      "compiled .text bytes",
+      "linked function extent"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/export_placement/fixtures/objects.tsv",
+      "benchmarks/studies/core/export_placement/results/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Compile the genuine retained checked headers under the original four C compiler profiles. The default compiles the four-caller and borrowed-policy controls. --all also compiles both registered JPEG-LS callers and the JFIF filter under each original intervention.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18, GCC 13, GNU binutils and FFmpeg build tools"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/export_placement/replay.py",
+        "objects"
+      ]
+    }
+  },
+  {
+    "id": "core-export-placement-programs",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "source": "aee1cbbf4:core/bench/optimizer/export-placement/results/linked.tsv",
+    "title": "Complete JPEG-LS FFmpeg and FFprobe placement programs",
+    "metrics": [
+      "whole ELF bytes",
+      "linked .text bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/export_placement/fixtures/linked.tsv",
+      "benchmarks/studies/core/export_placement/results/qualification-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Issue complete FFmpeg and FFprobe with the original JPEG-LS adaptive contexts, ordinary or private-worker forced inline. Grade the paired four ELF products and compare complete encoded and decoded output with stock.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18, GCC 13, GNU binutils and FFmpeg build tools"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/export_placement/replay.py",
+        "programs"
+      ]
+    }
+  }
+]
