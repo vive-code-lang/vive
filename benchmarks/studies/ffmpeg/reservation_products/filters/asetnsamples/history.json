@@ -1,0 +1,2267 @@
+{
+  "release": "5c54677797f366a9a0d0f9dae72509c4f7bc7752",
+  "producer": "b8c9235005a7d7a8d05765f503322e7a3b2537aa",
+  "source": "c18057831190d1c788e7ae325a6afd89243e8dde",
+  "provider_issuer": "167ae8b28b81061635a9eccf6a9efca8ed0c15a2",
+  "reference_compiler": "7d8a0f663d58666bffe17846760ee44c89f0bda5",
+  "origins": {
+    "git": {
+      "profile": {
+        "stock": [
+          {
+            "case": [
+              1,
+              1,
+              0,
+              "u8",
+              2,
+              5,
+              2
+            ],
+            "activations": 19,
+            "guest_instructions": 99008
+          },
+          {
+            "case": [
+              4,
+              0,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 40782
+          },
+          {
+            "case": [
+              4,
+              1,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 47375
+          },
+          {
+            "case": [
+              8,
+              1,
+              0,
+              "fltp",
+              2,
+              8,
+              8
+            ],
+            "activations": 10,
+            "guest_instructions": 55793
+          },
+          {
+            "case": [
+              17,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              5
+            ],
+            "activations": 7,
+            "guest_instructions": 117853
+          },
+          {
+            "case": [
+              31,
+              0,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 52570
+          },
+          {
+            "case": [
+              31,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 91730
+          },
+          {
+            "case": [
+              17,
+              1,
+              1,
+              "u8p",
+              2,
+              7,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 64581
+          }
+        ],
+        "checked": [
+          {
+            "case": [
+              1,
+              1,
+              0,
+              "u8",
+              2,
+              5,
+              2
+            ],
+            "activations": 19,
+            "guest_instructions": 99140
+          },
+          {
+            "case": [
+              4,
+              0,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 40823
+          },
+          {
+            "case": [
+              4,
+              1,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 47423
+          },
+          {
+            "case": [
+              8,
+              1,
+              0,
+              "fltp",
+              2,
+              8,
+              8
+            ],
+            "activations": 10,
+            "guest_instructions": 55847
+          },
+          {
+            "case": [
+              17,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              5
+            ],
+            "activations": 7,
+            "guest_instructions": 117888
+          },
+          {
+            "case": [
+              31,
+              0,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 52606
+          },
+          {
+            "case": [
+              31,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 91763
+          },
+          {
+            "case": [
+              17,
+              1,
+              1,
+              "u8p",
+              2,
+              7,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 64601
+          }
+        ]
+      },
+      "fixed": {
+        "stock": {
+          "graphs": 219,
+          "changed": [],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "checked": {
+          "graphs": 219,
+          "changed": [],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "stock-pad": {
+          "graphs": 219,
+          "changed": [
+            46,
+            47,
+            48,
+            49,
+            51,
+            52,
+            53,
+            54,
+            56,
+            57,
+            58,
+            59,
+            76,
+            77,
+            78,
+            79,
+            81,
+            82,
+            83,
+            84,
+            86,
+            87,
+            88,
+            89,
+            106,
+            107,
+            108,
+            109,
+            111,
+            112,
+            113,
+            114,
+            116,
+            117,
+            118,
+            119,
+            136,
+            137,
+            138,
+            139,
+            141,
+            142,
+            143,
+            144,
+            146,
+            147,
+            148,
+            149,
+            150,
+            152,
+            153,
+            154,
+            155,
+            156,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            180,
+            181,
+            182,
+            191,
+            192,
+            201,
+            202,
+            203,
+            204,
+            211,
+            213,
+            216,
+            217
+          ],
+          "changed_films": [
+            "257-1-file",
+            "257-1-pipe",
+            "4093-1-file",
+            "4093-1-pipe",
+            "timeline-1-file",
+            "timeline-1-pipe",
+            "timeline-gte(n,1)-file",
+            "timeline-gte(n,1)-pipe",
+            "timeline-gte(n,2)-file",
+            "timeline-gte(n,2)-pipe",
+            "timeline-gte(t,0.10)-file",
+            "timeline-gte(t,0.10)-pipe"
+          ],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751616,
+            "257-1-pipe": 751616,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 751616,
+            "4093-1-pipe": 751616,
+            "timeline-1-file": 751616,
+            "timeline-1-pipe": 751616,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751616,
+            "timeline-gte(n,1)-pipe": 751616,
+            "timeline-gte(n,2)-file": 751616,
+            "timeline-gte(n,2)-pipe": 751616,
+            "timeline-gte(t,0.10)-file": 751616,
+            "timeline-gte(t,0.10)-pipe": 751616,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "checked-pad": {
+          "graphs": 219,
+          "changed": [
+            46,
+            47,
+            48,
+            49,
+            51,
+            52,
+            53,
+            54,
+            56,
+            57,
+            58,
+            59,
+            76,
+            77,
+            78,
+            79,
+            81,
+            82,
+            83,
+            84,
+            86,
+            87,
+            88,
+            89,
+            106,
+            107,
+            108,
+            109,
+            111,
+            112,
+            113,
+            114,
+            116,
+            117,
+            118,
+            119,
+            136,
+            137,
+            138,
+            139,
+            141,
+            142,
+            143,
+            144,
+            146,
+            147,
+            148,
+            149,
+            150,
+            152,
+            153,
+            154,
+            155,
+            156,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            180,
+            181,
+            182,
+            191,
+            192,
+            201,
+            202,
+            203,
+            204,
+            211,
+            213,
+            216,
+            217
+          ],
+          "changed_films": [
+            "257-1-file",
+            "257-1-pipe",
+            "4093-1-file",
+            "4093-1-pipe",
+            "timeline-1-file",
+            "timeline-1-pipe",
+            "timeline-gte(n,1)-file",
+            "timeline-gte(n,1)-pipe",
+            "timeline-gte(n,2)-file",
+            "timeline-gte(n,2)-pipe",
+            "timeline-gte(t,0.10)-file",
+            "timeline-gte(t,0.10)-pipe"
+          ],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751616,
+            "257-1-pipe": 751616,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 751616,
+            "4093-1-pipe": 751616,
+            "timeline-1-file": 751616,
+            "timeline-1-pipe": 751616,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751616,
+            "timeline-gte(n,1)-pipe": 751616,
+            "timeline-gte(n,2)-file": 751616,
+            "timeline-gte(n,2)-pipe": 751616,
+            "timeline-gte(t,0.10)-file": 751616,
+            "timeline-gte(t,0.10)-pipe": 751616,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "stock-ready": {
+          "graphs": 219,
+          "changed": [
+            161,
+            162,
+            181,
+            182
+          ],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "checked-ready": {
+          "graphs": 219,
+          "changed": [
+            161,
+            162,
+            181,
+            182
+          ],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        }
+      },
+      "timeline": {
+        "upstream-normal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          }
+        },
+        "upstream-fatal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3049343==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x55fa76b53aa8 bp 0x7f49a2bf9870 sp 0x7f49a2bf9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "gte(n,1)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3051363==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x56304fd27aa8 bp 0x7fdf585f9870 sp 0x7fdf585f9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "gte(n,2)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3051842==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x5591aa5edaa8 bp 0x7fc8138f9970 sp 0x7fc8138f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "gte(n,2)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3052055==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x55ed44425aa8 bp 0x7f7c7a7f9970 sp 0x7f7c7a7f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "gte(t,0.10)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3055851==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x558bb3f8baa8 bp 0x7fcc0e5f9970 sp 0x7fcc0e5f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3059067==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x55bacf09faa8 bp 0x7fb0c9bf9970 sp 0x7fb0c9bf9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "not(mod(n,2))-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3061904==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ed80 at pc 0x5577e4f22aa8 bp 0x7f1f457f9870 sp 0x7f1f457f9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3064980==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ed80 at pc 0x55a66716daa8 bp 0x7fbd531f9870 sp 0x7fbd531f9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "between(n,2,9)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3068515==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x5614aa7dfaa8 bp 0x7fdec02f9970 sp 0x7fdec02f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          },
+          "between(n,2,9)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3073792==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x564ee5791aa8 bp 0x7f743f1f9970 sp 0x7f743f1f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/git/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: b494bacc95be0970dce0cbb02f262141f1a7106b) in __asan_memcpy"
+            ]
+          }
+        },
+        "stock-normal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        },
+        "stock-fatal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        },
+        "checked-normal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        },
+        "checked-fatal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        }
+      },
+      "previous": {
+        "cue": {
+          "cases": 180,
+          "actor": "aefd4e67fafed0e298ef77ba5af9b2423b0eb263"
+        },
+        "latency": {
+          "cases": 192,
+          "movies": 12,
+          "imports": [
+            "vive_latency_init"
+          ],
+          "programs": {
+            "ffmpeg": "4658a1db671a702bd696cd6013bcc232f81f7b49",
+            "ffprobe": "1a5c6198671ad03f2318f6706ea8f32280858a55",
+            "actor": "47d5b5a1437b5df531bd5952ecf0ff43fbd71610"
+          }
+        }
+      }
+    },
+    "official": {
+      "profile": {
+        "stock": [
+          {
+            "case": [
+              1,
+              1,
+              0,
+              "u8",
+              2,
+              5,
+              2
+            ],
+            "activations": 19,
+            "guest_instructions": 99008
+          },
+          {
+            "case": [
+              4,
+              0,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 40782
+          },
+          {
+            "case": [
+              4,
+              1,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 47375
+          },
+          {
+            "case": [
+              8,
+              1,
+              0,
+              "fltp",
+              2,
+              8,
+              8
+            ],
+            "activations": 10,
+            "guest_instructions": 55793
+          },
+          {
+            "case": [
+              17,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              5
+            ],
+            "activations": 7,
+            "guest_instructions": 117853
+          },
+          {
+            "case": [
+              31,
+              0,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 52570
+          },
+          {
+            "case": [
+              31,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 91730
+          },
+          {
+            "case": [
+              17,
+              1,
+              1,
+              "u8p",
+              2,
+              7,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 64581
+          }
+        ],
+        "checked": [
+          {
+            "case": [
+              1,
+              1,
+              0,
+              "u8",
+              2,
+              5,
+              2
+            ],
+            "activations": 19,
+            "guest_instructions": 99140
+          },
+          {
+            "case": [
+              4,
+              0,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 40823
+          },
+          {
+            "case": [
+              4,
+              1,
+              0,
+              "s16",
+              2,
+              6,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 47423
+          },
+          {
+            "case": [
+              8,
+              1,
+              0,
+              "fltp",
+              2,
+              8,
+              8
+            ],
+            "activations": 10,
+            "guest_instructions": 55847
+          },
+          {
+            "case": [
+              17,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              5
+            ],
+            "activations": 7,
+            "guest_instructions": 117888
+          },
+          {
+            "case": [
+              31,
+              0,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 52606
+          },
+          {
+            "case": [
+              31,
+              1,
+              0,
+              "s16p",
+              10,
+              5,
+              1
+            ],
+            "activations": 7,
+            "guest_instructions": 91763
+          },
+          {
+            "case": [
+              17,
+              1,
+              1,
+              "u8p",
+              2,
+              7,
+              3
+            ],
+            "activations": 8,
+            "guest_instructions": 64601
+          }
+        ]
+      },
+      "fixed": {
+        "stock": {
+          "graphs": 219,
+          "changed": [],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "checked": {
+          "graphs": 219,
+          "changed": [],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "stock-pad": {
+          "graphs": 219,
+          "changed": [
+            46,
+            47,
+            48,
+            49,
+            51,
+            52,
+            53,
+            54,
+            56,
+            57,
+            58,
+            59,
+            76,
+            77,
+            78,
+            79,
+            81,
+            82,
+            83,
+            84,
+            86,
+            87,
+            88,
+            89,
+            106,
+            107,
+            108,
+            109,
+            111,
+            112,
+            113,
+            114,
+            116,
+            117,
+            118,
+            119,
+            136,
+            137,
+            138,
+            139,
+            141,
+            142,
+            143,
+            144,
+            146,
+            147,
+            148,
+            149,
+            150,
+            152,
+            153,
+            154,
+            155,
+            156,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            180,
+            181,
+            182,
+            191,
+            192,
+            201,
+            202,
+            203,
+            204,
+            211,
+            213,
+            216,
+            217
+          ],
+          "changed_films": [
+            "257-1-file",
+            "257-1-pipe",
+            "4093-1-file",
+            "4093-1-pipe",
+            "timeline-1-file",
+            "timeline-1-pipe",
+            "timeline-gte(n,1)-file",
+            "timeline-gte(n,1)-pipe",
+            "timeline-gte(n,2)-file",
+            "timeline-gte(n,2)-pipe",
+            "timeline-gte(t,0.10)-file",
+            "timeline-gte(t,0.10)-pipe"
+          ],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751616,
+            "257-1-pipe": 751616,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 751616,
+            "4093-1-pipe": 751616,
+            "timeline-1-file": 751616,
+            "timeline-1-pipe": 751616,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751616,
+            "timeline-gte(n,1)-pipe": 751616,
+            "timeline-gte(n,2)-file": 751616,
+            "timeline-gte(n,2)-pipe": 751616,
+            "timeline-gte(t,0.10)-file": 751616,
+            "timeline-gte(t,0.10)-pipe": 751616,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "checked-pad": {
+          "graphs": 219,
+          "changed": [
+            46,
+            47,
+            48,
+            49,
+            51,
+            52,
+            53,
+            54,
+            56,
+            57,
+            58,
+            59,
+            76,
+            77,
+            78,
+            79,
+            81,
+            82,
+            83,
+            84,
+            86,
+            87,
+            88,
+            89,
+            106,
+            107,
+            108,
+            109,
+            111,
+            112,
+            113,
+            114,
+            116,
+            117,
+            118,
+            119,
+            136,
+            137,
+            138,
+            139,
+            141,
+            142,
+            143,
+            144,
+            146,
+            147,
+            148,
+            149,
+            150,
+            152,
+            153,
+            154,
+            155,
+            156,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            180,
+            181,
+            182,
+            191,
+            192,
+            201,
+            202,
+            203,
+            204,
+            211,
+            213,
+            216,
+            217
+          ],
+          "changed_films": [
+            "257-1-file",
+            "257-1-pipe",
+            "4093-1-file",
+            "4093-1-pipe",
+            "timeline-1-file",
+            "timeline-1-pipe",
+            "timeline-gte(n,1)-file",
+            "timeline-gte(n,1)-pipe",
+            "timeline-gte(n,2)-file",
+            "timeline-gte(n,2)-pipe",
+            "timeline-gte(t,0.10)-file",
+            "timeline-gte(t,0.10)-pipe"
+          ],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751616,
+            "257-1-pipe": 751616,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 751616,
+            "4093-1-pipe": 751616,
+            "timeline-1-file": 751616,
+            "timeline-1-pipe": 751616,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751616,
+            "timeline-gte(n,1)-pipe": 751616,
+            "timeline-gte(n,2)-file": 751616,
+            "timeline-gte(n,2)-pipe": 751616,
+            "timeline-gte(t,0.10)-file": 751616,
+            "timeline-gte(t,0.10)-pipe": 751616,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "stock-ready": {
+          "graphs": 219,
+          "changed": [
+            161,
+            162,
+            181,
+            182
+          ],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        },
+        "checked-ready": {
+          "graphs": 219,
+          "changed": [
+            161,
+            162,
+            181,
+            182
+          ],
+          "changed_films": [],
+          "movie_bytes": {
+            "1-0-file": 751616,
+            "1-0-pipe": 751616,
+            "1-1-file": 751616,
+            "1-1-pipe": 751616,
+            "257-0-file": 751616,
+            "257-0-pipe": 751616,
+            "257-1-file": 751982,
+            "257-1-pipe": 751982,
+            "1024-0-file": 751616,
+            "1024-0-pipe": 751616,
+            "1024-1-file": 751616,
+            "1024-1-pipe": 751616,
+            "4093-0-file": 751616,
+            "4093-0-pipe": 751616,
+            "4093-1-file": 753112,
+            "4093-1-pipe": 753112,
+            "timeline-1-file": 751638,
+            "timeline-1-pipe": 751638,
+            "timeline-0-file": 751616,
+            "timeline-0-pipe": 751616,
+            "timeline-gte(n,1)-file": 751646,
+            "timeline-gte(n,1)-pipe": 751646,
+            "timeline-gte(n,2)-file": 751620,
+            "timeline-gte(n,2)-pipe": 751620,
+            "timeline-gte(t,0.10)-file": 751644,
+            "timeline-gte(t,0.10)-pipe": 751644,
+            "timeline-not(mod(n,2))-file": 751616,
+            "timeline-not(mod(n,2))-pipe": 751616,
+            "timeline-between(n,2,9)-file": 751616,
+            "timeline-between(n,2,9)-pipe": 751616
+          }
+        }
+      },
+      "timeline": {
+        "upstream-normal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": -11,
+            "bytes": 0,
+            "diagnostic": []
+          }
+        },
+        "upstream-fatal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3046839==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x555bf8a4eaa8 bp 0x7f68c9ef9870 sp 0x7f68c9ef9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "gte(n,1)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3048781==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x55fbc143daa8 bp 0x7f55448f9870 sp 0x7f55448f9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "gte(n,2)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3049392==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x5654e1648aa8 bp 0x7fe7bd3f9970 sp 0x7fe7bd3f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "gte(n,2)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3050283==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x55f84bf6eaa8 bp 0x7f11f5df9970 sp 0x7f11f5df9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "gte(t,0.10)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3051335==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x56301fe9daa8 bp 0x7f73517f9970 sp 0x7f73517f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3051831==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x55d00eb75aa8 bp 0x7f31311f9970 sp 0x7f31311f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "not(mod(n,2))-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3052045==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ed80 at pc 0x560685443aa8 bp 0x7f4706cf9870 sp 0x7f4706cf9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3055689==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ed80 at pc 0x5643545ccaa8 bp 0x7f9e8eef9870 sp 0x7f9e8eef9030",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "between(n,2,9)-file": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3058736==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x55c98e5b5aa8 bp 0x7fa19d2f9970 sp 0x7fa19d2f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          },
+          "between(n,2,9)-pipe": {
+            "return": 1,
+            "bytes": 0,
+            "diagnostic": [
+              "==3060226==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x51100001ec40 at pc 0x5590ecc38aa8 bp 0x7f4e918f9970 sp 0x7f4e918f9130",
+              "SUMMARY: AddressSanitizer: heap-buffer-overflow (/tmp/vive-port-root/asetnsamples/timeline/official/upstream-fatal/build/ffmpeg+0x27aaa7) (BuildId: 62619e81b4015125f9611526db50f92abf6f3830) in __asan_memcpy"
+            ]
+          }
+        },
+        "stock-normal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        },
+        "stock-fatal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        },
+        "checked-normal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        },
+        "checked-fatal": {
+          "1-file": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "1-pipe": {
+            "return": 0,
+            "bytes": 751638,
+            "diagnostic": []
+          },
+          "0-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "0-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "gte(n,1)-file": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,1)-pipe": {
+            "return": 0,
+            "bytes": 751646,
+            "diagnostic": []
+          },
+          "gte(n,2)-file": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(n,2)-pipe": {
+            "return": 0,
+            "bytes": 751620,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-file": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "gte(t,0.10)-pipe": {
+            "return": 0,
+            "bytes": 751644,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "not(mod(n,2))-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-file": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          },
+          "between(n,2,9)-pipe": {
+            "return": 0,
+            "bytes": 751616,
+            "diagnostic": []
+          }
+        }
+      },
+      "previous": {
+        "cue": {
+          "cases": 180,
+          "actor": "63287d2cca0032b760bca0c114bbb9a7d67e0ad1"
+        },
+        "latency": {
+          "cases": 192,
+          "movies": 12,
+          "imports": [
+            "vive_latency_init"
+          ],
+          "programs": {
+            "ffmpeg": "643c225f107294ffb3fe59083e397e51e0c1baa8",
+            "ffprobe": "242c8fe6cd3fe0dc2ba9e591f7f828ca71bb66c9",
+            "actor": "6a8c69061ce6989478fac50e495191256388cd6a"
+          }
+        }
+      }
+    }
+  },
+  "original_archive": {
+    "reservation": 23,
+    "logical_path": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/r37-asetnsamples-registered",
+    "managed_bundle": "az://oaiwhalesong/strawberry-processing/x/jeffniu/codex-workdir/objects/sha256/0c/0cfd5a8eae1ef75ef8c5c5df4e7ec5b707d2680e272753f13ec427e8318a3f67",
+    "member": "r37-asetnsamples-registered.tar.zst"
+  }
+}

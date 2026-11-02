@@ -1,0 +1,10 @@
+--- a/libavfilter/af_asetnsamples.c
++++ b/libavfilter/af_asetnsamples.c
+@@ -68,5 +68,6 @@
+ 
+     if (ret > 0) {
+-        if (!s->pad || ctx->is_disabled || frame->nb_samples == s->nb_out_samples)
++        /* Consuming a frame can apply commands and change timeline state. */
++        if (!s->pad || ctx->is_disabled || frame->nb_samples >= s->nb_out_samples)
+             return ff_filter_frame(outlink, frame);
+ 

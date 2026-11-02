@@ -1,0 +1,37 @@
+[
+  {
+    "id": "ffmpeg-asetnsamples-registered-instructions",
+    "title": "Registered FFmpeg audio sample-frame activation",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/asetnsamples/original/profile.py",
+    "metrics": [
+      "registered_guest_instructions",
+      "registered_activations",
+      "guest_instructions_per_activation",
+      "complete_causal_output_bytes"
+    ],
+    "scope": "Count the R37 repaired native and checked registered AVFilter callbacks on eight original ordinary-frame shapes. Each arm must reproduce the retained complete output. The Git tag and official release are separate source origins.",
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/asetnsamples/history.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/asetnsamples/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/asetnsamples/README.md"
+    ],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/asetnsamples/original/profile.py",
+        "git/issuer",
+        "git/fixed",
+        "git/profile"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/asetnsamples/run.py"
+      ]
+    }
+  }
+]

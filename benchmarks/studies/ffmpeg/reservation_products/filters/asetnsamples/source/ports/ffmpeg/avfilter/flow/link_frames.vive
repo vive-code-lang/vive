@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A successful take transfers one FFmpeg frame to the caller. An empty queue
+# or a negative error leaves the frame slot vacant.
+import storage
+
+resource LinkFrame read address:word
+
+private foreign trusted nounwind proc take c ff_vive_link_take in input:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc take_samples c ff_vive_link_take_samples in input:word n:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc audio_buffer c ff_vive_link_audio_buffer in output:word n:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc send c ff_vive_link_send in output:word address:word code?:word ok = code err =
+private foreign trusted nounwind proc release c ff_vive_link_release in address:word ok = err =
+
+proc link_take_frame in input:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call take input raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_take_samples in input:word n:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call take_samples input n raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_audio_buffer in output:word n:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call audio_buffer output n raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_send_frame in output:word frame:LinkFrame code?:word ok output code err output
+  locals raw:word
+  unpack frame raw
+  call send output raw code ?
+  return ok
+end
+
+proc link_drop_frame in frame:LinkFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call release raw ?
+  return ok
+end
