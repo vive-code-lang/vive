@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+import ../avutil/decoder_planes.vive
+
+# A native 4XM chunk count excludes its first eight bytes. Compare it with
+# the space remaining in the real packet without wrapping the 32-bit count.
+proc fourxm_header in src:bytes declared:word kind?:word chunk?:word fits?:word ok = kind chunk fits err =
+  locals available:word room:word code?:word size?:word
+  bytes.len available src
+  le 20 declared ?
+  le declared available ?
+  call read_le32 src 0 code ?
+  call read_le32 src 4 size ?
+  set kind code
+  set chunk size
+  sub room declared 8
+  le chunk room -> fit too_large
+fit: set fits 1
+  return ok
+too_large: set fits 0
+  return ok
+end
+
+# The packed output has one signed row grid. Only its active pixels must be
+# disjoint from the input packet and its actually available decoder padding.
+proc fourxm_output_plane in extent:word offset:word pitch:word width:word rows:word base:word packet:word readable:word low?:word step?:word ok = low step err =
+  call decoder_writable_plane extent offset pitch width rows base packet readable low step ?
+  return ok
+end
+
+# A P frame has bit, word and byte streams. Version 1 keeps its two lengths in
+# the four bytes preceding the payload. Newer frames carry three sizes in
+# their own header, including after fragment assembly.
+proc fourxm_p_streams in body:bytes old_sizes:bytes version:word bit_start?:word bits?:word words?:word bytes_size?:word word_start?:word byte_start?:word fits?:word ok = bit_start bits words bytes_size word_start byte_start fits err =
+  locals length:word bit_size?:word word_size?:word byte_count?:word total:word
+  bytes.len length body
+  le version 1 -> legacy modern
+modern: le 20 length ?
+  call read_le32 body 8 bit_size ?
+  call read_le32 body 12 word_size ?
+  call read_le32 body 16 byte_count ?
+  set bit_start 20
+  set bits bit_size
+  set words word_size
+  set bytes_size byte_count
+  jump layout
+legacy: call read_le16 old_sizes 0 bit_size ?
+  call read_le16 old_sizes 2 word_size ?
+  set bit_start 0
+  set bits bit_size
+  set words word_size
+  sub total length bits
+  sub total total words
+  and bytes_size total 0xffffffff
+layout: add word_start bit_start bits
+  add byte_start word_start words
+  add total byte_start bytes_size
+  lt bits 0x0fffffff -> extent invalid
+extent: le total length -> valid invalid
+valid: set fits 1
+  return ok
+invalid: set fits 0
+  return ok
+end

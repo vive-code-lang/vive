@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+
+# Convert all 256 motion codes to offsets in the previous picture. Older
+# streams pack the two signed displacements into nibbles; newer streams use
+# signed x/y pairs from the codec's motion table.
+proc fourxm_motion_table in pairs:bytes offsets:mutbytes version:word stride:word big:word ok = err =
+  locals extent:word index:word pair:word x:word y:word value:word at:word
+  bytes.len extent offsets
+  le 1024 extent ?
+  set index 0
+  le version 1 -> legacy table_size
+table_size: bytes.len extent pairs
+  le 512 extent ?
+  jump modern
+modern: shl pair index 1
+  bytes.read x pairs pair u8 ?
+  sext x x 8
+  add pair pair 1
+  bytes.read y pairs pair u8 ?
+  sext y y 8
+  jump store
+legacy: and x index 15
+  sub x x 8
+  shr y index 4
+  sub y y 8
+store: mul value y stride
+  add value value x
+  and value value 0xffffffff
+  shl at index 2
+  call write_u32_order offsets at big value ?
+  add index index 1
+  eq index 256 -> done select
+select: le version 1 -> legacy modern
+done: return ok
+end

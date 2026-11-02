@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+
+# These signed sums and masked fields reproduce the original 4XM colour transform.
+proc fourxm_rgb_pixel in luma:word cb:word cg:word cr:word pixel?:word ok = pixel err =
+  locals blue:word green:word red:word
+  add blue luma cb
+  sar blue blue 3 64
+  sub green luma cg
+  and green green 0xfc
+  shl green green 3
+  add red luma cr
+  and red red 0xf8
+  shl red red 8
+  add pixel blue green
+  add pixel pixel red
+  and pixel pixel 65535
+  return ok
+end
+
+# Read both neighboring samples together. Each lane keeps its loaded
+# native order through the scalar transform and the final native store.
+private proc fourxm_rgb_pair in luma:bytes dst:mutbytes from:word at:word blue:word green:word red:word big:word ok = err =
+  locals samples?:word left:word right:word first?:word second?:word packed:word
+  call read_u32_order luma from big samples ?
+  sext left samples 16
+  shr right samples 16
+  sext right right 16
+  call fourxm_rgb_pixel left blue green red first ?
+  call fourxm_rgb_pixel right blue green red second ?
+  shl packed second 16
+  or packed packed first
+  call write_u32_order dst at big packed ?
+  return ok
+end
+
+# An 8x2 luma strip has four chroma samples. The second luma row starts
+# 16 bytes later in the transform block, and one pitch later in the frame.
+private proc fourxm_rgb_whole in luma:bytes cb_src:bytes cr_src:bytes dst:mutbytes pitch:word big:word ok = err =
+  locals x:word sample:word cb?:word cr?:word cg:word
+  locals at:word lower:word below:word
+  set x 0
+next: shl sample x 1
+  call read_i16_order cb_src sample big cb ?
+  call read_i16_order cr_src sample big cr ?
+  add cg cb cr
+  sar cg cg 1 64
+  shl cb cb 1
+  shl at x 2
+  call fourxm_rgb_pair luma dst at at cb cg cr big ?
+  add lower at 16
+  add below pitch at
+  call fourxm_rgb_pair luma dst lower below cb cg cr big ?
+  drop cb
+  drop cr
+  add x x 1
+  lt x 4 -> next done
+done: return ok
+end
+
+# An 8x2 luma strip shares four chroma samples between its two rows.
+# Read and publish each horizontal pair before advancing to the next one.
+private proc fourxm_rgb_partial in blocks:bytes dst:mutbytes pitch:word luma:word chroma:word top:word big:word ok = err =
+  locals x:word sample:word cb?:word cr?:word cg:word
+  locals step:word from:word at:word lower:word below:word
+  set x 0
+next: shl sample x 1
+  add sample sample chroma
+  call read_i16_order blocks sample big cb ?
+  add sample sample 128
+  call read_i16_order blocks sample big cr ?
+  add cg cb cr
+  sar cg cg 1 64
+  shl cb cb 1
+  shl step x 2
+  add from luma step
+  add at top step
+  call fourxm_rgb_pair blocks dst from at cb cg cr big ?
+  add lower from 16
+  add below pitch at
+  call fourxm_rgb_pair blocks dst lower below cb cg cr big ?
+  drop cb
+  drop cr
+  add x x 1
+  lt x 4 -> next done
+done: return ok
+end
+
+# Keep all-or-nothing view acquisition separate from the physically short
+# case. Valid views perform the complete eight-pixel strip in one operation.
+private proc fourxm_rgb_strip in blocks:bytes dst:mutbytes pitch:word luma:word chroma:word top:word big:word ok = err =
+  locals red_at:word span:word
+  add red_at chroma 128
+  add span pitch 16
+  call fourxm_rgb_whole blocks[luma,32] blocks[chroma,8] blocks[red_at,8] dst[top,span] pitch big else part
+  return ok
+part:
+  call fourxm_rgb_partial blocks dst pitch luma chroma top big ?
+  return ok
+end
+
+# Advance through two neighboring 8x8 luma quadrants for each chroma row.
+private proc fourxm_rgb_rows in blocks:bytes dst:mutbytes stride:word tile_x:word tile_y:word big:word ok = err =
+  locals pitch:word top:word at:word y:word v:word luma:word chroma:word
+  shl pitch stride 1
+  mul top tile_y pitch
+  shl v tile_x 1
+  add top top v
+  set y 0
+row: and luma y 4
+  shl luma luma 6
+  and v y 3
+  shl v v 5
+  add luma luma v
+  shl chroma y 4
+  add chroma chroma 512
+  call fourxm_rgb_strip blocks dst pitch luma chroma top big ?
+  add luma luma 128
+  add chroma chroma 8
+  add at top 16
+  call fourxm_rgb_strip blocks dst pitch luma chroma at big ?
+  shl v pitch 1
+  add top top v
+  add y y 1
+  lt y 8 -> row done
+done: return ok
+end
+
+# Byte order is fixed for every row of a macroblock.
+proc fourxm_rgb_block in blocks:bytes dst:mutbytes stride:word tile_x:word tile_y:word big:word ok = err =
+  eq big 0 -> little network
+little: call fourxm_rgb_rows blocks dst stride tile_x tile_y 0 ?
+  return ok
+network: call fourxm_rgb_rows blocks dst stride tile_x tile_y 1 ?
+  return ok
+end

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+import ../avutil/decoder_planes.vive
+
+# A native 4XM chunk count excludes its first eight bytes. Compare it with
+# the space remaining in the real packet without wrapping the 32-bit count.
+proc fourxm_header in src:bytes declared:word kind?:word chunk?:word fits?:word ok = kind chunk fits err =
+  locals available:word room:word code?:word size?:word
+  bytes.len available src
+  le 20 declared ?
+  le declared available ?
+  call read_le32 src 0 code ?
+  call read_le32 src 4 size ?
+  set kind code
+  set chunk size
+  sub room declared 8
+  le chunk room -> fit too_large
+fit: set fits 1
+  return ok
+too_large: set fits 0
+  return ok
+end
+
+# The packed output has one signed row grid. Only its active pixels must be
+# disjoint from the input packet and its actually available decoder padding.
+proc fourxm_output_plane in extent:word offset:word pitch:word width:word rows:word base:word packet:word readable:word low?:word step?:word ok = low step err =
+  call decoder_writable_plane extent offset pitch width rows base packet readable low step ?
+  return ok
+end

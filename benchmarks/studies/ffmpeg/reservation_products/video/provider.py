@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def module_name(package):
-    names = {'dnxhd': 'dnxhd', 'v210': 'v210', 'vp6_header': 'vp6',
+    names = {'dnxhd': 'dnxhd', 'fourxm': 'fourxm', 'v210': 'v210', 'vp6_header': 'vp6',
              'vp6_models': 'vp6.models', 'vp56_vector': 'vp56.vector', 'vp56_resize': 'vp56.resize',
              'filter_stack': 'avfilter.stack', 'filter_tile': 'avfilter.tile', 'filter_untile': 'avfilter.untile',
              'parser_combine': 'parser_combine', 'vp9_parser': 'vp9.parser'}
@@ -84,7 +84,7 @@ def main():
             elif package in ('vp6_header', 'vp6_models', 'vp56_resize'):
                 library = module.library(target, wrapper, args.cc, args.sdk.resolve() / 'runtime',
                                          local=not args.external_vp6)
-            elif package == 'dnxhd':
+            elif package in ('dnxhd', 'fourxm'):
                 library = module.library(target, args.sdk.resolve(), wrapper, args.cc)
             else:
                 library = module.library(target, wrapper, args.cc, args.sdk.resolve() / 'runtime')

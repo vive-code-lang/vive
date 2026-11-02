@@ -2567,5 +2567,34 @@
         "benchmarks/studies/ffmpeg/reservation_products/video/png_workspace.py"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-fourxm",
+    "source": "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-8afd292d-original-clock-participants",
+    "title": "Registered 4XM full-film and five-IFR2 AVCodec decode, file and stdin commands",
+    "metrics": [
+      "resident FFCodec send/receive thread CPU and wall time per emitted picture",
+      "whole FFmpeg file and OS-stdin process user/system CPU and wall time per decoded frame",
+      "complete frames, retained frames, packets and expected Dracula refusal"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/resident.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/fourxm/oracle.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/fourxm-qualification.json.gz",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/fourxm-8afd292d-fixed-clock",
+      "work/2026-10-28/bmp-codec-f89-ffmpeg-bmp-codec-f89/payloads/r41-fourxm-four-recovered-sdks"
+    ],
+    "scope": "The default calls the genuine registered FFmpeg 4XM decoder on all 27 version-1 packets. --all-jobs also runs version 2, Dracula, the five independent IFR2 packets and four-frame rawvideo file/stdin commands. Eight original R41 actors and ten source-built arms preserve complete decoded rows, the original natural refusal and held-frame lifetime. The original four-SDK recovery and the two SDK origins in the fixed R41 clock are separately recorded.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-fourxm"
+      ]
+    }
   }
 ]

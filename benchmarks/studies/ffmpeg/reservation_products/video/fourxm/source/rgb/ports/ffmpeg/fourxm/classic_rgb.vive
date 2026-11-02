@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_io.vive
+
+# These signed sums and masked fields reproduce the original 4XM colour transform.
+proc fourxm_rgb_pixel in luma:word cb:word cg:word cr:word pixel?:word ok = pixel err =
+  locals blue:word green:word red:word
+  add blue luma cb
+  sar blue blue 3 64
+  sub green luma cg
+  and green green 0xfc
+  shl green green 3
+  add red luma cr
+  and red red 0xf8
+  shl red red 8
+  add pixel blue green
+  add pixel pixel red
+  and pixel pixel 65535
+  return ok
+end
+
+# A horizontal pair shares its chroma. Pack and store both native-endian pixels.
+proc fourxm_rgb_pair in blocks:bytes dst:mutbytes luma:word at:word cb:word cg:word cr:word big:word ok = err =
+  locals next:word left?:word right?:word first?:word second?:word packed:word
+  call read_i16_order blocks luma big left ?
+  add next luma 2
+  call read_i16_order blocks next big right ?
+  call fourxm_rgb_pixel left cb cg cr first ?
+  call fourxm_rgb_pixel right cb cg cr second ?
+  eq big 0 -> little network
+little: shl packed second 16
+  or packed packed first
+  bytes.write dst at u32le packed ?
+  return ok
+network: shl packed first 16
+  or packed packed second
+  bytes.write dst at u32be packed ?
+  return ok
+end
+
+# The first four 8x8 blocks are luma quadrants; the other two hold Cb and Cr.
+proc fourxm_rgb_block in blocks:bytes dst:mutbytes stride:word tile_x:word tile_y:word big:word ok = err =
+  locals pitch:word top:word y:word x:word chroma:word ia:word ib:word cb?:word cr?:word cg:word
+  locals quadrant:word v:word luma:word at:word below:word
+  shl pitch stride 1
+  mul top tile_y pitch
+  shl v tile_x 1
+  add top top v
+  set y 0
+row: eq y 8 -> done row_start
+row_start: set x 0
+column: eq x 8 -> next_row sample
+sample: shl chroma y 4
+  shl v x 1
+  add chroma chroma v
+  add ia chroma 512
+  add ib chroma 640
+  call read_i16_order blocks ia big cb ?
+  call read_i16_order blocks ib big cr ?
+  add cg cb cr
+  sar cg cg 1 64
+  shl cb cb 1
+  shr quadrant y 2
+  shl quadrant quadrant 1
+  shr v x 2
+  add quadrant quadrant v
+  shl luma quadrant 7
+  and v y 3
+  shl v v 5
+  add luma luma v
+  and v x 3
+  shl v v 2
+  add luma luma v
+  shl v x 2
+  add at top v
+  call fourxm_rgb_pair blocks dst luma at cb cg cr big ?
+  add luma luma 16
+  add below at pitch
+  call fourxm_rgb_pair blocks dst luma below cb cg cr big ?
+  drop cb
+  drop cr
+  add x x 1
+  jump column
+next_row: shl v pitch 1
+  add top top v
+  add y y 1
+  jump row
+done: return ok
+end
