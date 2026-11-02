@@ -1,0 +1,64 @@
+{
+  "machine": "Intel Xeon Platinum 8573C",
+  "qualification_file_bytes": "Total file sizes of the qualification outputs. Some jobs write complete media, others write verified frame or policy receipts. Each observer records the physical media denominator separately.",
+  "studies": {
+    "smc-encoder": [
+      {
+        "role": "public source build",
+        "jobs": 3,
+        "timed_observations": 12,
+        "qualification_file_bytes": 11064900
+      }
+    ],
+    "rpza-encoder": [
+      {
+        "role": "public source build",
+        "jobs": 2,
+        "timed_observations": 8,
+        "qualification_file_bytes": 54275824
+      }
+    ],
+    "loco-predictors": [
+      {
+        "role": "public source build",
+        "jobs": 24,
+        "timed_observations": 144,
+        "qualification_file_bytes": 18197172
+      },
+      {
+        "role": "restored original Linux products",
+        "jobs": 18,
+        "timed_observations": 108,
+        "qualification_file_bytes": 18194796
+      }
+    ],
+    "cyuv-stride-paired": [
+      {
+        "role": "public source build",
+        "jobs": 24,
+        "timed_observations": 48,
+        "qualification_file_bytes": 20042
+      },
+      {
+        "role": "public source with original registered work counts",
+        "jobs": 24,
+        "timed_observations": 24,
+        "qualification_file_bytes": 20039
+      }
+    ],
+    "cyuv-stride-allocator": [
+      {
+        "role": "public source build",
+        "jobs": 22,
+        "timed_observations": 92,
+        "qualification_file_bytes": 16152
+      },
+      {
+        "role": "public source with original registered work counts",
+        "jobs": 22,
+        "timed_observations": 46,
+        "qualification_file_bytes": 16161
+      }
+    ]
+  }
+}
