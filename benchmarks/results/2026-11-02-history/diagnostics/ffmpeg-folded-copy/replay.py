@@ -53,16 +53,19 @@ def build_driver(product, kernel, output):
     compile_driver[-1] = str(driver)
     subprocess.run(compile_driver, check=True)
 
-    cc = compile_c[0]
+    objects = {arm: (output if arm == "repair" else native) / (arm + ".o") for arm in ARMS}
+    link_variants(compile_c[0], objects, output)
+    return driver
+
+
+def link_variants(cc, objects, output):
     assembly, padding = output / "padding.S", output / "padding.o"
     for offset in OFFSETS:
         assembly.write_text(f'.text\n.fill {offset},1,0x90\n.section .note.GNU-stack,"",@progbits\n')
         subprocess.run([cc, "-c", assembly, "-o", padding], check=True)
-        for arm in ARMS:
-            obj = (output if arm == "repair" else native) / (arm + ".o")
+        for arm, obj in objects.items():
             subprocess.run([cc, "-shared", "-nostartfiles", "-Wl,--section-start=.text=0x2000",
                             "-Wl,-z,now", padding, obj, "-o", output / f"{arm}-{offset}.so"], check=True)
-    return driver
 
 
 def call_counts(matrix, cases):

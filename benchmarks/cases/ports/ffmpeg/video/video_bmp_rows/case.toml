@@ -1,0 +1,15 @@
+source = "ports/ffmpeg/bmp/encode.vive"
+source_builder = "../video_common/bmp_source.py"
+procedure = "bmp_encode_rows"
+description = "Eight bottom-up 641-pixel BGR24 rows, preserving the original FFmpeg input pitch and one-byte wire padding."
+evidence = "604c1ac7:ports/ffmpeg/bmp/padded-rows.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"batches.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/batches.hpp"
+[[cases]]
+name = "bmp-bgr24-641x8"
+shape = "eight-odd-rows"
+unit = "active pixel"
+units_per_call = 5128
+probe_calls = 512
