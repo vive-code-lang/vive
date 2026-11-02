@@ -1,0 +1,25 @@
+[
+  {
+    "id": "stdlib-shared-slice-endpoint-instructions",
+    "source": "benchmarks/studies/stdlib/slice_endpoints/run.py",
+    "title": "Shared endpoints of prepared slices of owning elements",
+    "metrics": [
+      "Callgrind guest instructions per 4,096 prepared queries"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/slice_endpoints/source/original.json",
+      "benchmarks/studies/stdlib/slice_endpoints/source/endpoints.patch",
+      "5616ea4ab:core/bench/slice-match/query-only/Worker.lean",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/shared-slice-endpoints.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original marked C78 first, last and is_empty workers run 4,096 operations on four prepared shared-view tapes of owning elements. The host checks all 2,145 pointer ranges before the mark. The frozen edition uses both Core issuers on the same checked source, with Rust and Clang++ controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/slice_endpoints/run.py"
+      ]
+    }
+  }
+]
