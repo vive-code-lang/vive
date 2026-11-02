@@ -39,5 +39,37 @@
       "Rust",
       "GNU binutils"
     ]
+  },
+  {
+    "id": "core-activation-output-staging",
+    "source": "c6014b6e7:core/Vive/Core/Native/HostABI.lean",
+    "title": "Scalar export output staging on empty and populated recursive frames",
+    "metrics": [
+      "native ns/call",
+      "marked guest Ir/call",
+      "allocation failure position and output sentinel"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/activation_frames/output_staging.py",
+      "benchmarks/studies/core/activation_frames/zero_compare.c",
+      "benchmarks/studies/core/activation_frames/zero_ir.c"
+    ],
+    "cases": [
+      "core-activation-frames-0"
+    ],
+    "scope": "Compare the two stock Vive issuers, Clang C++, Rust, a matched direct result pointer and a matched direct zero-depth branch. The stock and two repaired Core units preserve status, results and acquire/release counts on all 45 successful or failed allocation positions at depths 0 through 8. --full also times the five populated depths. --counter measures the original call and same-driver controls on Linux.",
+    "requires": [
+      "Clang",
+      "Rust",
+      "built Core issuers or prepared native suite",
+      "optional Linux Valgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/activation_frames/output_staging.py"
+      ]
+    }
   }
 ]
