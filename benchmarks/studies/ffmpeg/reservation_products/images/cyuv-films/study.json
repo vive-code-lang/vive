@@ -1,0 +1,46 @@
+{
+  "id": "cyuv-films",
+  "title": "Registered CYUV and Aura full-film decode and FFmpeg file/stdin commands",
+  "scope": "Eight passes over all 150 CYUV packets and 25 Aura packets including the one truncated tail, plus complete file and pipe processes with independent pixels.",
+  "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
+  "compiler": "issuer",
+  "arms": {
+    "release-stock": "release-stock/ffmpeg",
+    "release-vive": "release-vive/ffmpeg",
+    "git-stock": "git-stock/ffmpeg",
+    "git-vive": "git-vive/ffmpeg"
+  },
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "830447ca7933e0687166a37d684e9677305136d5",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/cyuv/bench.py",
+        "ports/ffmpeg/cyuv/build.py",
+        "ports/ffmpeg/cyuv/check.py",
+        "ports/ffmpeg/cyuv/cyuv.vive",
+        "ports/ffmpeg/cyuv/cyuv_adapter.h",
+        "ports/ffmpeg/cyuv/cyuv_vive.h",
+        "ports/ffmpeg/cyuv/ffmpeg.patch",
+        "ports/ffmpeg/cyuv/frame_cases.py",
+        "ports/ffmpeg/cyuv/frame_client.c",
+        "ports/ffmpeg/cyuv/pixels.py",
+        "ports/ffmpeg/cyuv/resident.c",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patch": "port.patch"
+    },
+    "issuer": {
+      "issuer": "c6a2bfdc"
+    }
+  }
+}
