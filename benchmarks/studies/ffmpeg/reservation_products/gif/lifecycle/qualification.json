@@ -1,0 +1,25 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C, CPU 82, Ubuntu Clang 18.1.3",
+  "ffmpeg": "8.1.1",
+  "warmups": 1,
+  "rounds_per_window": {
+    "lifetime": 9
+  },
+  "windows": {
+    "a": {
+      "jobs": 26,
+      "timed_processes": 702,
+      "complete_observed_bytes": 1058958144
+    },
+    "b": {
+      "jobs": 26,
+      "timed_processes": 702,
+      "complete_observed_bytes": 1058958144
+    }
+  },
+  "full_repetitions": {
+    "Newton and tc217 decode": 5,
+    "m4nb and composited decode": 80,
+    "encode": 2
+  }
+}
