@@ -1,0 +1,606 @@
+{
+  "public_receivers": {
+    "historical_and_unification": "a0552ebf56df5e5a9f21b7b7064747c54a642951",
+    "checked_export_specialization": "d5b9cd8b6dee5ca21446c8e0fa7e1ee06309f55f"
+  },
+  "system": {
+    "cpu": "Intel Xeon Platinum 8573C",
+    "linux": "6.2.0-1019-azure",
+    "clang": "Ubuntu Clang 18.1.3",
+    "nasm": "2.16.01",
+    "valgrind": "3.22.0",
+    "lean": "4.19.0",
+    "native_elapsed_cpu": 68,
+    "native_elapsed_sibling": 69
+  },
+  "original": {
+    "paired_groups": 372,
+    "resident_intervals": 996,
+    "measured_playbacks_per_interval": 12,
+    "timed_stages": 5,
+    "raw_source_paths": [
+      "ports/ffmpeg/upstream/h264_pred16_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_chroma_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_filtered_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_lossless_f89.json"
+    ]
+  },
+  "inputs": {
+    "distinct_complete_films": 20,
+    "original_pixel_bytes": 24456192,
+    "original_trace_histories": 84,
+    "original_ordered_callbacks": 437817,
+    "original_generated_C_equal": 16,
+    "original_Linux_provider_objects_equal": 10,
+    "original_timer_objects": {
+      "compared": 6,
+      "equal_whole_file": 0,
+      "equal_text": 6,
+      "text_bytes_each": 3573,
+      "differing_sections": [
+        ".rodata.str1.1",
+        ".symtab"
+      ]
+    },
+    "reconstructed_encoded_films": {
+      "cavlc-sps-12": {
+        "bytes": 12932,
+        "equals_original_encoded_input": true,
+        "source": "cavlc-sps-9 using the original with_depth writer"
+      },
+      "cavlc-sps-14": {
+        "bytes": 12932,
+        "equals_original_encoded_input": true,
+        "source": "cavlc-sps-9 using the original with_depth writer"
+      }
+    }
+  },
+  "native_products": {
+    "historical_core": "9791ff06a823d48a2da45a1c500b3bc279f325f6",
+    "historical_linux_headers": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+    "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "compiler_source": "Core, runtime headers, five source adapters and the resident timer came from their Git revisions. The first seven-callback form uses the retained source patch. The old Linux expanded-input archive identifies the scored 13,598-byte directional C unit at 19 callbacks."
+  },
+  "normal_defaults": {
+    "ffmpeg-h264-intra-chroma": {
+      "stream": "yuv422p",
+      "frames_per_playback": 20,
+      "checked_callbacks": 1094,
+      "complete_pixel_bytes": 307200,
+      "intervals": 18,
+      "cohort_wall_ns": 70715602
+    },
+    "ffmpeg-h264-intra-filtered": {
+      "stream": "high",
+      "frames_per_playback": 48,
+      "checked_callbacks": 20082,
+      "complete_pixel_bytes": 4423680,
+      "intervals": 18,
+      "cohort_wall_ns": 407117298
+    },
+    "ffmpeg-h264-intra-lossless": {
+      "stream": "lossless-422-x264-164",
+      "frames_per_playback": 8,
+      "checked_callbacks": 3512,
+      "complete_pixel_bytes": 122880,
+      "intervals": 18,
+      "cohort_wall_ns": 211831482
+    },
+    "ffmpeg-h264-intra-luma16": {
+      "stream": "intra16-8",
+      "frames_per_playback": 16,
+      "checked_callbacks": 828,
+      "complete_pixel_bytes": 344064,
+      "intervals": 4,
+      "cohort_wall_ns": 21852976
+    },
+    "ffmpeg-h264-intra-spatial": {
+      "stream": "intra16-8",
+      "frames_per_playback": 16,
+      "checked_callbacks": 8188,
+      "complete_pixel_bytes": 344064,
+      "intervals": 4,
+      "cohort_wall_ns": 22857354
+    }
+  },
+  "native_leaf_controls": {
+    "kernels": [
+      "video_intra_edges",
+      "video_intra_spatial",
+      "video_intra_square"
+    ],
+    "cases": [
+      "h264-intra-chroma420",
+      "h264-intra-chroma422",
+      "h264-intra16-edges",
+      "h264-intra16-plane10",
+      "h264-intra4-dc",
+      "h264-intra4-directions",
+      "h264-intra4-lossless",
+      "h264-intra8-filtered",
+      "h264-intra8-filtered-lossless",
+      "h264-intra8-lossless"
+    ],
+    "hosts": [
+      "Apple M5 Max",
+      "Intel Xeon Platinum 8573C"
+    ],
+    "arms": [
+      "before",
+      "after",
+      "Clang++",
+      "Rust"
+    ],
+    "source": "benchmarks/results/2026-11-02-history/measurements/paired.tsv.gz"
+  },
+  "cohorts": {
+    "7": {
+      "quick": {
+        "streams": 1,
+        "clocked_streams": 1,
+        "groups": 2,
+        "intervals": 4,
+        "cohort_wall_s": 0.029
+      },
+      "full-original": {
+        "streams": 14,
+        "clocked_streams": 5,
+        "groups": 60,
+        "intervals": 120,
+        "cohort_wall_s": 11.739
+      },
+      "full-unified": {
+        "streams": 14,
+        "clocked_streams": 5,
+        "groups": 60,
+        "intervals": 180,
+        "cohort_wall_s": 17.673
+      },
+      "full-portable": {
+        "streams": 5,
+        "clocked_streams": 5,
+        "groups": 60,
+        "intervals": 180,
+        "cohort_wall_s": 17.651
+      }
+    },
+    "19": {
+      "quick": {
+        "streams": 1,
+        "clocked_streams": 1,
+        "groups": 2,
+        "intervals": 4,
+        "cohort_wall_s": 0.023
+      },
+      "full-original": {
+        "streams": 14,
+        "clocked_streams": 5,
+        "groups": 60,
+        "intervals": 120,
+        "cohort_wall_s": 12.008
+      },
+      "full-unified": {
+        "streams": 14,
+        "clocked_streams": 5,
+        "groups": 60,
+        "intervals": 180,
+        "cohort_wall_s": 18.174
+      },
+      "full-portable": {
+        "streams": 5,
+        "clocked_streams": 5,
+        "groups": 60,
+        "intervals": 180,
+        "cohort_wall_s": 17.946
+      }
+    },
+    "30": {
+      "quick": {
+        "streams": 1,
+        "clocked_streams": 1,
+        "groups": 6,
+        "intervals": 18,
+        "cohort_wall_s": 0.104
+      },
+      "full-original": {
+        "streams": 18,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 19.308
+      },
+      "full-unified": {
+        "streams": 18,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 19.417
+      },
+      "full-portable": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 18.988
+      },
+      "confirm-portable": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 18.986
+      }
+    },
+    "42": {
+      "quick": {
+        "streams": 1,
+        "clocked_streams": 1,
+        "groups": 6,
+        "intervals": 18,
+        "cohort_wall_s": 0.566
+      },
+      "full-original": {
+        "streams": 18,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 19.54
+      },
+      "full-unified": {
+        "streams": 18,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 19.637
+      },
+      "full-portable": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 20.809
+      },
+      "confirm-original": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 19.533
+      },
+      "confirm-unified": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 19.622
+      },
+      "confirm-portable": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 19.129
+      }
+    },
+    "52": {
+      "quick": {
+        "streams": 1,
+        "clocked_streams": 1,
+        "groups": 6,
+        "intervals": 18,
+        "cohort_wall_s": 0.242
+      },
+      "full-original": {
+        "streams": 20,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 22.617
+      },
+      "full-unified": {
+        "streams": 20,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 22.447
+      },
+      "full-portable": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 27.341
+      },
+      "confirm-original": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 22.474
+      },
+      "confirm-unified": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 22.512
+      },
+      "confirm-portable": {
+        "streams": 7,
+        "clocked_streams": 7,
+        "groups": 84,
+        "intervals": 252,
+        "cohort_wall_s": 22.061
+      }
+    }
+  },
+  "after_over_before": {
+    "full-unified": {
+      "stream_stage_cells": 31,
+      "minimum": 0.9944324027177347,
+      "median": 0.9999884190892835,
+      "maximum": 1.0017410718482234
+    },
+    "confirm-unified": {
+      "stream_stage_cells": 14,
+      "minimum": 0.9945206065920151,
+      "median": 0.9998558066904181,
+      "maximum": 1.0023989470461154
+    }
+  },
+  "callback_attribution": {
+    "instructions-chroma-intra16-10": {
+      "stream": "intra16-10",
+      "calls_each": 7623,
+      "after_minus_portable_complete_guest_ir": 3824943,
+      "after_minus_portable_callback_inclusive_ir": 3825204,
+      "after_export_calls": {
+        "h264_pred_square": 5010,
+        "h264_pred_direction4": 821,
+        "h264_pred_chroma": 1792
+      }
+    },
+    "instructions-chroma-intra16-8": {
+      "stream": "intra16-8",
+      "calls_each": 7488,
+      "after_minus_portable_complete_guest_ir": 3316577,
+      "after_minus_portable_callback_inclusive_ir": 3316861,
+      "after_export_calls": {
+        "h264_pred_square": 5044,
+        "h264_pred_direction4": 652,
+        "h264_pred_chroma": 1792
+      }
+    },
+    "instructions-filtered-high": {
+      "stream": "high",
+      "calls_each": 17112,
+      "after_minus_portable_complete_guest_ir": 12608681,
+      "after_minus_portable_callback_inclusive_ir": 12609086,
+      "after_export_calls": {
+        "h264_pred_square": 9310,
+        "h264_pred_direction4": 3252,
+        "h264_pred_chroma": 2646,
+        "h264_pred_luma8": 1904
+      }
+    },
+    "instructions-filtered-high10": {
+      "stream": "high10",
+      "calls_each": 19407,
+      "after_minus_portable_complete_guest_ir": 13965301,
+      "after_minus_portable_callback_inclusive_ir": 13965685,
+      "after_export_calls": {
+        "h264_pred_square": 10679,
+        "h264_pred_direction4": 4192,
+        "h264_pred_chroma": 2760,
+        "h264_pred_luma8": 1776
+      }
+    },
+    "instructions-lossless-lossless-422-x264-164": {
+      "stream": "lossless-422-x264-164",
+      "calls_each": 1920,
+      "after_minus_portable_complete_guest_ir": 2202321,
+      "after_minus_portable_callback_inclusive_ir": 2202802,
+      "after_export_calls": {
+        "h264_pred_square": 186,
+        "h264_pred_direction4": 6,
+        "h264_pred_chroma": 464,
+        "h264_pred_luma8": 0,
+        "h264_pred_add": 844,
+        "h264_pred_add_group": 420
+      }
+    },
+    "instructions-lossless-yuv420p-lossless": {
+      "stream": "yuv420p-lossless",
+      "calls_each": 1054,
+      "after_minus_portable_complete_guest_ir": 712410,
+      "after_minus_portable_callback_inclusive_ir": 712890,
+      "after_export_calls": {
+        "h264_pred_square": 48,
+        "h264_pred_direction4": 28,
+        "h264_pred_chroma": 112,
+        "h264_pred_luma8": 0,
+        "h264_pred_add": 757,
+        "h264_pred_add_group": 109
+      }
+    },
+    "instructions-luma16-intra16-8": {
+      "stream": "intra16-8",
+      "calls_each": 576,
+      "after_minus_portable_complete_guest_ir": 534019,
+      "after_minus_portable_callback_inclusive_ir": 534061,
+      "after_export_calls": {
+        "h264_pred_square": 576
+      }
+    },
+    "instructions-spatial-intra16-8": {
+      "stream": "intra16-8",
+      "calls_each": 5696,
+      "after_minus_portable_complete_guest_ir": 2252130,
+      "after_minus_portable_callback_inclusive_ir": 2252290,
+      "after_export_calls": {
+        "h264_pred_square": 5044,
+        "h264_pred_direction4": 652
+      }
+    }
+  },
+  "specialization": {
+    "19-intra16-8": {
+      "split_export_calls": 5696,
+      "joined_export_calls": 0,
+      "split_callback_guest_ir": 2533656,
+      "joined_callback_guest_ir": 1005146,
+      "split_decoder_text_bytes": 1913488,
+      "joined_decoder_text_bytes": 1973536
+    },
+    "30-intra16-10": {
+      "split_export_calls": 7623,
+      "joined_export_calls": 0,
+      "split_callback_guest_ir": 4261315,
+      "joined_callback_guest_ir": 1810727,
+      "split_decoder_text_bytes": 1939728,
+      "joined_decoder_text_bytes": 2099184
+    },
+    "30-intra16-8": {
+      "split_export_calls": 7488,
+      "joined_export_calls": 0,
+      "split_callback_guest_ir": 3766774,
+      "joined_callback_guest_ir": 1615936,
+      "split_decoder_text_bytes": 1939728,
+      "joined_decoder_text_bytes": 2099184
+    },
+    "42-high": {
+      "split_export_calls": 17112,
+      "joined_export_calls": 0,
+      "split_callback_guest_ir": 13559026,
+      "joined_callback_guest_ir": 7732278,
+      "split_decoder_text_bytes": 1944880,
+      "joined_decoder_text_bytes": 2104528
+    },
+    "42-high10": {
+      "split_export_calls": 19407,
+      "joined_export_calls": 0,
+      "split_callback_guest_ir": 15087183,
+      "joined_callback_guest_ir": 7772375,
+      "split_decoder_text_bytes": 1944880,
+      "joined_decoder_text_bytes": 2104528
+    },
+    "52-lossless-422-x264-164": {
+      "split_export_calls": 1920,
+      "joined_export_calls": 0,
+      "split_callback_guest_ir": 2483974,
+      "joined_callback_guest_ir": 2266940,
+      "split_decoder_text_bytes": 1972224,
+      "joined_decoder_text_bytes": 2137120
+    },
+    "52-yuv420p-lossless": {
+      "split_export_calls": 1054,
+      "joined_export_calls": 0,
+      "split_callback_guest_ir": 769177,
+      "joined_callback_guest_ir": 673219,
+      "split_decoder_text_bytes": 1972224,
+      "joined_decoder_text_bytes": 2137120
+    }
+  },
+  "limits": [
+    "The historical Linux studies used separately configured FFmpeg products. These fresh comparisons hold the other stock FFmpeg objects fixed and replace the registered translation unit and selected provider.",
+    "The retained original timer objects have identical machine text and different enclosing object bytes.",
+    "Callgrind cannot attribute every handwritten assembly entry by its linked function name. Portable C and checked callback calls match for all eight guest playbacks. The complete guest instruction total includes the whole measured decoder region."
+  ],
+  "paired_rows_file": "observations.json.gz",
+  "fresh_physical_windows": {
+    "elapsed_cohorts": 39,
+    "elapsed_intervals": 6998,
+    "portable_guest_playbacks": 24,
+    "specialization_guest_playbacks": 21
+  },
+  "original_direct_guards": {
+    "normal_registered_products": 25,
+    "independent_output_comparisons": 554400,
+    "untouched_refusals": 440,
+    "stages": {
+      "7": {
+        "products": 5,
+        "output_comparisons_per_product": 5040,
+        "untouched_refusals_per_product": 9
+      },
+      "19": {
+        "products": 5,
+        "output_comparisons_per_product": 13680,
+        "untouched_refusals_per_product": 12
+      },
+      "30": {
+        "products": 5,
+        "output_comparisons_per_product": 21600,
+        "untouched_refusals_per_product": 15
+      },
+      "42": {
+        "products": 5,
+        "output_comparisons_per_product": 33120,
+        "untouched_refusals_per_product": 22
+      },
+      "52": {
+        "products": 5,
+        "output_comparisons_per_product": 37440,
+        "untouched_refusals_per_product": 30
+      }
+    },
+    "reference": "Original per-stage direct guard with the held portable FFmpeg table and each actually linked registered table. The original sanitizer reports and these fresh ordinary product checks have separate scopes."
+  },
+  "source_build": {
+    "public_historical_default_receivers": 5,
+    "fresh_build_order": [
+      "lossless",
+      "luma16",
+      "spatial",
+      "chroma",
+      "filtered"
+    ],
+    "cache_initially_empty": true,
+    "historical_lean_targets": 231,
+    "ffmpeg_stock_nasm": true,
+    "jobs": 8,
+    "first_stage_setup": "The first lossless default builds the matched FFmpeg and original Lean issuer. Later selectors use that cache and build any remaining roles.",
+    "elapsed_by_study_seconds": {
+      "luma16": 4.11,
+      "spatial": 4.431,
+      "chroma": 4.948,
+      "filtered": 0.706,
+      "lossless": 199.389
+    },
+    "specialization_public_default_receivers": 5,
+    "independent_public_specialization_build": {
+      "stage": "chroma",
+      "inputs": "fresh source, registration and LLVM module cache with a separately built stock SDK and supplied frozen post-unification Core issuer",
+      "wall_s": 25.8
+    }
+  },
+  "source_actor_identity": {
+    "first_and_normal_specialization": {
+      "products": 16,
+      "machine_text_or_source_equal": 16,
+      "whole_file_equal": 16
+    },
+    "prepared_and_empty_cache_historical": {
+      "products": 12,
+      "machine_text_or_source_equal": 2,
+      "whole_file_equal": 2
+    },
+    "cold_checked_unit_files": {
+      "products": 16,
+      "machine_text_or_source_equal": 16,
+      "whole_file_equal": 16
+    }
+  },
+  "empty_cache_object_and_link_comparison": {
+    "matching_input_object_machine_text": 47,
+    "input_objects": 47,
+    "complete_program_sizes_and_text_sizes_match": true,
+    "stage_52_resident_differing_instruction_lines": {
+      "same-address-and-opcode/rip-relative": 5606
+    },
+    "observation": "All compared input object machine text matches. In the 52-callback resident executable, objdump found the same instruction addresses and opcodes. The different instructions address data relative to the instruction pointer."
+  }
+}
