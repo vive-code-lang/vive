@@ -1,0 +1,106 @@
+{
+  "id": "gif-lzw",
+  "title": "Registered GIF and TIFF LZW",
+  "scope": "Time the real GIF/TIFF dictionary encoder and decoder per decoded byte, and complete registered FFmpeg commands.",
+  "upstream": "FFmpeg n8.1.1",
+  "original_core": "6a40698db01955fac5302f1c5d587d9dadd334c6",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "first": "first/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "default_jobs": [
+    "gif-generated-decode",
+    "tiff-generated-encode",
+    "lzw_rgbf32le.tif-file"
+  ],
+  "sources": {
+    "lzw-first": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "ef0bc6973f971dcaca4604f5ce8db809c39e38a2",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/lzw/build.py",
+        "ports/ffmpeg/lzw/decode.vive",
+        "ports/ffmpeg/lzw/encode.vive",
+        "ports/ffmpeg/lzw/ffmpeg.patch",
+        "ports/ffmpeg/lzw/vive_lzw.h",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/lzw-first.patch"
+      ],
+      "port": "lzw"
+    },
+    "lzw": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "5991bed0dd1455f5100df4baa2b21417a23a1487",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/lzw/build.py",
+        "ports/ffmpeg/lzw/decode.vive",
+        "ports/ffmpeg/lzw/encode.vive",
+        "ports/ffmpeg/lzw/ffmpeg.patch",
+        "ports/ffmpeg/lzw/vive_lzw.h",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/lzw-first.patch",
+        "../sources/lzw.patch"
+      ],
+      "port": "lzw"
+    },
+    "compiler": {
+      "issuer": "6a40698d"
+    }
+  },
+  "products": {
+    "stock": {
+      "components": [
+        "libavcodec/lzw",
+        "libavcodec/lzwenc"
+      ]
+    },
+    "first": {
+      "providers": [
+        "lzw-first"
+      ]
+    },
+    "checked": {
+      "providers": [
+        "lzw"
+      ]
+    }
+  },
+  "compiler": "compiler"
+}

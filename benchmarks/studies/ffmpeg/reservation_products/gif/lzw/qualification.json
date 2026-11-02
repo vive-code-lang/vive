@@ -1,0 +1,58 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C, CPU 82, Ubuntu Clang 18.1.3",
+  "ffmpeg": "8.1.1",
+  "warmups": 1,
+  "rounds_per_window": 9,
+  "windows": {
+    "a": {
+      "jobs": 28,
+      "timed_processes": 504,
+      "complete_observed_bytes": 372081970
+    },
+    "b": {
+      "jobs": 28,
+      "timed_processes": 504,
+      "complete_observed_bytes": 372081970
+    }
+  },
+  "samples": "qualified-linux.json.gz",
+  "source_reconstruction": {
+    "lzw": 22
+  },
+  "state_bytes": {
+    "stock": {
+      "decoder_mallocz_bytes": 16480,
+      "encoder_state_bytes": 197016
+    },
+    "checked": {
+      "decoder_mallocz_bytes": 53296,
+      "encoder_state_bytes": 32808
+    }
+  },
+  "original_state_bytes": {
+    "official/stock": {
+      "decoder_mallocz": 16480,
+      "encoder_state_bytes": 197016
+    },
+    "official/first": {
+      "decoder_mallocz": 20520,
+      "encoder_state_bytes": 32808
+    },
+    "official/chunked": {
+      "decoder_mallocz": 53296,
+      "encoder_state_bytes": 32808
+    },
+    "git/stock": {
+      "decoder_mallocz": 16480,
+      "encoder_state_bytes": 197016
+    },
+    "git/first": {
+      "decoder_mallocz": 20520,
+      "encoder_state_bytes": 32808
+    },
+    "git/chunked": {
+      "decoder_mallocz": 53296,
+      "encoder_state_bytes": 32808
+    }
+  }
+}
