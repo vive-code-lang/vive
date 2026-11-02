@@ -85,6 +85,10 @@ def codegen(work, policy, original, integration, libraries, rustc, source):
     run(rustc, *flags, "--out-dir", work, "-L", f"dependency={libraries['query'].parent}",
         "--extern", f"query={libraries['query']}", "--extern", f"schema={libraries['schema']}",
         work / "probe.rs", cwd=source)
+    return observe_codegen(work, policy)
+
+
+def observe_codegen(work, policy):
     check = json.loads(run(work / "ordering_codegen_probe", "--verify"))
     return {"policy": policy, "verification": check, "object_symbol_text_bytes": object_sizes(work)}
 
@@ -114,6 +118,14 @@ def host_module(out, args):
 
 
 def study(out, args):
+    if args.ordering_products:
+        products = args.ordering_products.resolve()
+        producer = json.loads((products / "report.json").read_text())["result"]
+        target = args.ordering_target or products / "target"
+        allocation = json.loads(run(target / "release/examples/ordering_host_allocation"))
+        controls = [observe_codegen(products / policy, policy) for policy in POLICIES]
+        return {key: producer[key] for key in ("rust_revision", "rustc", "core_revision", "scope")} | {
+            "product_mode": "prepared", "global_allocator": allocation, "controls": controls}
     upstream = rust_repo(args)
     revision, generated = host_module(out, args)
     conditions = run("git", "-C", upstream, "show", f"{PIN}:{CONDITIONS}")
@@ -131,6 +143,6 @@ def study(out, args):
         controls = [codegen(out / policy, policy, original, integration, libraries, rustc, source)
                     for policy in POLICIES]
         compiler = run(rustc, "-Vv", cwd=source).strip()
-    return {"rust_revision": PIN, "rustc": compiler, "core_revision": revision,
+    return {"product_mode": "source-build", "rust_revision": PIN, "rustc": compiler, "core_revision": revision,
             "reused_qualified_emission": bool(args.ordering_emission), "global_allocator": allocation, "controls": controls,
             "scope": "The original Rust GlobalAlloc example marks four first calls and 40,000 repeated calls on the substituted public query helper. The three codegen policies use actual query/schema types, one fat-LTO codegen unit and overflow checks. Their symbol sizes cover the exported function bodies in the final compiler object, excluding alignment and shared code. The historical caller verifies ten cases per policy."}

@@ -37,6 +37,8 @@ def main():
     p.add_argument("--install-root",type=Path,help="inspect regular files in a supplied complete installation tree")
     p.add_argument("--wasm",type=Path,default=os.environ.get("DEFRA_WASM"),help="saved application Wasm module")
     p.add_argument("--callgrind",action="store_true",help="measure marked planner helpers or cloned-Doc scan guest instructions using Linux Valgrind")
+    p.add_argument("--ordering-products",type=Path,default=os.environ.get("DEFRA_ORDERING_PRODUCTS"),
+                   help="rerun allocation, verification and object-symbol measurements from a saved direct-host-observers build")
     p.add_argument("--ordering-emission",type=Path,help="reuse the generated module and issuer receipt from an earlier direct-host-observers artifact directory")
     p.add_argument("--ordering-target",type=Path,default=os.environ.get("CARGO_TARGET_DIR"),help="reusable Cargo target for the real ordering query crate")
     p.add_argument("--go-repo",type=Path,help="source checkout at the historical Go helper revision")
@@ -44,6 +46,8 @@ def main():
     p.add_argument("--compiler-before",type=Path,help="saved earlier nativeC executable for export costs")
     p.add_argument("--fifo-server-cpu",type=int,help="pin each FIFO database process to this Linux CPU using the original public server launcher")
     p.add_argument("--fifo-products",type=Path,default=os.environ.get("DEFRA_FIFO_PRODUCTS"),help="products directory from fifo_build.py all")
+    p.add_argument("--fifo-controls",type=Path,default=os.environ.get("DEFRA_FIFO_CONTROLS"),
+                   help="saved Rust/C++ cursor-window-component from this study's default source build")
     p.add_argument("--fifo-component",type=Path,help="saved four-arm cloned-Doc window component executable")
     p.add_argument("--fifo-raw",type=Path,help="saved raw owned-Doc queue release")
     p.add_argument("--fifo-typed",type=Path,help="saved typed owned-Doc queue release")

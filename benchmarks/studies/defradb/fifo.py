@@ -142,6 +142,9 @@ def component(out,args):
     if args.fifo_products or args.fifo_component:
         exe=(args.fifo_products/"cursor-window-component" if args.fifo_products else args.fifo_component).resolve()
         arms=("rust","cpp","composed","window")
+    elif args.fifo_controls:
+        exe=args.fifo_controls.resolve()
+        arms=("rust","cpp")
     else:
         source=out/"src"
         source.mkdir(exist_ok=True)

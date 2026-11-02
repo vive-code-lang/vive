@@ -72,3 +72,20 @@ python3 benchmarks/studies/defradb/run.py doc-fifo-component --samples 4 --calls
 ```
 
 The fetch step primes the application and component lockfiles. A host with both Cargo caches can start at `all`. Use `--lean`, `--cc`, `--cxx`, `--rustc`, `--cargo` or `--cargo-home` for tools installed outside the current environment. Emission can run separately on a developer host using `fifo_build.py emit`. On the Linux build host, pass the resulting `native-source` directory to `all --native-source DIR`. To repeat the original Linux CPU placement, launch the client with `taskset -c CLIENT_CPU` and pass `--fifo-server-cpu SERVER_CPU` on a different physical core. Each application has a build receipt and each bounded replay accepts `--artifacts DIR` for server logs, verified row counts, per-request clocks and instruction profiles. The HTTP replay rotates the twelve cells and uses the original four balanced arm orders. For the original scan calibration and twelve-block schedule, run `python3 benchmarks/studies/defradb/fifo_source/component/measure.py --exe "$DEFRA_FIFO_PRODUCTS/cursor-window-component" --out /tmp/defra-fifo-scan --cpu 32` on Linux. The four-arm HTTP and scan studies use separate timing boundaries. [Retained sources and provenance](fifo_source/README.md)
+
+
+### Reuse the linked query controls
+
+Keep the output of the first source build in an artifact directory. The ordering observer can execute that directory’s Rust `GlobalAlloc` example, run all three native codegen probes and measure each exported body again with the platform symbol tool. Its three probes retain the ten original input cases. If the source build used an external `--ordering-target`, pass the same target with `--ordering-products`.
+
+```sh
+./benchmarks/bench study defradb-direct-host-observers -- --artifacts "$work/ordering"
+./benchmarks/bench study defradb-direct-host-observers -- --ordering-products "$work/ordering" \
+  --artifacts "$work/ordering-observed"
+./benchmarks/bench study defradb-doc-fifo-component -- --artifacts "$work/doc-fifo"
+./benchmarks/bench study defradb-doc-fifo-component -- \
+  --fifo-controls "$work/doc-fifo/target/release/cursor-window-component" \
+  --artifacts "$work/doc-fifo-observed"
+```
+
+The FIFO control executable takes the original pinned Rust `Doc` through both Rust and C++ queues. Each replay verifies boundary counts and scans 4,096 owned documents at four widths. A full `--fifo-products` directory or a four-role `--fifo-component` also runs the checked composed and window treatments. The prepared Xeon commands took 0.211–0.223 s for the allocation and symbol observations and 0.248–0.251 s for the FIFO controls. Their source builds took 290.319 s and 69.949 s. The query-node and complete server studies have separate inputs and products. [Measured source and prepared runs](../../results/2026-11-02-history/evidence/defradb/prepared-query-products.json.gz).
