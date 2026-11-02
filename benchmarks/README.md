@@ -9,6 +9,8 @@ The default run measures 32 native cases across 24 workloads. Each case checks i
 ./benchmarks/bench run png-paeth --built /tmp/vive-bench --out /tmp/vive-png
 ```
 
+The fresh four-arm runs took 3.07–3.11 s on an M5 Max and 2.62–2.64 s on a Xeon Platinum 8573C with prepared products. The [measured comparison](results/2026-11-02-curated/README.md) includes every case, both seeds and all three baselines.
+
 The first run builds the checked-out Core compiler and native products as needed. The last command reuses the build on the same host. The runner needs Python 3.11 or later, Lake, Clang, clang++ and rustc. It can use the matching Lean toolchain in `.research-cache/toolchains/` or one selected with `--lake`. Use a full checkout so the original workload sources and fixtures are available.
 
 | Area | Native cases | Operations |
