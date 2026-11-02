@@ -1,0 +1,167 @@
+{
+  "workload_revision": "04b9f4050ca98a0313f526612ee5fdcebdc8f72c",
+  "public_base": "ee48fb633374198d67b1585c3219c88d9526717a",
+  "base_paths": [
+    "core/std/bit_reader.vive",
+    "core/std/bit_writer.vive",
+    "core/std/byte_copy.vive",
+    "core/std/byte_io.vive",
+    "core/std/byte_order.vive",
+    "core/std/byte_ranges.vive",
+    "core/std/crc32.vive",
+    "core/std/packed_bytes.vive",
+    "core/std/structural_keys.vive",
+    "ports/defradb/block_sha256/digest.vive",
+    "ports/defradb/bootstrap_journal/records.c",
+    "ports/defradb/bootstrap_journal/records.h",
+    "ports/defradb/bootstrap_typed_client/natural_genesis.vive",
+    "ports/defradb/bootstrap_typed_client/natural_history.vive",
+    "ports/defradb/bootstrap_typed_client/natural_mapping.vive",
+    "ports/defradb/bootstrap_typed_fields/utf8.vive",
+    "ports/defradb/cid_frame/encode.vive",
+    "ports/defradb/cid_parse/decode.vive",
+    "ports/defradb/cid_text/text.vive",
+    "ports/defradb/dag_cbor_head/head.vive",
+    "ports/defradb/dag_cbor_read/read.vive",
+    "ports/defradb/dag_history/edges.vive",
+    "ports/defradb/docid_v5/uuid.vive",
+    "ports/defradb/genesis_block/composite.vive",
+    "ports/defradb/genesis_block/counter.vive",
+    "ports/defradb/genesis_block/create.vive",
+    "ports/defradb/genesis_block/delete.vive",
+    "ports/defradb/genesis_block/increment.vive",
+    "ports/defradb/genesis_block/items.vive",
+    "ports/defradb/genesis_block/linear.vive",
+    "ports/defradb/genesis_block/lww.vive",
+    "ports/defradb/genesis_block/update.vive",
+    "ports/defradb/genesis_block/value.vive",
+    "ports/defradb/genesis_identity/identity.vive",
+    "ports/defradb/natural_blockstore/admit.vive",
+    "ports/defradb/natural_blockstore/build.sh",
+    "ports/defradb/natural_blockstore/counter.vive",
+    "ports/defradb/natural_blockstore/frame.vive",
+    "ports/defradb/natural_blockstore/store.c",
+    "ports/defradb/natural_blockstore/store.h",
+    "ports/defradb/natural_counter/blocks.vive",
+    "ports/defradb/natural_counter/receiver.vive",
+    "ports/defradb/natural_json/syntax_print.vive",
+    "ports/defradb/natural_json/syntax_quote.vive",
+    "ports/defradb/schema_block/field.vive",
+    "ports/defradb/schema_block/order.vive",
+    "ports/defradb/schema_block/scalar.vive",
+    "ports/defradb/sha1/sha1.vive",
+    "ports/defradb/sha256/sha256.vive"
+  ],
+  "changed_paths": [
+    "core/std/byte_copy.vive",
+    "core/std/byte_io.vive",
+    "core/std/crc32.vive",
+    "core/std/structural_keys.vive",
+    "ports/defradb/bootstrap_journal/records.c",
+    "ports/defradb/bootstrap_journal/records.h",
+    "ports/defradb/bootstrap_typed_client/natural_history.vive",
+    "ports/defradb/bootstrap_typed_client/natural_mapping.vive",
+    "ports/defradb/natural_blockstore/admit.vive",
+    "ports/defradb/natural_blockstore/build.sh",
+    "ports/defradb/natural_blockstore/counter.vive",
+    "ports/defradb/natural_blockstore/frame.vive",
+    "ports/defradb/natural_blockstore/store.c",
+    "ports/defradb/natural_blockstore/store.h",
+    "ports/defradb/natural_json/syntax_quote.vive"
+  ],
+  "new_paths": [
+    "ports/defradb/bootstrap_typed_client/binding_wire.vive",
+    "ports/defradb/genesis_block/fields.vive",
+    "ports/defradb/genesis_block/numeric_array.vive",
+    "ports/defradb/genesis_block/scalar_cbor.vive",
+    "ports/defradb/genesis_block/sparse_vector.h",
+    "ports/defradb/natural_blockstore/birth_order.c",
+    "ports/defradb/natural_blockstore/birth_order.h",
+    "ports/defradb/natural_blockstore/block_state.c",
+    "ports/defradb/natural_blockstore/block_state.h",
+    "ports/defradb/natural_blockstore/purge.vive",
+    "ports/defradb/natural_blockstore/truncate_progress.c",
+    "ports/defradb/natural_blockstore/truncate_progress.h",
+    "ports/defradb/natural_blockstore/wide.c",
+    "ports/defradb/natural_blockstore/wide.h",
+    "ports/defradb/natural_blockstore/wide.vive",
+    "ports/defradb/natural_blockstore/wide_update.c",
+    "ports/defradb/natural_blockstore/wide_update.vive",
+    "ports/defradb/natural_commits/block.vive",
+    "ports/defradb/natural_graphql_point/cid_multibase.vive",
+    "ports/defradb/natural_json/document_id.vive",
+    "ports/defradb/natural_json/graphql_block.vive",
+    "ports/defradb/natural_json/graphql_string_token.vive",
+    "ports/defradb/natural_json/wide_datetime.vive",
+    "ports/defradb/natural_json_value/validate.vive",
+    "ports/defradb/natural_schema/records.vive",
+    "ports/defradb/natural_schema/schema.h"
+  ],
+  "original_packet": "vive-checked-word-circuits/consumer",
+  "roots": "ports/defradb/natural_blockstore/build.sh",
+  "built_in_import": "storage",
+  "archives": {
+    "vive-byte-predicate-elapsed-7e45": {
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/byte-predicate-elapsed-7e45/vive-byte-predicate-elapsed-7e45.tar.zst"
+    },
+    "vive-byte-predicates-7e45": {
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/byte-predicates-7e45/vive-byte-predicates-7e45.tar.zst"
+    },
+    "vive-checked-word-circuits": {
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/checked-word-circuits/vive-checked-word-circuits.tar.zst"
+    },
+    "vive-word-circuits-public-d2b4": {
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/word-circuits-public-d2b4/vive-word-circuits-public-d2b4.tar.zst"
+    },
+    "stored-wide-strings-04b9": {
+      "workdir_revision": "73a31601463f0d13a15cd62f1b3e46cc473b17c6",
+      "logical_path": "work/2026-10-26/porter-defradb-port/payloads/stored-wide-strings-04b9"
+    },
+    "wide-reopen-ee7": {
+      "workdir_revision": "cbaaf690e2c501ee3428756e69dc836b357c97aa",
+      "logical_path": "work/2026-10-26/01a175c3-vive-scoped-loans/payloads/wide-reopen-ee7/vive-wide-reopen-ee7.tar.zst"
+    }
+  },
+  "native_titles": {
+    "procedure": "ports/defradb/bootstrap_typed_fields/utf8.vive::valid_utf8",
+    "source_difference": "The current source omits the historical built-in import storage. The procedure body is byte-identical."
+  },
+  "archived_commands": {
+    "reopen": "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/whole-store/compatible/single-open/protocol/io_quartets.py",
+    "titles": "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/predicate-run/joined/wall/protocol/io_quartets.py"
+  },
+  "separate_workloads": {
+    "graceful_shutdown": {
+      "producer": "4a5841bf4ccc4e703762cea7915fc26bc8002998",
+      "receipt": "work/2026-10-26/porter-defradb-port/findings/graceful-index-shutdown-4a58/README.md",
+      "observed": "58 shared public HTTP exchanges and two Go service restarts, with status, response, retained row, process exit and index state"
+    },
+    "mixed_endian_page": {
+      "original": "e0973beb73320a4bab64dbb70f20cee0c45a2a31",
+      "preserving_source": "0ecfb9c8",
+      "root": "parent/pages.vive::copy_page",
+      "observed": "4,020 checks and 6,320 child processes"
+    },
+    "deque_relocation": {
+      "original": "6bdff7cfa9fdd028245c5d5c85e61fdf527759a4",
+      "preserving_source": "affe2628167e4c2b5fbd711057b8f799f30bc305",
+      "study": "stdlib-xatu-deque-relocation",
+      "observed": "87 historical rows from wrap_words and wrap_records layouts and call order"
+    },
+    "installed_ranker_qualification": {
+      "source": "cd2422103e87a78fba2737459e014826758ec404",
+      "receipt": "work/2026-10-29/terra-query-outcome-installed-ranker-query-qualification/README.md",
+      "observed": "Four registered selector tests and seven complete Rust read::index_selectivity database tests. The 42-test successor uses a different caller."
+    },
+    "streamed_prefix": {
+      "source": "c8b4bd69f73874ffcc83e3ad37e8b93277f70529",
+      "receipt": "work/2026-10-29/terra-runtime-streamed-prefix-publication/WORK_LOG.md",
+      "observed": "35,400 typed prefix inputs, 57 query/explain replies, 20 selected scans and 40 physical keys. Both installed databases reached 495 rank_step and 167 rank_finish calls. Original timing measured a helper loop with allocation counting disabled.",
+      "related_replay": "defradb-filtered-prefix runs the source-extracted Rust prefix helper. defradb-physical-reopen runs its own stored service cohort."
+    }
+  }
+}

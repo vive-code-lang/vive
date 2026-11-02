@@ -1,0 +1,85 @@
+[
+  {
+    "id": "defradb-canonical-journal-reopen",
+    "title": "Open, count and close the stored 1,197-row DefraDB journal",
+    "source": "benchmarks/studies/defradb/journal/clients/reopen_bench.c",
+    "metrics": [
+      "wall_ns_per_reopen",
+      "cpu_ns_per_reopen",
+      "context_switches",
+      "query_output_bytes"
+    ],
+    "scope": "Run the original warm open, 1,197-row count and fsync/close in five original compiler/product cells. Qualify exact block bodies, document heads and damaged-record refusal independently.",
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/defradb/journal/history.json",
+      "benchmarks/studies/defradb/journal/README.md",
+      "benchmarks/studies/defradb/journal/source/inventory.json",
+      "benchmarks/studies/defradb/journal/qualification.json"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/journal/run.py",
+        "reopen"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "/usr/bin/python3",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/whole-store/compatible/single-open/protocol/io_quartets.py",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/whole-store/compatible/single-open/protocol",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/whole-store/compatible/single-open/plan.json",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/whole-store/compatible/single-open/site84",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/whole-store/compatible/single-open/site84/appointment1",
+        "84",
+        "85"
+      ]
+    }
+  },
+  {
+    "id": "defradb-stored-title-utf8",
+    "title": "Check the 19 original stored DefraDB title strings",
+    "source": "benchmarks/studies/defradb/journal/clients/titles_bench.c",
+    "metrics": [
+      "wall_ns_per_scan",
+      "cpu_ns_per_scan",
+      "rows",
+      "input_bytes",
+      "context_switches"
+    ],
+    "scope": "Run the checked UTF-8 predicate and Rust std::str::from_utf8 over the original 19 stored titles and both original 64 KiB comparison cohorts.",
+    "cases": [
+      "db-stored-title-utf8"
+    ],
+    "evidence": [
+      "benchmarks/studies/defradb/journal/history.json",
+      "benchmarks/studies/defradb/journal/README.md",
+      "benchmarks/studies/defradb/journal/source/inventory.json",
+      "benchmarks/studies/defradb/journal/qualification.json"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/journal/run.py",
+        "titles"
+      ]
+    },
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "/usr/bin/python3",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/predicate-run/joined/wall/protocol/io_quartets.py",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/predicate-run/joined/wall/protocol",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/predicate-run/joined/wall/plan.json",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/predicate-run/joined/wall/site14",
+        "/tmp/vive-predicate-recovery/current-cid-profile/linear-byte-screen/carryless/predicate-run/joined/wall/site14/appointment1",
+        "14",
+        "15"
+      ]
+    }
+  }
+]

@@ -1,0 +1,18 @@
+source = "ports/defradb/bootstrap_typed_fields/utf8.vive"
+procedure = "valid_utf8"
+description = "Validate all 19 title strings from the stored DefraDB journal"
+evidence = "benchmarks/studies/defradb/journal/history.json"
+cpp_symbol = "cpp_stored_title_utf8"
+rust = "benchmarks/studies/defradb/journal/clients/titles_rust.rs"
+rust_symbol = "vive_valid_utf8"
+
+[files]
+"titles.frames.gz" = "benchmarks/studies/defradb/journal/fixtures/real-titles.frames.gz"
+
+[[cases]]
+name = "db-stored-title-utf8"
+shape = "19-stored-titles"
+unit = "input byte"
+units_per_call = 1262869
+probe_calls = 1
+max_calls = 64

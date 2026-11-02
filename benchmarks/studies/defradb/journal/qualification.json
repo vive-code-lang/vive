@@ -1,0 +1,532 @@
+{
+  "date_utc": "2026-11-02",
+  "source_host": "vive-integrations-history-nov02-0",
+  "clock_cpu": 84,
+  "unused_sibling": 85,
+  "build_cpus": [
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+  ],
+  "machine": "Intel Xeon Platinum 8573C",
+  "compilers": {
+    "lean": "4.19.0",
+    "clang": "18.1.3",
+    "gcc": "13.3.0",
+    "rustc": "1.95.0 (59807616e 2026-04-14)"
+  },
+  "public_reconstruction": {
+    "compilers": 7,
+    "consumer_files": 75,
+    "cold_github_stage_files": 3228,
+    "cold_github_store_commits": 20,
+    "export_comparisons": 184,
+    "identical_exports": 184,
+    "identical_store_elf_slots": 15,
+    "store_elf_slots": 15,
+    "identical_title_executables": 5,
+    "title_executables": 5,
+    "distinct_store_elfs": 8,
+    "shared_store_slots": [
+      [
+        "linear/clang-18/new",
+        "predicate/clang-18/held"
+      ],
+      [
+        "linear/clang-18/reference",
+        "linear/gcc-13/reference",
+        "predicate/clang-18/reference",
+        "predicate/gcc-13/reference",
+        "word-circuit/clang-18/reference"
+      ],
+      [
+        "linear/gcc-13/new",
+        "predicate/gcc-13/held"
+      ],
+      [
+        "predicate/clang-18/new",
+        "word-circuit/clang-18/held"
+      ]
+    ]
+  },
+  "runs": {
+    "defradb-canonical-journal-reopen-original": {
+      "affinity": [
+        84
+      ],
+      "samples_per_cell": 4,
+      "iterations_per_process": 1,
+      "processes": 80,
+      "unique_child_pids": 80,
+      "per_iteration_medians": {
+        "linear/clang-18": {
+          "held": {
+            "cpu_ns": 12718800.0,
+            "wall_ns": 12998036.0
+          },
+          "new": {
+            "cpu_ns": 8348900.0,
+            "wall_ns": 8403424.0
+          },
+          "null": {
+            "cpu_ns": 12747850.0,
+            "wall_ns": 13064732.0
+          },
+          "reference": {
+            "cpu_ns": 21876700.0,
+            "wall_ns": 22027565.5
+          }
+        },
+        "linear/gcc-13": {
+          "held": {
+            "cpu_ns": 17452450.0,
+            "wall_ns": 17554933.5
+          },
+          "new": {
+            "cpu_ns": 12236600.0,
+            "wall_ns": 12276173.0
+          },
+          "null": {
+            "cpu_ns": 17490450.0,
+            "wall_ns": 17610864.0
+          },
+          "reference": {
+            "cpu_ns": 22117800.0,
+            "wall_ns": 22333808.5
+          }
+        },
+        "predicate/clang-18": {
+          "held": {
+            "cpu_ns": 8658950.0,
+            "wall_ns": 8660192.0
+          },
+          "new": {
+            "cpu_ns": 7096850.0,
+            "wall_ns": 7098115.0
+          },
+          "null": {
+            "cpu_ns": 8476650.0,
+            "wall_ns": 8482783.0
+          },
+          "reference": {
+            "cpu_ns": 22136850.0,
+            "wall_ns": 22371607.0
+          }
+        },
+        "predicate/gcc-13": {
+          "held": {
+            "cpu_ns": 12174100.0,
+            "wall_ns": 12175454.0
+          },
+          "new": {
+            "cpu_ns": 11211950.0,
+            "wall_ns": 11351322.5
+          },
+          "null": {
+            "cpu_ns": 12277850.0,
+            "wall_ns": 12355458.0
+          },
+          "reference": {
+            "cpu_ns": 22449750.0,
+            "wall_ns": 22606389.0
+          }
+        },
+        "word-circuit/clang-18": {
+          "held": {
+            "cpu_ns": 7419400.0,
+            "wall_ns": 7473664.5
+          },
+          "new": {
+            "cpu_ns": 2986250.0,
+            "wall_ns": 2989563.5
+          },
+          "null": {
+            "cpu_ns": 7222850.0,
+            "wall_ns": 7304907.0
+          },
+          "reference": {
+            "cpu_ns": 21954150.0,
+            "wall_ns": 22292259.5
+          }
+        }
+      },
+      "queries": {
+        "cells": 15,
+        "valid_output_bytes": [
+          1273975
+        ],
+        "damaged_row": 618,
+        "damaged_status": [
+          3
+        ],
+        "damaged_diagnostic": [
+          "journal: invalid complete sparse document record"
+        ]
+      }
+    },
+    "defradb-canonical-journal-reopen-public": {
+      "affinity": [
+        84
+      ],
+      "samples_per_cell": 4,
+      "iterations_per_process": 1,
+      "processes": 80,
+      "unique_child_pids": 80,
+      "per_iteration_medians": {
+        "linear/clang-18": {
+          "held": {
+            "cpu_ns": 12012200.0,
+            "wall_ns": 12244258.5
+          },
+          "new": {
+            "cpu_ns": 7625700.0,
+            "wall_ns": 7850527.5
+          },
+          "null": {
+            "cpu_ns": 11619850.0,
+            "wall_ns": 11922740.0
+          },
+          "reference": {
+            "cpu_ns": 20162400.0,
+            "wall_ns": 20519025.0
+          }
+        },
+        "linear/gcc-13": {
+          "held": {
+            "cpu_ns": 16080800.0,
+            "wall_ns": 16423468.0
+          },
+          "new": {
+            "cpu_ns": 11222700.0,
+            "wall_ns": 11488206.0
+          },
+          "null": {
+            "cpu_ns": 15890750.0,
+            "wall_ns": 16203884.0
+          },
+          "reference": {
+            "cpu_ns": 19658650.0,
+            "wall_ns": 20010617.5
+          }
+        },
+        "predicate/clang-18": {
+          "held": {
+            "cpu_ns": 7621650.0,
+            "wall_ns": 7705616.0
+          },
+          "new": {
+            "cpu_ns": 6606350.0,
+            "wall_ns": 6753704.5
+          },
+          "null": {
+            "cpu_ns": 7584450.0,
+            "wall_ns": 7652161.5
+          },
+          "reference": {
+            "cpu_ns": 19709050.0,
+            "wall_ns": 20053119.0
+          }
+        },
+        "predicate/gcc-13": {
+          "held": {
+            "cpu_ns": 11071100.0,
+            "wall_ns": 11441186.0
+          },
+          "new": {
+            "cpu_ns": 10205200.0,
+            "wall_ns": 10503497.5
+          },
+          "null": {
+            "cpu_ns": 11043450.0,
+            "wall_ns": 11319850.0
+          },
+          "reference": {
+            "cpu_ns": 19916200.0,
+            "wall_ns": 20221606.5
+          }
+        },
+        "word-circuit/clang-18": {
+          "held": {
+            "cpu_ns": 6825900.0,
+            "wall_ns": 6951620.5
+          },
+          "new": {
+            "cpu_ns": 2734000.0,
+            "wall_ns": 2817849.5
+          },
+          "null": {
+            "cpu_ns": 6928650.0,
+            "wall_ns": 7054424.0
+          },
+          "reference": {
+            "cpu_ns": 20583000.0,
+            "wall_ns": 20828129.0
+          }
+        }
+      },
+      "queries": {
+        "cells": 15,
+        "valid_output_bytes": [
+          1273975
+        ],
+        "damaged_row": 618,
+        "damaged_status": [
+          3
+        ],
+        "damaged_diagnostic": [
+          "journal: invalid complete sparse document record"
+        ]
+      }
+    },
+    "defradb-stored-title-utf8-original": {
+      "affinity": [
+        84
+      ],
+      "samples_per_cell": 4,
+      "iterations_per_process": 8,
+      "processes": 96,
+      "unique_child_pids": 96,
+      "per_iteration_medians": {
+        "clang-18/four-byte": {
+          "held": {
+            "cpu_ns": 56793.75,
+            "wall_ns": 56888.1875
+          },
+          "new": {
+            "cpu_ns": 51350.0,
+            "wall_ns": 51449.3125
+          },
+          "null": {
+            "cpu_ns": 56256.25,
+            "wall_ns": 56360.875
+          },
+          "reference": {
+            "cpu_ns": 31968.75,
+            "wall_ns": 32074.5625
+          }
+        },
+        "clang-18/mixed": {
+          "held": {
+            "cpu_ns": 53668.75,
+            "wall_ns": 53759.9375
+          },
+          "new": {
+            "cpu_ns": 51681.25,
+            "wall_ns": 51775.25
+          },
+          "null": {
+            "cpu_ns": 56700.0,
+            "wall_ns": 56820.25
+          },
+          "reference": {
+            "cpu_ns": 40050.0,
+            "wall_ns": 40151.5
+          }
+        },
+        "clang-18/real-titles": {
+          "held": {
+            "cpu_ns": 396718.75,
+            "wall_ns": 396839.25
+          },
+          "new": {
+            "cpu_ns": 24268.75,
+            "wall_ns": 24378.75
+          },
+          "null": {
+            "cpu_ns": 393018.75,
+            "wall_ns": 393127.8125
+          },
+          "reference": {
+            "cpu_ns": 33706.25,
+            "wall_ns": 33816.875
+          }
+        },
+        "gcc-13/four-byte": {
+          "held": {
+            "cpu_ns": 56481.25,
+            "wall_ns": 56587.875
+          },
+          "new": {
+            "cpu_ns": 56493.75,
+            "wall_ns": 56590.6875
+          },
+          "null": {
+            "cpu_ns": 56868.75,
+            "wall_ns": 56971.9375
+          },
+          "reference": {
+            "cpu_ns": 32131.25,
+            "wall_ns": 32231.6875
+          }
+        },
+        "gcc-13/mixed": {
+          "held": {
+            "cpu_ns": 66950.0,
+            "wall_ns": 67071.9375
+          },
+          "new": {
+            "cpu_ns": 46068.75,
+            "wall_ns": 46164.6875
+          },
+          "null": {
+            "cpu_ns": 68850.0,
+            "wall_ns": 68961.0
+          },
+          "reference": {
+            "cpu_ns": 42537.5,
+            "wall_ns": 42644.9375
+          }
+        },
+        "gcc-13/real-titles": {
+          "held": {
+            "cpu_ns": 839068.75,
+            "wall_ns": 846317.9375
+          },
+          "new": {
+            "cpu_ns": 56731.25,
+            "wall_ns": 56825.5625
+          },
+          "null": {
+            "cpu_ns": 898981.25,
+            "wall_ns": 899091.375
+          },
+          "reference": {
+            "cpu_ns": 33687.5,
+            "wall_ns": 33799.3125
+          }
+        }
+      }
+    },
+    "defradb-stored-title-utf8-public": {
+      "affinity": [
+        84
+      ],
+      "samples_per_cell": 4,
+      "iterations_per_process": 8,
+      "processes": 96,
+      "unique_child_pids": 96,
+      "per_iteration_medians": {
+        "clang-18/four-byte": {
+          "held": {
+            "cpu_ns": 51700.0,
+            "wall_ns": 51806.75
+          },
+          "new": {
+            "cpu_ns": 46962.5,
+            "wall_ns": 47052.5625
+          },
+          "null": {
+            "cpu_ns": 49475.0,
+            "wall_ns": 49559.6875
+          },
+          "reference": {
+            "cpu_ns": 29400.0,
+            "wall_ns": 29491.0625
+          }
+        },
+        "clang-18/mixed": {
+          "held": {
+            "cpu_ns": 47381.25,
+            "wall_ns": 47467.625
+          },
+          "new": {
+            "cpu_ns": 44887.5,
+            "wall_ns": 44968.4375
+          },
+          "null": {
+            "cpu_ns": 50787.5,
+            "wall_ns": 50868.6875
+          },
+          "reference": {
+            "cpu_ns": 35418.75,
+            "wall_ns": 35551.625
+          }
+        },
+        "clang-18/real-titles": {
+          "held": {
+            "cpu_ns": 397037.5,
+            "wall_ns": 397152.8125
+          },
+          "new": {
+            "cpu_ns": 25493.75,
+            "wall_ns": 25612.0625
+          },
+          "null": {
+            "cpu_ns": 397168.75,
+            "wall_ns": 397292.75
+          },
+          "reference": {
+            "cpu_ns": 33706.25,
+            "wall_ns": 33826.6875
+          }
+        },
+        "gcc-13/four-byte": {
+          "held": {
+            "cpu_ns": 50206.25,
+            "wall_ns": 50302.0
+          },
+          "new": {
+            "cpu_ns": 50218.75,
+            "wall_ns": 50304.125
+          },
+          "null": {
+            "cpu_ns": 50212.5,
+            "wall_ns": 50304.9375
+          },
+          "reference": {
+            "cpu_ns": 28962.5,
+            "wall_ns": 29064.5625
+          }
+        },
+        "gcc-13/mixed": {
+          "held": {
+            "cpu_ns": 58818.75,
+            "wall_ns": 58900.375
+          },
+          "new": {
+            "cpu_ns": 39731.25,
+            "wall_ns": 39814.875
+          },
+          "null": {
+            "cpu_ns": 58562.5,
+            "wall_ns": 58670.125
+          },
+          "reference": {
+            "cpu_ns": 37168.75,
+            "wall_ns": 37268.375
+          }
+        },
+        "gcc-13/real-titles": {
+          "held": {
+            "cpu_ns": 788750.0,
+            "wall_ns": 788854.9375
+          },
+          "new": {
+            "cpu_ns": 53581.25,
+            "wall_ns": 53694.375
+          },
+          "null": {
+            "cpu_ns": 800187.5,
+            "wall_ns": 805654.3125
+          },
+          "reference": {
+            "cpu_ns": 30831.25,
+            "wall_ns": 30921.3125
+          }
+        }
+      }
+    }
+  },
+  "archive": {
+    "logical_path": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/defradb-journal-title-linux",
+    "file_count": 468,
+    "total_bytes": 306166955,
+    "compressed_bytes": 88615359,
+    "verification_level": "upload-acknowledged"
+  }
+}

@@ -1,0 +1,1956 @@
+{
+  "reopen": {
+    "input_bytes": 1766798,
+    "record_bytes": 1476,
+    "record_count": 1197,
+    "producer": {
+      "historical": "95bbf8d7d6dfd02b203fd05a9594a04b82e7001e",
+      "inputs": "04b9f4050ca98a0313f526612ee5fdcebdc8f72c",
+      "held": "ee48fb633374198d67b1585c3219c88d9526717a",
+      "selected": "7a0b04bbe1860a3fa6cc36acebb58abf4ff4a4b6",
+      "published": "ee7c677ec20824d5b365b1afe42a7f342002359d"
+    },
+    "linear_single_open": {
+      "source": "Producer workload 04b9f405; historical stock product 95bbf8d7; held 83d3686a; trial selected 02ea84f5; 1197 records; whole Clang/GCC libraries identical under public ee48fb63 and preserving 7a0b04bb",
+      "cpu": 84,
+      "all_children": 580,
+      "accepted_children": 576,
+      "epochs": {
+        "appointment1": {
+          "attempts": 131,
+          "accepted": 130,
+          "children": 524,
+          "writer": 3544525,
+          "coordinator": 3544524,
+          "returned": 3604409,
+          "probe": 3607712,
+          "terminal_holders": [
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "appointment2": {
+          "attempts": 14,
+          "accepted": 14,
+          "children": 56,
+          "writer": 4148428,
+          "coordinator": 4148426,
+          "returned": 94316,
+          "probe": 104999,
+          "terminal_holders": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "cells": {
+        "clang-18": {
+          "quartets": 72,
+          "groups": 18,
+          "quiet_quartets": 3,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 24166901.5,
+                "held": 14091272.5,
+                "null": 14051331.0,
+                "new": 9305538.0
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.6608315462855715,
+                    "sign_interval": [
+                      0.6552674719903511,
+                      0.6693943120129789
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.6621627687345258,
+                    "sign_interval": [
+                      0.6568557653618838,
+                      0.6667881148367493
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.385149502819943,
+                    "sign_interval": [
+                      0.3827194589114072,
+                      0.38928141917300124
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.3850154875663492,
+                    "sign_interval": [
+                      0.3813745337144373,
+                      0.38919150469869557
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5829135465903993,
+                    "sign_interval": [
+                      0.5794905219076655,
+                      0.5851840213694897
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.5811530090640306,
+                    "sign_interval": [
+                      0.5797181008116548,
+                      0.5849897009087198
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0009054415769238,
+                    "sign_interval": [
+                      0.9937200058178307,
+                      1.003651411074717
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.001002015575674,
+                    "sign_interval": [
+                      0.9946686785642993,
+                      1.0091748295446146
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 23926350.0,
+                "held": 13865100.0,
+                "null": 13896350.0,
+                "new": 9134500.0
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.6597038562592394,
+                    "sign_interval": [
+                      0.6586456061428125,
+                      0.6622906259973392
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.6609234578033572,
+                    "sign_interval": [
+                      0.6569416197719828,
+                      0.6622928384384192
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.3827561474940941,
+                    "sign_interval": [
+                      0.3814708462949669,
+                      0.3837580618800367
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.3820953344870386,
+                    "sign_interval": [
+                      0.3808461569546171,
+                      0.3836550881153167
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5801047869538243,
+                    "sign_interval": [
+                      0.5781436262954831,
+                      0.5818797264438326
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.5791047967372227,
+                    "sign_interval": [
+                      0.5770647960039835,
+                      0.582570606143049
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9984400624708244,
+                    "sign_interval": [
+                      0.9968899789414369,
+                      1.0033703167016315
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0020583411166748,
+                    "sign_interval": [
+                      0.9962694550006588,
+                      1.0058564494043307
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 72,
+            "held": 69,
+            "null": 67,
+            "new": 68
+          }
+        },
+        "gcc-13": {
+          "quartets": 72,
+          "groups": 18,
+          "quiet_quartets": 4,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 24174115.5,
+                "held": 19309317.5,
+                "null": 19224054.0,
+                "new": 13653774.5
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.7076082677251295,
+                    "sign_interval": [
+                      0.7024184391805439,
+                      0.7138478487616365
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.7079513856805915,
+                    "sign_interval": [
+                      0.6987842370917918,
+                      0.7157705747271781
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5638741178568993,
+                    "sign_interval": [
+                      0.5621386216670194,
+                      0.5664003638888746
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.5627325121260955,
+                    "sign_interval": [
+                      0.5623221208055929,
+                      0.565513523101797
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.7965035861466805,
+                    "sign_interval": [
+                      0.792734717891012,
+                      0.8012140476948517
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.7974614448739847,
+                    "sign_interval": [
+                      0.7920780629795148,
+                      0.8045172497771557
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0020947527119726,
+                    "sign_interval": [
+                      0.9928810287932957,
+                      1.0068694213890834
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0016435594732906,
+                    "sign_interval": [
+                      0.9965133569670803,
+                      1.0058695041621175
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 23961800.0,
+                "held": 19069800.0,
+                "null": 19051450.0,
+                "new": 13434100.0
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.7050878744526383,
+                    "sign_interval": [
+                      0.7014509834734554,
+                      0.7113268169537142
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.7054407122206023,
+                    "sign_interval": [
+                      0.7015850383519722,
+                      0.7103471637369428
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5608797895417676,
+                    "sign_interval": [
+                      0.5590695678618891,
+                      0.5627161394548961
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.5616014292195721,
+                    "sign_interval": [
+                      0.5604009029497097,
+                      0.5626898507806299
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.7937314306688267,
+                    "sign_interval": [
+                      0.7910361516156622,
+                      0.7997060256415595
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.7959856776539022,
+                    "sign_interval": [
+                      0.7918752433774945,
+                      0.8007603610531148
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9980448345874403,
+                    "sign_interval": [
+                      0.9920993110889774,
+                      1.0012899856378117
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0001377311436999,
+                    "sign_interval": [
+                      0.9910295499467144,
+                      1.0042569611716128
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 72,
+            "held": 69,
+            "null": 69,
+            "new": 71
+          }
+        }
+      }
+    },
+    "predicate_full_store": {
+      "source": "7e453f7c8d0893728c845fafac25cf855fb50ff2 e10657d5f81e6a6ba15aeb1fadf75a06a79f58bf ee7c677ec20824d5b365b1afe42a7f342002359d e932ad2fc35feaf35a24bee35d0cfe05cf0fe8ff",
+      "cpu": 14,
+      "all_children": 1152,
+      "accepted_children": 1152,
+      "epochs": {
+        "appointment1": {
+          "attempts": 288,
+          "accepted": 288,
+          "children": 1152,
+          "writer": 150584,
+          "coordinator": 150581,
+          "returned": 266807,
+          "probe": 271736,
+          "terminal_holders": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "cells": {
+        "clang-18-full-store": {
+          "quartets": 72,
+          "groups": 18,
+          "quiet_quartets": 5,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 24935937.5,
+                "held": 9660305.5,
+                "null": 9611565.5,
+                "new": 8434992.0
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.8777888259046329,
+                    "sign_interval": [
+                      0.857822517290445,
+                      0.8905303786098072
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.8839609956898004,
+                    "sign_interval": [
+                      0.8731291819089164,
+                      0.9032001658338089
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.3418453104202815,
+                    "sign_interval": [
+                      0.33299952965726826,
+                      0.3487827461231186
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.34089177489736866,
+                    "sign_interval": [
+                      0.33202681082666685,
+                      0.3460817952498633
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.386975899968229,
+                    "sign_interval": [
+                      0.3795461435964055,
+                      0.39439872132874376
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.3817878052957614,
+                    "sign_interval": [
+                      0.3768021399718211,
+                      0.396489317133913
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0072054930729646,
+                    "sign_interval": [
+                      0.9907637034804757,
+                      1.0230712999091487
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9992830998925288,
+                    "sign_interval": [
+                      0.9726561169943484,
+                      1.0222256437839075
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 24452000.0,
+                "held": 9399250.0,
+                "null": 9402000.0,
+                "new": 8236200.0
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.8801166585719347,
+                    "sign_interval": [
+                      0.8671625079974408,
+                      0.8872058194266154
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.8772476551338773,
+                    "sign_interval": [
+                      0.8693467668434837,
+                      0.885845888729762
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.3371454037866096,
+                    "sign_interval": [
+                      0.33172786743322585,
+                      0.34059259563458655
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.3362169513029094,
+                    "sign_interval": [
+                      0.3336765501072251,
+                      0.34034396856870863
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.3821114927624415,
+                    "sign_interval": [
+                      0.3793413100987792,
+                      0.38438148430644065
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.38051560275285445,
+                    "sign_interval": [
+                      0.37791381239083177,
+                      0.38872606074707106
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0006775473288174,
+                    "sign_interval": [
+                      0.9933955537924638,
+                      1.013229133253628
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9986996275444833,
+                    "sign_interval": [
+                      0.982540627450595,
+                      1.0111423007636535
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 70,
+            "held": 62,
+            "null": 64,
+            "new": 64
+          }
+        },
+        "gcc-13-full-store": {
+          "quartets": 72,
+          "groups": 18,
+          "quiet_quartets": 4,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 24908687.0,
+                "held": 14169528.5,
+                "null": 14043443.5,
+                "new": 13010234.5
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9220177689992497,
+                    "sign_interval": [
+                      0.9061842663249081,
+                      0.9316691866951996
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.912414473137128,
+                    "sign_interval": [
+                      0.9002078444570737,
+                      0.9344700576114195
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5194852070472902,
+                    "sign_interval": [
+                      0.5126711051103019,
+                      0.5266706645524188
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.5205291306887933,
+                    "sign_interval": [
+                      0.5124840829526136,
+                      0.5244999939561106
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5701127217414653,
+                    "sign_interval": [
+                      0.5581695079797849,
+                      0.5790228952316198
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.569354950194619,
+                    "sign_interval": [
+                      0.5616847723300125,
+                      0.580816883901752
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.015216601639887,
+                    "sign_interval": [
+                      0.9821678250661977,
+                      1.0272425188296466
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0120683745297483,
+                    "sign_interval": [
+                      0.9825886577301357,
+                      1.0210814376313813
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 24608750.0,
+                "held": 13922700.0,
+                "null": 13760300.0,
+                "new": 12818050.0
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9250531950608446,
+                    "sign_interval": [
+                      0.9102066725297172,
+                      0.9386410477540819
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9226392759203925,
+                    "sign_interval": [
+                      0.9128028244046127,
+                      0.9372109440102345
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5214427331312972,
+                    "sign_interval": [
+                      0.5142953335101716,
+                      0.5289417705044964
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.5211060430341143,
+                    "sign_interval": [
+                      0.5158893755080325,
+                      0.5228775994198742
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.5648302110445245,
+                    "sign_interval": [
+                      0.5549890943575154,
+                      0.5722158979072943
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.5631290827057507,
+                    "sign_interval": [
+                      0.5565125650774321,
+                      0.570040294215076
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.004466581203248,
+                    "sign_interval": [
+                      0.985601397796888,
+                      1.0183911314282381
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0074308207023208,
+                    "sign_interval": [
+                      0.9833746777520032,
+                      1.018393198221669
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 71,
+            "held": 68,
+            "null": 72,
+            "new": 67
+          }
+        }
+      }
+    },
+    "word_circuit_store": {
+      "source": "Clang 18 speed build. Published 74e1b9c5 and joined source 63759994e, historical 04b9f405 wide-store consumer. Stock reference separate for each block language. All quartets primary.",
+      "cpu": 14,
+      "all_children": 672,
+      "accepted_children": 672,
+      "epochs": {
+        "appointment1": {
+          "attempts": 168,
+          "accepted": 168,
+          "children": 672,
+          "writer": 144150,
+          "coordinator": 144149,
+          "returned": 210528,
+          "probe": 213132,
+          "terminal_holders": [
+            0,
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      "cells": {
+        "clang-18-journal": {
+          "quartets": 72,
+          "groups": 18,
+          "quiet_quartets": 7,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 24730022.5,
+                "held": 8339419.0,
+                "null": 8389303.0,
+                "new": 3599904.5
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.4322577249379679,
+                    "sign_interval": [
+                      0.41782258109624987,
+                      0.44353252362088963
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.42817491922708834,
+                    "sign_interval": [
+                      0.42029080344605374,
+                      0.43901003178720865
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.14586590868394878,
+                    "sign_interval": [
+                      0.14195840756784106,
+                      0.1501948787559294
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.1458696787234967,
+                    "sign_interval": [
+                      0.14104544201814914,
+                      0.14754512316233928
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.33808636781749934,
+                    "sign_interval": [
+                      0.335693145134424,
+                      0.34356874994815634
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.3379309926421525,
+                    "sign_interval": [
+                      0.3345907481206527,
+                      0.3424342538691467
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9973848066438328,
+                    "sign_interval": [
+                      0.988095763301096,
+                      1.0091689988728592
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.99750324399747,
+                    "sign_interval": [
+                      0.9764775516092823,
+                      1.0117431620891486
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 24450900.0,
+                "held": 8183350.0,
+                "null": 8223550.0,
+                "new": 3499200.0
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.42387683861167313,
+                    "sign_interval": [
+                      0.41482865685372583,
+                      0.43779498064677236
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.4251458139013199,
+                    "sign_interval": [
+                      0.4135996151610765,
+                      0.4332333577897823
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.1434005047198501,
+                    "sign_interval": [
+                      0.14044335757097343,
+                      0.1456154958766451
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.14171770321656435,
+                    "sign_interval": [
+                      0.13945286386001615,
+                      0.14541765186646738
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.33580331788874695,
+                    "sign_interval": [
+                      0.33320944787467993,
+                      0.34063381828277345
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.33425383775188844,
+                    "sign_interval": [
+                      0.3309386655710298,
+                      0.3391261682980336
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9972769791768019,
+                    "sign_interval": [
+                      0.9827106963562263,
+                      1.0089285714285714
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9960676500616528,
+                    "sign_interval": [
+                      0.9766111381322957,
+                      1.0145483500136576
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 72,
+            "held": 70,
+            "null": 62,
+            "new": 55
+          }
+        }
+      }
+    },
+    "word_circuit_sources": {
+      "base": "74e1b9c5bfb65b6eb15e8699e9dd4b1180b659ec",
+      "measured": "63759994e2b1698f22b8b173dd0c613299d8137c",
+      "selected": "c248dd203ff992654b47c5dc39f356d0fe09e3b8",
+      "tree": "c2e1cb06c4e939a6962fea4bb5a76384672c591a",
+      "parents": [
+        "63759994e2b1698f22b8b173dd0c613299d8137c"
+      ],
+      "feature_paths": [
+        "core/Vive/Std/Sha256.lean",
+        "core/Vive/Values/Native/WorkerRenderer.lean",
+        "core/Vive/Values/Native/Workers.lean",
+        "core/Vive/Values/Optimize/WordCircuit.lean",
+        "core/Vive/Values/Optimize/WordCircuit/Execute.lean",
+        "core/Vive/Values/Optimize/WordCircuit/Proof.lean",
+        "core/Vive/Values/Proofs.lean",
+        "core/bench/optimizer/word-circuits/Reference.lean",
+        "core/bench/optimizer/word-circuits/check.py",
+        "core/runtime/vive_sha256_block.h"
+      ],
+      "images": {
+        "core/Vive/Std/Sha256.lean": "7d60e7d7bc8faacad67db2604b3843dbfab9a71b",
+        "core/Vive/Values/Native/WorkerRenderer.lean": "16a278500a19d3c13a383ade69393c76d2a7acac",
+        "core/Vive/Values/Native/Workers.lean": "038f11da8b9600d29c1deeeb881cc04a9fefb539",
+        "core/Vive/Values/Optimize/WordCircuit.lean": "258b9aed531567eae7c0ea04ba6c876626bc35d0",
+        "core/Vive/Values/Optimize/WordCircuit/Execute.lean": "336750568bce82fbb16729464599a3dd3a11b4f7",
+        "core/Vive/Values/Optimize/WordCircuit/Proof.lean": "41c08a4d2fd8152b9644eaadfac3ffb87be402e5",
+        "core/Vive/Values/Proofs.lean": "50b8cbd1efb8ade42a6089763d774111843549b1",
+        "core/bench/optimizer/word-circuits/Reference.lean": "3cc24d7153ea3d127152ea9bdf419102c0552dbd",
+        "core/bench/optimizer/word-circuits/check.py": "9af969b4bf46ecfa242adb8122218866a931b51b",
+        "core/runtime/vive_sha256_block.h": "c6d90fd676d9982853241e762ba9ba3454b03de1"
+      },
+      "issuer": "Public 74e1 source from B36080, candidate selected in B36299",
+      "donor_bundle": "source-proof.bundle"
+    }
+  },
+  "titles": {
+    "source": "ee7c677ec20824d5b365b1afe42a7f342002359d / 7e453f7c8d0893728c845fafac25cf855fb50ff2",
+    "stock": "Rust std::str::from_utf8",
+    "qualified": {
+      "source": "7e453f7c8d0893728c845fafac25cf855fb50ff2 e10657d5f81e6a6ba15aeb1fadf75a06a79f58bf ee7c677ec20824d5b365b1afe42a7f342002359d e932ad2fc35feaf35a24bee35d0cfe05cf0fe8ff",
+      "cpu": 14,
+      "all_children": 1152,
+      "accepted_children": 1152,
+      "epochs": {
+        "appointment1": {
+          "attempts": 288,
+          "accepted": 288,
+          "children": 1152,
+          "writer": 150584,
+          "coordinator": 150581,
+          "returned": 266807,
+          "probe": 271736,
+          "terminal_holders": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "cells": {
+        "clang-18-real-titles": {
+          "quartets": 24,
+          "groups": 6,
+          "quiet_quartets": 0,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 38194.110526315795,
+                "held": 443866.5423728813,
+                "null": 438889.9576271187,
+                "new": 28790.42717889908
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.06516966996687758,
+                    "sign_interval": [
+                      0.06389849489811349,
+                      0.06684739419605834
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.0643899908806454,
+                    "sign_interval": [
+                      0.06369823248492808,
+                      0.06575430248511803
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.7557974597105123,
+                    "sign_interval": [
+                      0.7274173665885352,
+                      0.7943116509081598
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.7512012409547246,
+                    "sign_interval": [
+                      0.7240932653633037,
+                      0.7828807674304266
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 11.492889320192093,
+                    "sign_interval": [
+                      11.222481160016216,
+                      12.093114770661126
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 11.578689681450879,
+                    "sign_interval": [
+                      11.228420972905475,
+                      12.197917703624633
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0105479810229836,
+                    "sign_interval": [
+                      0.984967871369174,
+                      1.035980757988326
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.004558873584377,
+                    "sign_interval": [
+                      0.981286151217523,
+                      1.0292130971461715
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 37665.18796992481,
+                "held": 443449.1525423729,
+                "null": 437108.47457627114,
+                "new": 28719.839449541283
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.06503743164326206,
+                    "sign_interval": [
+                      0.06408011676144672,
+                      0.06573602927640164
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.06443367196227236,
+                    "sign_interval": [
+                      0.06373030930431005,
+                      0.06580332177589232
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 0.7552434146108067,
+                    "sign_interval": [
+                      0.7275491469303398,
+                      0.7944026520779793
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.7496638688766366,
+                    "sign_interval": [
+                      0.7174165384894156,
+                      0.7832252001188083
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 11.566491378641908,
+                    "sign_interval": [
+                      11.187856153498819,
+                      12.084737408426939
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 11.602865018970935,
+                    "sign_interval": [
+                      11.220910700738864,
+                      12.183482049952689
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0091844814216175,
+                    "sign_interval": [
+                      0.9867145311141401,
+                      1.0427669883943573
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0041825733918435,
+                    "sign_interval": [
+                      0.9842617376434584,
+                      1.0308996918446227
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 0,
+            "held": 0,
+            "null": 0,
+            "new": 0
+          }
+        },
+        "clang-18-mixed": {
+          "quartets": 24,
+          "groups": 6,
+          "quiet_quartets": 0,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 46761.050255536626,
+                "held": 60284.14144736843,
+                "null": 61271.47039473684,
+                "new": 55964.2118451025
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9418104821268737,
+                    "sign_interval": [
+                      0.8930232155015969,
+                      0.9806167640705432
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9278987333281691,
+                    "sign_interval": [
+                      0.8996156980785364,
+                      0.9921915362801164
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.1955373962263682,
+                    "sign_interval": [
+                      1.1674028794790776,
+                      1.288713212356116
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.1930131620516886,
+                    "sign_interval": [
+                      1.1769616215781276,
+                      1.2473830774539223
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.2783711082703066,
+                    "sign_interval": [
+                      1.2577007269973497,
+                      1.3141863973512584
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.2800804847114153,
+                    "sign_interval": [
+                      1.2632213731781539,
+                      1.3211038545874336
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9632397206822394,
+                    "sign_interval": [
+                      0.9458593311167677,
+                      1.0025203884648686
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9838679220426849,
+                    "sign_interval": [
+                      0.9398295148042246,
+                      1.0155281063370685
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 46752.12947189097,
+                "held": 60269.40789473684,
+                "null": 61123.4649122807,
+                "new": 55772.20956719818
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9417297420371795,
+                    "sign_interval": [
+                      0.8944630407041874,
+                      0.9570631268599613
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9282814057462986,
+                    "sign_interval": [
+                      0.8997286224680968,
+                      0.9803760745483793
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.1971640022042358,
+                    "sign_interval": [
+                      1.1706777001414352,
+                      1.2281998310651587
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.1930296006240417,
+                    "sign_interval": [
+                      1.1830815901663136,
+                      1.219612282342808
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.2801856512125305,
+                    "sign_interval": [
+                      1.2618919502653605,
+                      1.3088050001705953
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.2763207126379066,
+                    "sign_interval": [
+                      1.259777556273367,
+                      1.3237773378536049
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9633046097461876,
+                    "sign_interval": [
+                      0.9464508740185414,
+                      1.0035317953846778
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9723793900382076,
+                    "sign_interval": [
+                      0.9412196203996219,
+                      1.0163451255978522
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 0,
+            "held": 0,
+            "null": 0,
+            "new": 0
+          }
+        },
+        "clang-18-four-byte": {
+          "quartets": 24,
+          "groups": 6,
+          "quiet_quartets": 1,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 39575.288888888885,
+                "held": 62254.29759036144,
+                "null": 62125.86987951807,
+                "new": 56499.51973684211
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9235024045695046,
+                    "sign_interval": [
+                      0.8915071778673647,
+                      0.9606889121375584
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9258884306714135,
+                    "sign_interval": [
+                      0.8935302873178088,
+                      0.9584804001165861
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.4667501636776126,
+                    "sign_interval": [
+                      1.368422279914689,
+                      1.5504270195270025
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.4687322924845052,
+                    "sign_interval": [
+                      1.3784174397428501,
+                      1.5767565388205398
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.5722635980155397,
+                    "sign_interval": [
+                      1.4947514248800537,
+                      1.7162803122592984
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.5722349663224802,
+                    "sign_interval": [
+                      1.5546965031860969,
+                      1.8310567134166285
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9931241527821163,
+                    "sign_interval": [
+                      0.9688407379684864,
+                      1.0031293690311252
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.989619936984951,
+                    "sign_interval": [
+                      0.9812300208235876,
+                      1.0145044053393075
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 39493.333333333336,
+                "held": 61977.469879518074,
+                "null": 62006.26506024096,
+                "new": 56488.59649122807
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9240599542563921,
+                    "sign_interval": [
+                      0.8765373954759056,
+                      0.9596191946129905
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9233499343455029,
+                    "sign_interval": [
+                      0.8993299950281872,
+                      0.9587549926943175
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.466769962615638,
+                    "sign_interval": [
+                      1.3721055800922939,
+                      1.551038649940737
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.4726845835880136,
+                    "sign_interval": [
+                      1.3895676527528398,
+                      1.57922113086275
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.573641940641651,
+                    "sign_interval": [
+                      1.4946030940386603,
+                      1.7062079930900202
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.592007557165517,
+                    "sign_interval": [
+                      1.5476484386866165,
+                      1.7459802944426195
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9930604226852734,
+                    "sign_interval": [
+                      0.984026434282388,
+                      1.0004557453508054
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9920662352814533,
+                    "sign_interval": [
+                      0.983076937425266,
+                      1.0094187473053693
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 0,
+            "held": 0,
+            "null": 0,
+            "new": 0
+          }
+        },
+        "gcc-13-real-titles": {
+          "quartets": 24,
+          "groups": 6,
+          "quiet_quartets": 0,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 37921.641640866874,
+                "held": 1032988.0178571428,
+                "null": 1092029.964285714,
+                "new": 62967.83634020618
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.06284496059529132,
+                    "sign_interval": [
+                      0.050690553327576625,
+                      0.06510097349988238
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.06261033625125123,
+                    "sign_interval": [
+                      0.05772685729693751,
+                      0.06496606981642955
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.674873314215649,
+                    "sign_interval": [
+                      1.6149982259415185,
+                      1.725940254297621
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.6778319898977574,
+                    "sign_interval": [
+                      1.6290468075575335,
+                      1.746285110026188
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 26.743836655669472,
+                    "sign_interval": [
+                      25.39253347698132,
+                      32.30384757974783
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 27.36127551137295,
+                    "sign_interval": [
+                      25.71710706456559,
+                      28.780261074756066
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9651648764391029,
+                    "sign_interval": [
+                      0.8801315132023088,
+                      1.1153628679698222
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9617257358259804,
+                    "sign_interval": [
+                      0.854163308283749,
+                      1.1075005189513987
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 37909.67492260062,
+                "held": 1020585.7142857143,
+                "null": 1091282.1428571427,
+                "new": 62884.14948453609
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.06276183245560146,
+                    "sign_interval": [
+                      0.05477471130292923,
+                      0.06502829574800285
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.06251199088261314,
+                    "sign_interval": [
+                      0.05844981463419057,
+                      0.06493553424518822
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.670485531548731,
+                    "sign_interval": [
+                      1.6149349436617686,
+                      1.7271499400908452
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.6722987121846122,
+                    "sign_interval": [
+                      1.6292811925010402,
+                      1.7455501929011183
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 26.622914712752547,
+                    "sign_interval": [
+                      25.364660943232103,
+                      29.874909796892844
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 26.896164421424245,
+                    "sign_interval": [
+                      25.36740680141557,
+                      28.62117112321126
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9568396917323232,
+                    "sign_interval": [
+                      0.8795452858050304,
+                      1.044027313861582
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9630095348296561,
+                    "sign_interval": [
+                      0.8536010334508624,
+                      1.1444102057760475
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 0,
+            "held": 0,
+            "null": 0,
+            "new": 0
+          }
+        },
+        "gcc-13-mixed": {
+          "quartets": 24,
+          "groups": 6,
+          "quiet_quartets": 0,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 45998.0662055336,
+                "held": 74776.30491329479,
+                "null": 75875.48554913295,
+                "new": 47030.93931159421
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.6327071089091549,
+                    "sign_interval": [
+                      0.5985829200230022,
+                      0.6898491293396178
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.6257502201249706,
+                    "sign_interval": [
+                      0.6092249586963138,
+                      0.6735918838109245
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0192227107856784,
+                    "sign_interval": [
+                      0.9794513832076437,
+                      1.096001422105895
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0257077443751306,
+                    "sign_interval": [
+                      1.004903197901755,
+                      1.102148630697903
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.6213043742395299,
+                    "sign_interval": [
+                      1.5282223551195413,
+                      1.6629251674839827
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.6188821642268625,
+                    "sign_interval": [
+                      1.5162289791190777,
+                      1.656587481736688
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9704424115565569,
+                    "sign_interval": [
+                      0.938370879989099,
+                      1.0230770907695368
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9774289562065941,
+                    "sign_interval": [
+                      0.9408332257266239,
+                      1.0265886437568144
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 45942.78656126482,
+                "held": 74679.19075144509,
+                "null": 75710.40462427746,
+                "new": 46963.4963768116
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.63413971934256,
+                    "sign_interval": [
+                      0.6022710242026518,
+                      0.6896058785982369
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.6368348403546102,
+                    "sign_interval": [
+                      0.6112115863797216,
+                      0.6703017334200831
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.018804585108473,
+                    "sign_interval": [
+                      0.9804186785115223,
+                      1.0960381502956476
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0300526583429161,
+                    "sign_interval": [
+                      1.0089596763879394,
+                      1.1002384119755928
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.6162401520358185,
+                    "sign_interval": [
+                      1.513994438481689,
+                      1.663622333429567
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.5959126034407998,
+                    "sign_interval": [
+                      1.5374508014478094,
+                      1.6461409140696848
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9683706642334087,
+                    "sign_interval": [
+                      0.946026975069421,
+                      1.0244606641603766
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 0.9903816842105432,
+                    "sign_interval": [
+                      0.9667260965588957,
+                      1.0226838148658808
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 0,
+            "held": 0,
+            "null": 0,
+            "new": 0
+          }
+        },
+        "gcc-13-four-byte": {
+          "quartets": 24,
+          "groups": 6,
+          "quiet_quartets": 0,
+          "measurements": {
+            "wall_ns": {
+              "ns_per_open": {
+                "reference": 39378.801966292136,
+                "held": 62119.748166259174,
+                "null": 61810.41687041565,
+                "new": 62009.95662650603
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9965713824162213,
+                    "sign_interval": [
+                      0.9909717744663087,
+                      1.0039755623075757
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0031710446026394,
+                    "sign_interval": [
+                      0.9865896453261224,
+                      1.0126247313195784
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.5803123298839594,
+                    "sign_interval": [
+                      1.5529872387766281,
+                      1.685730057859483
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.6139089969520437,
+                    "sign_interval": [
+                      1.5613670510883253,
+                      1.6798742535399458
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.5773169551193655,
+                    "sign_interval": [
+                      1.5580389682385432,
+                      1.6918458626877027
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.594634642201922,
+                    "sign_interval": [
+                      1.555052349847367,
+                      1.677557946296032
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0065871158860464,
+                    "sign_interval": [
+                      0.9898280365540855,
+                      1.039708658888991
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0051896010459005,
+                    "sign_interval": [
+                      0.9917367861876973,
+                      1.013049035690162
+                    ]
+                  }
+                }
+              }
+            },
+            "cpu_ns": {
+              "ns_per_open": {
+                "reference": 39224.22752808989,
+                "held": 61925.91687041565,
+                "null": 61734.718826405864,
+                "new": 61995.301204819276
+              },
+              "ratios": {
+                "new/held": {
+                  "ratios_of_group_medians": {
+                    "median": 0.9994370873529054,
+                    "sign_interval": [
+                      0.9878170396741865,
+                      1.0042314260338139
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0038545445449119,
+                    "sign_interval": [
+                      0.9855776802967524,
+                      1.014226009490351
+                    ]
+                  }
+                },
+                "new/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.5950683318693328,
+                    "sign_interval": [
+                      1.553490623007162,
+                      1.6900278524188528
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.6249789144469495,
+                    "sign_interval": [
+                      1.5593447347672398,
+                      1.6820982656949055
+                    ]
+                  }
+                },
+                "held/reference": {
+                  "ratios_of_group_medians": {
+                    "median": 1.592813940563357,
+                    "sign_interval": [
+                      1.5536714166622487,
+                      1.6917355915856505
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.6155070833684182,
+                    "sign_interval": [
+                      1.5550630504738283,
+                      1.6774101083069057
+                    ]
+                  }
+                },
+                "held/null": {
+                  "ratios_of_group_medians": {
+                    "median": 1.0059160684050954,
+                    "sign_interval": [
+                      0.9942039117177749,
+                      1.0373489852358604
+                    ]
+                  },
+                  "group_medians_of_pairwise_ratios": {
+                    "median": 1.0006072993042974,
+                    "sign_interval": [
+                      0.9906503642901281,
+                      1.0103675389070168
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "voluntary": {
+            "reference": 0,
+            "held": 0,
+            "null": 0,
+            "new": 0
+          }
+        }
+      }
+    },
+    "fixtures": {
+      "real-titles": {
+        "count": 19,
+        "bytes": 1262869,
+        "valid": 19
+      },
+      "mixed": {
+        "count": 1,
+        "bytes": 65535,
+        "valid": 1
+      },
+      "four-byte": {
+        "count": 1,
+        "bytes": 65536,
+        "valid": 1
+      }
+    }
+  }
+}
