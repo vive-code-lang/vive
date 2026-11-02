@@ -1,5 +1,6 @@
 """Find the native cases and bounded studies behind a historical measurement."""
 import json
+from fnmatch import fnmatchcase
 from pathlib import Path
 import re
 import subprocess
@@ -9,9 +10,10 @@ from .catalog import MODULE, ROOT
 
 
 GROUPS = {
-    "stdlib": {"vectors", "ordered", "hash", "queues", "slices", "text", "primitives", "read-span", "utf16-octets"},
-    "ffmpeg": {"formats", "video", "audio", "swscale", "avutil", "ffmpeg-products", "webp", "ffmpeg-authoring"},
-    "core": {"optimizer", "runtime", "research"},
+    "stdlib": {"vectors", "ordered", "hash", "queues", "slices", "primitives", "read-span", "utf16-octets"},
+    "ffmpeg": {"formats", "video", "audio", "swscale", "avutil", "ffmpeg-products", "ffmpeg-packet-products", "webp-history", "ffmpeg-authoring"},
+    "core": {"optimizer", "runtime"},
+    "compiler": {"optimizer", "runtime", "research", "surface"},
 }
 GROUPS["ports"] = GROUPS["ffmpeg"] | {"defradb"}
 
@@ -37,20 +39,37 @@ def in_areas(catalog, areas):
     return {name: case for name, case in catalog.items() if name in names}
 
 
+def linked_studies(row):
+    return ([row["id"]] if row.get("replay") else []) + row.get("studies", [])
+
+
+def lookup(rows, query, without_executable):
+    if query:
+        pattern = "*" + query.lower() + "*"
+        rows = [row for row in rows if any(fnmatchcase(value.lower(), pattern) for value in
+                [row["id"], row["title"], row["source"], *row["cases"], *linked_studies(row)])]
+    if without_executable:
+        rows = [row for row in rows if not row["cases"] and not linked_studies(row)]
+    return rows
+
+
 def describe(rows, details):
     if details:
         for row in rows:
             print(f'{row["id"]}  {row["title"]}\n  {row["scope"]}\n  Source: {row["source"]}')
+            print("  Metrics: " + ", ".join(row["metrics"]))
             if row["cases"]:
                 print("  Native cases: " + ", ".join(row["cases"]))
-            if row.get("replay"):
-                print(f'  Bounded study: ./benchmarks/bench study {row["id"]}')
+            for name in linked_studies(row):
+                print(f'  Bounded study: ./benchmarks/bench study {name}')
         return
-    print("area\thistorical records\tnative cases\tbounded studies")
+    print("area\thistorical records\tnative cases\tbounded studies\twithout executable")
     for area in sorted({row["area"] for row in rows}):
         group = [row for row in rows if row["area"] == area]
         names = {name for row in group for name in row["cases"]}
-        print(f'{area}\t{len(group)}\t{len(names)}\t{sum(bool(row.get("replay")) for row in group)}')
+        studies = {name for row in group for name in linked_studies(row)}
+        remaining = sum(not row["cases"] and not linked_studies(row) for row in group)
+        print(f'{area}\t{len(group)}\t{len(names)}\t{len(studies)}\t{remaining}')
 
 
 def study(rows, name, extra):

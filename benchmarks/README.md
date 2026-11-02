@@ -6,6 +6,7 @@ Use `coverage` to find the benchmark behind an earlier performance result. The r
 
     ./benchmarks/bench list
     ./benchmarks/bench coverage --area stdlib --details
+    ./benchmarks/bench coverage hash-clear
     ./benchmarks/bench list 'hash-clear-*'
     ./benchmarks/bench run --area stdlib --representative --quick
     ./benchmarks/bench study

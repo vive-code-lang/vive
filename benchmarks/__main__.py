@@ -13,7 +13,7 @@ import sys
 from .build import command, compile_native, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
 from .comparison import compare, render_comparison
-from .coverage import describe, in_areas, records, study
+from .coverage import describe, in_areas, lookup, records, study
 from .measure import check, host, invoke, render, sample
 
 
@@ -70,9 +70,11 @@ def main(argv=None):
     listing.add_argument("--area", action="append", default=[])
     listing.add_argument("--representative", action="store_true", help="select the first shape of each kernel")
     history = sub.add_parser("coverage", help="map historical measurements to native cases and studies")
+    history.add_argument("query", nargs="?", help="find a case, study, source or title")
     history.add_argument("--area", action="append", default=[])
     history.add_argument("--details", action="store_true", help="show individual studies and timing boundaries")
     history.add_argument("--json", action="store_true")
+    history.add_argument("--without-executable", action="store_true", help="include only records without a linked native case or bounded study")
     experiments = sub.add_parser("study", help="list or run a bounded compiler, resource or application study")
     experiments.add_argument("--area", action="append", default=[])
     experiments.add_argument("name", nargs="?")
@@ -145,10 +147,12 @@ def main(argv=None):
         rows = records(args.area)
         if args.action == "study":
             study(rows, args.name, args.extra)
-        elif args.json:
-            print(json.dumps(rows, indent=2))
         else:
-            describe(rows, args.details)
+            rows = lookup(rows, args.query, args.without_executable)
+            if args.json:
+                print(json.dumps(rows, indent=2))
+            else:
+                describe(rows, args.details or bool(args.query))
         return
     if args.action == "report":
         report = read(args.result)
