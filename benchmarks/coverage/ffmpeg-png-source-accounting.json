@@ -1,0 +1,31 @@
+[
+  {
+    "id": "ffmpeg-png-renderer-source-accounting",
+    "source": "3859745a7:ports/ffmpeg/results/png/windows/README.md",
+    "title": "PNG full-width, numeric-offset and call-window renderer source and emitted C",
+    "metrics": [
+      "source lines",
+      "source tokens",
+      "emitted C bytes"
+    ],
+    "evidence": [
+      "92adcb674d:ports/ffmpeg/results/png/windows/README.md",
+      "dee9f2332:ports/ffmpeg/png.vive",
+      "dee9f2332:ports/ffmpeg/png_file_raster.vive",
+      "3859745a7:ports/ffmpeg/results/png/windows/offset-control.patch",
+      "3859745a7:ports/ffmpeg/png_file_raster.vive",
+      "3859745a7:ports/ffmpeg/build.py",
+      "benchmarks/studies/ffmpeg/video/png_source_sizes.py",
+      "benchmarks/studies/ffmpeg/video/results/png-source-accounting.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original PNG study counted source lines and independently tokenized the PNG filter module and renderer module with o200k_base and cl100k_base under tiktoken 0.13.0. The historical Core issuers re-emit the same public renderer symbol in the three source forms. The optional original standalone product trees compare those C bytes with the units used for complete image qualification. The raster and CLI timing receivers remain separate.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/video/png_source_sizes.py"
+      ]
+    }
+  }
+]
