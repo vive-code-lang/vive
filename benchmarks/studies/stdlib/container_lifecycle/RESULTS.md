@@ -31,4 +31,10 @@ Each range below spans two independent seeds and both link layouts. Ratios use p
 
 The complete released-library screen has 43 baseline comparisons at least 5% slower on both placements and both seeds. The historical-library screen has 37. The C++ and Rust controls return the same logical values and preserve the same capacity floor and two-word owners, with their own standard-library representations. Guest instruction totals and allocation counts measure different costs from elapsed time. In particular, the owning map's refill was slower than Clang++ despite fewer guest instructions and fewer allocation calls.
 
+The confirmed library work is tracked by operation. The resize study covers the cost of moving a partly occupied table. The drain study separates closing unread word-map entries from refilling an owning map. [Sparse resize #288](https://github.com/vive-code-lang/vive/issues/288) · [Word-map drain close #289](https://github.com/vive-code-lang/vive/issues/289) · [Owning-map refill #290](https://github.com/vive-code-lang/vive/issues/290)
+
+The deque study separates construction of an already reserved owning ring, complete forward yield of every word, and cleanup of a partially consumed range. [Reserved owning deque #291](https://github.com/vive-code-lang/vive/issues/291) · [Complete word yield #292](https://github.com/vive-code-lang/vive/issues/292) · [Partial range close #103](https://github.com/vive-code-lang/vive/issues/103)
+
+The capacity controls retain the original owning-map backing, reserved word clear and empty-set construction scopes. [Owning-map backing #99](https://github.com/vive-code-lang/vive/issues/99) · [Reserved clear #125](https://github.com/vive-code-lang/vive/issues/125) · [Empty set #126](https://github.com/vive-code-lang/vive/issues/126)
+
 [Run the studies and choose a source or compiler](README.md). [Read the normalized scope, provenance and per-input grades](qualification.json). [Inspect every paired case, marked export and allocation observation](measurements.json.gz).

@@ -443,7 +443,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.0637074486304712,
-        "max_paired_ratio": 1.0772489697684344
+        "max_paired_ratio": 1.0772489697684344,
+        "issue": "https://github.com/vive-code-lang/vive/issues/99"
       },
       {
         "case": [
@@ -453,7 +454,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.3359570262956666,
-        "max_paired_ratio": 1.347663011908411
+        "max_paired_ratio": 1.347663011908411,
+        "issue": "https://github.com/vive-code-lang/vive/issues/290"
       },
       {
         "case": [
@@ -463,7 +465,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 17.158763852765937,
-        "max_paired_ratio": 18.10269907933802
+        "max_paired_ratio": 18.10269907933802,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -473,7 +476,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 131.38612565702175,
-        "max_paired_ratio": 135.35511083458738
+        "max_paired_ratio": 135.35511083458738,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -483,7 +487,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 12.62626183193531,
-        "max_paired_ratio": 13.242128163814757
+        "max_paired_ratio": 13.242128163814757,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -493,7 +498,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.6154909440888372,
-        "max_paired_ratio": 1.6517504898290176
+        "max_paired_ratio": 1.6517504898290176,
+        "issue": "https://github.com/vive-code-lang/vive/issues/125"
       },
       {
         "case": [
@@ -503,7 +509,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 14.97344323233169,
-        "max_paired_ratio": 15.943899868772405
+        "max_paired_ratio": 15.943899868772405,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -513,7 +520,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 115.47431671331756,
-        "max_paired_ratio": 117.76861912563135
+        "max_paired_ratio": 117.76861912563135,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -523,7 +531,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.0574330410796917,
-        "max_paired_ratio": 1.0971113526993808
+        "max_paired_ratio": 1.0971113526993808,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -533,7 +542,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 12.768561579650044,
-        "max_paired_ratio": 13.498857557047014
+        "max_paired_ratio": 13.498857557047014,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       }
     ],
     "resize": [
@@ -545,7 +555,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.056936565692928,
-        "max_paired_ratio": 1.0732087419113692
+        "max_paired_ratio": 1.0732087419113692,
+        "issue": "https://github.com/vive-code-lang/vive/issues/288"
       },
       {
         "case": [
@@ -555,7 +566,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.1155458157237157,
-        "max_paired_ratio": 1.1798523229704294
+        "max_paired_ratio": 1.1798523229704294,
+        "issue": "https://github.com/vive-code-lang/vive/issues/288"
       },
       {
         "case": [
@@ -565,7 +577,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.1187262854249354,
-        "max_paired_ratio": 1.1487571447450136
+        "max_paired_ratio": 1.1487571447450136,
+        "issue": "https://github.com/vive-code-lang/vive/issues/288"
       },
       {
         "case": [
@@ -575,7 +588,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.31412028681282,
-        "max_paired_ratio": 1.35693095315475
+        "max_paired_ratio": 1.35693095315475,
+        "issue": "https://github.com/vive-code-lang/vive/issues/288"
       },
       {
         "case": [
@@ -585,7 +599,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.096005078255743,
-        "max_paired_ratio": 1.1217708927057357
+        "max_paired_ratio": 1.1217708927057357,
+        "issue": "https://github.com/vive-code-lang/vive/issues/288"
       },
       {
         "case": [
@@ -595,7 +610,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.1356673566183995,
-        "max_paired_ratio": 1.169469720110552
+        "max_paired_ratio": 1.169469720110552,
+        "issue": "https://github.com/vive-code-lang/vive/issues/288"
       },
       {
         "case": [
@@ -605,7 +621,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.4959092725469754,
-        "max_paired_ratio": 1.5159592607934917
+        "max_paired_ratio": 1.5159592607934917,
+        "issue": "https://github.com/vive-code-lang/vive/issues/288"
       }
     ],
     "drain": [
@@ -617,7 +634,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.0613933956492976,
-        "max_paired_ratio": 1.0680364827111606
+        "max_paired_ratio": 1.0680364827111606,
+        "issue": "https://github.com/vive-code-lang/vive/issues/99"
       },
       {
         "case": [
@@ -627,7 +645,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.0510410282150944,
-        "max_paired_ratio": 1.072690350058195
+        "max_paired_ratio": 1.072690350058195,
+        "issue": "https://github.com/vive-code-lang/vive/issues/99"
       },
       {
         "case": [
@@ -637,7 +656,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.0640054381487531,
-        "max_paired_ratio": 1.0795109527352853
+        "max_paired_ratio": 1.0795109527352853,
+        "issue": "https://github.com/vive-code-lang/vive/issues/99"
       },
       {
         "case": [
@@ -647,7 +667,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.0575987938717706,
-        "max_paired_ratio": 1.0791503677806742
+        "max_paired_ratio": 1.0791503677806742,
+        "issue": "https://github.com/vive-code-lang/vive/issues/99"
       },
       {
         "case": [
@@ -657,7 +678,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.4122329458774368,
-        "max_paired_ratio": 1.453318698867317
+        "max_paired_ratio": 1.453318698867317,
+        "issue": "https://github.com/vive-code-lang/vive/issues/290"
       },
       {
         "case": [
@@ -667,7 +689,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.0701590844999547,
-        "max_paired_ratio": 1.0921108653582285
+        "max_paired_ratio": 1.0921108653582285,
+        "issue": "https://github.com/vive-code-lang/vive/issues/289"
       },
       {
         "case": [
@@ -677,7 +700,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.081860027570551,
-        "max_paired_ratio": 1.1019909632934395
+        "max_paired_ratio": 1.1019909632934395,
+        "issue": "https://github.com/vive-code-lang/vive/issues/289"
       },
       {
         "case": [
@@ -687,7 +711,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 17.601977806113858,
-        "max_paired_ratio": 18.678780007887745
+        "max_paired_ratio": 18.678780007887745,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -697,7 +722,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 81.53255142214869,
-        "max_paired_ratio": 86.17159725550673
+        "max_paired_ratio": 86.17159725550673,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -707,7 +733,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.0705759801486652,
-        "max_paired_ratio": 1.1049513359956422
+        "max_paired_ratio": 1.1049513359956422,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -717,7 +744,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 6.532822422366463,
-        "max_paired_ratio": 6.704688363861955
+        "max_paired_ratio": 6.704688363861955,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -727,7 +755,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 15.415739648567858,
-        "max_paired_ratio": 16.030935474537827
+        "max_paired_ratio": 16.030935474537827,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -737,7 +766,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 70.54728290710673,
-        "max_paired_ratio": 73.99018616567965
+        "max_paired_ratio": 73.99018616567965,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       },
       {
         "case": [
@@ -747,7 +777,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 6.398136083751419,
-        "max_paired_ratio": 6.642391960311236
+        "max_paired_ratio": 6.642391960311236,
+        "issue": "https://github.com/vive-code-lang/vive/issues/126"
       }
     ],
     "deque-close": [
@@ -759,7 +790,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.3905565017551103,
-        "max_paired_ratio": 1.4561623184416481
+        "max_paired_ratio": 1.4561623184416481,
+        "issue": "https://github.com/vive-code-lang/vive/issues/291"
       },
       {
         "case": [
@@ -769,7 +801,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.3445358369818923,
-        "max_paired_ratio": 1.4137825886070063
+        "max_paired_ratio": 1.4137825886070063,
+        "issue": "https://github.com/vive-code-lang/vive/issues/291"
       },
       {
         "case": [
@@ -779,7 +812,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.4760050714852362,
-        "max_paired_ratio": 1.5104298806330587
+        "max_paired_ratio": 1.5104298806330587,
+        "issue": "https://github.com/vive-code-lang/vive/issues/291"
       },
       {
         "case": [
@@ -789,7 +823,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.459917191288169,
-        "max_paired_ratio": 1.4960250253908556
+        "max_paired_ratio": 1.4960250253908556,
+        "issue": "https://github.com/vive-code-lang/vive/issues/291"
       },
       {
         "case": [
@@ -799,7 +834,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.2672442781023467,
-        "max_paired_ratio": 1.3299935115788868
+        "max_paired_ratio": 1.3299935115788868,
+        "issue": "https://github.com/vive-code-lang/vive/issues/292"
       },
       {
         "case": [
@@ -809,7 +845,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.3256662864541124,
-        "max_paired_ratio": 1.4828582907608516
+        "max_paired_ratio": 1.4828582907608516,
+        "issue": "https://github.com/vive-code-lang/vive/issues/103"
       },
       {
         "case": [
@@ -819,7 +856,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.589425374241452,
-        "max_paired_ratio": 1.707665310526398
+        "max_paired_ratio": 1.707665310526398,
+        "issue": "https://github.com/vive-code-lang/vive/issues/103"
       },
       {
         "case": [
@@ -829,7 +867,8 @@
         ],
         "baseline": "cpp",
         "min_paired_ratio": 1.3476842474118,
-        "max_paired_ratio": 1.4681936381151262
+        "max_paired_ratio": 1.4681936381151262,
+        "issue": "https://github.com/vive-code-lang/vive/issues/103"
       },
       {
         "case": [
@@ -839,7 +878,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.5510156466026268,
-        "max_paired_ratio": 1.634543913951908
+        "max_paired_ratio": 1.634543913951908,
+        "issue": "https://github.com/vive-code-lang/vive/issues/103"
       },
       {
         "case": [
@@ -849,7 +889,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.328033498676886,
-        "max_paired_ratio": 1.3559224857138017
+        "max_paired_ratio": 1.3559224857138017,
+        "issue": "https://github.com/vive-code-lang/vive/issues/292"
       },
       {
         "case": [
@@ -859,7 +900,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.614786545476835,
-        "max_paired_ratio": 1.676295254019092
+        "max_paired_ratio": 1.676295254019092,
+        "issue": "https://github.com/vive-code-lang/vive/issues/103"
       },
       {
         "case": [
@@ -869,7 +911,8 @@
         ],
         "baseline": "rust",
         "min_paired_ratio": 1.5018246558259027,
-        "max_paired_ratio": 1.7251602472633492
+        "max_paired_ratio": 1.7251602472633492,
+        "issue": "https://github.com/vive-code-lang/vive/issues/103"
       }
     ]
   },
@@ -960,5 +1003,18 @@
         "max_after_before": 1.0018233386633224
       }
     ]
+  },
+  "issue_routes": {
+    "hash-sparse-resize": "https://github.com/vive-code-lang/vive/issues/288",
+    "hash-word-drain-close": "https://github.com/vive-code-lang/vive/issues/289",
+    "hash-owner-refill": "https://github.com/vive-code-lang/vive/issues/290",
+    "deque-owner-lifetime": "https://github.com/vive-code-lang/vive/issues/291",
+    "deque-full-word-yield": "https://github.com/vive-code-lang/vive/issues/292"
+  },
+  "existing_issues": {
+    "99": "https://github.com/vive-code-lang/vive/issues/99",
+    "103": "https://github.com/vive-code-lang/vive/issues/103",
+    "125": "https://github.com/vive-code-lang/vive/issues/125",
+    "126": "https://github.com/vive-code-lang/vive/issues/126"
   }
 }
