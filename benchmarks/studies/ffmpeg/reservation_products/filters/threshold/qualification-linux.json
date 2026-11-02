@@ -1,0 +1,1063 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64, Clang 18. The process cohorts used CPU 80 and reported its sibling separately.",
+  "origins": [
+    "FFmpeg n8.1.1 Git",
+    "FFmpeg 8.1.1 official source"
+  ],
+  "archive": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-reservation-threshold-biquad-linux",
+  "jobs": 40,
+  "timed_processes": 320,
+  "rounds": 2,
+  "rows": [
+    {
+      "job": "git-gray-31x17-negative0-held0-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 10102.0
+        },
+        "native": {
+          "guest_instructions": 14472.0
+        },
+        "selected": {
+          "guest_instructions": 15732.0
+        },
+        "adaptive": {
+          "guest_instructions": 15817.0
+        },
+        "grouped": {
+          "guest_instructions": 14086.0
+        }
+      }
+    },
+    {
+      "job": "git-gray-31x17-negative0-held0-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14436.0
+        },
+        "native": {
+          "guest_instructions": 14439.0
+        },
+        "selected": {
+          "guest_instructions": 15415.0
+        },
+        "adaptive": {
+          "guest_instructions": 15500.0
+        },
+        "grouped": {
+          "guest_instructions": 13769.0
+        }
+      }
+    },
+    {
+      "job": "git-gray-31x17-negative5-held1-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 10072.0
+        },
+        "native": {
+          "guest_instructions": 14442.0
+        },
+        "selected": {
+          "guest_instructions": 15677.0
+        },
+        "adaptive": {
+          "guest_instructions": 15762.0
+        },
+        "grouped": {
+          "guest_instructions": 14031.0
+        }
+      }
+    },
+    {
+      "job": "git-gray-31x17-negative5-held1-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14406.0
+        },
+        "native": {
+          "guest_instructions": 14409.0
+        },
+        "selected": {
+          "guest_instructions": 15360.0
+        },
+        "adaptive": {
+          "guest_instructions": 15445.0
+        },
+        "grouped": {
+          "guest_instructions": 13714.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-31x17-negative0-held0-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054,
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 12748.0
+        },
+        "native": {
+          "guest_instructions": 15003.0
+        },
+        "selected": {
+          "guest_instructions": 18550.0
+        },
+        "adaptive": {
+          "guest_instructions": 19633.0
+        },
+        "grouped": {
+          "guest_instructions": 16785.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-31x17-negative0-held0-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 14923.0
+        },
+        "selected": {
+          "guest_instructions": 16242.0
+        },
+        "adaptive": {
+          "guest_instructions": 17325.0
+        },
+        "grouped": {
+          "guest_instructions": 14477.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-31x17-negative0-held0-upstream-scalar",
+      "units": 527,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14589.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-31x17-negative5-held1-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054,
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 12262.0
+        },
+        "native": {
+          "guest_instructions": 14517.0
+        },
+        "selected": {
+          "guest_instructions": 18495.0
+        },
+        "adaptive": {
+          "guest_instructions": 19578.0
+        },
+        "grouped": {
+          "guest_instructions": 16730.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-31x17-negative5-held1-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 14437.0
+        },
+        "selected": {
+          "guest_instructions": 16187.0
+        },
+        "adaptive": {
+          "guest_instructions": 17270.0
+        },
+        "grouped": {
+          "guest_instructions": 14422.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-31x17-negative5-held1-upstream-scalar",
+      "units": 527,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14336.0
+        }
+      }
+    },
+    {
+      "job": "git-gray-320x180-negative0-held0-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 90809.0
+        },
+        "native": {
+          "guest_instructions": 90859.0
+        },
+        "selected": {
+          "guest_instructions": 164336.0
+        },
+        "adaptive": {
+          "guest_instructions": 134996.0
+        },
+        "grouped": {
+          "guest_instructions": 109416.0
+        }
+      }
+    },
+    {
+      "job": "git-gray-320x180-negative0-held0-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 557129.0
+        },
+        "native": {
+          "guest_instructions": 557132.0
+        },
+        "selected": {
+          "guest_instructions": 161435.0
+        },
+        "adaptive": {
+          "guest_instructions": 132095.0
+        },
+        "grouped": {
+          "guest_instructions": 106515.0
+        }
+      }
+    },
+    {
+      "job": "git-gray-320x180-negative5-held1-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 90541.0
+        },
+        "native": {
+          "guest_instructions": 90591.0
+        },
+        "selected": {
+          "guest_instructions": 164302.0
+        },
+        "adaptive": {
+          "guest_instructions": 134962.0
+        },
+        "grouped": {
+          "guest_instructions": 109382.0
+        }
+      }
+    },
+    {
+      "job": "git-gray-320x180-negative5-held1-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 556861.0
+        },
+        "native": {
+          "guest_instructions": 556864.0
+        },
+        "selected": {
+          "guest_instructions": 161401.0
+        },
+        "adaptive": {
+          "guest_instructions": 132061.0
+        },
+        "grouped": {
+          "guest_instructions": 106481.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-320x180-negative0-held0-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200,
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 170250.0
+        },
+        "native": {
+          "guest_instructions": 170298.0
+        },
+        "selected": {
+          "guest_instructions": 286076.0
+        },
+        "adaptive": {
+          "guest_instructions": 205976.0
+        },
+        "grouped": {
+          "guest_instructions": 178416.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-320x180-negative0-held0-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 616012.0
+        },
+        "selected": {
+          "guest_instructions": 280615.0
+        },
+        "adaptive": {
+          "guest_instructions": 200515.0
+        },
+        "grouped": {
+          "guest_instructions": 172955.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-320x180-negative0-held0-upstream-scalar",
+      "units": 57600,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 616089.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-320x180-negative5-held1-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200,
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 169982.0
+        },
+        "native": {
+          "guest_instructions": 170030.0
+        },
+        "selected": {
+          "guest_instructions": 286042.0
+        },
+        "adaptive": {
+          "guest_instructions": 205942.0
+        },
+        "grouped": {
+          "guest_instructions": 178382.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-320x180-negative5-held1-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 615744.0
+        },
+        "selected": {
+          "guest_instructions": 280581.0
+        },
+        "adaptive": {
+          "guest_instructions": 200481.0
+        },
+        "grouped": {
+          "guest_instructions": 172921.0
+        }
+      }
+    },
+    {
+      "job": "git-gray16le-320x180-negative5-held1-upstream-scalar",
+      "units": 57600,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 602330.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-31x17-negative0-held0-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 9950.0
+        },
+        "native": {
+          "guest_instructions": 14320.0
+        },
+        "selected": {
+          "guest_instructions": 15580.0
+        },
+        "adaptive": {
+          "guest_instructions": 15665.0
+        },
+        "grouped": {
+          "guest_instructions": 13934.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-31x17-negative0-held0-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14284.0
+        },
+        "native": {
+          "guest_instructions": 14287.0
+        },
+        "selected": {
+          "guest_instructions": 15263.0
+        },
+        "adaptive": {
+          "guest_instructions": 15348.0
+        },
+        "grouped": {
+          "guest_instructions": 13617.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-31x17-negative5-held1-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 9920.0
+        },
+        "native": {
+          "guest_instructions": 14290.0
+        },
+        "selected": {
+          "guest_instructions": 15525.0
+        },
+        "adaptive": {
+          "guest_instructions": 15610.0
+        },
+        "grouped": {
+          "guest_instructions": 13879.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-31x17-negative5-held1-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 527,
+        "native": 527,
+        "selected": 527,
+        "adaptive": 527,
+        "grouped": 527
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14254.0
+        },
+        "native": {
+          "guest_instructions": 14257.0
+        },
+        "selected": {
+          "guest_instructions": 15208.0
+        },
+        "adaptive": {
+          "guest_instructions": 15293.0
+        },
+        "grouped": {
+          "guest_instructions": 13562.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-31x17-negative0-held0-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054,
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 12596.0
+        },
+        "native": {
+          "guest_instructions": 14851.0
+        },
+        "selected": {
+          "guest_instructions": 18398.0
+        },
+        "adaptive": {
+          "guest_instructions": 19481.0
+        },
+        "grouped": {
+          "guest_instructions": 16633.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-31x17-negative0-held0-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 14771.0
+        },
+        "selected": {
+          "guest_instructions": 16090.0
+        },
+        "adaptive": {
+          "guest_instructions": 17173.0
+        },
+        "grouped": {
+          "guest_instructions": 14325.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-31x17-negative0-held0-upstream-scalar",
+      "units": 527,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14437.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-31x17-negative5-held1-native",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054,
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 12110.0
+        },
+        "native": {
+          "guest_instructions": 14365.0
+        },
+        "selected": {
+          "guest_instructions": 18343.0
+        },
+        "adaptive": {
+          "guest_instructions": 19426.0
+        },
+        "grouped": {
+          "guest_instructions": 16578.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-31x17-negative5-held1-scalar",
+      "units": 527,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 1054,
+        "selected": 1054,
+        "adaptive": 1054,
+        "grouped": 1054
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 14285.0
+        },
+        "selected": {
+          "guest_instructions": 16035.0
+        },
+        "adaptive": {
+          "guest_instructions": 17118.0
+        },
+        "grouped": {
+          "guest_instructions": 14270.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-31x17-negative5-held1-upstream-scalar",
+      "units": 527,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 1054
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 14184.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-320x180-negative0-held0-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 90657.0
+        },
+        "native": {
+          "guest_instructions": 90707.0
+        },
+        "selected": {
+          "guest_instructions": 164184.0
+        },
+        "adaptive": {
+          "guest_instructions": 134844.0
+        },
+        "grouped": {
+          "guest_instructions": 109264.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-320x180-negative0-held0-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 556977.0
+        },
+        "native": {
+          "guest_instructions": 556980.0
+        },
+        "selected": {
+          "guest_instructions": 161283.0
+        },
+        "adaptive": {
+          "guest_instructions": 131943.0
+        },
+        "grouped": {
+          "guest_instructions": 106363.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-320x180-negative5-held1-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 90389.0
+        },
+        "native": {
+          "guest_instructions": 90439.0
+        },
+        "selected": {
+          "guest_instructions": 164150.0
+        },
+        "adaptive": {
+          "guest_instructions": 134810.0
+        },
+        "grouped": {
+          "guest_instructions": 109230.0
+        }
+      }
+    },
+    {
+      "job": "official-gray-320x180-negative5-held1-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 57600,
+        "native": 57600,
+        "selected": 57600,
+        "adaptive": 57600,
+        "grouped": 57600
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 556709.0
+        },
+        "native": {
+          "guest_instructions": 556712.0
+        },
+        "selected": {
+          "guest_instructions": 161249.0
+        },
+        "adaptive": {
+          "guest_instructions": 131909.0
+        },
+        "grouped": {
+          "guest_instructions": 106329.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-320x180-negative0-held0-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200,
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 170098.0
+        },
+        "native": {
+          "guest_instructions": 170146.0
+        },
+        "selected": {
+          "guest_instructions": 285924.0
+        },
+        "adaptive": {
+          "guest_instructions": 205824.0
+        },
+        "grouped": {
+          "guest_instructions": 178264.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-320x180-negative0-held0-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 615860.0
+        },
+        "selected": {
+          "guest_instructions": 280463.0
+        },
+        "adaptive": {
+          "guest_instructions": 200363.0
+        },
+        "grouped": {
+          "guest_instructions": 172803.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-320x180-negative0-held0-upstream-scalar",
+      "units": 57600,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 615937.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-320x180-negative5-held1-native",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200,
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 169830.0
+        },
+        "native": {
+          "guest_instructions": 169878.0
+        },
+        "selected": {
+          "guest_instructions": 285890.0
+        },
+        "adaptive": {
+          "guest_instructions": 205790.0
+        },
+        "grouped": {
+          "guest_instructions": 178230.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-320x180-negative5-held1-scalar",
+      "units": 57600,
+      "unit": "four-input pixels",
+      "complete_qualification_bytes": {
+        "native": 115200,
+        "selected": 115200,
+        "adaptive": 115200,
+        "grouped": 115200
+      },
+      "arms": {
+        "native": {
+          "guest_instructions": 615592.0
+        },
+        "selected": {
+          "guest_instructions": 280429.0
+        },
+        "adaptive": {
+          "guest_instructions": 200329.0
+        },
+        "grouped": {
+          "guest_instructions": 172769.0
+        }
+      }
+    },
+    {
+      "job": "official-gray16le-320x180-negative5-held1-upstream-scalar",
+      "units": 57600,
+      "unit": "upstream wrong-output pixels",
+      "complete_qualification_bytes": {
+        "stock": 115200
+      },
+      "arms": {
+        "stock": {
+          "guest_instructions": 602178.0
+        }
+      }
+    }
+  ],
+  "original_inputs": {
+    "planes": 32,
+    "visible_bytes": 1395048,
+    "framesync_shapes": 8
+  },
+  "grouped_issuer": {
+    "revision": "856c1e5f22d70ff896490c033ebfb11f2ea726a2",
+    "public_alias": "217c82c0",
+    "identical_imported_files": 156
+  },
+  "nehalem": {
+    "qemu": "qemu-x86_64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)",
+    "guest": "Nehalem",
+    "rows": {
+      "git-nehalem-outputs": {
+        "adaptive": {
+          "cpuid_avx": 0,
+          "cpuid_avx2": 0,
+          "complete_shapes": 8,
+          "complete_output_bytes": 348762,
+          "native_equal": true
+        },
+        "grouped": {
+          "cpuid_avx": 0,
+          "cpuid_avx2": 0,
+          "complete_shapes": 8,
+          "complete_output_bytes": 348762,
+          "native_equal": true
+        }
+      },
+      "official-nehalem-outputs": {
+        "adaptive": {
+          "cpuid_avx": 0,
+          "cpuid_avx2": 0,
+          "complete_shapes": 8,
+          "complete_output_bytes": 348762,
+          "native_equal": true
+        },
+        "grouped": {
+          "cpuid_avx": 0,
+          "cpuid_avx2": 0,
+          "complete_shapes": 8,
+          "complete_output_bytes": 348762,
+          "native_equal": true
+        }
+      }
+    },
+    "scope": "CPUID plus complete public-program output, side data and releases for the eight historical inputs. No emulator time or instruction total is used."
+  },
+  "scope": "Native whole process_frame guest Ir. The scalar FFmpeg gray16 odd-stride result is qualified against a separate wrong-output oracle. The Nehalem control reports only guest CPUID and complete frames."
+}

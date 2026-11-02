@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-port-threshold",
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/r45/threshold-zip-performance",
+    "title": "Registered four-input integer threshold and grouped row dispatch",
+    "metrics": [
+      "registered_process_frame_guest_Ir",
+      "native_and_checked_CPU_dispatch",
+      "complete_visible_planes",
+      "side_data_ownership_release",
+      "upstream_scalar_odd_stride_output",
+      "Nehalem_no_AVX_complete_frames"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/threshold/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/threshold/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/threshold/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original 31\u00d717 and 320\u00d7180 gray8/gray16 views exercise both ownership/stride histories. Stock, native repair, 205db467, adaptive 0b105c61 and grouped d79a6c24 are actual linked FFmpeg callbacks. Four upstream gray16 scalar jobs validate the original wrong output separately. Both source origins and the optional QEMU Nehalem fallback are qualified.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-threshold"
+      ]
+    }
+  }
+]

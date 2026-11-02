@@ -1,0 +1,201 @@
+{
+  "id": "threshold",
+  "title": "Four-input registered integer threshold callback",
+  "scope": "Eight captured gray8/gray16 conditions compare every FFFrameSync output, the 13-byte side-data copy, frame timestamp and releases. The deterministic generator reproduced all 1,395,048 bytes across 32 captured original input planes. Native CPU dispatch and a forced scalar control have separate job labels. The adaptive checked arm uses 0b105c61 with its admitted AVX2 Zip runtime. The grouped arm uses the d79a6c24 provider and the 156 imported Core inputs of 856c1e5f, which all match 217c82c0. Forced scalar selects FFmpeg\u2019s scalar DSP. The checked AVX2 provider independently dispatches on the host CPU. Optional Nehalem jobs verify zero guest AVX/AVX2 capabilities and all eight complete frames under QEMU. They report output qualification separately from native instruction counts.",
+  "default_jobs": [
+    "git-gray-31x17-negative5-held1-native"
+  ],
+  "arms": {
+    "git-stock": "git/stock/held",
+    "git-native": "git/native/held",
+    "git-selected": "git/selected/held",
+    "official-stock": "official/stock/held",
+    "official-native": "official/native/held",
+    "official-selected": "official/selected/held",
+    "git-adaptive": "git/adaptive/held",
+    "git-grouped": "git/grouped/held",
+    "official-adaptive": "official/adaptive/held",
+    "official-grouped": "official/grouped/held",
+    "cpu-flags": "cpu-flags"
+  },
+  "sources": {
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "205db467fe66843cbb6fbef0109f851cc6c25476",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/threshold/build.py",
+        "ports/ffmpeg/avfilter/threshold/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/threshold/native.patch",
+        "ports/ffmpeg/avfilter/threshold/pixels.vive",
+        "ports/ffmpeg/avfilter/threshold/threshold_adapter.h",
+        "ports/ffmpeg/avfilter/threshold/threshold_vive.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/aggregate/adelay-shared-02.patch",
+        "../sources/aggregate/adelay-shared-04.patch",
+        "../sources/aggregate/adelay-shared-05.patch",
+        "../sources/aggregate/asetrate-shared-10.patch",
+        "../sources/aggregate/freeze-shared-11.patch",
+        "../sources/aggregate/freeze-shared-12.patch",
+        "../sources/aggregate/freeze-shared-13.patch",
+        "../sources/aggregate/lumakey-shared-14.patch",
+        "../sources/aggregate/scdet-shared-18.patch",
+        "../sources/aggregate/threshold-shared-19.patch",
+        "../sources/aggregate/threshold.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "217c82c0"
+    },
+    "grouped": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "d79a6c2429c124f92748d952d424f997258d5735",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/threshold/build.py",
+        "ports/ffmpeg/avfilter/threshold/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/threshold/native.patch",
+        "ports/ffmpeg/avfilter/threshold/pixels.vive",
+        "ports/ffmpeg/avfilter/threshold/threshold_adapter.h",
+        "ports/ffmpeg/avfilter/threshold/threshold_vive.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/frontends/ffplay-background-shared-01.patch",
+        "../sources/frontends/threshold-grouped.patch"
+      ]
+    },
+    "adaptive-issuer": {
+      "issuer": "0b105c61"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/threshold",
+    "module": "avfilter.threshold.build",
+    "members": [
+      "libavfilter/vf_threshold",
+      "libavfilter/x86/vf_threshold_init"
+    ],
+    "actors": {
+      "stock": {
+        "source": "selected",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_THRESHOLD": 0
+        }
+      },
+      "native": {
+        "source": "selected",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_THRESHOLD": 0
+        }
+      },
+      "selected": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_THRESHOLD": 1
+        }
+      },
+      "adaptive": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_THRESHOLD": 1
+        },
+        "compiler": "adaptive-issuer",
+        "compiler_runtime": true
+      },
+      "grouped": {
+        "source": "grouped",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_THRESHOLD": 1
+        },
+        "compiler": "issuer"
+      }
+    },
+    "clients": {
+      "held": {
+        "file": "held.c",
+        "link_flags": [
+          "-Wl,--wrap=av_frame_copy_props"
+        ]
+      }
+    }
+  }
+}
