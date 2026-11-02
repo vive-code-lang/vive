@@ -1,0 +1,74 @@
+[
+  {
+    "id": "stdlib-utf8-borrowed-range-clocks",
+    "source": "core/bench/utf8-borrow/ranges.vive",
+    "title": "Complete borrowed UTF-8 range requests",
+    "metrics": [
+      "paired complete-request elapsed time",
+      "complete range result digest"
+    ],
+    "evidence": [
+      "97c0af5f5:core/bench/utf8-borrow/ranges.vive",
+      "benchmarks/studies/stdlib/utf8_borrowed_ranges/original.json.gz",
+      "90c24ba52:core/bench/utf8-borrow/results/elapsed.tsv"
+    ],
+    "cases": [],
+    "scope": "Validates 65,536 immutable ASCII or mixed UTF-8 bytes once, then executes 64 or 4,096 range/split queries. Compares the raw checked view with an owning checked string, Rust str and Clang++/ICU in two 32-byte-separated link placements. The complete original tape contains 24 cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_borrowed_ranges/run.py",
+        "clocks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-borrowed-range-instructions",
+    "source": "core/bench/utf8-borrow/ranges.vive",
+    "title": "Borrowed UTF-8 validation and range-loop instruction counts",
+    "metrics": [
+      "guest instructions within vive_ranges and range_loop",
+      "complete range result digest"
+    ],
+    "evidence": [
+      "97c0af5f5:core/bench/utf8-borrow/ranges.vive",
+      "benchmarks/studies/stdlib/utf8_borrowed_ranges/original.json.gz",
+      "90c24ba52:core/bench/utf8-borrow/results/instructions.tsv"
+    ],
+    "cases": [],
+    "scope": "Runs the original borrowed checked, Rust and Clang++/ICU providers on 64 and 65,536 ASCII or mixed bytes. Counts the whole validation-plus-queries export and its isolated query loop, checking the complete digest and the enclosing call edge.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_borrowed_ranges/run.py",
+        "borrowed"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-utf8-owned-range-instructions",
+    "source": "core/bench/utf8-view/ranges.vive",
+    "title": "Owning UTF-8 validation and range-loop instruction counts",
+    "metrics": [
+      "guest instructions within vive_ranges and range_loop",
+      "complete range result digest"
+    ],
+    "evidence": [
+      "97c0af5f5:core/bench/utf8-view/ranges.vive",
+      "benchmarks/studies/stdlib/utf8_borrowed_ranges/original.json.gz",
+      "90c24ba52:core/bench/utf8-view/results/instructions.tsv"
+    ],
+    "cases": [],
+    "scope": "Runs the matched owning checked, Rust and Clang++/ICU controls on the same eight byte/query geometries. Counts validation, owning construction and drop within the whole export and checks the independently marked query loop against its enclosing edge.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/utf8_borrowed_ranges/run.py",
+        "owned"
+      ]
+    }
+  }
+]
