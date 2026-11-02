@@ -17,6 +17,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from model import HERE, ROOT, PORT, cache_path
 import sibling_ticks
 sys.path[:0] = [str(PORT),str(ROOT)]
+from benchmarks.process_memory import RssLauncher, rss_bytes
 
 
 class Products:
@@ -72,7 +73,7 @@ def write_pipe(stream, data):
         pass
 
 
-def execute(command, output, stdin=None, sibling=None):
+def execute(command, output, stdin=None, sibling=None, *, process_group=False):
     argv = [str(a) for a in command]
 
     def expired(signum, frame):
@@ -85,14 +86,17 @@ def execute(command, output, stdin=None, sibling=None):
             before = sibling_ticks.sample(sibling)
             start = perf_counter_ns()
             child = subprocess.Popen(argv, stdin=subprocess.PIPE if stdin is not None else None,
-                                     stdout=out, stderr=err)
+                                     stdout=out, stderr=err, start_new_session=process_group)
             writer = Thread(target=write_pipe,args=(child.stdin,stdin)) if stdin is not None else None
             if writer:
                 writer.start()
             try:
                 _,status,usage = os.wait4(child.pid,0)
             except TimeoutError:
-                child.kill()
+                if process_group:
+                    os.killpg(child.pid, signal.SIGKILL)
+                else:
+                    child.kill()
                 _,status,_ = os.wait4(child.pid,0)
                 child.returncode=os.waitstatus_to_exitcode(status)
                 raise
@@ -110,11 +114,16 @@ def execute(command, output, stdin=None, sibling=None):
             raise RuntimeError(f"{argv} exited {child.returncode}\n{err.read().decode(errors='replace')}")
     user_ns=round(usage.ru_utime*1e9)
     system_ns=round(usage.ru_stime*1e9)
-    rss=usage.ru_maxrss*(1 if sys.platform=='darwin' else 1024)
+    rss=rss_bytes(usage.ru_maxrss)
     return dict(wall_ns=elapsed,child_cpu_ns=user_ns+system_ns,user_ns=user_ns,system_ns=system_ns,
                 max_rss_bytes=rss,stdout_bytes=output.stat().st_size,
                 voluntary_switches=usage.ru_nvcsw,involuntary_switches=usage.ru_nivcsw,
                 **sibling_ticks.delta(sibling,before,after))
+
+
+def native_peak(launcher, command, output, stdin):
+    execute(launcher.command(command), output, stdin, process_group=True)
+    return launcher.peak_bytes()
 
 
 def summarize(samples, reference, units, operation_units=None):
@@ -155,6 +164,8 @@ def main():
                         help='override a named external historical media fixture')
     parser.add_argument('--artifacts', type=Path, help='retain samples and inputs in a new directory')
     parser.add_argument('--cpu', type=int, help='pin the receiver and child commands to a Linux CPU')
+    parser.add_argument('--rss-control', action='store_true', help='measure the qualification and timed commands from a small native launcher after the paired rounds')
+    parser.add_argument('--cc', default=os.environ.get('CC', 'cc'), help='C compiler for the optional RSS launcher')
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error('--rounds must be positive')
@@ -168,6 +179,7 @@ def main():
         folder = args.artifacts.resolve() if args.artifacts else Path(temp).resolve()
         if args.artifacts:
             folder.mkdir(parents=True)
+        launcher = RssLauncher(temp, args.cc) if args.rss_control else None
         jobs,scope = RECIPES[args.case](products,folder)
         if args.job:
             missing = set(args.job) - {job.name for job in jobs}
@@ -218,6 +230,19 @@ def main():
             records.append(dict(name=job.name, units=job.units,unit=job.unit, samples=samples,
                 reference=baseline, qualification_bytes=qualified_bytes, first_qualification=first_qualification, medians=summarize(samples,baseline,job.units,job.operation_units),
                 commands={arm:[str(a).replace(str(folder),'$RUN') for a in cmd] for arm,cmd in commands.items()}))
+            if launcher:
+                peaks = {}
+                for arm, command in commands.items():
+                    grade = (job.qualification or commands)[arm]
+                    grade_peak = native_peak(launcher, grade, qualified[arm], stdin.get(arm))
+                    if job.observe(observed[arm]) != reference:
+                        raise RuntimeError(f'{job.name}: {arm} RSS control output differs from the qualified observation')
+                    timed_peak = grade_peak
+                    if grade != command or job.discard_timed_stdout:
+                        destination = Path(os.devnull) if job.discard_timed_stdout else output[arm]
+                        timed_peak = native_peak(launcher, command, destination, stdin.get(arm))
+                    peaks[arm] = {'qualification': grade_peak, 'timed_command': timed_peak}
+                records[-1]['native_peak_rss_bytes'] = peaks
             if job.operation_units:
                 records[-1]['operation_units']=job.operation_units
             if job.stdin_files:
@@ -226,7 +251,8 @@ def main():
         report = dict(case=args.case, scope=scope, machine=platform.machine(), system=platform.system(),
             suite_revision=((ROOT/'revision').read_text().strip() if (ROOT/'revision').is_file() else
                             subprocess.check_output(['git','-C',ROOT,'rev-parse','HEAD'],text=True).strip()),
-            products=products.used, cpu=args.cpu, warmups=args.warmups, jobs=records)
+            products=products.used, cpu=args.cpu, warmups=args.warmups, jobs=records,
+            rss_observer='Python-launched child wait4. Small Linux children can inherit the launcher memory high-water mark.')
         if args.artifacts:
             (folder/'report.json').write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report,indent=2))

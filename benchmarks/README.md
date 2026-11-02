@@ -51,6 +51,8 @@ Use `coverage` to find the benchmark behind an earlier performance result. Its `
 
 Registered application studies run the real program or its public API. Their guides name the pinned upstream sources, preparation steps and workload selectors. [FFmpeg product studies](studies/ffmpeg/README.md) · [DefraDB product studies](studies/defradb/README.md)
 
+Some historical studies collect peak resident memory with Python's `wait4`. On Linux, changing the launcher's resident memory can change the recorded peak of the same small program. Use `--rss-control` in the FFmpeg product and Surface declaration studies for an independent measurement. For any other original command, build the launcher with `cc -O2 benchmarks/native/rss_launcher.c -o /tmp/vive-rss`, then run `/tmp/vive-rss REPORT PROGRAM [ARG ...]`. The launcher preserves the program's output and exit status and writes its observed peak to `REPORT` in KiB on Linux or bytes on macOS. [Measured launcher effect](studies/ffmpeg/diagnostics/process-rss.json.gz)
+
 ## What the timer measures
 
 The same C++ host resolves each implementation's native ABI. Corpus generation, library loading, warmup and independent checks run outside the clock. The timed loop consumes observable results. The compaction ABI includes its private allocation, copy and release. The DefraDB policy cases start with the borrowed frames already prepared. Each case README names the larger execution stages excluded from its timing.

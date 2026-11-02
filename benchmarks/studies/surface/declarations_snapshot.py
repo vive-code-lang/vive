@@ -13,6 +13,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from benchmarks.measure import host
+from benchmarks.process_memory import rss_bytes
 from benchmarks.studies.surface.artifacts.stage import (
     DECLARATION_CANDIDATE, DECLARATION_PARENT, ROOT, ensure_binaries, stage,
 )
@@ -49,7 +50,6 @@ def observe(sources, lake, blocks, rss_control=False, cc="cc"):
     rows = []
     summary = {}
     qualified = {}
-    rss_unit_bytes = 1 if platform.system() == "Darwin" else 1024
     for name, fixture in fixtures.items():
         arms = commands(candidate, parent_cli, lean, fixture)
         all_commands[name] = dict(arms)
@@ -67,7 +67,7 @@ def observe(sources, lake, blocks, rss_control=False, cc="cc"):
                 if stdout != expected.setdefault(kind, stdout):
                     raise ValueError(f"{name}: {arm} returned different {kind} bytes")
                 rows.append({"fixture": name, "arm": arm, "block": block, "position": position,
-                             "elapsed_ns": elapsed, "peak_rss_bytes": usage.ru_maxrss * rss_unit_bytes,
+                             "elapsed_ns": elapsed, "peak_rss_bytes": rss_bytes(usage.ru_maxrss),
                              "stdout_bytes": len(stdout.encode())})
         snapshot = json.loads(expected["snapshot"])
         source_envelope = json.loads(expected["sources"])

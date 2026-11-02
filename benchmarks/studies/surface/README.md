@@ -15,7 +15,7 @@ Build the normal tools with `lake build vive declarations nativeC` in `core/` be
 | Workload | Study IDs (each starts with `surface-`) | Measurement |
 | --- | --- | --- |
 | Frontend and imports | `frontend`, `module-edits`, `inference` | Parser, checker and lowering time, fresh graph loads, changed revisions and public interfaces |
-| Provider and public commands | `provider`, `provider-edits`, `exports`, `byte-batch` | Per-child wall time, CPU and peak RSS, generated C and linked/object sizes |
+| Provider and public commands | `provider`, `provider-edits`, `exports`, `byte-batch` | Per-child wall time, CPU and Python-launched peak RSS, generated C and linked/object sizes |
 | Representation | `layouts`, `slot-pressure`, `terminal-sharing`, `av1` | Admission, generated locals, cleanup blocks, Core/C/object bytes and original header-call time |
 | Source and editing | `authoring`, `edits`, `byte-spelling`, `context-delivery` | Complete source, validated requests/replies, context selection and source reconstruction |
 | Module authoring | `module-forwarders`, `resource-forwarders`, `module-outcomes`, `outcome-routing`, `outcome-products` | Matched complete source at different client counts, and a conditional bound for making shared policy declarations free |

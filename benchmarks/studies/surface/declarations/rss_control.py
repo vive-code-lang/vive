@@ -1,26 +1,20 @@
 """Compare wait4 measurements of identical commands from Python and a native launcher."""
 import os
-from pathlib import Path
-import platform
-import subprocess
 from tempfile import TemporaryDirectory
+
+from benchmarks.process_memory import RssLauncher, rss_bytes
 
 
 def measure_footprints(measure, commands, qualified, cc):
-    unit = 1 if platform.system() == "Darwin" else 1024
     with TemporaryDirectory(prefix="vive-declaration-rss-") as scratch:
-        directory = Path(scratch)
-        launcher = directory / "child-rss"
-        result = directory / "rss.txt"
-        subprocess.run([cc, "-O2", Path(__file__).with_name("rss_launcher.c"), "-o", launcher], check=True)
+        launcher = RssLauncher(scratch, cc)
 
         def peak(command, expected, native):
-            argv = [launcher, result, *command] if native else command
+            argv = launcher.command(command) if native else command
             status, stdout, stderr, usage = measure(argv)
             if status or stderr or stdout != expected:
                 raise RuntimeError(f"RSS control returned different output for {command}: {stderr}")
-            value = int(result.read_text()) if native else usage.ru_maxrss
-            return value * unit
+            return launcher.peak_bytes() if native else rss_bytes(usage.ru_maxrss)
 
         native_peaks = {
             fixture: {
@@ -31,7 +25,7 @@ def measure_footprints(measure, commands, qualified, cc):
         }
         cursor = commands["cursor"]
         probes = {
-            "empty": (["/bin/true"], ""),
+            "empty": (["true"], ""),
             "public": (cursor["candidate-public"], qualified["cursor"]["public"]),
             "snapshot": (cursor["compiled-snapshot"], qualified["cursor"]["snapshot"]),
         }
