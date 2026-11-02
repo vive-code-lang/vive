@@ -17,13 +17,17 @@ FIXTURE = 'core/tests/integration/checked_optimizer/accesses.vive'
 CASES = {
     'record-field': (FIXTURE, 'record_field', 'record_field'),
     'record-margin': (FIXTURE, 'record_margin', 'record_margin'),
+    'weakening-loop': (FIXTURE, 'weakening_loop', 'weakening_loop'),
+    'word-only': (FIXTURE, 'word_distance', 'word_distance'),
+    'chained-field': (FIXTURE, 'chained_field', 'chained_field'),
+    'limited-loop': ('core/bench/optimizer/remaining-bounds/limits.vive', 'limited', 'limited'),
     'png-copy': ('ports/ffmpeg/png_encode.vive', 'png_encode_copy_row', 'png_encode_row'),
 }
 
 
 def compare(args, out):
     cases = CASES
-    module, metric = 'DistancePass', 'certificates'
+    module, metric = 'DistancePass', 'checks_proved'
     if args.stage == 'identity':
         cases = {'record-field': CASES['record-field'], 'png-copy': CASES['png-copy'],
                  'record-copy-join': (FIXTURE, 'record_copy_join', 'record_copy_join'),
@@ -42,8 +46,12 @@ def compare(args, out):
     if 'pass' in phases:
         source = (HERE / (module + '.lean')).read_text()
         for arm, core in cores.items():
+            dependencies = {}
+            if module == 'DistancePass':
+                observer = 'GapObserver' if (core/'Vive/Core/Difference/Plan.lean').is_file() else 'HistoricalGapObserver'
+                dependencies['GapObserver'] = (HERE / (observer + '.lean')).read_text()
             actors[arm] = build(args.cache / args.stage / arm, core, package=f'{args.stage}_benchmark',
-                                module=module, program=module[0].lower()+module[1:], source=source, lake=args.lake)
+                                module=module, program=module[0].lower()+module[1:], source=source, lake=args.lake, dependencies=dependencies)
     if args.prepare_only:
         return {arm: str(actor) for arm, actor in actors.items()}
     if args.cpu is not None:
@@ -79,13 +87,20 @@ def compare(args, out):
                                             else subprocess.DEVNULL)
                     elapsed = time.perf_counter_ns() - start
                     score_per_round = None
+                    stats = {}
                     if phase == 'pass':
-                        elapsed, score = map(int, result.stdout.split())
+                        timing, observed, *counters = result.stdout.decode().split()
+                        elapsed, score = int(timing), int(observed)
+                        if module == 'DistancePass':
+                            edges, visits = map(int, counters[:2])
+                            sites = [] if counters[2] == '-' else list(map(int, counters[2].split(',')))
+                            stats = dict(proved_pcs=sites, projected_edges=edges if edges >= 0 else None,
+                                         worklist_visits=visits if visits >= 0 else None)
                         score_per_round = score // rounds
                         elapsed /= rounds
                     values[arm] = elapsed
                     rows.append(dict(case=case, phase=phase, arm=arm, trial=trial, ns=elapsed,
-                                     **{metric: score_per_round}))
+                                     **{metric: score_per_round}, **stats))
                 if trial:
                     ratios.append(values['after'] / values['before'])
             cells.append(dict(case=case, phase=phase, median_ratio=statistics.median(ratios),

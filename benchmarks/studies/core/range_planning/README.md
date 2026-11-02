@@ -75,7 +75,9 @@ that collects presence bits in a UInt64 for frames up to 64 slots. Use
 
 ## Unsigned distance analysis
 
-Compare two prepared Core trees with the same fixtures. The pass clock starts after checking the source and times repeated native calls to `Remaining.analyze`. It also reports the number of retained certificates. The compiler clock includes process startup, checking, optimization, rendering and exit. Both issuer binaries are staged at matching directory depths before timing, since checkout placement can affect process launch on macOS. The tagged record selects two-, four- or eight-byte fields at one cursor. The margin case consumes four bytes after two different guards meet. The PNG control uses the real copy helper for the pass clock and the public row entry for complete export.
+Compare prepared Core revisions on the same normalized checked procedure. The isolated clock times the shipping bounds planner and counts proved accesses. It supplies every indexed access as a demand. The production pipeline first removes sites already handled by cheap checks. For revisions with the shared solver, the report also records projected CFG edges and worklist visits. Historical issuers report their own proved sites and leave unavailable counters empty. The complete-export clock includes startup, checking, optimization and rendering and uses matched executable layouts.
+
+The cases cover tagged record widths, a joined margin, two chained scalar guards, the real PNG row-copy helper, a branch-selected loop limit, and a loop whose initial 4,096-byte margin can run out. The last case measures widening and must retain the exit check.
 
 ```sh
 ./benchmarks/bench study core-indexed-range-planning -- --stage distance \

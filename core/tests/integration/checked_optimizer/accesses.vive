@@ -222,3 +222,59 @@ read:
   bytes.load out data field ?
   return ok
 end
+
+# Independent guards bound two adjacent distances in a record. Together they
+# leave eight bytes after advancing the original index by four.
+proc chained_field in data:bytes index:word middle:word out?:word ok = out err =
+  locals limit:word first:word second:word
+  bytes.len limit data
+  le index middle ?
+  sub first middle index
+  le 4 first ?
+  le middle limit ?
+  sub second limit middle
+  le 8 second ?
+  add index index 4
+  bytes.read out data index u64le ?
+  return ok
+end
+
+# The required width is established through a register comparison.
+proc register_guard in data:bytes index:word required:word out?:word ok = out err =
+  locals limit:word room:word
+  bytes.len limit data
+  le index limit ?
+  sub room limit index
+  le 8 required ?
+  le required room ?
+  bytes.read out data index u64le ?
+  return ok
+end
+
+# A large initial margin shrinks on every trip. The exit can be out of range.
+proc weakening_loop in data:bytes index:word count:word out?:word ok = out err =
+  locals limit:word room:word
+  bytes.len limit data
+  le index limit ?
+  sub room limit index
+  le 4096 room ?
+loop:
+  eq count 0 -> field next
+next:
+  add index index 1
+  sub count count 1
+  jump loop
+field:
+  bytes.read out data index u64le ?
+  return ok
+end
+
+proc word_distance in low:word high:word threshold:word out?:word ok = out err =
+  locals difference:word
+  le low high ?
+  sub difference high low
+  le 4 threshold ?
+  le threshold difference ?
+  set out difference
+  return ok
+end
