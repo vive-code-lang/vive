@@ -1,0 +1,127 @@
+{
+  "id": "subtitle-movtext-tables",
+  "title": "MOV Text font and style tables during decoder open and close",
+  "scope": "The original registered mOV Text font and style tables during decoder open and close. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls.",
+  "arms": {
+    "native-fixed": "native-fixed/resident",
+    "native-open": "native-open/resident",
+    "previous-renderer": "previous-renderer/resident",
+    "tables": "tables/resident"
+  },
+  "default_jobs": [
+    "tx3g"
+  ],
+  "compiler": "compiler",
+  "sources": {
+    "compiler": {
+      "issuer": "167ae8b2"
+    },
+    "movtext-table": {
+      "shared": "subtitles/movtext-table-movtext",
+      "port": "movtext"
+    },
+    "movtext-render": {
+      "shared": "subtitles/movtext-render-movtext",
+      "port": "movtext"
+    }
+  },
+  "original_clients": {
+    "official": {
+      "native-fixed": {
+        "resident": "official/native-fixed/resident"
+      },
+      "previous-renderer": {
+        "resident": "official/previous-renderer/resident"
+      },
+      "tables": {
+        "resident": "official/tables/resident"
+      },
+      "native-open": {
+        "resident": "official/native-open/resident"
+      }
+    },
+    "git": {
+      "native-fixed": {
+        "resident": "git/native-fixed/resident"
+      },
+      "previous-renderer": {
+        "resident": "git/previous-renderer/resident"
+      },
+      "tables": {
+        "resident": "git/tables/resident"
+      },
+      "native-open": {
+        "resident": "git/native-open/resident"
+      }
+    }
+  },
+  "registration": {
+    "clients": {
+      "resident": {
+        "file": "movtext-frame.c"
+      }
+    },
+    "profiles": {
+      "native-fixed": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextdec"
+            ],
+            "patches": [
+              "../bindings/movtext-frame-grade-native-movtextdec.patch"
+            ]
+          }
+        ]
+      },
+      "native-open": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextdec"
+            ],
+            "patches": [
+              "../bindings/movtext-table-table-open-movtextdec.patch"
+            ],
+            "providers": [
+              "movtext-table"
+            ]
+          }
+        ]
+      },
+      "previous-renderer": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextdec"
+            ],
+            "patches": [
+              "../bindings/movtext-render-movtextdec.patch"
+            ],
+            "providers": [
+              "movtext-render"
+            ]
+          }
+        ]
+      },
+      "tables": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextdec"
+            ],
+            "patches": [
+              "../bindings/movtext-table-movtextdec.patch"
+            ],
+            "providers": [
+              "movtext-table"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "default_counters": [
+    "tx3g"
+  ]
+}

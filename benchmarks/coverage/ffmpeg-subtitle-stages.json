@@ -180,5 +180,31 @@
         "subtitle-movtext-render"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-subtitle-movtext-tables",
+    "source": "FFmpeg registered MOV Text font and style tables during decoder open and close",
+    "title": "MOV Text font and style tables during decoder open and close",
+    "metrics": [
+      "guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-tables/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-tables/cases.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-tables/original-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/movtext-tables/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/README.md"
+    ],
+    "cases": [],
+    "scope": "The original registered mOV Text font and style tables during decoder open and close. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls. The archived release and Git-origin programs were independently rerun.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "subtitle-movtext-tables"
+      ]
+    }
   }
 ]
