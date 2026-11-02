@@ -156,7 +156,7 @@ def borrowed_product(args, role, output, timed):
            *flags, SOURCE / "constituent.rs", "-o", output / "subject"], env=env)
 
 
-def framed_product(args, role, output, timed):
+def framed_sources(args, role, output):
     stage = "held" if role in ("cpp", "rust") else "tail" if role == "small16" else role
     unit = export(args, stage, "c").decode()
     extra = []
@@ -174,6 +174,11 @@ def framed_product(args, role, output, timed):
     body.write_text(unit)
     # The original five C-frame products all linked the selected runtime header.
     runtime = source_tree(args, role if role in FROZEN else "selected") / "runtime"
+    return body, runtime, extra
+
+
+def framed_product(args, role, output, timed):
+    body, runtime, extra = framed_sources(args, role, output)
     client = SOURCE / "constituent.c"
     if timed:
         host = output / "clock-host.c"

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "stdlib-byte-order-warmed-fields",
+    "source": "benchmarks/studies/stdlib/byte_order_fields/source/warm.c",
+    "title": "Individually marked byte comparisons across length and mismatch position",
+    "metrics": [
+      "guest instructions per 32 warmed comparisons",
+      "residual guest instructions in the program-termination dump",
+      "paired native nanoseconds per comparison"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/byte_order_fields/original.json.gz",
+      "benchmarks/studies/stdlib/byte_order_fields/source/warm.c",
+      "benchmarks/studies/defradb/regolith_order/source/control.cpp",
+      "benchmarks/studies/defradb/regolith_order/source/control.rs"
+    ],
+    "cases": [],
+    "scope": "Thirteen byte lengths and five comparison outcomes yield 61 named fields. Each original child warms its three-byte-offset views, marks 32 calls, then checks all results. Four source roles in forward and reverse order produce 488 named counters and eight residual termination dumps. Frozen C exports, Rust and Clang++ can run the same complete input and a separate paired native clock.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/byte_order_fields/run.py"
+      ]
+    }
+  }
+]
