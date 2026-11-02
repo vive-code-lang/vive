@@ -9,12 +9,10 @@ pub unsafe extern "C" fn rust_video_bmp_palette(
 ) -> bool {
     if !admitted([read(source, source_size), write(target, target_size)]) ||
         format != 10 || source_size < 1024 || target_size < 1078 { return false; }
-    let input = std::slice::from_raw_parts(source, 1024);
-    let output = std::slice::from_raw_parts_mut(target.add(54), 1024);
-    for (src, dst) in input.chunks_exact(4).zip(output.chunks_exact_mut(4)) {
-        let bytes = [src[0], src[1], src[2], src[3]];
-        let color = if big_endian == 0 { u32::from_le_bytes(bytes) } else { u32::from_be_bytes(bytes) };
-        dst.copy_from_slice(&(color & 0x00ff_ffff).to_le_bytes());
+    for index in 0..256 {
+        let raw = source.cast::<u32>().add(index).read_unaligned();
+        let color = if big_endian == 0 { u32::from_le(raw) } else { u32::from_be(raw) };
+        target.add(54).cast::<u32>().add(index).write_unaligned((color & 0x00ff_ffff).to_le());
     }
     true
 }
