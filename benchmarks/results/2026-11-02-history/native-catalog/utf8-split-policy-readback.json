@@ -1,0 +1,122 @@
+{
+  "previous_ledger_revision": "babf9e9751f72302a50c8540d32afbba4f237aa1",
+  "new_source_and_raw_revision": "79e571d68426041a134a46443de326d126839cd0",
+  "layout_diagnosis_revision": "97f646e543f5267812d1da9afddd7e30ebab5f2e",
+  "raw_files": {
+    "m5": {
+      "a": "benchmarks/results/2026-11-02-history/evidence/stdlib/text/split-policies/m5-20261102.json.gz",
+      "b": "benchmarks/results/2026-11-02-history/evidence/stdlib/text/split-policies/m5-7112026.json.gz"
+    },
+    "xeon": {
+      "a": "benchmarks/results/2026-11-02-history/evidence/stdlib/text/split-policies/xeon-20261102.json.gz",
+      "b": "benchmarks/results/2026-11-02-history/evidence/stdlib/text/split-policies/xeon-7112026.json.gz"
+    }
+  },
+  "superseded_stock_series": [
+    "benchmarks/results/2026-11-02-history/measurements/stock-m5-20261102.json.gz",
+    "benchmarks/results/2026-11-02-history/measurements/stock-m5-7112026.json.gz",
+    "benchmarks/results/2026-11-02-history/measurements/stock-xeon-20261102.json.gz",
+    "benchmarks/results/2026-11-02-history/measurements/stock-xeon-7112026.json.gz"
+  ],
+  "new_inputs": [
+    "stdlib-utf8-rsplit-absent-65536",
+    "stdlib-utf8-rsplit-dense-byte-8192",
+    "stdlib-utf8-rsplit-late-65536",
+    "stdlib-utf8-rsplit-overlap-8192",
+    "stdlib-utf8-rsplit-terminator-absent-65536",
+    "stdlib-utf8-rsplit-terminator-dense-byte-8192",
+    "stdlib-utf8-rsplit-terminator-late-65536",
+    "stdlib-utf8-rsplit-terminator-overlap-8192",
+    "stdlib-utf8-rsplit-terminator-unicode-empty-4090",
+    "stdlib-utf8-rsplit-unicode-empty-4090",
+    "stdlib-utf8-split-terminator-absent-65536",
+    "stdlib-utf8-split-terminator-dense-byte-8192",
+    "stdlib-utf8-split-terminator-late-65536",
+    "stdlib-utf8-split-terminator-overlap-8192",
+    "stdlib-utf8-split-terminator-unicode-empty-4090"
+  ],
+  "regraded_inputs": [
+    "stdlib-utf8-contains-unicode",
+    "stdlib-utf8-find-late-two",
+    "stdlib-utf8-find-periodic-both-present",
+    "stdlib-utf8-find-periodic-miss",
+    "stdlib-utf8-matches",
+    "stdlib-utf8-matches-empty-unicode",
+    "stdlib-utf8-rfind-early-long",
+    "stdlib-utf8-rmatches",
+    "stdlib-utf8-rsplit-once",
+    "stdlib-utf8-rsplitn",
+    "stdlib-utf8-split-dense-byte",
+    "stdlib-utf8-split-dense-two",
+    "stdlib-utf8-split-inclusive",
+    "stdlib-utf8-split-once",
+    "stdlib-utf8-splitn"
+  ],
+  "case_host_rows": 4226,
+  "comparisons": 12678,
+  "slower_routes": 3029,
+  "untouched_previous_tsv_rows_identical": {
+    "native-catalog-hosts.tsv.gz": 4166,
+    "native-paired.tsv.gz": 12498
+  },
+  "new_case_host_rows": 30,
+  "replaced_case_host_rows": 30,
+  "new_comparisons": 90,
+  "replaced_comparisons": 90,
+  "independent_arm_medians": 480,
+  "independent_median_and_interval_estimates": 360,
+  "independent_two_seed_directions": 180,
+  "fresh_four_arm_blocks": 1440,
+  "fresh_timed_arm_samples": 5760,
+  "superseded_four_arm_blocks": 480,
+  "standing_four_arm_blocks": 75776,
+  "standing_timed_arm_samples": 303104,
+  "source_host_seed_records": 92,
+  "source_families": 23,
+  "distinct_source_files": 38,
+  "standing_stock_inputs": 1633,
+  "standing_supplemental_inputs": 480,
+  "supplemental_object_case_host_rows": 960,
+  "supplemental_kernel_host_object_pairs": 68,
+  "comparison_counts": {
+    "m5": {
+      "before": {
+        "unresolved": 2068,
+        "faster": 21,
+        "mixed": 5,
+        "slower": 19
+      },
+      "cpp": {
+        "slower": 484,
+        "unresolved": 791,
+        "faster": 832,
+        "mixed": 6
+      },
+      "rust": {
+        "unresolved": 932,
+        "faster": 490,
+        "slower": 689,
+        "mixed": 2
+      }
+    },
+    "xeon": {
+      "before": {
+        "unresolved": 2009,
+        "slower": 70,
+        "mixed": 6,
+        "faster": 28
+      },
+      "cpp": {
+        "slower": 796,
+        "faster": 927,
+        "unresolved": 388,
+        "mixed": 2
+      },
+      "rust": {
+        "slower": 971,
+        "faster": 643,
+        "unresolved": 499
+      }
+    }
+  }
+}
