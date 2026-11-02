@@ -1,0 +1,89 @@
+source = "core/bench/deque-index-shifts/workload.vive"
+procedure = "shift_owner"
+description = "deque-index-shifts historical shift_owner lifecycle"
+evidence = "core/bench/deque-index-shifts/README.md"
+cpp_symbol = "run_shift_owner"
+rust_symbol = "run_shift_owner"
+cpp = "benchmarks/cases/std_queue_common/shift.cpp"
+rust = "core/bench/deque-index-shifts/clock.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+
+[[cases]]
+name = "deque-index-shifts-owner-build-drop"
+shape = "build-drop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-remove-ends"
+shape = "remove-ends"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-remove-near-front"
+shape = "remove-near-front"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-remove-near-back"
+shape = "remove-near-back"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-remove-middle"
+shape = "remove-middle"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-remove-scattered"
+shape = "remove-scattered"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-insert-ends"
+shape = "insert-ends"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-insert-near-front"
+shape = "insert-near-front"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-insert-near-back"
+shape = "insert-near-back"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-insert-middle"
+shape = "insert-middle"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-index-shifts-owner-insert-scattered"
+shape = "insert-scattered"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

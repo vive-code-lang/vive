@@ -1,0 +1,39 @@
+source = "core/bench/compare-fifo/fifo_words.vive"
+procedure = "fifo_words_run"
+description = "compare-fifo historical fifo_words_run lifecycle"
+evidence = "core/bench/compare-fifo/README.md"
+cpp_symbol = "run_fifo_words"
+rust_symbol = "run_fifo_words"
+cpp = "core/bench/compare-fifo/controls.cpp"
+rust = "core/bench/compare-fifo/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "fifo-words-fill-drain"
+shape = "fill-drain"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "fifo-words-batch-256"
+shape = "batch-256"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16
+
+[[cases]]
+name = "fifo-words-window-1024"
+shape = "window-1024"
+unit = "input resident"
+units_per_call = 1280
+probe_calls = 16
+
+[[cases]]
+name = "fifo-words-early-drop"
+shape = "early-drop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

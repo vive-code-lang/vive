@@ -1,0 +1,84 @@
+import ring_slices.vive
+
+private proc fold_slice in span:slice<word> h:word ok = err =
+  locals i:word n:word item:ref<word> value:word
+  slice.len n span
+  set i 0
+more:
+  lt i n else done
+  slice.get item span i else refused
+  ref.word value item
+  drop item
+  mul h h 33
+  add h h value
+  add i i 1
+  jump more
+done:
+  return ok
+refused:
+  return err
+end
+
+# Fold words from both physical intervals. Every eighth operation commits a
+# prefix of the exposed range, like a callback returning partial progress.
+proc ring_walk_run in cap:word queries:word result?:word ok = result err =
+  locals vector:Vector<word> data:slice<word> a:slice<word> b:slice<word> i:word word:word pos:word count:word partial:word end:word n:word h:word seed:word
+  buffer.init vector cap else refused
+  set i 0
+fill:
+  lt i cap else ready
+  mul word i 2654435761
+  add word word 109
+  buffer.put vector word else bad_word
+  add i i 1
+  jump fill
+ready:
+  slice.open data vector 0 cap else bad_vector
+  set pos 0
+  set i 0
+  set h 7
+  set seed 11
+query:
+  lt i queries else finish
+  mul seed seed 1664525
+  add seed seed 1013904223
+  shr count seed 16
+  and count count 31
+  select.lt count cap count cap count
+  call ring_slices<word> data pos count a b else bad_data
+  slice.len n a
+  mul h h 33
+  add h h n
+  call fold_slice a h else bad_pair
+  call fold_slice b h else bad_pair
+  drop a
+  drop b
+  and partial i 7
+  eq partial 0 -> accept_prefix commit
+accept_prefix:
+  shr count count 1
+commit:
+  call ring_advance cap pos count end else bad_data
+  set pos end
+  drop end
+  add i i 1
+  jump query
+finish:
+  drop data
+  drop vector
+  mul result h 33
+  add result result pos
+  return ok
+bad_pair:
+  drop a
+  drop b
+bad_data:
+  drop data
+bad_vector:
+  drop vector
+refused:
+  return err
+bad_word:
+  drop word
+  jump bad_vector
+end

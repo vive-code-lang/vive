@@ -1,0 +1,58 @@
+source_builder = "source.py"
+providers = ["benchmarks/cases/std_queue_common/region.c"]
+support = ["benchmarks/cases/std_queue_common/region.c"]
+trusted_modules = ["benchmarks/cases/std_queue_common/region.vive"]
+source = "core/bench/linked-extract/cost.vive.in"
+procedure = "measure_extract"
+description = "linked-extract historical measure_extract lifecycle"
+evidence = "core/bench/linked-extract/README.md"
+cpp_symbol = "vive_measure_extract"
+rust_symbol = "vive_measure_extract"
+cpp = "core/bench/linked-extract/cost.cpp"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"region.hpp" = "benchmarks/cases/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/std_queue_common/region.rs"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+"src/stock.rs" = "core/bench/linked-extract/cost.rs"
+
+[[cases]]
+name = "list-extract-keep-all"
+shape = "keep-all"
+unit = "predicate visit"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "list-extract-extract-half"
+shape = "extract-half"
+unit = "predicate visit"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "list-extract-extract-all"
+shape = "extract-all"
+unit = "predicate visit"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "list-extract-stop-eight"
+shape = "stop-eight"
+unit = "predicate visit"
+units_per_call = 16
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "list-extract-one-of-eight"
+shape = "one-of-eight"
+unit = "predicate visit"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512

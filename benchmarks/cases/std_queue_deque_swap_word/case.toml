@@ -1,0 +1,69 @@
+source_builder = "source.py"
+source = "core/bench/deque-swap/workload.vive"
+procedure = "swap_word"
+description = "deque-swap historical swap_word lifecycle"
+evidence = "core/bench/deque-swap/README.md"
+cpp_symbol = "run_swap_word"
+rust_symbol = "run_swap_word"
+cpp = "benchmarks/cases/std_queue_common/swap.cpp"
+rust = "core/bench/deque-swap/clock.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+
+[[cases]]
+name = "deque-swap-word-build-drop"
+shape = "build-drop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-swap-word-opposite"
+shape = "opposite"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-swap-word-same"
+shape = "same"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-swap-word-remove-front"
+shape = "remove-front"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-swap-word-remove-back"
+shape = "remove-back"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-swap-word-remove-alternating"
+shape = "remove-alternating"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-swap-word-remove-ends"
+shape = "remove-ends"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-swap-word-refused"
+shape = "refused"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

@@ -1,0 +1,1277 @@
+[
+  {
+    "source": "core/bench/compare-fifo/measure.py",
+    "title": "FIFO ownership, batch drain, sliding window and early teardown",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/compare-fifo/RESULTS.md",
+      "core/bench/compare-fifo/results/ratios.tsv",
+      "core/bench/compare-fifo/results/allocations.tsv",
+      "core/bench/compare-fifo/api.vive",
+      "core/bench/compare-fifo/deque-api.vive"
+    ],
+    "cases": [
+      "fifo-words-fill-drain",
+      "fifo-words-batch-256",
+      "fifo-words-window-1024",
+      "fifo-words-early-drop",
+      "fifo-owners-fill-drain",
+      "fifo-owners-batch-256",
+      "fifo-owners-window-1024",
+      "fifo-owners-early-drop",
+      "fifo-ring-words-fill-drain",
+      "fifo-ring-words-batch-256",
+      "fifo-ring-words-window-1024",
+      "fifo-ring-words-early-drop",
+      "fifo-ring-owners-fill-drain",
+      "fifo-ring-owners-batch-256",
+      "fifo-ring-owners-window-1024",
+      "fifo-ring-owners-early-drop"
+    ],
+    "scope": "The original two-buffer FIFO and checked ring adapter receive identical inputs and run the same four schedules. Fill and early teardown use 256 residents; the batch crosses the 256-item boundary and the sliding case runs past the 1,024-item eviction threshold. All arms check the observed prefix. The archived allocation audit additionally traces every original payload release."
+  },
+  {
+    "source": "core/bench/deque-gap/measure.py",
+    "title": "Wrapped deque growth at four head positions",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-gap/RESULTS.md",
+      "core/bench/deque-gap/results/timings.tsv",
+      "core/bench/deque-gap/results/allocations.tsv",
+      "core/bench/deque-gap/shorter-ring/README.md",
+      "core/bench/deque-gap/shorter-ring/timings.tsv",
+      "core/bench/deque-gap/source-loops/README.md",
+      "core/bench/deque-gap/source-loops/timings.tsv",
+      "core/bench/deque-gap/CHECKED-GROWTH.md"
+    ],
+    "cases": [
+      "wrap-words-head-zero",
+      "wrap-words-head-quarter",
+      "wrap-words-head-half",
+      "wrap-words-head-three-quarters",
+      "wrap-owners-head-zero",
+      "wrap-owners-head-quarter",
+      "wrap-owners-head-half",
+      "wrap-owners-head-three-quarters"
+    ],
+    "scope": "The 256-resident word and owner queues rotate to each original head, grow once, then drain from opposite ends. The receipts retain comparisons with the earlier whole-procedure replacement, scalar loops and shorter-segment relocation."
+  },
+  {
+    "source": "core/bench/deque-gap/occupancy/README.md",
+    "title": "Occupancy reads, flag writes and allocation layout during deque growth",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-gap/occupancy/qualified/ratios.tsv",
+      "core/bench/deque-gap/occupancy/sources/wrap_words.c",
+      "core/bench/deque-gap/occupancy/README.md"
+    ],
+    "cases": [
+      "wrap-words-head-zero",
+      "wrap-words-head-quarter",
+      "wrap-words-head-half",
+      "wrap-words-head-three-quarters"
+    ],
+    "scope": "The four checked word histories exercise the same ring positions. The retained experiment holds generated C fixed while varying occupancy and forced stores, including deliberately unchecked diagnostic headers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "deque-occupancy"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/deque-gap/sparse.vive",
+    "title": "Checked sparse growth, holes and original owning values",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-gap/README.md",
+      "core/bench/deque-gap/check.py",
+      "core/bench/deque-gap/sparse.vive"
+    ],
+    "cases": [
+      "sparse-growth-dense-middle",
+      "sparse-growth-striped-middle",
+      "sparse-growth-sparse-front",
+      "sparse-growth-sparse-end",
+      "sparse-growth-already-fit",
+      "sparse-growth-invalid-cut"
+    ],
+    "scope": "Grow a 64-slot table containing one-word owners at a front, middle or end cut. Dense, striped and sparse occupancy distinguish the movement of live slots from vacancies. The independent original model also grades refused and already-fit requests."
+  },
+  {
+    "source": "core/bench/deque-index-shifts/measure.py",
+    "title": "Order-preserving indexed removals and insertions in a wrapped ring",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-index-shifts/README.md",
+      "core/bench/deque-index-shifts/results/shift-ratios.tsv",
+      "core/bench/deque-index-shifts/results/shift-allocations.tsv",
+      "core/bench/deque-index-shifts/results/indexed-insert/scalar-rust.tsv"
+    ],
+    "cases": [
+      "deque-index-shifts-word-build-drop",
+      "deque-index-shifts-word-remove-ends",
+      "deque-index-shifts-word-remove-near-front",
+      "deque-index-shifts-word-remove-near-back",
+      "deque-index-shifts-word-remove-middle",
+      "deque-index-shifts-word-remove-scattered",
+      "deque-index-shifts-word-insert-ends",
+      "deque-index-shifts-word-insert-near-front",
+      "deque-index-shifts-word-insert-near-back",
+      "deque-index-shifts-word-insert-middle",
+      "deque-index-shifts-word-insert-scattered",
+      "deque-index-shifts-owner-build-drop",
+      "deque-index-shifts-owner-remove-ends",
+      "deque-index-shifts-owner-remove-near-front",
+      "deque-index-shifts-owner-remove-near-back",
+      "deque-index-shifts-owner-remove-middle",
+      "deque-index-shifts-owner-remove-scattered",
+      "deque-index-shifts-owner-insert-ends",
+      "deque-index-shifts-owner-insert-near-front",
+      "deque-index-shifts-owner-insert-near-back",
+      "deque-index-shifts-owner-insert-middle",
+      "deque-index-shifts-owner-insert-scattered"
+    ],
+    "scope": "64 index edits in a 256-resident ring cover endpoints, near either end, the midpoint and scattered indices. The full study retains its earlier checked bulk-move comparator and both link layouts."
+  },
+  {
+    "source": "core/bench/deque-iteration/measure.py",
+    "title": "Consuming deque iterators, end direction and partial closure",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-iteration/results/RESULTS.md",
+      "core/bench/deque-iteration/results/ratios.tsv",
+      "core/bench/deque-iteration/results/allocations.tsv"
+    ],
+    "cases": [
+      "ring-words-straight-alternating",
+      "ring-words-wrapped-alternating",
+      "ring-words-wrapped-front",
+      "ring-words-wrapped-back",
+      "ring-words-partial-drop",
+      "ring-words-partial-finish",
+      "ring-owners-straight-alternating",
+      "ring-owners-wrapped-alternating",
+      "ring-owners-wrapped-front",
+      "ring-owners-wrapped-back",
+      "ring-owners-partial-drop",
+      "ring-owners-partial-finish"
+    ],
+    "scope": "Construct, visit and settle 256 words or separately allocated owners. Full iteration alternates ends or uses one end; the partial modes distinguish abandoning and explicitly finishing the iterator."
+  },
+  {
+    "source": "core/bench/deque-rotate/measure.py",
+    "title": "Full versus spare-capacity rotations in both directions",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-rotate/README.md",
+      "core/bench/deque-rotate/results/timings.tsv",
+      "core/bench/deque-rotate/results/allocations.tsv"
+    ],
+    "cases": [
+      "rotate-words-full-left",
+      "rotate-words-full-right",
+      "rotate-words-spare-left",
+      "rotate-words-spare-right",
+      "rotate-owners-full-left",
+      "rotate-owners-full-right",
+      "rotate-owners-spare-left",
+      "rotate-owners-spare-right"
+    ],
+    "scope": "The full ring can change its head. The spare ring moves residents. Each 256-element lifecycle checks the final logical order and ownership digest."
+  },
+  {
+    "source": "core/bench/deque-transfer/measure.py",
+    "title": "Deque append, split, reserve, growth and ownership transfer",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-transfer/README.md",
+      "core/bench/deque-transfer/results/full-growth-transfer.tsv",
+      "core/bench/deque-transfer/results/spare-growth-transfer.tsv",
+      "core/bench/deque-transfer/results/masked-chunks.tsv",
+      "core/bench/deque-transfer/results/allocations.tsv"
+    ],
+    "cases": [
+      "deque-transfer-word-one-queue",
+      "deque-transfer-word-two-queues",
+      "deque-transfer-word-append-fit",
+      "deque-transfer-word-append-grow",
+      "deque-transfer-word-append-skew",
+      "deque-transfer-word-split-middle",
+      "deque-transfer-word-split-zero",
+      "deque-transfer-word-split-end",
+      "deque-transfer-word-reserve-refill",
+      "deque-transfer-word-grow-from-empty",
+      "deque-transfer-owner-one-queue",
+      "deque-transfer-owner-two-queues",
+      "deque-transfer-owner-append-fit",
+      "deque-transfer-owner-append-grow",
+      "deque-transfer-owner-append-skew",
+      "deque-transfer-owner-split-middle",
+      "deque-transfer-owner-split-zero",
+      "deque-transfer-owner-split-end",
+      "deque-transfer-owner-reserve-refill",
+      "deque-transfer-owner-grow-from-empty"
+    ],
+    "scope": "Each payload runs fit, growth, skew, split at zero/middle/end, reserve/refill and growth from empty. C++ uses a segmented std::deque which acquires blocks on demand; the Rust and Vive rings reserve capacity explicitly."
+  },
+  {
+    "source": "core/bench/deque-truncate/measure.py",
+    "title": "Truncating and refilling straight or wrapped queue storage",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-truncate/README.md",
+      "core/bench/deque-truncate/results/paired-layouts.tsv",
+      "core/bench/deque-truncate/results/fixed-array-4134.tsv",
+      "core/bench/deque-truncate/results/allocations.tsv"
+    ],
+    "cases": [
+      "deque-truncate-word-straight-build",
+      "deque-truncate-word-wrapped-build",
+      "deque-truncate-word-straight-half",
+      "deque-truncate-word-wrapped-half",
+      "deque-truncate-word-wrapped-clear",
+      "deque-truncate-word-truncate-refill",
+      "deque-truncate-word-clear-refill",
+      "deque-truncate-word-already-fit",
+      "deque-truncate-owner-straight-build",
+      "deque-truncate-owner-wrapped-build",
+      "deque-truncate-owner-straight-half",
+      "deque-truncate-owner-wrapped-half",
+      "deque-truncate-owner-wrapped-clear",
+      "deque-truncate-owner-truncate-refill",
+      "deque-truncate-owner-clear-refill",
+      "deque-truncate-owner-already-fit"
+    ],
+    "scope": "Build 256 elements, truncate half or clear all, optionally refill, then check all survivors. The separately retained runs also test the fixed-array owner representation."
+  },
+  {
+    "source": "core/bench/deque-search/measure.py",
+    "title": "Deque lower bound, upper bound and first-equal search over duplicates",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-search/README.md",
+      "core/bench/deque-search/results/logical-rust.tsv",
+      "core/bench/deque-search/results/selected-comparison.tsv",
+      "core/bench/deque-search/results/anchored-comparison.tsv",
+      "core/bench/deque-search/results/allocations.tsv"
+    ],
+    "cases": [
+      "deque-search-word-straight-build",
+      "deque-search-word-wrapped-build",
+      "deque-search-word-ordered-straight",
+      "deque-search-word-ordered-wrapped",
+      "deque-search-word-shuffled-straight",
+      "deque-search-word-shuffled-wrapped",
+      "deque-search-word-resident-straight",
+      "deque-search-word-resident-wrapped",
+      "deque-search-owner-straight-build",
+      "deque-search-owner-wrapped-build",
+      "deque-search-owner-ordered-straight",
+      "deque-search-owner-ordered-wrapped",
+      "deque-search-owner-shuffled-straight",
+      "deque-search-owner-shuffled-wrapped",
+      "deque-search-owner-resident-straight",
+      "deque-search-owner-resident-wrapped"
+    ],
+    "scope": "Batch 256 ordered, shuffled or resident-key searches on straight and wrapped queues. The complete lifecycle includes construction, comparator owners and release."
+  },
+  {
+    "source": "core/bench/deque-search/by-cost.py",
+    "title": "Comparator, projected-key and partition-point search batches",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-search/README.md",
+      "core/bench/deque-search/results/by-instructions.tsv",
+      "core/bench/deque-search/results/by-elapsed.tsv"
+    ],
+    "cases": [
+      "deque-projected-search-word-comparator-straight",
+      "deque-projected-search-word-comparator-wrapped",
+      "deque-projected-search-word-projection-straight",
+      "deque-projected-search-word-projection-wrapped",
+      "deque-projected-search-word-partition-straight",
+      "deque-projected-search-word-partition-wrapped",
+      "deque-projected-search-owner-comparator-straight",
+      "deque-projected-search-owner-comparator-wrapped",
+      "deque-projected-search-owner-projection-straight",
+      "deque-projected-search-owner-projection-wrapped",
+      "deque-projected-search-owner-partition-straight",
+      "deque-projected-search-owner-partition-wrapped"
+    ],
+    "scope": "Each batch runs 512 hit/miss queries against 128 resident keys. The projection changes the key scale. Straight and wrapped versions preserve the historical comparator protocols. The native markers enclose only the studied operation; construction and final disposal stay outside."
+  },
+  {
+    "source": "core/bench/deque-swap/measure.py",
+    "title": "Swapping residents and removing unordered elements in constant time",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-swap/README.md",
+      "core/bench/deque-swap/results/strategies-ratios.tsv",
+      "core/bench/deque-swap/results/ordinary-allocations.tsv",
+      "core/bench/deque-swap/results/occupied-allocations.tsv"
+    ],
+    "cases": [
+      "deque-swap-word-build-drop",
+      "deque-swap-word-opposite",
+      "deque-swap-word-same",
+      "deque-swap-word-remove-front",
+      "deque-swap-word-remove-back",
+      "deque-swap-word-remove-alternating",
+      "deque-swap-word-remove-ends",
+      "deque-swap-word-refused",
+      "deque-swap-owner-build-drop",
+      "deque-swap-owner-opposite",
+      "deque-swap-owner-same",
+      "deque-swap-owner-remove-front",
+      "deque-swap-owner-remove-back",
+      "deque-swap-owner-remove-alternating",
+      "deque-swap-owner-remove-ends",
+      "deque-swap-owner-refused"
+    ],
+    "scope": "At 256 residents, exercise opposite pairs, self-swap, removal at either end, alternating removal and refusal. The current public swap supplies the workload; the receipts retain the historical staged comparator."
+  },
+  {
+    "source": "core/bench/deque-drain/cost.py",
+    "title": "Destructive range drains and closing unread residents",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-drain/README.md",
+      "core/bench/deque-drain/results/drain.tsv",
+      "core/bench/deque-drain/cost.cpp",
+      "core/bench/deque-drain/cost.rs"
+    ],
+    "cases": [
+      "deque-drain-word-whole",
+      "deque-drain-word-prefix",
+      "deque-drain-word-suffix",
+      "deque-drain-word-near-front",
+      "deque-drain-word-near-back",
+      "deque-drain-word-partial-alternating",
+      "deque-drain-word-empty",
+      "deque-drain-owner-whole",
+      "deque-drain-owner-prefix",
+      "deque-drain-owner-suffix",
+      "deque-drain-owner-near-front",
+      "deque-drain-owner-near-back",
+      "deque-drain-owner-partial-alternating",
+      "deque-drain-owner-empty"
+    ],
+    "scope": "Downscope the original wrapped ring to 256 words or mandatory owners, with whole, prefix, suffix, interior, partially consumed and empty ranges. Final survivor digests retain the identity and order checks. The native markers enclose only the studied operation; construction and final disposal stay outside."
+  },
+  {
+    "source": "core/bench/deque-filter/cost.py",
+    "title": "Read-only retain, mutable retain, replacement and early closure",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-filter/README.md",
+      "core/bench/deque-filter/results/retain.tsv",
+      "core/bench/deque-filter/cost.cpp",
+      "core/bench/deque-filter/cost.rs"
+    ],
+    "cases": [
+      "deque-filter-word-keep-all",
+      "deque-filter-word-remove-all",
+      "deque-filter-word-alternating",
+      "deque-filter-word-early-close",
+      "deque-filter-word-mutate",
+      "deque-filter-word-replace",
+      "deque-filter-owner-keep-all",
+      "deque-filter-owner-remove-all",
+      "deque-filter-owner-alternating",
+      "deque-filter-owner-early-close",
+      "deque-filter-owner-mutate",
+      "deque-filter-owner-replace"
+    ],
+    "scope": "Apply each original predicate and mutation mode to 256 wrapped residents. The owner replacement mode allocates a new payload while mutation edits the existing one. The native markers enclose only the studied operation; construction and final disposal stay outside."
+  },
+  {
+    "source": "core/bench/deque-exact/perf.py",
+    "title": "Exact reservation and endpoint cycling on wrapped storage",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-exact/README.md",
+      "core/bench/deque-exact/results/elapsed.tsv",
+      "core/bench/deque-exact/results/instructions.tsv",
+      "core/bench/deque-exact/cost.rs"
+    ],
+    "cases": [
+      "deque-exact-word-spare",
+      "deque-exact-word-contiguous-one",
+      "deque-exact-word-wrapped-one",
+      "deque-exact-word-quarter-head-half",
+      "deque-exact-word-quarter-tail-half",
+      "deque-exact-word-large-growth",
+      "deque-exact-word-cycle-ends",
+      "deque-exact-owner-spare",
+      "deque-exact-owner-contiguous-one",
+      "deque-exact-owner-wrapped-one",
+      "deque-exact-owner-quarter-head-half",
+      "deque-exact-owner-quarter-tail-half",
+      "deque-exact-owner-large-growth",
+      "deque-exact-owner-cycle-ends"
+    ],
+    "scope": "Time reservation itself, or the matched endpoint-cycling control, on a prepared 256-element ring. The returned witness includes capacity and every resident. Clang++ uses a contiguous ring with explicit capacity."
+  },
+  {
+    "source": "core/bench/deque-contiguous/profile.py",
+    "title": "In-place deque normalization across seven physical layouts",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-contiguous/README.md",
+      "core/bench/deque-contiguous/measure.vive",
+      "core/bench/deque-contiguous/measure.rs"
+    ],
+    "cases": [
+      "deque-contiguous-already-contiguous",
+      "deque-contiguous-shift-low",
+      "deque-contiguous-shift-high",
+      "deque-contiguous-rotate-free",
+      "deque-contiguous-rotate-zero",
+      "deque-contiguous-full-half",
+      "deque-contiguous-full-coprime"
+    ],
+    "scope": "A 512-slot backing covers no movement, a gap on either side, dense wrapping, a half rotation and a coprime rotation. The markers bracket only make-contiguous; the historical Callgrind table is in the README."
+  },
+  {
+    "source": "core/bench/deque-mut/measure.vive",
+    "title": "Double-ended mutable cursor open, edit and close",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-mut/README.md",
+      "core/bench/deque-mut/profile.py",
+      "core/bench/deque-mut/measure.rs"
+    ],
+    "cases": [
+      "deque-mutable-straight-front",
+      "deque-mutable-straight-back",
+      "deque-mutable-straight-alternating",
+      "deque-mutable-wrapped-front",
+      "deque-mutable-wrapped-interior-back",
+      "deque-mutable-wrapped-interior-alternating"
+    ],
+    "scope": "Walk a prepared 256-word ring in both directions or alternate ends of a subrange. The historical marker excludes construction and the final digest."
+  },
+  {
+    "source": "core/bench/deque-mut/measure_runs.vive",
+    "title": "Borrowing two mutable physical runs and visiting strided elements",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-mut/README.md",
+      "core/bench/deque-mut/profile.py",
+      "core/bench/deque-mut/measure_runs.rs"
+    ],
+    "cases": [
+      "deque-mutable-runs-straight-forward-dense",
+      "deque-mutable-runs-straight-forward-stride17",
+      "deque-mutable-runs-straight-reverse-dense",
+      "deque-mutable-runs-straight-reverse-stride17",
+      "deque-mutable-runs-wrapped-forward-dense",
+      "deque-mutable-runs-wrapped-forward-stride17",
+      "deque-mutable-runs-wrapped-reverse-dense",
+      "deque-mutable-runs-wrapped-reverse-stride17"
+    ],
+    "scope": "Time acquisition, modification and release of the two runs for dense and stride-17 access. Each shape checks the complete resulting ring after the operation."
+  },
+  {
+    "source": "core/bench/deque-range/resident/measure.py",
+    "title": "Resident deque range queries and checked iterator directions",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-range/README.md",
+      "core/bench/deque-range/results/range-ratios.tsv",
+      "core/bench/deque-range/results/traversal-allocations.tsv",
+      "core/bench/deque-range/resident/workload.vive"
+    ],
+    "cases": [
+      "deque-range-word-index-straight",
+      "deque-range-word-index-wrapped",
+      "deque-range-word-empty-straight",
+      "deque-range-word-empty-wrapped",
+      "deque-range-word-singleton-straight",
+      "deque-range-word-singleton-wrapped",
+      "deque-range-word-cross-run-straight",
+      "deque-range-word-cross-run-wrapped",
+      "deque-range-word-interior-front-straight",
+      "deque-range-word-interior-front-wrapped",
+      "deque-range-word-interior-back-straight",
+      "deque-range-word-interior-back-wrapped",
+      "deque-range-word-interior-alternating-straight",
+      "deque-range-word-interior-alternating-wrapped",
+      "deque-range-word-whole-straight",
+      "deque-range-word-whole-wrapped",
+      "deque-range-owner-index-straight",
+      "deque-range-owner-index-wrapped",
+      "deque-range-owner-empty-straight",
+      "deque-range-owner-empty-wrapped",
+      "deque-range-owner-singleton-straight",
+      "deque-range-owner-singleton-wrapped",
+      "deque-range-owner-cross-run-straight",
+      "deque-range-owner-cross-run-wrapped",
+      "deque-range-owner-interior-front-straight",
+      "deque-range-owner-interior-front-wrapped",
+      "deque-range-owner-interior-back-straight",
+      "deque-range-owner-interior-back-wrapped",
+      "deque-range-owner-interior-alternating-straight",
+      "deque-range-owner-interior-alternating-wrapped",
+      "deque-range-owner-whole-straight",
+      "deque-range-owner-whole-wrapped"
+    ],
+    "scope": "Batch 64 queries on a prebuilt 128-resident queue. Distinct resident pivots keep repeated queries observable. The eight original range shapes and both layouts are preserved; the marker excludes construction and teardown."
+  },
+  {
+    "source": "core/bench/heap-bulk/measure.py",
+    "title": "Heap construction, incremental push and consuming sorted output",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/heap-bulk/README.md",
+      "core/bench/heap-bulk/results/timings.tsv",
+      "core/bench/heap-bulk/results/allocations.tsv",
+      "core/bench/heap-bulk/controls.cpp",
+      "core/bench/heap-bulk/controls.rs"
+    ],
+    "cases": [
+      "heap-build-words-permuted",
+      "heap-build-words-ascending",
+      "heap-build-words-descending",
+      "heap-build-words-duplicate-ranks",
+      "heap-build-owners-permuted",
+      "heap-build-owners-ascending",
+      "heap-build-owners-descending",
+      "heap-build-owners-duplicate-ranks",
+      "heap-sorted-words-permuted",
+      "heap-sorted-words-ascending",
+      "heap-sorted-words-descending",
+      "heap-sorted-words-duplicate-ranks",
+      "heap-sorted-owners-permuted",
+      "heap-sorted-owners-ascending",
+      "heap-sorted-owners-descending",
+      "heap-sorted-owners-duplicate-ranks",
+      "heap-incremental-word-permuted",
+      "heap-incremental-word-ascending",
+      "heap-incremental-word-descending",
+      "heap-incremental-word-duplicate-ranks",
+      "heap-incremental-owner-permuted",
+      "heap-incremental-owner-ascending",
+      "heap-incremental-owner-descending",
+      "heap-incremental-owner-duplicate-ranks"
+    ],
+    "scope": "Construct 256 ranks in permuted, ascending, descending and duplicate orders. The bulk and incremental cases pop the same 16 maxima. The consuming sort cases observe the entire ordered multiset."
+  },
+  {
+    "source": "core/bench/heap-append/measure.py",
+    "title": "Appending equally sized and skewed heaps with and without reserve",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/heap-append/README.md",
+      "core/bench/heap-append/results/ratios.tsv",
+      "core/bench/heap-append/results/allocations.tsv"
+    ],
+    "cases": [
+      "append-words-equal-halves",
+      "append-words-small-donor",
+      "append-words-small-receiver",
+      "append-words-reserved-small-receiver",
+      "append-owners-equal-halves",
+      "append-owners-small-donor",
+      "append-owners-small-receiver",
+      "append-owners-reserved-small-receiver"
+    ],
+    "scope": "512 inputs preserve the original 1:64 smaller-side split. Both owner and word lifecycles include heap merging, order checks and destruction."
+  },
+  {
+    "source": "core/bench/heap-storage/measure.py",
+    "title": "Heap storage, borrowed scans, exact reserve, clear and reuse",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/heap-storage/README.md",
+      "core/bench/heap-storage/results/paired-rust.tsv",
+      "core/bench/heap-storage/results/261612e0-vive-cpp.tsv",
+      "core/bench/heap-storage/results/allocations.tsv"
+    ],
+    "cases": [
+      "heap-word-build-pop",
+      "heap-word-borrowed-scan",
+      "heap-word-clear",
+      "heap-word-clear-refill",
+      "heap-word-reserve",
+      "heap-word-reserve-exact",
+      "heap-word-reserve-zero",
+      "heap-word-empty-scan-refill",
+      "heap-owner-build-pop",
+      "heap-owner-borrowed-scan",
+      "heap-owner-clear",
+      "heap-owner-clear-refill",
+      "heap-owner-reserve",
+      "heap-owner-reserve-exact",
+      "heap-owner-reserve-zero",
+      "heap-owner-empty-scan-refill"
+    ],
+    "scope": "Build 256 keys and compare all eight original lifecycle modes. Ascending insertion forces every new maximum through the heap; reserve and empty-scan cases preserve the original setup and teardown."
+  },
+  {
+    "source": "core/bench/heap-storage/profile_iterator.py",
+    "title": "Cloning a heap iterator over its original owning residents",
+    "metrics": [
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/heap-storage/README.md",
+      "core/bench/heap-storage/iterator.rs",
+      "core/bench/heap-storage/profile_iterator.py"
+    ],
+    "cases": [
+      "heap-iterator-forward",
+      "heap-iterator-reverse",
+      "heap-iterator-cloned-alternating",
+      "heap-iterator-exhausted-clone"
+    ],
+    "scope": "Cloned iterators retain independent positions, move from either end and report exact remaining length. The current cases contain 128 owners, including an exhausted clone; the historical largest case had 255."
+  },
+  {
+    "source": "core/bench/heap-drain/measure.py",
+    "title": "Draining heap storage from either end, closing and refilling",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/heap-drain/README.md",
+      "core/bench/heap-drain/results/paired-rust.tsv",
+      "core/bench/heap-drain/results/allocations.tsv"
+    ],
+    "cases": [
+      "heap-drain-word-build-drop",
+      "heap-drain-word-front",
+      "heap-drain-word-back",
+      "heap-drain-word-alternating",
+      "heap-drain-word-drop-full",
+      "heap-drain-word-drop-prefix",
+      "heap-drain-word-drop-half",
+      "heap-drain-word-reuse",
+      "heap-drain-owner-build-drop",
+      "heap-drain-owner-front",
+      "heap-drain-owner-back",
+      "heap-drain-owner-alternating",
+      "heap-drain-owner-drop-full",
+      "heap-drain-owner-drop-prefix",
+      "heap-drain-owner-drop-half",
+      "heap-drain-owner-reuse"
+    ],
+    "scope": "Build 256 descending keys before consuming the array order, retaining or dropping the pending prefix. The refill case reuses the original storage."
+  },
+  {
+    "source": "core/bench/heap-peek-mut/measure.py",
+    "title": "Reading, editing, repairing and popping the heap maximum",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/heap-peek-mut/README.md",
+      "core/bench/heap-peek-mut/results/complete-lifecycles.tsv",
+      "core/bench/heap-peek-mut/heap_edit.vive"
+    ],
+    "cases": [
+      "heap-peek-inspect",
+      "heap-peek-lower-rank",
+      "heap-peek-raise-rank",
+      "heap-peek-alternate-pop",
+      "heap-peek-pop",
+      "heap-peek-build-drop"
+    ],
+    "scope": "256 independently owned jobs retain the original tied ranks, increasing/decreasing edits, alternating removals and build/drain control. All arms check every popped priority, identity and payload."
+  },
+  {
+    "source": "core/bench/heap-retain/measure.py",
+    "title": "Retaining or removing dense and sparse subsets of a heap",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/heap-retain/README.md",
+      "core/bench/heap-retain/lifecycle.vive.in",
+      "core/bench/heap-retain/clock.rs"
+    ],
+    "cases": [
+      "heap-retain-word-build-drop",
+      "heap-retain-word-keep-all",
+      "heap-retain-word-remove-all",
+      "heap-retain-word-keep-half",
+      "heap-retain-word-remove-sparse",
+      "heap-retain-word-keep-sparse",
+      "heap-retain-owner-build-drop",
+      "heap-retain-owner-keep-all",
+      "heap-retain-owner-remove-all",
+      "heap-retain-owner-keep-half",
+      "heap-retain-owner-remove-sparse",
+      "heap-retain-owner-keep-sparse"
+    ],
+    "scope": "Use 256 keys, both payload types and six order-independent predicates. The runner is retained; this entry does not imply a published historical elapsed-time table."
+  },
+  {
+    "source": "core/bench/linked-list/measure.py",
+    "title": "Linked list ends, short-side split and append",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/linked-list/RESULTS.md",
+      "core/bench/linked-list/results/timings.tsv",
+      "core/bench/linked-list/results/allocations.tsv",
+      "core/bench/linked-list/results/shorter-side/timings.tsv"
+    ],
+    "cases": [
+      "list-ends-back-forward",
+      "list-ends-mixed-reverse",
+      "list-transfer-short-prefix",
+      "list-transfer-short-suffix"
+    ],
+    "scope": "Use 256 independently owned list residents. Compare forward/mixed ends and splits near either end against their original std::list and Rust controls."
+  },
+  {
+    "source": "core/bench/linked-list/iteration_study.py",
+    "title": "Shared and consuming list iteration and partial settlement",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/linked-list/README.md",
+      "core/bench/linked-list/list_iterate.vive",
+      "core/bench/linked-list/iteration_study.py"
+    ],
+    "cases": [
+      "list-iterate-build-drop",
+      "list-iterate-shared-forward",
+      "list-iterate-shared-repeated",
+      "list-iterate-shared-alternating",
+      "list-iterate-consuming",
+      "list-iterate-partial-drop",
+      "list-iterate-partial-finish"
+    ],
+    "scope": "At 128 residents, compare build/drop, repeated shared walks, alternating ends, consuming iteration and partial drop/finish."
+  },
+  {
+    "source": "core/bench/linked-list/profile_clear.py",
+    "title": "Clearing linked lists after filling holes with new owners",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/linked-list/README.md",
+      "core/bench/linked-list/clear_cost.vive",
+      "core/bench/linked-list/clear_cost.rs"
+    ],
+    "cases": [
+      "list-clear-sequential",
+      "list-clear-mixed-holes-refill"
+    ],
+    "scope": "Compare a sequential 255-owner list with mixed-end insertion, alternate-end removal and refill. The timer covers clear and destruction of its residents."
+  },
+  {
+    "source": "core/bench/linked-extract/perf.py",
+    "title": "Extracting selected nodes from a prepared linked list",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/linked-extract/README.md",
+      "core/bench/linked-extract/results/elapsed.tsv",
+      "core/bench/linked-extract/results/instructions.tsv"
+    ],
+    "cases": [
+      "list-extract-keep-all",
+      "list-extract-extract-half",
+      "list-extract-extract-all",
+      "list-extract-stop-eight",
+      "list-extract-one-of-eight"
+    ],
+    "scope": "The timer covers predicate mutation, unlinking selected nodes and folding extracted values. Building and draining survivors are outside the marked interval. All five predicates include sparse removal and stopping after eight extracted residents."
+  },
+  {
+    "source": "core/bench/priority-algorithms/check.py",
+    "title": "Sorting, nth selection and projected search on owning priority records",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/priority-algorithms/README.md",
+      "core/bench/priority-algorithms/records.vive",
+      "core/bench/priority-algorithms/check.py"
+    ],
+    "cases": [
+      "priority-sort-distinct",
+      "priority-sort-duplicate",
+      "priority-select-first",
+      "priority-select-middle",
+      "priority-select-last",
+      "priority-projected-hit",
+      "priority-projected-miss"
+    ],
+    "scope": "256 distinct or tied priority records carry independent two-word payloads. Observe sorted ranks, the selected rank or bisection positions and every owner identity. The original checker covers refused allocations and release order. The separate borrowed-priority timing cohort uses ordinary words and owning keys."
+  },
+  {
+    "source": "core/bench/deque-swap/resident_cost.vive.in",
+    "title": "A single checked swap or refusal on prepared residents",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/deque-swap/results/resident-swap/clang-cost.tsv",
+      "core/bench/deque-swap/resident_cost.cpp",
+      "core/bench/deque-swap/README.md"
+    ],
+    "cases": [
+      "deque-resident-swap-word-straight-full-ends",
+      "deque-resident-swap-word-straight-full-self",
+      "deque-resident-swap-word-straight-full-adjacent",
+      "deque-resident-swap-word-straight-full-refused",
+      "deque-resident-swap-word-wrapped-full-ends",
+      "deque-resident-swap-word-wrapped-full-self",
+      "deque-resident-swap-word-wrapped-full-adjacent",
+      "deque-resident-swap-word-wrapped-full-refused",
+      "deque-resident-swap-word-wrapped-spare-ends",
+      "deque-resident-swap-word-wrapped-spare-self",
+      "deque-resident-swap-word-wrapped-spare-adjacent",
+      "deque-resident-swap-word-wrapped-spare-refused",
+      "deque-resident-swap-owner-straight-full-ends",
+      "deque-resident-swap-owner-straight-full-self",
+      "deque-resident-swap-owner-straight-full-adjacent",
+      "deque-resident-swap-owner-straight-full-refused",
+      "deque-resident-swap-owner-wrapped-full-ends",
+      "deque-resident-swap-owner-wrapped-full-self",
+      "deque-resident-swap-owner-wrapped-full-adjacent",
+      "deque-resident-swap-owner-wrapped-full-refused",
+      "deque-resident-swap-owner-wrapped-spare-ends",
+      "deque-resident-swap-owner-wrapped-spare-self",
+      "deque-resident-swap-owner-wrapped-spare-adjacent",
+      "deque-resident-swap-owner-wrapped-spare-refused"
+    ],
+    "scope": "Measure one swap across the ends, with itself or across the midpoint, or one invalid index, after constructing the full or spare wrapped ring. Check every survivor afterwards. The archived operation study used Clang++ and Vive; the microbenchmark adds a matched Rust VecDeque."
+  },
+  {
+    "source": "9fce11ce46:core/bench/priority-algorithms/results/RESULTS.md",
+    "title": "Borrowed first-equal search after enabling projected record comparison",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "9fce11ce46:core/bench/priority-algorithms/results/RESULTS.md",
+      "9fce11ce46:core/bench/priority-algorithms/results/ratios.tsv",
+      "9fce11ce46:core/bench/priority-algorithms/results/allocations.tsv"
+    ],
+    "cases": [
+      "vector-search-words-whole",
+      "vector-search-words-window",
+      "vector-search-owners-whole",
+      "vector-search-owners-window",
+      "vector-search-words-whole-sequential",
+      "vector-search-words-window-sequential",
+      "vector-search-owners-whole-sequential",
+      "vector-search-owners-window-sequential"
+    ],
+    "scope": "The original 24-order study measured words and independent owning query keys in whole and 65-key windows, sequential and permuted. These eight fast cases reproduce the original search workload. The resource-record custody client has its own row."
+  },
+  {
+    "source": "9fce11ce46:core/bench/ring-ranges/measure.py",
+    "title": "Dense exact-capacity ring spans and partial callback progress",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "9fce11ce46:core/bench/ring-ranges/results/RESULTS.md",
+      "9fce11ce46:core/bench/ring-ranges/results/timings.tsv",
+      "9fce11ce46:core/bench/ring-ranges/measure.py",
+      "9fce11ce46:core/bench/ring-ranges/ring_walk.vive"
+    ],
+    "cases": [
+      "dense-ring-cap5",
+      "dense-ring-cap257",
+      "dense-ring-cap1025"
+    ],
+    "scope": "512 exposures fold both borrowed physical intervals of initialized dense storage. Every eighth exposure advances only half its length. All three original odd capacities and the retained C++20 and Rust controls are used."
+  },
+  {
+    "source": "9fce11ce46:core/bench/deque-window/trace.vive",
+    "title": "Bounded FIFO append and eviction of original owners",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "9fce11ce46:core/bench/deque-window/README.md",
+      "9fce11ce46:core/bench/deque-window/trace.vive",
+      "9fce11ce46:core/bench/deque-window/results/window-method.json"
+    ],
+    "cases": [
+      "bounded-fifo-width-zero",
+      "bounded-fifo-width-one",
+      "bounded-fifo-width-two",
+      "bounded-fifo-width-65",
+      "bounded-fifo-width-1025",
+      "bounded-fifo-previously-wider"
+    ],
+    "scope": "The same checked window operation pushes before eviction. Fast word-pair owners verify complete logical order and length for 0, 1, 2, 65 and 1,025 retained residents and for an initially wider queue. The separate document component uses the actual 64-byte Rust Doc payload."
+  },
+  {
+    "source": "9fce11ce46:core/bench/deque-window/component/measure.py",
+    "title": "Cloning real DefraDB documents into the slow cursor window",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "9fce11ce46:core/bench/deque-window/results/RESULTS.md",
+      "9fce11ce46:core/bench/deque-window/results/ratios.tsv",
+      "9fce11ce46:core/bench/deque-window/results/timing.jsonl.gz",
+      "9fce11ce46:core/bench/deque-window/results/profile/README.md"
+    ],
+    "cases": [
+      "bounded-fifo-width-zero",
+      "bounded-fifo-width-one",
+      "bounded-fifo-width-two",
+      "bounded-fifo-width-65",
+      "bounded-fifo-width-1025",
+      "bounded-fifo-previously-wider"
+    ],
+    "scope": "The linked fast cases isolate the bounded queue mechanism. This command separately regrades the actual four-arm, 4,096-Doc scan at four widths. Pass --exe BUILD/cursor-window-component instead of --archived for a bounded fresh measurement with the pinned Doc provider.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_bounded_fifo/component.py",
+        "--scope",
+        "component"
+      ]
+    }
+  },
+  {
+    "source": "9fce11ce46:core/bench/deque-window/results/application/RESULTS.md",
+    "title": "DefraDB slow backward cursor in full query servers",
+    "metrics": [
+      "runtime",
+      "binary size"
+    ],
+    "evidence": [
+      "9fce11ce46:core/bench/deque-window/results/application/RESULTS.md",
+      "9fce11ce46:core/bench/deque-window/results/application/summary.json",
+      "9fce11ce46:core/bench/deque-window/results/application/ratios.tsv"
+    ],
+    "cases": [
+      "bounded-fifo-width-zero",
+      "bounded-fifo-width-one",
+      "bounded-fifo-width-two",
+      "bounded-fifo-width-65",
+      "bounded-fifo-width-1025",
+      "bounded-fifo-previously-wider"
+    ],
+    "scope": "The checked FIFO cases cover the collection mechanism. This command recalculates the paired full-server contrasts from the 576 saved runs and their actual twelve-request block medians. The application includes the database scan, query response, and adapter.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_bounded_fifo/component.py",
+        "--scope",
+        "application"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/algorithms/heap.vive",
+    "title": "Online priority queue with original owning tickets",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/algorithms/RESULTS.md",
+      "core/bench/algorithms/results/28faa9d/timings.tsv",
+      "core/bench/algorithms/results/28faa9d/allocations.tsv",
+      "core/bench/algorithms/heap.vive"
+    ],
+    "cases": [
+      "heap-online-growing",
+      "heap-online-reserved"
+    ],
+    "scope": "256 initial and 128 replacement tickets preserve ties, order-sensitive payloads, alternating removals and reuse. Run with the original growing and reserved controls."
+  },
+  {
+    "source": "891a340f1:core/bench/heap-append/placement/README.md",
+    "title": "Heap append backing placement and geometric reserve",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "891a340f1:core/bench/heap-append/placement/README.md",
+      "891a340f1:core/bench/heap-append/placement/timings.tsv",
+      "891a340f1:core/bench/heap-append/placement/allocator/allocations.tsv",
+      "891a340f1:core/bench/heap-append/placement/variants.py"
+    ],
+    "cases": [
+      "append-words-equal-halves",
+      "append-words-small-donor",
+      "append-words-small-receiver",
+      "append-words-reserved-small-receiver",
+      "append-owners-equal-halves",
+      "append-owners-small-donor",
+      "append-owners-small-receiver",
+      "append-owners-reserved-small-receiver",
+      "heap-placement-geometric-words-equal-halves",
+      "heap-placement-geometric-words-small-donor",
+      "heap-placement-geometric-words-small-receiver",
+      "heap-placement-geometric-words-reserved-small-receiver",
+      "heap-placement-geometric-owners-equal-halves",
+      "heap-placement-geometric-owners-small-donor",
+      "heap-placement-geometric-owners-small-receiver",
+      "heap-placement-geometric-owners-reserved-small-receiver",
+      "heap-placement-adopt-words-equal-halves",
+      "heap-placement-adopt-words-small-donor",
+      "heap-placement-adopt-words-small-receiver",
+      "heap-placement-adopt-words-reserved-small-receiver",
+      "heap-placement-adopt-owners-equal-halves",
+      "heap-placement-adopt-owners-small-donor",
+      "heap-placement-adopt-owners-small-receiver",
+      "heap-placement-adopt-owners-reserved-small-receiver",
+      "heap-placement-combined-words-equal-halves",
+      "heap-placement-combined-words-small-donor",
+      "heap-placement-combined-words-small-receiver",
+      "heap-placement-combined-words-reserved-small-receiver",
+      "heap-placement-combined-owners-equal-halves",
+      "heap-placement-combined-owners-small-donor",
+      "heap-placement-combined-owners-small-receiver",
+      "heap-placement-combined-owners-reserved-small-receiver"
+    ],
+    "scope": "Run all four input geometries on the ordinary checked library and on the archived geometric-reserve, backing-adoption and combined policies applied to the suite\u2019s common heap source. Each policy uses the same 512 original inputs and stock controls. The bounded replay compares 1,536 saved intervals and reports allocation request sizes, relocation and in-place resize counts.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "heap-placement"
+      ]
+    }
+  },
+  {
+    "source": "891a340f1:core/bench/heap-append/placement/trim/ratios.tsv",
+    "title": "Allocator trim threshold during asymmetric heap append",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "891a340f1:core/bench/heap-append/placement/README.md",
+      "891a340f1:core/bench/heap-append/placement/trim/timings.tsv",
+      "891a340f1:core/bench/heap-append/placement/trim/ratios.tsv",
+      "891a340f1:core/bench/heap-append/placement/trim/run.py"
+    ],
+    "cases": [
+      "append-words-small-donor",
+      "append-words-small-receiver"
+    ],
+    "scope": "Compare default and high glibc trim thresholds on the original word-heap geometries with and without geometric reserve. The 192 saved observations establish allocator effects that are platform-specific.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "heap-trim"
+      ]
+    }
+  },
+  {
+    "source": "891a340f1:core/bench/heap-append/priority-results/RESULTS.md",
+    "title": "Resource-aware priority ordering in append, bulk and online heaps",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "891a340f1:core/bench/heap-append/priority-results/RESULTS.md",
+      "891a340f1:core/bench/heap-append/priority-results/timings.tsv",
+      "891a340f1:core/bench/heap-append/priority-results/allocations.tsv"
+    ],
+    "cases": [
+      "append-words-equal-halves",
+      "append-words-small-donor",
+      "append-words-small-receiver",
+      "append-words-reserved-small-receiver",
+      "append-owners-equal-halves",
+      "append-owners-small-donor",
+      "append-owners-small-receiver",
+      "append-owners-reserved-small-receiver",
+      "heap-build-words-permuted",
+      "heap-build-words-ascending",
+      "heap-build-words-descending",
+      "heap-build-words-duplicate-ranks",
+      "heap-build-owners-permuted",
+      "heap-build-owners-ascending",
+      "heap-build-owners-descending",
+      "heap-build-owners-duplicate-ranks",
+      "heap-sorted-words-permuted",
+      "heap-sorted-words-ascending",
+      "heap-sorted-words-descending",
+      "heap-sorted-words-duplicate-ranks",
+      "heap-sorted-owners-permuted",
+      "heap-sorted-owners-ascending",
+      "heap-sorted-owners-descending",
+      "heap-sorted-owners-duplicate-ranks",
+      "heap-online-growing",
+      "heap-online-reserved"
+    ],
+    "scope": "Seven canonical workloads reproduce the priority heap change. The saved cohort compares candidate, previous library, Rust and Clang++ for 4,096 and 65,536 entries. The replay verifies all 4,992 child intervals before computing paired ratios.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "heap-priority"
+      ]
+    }
+  },
+  {
+    "source": "core/bench/deque-gap/occupancy/run-metadata/README.md",
+    "title": "Representing occupied cells as contiguous runs",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/deque-gap/occupancy/run-metadata/README.md",
+      "core/bench/deque-gap/occupancy/run-metadata/timings.tsv",
+      "core/bench/deque-gap/occupancy/run-metadata/ratios.tsv"
+    ],
+    "cases": [
+      "wrap-words-head-zero",
+      "wrap-words-head-quarter",
+      "wrap-words-head-half",
+      "wrap-words-head-three-quarters",
+      "wrap-owners-head-zero",
+      "wrap-owners-head-quarter",
+      "wrap-owners-head-half",
+      "wrap-owners-head-three-quarters",
+      "hash-map-iter-words-shared-dense",
+      "hash-map-iter-words-consume-dense",
+      "hash-map-iter-words-shared-sparse",
+      "hash-map-iter-words-consume-sparse",
+      "hash-map-iter-owners-shared-dense",
+      "hash-map-iter-owners-consume-dense",
+      "hash-map-iter-owners-shared-sparse",
+      "hash-map-iter-owners-consume-sparse"
+    ],
+    "scope": "Rotate and grow full rings at four heads or iterate dense and sparse maps. The saved 1,344 observations compare the run representation with ordinary checked storage and Rust. The canonical fast cases exercise the same queue and map regimes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_common/paired_receipts.py",
+        "run-occupancy"
+      ]
+    }
+  },
+  {
+    "source": "891a340f1:core/bench/deque-window/results/split-entry/README.md",
+    "title": "Splitting raw and typed entries for cloned document windows",
+    "metrics": [
+      "runtime",
+      "symbol bytes"
+    ],
+    "evidence": [
+      "891a340f1:core/bench/deque-window/results/split-entry/README.md",
+      "891a340f1:core/bench/deque-window/results/split-entry/ratios.tsv",
+      "891a340f1:core/bench/deque-window/results/split-entry/timing.jsonl.gz",
+      "891a340f1:core/bench/deque-window/results/split-entry/old-window.symbols",
+      "891a340f1:core/bench/deque-window/results/split-entry/split-window.symbols",
+      "891a340f1:core/bench/deque-window/results/split-entry/raw-window.symbols"
+    ],
+    "cases": [
+      "bounded-fifo-width-zero",
+      "bounded-fifo-width-one",
+      "bounded-fifo-width-two",
+      "bounded-fifo-width-65",
+      "bounded-fifo-width-1025",
+      "bounded-fifo-previously-wider"
+    ],
+    "scope": "The same 4,096 actual Rust Docs pass through the guarded wrapper and the split typed worker. Compare stock Rust, Clang++, the previous Vive window and the split candidate at all four widths. A fresh comparison requires both original component executables. The bounded replay uses 192 saved observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_queue_bounded_fifo/component.py",
+        "--scope",
+        "split"
+      ]
+    }
+  }
+]

@@ -1,0 +1,74 @@
+source = "benchmarks/cases/std_queue_flat_rank/stream.vive"
+source_builder = "source.py"
+procedure = "rank_stream"
+cpp_symbol = "cpp_flat_rank"
+rust_symbol = "rust_flat_rank"
+description = "Rank all 3,084 admitted neighbors from the pinned 4,096-node DefraDB Flat store. Verify each returned ID and original distance bits against an independent sort."
+evidence = "benchmarks/studies/defradb_flat/README.md"
+
+[files]
+"control.cpp" = "benchmarks/cases/std_queue_flat_rank/control.cpp"
+
+[[cases]]
+name = "flat-rank-8d-k8-fused"
+shape = "8d-k8-fused"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "flat-rank-8d-k64-fused"
+shape = "8d-k64-fused"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "flat-rank-128d-k8-fused"
+shape = "128d-k8-fused"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "flat-rank-128d-k64-fused"
+shape = "128d-k64-fused"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "flat-rank-8d-k8-composed"
+shape = "8d-k8-composed"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "flat-rank-8d-k64-composed"
+shape = "8d-k64-composed"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "flat-rank-128d-k8-composed"
+shape = "128d-k8-composed"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512
+
+[[cases]]
+name = "flat-rank-128d-k64-composed"
+shape = "128d-k64-composed"
+unit = "admitted neighbor"
+units_per_call = 3084
+probe_calls = 8
+max_calls = 512

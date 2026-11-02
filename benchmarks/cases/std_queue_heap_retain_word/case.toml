@@ -1,0 +1,55 @@
+source_builder = "source.py"
+source = "core/bench/heap-retain/lifecycle.vive.in"
+procedure = "retain_word"
+description = "heap-retain historical retain_word lifecycle"
+evidence = "core/bench/heap-retain/README.md"
+cpp_symbol = "run_retain_word"
+rust_symbol = "run_retain_word"
+cpp = "benchmarks/cases/std_queue_common/heap_retain.cpp"
+rust = "core/bench/heap-retain/clock.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+
+[[cases]]
+name = "heap-retain-word-build-drop"
+shape = "build-drop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-word-keep-all"
+shape = "keep-all"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-word-remove-all"
+shape = "remove-all"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-word-keep-half"
+shape = "keep-half"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-word-remove-sparse"
+shape = "remove-sparse"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-retain-word-keep-sparse"
+shape = "keep-sparse"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

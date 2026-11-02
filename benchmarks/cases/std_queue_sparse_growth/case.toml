@@ -1,0 +1,53 @@
+source = "core/bench/deque-gap/sparse.vive"
+procedure = "gap_trace"
+description = "Open a gap in the checked sparse table and verify every vacancy and one-word owner through settlement."
+evidence = "core/bench/deque-gap/README.md"
+cpp_symbol = "run_sparse"
+rust_symbol = "run_sparse"
+cpp = "benchmarks/cases/std_queue_common/sparse.cpp"
+rust = "benchmarks/cases/std_queue_common/sparse.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "sparse-growth-dense-middle"
+shape = "dense-middle"
+unit = "original slot"
+units_per_call = 64
+probe_calls = 16
+
+[[cases]]
+name = "sparse-growth-striped-middle"
+shape = "striped-middle"
+unit = "original slot"
+units_per_call = 64
+probe_calls = 16
+
+[[cases]]
+name = "sparse-growth-sparse-front"
+shape = "sparse-front"
+unit = "original slot"
+units_per_call = 64
+probe_calls = 16
+
+[[cases]]
+name = "sparse-growth-sparse-end"
+shape = "sparse-end"
+unit = "original slot"
+units_per_call = 64
+probe_calls = 16
+
+[[cases]]
+name = "sparse-growth-already-fit"
+shape = "already-fit"
+unit = "original slot"
+units_per_call = 64
+probe_calls = 16
+
+[[cases]]
+name = "sparse-growth-invalid-cut"
+shape = "invalid-cut"
+unit = "original slot"
+units_per_call = 64
+probe_calls = 16

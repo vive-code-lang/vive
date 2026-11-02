@@ -1,0 +1,17 @@
+import ../../../core/std/owned_deque.vive
+
+# Append one item. If the queue now exceeds width, discard its oldest item.
+# The append happens first, so refusal preserves both the queue and the input.
+proc deque_push_back_window<T> in q:Deque<T> item:T width:word ok q width err q item width
+  locals len:word
+  call deque_len<T> q len else refused
+  call deque_push_back<T> q item else refused
+  lt len width -> done trim
+trim:
+  call deque_pop_front<T> q item else done
+  drop item
+done:
+  return ok
+refused:
+  return err
+end

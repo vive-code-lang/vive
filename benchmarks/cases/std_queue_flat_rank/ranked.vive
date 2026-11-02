@@ -1,0 +1,88 @@
+import heap.vive
+
+# A monotone encoding of Rust's f64::total_cmp puts NaN sign and payload,
+# negative zero, and positive zero in their exact IEEE total order.
+record Ranked order key:word order id:word
+
+private proc distance_key in bits:word key?:word ok = key err =
+  locals sign:word
+  shr sign bits 63
+  eq sign 0 -> positive negative
+positive:
+  xor key bits 0x8000000000000000
+  return ok
+negative:
+  xor key bits 0xffffffffffffffff
+  return ok
+end
+
+private proc distance_bits in key:word bits?:word ok = bits err =
+  locals high:word
+  shr high key 63
+  eq high 0 -> negative positive
+negative:
+  xor bits key 0xffffffffffffffff
+  return ok
+positive:
+  xor bits key 0x8000000000000000
+  return ok
+end
+
+proc ranked_new in heap?:BinaryHeap<Ranked> cap:word ok heap err cap
+  call heap_init<Ranked> heap cap else refused
+  drop cap
+  return ok
+refused:
+  return err
+end
+
+proc ranked_offer in heap:BinaryHeap<Ranked> bits:word id:word limit:word ok heap err heap bits id limit
+  locals key:word item:Ranked
+  call distance_key bits key else refused
+  pack item key id
+  call heap_keep_smallest<Ranked> heap item limit else held
+  drop bits
+  drop limit
+  return ok
+held:
+  unpack item key id
+refused:
+  return err
+end
+
+# Control matching the original Flat/IVF append-then-pop policy.
+proc ranked_composed in heap:BinaryHeap<Ranked> bits:word id:word limit:word ok heap err heap bits id limit
+  locals key:word item:Ranked size:word
+  call distance_key bits key else refused
+  pack item key id
+  call heap_push<Ranked> heap item else held
+length:
+  call heap_len<Ranked> heap size -> bound length
+bound:
+  lt limit size -> evict done
+evict:
+  call heap_pop<Ranked> heap item -> dispose evict
+dispose:
+  drop item
+done:
+  drop bits
+  drop limit
+  return ok
+held:
+  unpack item key id
+refused:
+  return err
+end
+
+proc ranked_pop in heap:BinaryHeap<Ranked> bits?:word id?:word ok heap bits id err heap
+  locals item:Ranked key:word
+  call heap_pop<Ranked> heap item else empty
+  unpack item key id
+  call distance_bits key bits -> done impossible
+done:
+  return ok
+impossible:
+  drop id
+empty:
+  return err
+end

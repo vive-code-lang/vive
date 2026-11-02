@@ -1,0 +1,67 @@
+support = ["benchmarks/cases/std_queue_common/region.c"]
+providers = ["benchmarks/cases/std_queue_common/region.c"]
+trusted_modules = ["benchmarks/cases/std_queue_common/region.vive"]
+source_builder = "source.py"
+rust_cfg = ["owned"]
+source = "core/bench/deque-search/by-cost.vive.in"
+procedure = "searching"
+description = "deque-search historical searching lifecycle"
+evidence = "core/bench/deque-search/README.md"
+cpp_symbol = "vive_searching"
+rust_symbol = "vive_searching"
+rust = "core/bench/deque-search/by-cost.rs"
+cpp_standard = "c++20"
+
+[files]
+"region.hpp" = "benchmarks/cases/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/std_queue_common/region.rs"
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"source.cpp" = "core/bench/deque-search/by-cost.cpp"
+
+[[cases]]
+name = "deque-projected-search-owner-comparator-straight"
+shape = "comparator-straight"
+unit = "projected query"
+units_per_call = 512
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-projected-search-owner-comparator-wrapped"
+shape = "comparator-wrapped"
+unit = "projected query"
+units_per_call = 512
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-projected-search-owner-projection-straight"
+shape = "projection-straight"
+unit = "projected query"
+units_per_call = 512
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-projected-search-owner-projection-wrapped"
+shape = "projection-wrapped"
+unit = "projected query"
+units_per_call = 512
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-projected-search-owner-partition-straight"
+shape = "partition-straight"
+unit = "projected query"
+units_per_call = 512
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-projected-search-owner-partition-wrapped"
+shape = "partition-wrapped"
+unit = "projected query"
+units_per_call = 512
+probe_calls = 16
+max_calls = 512

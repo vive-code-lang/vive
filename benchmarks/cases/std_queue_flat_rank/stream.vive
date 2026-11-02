@@ -1,0 +1,48 @@
+import ranked.vive
+
+# The source stream contains the real Flat store's admitted node IDs and distance bits.
+proc rank_stream in input:bytes output:mutbytes limit:word composed:word retained?:word ok = retained err =
+  locals heap:BinaryHeap<Ranked> cap:word size:word at:word bits:word id:word index:word bound:word
+  add cap limit composed
+  call ranked_new heap cap else refused
+  bytes.len size input
+  set at 0
+more:
+  lt at size else ready
+  bytes.read id input at u64le else discard
+  add at at 8
+  bytes.read bits input at u64le else discard
+  add at at 8
+  set bound limit
+  eq composed 0 -> fused stock
+fused:
+  call ranked_offer heap bits id bound else discard
+  jump more
+stock:
+  call ranked_composed heap bits id bound else discard
+  jump more
+ready:
+  call heap_len<Ranked> heap retained else discard
+  set index retained
+drain:
+  eq index 0 -> done take
+take:
+  call ranked_pop heap bits id else bad_result
+  sub index index 1
+  shl at index 4
+  bytes.write output at u64le id else bad_result
+  add at at 8
+  bytes.write output at u64le bits else bad_result
+  drop bits
+  drop id
+  jump drain
+done:
+  drop heap
+  return ok
+bad_result:
+  drop retained
+discard:
+  drop heap
+refused:
+  return err
+end

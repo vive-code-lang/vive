@@ -1,0 +1,68 @@
+source = "core/bench/heap-storage/workload.vive"
+procedure = "heap_word"
+description = "heap-storage historical heap_word lifecycle"
+evidence = "core/bench/heap-storage/README.md"
+cpp_symbol = "run_heap_word"
+rust_symbol = "run_heap_word"
+cpp = "core/bench/heap-storage/clock.cpp"
+rust = "core/bench/heap-storage/clock.rs"
+cpp_standard = "c++20"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "heap-word-build-pop"
+shape = "build-pop"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-word-borrowed-scan"
+shape = "borrowed-scan"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-word-clear"
+shape = "clear"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-word-clear-refill"
+shape = "clear-refill"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-word-reserve"
+shape = "reserve"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-word-reserve-exact"
+shape = "reserve-exact"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-word-reserve-zero"
+shape = "reserve-zero"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "heap-word-empty-scan-refill"
+shape = "empty-scan-refill"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

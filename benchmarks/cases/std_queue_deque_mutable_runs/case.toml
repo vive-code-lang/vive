@@ -1,0 +1,82 @@
+providers = ["benchmarks/cases/std_queue_common/region.c"]
+support = ["benchmarks/cases/std_queue_common/region.c"]
+trusted_modules = ["core/bench/deque-mut/measure_runs.vive"]
+source = "core/bench/deque-mut/measure_runs.vive"
+procedure = "walk_runs"
+description = "deque-mut historical walk_runs lifecycle"
+evidence = "core/bench/deque-mut/README.md"
+cpp_symbol = "run_mutable_runs"
+rust_symbol = "bench_stock"
+cpp = "benchmarks/cases/std_queue_common/mutable.cpp"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"region.hpp" = "benchmarks/cases/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/std_queue_common/region.rs"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+"word_ring.hpp" = "benchmarks/cases/std_queue_common/word_ring.hpp"
+"src/stock.rs" = "core/bench/deque-mut/measure_runs.rs"
+
+[[cases]]
+name = "deque-mutable-runs-straight-forward-dense"
+shape = "straight-forward-dense"
+unit = "visited resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-mutable-runs-straight-forward-stride17"
+shape = "straight-forward-stride17"
+unit = "visited resident"
+units_per_call = 16
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-mutable-runs-straight-reverse-dense"
+shape = "straight-reverse-dense"
+unit = "visited resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-mutable-runs-straight-reverse-stride17"
+shape = "straight-reverse-stride17"
+unit = "visited resident"
+units_per_call = 16
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-mutable-runs-wrapped-forward-dense"
+shape = "wrapped-forward-dense"
+unit = "visited resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-mutable-runs-wrapped-forward-stride17"
+shape = "wrapped-forward-stride17"
+unit = "visited resident"
+units_per_call = 16
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-mutable-runs-wrapped-reverse-dense"
+shape = "wrapped-reverse-dense"
+unit = "visited resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-mutable-runs-wrapped-reverse-stride17"
+shape = "wrapped-reverse-stride17"
+unit = "visited resident"
+units_per_call = 16
+probe_calls = 16
+max_calls = 512

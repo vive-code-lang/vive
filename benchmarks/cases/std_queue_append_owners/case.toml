@@ -1,0 +1,39 @@
+source = "core/bench/heap-append/append_owners.vive"
+procedure = "append_owners_run"
+description = "heap-append historical append_owners_run lifecycle"
+evidence = "core/bench/heap-append/README.md"
+cpp_symbol = "run_append_owners"
+rust_symbol = "run_append_owners"
+cpp = "core/bench/heap-append/controls.cpp"
+rust = "core/bench/heap-append/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "append-owners-equal-halves"
+shape = "equal-halves"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16
+
+[[cases]]
+name = "append-owners-small-donor"
+shape = "small-donor"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16
+
+[[cases]]
+name = "append-owners-small-receiver"
+shape = "small-receiver"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16
+
+[[cases]]
+name = "append-owners-reserved-small-receiver"
+shape = "reserved-small-receiver"
+unit = "input resident"
+units_per_call = 512
+probe_calls = 16

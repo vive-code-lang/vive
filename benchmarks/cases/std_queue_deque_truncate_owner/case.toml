@@ -1,0 +1,68 @@
+source = "core/bench/deque-truncate/workload.vive"
+procedure = "suffix_owner"
+description = "deque-truncate historical suffix_owner lifecycle"
+evidence = "core/bench/deque-truncate/README.md"
+cpp_symbol = "run_suffix_owner"
+rust_symbol = "run_suffix_owner"
+cpp = "benchmarks/cases/std_queue_common/truncate.cpp"
+rust = "core/bench/deque-truncate/clock.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+
+[[cases]]
+name = "deque-truncate-owner-straight-build"
+shape = "straight-build"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-truncate-owner-wrapped-build"
+shape = "wrapped-build"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-truncate-owner-straight-half"
+shape = "straight-half"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-truncate-owner-wrapped-half"
+shape = "wrapped-half"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-truncate-owner-wrapped-clear"
+shape = "wrapped-clear"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-truncate-owner-truncate-refill"
+shape = "truncate-refill"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-truncate-owner-clear-refill"
+shape = "clear-refill"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-truncate-owner-already-fit"
+shape = "already-fit"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

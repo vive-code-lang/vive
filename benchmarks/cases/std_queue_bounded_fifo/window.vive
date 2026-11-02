@@ -1,0 +1,62 @@
+import bounded.vive
+
+# A separate allocation per row exposes exactly which original owner is dropped.
+# The first seed rows use the unrestricted API, including when width shrinks.
+proc window_trace in n:word width:word seed:word retry:word result?:word ok = result err =
+  locals q:Deque<owner> item:owner id:word other:word cap:word h:word r:ref<Deque<owner>>
+  set cap 0
+  call deque_init<owner> q cap else refused
+  drop cap
+  set id 0
+  set h 7
+scan:
+  lt id n else drain
+  xor other id 90
+  owner.from item id other else cleanup
+  lt id seed -> unbounded bounded
+unbounded:
+  call deque_push_back<owner> q item -> next held
+bounded:
+  call deque_push_back_window<owner> q item width -> next held
+held:
+  eq retry 0 -> lose again
+again:
+  lt id seed -> unbounded bounded
+next:
+  add id id 1
+  jump scan
+drain:
+  ref.local r q
+  call deque_len_ref<owner> r cap -> capacity capacity_failed
+capacity:
+  drop r
+  mul h h 33
+  add h h cap
+remaining:
+  call deque_pop_front<owner> q item else empty
+  owner.load id item 0 else lose
+  owner.load other item 1 else lose
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h other
+  drop item
+  jump remaining
+empty:
+  drop q
+  set result h
+  return ok
+capacity_failed:
+  drop r
+  jump cleanup
+lose:
+  drop item
+cleanup:
+  call deque_pop_front<owner> q item else release
+  drop item
+  jump cleanup
+release:
+  drop q
+refused:
+  return err
+end

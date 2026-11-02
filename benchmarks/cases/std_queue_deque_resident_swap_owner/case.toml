@@ -1,0 +1,115 @@
+source_builder = "source.py"
+providers = ["benchmarks/cases/std_queue_common/region.c"]
+support = ["benchmarks/cases/std_queue_common/region.c"]
+trusted_modules = ["benchmarks/cases/std_queue_common/region.vive"]
+rust_cfg = ["owned"]
+source = "core/bench/deque-swap/resident_cost.vive.in"
+procedure = "swap_cost"
+description = "Time exactly one checked resident swap, self-swap or refusal on an already prepared ring; inspect all survivors afterwards."
+evidence = "core/bench/deque-swap/README.md"
+cpp_symbol = "clang_deque_swap_work"
+rust_symbol = "run_resident_swap"
+cpp = "core/bench/deque-swap/resident_cost.cpp"
+rust = "benchmarks/cases/std_queue_common/resident_swap.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"region.hpp" = "benchmarks/cases/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/std_queue_common/region.rs"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+
+[[cases]]
+name = "deque-resident-swap-owner-straight-full-ends"
+shape = "straight-full-ends"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-straight-full-self"
+shape = "straight-full-self"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-straight-full-adjacent"
+shape = "straight-full-adjacent"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-straight-full-refused"
+shape = "straight-full-refused"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-full-ends"
+shape = "wrapped-full-ends"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-full-self"
+shape = "wrapped-full-self"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-full-adjacent"
+shape = "wrapped-full-adjacent"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-full-refused"
+shape = "wrapped-full-refused"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-spare-ends"
+shape = "wrapped-spare-ends"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-spare-self"
+shape = "wrapped-spare-self"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-spare-adjacent"
+shape = "wrapped-spare-adjacent"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-resident-swap-owner-wrapped-spare-refused"
+shape = "wrapped-spare-refused"
+unit = "resident swap"
+units_per_call = 1
+probe_calls = 16
+max_calls = 512

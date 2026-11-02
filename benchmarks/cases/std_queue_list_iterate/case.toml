@@ -1,0 +1,60 @@
+source = "core/bench/linked-list/list_iterate.vive"
+procedure = "list_iterate_run"
+description = "linked-list historical list_iterate_run lifecycle"
+evidence = "core/bench/linked-list/README.md"
+cpp_symbol = "run_list_iterate"
+rust_symbol = "run_list_iterate"
+cpp = "core/bench/linked-list/controls.cpp"
+rust = "core/bench/linked-list/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "list-iterate-build-drop"
+shape = "build-drop"
+unit = "input resident"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "list-iterate-shared-forward"
+shape = "shared-forward"
+unit = "input resident"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "list-iterate-shared-repeated"
+shape = "shared-repeated"
+unit = "input resident"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "list-iterate-shared-alternating"
+shape = "shared-alternating"
+unit = "input resident"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "list-iterate-consuming"
+shape = "consuming"
+unit = "input resident"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "list-iterate-partial-drop"
+shape = "partial-drop"
+unit = "input resident"
+units_per_call = 128
+probe_calls = 16
+
+[[cases]]
+name = "list-iterate-partial-finish"
+shape = "partial-finish"
+unit = "input resident"
+units_per_call = 128
+probe_calls = 16

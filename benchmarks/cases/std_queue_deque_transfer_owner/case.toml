@@ -1,0 +1,82 @@
+source = "core/bench/deque-transfer/workload.vive"
+procedure = "ring_owner"
+description = "deque-transfer historical ring_owner lifecycle"
+evidence = "core/bench/deque-transfer/README.md"
+cpp_symbol = "run_ring_owner"
+rust_symbol = "run_ring_owner"
+cpp = "benchmarks/cases/std_queue_common/transfer.cpp"
+rust = "core/bench/deque-transfer/clock.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+"element.hpp" = "benchmarks/cases/std_queue_common/element.hpp"
+
+[[cases]]
+name = "deque-transfer-owner-one-queue"
+shape = "one-queue"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-two-queues"
+shape = "two-queues"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-append-fit"
+shape = "append-fit"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-append-grow"
+shape = "append-grow"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-append-skew"
+shape = "append-skew"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-split-middle"
+shape = "split-middle"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-split-zero"
+shape = "split-zero"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-split-end"
+shape = "split-end"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-reserve-refill"
+shape = "reserve-refill"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "deque-transfer-owner-grow-from-empty"
+shape = "grow-from-empty"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

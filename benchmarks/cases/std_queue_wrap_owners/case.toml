@@ -1,0 +1,39 @@
+source = "core/bench/deque-gap/wrap_owners.vive"
+procedure = "wrap_owners_run"
+description = "deque-gap historical wrap_owners_run lifecycle"
+evidence = "core/bench/deque-gap/README.md"
+cpp_symbol = "run_wrap_owners"
+rust_symbol = "run_wrap_owners"
+cpp = "core/bench/deque-gap/controls.cpp"
+rust = "core/bench/deque-gap/controls.rs"
+
+[files]
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "wrap-owners-head-zero"
+shape = "head-zero"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "wrap-owners-head-quarter"
+shape = "head-quarter"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "wrap-owners-head-half"
+shape = "head-half"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+
+[[cases]]
+name = "wrap-owners-head-three-quarters"
+shape = "head-three-quarters"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16

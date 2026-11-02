@@ -1,0 +1,74 @@
+support = ["benchmarks/cases/std_queue_common/region.c"]
+providers = ["benchmarks/cases/std_queue_common/region.c"]
+trusted_modules = ["benchmarks/cases/std_queue_common/region.vive"]
+source_builder = "source.py"
+source = "core/bench/deque-drain/trace.vive.in"
+procedure = "drained"
+description = "deque-drain historical drained lifecycle"
+evidence = "core/bench/deque-drain/README.md"
+cpp_symbol = "vive_drain"
+rust_symbol = "vive_drain"
+cpp = "core/bench/deque-drain/cost.cpp"
+rust = "core/bench/deque-drain/cost.rs"
+cpp_standard = "c++20"
+
+[files]
+"region.hpp" = "benchmarks/cases/std_queue_common/region.hpp"
+"region.rs" = "benchmarks/cases/std_queue_common/region.rs"
+"lifecycle.hpp" = "benchmarks/cases/std_queue_common/lifecycle.hpp"
+
+[[cases]]
+name = "deque-drain-word-whole"
+shape = "whole"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-drain-word-prefix"
+shape = "prefix"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-drain-word-suffix"
+shape = "suffix"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-drain-word-near-front"
+shape = "near-front"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-drain-word-near-back"
+shape = "near-back"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-drain-word-partial-alternating"
+shape = "partial-alternating"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512
+
+[[cases]]
+name = "deque-drain-word-empty"
+shape = "empty"
+unit = "input resident"
+units_per_call = 256
+probe_calls = 16
+max_calls = 512

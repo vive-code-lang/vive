@@ -1,0 +1,6 @@
+private foreign trusted nounwind proc clock c queue_mark in active:word ok = err =
+
+proc queue_mark in active:word ok = err =
+  call clock active ?
+  return ok
+end
