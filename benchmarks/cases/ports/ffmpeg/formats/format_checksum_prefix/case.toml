@@ -1,0 +1,35 @@
+source = "benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/source/frame.vive"
+source_builder = "source.py"
+legacy_storage = true
+procedure = "framehash_record"
+cpp_symbol = "cpp_checksum_prefix"
+rust_symbol = "rust_checksum_prefix"
+cpp_standard = "c++20"
+description = "Format the five signed AVPacket fields before framehash, framemd5 and framecrc append their digest."
+evidence = "benchmarks/cases/ports/ffmpeg/formats/format_checksum_prefix/README.md"
+
+[files]
+"packets.hpp" = "benchmarks/cases/ports/ffmpeg/formats/format_checksum_prefix/packets.hpp"
+"views.hpp" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs"
+
+[[cases]]
+name = "ffmpeg-framehash-prefix-video"
+shape = "video"
+unit = "packet prefix"
+units_per_call = 1
+probe_calls = 2048
+
+[[cases]]
+name = "ffmpeg-framehash-prefix-audio"
+shape = "audio"
+unit = "packet prefix"
+units_per_call = 1
+probe_calls = 2048
+
+[[cases]]
+name = "ffmpeg-framehash-prefix-extrema"
+shape = "extrema"
+unit = "packet prefix"
+units_per_call = 1
+probe_calls = 2048

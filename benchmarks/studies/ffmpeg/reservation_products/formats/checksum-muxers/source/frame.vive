@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../avutil/decimal.vive
+
+# Append one signed, space-padded field and its ", " delimiter. The field
+# width is a minimum and includes the sign. Negation uses word arithmetic
+# so the magnitude of INT64_MIN is representable.
+private proc framehash_field in dst:mutbytes at:word value:word width:word ok = err =
+  locals negative:word digits:word rest:word digit:word end?:word
+  shr negative value 63
+  eq negative 0 -> count negative_value
+negative_value:
+  sub value 0 value
+count:
+  add digits negative 1
+  set rest value
+count_more:
+  le width digits -> write need_digit
+need_digit:
+  lt rest 10 -> spaces next_digit
+next_digit:
+  divmod rest digit rest 10 ?
+  add digits digits 1
+  jump count_more
+spaces:
+  bytes.write dst at u8 32 ?
+  add at at 1
+  add digits digits 1
+  lt digits width -> spaces write
+write:
+  call ff_decimal dst at value negative end ?
+  bytes.write dst end u16be 0x2c20 ?
+  add at end 2
+  return ok
+end
+
+proc framehash_record in dst:mutbytes index:word dts:word pts:word duration:word size:word written?:word ok = written err =
+  locals at:word
+  set at 0
+  sar index index 0 32
+  sar size size 0 32
+  call framehash_field dst at index 0 ?
+  call framehash_field dst at dts 10 ?
+  call framehash_field dst at pts 10 ?
+  call framehash_field dst at duration 8 ?
+  call framehash_field dst at size 8 ?
+  set written at
+  return ok
+end
