@@ -1,0 +1,654 @@
+[
+  {
+    "id": "stdlib-allocation-borrowed-tree",
+    "source": "core/bench/borrowed-tree/README.md",
+    "title": "Borrowed BTree map and set lookup lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "58450412c838a3e33d4b22b0227e13429923bbc1:core/bench/borrowed-tree/results/allocations.tsv",
+      "core/bench/borrowed-tree/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original borrowed_map, borrowed_set lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "borrowed-tree"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-btree-relations",
+    "source": "core/bench/btree-relations/README.md",
+    "title": "BTree set relations lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "5408bbe7332372f7794ffa0bd8f4d7100d5866f7:core/bench/btree-relations/results/allocations.tsv",
+      "core/bench/btree-relations/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original set_relations lifecycles in 12 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "btree-relations"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-btree-set-ranges",
+    "source": "core/bench/btree-set-ranges/README.md",
+    "title": "BTree set range traversal lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "1a95d2ea3aeac7bcbc4b8c051dbdb67c90a00437:core/bench/btree-set-ranges/results/allocations.tsv",
+      "core/bench/btree-set-ranges/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original set_ranges lifecycles in 6 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "btree-set-ranges"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-compact-finish",
+    "source": "core/bench/compact-finish/README.md",
+    "title": "Vector compaction finish and adjacent deduplication lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/compact-finish/carry/allocations.tsv",
+      "core/bench/compact-finish/measure.py",
+      "core/bench/owned-vector/alloc_audit.c",
+      "46e7f1c01:core/bench/compact-finish/guards/sources/vive/finish_words.c",
+      "227911e81:core/runtime/values.h"
+    ],
+    "cases": [],
+    "scope": "Count the complete original dedup_owners, dedup_words, finish_owners, finish_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. A separate retained C caller invokes the original runtime compaction intrinsic and must reproduce every historical counter of the earlier arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "compact-finish"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-deque-index-shifts",
+    "source": "core/bench/deque-index-shifts/README.md",
+    "title": "Wrapped deque indexed shifts lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "9b94ea4152327f46072df3c31ed0d59d20993ccc:core/bench/deque-index-shifts/results/shift-allocations.tsv",
+      "core/bench/deque-index-shifts/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original shift_owner, shift_word lifecycles in 6 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "deque-index-shifts"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-deque-rotate",
+    "source": "core/bench/deque-rotate/README.md",
+    "title": "Wrapped deque rotations lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:core/bench/deque-rotate/results/allocations.tsv",
+      "core/bench/deque-rotate/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original rotate_owners, rotate_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "deque-rotate"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-deque-search",
+    "source": "core/bench/deque-search/README.md",
+    "title": "Wrapped deque search lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "ec535fc6d8ad3e630bae3035e2326b024aef7d2e:core/bench/deque-search/results/allocations.tsv",
+      "core/bench/deque-search/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original search_owner, search_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "deque-search"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-deque-swap",
+    "source": "core/bench/deque-swap/README.md",
+    "title": "Occupied-ring deque swap and removal lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "9b94ea4152327f46072df3c31ed0d59d20993ccc:core/bench/deque-swap/results/occupied-allocations.tsv",
+      "core/bench/deque-swap/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original swap_owner, swap_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "deque-swap"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-deque-transfer",
+    "source": "core/bench/deque-transfer/README.md",
+    "title": "Deque append and split lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "2850ab0bd2615e3a9698b2d3042686fa9da6ba8e:core/bench/deque-transfer/results/allocations.tsv",
+      "core/bench/deque-transfer/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original ring_owner, ring_word lifecycles in 10 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. A second Rust owner representation carries its runtime length alongside the pointer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "deque-transfer"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-deque-truncate",
+    "source": "core/bench/deque-truncate/README.md",
+    "title": "Deque truncate and refill lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "ec535fc6d8ad3e630bae3035e2326b024aef7d2e:core/bench/deque-truncate/results/allocations.tsv",
+      "core/bench/deque-truncate/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original suffix_owner, suffix_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "deque-truncate"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-heap-drain",
+    "source": "core/bench/heap-drain/README.md",
+    "title": "Binary heap drain lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "0114c3b43df87f92cde021890988d9d9d5cccef2:core/bench/heap-drain/results/allocations.tsv",
+      "core/bench/heap-drain/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original drain_owner, drain_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "heap-drain"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-heap-storage",
+    "source": "core/bench/heap-storage/README.md",
+    "title": "Binary heap construction, scan, clear and reserve lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "c8950413960768ded3ed3333cb53c58a14fe5edc:core/bench/heap-storage/results/allocations.tsv",
+      "core/bench/heap-storage/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original heap_owner, heap_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "heap-storage"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-linked-list",
+    "source": "core/bench/linked-list/README.md",
+    "title": "Linked list ends and transfer lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "4f0088599786dac617866c53603416c915ac46da:core/bench/linked-list/results/allocations.tsv",
+      "core/bench/linked-list/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original list_ends, list_transfer lifecycles in 2 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "linked-list"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-order-statistics",
+    "source": "core/bench/order-statistics/README.md",
+    "title": "Sort and select rank lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "427195f274dcc7b2f121a2bc3d3dd77001e2cf7d:core/bench/order-statistics/results/allocations.tsv",
+      "core/bench/order-statistics/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original select_owners, select_words, sort_owners, sort_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "order-statistics"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-ordered-entry",
+    "source": "core/bench/ordered-entry/README.md",
+    "title": "Ordered map entry hits and misses lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "c1ea25c658c2e906d8eaa2018815907408b49430:core/bench/ordered-entry/results/allocations.tsv",
+      "core/bench/ordered-entry/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original entry_hits, entry_misses lifecycles in 2 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "ordered-entry"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-ordered",
+    "source": "core/bench/ordered/README.md",
+    "title": "Ordered map and set lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "f028a1a6f65e7fbd6eaef9dbe7ecf82f66b13eee:core/bench/ordered/results/allocations.tsv",
+      "core/bench/ordered/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original ordered_map, ordered_set lifecycles in 2 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "ordered"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-owned-vector",
+    "source": "core/bench/owned-vector/README.md",
+    "title": "Vector of owning records lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "1d0c47fef7022447a88f47d26abafeecd665277a:core/bench/owned-vector/allocations.tsv",
+      "core/bench/owned-vector/run.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original owned_run lifecycles in 2 modes at 33 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "owned-vector"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-priority-algorithms",
+    "source": "core/bench/priority-algorithms/README.md",
+    "title": "Projected vector comparison and search lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "afed355f8b87877621285409d2af425a9d2239de:core/bench/priority-algorithms/results/allocations.tsv",
+      "afed355f8b87877621285409d2af425a9d2239de:core/bench/priority-algorithms/results/prepare.py",
+      "afed355f8b87877621285409d2af425a9d2239de:core/bench/priority-algorithms/results/sources/search_owners-previous.c",
+      "core/bench/vector-search/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original search_owners, search_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. The archived source variants change the comparison in vector search.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "priority-algorithms"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-sequence-shrink",
+    "source": "core/bench/sequence-shrink/README.md",
+    "title": "Vector, heap and deque shrink lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "ab051bcc47e83050ef9a063e33e00ec6289be092:core/bench/sequence-shrink/results/allocations.tsv",
+      "core/bench/sequence-shrink/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original seq_deque_owner, seq_deque_word, seq_heap_owner, seq_heap_word, seq_vector_owner, seq_vector_word lifecycles in 5 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "sequence-shrink"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-slice-match",
+    "source": "core/bench/slice-match/README.md",
+    "title": "Slice matching lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "f6090a758764abdaaa8d7cafdf98f470d308a832:core/bench/slice-match/results/allocations.tsv",
+      "core/bench/slice-match/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original match_owner, match_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "slice-match"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-vector-cursor-slice",
+    "source": "core/bench/vector-cursor-slice/README.md",
+    "title": "Vector cursor and slice access lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "052102420373da3d616964d0aefd00d71b4d4913:core/bench/vector-cursor-slice/results/allocations.tsv",
+      "core/bench/vector-cursor-slice/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original cursor_owner, cursor_word lifecycles in 7 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records. A second Rust owner representation carries its runtime length alongside the pointer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "vector-cursor-slice"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-vector-dedup",
+    "source": "core/bench/vector-dedup/README.md",
+    "title": "Adjacent vector deduplication lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "f540b5bd7b4df9ceffb885849669e736cdabfb46:core/bench/vector-dedup/results/allocations.tsv",
+      "core/bench/vector-dedup/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original dedup_owners, dedup_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "vector-dedup"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-vector-drain",
+    "source": "core/bench/vector-drain/README.md",
+    "title": "Vector drain lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "e0b9820117d972293a72c3fb05bd107c4ccfc8a9:core/bench/vector-drain/results/allocations.tsv",
+      "core/bench/vector-drain/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original drain_owner, drain_word lifecycles in 8 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "vector-drain"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-vector-search",
+    "source": "core/bench/vector-search/README.md",
+    "title": "Vector search lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "4b67b215b0bb12a369d9c8d19b3787c61c4c0abc:core/bench/vector-search/results/allocations.tsv",
+      "core/bench/vector-search/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original search_owners, search_words lifecycles in 4 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "vector-search"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-vector-shifts",
+    "source": "core/bench/vector-shifts/README.md",
+    "title": "Ordered and swap vector edits lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "427195f274dcc7b2f121a2bc3d3dd77001e2cf7d:core/bench/vector-shifts/results/allocations.tsv",
+      "core/bench/vector-shifts/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original ordered_edits, swap_edits lifecycles in 2 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "vector-shifts"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-vector-transfer",
+    "source": "core/bench/vector-transfer/README.md",
+    "title": "Vector append and split lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "1ab8d04f7afff301355a42672d0c2ad2494c8a00:core/bench/vector-transfer/results/allocations.tsv",
+      "core/bench/vector-transfer/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original transfer_owner, transfer_word lifecycles in 9 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "vector-transfer"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-allocation-vector-truncate",
+    "source": "core/bench/vector-truncate/README.md",
+    "title": "Vector truncate and refill lifecycle allocation counts",
+    "metrics": [
+      "allocation",
+      "memory-footprint"
+    ],
+    "evidence": [
+      "d119489845df29e27a5d683058c8de620e33da60:core/bench/vector-truncate/results/allocations.tsv",
+      "core/bench/vector-truncate/measure.py",
+      "core/bench/owned-vector/alloc_audit.c"
+    ],
+    "cases": [],
+    "scope": "Count the complete original cut_owner, cut_word lifecycles in 6 modes at 4,096 records. Report physical allocations, frees, resizes, 16-byte requests and live bytes alongside the independently modeled original owners and digest. The checked refusal probe separately samples allocator calls on four records.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/allocation/run.py",
+        "vector-truncate"
+      ]
+    }
+  }
+]

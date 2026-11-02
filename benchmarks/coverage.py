@@ -10,7 +10,7 @@ from .catalog import MODULE, ROOT
 
 
 GROUPS = {
-    "stdlib": {"vectors", "ordered", "hash", "queues", "slices", "primitives", "read-span", "utf16-octets"},
+    "stdlib": {"vectors", "ordered", "hash", "queues", "slices", "primitives", "read-span", "utf16-octets", "stdlib-*"},
     "ffmpeg": {"formats", "video", "audio", "audio-dispatch", "swscale", "avutil", "webp-history", "ffmpeg-*"},
     "core": {"optimizer", "runtime"},
     "compiler": {"optimizer", "runtime", "research", "surface"},

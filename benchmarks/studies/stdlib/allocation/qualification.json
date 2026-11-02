@@ -1,0 +1,588 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "date": "2026-11-02",
+  "cpu": [
+    56,
+    57
+  ],
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+  "libc": [
+    "glibc",
+    "2.39"
+  ],
+  "client_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "issuer_revisions": {
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "observer_revision": "c44b72021e4c974d3a60e150f13f81b7859a26ff",
+  "paired_fields": [
+    "malloc",
+    "calloc",
+    "initial_reallocs",
+    "live_reallocs",
+    "frees",
+    "allocations_16_bytes",
+    "allocations",
+    "total_requested_bytes",
+    "peak_requested_bytes",
+    "final_live_requested_bytes",
+    "final_live_usable_bytes"
+  ],
+  "default": {
+    "families": 27,
+    "totals": {
+      "clients": 59,
+      "inputs": 326,
+      "observations": 1197,
+      "historical_rows": 792,
+      "checked_probes": 492,
+      "denied_ordinals": 256,
+      "refusals": 248,
+      "faults": 8,
+      "equal_issuer_fields": 3586
+    },
+    "rows": [
+      {
+        "family": "borrowed-tree",
+        "clients": 2,
+        "inputs": 8,
+        "observations": 32,
+        "historical_rows": 24,
+        "checked_probes": 20,
+        "denied_ordinals": 12,
+        "refusals": 12,
+        "faults": 0,
+        "equal_issuer_fields": 88,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "btree-relations",
+        "clients": 1,
+        "inputs": 12,
+        "observations": 48,
+        "historical_rows": 36,
+        "checked_probes": 10,
+        "denied_ordinals": 6,
+        "refusals": 6,
+        "faults": 0,
+        "equal_issuer_fields": 132,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "btree-set-ranges",
+        "clients": 1,
+        "inputs": 6,
+        "observations": 24,
+        "historical_rows": 18,
+        "checked_probes": 10,
+        "denied_ordinals": 6,
+        "refusals": 6,
+        "faults": 0,
+        "equal_issuer_fields": 66,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "compact-finish",
+        "clients": 4,
+        "inputs": 16,
+        "observations": 96,
+        "historical_rows": 64,
+        "checked_probes": 32,
+        "denied_ordinals": 16,
+        "refusals": 16,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "archived-checked",
+          "before",
+          "cpp",
+          "old-intrinsic-control",
+          "rust"
+        ]
+      },
+      {
+        "family": "deque-index-shifts",
+        "clients": 2,
+        "inputs": 12,
+        "observations": 36,
+        "historical_rows": 24,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 132,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "deque-rotate",
+        "clients": 2,
+        "inputs": 8,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 88,
+        "arms": [
+          "after",
+          "before",
+          "composed-after",
+          "composed-before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "deque-search",
+        "clients": 2,
+        "inputs": 16,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "deque-swap",
+        "clients": 2,
+        "inputs": 16,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "deque-transfer",
+        "clients": 2,
+        "inputs": 20,
+        "observations": 70,
+        "historical_rows": 40,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 220,
+        "arms": [
+          "after",
+          "before",
+          "rust",
+          "rust-boxed-slice"
+        ]
+      },
+      {
+        "family": "deque-truncate",
+        "clients": 2,
+        "inputs": 16,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "heap-drain",
+        "clients": 2,
+        "inputs": 16,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "heap-storage",
+        "clients": 2,
+        "inputs": 16,
+        "observations": 64,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "linked-list",
+        "clients": 2,
+        "inputs": 4,
+        "observations": 16,
+        "historical_rows": 12,
+        "checked_probes": 20,
+        "denied_ordinals": 12,
+        "refusals": 12,
+        "faults": 0,
+        "equal_issuer_fields": 44,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "order-statistics",
+        "clients": 4,
+        "inputs": 16,
+        "observations": 64,
+        "historical_rows": 48,
+        "checked_probes": 32,
+        "denied_ordinals": 16,
+        "refusals": 16,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "ordered",
+        "clients": 2,
+        "inputs": 4,
+        "observations": 16,
+        "historical_rows": 12,
+        "checked_probes": 20,
+        "denied_ordinals": 12,
+        "refusals": 12,
+        "faults": 0,
+        "equal_issuer_fields": 44,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "ordered-entry",
+        "clients": 2,
+        "inputs": 4,
+        "observations": 16,
+        "historical_rows": 12,
+        "checked_probes": 20,
+        "denied_ordinals": 12,
+        "refusals": 4,
+        "faults": 8,
+        "equal_issuer_fields": 44,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "owned-vector",
+        "clients": 1,
+        "inputs": 2,
+        "observations": 8,
+        "historical_rows": 6,
+        "checked_probes": 10,
+        "denied_ordinals": 6,
+        "refusals": 6,
+        "faults": 0,
+        "equal_issuer_fields": 22,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "priority-algorithms",
+        "clients": 2,
+        "inputs": 8,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 18,
+        "denied_ordinals": 10,
+        "refusals": 10,
+        "faults": 0,
+        "equal_issuer_fields": 88,
+        "arms": [
+          "after",
+          "archived-current",
+          "archived-previous",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "sequence-shrink",
+        "clients": 6,
+        "inputs": 30,
+        "observations": 90,
+        "historical_rows": 60,
+        "checked_probes": 36,
+        "denied_ordinals": 12,
+        "refusals": 12,
+        "faults": 0,
+        "equal_issuer_fields": 330,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "slice-match",
+        "clients": 2,
+        "inputs": 16,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "vector-cursor-slice",
+        "clients": 2,
+        "inputs": 14,
+        "observations": 63,
+        "historical_rows": 28,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 154,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust",
+          "rust-boxed-slice"
+        ]
+      },
+      {
+        "family": "vector-dedup",
+        "clients": 2,
+        "inputs": 8,
+        "observations": 32,
+        "historical_rows": 24,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 88,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "vector-drain",
+        "clients": 2,
+        "inputs": 16,
+        "observations": 48,
+        "historical_rows": 32,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 176,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "vector-search",
+        "clients": 2,
+        "inputs": 8,
+        "observations": 32,
+        "historical_rows": 24,
+        "checked_probes": 18,
+        "denied_ordinals": 10,
+        "refusals": 10,
+        "faults": 0,
+        "equal_issuer_fields": 88,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "vector-shifts",
+        "clients": 2,
+        "inputs": 4,
+        "observations": 16,
+        "historical_rows": 12,
+        "checked_probes": 20,
+        "denied_ordinals": 12,
+        "refusals": 12,
+        "faults": 0,
+        "equal_issuer_fields": 44,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust"
+        ]
+      },
+      {
+        "family": "vector-transfer",
+        "clients": 2,
+        "inputs": 18,
+        "observations": 54,
+        "historical_rows": 36,
+        "checked_probes": 18,
+        "denied_ordinals": 10,
+        "refusals": 10,
+        "faults": 0,
+        "equal_issuer_fields": 198,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      },
+      {
+        "family": "vector-truncate",
+        "clients": 2,
+        "inputs": 12,
+        "observations": 36,
+        "historical_rows": 24,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 132,
+        "arms": [
+          "after",
+          "before",
+          "rust"
+        ]
+      }
+    ]
+  },
+  "expanded": {
+    "families": 2,
+    "totals": {
+      "clients": 4,
+      "inputs": 68,
+      "observations": 266,
+      "historical_rows": 136,
+      "checked_probes": 32,
+      "denied_ordinals": 16,
+      "refusals": 16,
+      "faults": 0,
+      "equal_issuer_fields": 748
+    },
+    "rows": [
+      {
+        "family": "deque-transfer",
+        "clients": 2,
+        "inputs": 40,
+        "observations": 140,
+        "historical_rows": 80,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 440,
+        "arms": [
+          "after",
+          "before",
+          "rust",
+          "rust-boxed-slice"
+        ]
+      },
+      {
+        "family": "vector-cursor-slice",
+        "clients": 2,
+        "inputs": 28,
+        "observations": 126,
+        "historical_rows": 56,
+        "checked_probes": 16,
+        "denied_ordinals": 8,
+        "refusals": 8,
+        "faults": 0,
+        "equal_issuer_fields": 308,
+        "arms": [
+          "after",
+          "before",
+          "cpp",
+          "rust",
+          "rust-boxed-slice"
+        ]
+      }
+    ]
+  },
+  "expanded_scope": "The two expanded runs repeat 4,096 records and add all archived 65,536-record cases. Their counts are reported separately.",
+  "raw": "results-linux.json.gz"
+}
