@@ -1,0 +1,26 @@
+{
+  "vp6": {
+    "jobs": 3,
+    "observations": 245,
+    "admitted": 48,
+    "rejected": 1
+  },
+  "vc3-packet-reader": {
+    "jobs": 6,
+    "observations": 388,
+    "admitted": 96,
+    "rejected": 1
+  },
+  "vc3-decoder": {
+    "jobs": 4,
+    "observations": 195,
+    "admitted": 64,
+    "rejected": 1
+  },
+  "vc3-weights": {
+    "jobs": 4,
+    "observations": 256,
+    "admitted": 64,
+    "rejected": 0
+  }
+}
