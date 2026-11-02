@@ -1,6 +1,23 @@
 # Cost of running the native suite
 
-Both hosts ran all 477 kernels and 2,098 input histories from a clean public checkout. Each built 477 drivers and 1,908 native libraries, verified 8,392 arm/input combinations, and recorded 33,568 observations with four balanced blocks, a 0.15 ms target and seed 20261102. All four arms agreed on every input within each host. The one-call witnesses matched across hosts for 2,096 inputs. The original WavPack and document-ID drivers delegated their input permutation to the host C++ standard library. The qualification data retains the two differing witnesses for `wavpack-sign` and `defradb-docid-early`. [Measured checkout](https://github.com/vive-code-lang/vive/tree/2111e68287823bb787db1cbd37ab21f5eb4eb4b4) · [Qualification data](qualification.json)
+## Complete 2,113-input run
+
+Both hosts built 477 drivers and 1,908 native libraries from the same clean suite checkout. Each checked 8,452 arm/input combinations and timed 33,808 arm intervals using four balanced blocks, a 0.15 ms target and seed 20261102. All 2,113 one-call output witnesses also agreed across hosts. The pre-unification and post-unification Core compilers were already built. [Suite revision](https://github.com/vive-code-lang/vive/tree/79e571d68426041a134a46443de326d126839cd0) · [Qualification and tool versions](2113/qualification.json)
+
+| Phase in seconds | Xeon Platinum 8573C | Apple M5 Max |
+|---|---:|---:|
+| Prepare portable inputs | 4.14 | 16.15 |
+| Build the native products | 170.28 | 138.26 |
+| Verify all four arms | 1.73 | 426.58 |
+| Time every input | 47.19 | 81.81 |
+| Generate the report | 0.11 | 0.06 |
+| Total from preparation through report | 223.45 | 662.87 |
+
+Linux built on CPUs 48–55 and timed on CPU 92 with sibling 93 reserved. The initial sparse checkout omitted tracked inputs for 95 kernels. The successful run used the complete suite checkout. The Mac used 16 build jobs and the Darwin scheduler. Per-input wall times include driver startup, calibration and all four timed arms. [All 4,226 case/host timings](2113/case-times.tsv.gz) · [Two-seed native comparisons](../native-catalog/README.md)
+
+## Earlier 2,098-input run
+
+Both hosts ran all 477 kernels and 2,098 input histories from a clean checkout of the shared repository. Each built 477 drivers and 1,908 native libraries, verified 8,392 arm/input combinations, and recorded 33,568 observations with four balanced blocks, a 0.15 ms target and seed 20261102. All four arms agreed on every input within each host. The one-call witnesses matched across hosts for 2,096 inputs. The original WavPack and document-ID drivers delegated their input permutation to the host C++ standard library. The qualification data retains the two differing witnesses for `wavpack-sign` and `defradb-docid-early`. [Measured checkout](https://github.com/vive-code-lang/vive/tree/2111e68287823bb787db1cbd37ab21f5eb4eb4b4) · [Qualification data](qualification.json)
 
 | Phase, seconds | Xeon Platinum 8573C | Apple M5 Max |
 |---|---:|---:|
