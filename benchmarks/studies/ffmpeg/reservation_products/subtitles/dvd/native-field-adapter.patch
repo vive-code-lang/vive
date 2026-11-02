@@ -1,0 +1,87 @@
+--- a/dvdsub_encoder_adapter.h
++++ b/dvdsub_encoder_adapter.h
+@@ -26,22 +26,71 @@
+     return 0;
+ }
+ 
++// ncnt is the nibble counter
++#define PUTNIBBLE(val)\
++do {\
++    if (ncnt++ & 1) {\
++        if (q == end)\
++            return AVERROR_BUFFER_TOO_SMALL;\
++        *q++ = bitbuf | ((val) & 0x0f);\
++    } else\
++        bitbuf = (val) << 4;\
++} while(0)
++
+ static int dvd_encode_rle(uint8_t **pq, const uint8_t *end,
+-                          const uint8_t *bitmap, int pitch, int w, int h,
++                          const uint8_t *bitmap, int linesize,
++                          int w, int h,
+                           const int cmap[256])
+ {
+-    int64_t step = 2 * (int64_t)pitch;
+-    size_t span;
+-    uint64_t first, written = 0;
+-    if (dvd_rect_span(&bitmap, w, h, step, &span, &first) < 0)
+-        return AVERROR(EINVAL);
+-    size_t capacity = end - *pq;
+-    FFViveOverlapView v = ff_vive_overlap_view(bitmap, span, *pq, capacity);
+-    if (!vive_dvdenc_field(v.prefix, v.before, *pq, capacity, v.suffix, v.after,
+-                           v.middle, v.shared, (const uint8_t *)cmap, 256 * sizeof(*cmap),
+-                           HAVE_BIGENDIAN, w, h, first, step, &written))
+-        return AVERROR_BUFFER_TOO_SMALL;
+-    *pq += written;
++    uint8_t *q;
++    unsigned int bitbuf = 0;
++    int ncnt;
++    int x, y, len, color;
++
++    q = *pq;
++
++    for (y = 0; y < h; ++y) {
++        ncnt = 0;
++        for(x = 0; x < w; x += len) {
++            color = bitmap[x];
++            for (len=1; x+len < w; ++len)
++                if (bitmap[x+len] != color)
++                    break;
++            color = cmap[color];
++            av_assert0(color < 4);
++            if (len < 0x04) {
++                PUTNIBBLE((len << 2)|color);
++            } else if (len < 0x10) {
++                PUTNIBBLE(len >> 2);
++                PUTNIBBLE((len << 2)|color);
++            } else if (len < 0x40) {
++                PUTNIBBLE(0);
++                PUTNIBBLE(len >> 2);
++                PUTNIBBLE((len << 2)|color);
++            } else if (x+len == w) {
++                PUTNIBBLE(0);
++                PUTNIBBLE(0);
++                PUTNIBBLE(0);
++                PUTNIBBLE(color);
++            } else {
++                if (len > 0xff)
++                    len = 0xff;
++                PUTNIBBLE(0);
++                PUTNIBBLE(len >> 6);
++                PUTNIBBLE(len >> 2);
++                PUTNIBBLE((len << 2)|color);
++            }
++        }
++        /* end of line */
++        if (ncnt & 1)
++            PUTNIBBLE(0);
++        if (y + 1 < h) {
++            bitmap += linesize;
++            bitmap += linesize;
++        }
++    }
++
++    *pq = q;
+     return 0;
+ }
+ 

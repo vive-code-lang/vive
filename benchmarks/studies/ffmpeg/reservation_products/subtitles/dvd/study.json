@@ -1,0 +1,179 @@
+{
+  "id": "dvd-subtitle-callbacks",
+  "title": "Registered DVD subtitle field, packet and initializer",
+  "scope": "Count dvdsub_encode on a VobSub or PGS stream and dvdsub_init through the original public allocator/AVCodecParameters client. Preserve field, whole and native-field interventions.",
+  "upstream": "FFmpeg n8.1.1",
+  "arms": {
+    "field-native": "field-native/ffmpeg_g",
+    "field-checked": "field-checked/ffmpeg_g",
+    "whole-native": "whole-native/ffmpeg_g",
+    "whole-checked": "whole-checked/ffmpeg_g",
+    "whole-native-field": "whole-native-field/ffmpeg_g"
+  },
+  "default_jobs": [
+    "dvd-first",
+    "initializer"
+  ],
+  "default_counters": [
+    "dvd-first",
+    "initializer"
+  ],
+  "sources": {
+    "dvd-field": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "64bd498a338bb3d94c383e61a21bc6e379fe6d37",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/avutil/overlap_view.h",
+        "ports/ffmpeg/avutil/overlap_view.vive",
+        "ports/ffmpeg/dvdsub_encoder/build.py",
+        "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_adapter.h",
+        "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_vive.h",
+        "ports/ffmpeg/dvdsub_encoder/ffmpeg.patch",
+        "ports/ffmpeg/dvdsub_encoder/field.vive",
+        "ports/ffmpeg/dvdsub_encoder/native.patch"
+      ],
+      "patches": [
+        "../../sources/r31-runtime.patch",
+        "dvd-field.patch"
+      ]
+    },
+    "dvd-whole": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "9b6ce249e0acc214ce7888aa99f722906cd31211",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/ascii.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/decimal.vive",
+        "ports/ffmpeg/avutil/integer.vive",
+        "ports/ffmpeg/avutil/overlap_view.h",
+        "ports/ffmpeg/avutil/overlap_view.vive",
+        "ports/ffmpeg/dvdsub/text.vive",
+        "ports/ffmpeg/dvdsub_encoder/build.py",
+        "ports/ffmpeg/dvdsub_encoder/commands.vive",
+        "ports/ffmpeg/dvdsub_encoder/compose.vive",
+        "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_adapter.h",
+        "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_vive.h",
+        "ports/ffmpeg/dvdsub_encoder/ffmpeg.patch",
+        "ports/ffmpeg/dvdsub_encoder/field.vive",
+        "ports/ffmpeg/dvdsub_encoder/init_guard.c",
+        "ports/ffmpeg/dvdsub_encoder/initial.vive",
+        "ports/ffmpeg/dvdsub_encoder/native.patch",
+        "ports/ffmpeg/dvdsub_encoder/packet.vive",
+        "ports/ffmpeg/dvdsub_encoder/palette.vive"
+      ],
+      "patches": [
+        "../../sources/r31-runtime.patch",
+        "dvd-whole.patch"
+      ]
+    },
+    "compiler": {
+      "issuer": "6370c007"
+    }
+  },
+  "registration": {
+    "sdk": "dvd",
+    "component": "libavcodec/dvdsubenc",
+    "program": "ffmpeg",
+    "stages": {
+      "field-native": {
+        "patches": [
+          {
+            "source": "dvd-field",
+            "file": "ports/ffmpeg/dvdsub_encoder/native.patch"
+          }
+        ],
+        "providers": []
+      },
+      "field-checked": {
+        "patches": [
+          {
+            "source": "dvd-field",
+            "file": "ports/ffmpeg/dvdsub_encoder/native.patch"
+          },
+          {
+            "source": "dvd-field",
+            "file": "ports/ffmpeg/dvdsub_encoder/ffmpeg.patch"
+          }
+        ],
+        "providers": [
+          "dvd-field-dvdsub_encoder"
+        ]
+      },
+      "whole-native": {
+        "patches": [
+          {
+            "source": "dvd-whole",
+            "file": "ports/ffmpeg/dvdsub_encoder/native.patch"
+          }
+        ],
+        "providers": []
+      },
+      "whole-checked": {
+        "patches": [
+          {
+            "source": "dvd-whole",
+            "file": "ports/ffmpeg/dvdsub_encoder/native.patch"
+          },
+          {
+            "source": "dvd-whole",
+            "file": "ports/ffmpeg/dvdsub_encoder/ffmpeg.patch"
+          }
+        ],
+        "providers": [
+          "dvd-whole-dvdsub_encoder"
+        ]
+      },
+      "whole-native-field": {
+        "patches": [
+          {
+            "source": "dvd-whole",
+            "file": "ports/ffmpeg/dvdsub_encoder/native.patch"
+          },
+          {
+            "source": "dvd-whole",
+            "file": "ports/ffmpeg/dvdsub_encoder/ffmpeg.patch"
+          }
+        ],
+        "providers": [
+          "dvd-whole-dvdsub_encoder"
+        ],
+        "adapter": [
+          "dvd-whole-dvdsub_encoder",
+          "dvdsub_encoder_adapter.h",
+          "native-field-adapter.patch"
+        ]
+      }
+    },
+    "client": {
+      "role": "dvd-whole",
+      "source": "ports/ffmpeg/dvdsub_encoder/init_guard.c",
+      "name": "init-only",
+      "wrap": [
+        "av_memdup",
+        "av_mallocz",
+        "av_free",
+        "av_freep"
+      ]
+    }
+  },
+  "compiler": "compiler"
+}

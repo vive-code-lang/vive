@@ -1,0 +1,421 @@
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -80,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/avutil/overlap_view.vive
+@@ -0,0 +1,21 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# An input may straddle either end of the destination. Its prefix and suffix
++# are disjoint read-only slices; its intersection is read through the one
++# mutable output view, at the exact moment the codec consumes that byte.
++proc ff_overlap_read in prefix:bytes dst:mutbytes suffix:bytes middle:word shared:word at:word value?:word ok = value err =
++  locals before:word rel:word
++  bytes.len before prefix
++  lt at before -> head inside
++head: bytes.load value prefix at ?
++  return ok
++inside: sub rel at before
++  lt rel shared -> overlap tail
++overlap: add rel middle rel
++  bytes.load value dst rel ?
++  return ok
++tail: sub rel rel shared
++  bytes.load value suffix rel ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/dvdsub_encoder/build.py
+@@ -0,0 +1,22 @@
++"""Build FFmpeg’s DVD subtitle encoder with checked field writing."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from bsf import annexb_build
++
++GROUPS = {"field.vive": ("dvdenc_field",)}
++FLAGS = ["--enable-demuxer=rawvideo,vobsub,sup,mpegps", "--enable-muxer=framecrc,data,mpeg2dvd",
++         "--enable-decoder=rawvideo,dvdsub,pgssub", "--enable-encoder=dvdsub,rawvideo",
++         "--enable-filter=scale,overlay", "--enable-swscale"]
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
++                                "dvdsub_encoder_vive.h", "VIVE_DVDSUB_ENCODER_LOCAL",
++                                extra_headers=(HERE.parent / "avutil/overlap_view.h",))
++
++if __name__ == "__main__":
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit="dvdsubenc", groups=GROUPS,
++                            prerequisites=(HERE / "native.patch",), version3=False)
+--- /dev/null
++++ b/ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_adapter.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_DVDSUB_ENCODER_LOCAL
++#include VIVE_DVDSUB_ENCODER_LOCAL
++#else
++#include <dvdsub_encoder_vive.h>
++#endif
++#include <overlap_view.h>
++
++static int dvd_encode_rle(uint8_t **pq, const uint8_t *end,
++                          const uint8_t *bitmap, int pitch, int w, int h,
++                          const int cmap[256])
++{
++    int64_t step = 2 * (int64_t)pitch;
++    uint64_t span = 0, first = 0, written = 0;
++    if (w > 0 && h > 0) {
++        uint64_t distance = (uint64_t)(h - 1) * (step < 0 ? -step : step);
++        if (distance > SIZE_MAX - (size_t)w)
++            return AVERROR(EINVAL);
++        if (step < 0) {
++            first = distance;
++            bitmap -= distance;
++        }
++        span = distance + w;
++    }
++    size_t capacity = end - *pq;
++    FFViveOverlapView v = ff_vive_overlap_view(bitmap, span, *pq, capacity);
++    if (!vive_dvdenc_field(v.prefix, v.before, *pq, capacity, v.suffix, v.after,
++                           v.middle, v.shared, (const uint8_t *)cmap, 256 * sizeof(*cmap),
++                           HAVE_BIGENDIAN, w, h, first, step, &written))
++        return AVERROR_BUFFER_TOO_SMALL;
++    *pq += written;
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_vive.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_DVDSUB_ENCODER_H
++#define VIVE_DVDSUB_ENCODER_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_dvdenc_field(const uint8_t *, size_t, uint8_t *, size_t, const uint8_t *, size_t,
++                       uint64_t, uint64_t, const uint8_t *, size_t, uint64_t, uint64_t,
++                       uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/dvdsub_encoder/ffmpeg.patch
+@@ -0,0 +1,38 @@
++--- a/configure
+++++ b/configure
++@@ -228,4 +228,5 @@
++   --enable-libdav1d        enable AV1 decoding via libdav1d [no]
++   --enable-libdavs2        enable AVS2 decoding via libdavs2 [no]
+++  --enable-libvive-dvdsub-encoder use checked DVD subtitle fields [no]
++   --enable-libdc1394       enable IIDC-1394 grabbing using libdc1394
++                            and libraw1394 [no]
++@@ -2024,4 +2025,5 @@
++ 
++ EXTERNAL_LIBRARY_LIST="
+++    libvive_dvdsub_encoder
++     $EXTERNAL_LIBRARY_GPL_LIST
++     $EXTERNAL_LIBRARY_NONFREE_LIST
++@@ -7261,4 +7263,6 @@
++ enabled libflite          && require libflite "flite/flite.h" flite_init $flite_extralibs
++ enabled fontconfig        && enable libfontconfig
+++enabled libvive_dvdsub_encoder && { require libvive_dvdsub_encoder dvdsub_encoder_vive.h vive_dvdenc_field -lvive_dvdsub_encoder;
+++                                    avcodec_extralibs="$avcodec_extralibs libvive_dvdsub_encoder_extralibs"; }
++ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
++ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++--- a/libavcodec/dvdsubenc.c
+++++ b/libavcodec/dvdsubenc.c
++@@ -36,4 +36,7 @@
++ } DVDSubtitleContext;
++ 
+++#if CONFIG_LIBVIVE_DVDSUB_ENCODER
+++#include <dvdsub_encoder_adapter.h>
+++#else
++ // ncnt is the nibble counter
++ #define PUTNIBBLE(val)\
++@@ -104,4 +107,6 @@
++ }
++ 
+++#endif
+++
++ static int color_distance(uint32_t a, uint32_t b)
++ {
+--- /dev/null
++++ b/ports/ffmpeg/dvdsub_encoder/field.vive
+@@ -0,0 +1,95 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/byte_io.vive
++import ../avutil/overlap_view.vive
++
++# A high nibble stays local until the low nibble arrives. Committing it early
++# would change a later pixel read when the caller's input aliases the output.
++private proc dvde_nibble in dst:mutbytes pos:word carry:word value:word ok = err =
++  locals half:word digit:word at:word full:word
++  and half pos 1
++  and digit value 15
++  eq half 0 -> high low
++high: shl carry digit 4
++  jump advance
++low: shr at pos 1
++  or full carry digit
++  bytes.store dst at full ?
++advance: add pos pos 1
++  return ok
++end
++
++private proc dvde_emit in dst:mutbytes pos:word carry:word code:word digits:word ok = err =
++  locals left:word shift:word value:word
++  set left digits
++next: lt 0 left else done
++  sub left left 1
++  shl shift left 2
++  shr value code shift
++  call dvde_nibble dst pos carry value ?
++  jump next
++done: return ok
++end
++
++private proc dvde_row in prefix:bytes dst:mutbytes suffix:bytes middle:word shared:word map:bytes big:word row:word width:word pos:word ok = err =
++  locals x:word stop:word at:word color?:word next?:word mapped?:word count:word digits:word code:word carry:word nibble:word
++  set x 0
++  set carry 0
++run: lt x width else align
++  add at row x
++  call ff_overlap_read prefix dst suffix middle shared at color ?
++  add stop x 1
++scan: lt stop width else counted
++  add at row stop
++  call ff_overlap_read prefix dst suffix middle shared at next ?
++  eq color next -> same different
++different: drop next
++  jump counted
++same: drop next
++  add stop stop 1
++  jump scan
++counted: shl at color 2
++  call read_u32_order map at big mapped ?
++  sub count stop x
++  lt count 4 -> one medium
++one: set digits 1
++  jump encode
++medium: lt count 16 -> two large
++two: set digits 2
++  jump encode
++large: lt count 64 -> three long
++three: set digits 3
++  jump encode
++long: set digits 4
++  eq stop width -> last cap
++last: set code mapped
++  jump emit
++cap: select.lt count count 255 count 255
++encode: shl code count 2
++  or code code mapped
++emit: call dvde_emit dst pos carry code digits ?
++  add x x count
++  drop color
++  drop mapped
++  jump run
++align: and nibble pos 1
++  lt 0 nibble else done
++  call dvde_nibble dst pos carry 0 ?
++done: return ok
++end
++
++proc dvdenc_field in prefix:bytes dst:mutbytes suffix:bytes middle:word shared:word map:bytes big:word width:word rows:word first:word step:word written?:word ok = written err =
++  locals row:word i:word pos:word
++  set pos 0
++  eq width 0 -> done width_valid
++width_valid: le width 0x7fffffff else done
++  le rows 0x7fffffff else done
++  set row first
++  set i 0
++next: lt i rows else done
++  call dvde_row prefix dst suffix middle shared map big row width pos ?
++  add row row step
++  add i i 1
++  jump next
++done: shr written pos 1
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/dvdsub_encoder/native.patch
+@@ -0,0 +1,156 @@
++--- a/libavcodec/dvdsubenc.c
+++++ b/libavcodec/dvdsubenc.c
++@@ -38,16 +38,18 @@
++ // ncnt is the nibble counter
++ #define PUTNIBBLE(val)\
++ do {\
++-    if (ncnt++ & 1)\
+++    if (ncnt++ & 1) {\
+++        if (q == end)\
+++            return AVERROR_BUFFER_TOO_SMALL;\
++         *q++ = bitbuf | ((val) & 0x0f);\
++-    else\
+++    } else\
++         bitbuf = (val) << 4;\
++ } while(0)
++ 
++-static void dvd_encode_rle(uint8_t **pq,
++-                           const uint8_t *bitmap, int linesize,
++-                           int w, int h,
++-                           const int cmap[256])
+++static int dvd_encode_rle(uint8_t **pq, const uint8_t *end,
+++                          const uint8_t *bitmap, int linesize,
+++                          int w, int h,
+++                          const int cmap[256])
++ {
++     uint8_t *q;
++     unsigned int bitbuf = 0;
++@@ -91,10 +93,14 @@
++         /* end of line */
++         if (ncnt & 1)
++             PUTNIBBLE(0);
++-        bitmap += linesize;
+++        if (y + 1 < h) {
+++            bitmap += linesize;
+++            bitmap += linesize;
+++        }
++     }
++ 
++     *pq = q;
+++    return 0;
++ }
++ 
++ static int color_distance(uint32_t a, uint32_t b)
++@@ -112,6 +118,12 @@
++     return r;
++ }
++ 
+++static uint32_t rectangle_color(const AVSubtitleRect *rect, int index)
+++{
+++    const uint32_t *palette = (const uint32_t *)rect->data[1];
+++    return index < rect->nb_colors ? palette[index] : 0;
+++}
+++
++ /**
++  * Count colors used in a rectangle, quantizing alpha and grouping by
++  * nearest global palette entry.
++@@ -121,7 +133,6 @@
++ {
++     DVDSubtitleContext *dvdc = avctx->priv_data;
++     unsigned count[256] = { 0 };
++-    uint32_t *palette = (uint32_t *)r->data[1];
++     uint32_t color;
++     int x, y, i, j, match, d, best_d, av_uninit(best_j);
++     uint8_t *p = r->data[0];
++@@ -134,7 +145,7 @@
++     for (i = 0; i < 256; i++) {
++         if (!count[i]) /* avoid useless search */
++             continue;
++-        color = palette[i];
+++        color = rectangle_color(r, i);
++         /* 0: transparent, 1-16: semi-transparent, 17-33 opaque */
++         match = color < 0x33000000 ? 0 : color < 0xCC000000 ? 1 : 17;
++         if (match) {
++@@ -212,7 +223,7 @@
++ }
++ 
++ static void build_color_map(AVCodecContext *avctx, int cmap[],
++-                            const uint32_t palette[],
+++                            const AVSubtitleRect *rect,
++                             const int out_palette[], unsigned int const out_alpha[])
++ {
++     DVDSubtitleContext *dvdc = avctx->priv_data;
++@@ -223,9 +234,10 @@
++         pseudopal[i] = (out_alpha[i] << 24) |
++                        dvdc->global_palette[out_palette[i]];
++     for (i = 0; i < 256; i++) {
+++        uint32_t color = rectangle_color(rect, i);
++         best_d = INT_MAX;
++         for (j = 0; j < 4; j++) {
++-            d = color_distance(pseudopal[j], palette[i]);
+++            d = color_distance(pseudopal[j], color);
++             if (d < best_d) {
++                 cmap[i] = j;
++                 best_d = d;
++@@ -256,7 +268,8 @@
++ {
++     DVDSubtitleContext *dvdc = avctx->priv_data;
++     uint8_t *q, *qq;
++-    int offset1, offset2;
+++    const uint8_t *rle_end;
+++    int offset1, offset2, extra_row;
++     int i, rects = h->num_rects, ret;
++     unsigned global_palette_hits[33] = { 0 };
++     int cmap[256];
++@@ -319,14 +332,14 @@
++         vrect.data    [0] = vrect_data;
++         vrect.linesize[0] = vrect.w;
++         for (i = 0; i < rects; i++) {
++-            build_color_map(avctx, cmap, (uint32_t *)h->rects[i]->data[1],
+++            build_color_map(avctx, cmap, h->rects[i],
++                             out_palette, out_alpha);
++             copy_rectangle(&vrect, h->rects[i], cmap);
++         }
++         for (i = 0; i < 4; i++)
++             cmap[i] = i;
++     } else {
++-        build_color_map(avctx, cmap, (uint32_t *)h->rects[0]->data[1],
+++        build_color_map(avctx, cmap, h->rects[0],
++                         out_palette, out_alpha);
++     }
++ 
++@@ -341,18 +354,27 @@
++     q = outbuf + 4;
++     offset1 = q - outbuf;
++     // worst case memory requirement: 1 nibble per pixel..
++-    if ((q - outbuf) + vrect.w * vrect.h / 2 + 17 + 21 > outbuf_size) {
+++    if ((q - outbuf) + (int64_t)vrect.w * vrect.h / 2 + 17 + 21 > outbuf_size) {
++         av_log(NULL, AV_LOG_ERROR, "dvd_subtitle too big\n");
++         ret = AVERROR_BUFFER_TOO_SMALL;
++         goto fail;
++     }
++-    dvd_encode_rle(&q, vrect.data[0], vrect.w * 2,
++-                   vrect.w, (vrect.h + 1) >> 1, cmap);
+++    extra_row = dvdc->even_rows_fix && (vrect.h & 1);
+++    /* The start and stop command sequences occupy 24 and 6 bytes. */
+++    rle_end = outbuf + outbuf_size - 30 - 2 * extra_row;
+++    ret = dvd_encode_rle(&q, rle_end, vrect.data[0], vrect.linesize[0],
+++                         vrect.w, (vrect.h + 1) >> 1, cmap);
+++    if (ret < 0)
+++        goto fail;
++     offset2 = q - outbuf;
++-    dvd_encode_rle(&q, vrect.data[0] + vrect.w, vrect.w * 2,
++-                   vrect.w, vrect.h >> 1, cmap);
++-
++-    if (dvdc->even_rows_fix && (vrect.h & 1)) {
+++    if (vrect.h > 1) {
+++        ret = dvd_encode_rle(&q, rle_end, vrect.data[0] + vrect.linesize[0],
+++                             vrect.linesize[0], vrect.w, vrect.h >> 1, cmap);
+++        if (ret < 0)
+++            goto fail;
+++    }
+++
+++    if (extra_row) {
++         // Work-around for some players that want the height to be even.
++         vrect.h++;
++         *q++ = 0x00; // 0x00 0x00 == empty row, i.e. fully transparent

@@ -1,0 +1,76 @@
+{
+  "dvd-field-dvdsub_encoder": {
+    "port": "dvdsub_encoder",
+    "source": "dvd-field",
+    "directory": "ports/ffmpeg/dvdsub_encoder",
+    "header": "dvdsub_encoder_vive.h",
+    "archive": "libvive_dvdsub_encoder.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_dvdenc_field.o"
+    ],
+    "groups": {
+      "field.vive": [
+        "dvdenc_field"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_adapter.h",
+      "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_vive.h",
+      "ports/ffmpeg/avutil/overlap_view.h"
+    ]
+  },
+  "dvd-whole-dvdsub_encoder": {
+    "port": "dvdsub_encoder",
+    "source": "dvd-whole",
+    "directory": "ports/ffmpeg/dvdsub_encoder",
+    "header": "dvdsub_encoder_vive.h",
+    "archive": "libvive_dvdsub_encoder.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_dvdenc_field.o",
+      "vive_dvdenc_count.o",
+      "vive_dvdenc_select.o",
+      "vive_dvdenc_map.o",
+      "vive_dvdenc_control.o",
+      "vive_dvdenc_compose.o",
+      "vive_dvdenc_packet.o",
+      "vive_dvdenc_header.o",
+      "vive_dvdenc_init.o"
+    ],
+    "groups": {
+      "field.vive": [
+        "dvdenc_field"
+      ],
+      "palette.vive": [
+        "dvdenc_count",
+        "dvdenc_select",
+        "dvdenc_map"
+      ],
+      "commands.vive": [
+        "dvdenc_control"
+      ],
+      "compose.vive": [
+        "dvdenc_compose"
+      ],
+      "packet.vive": [
+        "dvdenc_packet"
+      ],
+      "initial.vive": [
+        "dvdenc_header",
+        "dvdenc_init"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_adapter.h",
+      "ports/ffmpeg/dvdsub_encoder/dvdsub_encoder_vive.h",
+      "ports/ffmpeg/avutil/overlap_view.h"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "ffmpeg-port-dvd-subtitle-callbacks",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/subtitles/dvd/study.json",
+    "title": "Registered DVD subtitle packets and codec initialization",
+    "metrics": [
+      "guest_instructions",
+      "guest_instructions_per_unit",
+      "service_calls",
+      "service_guest_instructions",
+      "complete_output_bytes",
+      "initializer_requested_bytes",
+      "initializer_tracked_memdup_calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/dvd/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/dvd/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/dvd/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/subtitles/dvd/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Five matched VobSub/PGS controls include the old field encoder, full checked packet and a checked packet with the native C field routine. Count dvdsub_encode and dvdsub_init separately. Retain complete packet/extradata output and the original monitored allocation fields.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "dvd-subtitle-callbacks"
+      ]
+    }
+  }
+]
