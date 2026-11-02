@@ -1,0 +1,195 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "source_compiler": "Lean 4.19.0",
+  "cc": "Ubuntu Clang 18.1.3",
+  "rustc": "1.88.0",
+  "original": {
+    "probe": {
+      "cells": 56,
+      "pilots": 336,
+      "physical_children": 1569,
+      "attempted_groups": 411,
+      "admitted_groups": 336,
+      "rejected_groups": 75,
+      "target_ms": 175,
+      "ratio_rows": 168,
+      "stage": "probe"
+    },
+    "spare": {
+      "cells": 56,
+      "pilots": 336,
+      "physical_children": 1677,
+      "attempted_groups": 447,
+      "admitted_groups": 336,
+      "rejected_groups": 111,
+      "target_ms": 175,
+      "ratio_rows": 168,
+      "stage": "spare"
+    }
+  },
+  "source_products": {
+    "double": "0fe19fffb",
+    "single": "ba80247b3",
+    "base": "b502f6846",
+    "spare": {
+      "measured": "831d2bcf9",
+      "reissued": "591ebde6d",
+      "original_matching_products": 27
+    }
+  },
+  "measured_jobs": [
+    {
+      "cells": 4,
+      "pilots": 24,
+      "physical_children": 48,
+      "attempted_groups": 8,
+      "admitted_groups": 8,
+      "rejected_groups": 0,
+      "target_ms": 64,
+      "stage": "probe",
+      "wall_seconds": 2.8846115758642554,
+      "complete_output_checks": 12,
+      "ratio_rows": 12,
+      "id": "hash-set-probe-replace-clock",
+      "flags": [],
+      "selection": "probe-normal-prepared"
+    },
+    {
+      "cells": 56,
+      "pilots": 336,
+      "physical_children": 1365,
+      "attempted_groups": 343,
+      "admitted_groups": 336,
+      "rejected_groups": 7,
+      "target_ms": 175,
+      "stage": "probe",
+      "wall_seconds": 253.74825741257519,
+      "complete_output_checks": 168,
+      "ratio_rows": 168,
+      "id": "hash-set-probe-replace-clock",
+      "flags": [
+        "--full"
+      ],
+      "selection": "probe-full"
+    },
+    {
+      "cells": 56,
+      "pilots": 448,
+      "physical_children": 900,
+      "attempted_groups": 113,
+      "admitted_groups": 112,
+      "rejected_groups": 1,
+      "target_ms": 64,
+      "stage": "probe",
+      "wall_seconds": 49.15472115203738,
+      "complete_output_checks": 224,
+      "ratio_rows": 168,
+      "id": "hash-set-probe-replace-clock",
+      "flags": [
+        "--frozen",
+        "--all-cells",
+        "--seed",
+        "182104"
+      ],
+      "selection": "probe-frozen-a"
+    },
+    {
+      "cells": 56,
+      "pilots": 448,
+      "physical_children": 904,
+      "attempted_groups": 114,
+      "admitted_groups": 112,
+      "rejected_groups": 2,
+      "target_ms": 64,
+      "stage": "probe",
+      "wall_seconds": 48.06301345862448,
+      "complete_output_checks": 224,
+      "ratio_rows": 168,
+      "id": "hash-set-probe-replace-clock",
+      "flags": [
+        "--frozen",
+        "--all-cells",
+        "--seed",
+        "451991"
+      ],
+      "selection": "probe-frozen-b"
+    },
+    {
+      "cells": 4,
+      "pilots": 24,
+      "physical_children": 48,
+      "attempted_groups": 8,
+      "admitted_groups": 8,
+      "rejected_groups": 0,
+      "target_ms": 64,
+      "stage": "spare",
+      "wall_seconds": 2.629029009491205,
+      "complete_output_checks": 12,
+      "ratio_rows": 12,
+      "id": "hash-set-spare-replace-clock",
+      "flags": [],
+      "selection": "spare-normal-prepared"
+    },
+    {
+      "cells": 56,
+      "pilots": 336,
+      "physical_children": 1365,
+      "attempted_groups": 343,
+      "admitted_groups": 336,
+      "rejected_groups": 7,
+      "target_ms": 175,
+      "stage": "spare",
+      "wall_seconds": 238.062340808101,
+      "complete_output_checks": 168,
+      "ratio_rows": 168,
+      "id": "hash-set-spare-replace-clock",
+      "flags": [
+        "--full"
+      ],
+      "selection": "spare-full"
+    },
+    {
+      "cells": 56,
+      "pilots": 448,
+      "physical_children": 904,
+      "attempted_groups": 114,
+      "admitted_groups": 112,
+      "rejected_groups": 2,
+      "target_ms": 64,
+      "stage": "spare",
+      "wall_seconds": 48.91100369300693,
+      "complete_output_checks": 224,
+      "ratio_rows": 168,
+      "id": "hash-set-spare-replace-clock",
+      "flags": [
+        "--frozen",
+        "--all-cells",
+        "--seed",
+        "182104"
+      ],
+      "selection": "spare-frozen-a"
+    },
+    {
+      "cells": 56,
+      "pilots": 448,
+      "physical_children": 908,
+      "attempted_groups": 115,
+      "admitted_groups": 112,
+      "rejected_groups": 3,
+      "target_ms": 64,
+      "stage": "spare",
+      "wall_seconds": 48.96583278849721,
+      "complete_output_checks": 224,
+      "ratio_rows": 168,
+      "id": "hash-set-spare-replace-clock",
+      "flags": [
+        "--frozen",
+        "--all-cells",
+        "--seed",
+        "451991"
+      ],
+      "selection": "spare-frozen-b"
+    }
+  ],
+  "stock_source_repetition": "The two distinct original protocols independently repeat the same before/after/Rust/Clang++ source matrix in two seeded schedules."
+}

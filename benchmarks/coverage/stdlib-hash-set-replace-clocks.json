@@ -1,0 +1,84 @@
+[
+  {
+    "id": "hash-set-probe-replace-clock",
+    "title": "The original double-probe and single-probe checked sources against Rust over complete HashSet replacement lifetimes",
+    "source": "core/bench/hash-set-replace/workload.vive",
+    "scope": "The original double-probe and single-probe checked sources against Rust over complete HashSet replacement lifetimes.",
+    "metrics": [
+      "native elapsed nanoseconds per complete construction, replace and destruction",
+      "complete returned digest",
+      "accepted child groups in both link placements"
+    ],
+    "cases": [
+      "hash-set-replace-word-build",
+      "hash-set-replace-word-ordered-hits",
+      "hash-set-replace-word-permuted-hits",
+      "hash-set-replace-word-misses",
+      "hash-set-replace-word-mixed",
+      "hash-set-replace-word-hot-key",
+      "hash-set-replace-word-growth-misses",
+      "hash-set-replace-owner-build",
+      "hash-set-replace-owner-ordered-hits",
+      "hash-set-replace-owner-permuted-hits",
+      "hash-set-replace-owner-misses",
+      "hash-set-replace-owner-mixed",
+      "hash-set-replace-owner-hot-key",
+      "hash-set-replace-owner-growth-misses"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/README.md",
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/measurements-linux.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_set_replace_clocks/run.py",
+        "probe"
+      ]
+    }
+  },
+  {
+    "id": "hash-set-spare-replace-clock",
+    "title": "The original base and spare-capacity checked sources against Rust over complete HashSet replacement lifetimes",
+    "source": "core/bench/hash-set-replace/workload.vive",
+    "scope": "The original base and spare-capacity checked sources against Rust over complete HashSet replacement lifetimes.",
+    "metrics": [
+      "native elapsed nanoseconds per complete construction, replace and destruction",
+      "complete returned digest",
+      "accepted child groups in both link placements"
+    ],
+    "cases": [
+      "hash-set-replace-word-build",
+      "hash-set-replace-word-ordered-hits",
+      "hash-set-replace-word-permuted-hits",
+      "hash-set-replace-word-misses",
+      "hash-set-replace-word-mixed",
+      "hash-set-replace-word-hot-key",
+      "hash-set-replace-word-growth-misses",
+      "hash-set-replace-owner-build",
+      "hash-set-replace-owner-ordered-hits",
+      "hash-set-replace-owner-permuted-hits",
+      "hash-set-replace-owner-misses",
+      "hash-set-replace-owner-mixed",
+      "hash-set-replace-owner-hot-key",
+      "hash-set-replace-owner-growth-misses"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/README.md",
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/original.json.gz",
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/hash_set_replace_clocks/measurements-linux.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_set_replace_clocks/run.py",
+        "spare"
+      ]
+    }
+  }
+]
