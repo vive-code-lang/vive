@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 FFMPEG = HERE.parents[2]
 ROOT = FFMPEG.parents[2]
 sys.path.insert(0, str(FFMPEG))
+from model import cache_path
 from reservation_products.guest import execute, instructions, service_work
 from reservation_products.images.bmp.driver import program
 from reservation_products.images.download import fetch
@@ -172,7 +173,7 @@ def regrade(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("family", choices=("r23", "r24"))
-    parser.add_argument("--cache", type=Path, default=os.environ.get("VIVE_FFMPEG_CACHE", ROOT / ".research-cache/ffmpeg"))
+    parser.add_argument("--cache", type=Path, default=os.environ.get("VIVE_FFMPEG_CACHE"))
     parser.add_argument("--origin", choices=("git", "official"), default="git")
     parser.add_argument("--retained", type=Path, help="Original reservation directory containing programs, work and golden")
     parser.add_argument("--stock-symbols", type=Path, help="Original symbolized stock FFmpeg and FFprobe directory")
@@ -187,6 +188,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--valgrind", default="valgrind")
     args = parser.parse_args()
+    args.cache = cache_path(args.cache)
     if args.cpu is not None:
         os.sched_setaffinity(0, {args.cpu})
     with tempfile.TemporaryDirectory(prefix="vive-bmp-callbacks-") as temp:
