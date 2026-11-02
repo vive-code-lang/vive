@@ -1,0 +1,2408 @@
+diff --git a/core/std/byte_io.vive b/core/std/byte_io.vive
+index 0fef8c9dc6..7839a9dbe7 100644
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -78,3 +80,20 @@ little: bytes.write dst offset u16le bits ?
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+diff --git a/core/std/byte_ranges.vive b/core/std/byte_ranges.vive
+index 6664cc56e9..31ea1369da 100644
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,15 +1,5 @@
+ import byte_copy.vive
+ 
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+-
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+ private proc byte_move_disjoint in src:bytes dst:mutbytes a:word b:word count:word ok = err =
+@@ -90,6 +80,24 @@ invalid:
+   return err
+ end
+ 
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+@@ -118,21 +126,3 @@ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+diff --git a/core/std/ieee_bits.vive b/core/std/ieee_bits.vive
+index 295619e8d3..ea686380bf 100644
+--- a/core/std/ieee_bits.vive
++++ b/core/std/ieee_bits.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
+ proc f32_bits_is_finite in bits:word yes?:word ok = yes err =
+@@ -15,24 +16,3 @@ proc f64_bits_is_finite in bits:word yes?:word ok = yes err =
+   select.eq yes exponent 9218868437227405312 0 1
+   return ok
+ end
+-
+-# Finite magnitudes are ordered as unsigned words. Negative encodings reverse
+-# that order. Both zero encodings compare equal and neither NaN compares true.
+-proc f64_bits_ge in left:word right:word yes?:word ok = yes err =
+-  locals a:word b:word
+-  and a left 0x7fffffffffffffff
+-  lt 0x7ff0000000000000 a -> miss right_nan
+-right_nan: and b right 0x7fffffffffffffff
+-  lt 0x7ff0000000000000 b -> miss zeros
+-zeros: or a a b
+-  eq a 0 -> hit sign
+-sign: lt left 0x8000000000000000 -> positive negative
+-positive: lt right 0x8000000000000000 -> ascending hit
+-negative: lt right 0x8000000000000000 -> miss descending
+-ascending: lt left right -> miss hit
+-descending: lt right left -> miss hit
+-hit: set yes 1
+-  return ok
+-miss: set yes 0
+-  return ok
+-end
+diff --git a/core/std/int_float.vive b/core/std/int_float.vive
+index a6bb8ed943..8f7e44817c 100644
+--- a/core/std/int_float.vive
++++ b/core/std/int_float.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Interpret all 64 bits as a two's-complement integer and round to binary64,
+ # nearest with ties to even. Integer zero produces positive zero.
+@@ -14,3 +15,100 @@ negative:
+   fp.neg result positive
+   return ok
+ end
++
++# Truncate a finite binary64 toward zero. Values outside the signed word
++# range leave the destination vacant.
++proc f64_bits_trunc_i64 in bits:word result?:word ok = result err =
++  locals exponent:word sign:word fraction:word shift:word magnitude:word
++  shr sign bits 63
++  shr exponent bits 52
++  and exponent exponent 0x7ff
++  lt exponent 1023 -> zero integer
++integer: lt 1086 exponent -> refused mantissa
++mantissa: and fraction bits 0x000fffffffffffff
++  eq exponent 1086 -> limit within
++limit: eq sign 1 else refused
++  eq fraction 0 else refused
++  set result 0x8000000000000000
++  return ok
++within: or fraction fraction 0x0010000000000000
++  le exponent 1075 -> right left
++right: sub shift 1075 exponent
++  shr magnitude fraction shift
++  jump signed
++left: sub shift exponent 1075
++  shl magnitude fraction shift
++signed: eq sign 0 -> positive negative
++positive: set result magnitude
++  return ok
++negative: sub result 0 magnitude
++  return ok
++zero: set result 0
++  return ok
++refused: return err
++end
++
++# Use the same truncation rule for a floating-point argument.
++proc f64_trunc_i64 in value:f64 result?:word ok = result err =
++  locals bits:word
++  fp.bits bits value
++  call f64_bits_trunc_i64 bits result ?
++  return ok
++end
++
++# True when truncation toward zero fits in a signed field of 1 through 64 bits.
++# Binary64 encodings are ordered by magnitude. The negative endpoint also
++# accepts fractional magnitudes below 2^(width-1) + 1.
++proc f64_bits_fit_signed in bits:word width:word ok = err =
++  locals magnitude:word limit:word sign:word shift:word unit:word
++  lt 0 width ?
++  le width 64 ?
++  and magnitude bits 0x7fffffffffffffff
++  add limit width 1022
++  shl limit limit 52
++  lt magnitude limit -> fits edge
++edge: shr sign bits 63
++  eq sign 1 ?
++  lt width 53 -> fraction exact
++fraction: sub shift 53 width
++  shl unit 1 shift
++  add limit limit unit
++  lt magnitude limit ?
++  return ok
++exact: eq magnitude limit ?
++fits: return ok
++end
++
++# Return the low bits of a finite binary64 integer part, including values
++# larger than a machine word. Sub-unit magnitudes truncate to zero.
++proc f64_bits_trunc_low in bits:word width:word result?:word ok = result err =
++  locals exponent:word magnitude:word shift:word sign:word mask:word
++  lt 0 width ?
++  le width 64 ?
++  shr exponent bits 52
++  and exponent exponent 0x7ff
++  eq exponent 0x7ff -> nonfinite finite
++finite: lt exponent 1023 -> zero significand
++significand: and magnitude bits 0x000fffffffffffff
++  or magnitude magnitude 0x0010000000000000
++  le exponent 1075 -> right left
++right: sub shift 1075 exponent
++  shr magnitude magnitude shift
++  jump signed
++left: sub shift exponent 1075
++  lt shift width -> scale zero
++scale: shl magnitude magnitude shift
++signed: shr sign bits 63
++  eq sign 0 -> narrow negative
++negative: sub magnitude 0 magnitude
++narrow: eq width 64 -> full partial
++partial: shl mask 1 width
++  sub mask mask 1
++  and result magnitude mask
++  return ok
++full: set result magnitude
++  return ok
++zero: set result 0
++  return ok
++nonfinite: return err
++end
+diff --git a/core/std/strided_range.vive b/core/std/strided_range.vive
+index de0a69a8a1..ed4d486e22 100644
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Check all nonempty rows against one allocation. Stride is a signed word.
+ proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
+@@ -29,6 +30,28 @@ invalid: set valid 0
+   return ok
+ end
+ 
++# Get the smallest span containing every active row and the offset of its
++# first display row. Repeated, overlapping and descending rows are valid.
++proc byte_rows_window in capacity:word offset:word pitch:word width:word rows:word low?:word span?:word first?:word ok = low span first err =
++  locals valid?:word steps:word travel:word stride:word
++  lt 0 rows ?
++  lt 0 width ?
++  call byte_rows_within offset capacity width rows pitch valid ?
++  eq valid 1 ?
++  sub steps rows 1
++  lt pitch 0x8000000000000000 -> forward backward
++forward: mul travel steps pitch
++  set low offset
++  set first 0
++  jump finish
++backward: sub stride 0 pitch
++  mul travel steps stride
++  sub low offset travel
++  set first travel
++finish: add span travel width
++  return ok
++end
++
+ # Locate a single active row window. Stride and y are signed words.
+ # A zero-width window can designate the one-past position.
+ proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
+diff --git a/core/std/work_partition.vive b/core/std/work_partition.vive
+new file mode 100644
+index 0000000000..782f090eb7
+--- /dev/null
++++ b/core/std/work_partition.vive
+@@ -0,0 +1,22 @@
++import storage
++
++# Word multiplication and addition wrap. Callers with wide counters can observe
++# those endpoints, including an empty range after a product wraps.
++proc wrapping_work_partition in count:word worker:word workers:word start?:word stop?:word ok = start stop err =
++  locals product:word remainder:word initial:word
++  mul product count worker
++  divmod initial remainder product workers ?
++  add product product count
++  divmod stop remainder product workers ?
++  set start initial
++  return ok
++end
++
++# For u32 counts those products fit in a word, so both endpoints are exact.
++proc u32_work_partition in count:word worker:word workers:word start?:word stop?:word ok = start stop err =
++  le count 0xffffffff ?
++  le workers 0xffffffff ?
++  lt worker workers ?
++  call wrapping_work_partition count worker workers start stop ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/geq/build.py b/ports/ffmpeg/avfilter/geq/build.py
+new file mode 100644
+index 0000000000..8815112521
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/build.py
+@@ -0,0 +1,27 @@
++"""Build the checked frame, sampler and integral operations used by FFmpeg's GEQ filter."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++SOURCE = HERE / 'geq.vive'
++OUTPUT = HERE / 'output.vive'
++FRAME = HERE / 'frame.vive'
++SAMPLE = HERE / 'sample.vive'
++LINK_HEADER = HERE.parent / 'flow' / 'link_frames.h'
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('geq_vive.h', 'geq_adapter.h', 'frame_adapter.h', 'sample_adapter.h'):
++        copyfile(HERE / name, include / name)
++    copyfile(LINK_HEADER, include / 'vive_link_frames.h')
++    for name in ('vive_filter_planes.h', 'vive_filter_view.h'):
++        copyfile(HERE.parent / 'planes' / name, include / name)
++    embed_exports(include / 'geq_adapter.h', native, runtime, 'VIVE_GEQ_BODY', 'geq_vive.h',
++                  [(SOURCE, ('geq_sum_mask', 'geq_sum_row', 'geq_float_row_finite', 'geq_integral_pixel'), (SOURCE,)),
++                   (OUTPUT, ('geq_output_row', 'geq_slice_range', 'geq_opaque_row'), (OUTPUT,)),
++                   (FRAME, ('geq_frame',), (FRAME,)),
++                   (SAMPLE, ('geq_plane_rows', 'geq_pixel', 'geq_quad_bytes', 'geq_pair'), ())])
++    return archive_exports(out, native, runtime, cc, 'include/geq_vive.h', 'libvive_geq.a',
++                           [(SOURCE, ('geq_sum_mask',), (SOURCE,))])
+diff --git a/ports/ffmpeg/avfilter/geq/ffmpeg.patch b/ports/ffmpeg/avfilter/geq/ffmpeg.patch
+new file mode 100644
+index 0000000000..65b89bc91f
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/ffmpeg.patch
+@@ -0,0 +1,253 @@
++--- a/configure
+++++ b/configure
++@@ -268,4 +268,5 @@
++   --enable-libqrencode     enable QR encode generation via libqrencode [no]
++   --enable-libquirc        enable QR decoding via libquirc [no]
+++  --enable-libvive-geq     use checked GEQ integral planes [no]
++   --enable-librabbitmq     enable RabbitMQ library [no]
++   --enable-librav1e        enable AV1 encoding via rav1e [no]
++@@ -2076,4 +2077,5 @@
++     libqrencode
++     libquirc
+++    libvive_geq
++     librabbitmq
++     librav1e
++@@ -7360,4 +7362,6 @@
++ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
++ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+++enabled libvive_geq       && { require libvive_geq geq_vive.h vive_geq_sum_mask -lvive_geq;
+++                               avfilter_extralibs="$avfilter_extralibs libvive_geq_extralibs"; }
++ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
++ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
++--- a/libavfilter/vf_geq.c
+++++ b/libavfilter/vf_geq.c
++@@ -51,6 +51,18 @@
++ static const char *const var_names[] = {   "X",   "Y",   "W",   "H",   "N",   "SW",   "SH",   "T",        NULL };
++ enum                                   { VAR_X, VAR_Y, VAR_W, VAR_H, VAR_N, VAR_SW, VAR_SH, VAR_T, VAR_VARS_NB };
++ 
+++#if CONFIG_LIBVIVE_GEQ
+++#include <geq_adapter.h>
+++#define VIVE_PLANE_ROWS vive_geq_plane_rows
+++#define VIVE_PLANE_ROWS_LOCAL
+++#include <vive_filter_view.h>
+++typedef struct GEQSamplePlane {
+++    VivePlaneView view;
+++    size_t first, length;
+++    int columns;
+++} GEQSamplePlane;
+++#endif
+++
++ typedef struct GEQContext {
++     const AVClass *class;
++     AVExpr *e[NB_PLANES][MAX_NB_THREADS]; ///< expressions for each plane and thread
++@@ -68,6 +80,10 @@
++ 
++     double *pixel_sums[NB_PLANES];
++     unsigned needs_sum;
+++#if CONFIG_LIBVIVE_GEQ
+++    GEQSamplePlane source_planes[NB_PLANES];
+++    double (*sample_pixel)(void *, double, double, int);
+++#endif
++ } GEQContext;
++ 
++ enum { Y = 0, U, V, A, G, B, R };
++@@ -161,6 +177,11 @@
++     return 0;
++ }
++ 
+++#if CONFIG_LIBVIVE_GEQ
+++#include <sample_adapter.h>
+++#define getpix checked_pixel
+++#endif
+++
++ static int calculate_sums(GEQContext *geq, int plane, int w, int h)
++ {
++     int xi, yi;
++@@ -202,6 +223,40 @@
++     }
++     return 0;
++ }
+++
+++#if CONFIG_LIBVIVE_GEQ
+++static av_noinline int checked_integrals(GEQContext *geq, int plane, int w, int h)
+++{
+++    const uint8_t *src = geq->picref->data[plane];
+++    const int pitch = geq->picref->linesize[plane];
+++    const size_t sample_bytes = geq->bps == 32 ? 4 : geq->bps > 8 ? 2 : 1;
+++    double *table;
+++    int y;
+++
+++    if (geq->bps == 32) {
+++        for (y = 0; y < h; y++) {
+++            if (!vive_geq_float_row_finite(src + (ptrdiff_t)y * pitch,
+++                                           (size_t)w * sample_bytes, HAVE_BIGENDIAN))
+++                return calculate_sums(geq, plane, w, h);
+++        }
+++    }
+++    if (!geq->pixel_sums[plane])
+++        geq->pixel_sums[plane] = av_malloc_array(w, h * sizeof(*table));
+++    table = geq->pixel_sums[plane];
+++    if (!table)
+++        return AVERROR(ENOMEM);
+++    for (y = 0; y < h; y++) {
+++        double *row = table + (size_t)y * w;
+++        if (!vive_geq_sum_row(src + (ptrdiff_t)y * pitch, (size_t)w * sample_bytes,
+++                              y ? (const uint8_t *)(row - w) : NULL,
+++                              y ? (size_t)w * sizeof(*row) : 0,
+++                              (uint8_t *)row, (size_t)w * sizeof(*row), sample_bytes,
+++                              HAVE_BIGENDIAN))
+++            return AVERROR_INVALIDDATA;
+++    }
+++    return 0;
+++}
+++#endif
++ 
++ static inline double getpix_integrate_internal(GEQContext *geq, int x, int y, int plane, int w, int h)
++ {
++@@ -232,7 +287,17 @@
++     if (!src)
++         return 0;
++ 
++-    return getpix_integrate_internal(geq, lrint(av_clipd(x, -w, 2*w)), lrint(av_clipd(y, -h, 2*h)), plane, w, h);
+++    const int ix = lrint(av_clipd(x, -w, 2*w));
+++    const int iy = lrint(av_clipd(y, -h, 2*h));
+++#if CONFIG_LIBVIVE_GEQ
+++    uint64_t sample;
+++    if (vive_geq_integral_pixel((const uint8_t *)geq->pixel_sums[plane],
+++                                (size_t)w * h * sizeof(double), ix, iy,
+++                                w, h, HAVE_BIGENDIAN, &sample))
+++        return av_int2double(sample);
+++#endif
+++    /* The original expression preserves target-specific reflected FP results. */
+++    return getpix_integrate_internal(geq, ix, iy, plane, w, h);
++ }
++ 
++ //TODO: cubic interpolate
++@@ -322,11 +387,19 @@
++         }
++ 
++         av_expr_count_func(geq->e[plane][0], counter, FF_ARRAY_ELEMS(counter), 2);
+++#if CONFIG_LIBVIVE_GEQ
+++        uint64_t mask;
+++        if (!vive_geq_sum_mask((const uint8_t *)counter, sizeof(counter), HAVE_BIGENDIAN,
+++                               plane, &mask))
+++            return AVERROR_INVALIDDATA;
+++        geq->needs_sum |= mask;
+++#else
++         for (int i = 0; i < NB_PLANES; i++)
++             if (counter[5 + i])
++                 geq->needs_sum |= 1U << i;
++         if (counter[9])
++             geq->needs_sum |= 1U << plane;
+++#endif
++     }
++ 
++ end:
++@@ -398,6 +471,11 @@
++ {
++     for (int y = first; y < last; y++) {
++         uint8_t *row = geq->dst + (ptrdiff_t)y * td->linesize;
+++#if CONFIG_LIBVIVE_GEQ
+++        const size_t element = geq->bps == 32 ? 4 : geq->bps > 8 ? 2 : 1;
+++        if (!vive_geq_opaque_row(row, element * td->width, geq->bps, HAVE_BIGENDIAN))
+++            return AVERROR_INVALIDDATA;
+++#else
++         if (geq->bps == 32) {
++             for (int x = 0; x < td->width; x++)
++                 AV_WN32(row + (size_t)x * 4, av_float2int(1.f));
++@@ -408,6 +486,7 @@
++             for (int x = 0; x < td->width; x++)
++                 AV_WN16(row + (size_t)x * 2, opaque);
++         }
+++#endif
++     }
++     return 0;
++ }
++@@ -420,6 +499,7 @@
++     return (int32_t)value;
++ }
++ 
+++#if !CONFIG_LIBVIVE_GEQ
++ static uint16_t geq_integer_pixel(double value)
++ {
++     const uint64_t bits = av_double2int(value);
++@@ -437,6 +517,58 @@
++     return (uint16_t)(bits >> 63 ? -low : low);
++ }
++ 
+++#endif
+++
+++#if CONFIG_LIBVIVE_GEQ
+++typedef struct GEQCursor {
+++    GEQContext *geq;
+++    AVExpr *expression;
+++    double values[VAR_VARS_NB];
+++} GEQCursor;
+++
+++bool ff_vive_geq_eval_x(uint64_t raw, uint64_t x, uint64_t *sample)
+++{
+++    GEQCursor *cursor = (GEQCursor *)(uintptr_t)raw;
+++    cursor->values[VAR_X] = (int)x;
+++    *sample = av_double2int(av_expr_eval(cursor->expression, cursor->values, cursor->geq));
+++    return true;
+++}
+++
+++bool ff_vive_geq_i32(uint64_t bits, uint64_t *value)
+++{
+++    *value = (uint32_t)geq_i32(av_int2double(bits));
+++    return true;
+++}
+++
+++bool ff_vive_geq_f32(uint64_t bits, uint64_t *value)
+++{
+++    *value = av_float2int((float)av_int2double(bits));
+++    return true;
+++}
+++
+++static int slice_geq_filter(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
+++{
+++    GEQContext *geq = ctx->priv;
+++    const ThreadData *td = arg;
+++    const int element = geq->bps == 32 ? 4 : geq->bps > 8 ? 2 : 1;
+++    GEQCursor cursor = { .geq = geq, .expression = geq->e[td->plane][jobnr] };
+++    uint64_t first, last;
+++
+++    if (!vive_geq_slice_range(td->height, jobnr, nb_jobs, &first, &last))
+++        return AVERROR_INVALIDDATA;
+++    if (!cursor.expression)
+++        return geq_opaque_slice(geq, td, first, last);
+++    memcpy(cursor.values, geq->values, sizeof(cursor.values));
+++    for (uint64_t y = first; y < last; y++) {
+++        uint8_t *row = geq->dst + (ptrdiff_t)y * td->linesize;
+++        cursor.values[VAR_Y] = (int)y;
+++        if (!vive_geq_output_row(row, (size_t)td->width * element,
+++                                 (uintptr_t)&cursor, element, HAVE_BIGENDIAN))
+++            return AVERROR_INVALIDDATA;
+++    }
+++    return 0;
+++}
+++#else
++ static int slice_geq_filter(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     GEQContext *geq = ctx->priv;
++@@ -496,6 +628,11 @@
++     return 0;
++ }
++ 
+++#endif
+++
+++#if CONFIG_LIBVIVE_GEQ
+++#include <frame_adapter.h>
+++#else
++ static int geq_filter_frame(AVFilterLink *inlink, AVFrame *in)
++ {
++     int plane;
++@@ -563,6 +700,8 @@
++     av_frame_free(&geq->picref);
++     return ff_filter_frame(outlink, out);
++ }
+++
+++#endif
++ 
++ static av_cold void geq_uninit(AVFilterContext *ctx)
++ {
+diff --git a/ports/ffmpeg/avfilter/geq/frame.vive b/ports/ffmpeg/avfilter/geq/frame.vive
+new file mode 100644
+index 0000000000..dda7b45353
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/frame.vive
+@@ -0,0 +1,90 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource GEQFrame address:word
++private foreign trusted nounwind proc release_frame c ff_vive_link_release in raw:word ok = err =
++private foreign trusted nounwind proc send_frame c ff_vive_link_send in output:word raw:word code?:word ok = code err =
++
++private proc drop_frame in frame:GEQFrame ok - err -
++  locals raw:word
++  unpack frame raw
++  call release_frame raw ?
++  return ok
++end
++
++private proc publish_frame in output:word frame:GEQFrame code?:word ok output code err output
++  locals raw:word
++  unpack frame raw
++  call send_frame output raw code ?
++  return ok
++end
++
++private foreign trusted nounwind proc prepare_views c ff_vive_geq_prepare_views in link:word code?:word ok = err = code
++private foreign trusted nounwind proc allocate c ff_vive_geq_allocate in link:word raw?:word ok = raw err =
++private foreign trusted nounwind proc copy_properties c ff_vive_geq_properties in dest:word input:word code?:word ok = err = code
++private foreign trusted nounwind proc plane_present c ff_vive_geq_has_plane in frame:word plane:word ok = err =
++private foreign trusted nounwind proc calculate c ff_vive_geq_calculate in link:word plane:word width:word height:word code?:word ok = err = code
++private foreign trusted nounwind proc render c ff_vive_geq_render in link:word frame:word plane:word width:word height:word ok = err =
++private foreign trusted nounwind proc detach c ff_vive_geq_detach in link:word ok = err =
++
++private proc plane_size in full:word shift:word n?:word ok = n err = n
++  locals rounding:word
++  shl rounding 1 shift
++  sub rounding rounding 1
++  add rounding full rounding
++  shr n rounding shift
++  return ok
++end
++
++private proc planes in link:word frame:word count:word width:word height:word hsub:word vsub:word mask:word tables:word code?:word ok = err = code
++  locals i:word w?:word h?:word bit:word
++  set i 0
++next: lt i count -> present done
++present: call plane_present frame i -> dimensions done
++dimensions: eq i 1 -> chroma other
++other: eq i 2 -> chroma full
++full: set w width
++  set h height
++  jump stage
++chroma: call plane_size width hsub w -> vertical vertical
++vertical: call plane_size height vsub h -> stage stage
++stage: eq tables 0 -> draw need
++need: shl bit 1 i
++  and bit bit mask
++  eq bit 0 -> advance sum
++sum: call calculate link i w h code -> advance failed
++draw: call render link frame i w h -> advance advance
++advance: drop w
++  drop h
++  add i i 1
++  jump next
++done: return ok
++failed: return err
++end
++
++# Address fields are borrowed only while both AVFrame references are live.
++# A property or integral allocation failure consumes both frames on this path.
++proc geq_frame in link:word outlink:word raw:word count:word width:word height:word hsub:word vsub:word mask:word nomem:word status?:word ok = status err =
++  locals input:GEQFrame output:GEQFrame token:word dest?:word err?:word code:word
++  set token raw
++  pack input token
++  call allocate outlink dest -> created nomem
++created: set token dest
++  pack output token
++  call copy_properties dest raw err -> inputs pair_error
++inputs: call prepare_views link err -> tables pair_error
++tables: call planes link dest count width height hsub vsub mask 1 err -> pixels pair_error
++pixels: call planes link dest count width height hsub vsub mask 0 err -> complete pair_error
++complete: call detach link -> consume consume
++consume: call drop_frame input -> publish publish
++publish: call publish_frame outlink output status ?
++  return ok
++pair_error: set code err
++  call detach link -> discard discard
++discard: call drop_frame output -> release release
++nomem: set code nomem
++  call detach link -> release release
++release: call drop_frame input -> report report
++report: set status code
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/geq/frame_adapter.h b/ports/ffmpeg/avfilter/geq/frame_adapter.h
+new file mode 100644
+index 0000000000..4e85ba3316
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/frame_adapter.h
+@@ -0,0 +1,75 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_vive_geq_allocate(uint64_t output, uint64_t *raw)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)output;
++    AVFrame *frame = ff_get_video_buffer(link, link->w, link->h);
++    if (!frame)
++        return false;
++    *raw = (uintptr_t)frame;
++    return true;
++}
++
++bool ff_vive_geq_properties(uint64_t destination, uint64_t input, uint64_t *error)
++{
++    int ret = av_frame_copy_props((AVFrame *)(uintptr_t)destination,
++                                  (const AVFrame *)(uintptr_t)input);
++    if (ret < 0)
++        *error = (int64_t)ret;
++    return ret >= 0;
++}
++
++bool ff_vive_geq_has_plane(uint64_t frame, uint64_t plane)
++{
++    return ((AVFrame *)(uintptr_t)frame)->data[plane] != NULL;
++}
++
++bool ff_vive_geq_calculate(uint64_t input, uint64_t plane, uint64_t w, uint64_t h, uint64_t *error)
++{
++    const AVFilterLink *link = (const AVFilterLink *)(uintptr_t)input;
++    int ret = checked_integrals(link->dst->priv, plane, w, h);
++    if (ret < 0)
++        *error = (int64_t)ret;
++    return ret >= 0;
++}
++
++bool ff_vive_geq_render(uint64_t input, uint64_t output, uint64_t plane, uint64_t w, uint64_t h)
++{
++    AVFilterLink *link = (AVFilterLink *)(uintptr_t)input;
++    AVFilterContext *ctx = link->dst;
++    GEQContext *geq = ctx->priv;
++    const AVFrame *frame = (const AVFrame *)(uintptr_t)output;
++    ThreadData td = { .width = (int)w, .height = (int)h, .plane = (int)plane,
++                      .linesize = frame->linesize[plane] };
++    geq->dst = frame->data[plane];
++    geq->values[VAR_W] = td.width;
++    geq->values[VAR_H] = td.height;
++    geq->values[VAR_SW] = td.width / (double)link->w;
++    geq->values[VAR_SH] = td.height / (double)link->h;
++    ff_filter_execute(ctx, slice_geq_filter, &td, NULL,
++                      FFMIN3(td.height, MAX_NB_THREADS, ff_filter_get_nb_threads(ctx)));
++    return true;
++}
++
++bool ff_vive_geq_detach(uint64_t input)
++{
++    const AVFilterLink *link = (const AVFilterLink *)(uintptr_t)input;
++    GEQContext *geq = link->dst->priv;
++    geq->picref = NULL;
++    return true;
++}
++
++static int geq_filter_frame(AVFilterLink *inlink, AVFrame *in)
++{
++    AVFilterContext *ctx = inlink->dst;
++    GEQContext *geq = ctx->priv;
++    uint64_t status;
++
++    geq->values[VAR_N] = ff_filter_link(inlink)->frame_count_out;
++    geq->values[VAR_T] = in->pts == AV_NOPTS_VALUE ? NAN : in->pts * av_q2d(inlink->time_base);
++    geq->picref = in;
++    if (!vive_geq_frame((uintptr_t)inlink, (uintptr_t)ctx->outputs[0], (uintptr_t)in,
++                        geq->planes, inlink->w, inlink->h, geq->hsub, geq->vsub,
++                        geq->needs_sum, AVERROR(ENOMEM), &status))
++        return AVERROR_BUG;
++    return (int64_t)status;
++}
+diff --git a/ports/ffmpeg/avfilter/geq/geq.vive b/ports/ffmpeg/avfilter/geq/geq.vive
+new file mode 100644
+index 0000000000..ed3f22c66b
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/geq.vive
+@@ -0,0 +1,114 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Counter slots 5..8 name the four source planes. Slot 9 names the current plane.
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/ieee_bits.vive
++
++proc geq_sum_mask in counts:bytes big:word plane:word mask?:word ok = mask err =
++  locals at:word i:word bit:word value?:word flags:word
++  lt plane 4 ?
++  set flags 0
++  set i 0
++  set at 20
++next: eq i 4 -> current named
++named: call read_u32_order counts at big value ?
++  eq value 0 -> advance mark
++mark: shl bit 1 i
++  or flags flags bit
++advance: drop value
++  add i i 1
++  add at at 4
++  jump next
++current: call read_u32_order counts at big value ?
++  eq value 0 -> done local
++local: shl bit 1 plane
++  or flags flags bit
++done: set mask flags
++  return ok
++end
++
++private foreign trusted nounwind proc add_sample c ff_vive_geq_accumulate in sum:word sample:word bytes:word value?:word ok = value err =
++private foreign trusted nounwind proc add_previous c ff_vive_geq_add in left:word right:word value?:word ok = value err =
++
++# Finish the horizontal sums before adding the preceding row. Keeping both
++# passes preserves the native order of floating operations and exceptions.
++proc geq_sum_row in src:bytes above:bytes row:mutbytes element:word big:word ok = err =
++  locals size:word prior:word length:word width:word i:word at:word out:word sum:word sample?:word value?:word previous?:word
++  eq element 1 -> geometry words
++words: eq element 2 -> geometry float
++float: eq element 4 else refused
++geometry: bytes.len size row
++  and length size 7
++  eq length 0 else refused
++  shr width size 3
++  mul length width element
++  bytes.len prior src
++  eq prior length else refused
++  bytes.len prior above
++  eq prior 0 -> start same
++same: eq prior size else refused
++start: set i 0
++  set at 0
++  set out 0
++  set sum 0
++horizontal: eq i width -> top element_width
++element_width: eq element 1 -> byte wide
++wide: eq element 2 -> half single
++byte: bytes.read sample src at u8 else refused
++  jump accumulate
++half: call read_u16_order src at big sample else refused
++  jump accumulate
++single: call read_u32_order src at big sample else refused
++accumulate: call add_sample sum sample element value else refused
++  set sum value
++  drop value
++  drop sample
++  call write_u64_order row out big sum else refused
++  add i i 1
++  add at at element
++  add out out 8
++  jump horizontal
++top: eq prior 0 -> done vertical_start
++vertical_start: set out 0
++vertical: eq out size -> done column
++column: call read_u64_order row out big sample else refused
++  call read_u64_order above out big previous else refused
++  call add_previous sample previous value else refused
++  call write_u64_order row out big value else refused
++  drop sample
++  drop previous
++  drop value
++  add out out 8
++  jump vertical
++done: return ok
++refused: return err
++end
++
++# C leaves the choice between simultaneous NaN payloads to its target. Keep
++# that operation in the original floating loop for planes that contain them.
++proc geq_float_row_finite in src:bytes big:word ok = err =
++  locals at:word size:word bits?:word finite?:word
++  bytes.len size src
++  set at 0
++next: eq at size -> done read
++read: call read_u32_order src at big bits else exceptional
++  call f32_bits_is_finite bits finite else exceptional
++  eq finite 0 -> exceptional proceed
++proceed: drop bits
++  drop finite
++  add at at 4
++  jump next
++done: return ok
++exceptional: return err
++end
++
++# A GEQ table holds one binary64 integral per pixel in native order.
++proc geq_integral_pixel in table:bytes x:word y:word w:word h:word big:word sample?:word ok = sample err =
++  locals at:word
++  lt x w ?
++  lt y h ?
++  mul at y w
++  add at at x
++  shl at at 3
++  call read_u64_order table at big sample ?
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/geq/geq_adapter.h b/ports/ffmpeg/avfilter/geq/geq_adapter.h
+new file mode 100644
+index 0000000000..23d44205bb
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/geq_adapter.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "libavutil/intfloat.h"
++#ifndef VIVE_GEQ_BODY
++#define VIVE_GEQ_BODY <geq_vive.h>
++#endif
++#include VIVE_GEQ_BODY
++
++/* FFmpeg evaluates these operations in the caller's floating environment. */
++bool ff_vive_geq_accumulate(uint64_t sum, uint64_t sample, uint64_t bytes, uint64_t *value)
++{
++    const double pixel = bytes == 4 ? (double)av_int2float(sample) : (double)sample;
++    *value = av_double2int(av_int2double(sum) + pixel);
++    return true;
++}
++
++bool ff_vive_geq_add(uint64_t left, uint64_t right, uint64_t *value)
++{
++    *value = av_double2int(av_int2double(left) + av_int2double(right));
++    return true;
++}
+diff --git a/ports/ffmpeg/avfilter/geq/geq_vive.h b/ports/ffmpeg/avfilter/geq/geq_vive.h
+new file mode 100644
+index 0000000000..106b0c36b0
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/geq_vive.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_GEQ_H
++#define VIVE_GEQ_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include "vive_link_frames.h"
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_geq_frame(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_geq_plane_rows(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_geq_pixel(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_geq_quad_bytes(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_geq_pair(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_geq_output_row(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
++bool vive_geq_opaque_row(uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_geq_slice_range(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_geq_float_row_finite(const uint8_t *, size_t, uint64_t);
++bool vive_geq_integral_pixel(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_geq_sum_mask(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_geq_sum_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
++#endif
++bool ff_vive_geq_eval_x(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_geq_i32(uint64_t, uint64_t *);
++bool ff_vive_geq_f32(uint64_t, uint64_t *);
++bool ff_vive_geq_prepare_views(uint64_t, uint64_t *);
++bool ff_vive_geq_allocate(uint64_t, uint64_t *);
++bool ff_vive_geq_properties(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_geq_has_plane(uint64_t, uint64_t);
++bool ff_vive_geq_calculate(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_geq_render(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_geq_detach(uint64_t);
++bool ff_vive_geq_accumulate(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_geq_add(uint64_t, uint64_t, uint64_t *);
++#endif
+diff --git a/ports/ffmpeg/avfilter/geq/native-integrals.patch b/ports/ffmpeg/avfilter/geq/native-integrals.patch
+new file mode 100644
+index 0000000000..a2be4d9892
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/native-integrals.patch
+@@ -0,0 +1,312 @@
++--- a/libavfilter/vf_geq.c
+++++ b/libavfilter/vf_geq.c
++@@ -29,6 +29,8 @@
++ #include "libavutil/avassert.h"
++ #include "libavutil/avstring.h"
++ #include "libavutil/eval.h"
+++#include "libavutil/intfloat.h"
+++#include "libavutil/intreadwrite.h"
++ #include "libavutil/mem.h"
++ #include "libavutil/opt.h"
++ #include "libavutil/pixdesc.h"
++@@ -65,7 +67,7 @@
++     int bps;
++ 
++     double *pixel_sums[NB_PLANES];
++-    int needs_sum[NB_PLANES];
+++    unsigned needs_sum;
++ } GEQContext;
++ 
++ enum { Y = 0, U, V, A, G, B, R };
++@@ -99,13 +101,23 @@
++ 
++ AVFILTER_DEFINE_CLASS(geq);
++ 
+++static inline uint16_t geq_read16(const uint8_t *src, ptrdiff_t stride, int x, int y)
+++{
+++    return AV_RN16(src + y * stride + (ptrdiff_t)x * 2);
+++}
+++
+++static inline float geq_read32(const uint8_t *src, ptrdiff_t stride, int x, int y)
+++{
+++    return av_int2float(AV_RN32(src + y * stride + (ptrdiff_t)x * 4));
+++}
+++
++ static inline double getpix(void *priv, double x, double y, int plane)
++ {
++     int xi, yi;
++     GEQContext *geq = priv;
++     AVFrame *picref = geq->picref;
++     const uint8_t *src = picref->data[plane];
++-    int linesize = picref->linesize[plane];
+++    ptrdiff_t linesize = picref->linesize[plane];
++     const int w = (plane == 1 || plane == 2) ? AV_CEIL_RSHIFT(picref->width,  geq->hsub) : picref->width;
++     const int h = (plane == 1 || plane == 2) ? AV_CEIL_RSHIFT(picref->height, geq->vsub) : picref->height;
++ 
++@@ -124,17 +136,11 @@
++         y -= yi;
++ 
++         if (geq->bps > 8 && geq->bps <= 16) {
++-            const uint16_t *src16 = (const uint16_t*)src;
++-            linesize /= 2;
++-
++-            return (1-y)*((1-x)*src16[xi + yi * linesize] + x*src16[xn + yi * linesize])
++-                  +   y *((1-x)*src16[xi + yn * linesize] + x*src16[xn + yn * linesize]);
+++            return (1-y)*((1-x)*geq_read16(src, linesize, xi, yi) + x*geq_read16(src, linesize, xn, yi))
+++                  +   y *((1-x)*geq_read16(src, linesize, xi, yn) + x*geq_read16(src, linesize, xn, yn));
++         } else if (geq->bps == 32) {
++-            const float *src32 = (const float*)src;
++-            linesize /= 4;
++-
++-            return (1-y)*((1-x)*src32[xi + yi * linesize] + x*src32[xn + yi * linesize])
++-                  +   y *((1-x)*src32[xi + yn * linesize] + x*src32[xn + yn * linesize]);
+++            return (1-y)*((1-x)*geq_read32(src, linesize, xi, yi) + x*geq_read32(src, linesize, xn, yi))
+++                  +   y *((1-x)*geq_read32(src, linesize, xi, yn) + x*geq_read32(src, linesize, xn, yn));
++         } else if (geq->bps == 8) {
++             return (1-y)*((1-x)*src[xi + yi * linesize] + x*src[xn + yi * linesize])
++                   +   y *((1-x)*src[xi + yn * linesize] + x*src[xn + yn * linesize]);
++@@ -144,15 +150,9 @@
++         yi = av_clipd(y, 0, h - 1);
++ 
++         if (geq->bps > 8 && geq->bps <= 16) {
++-            const uint16_t *src16 = (const uint16_t*)src;
++-            linesize /= 2;
++-
++-            return src16[xi + yi * linesize];
+++            return geq_read16(src, linesize, xi, yi);
++         } else if (geq->bps == 32) {
++-            const float *src32 = (const float*)src;
++-            linesize /= 4;
++-
++-            return src32[xi + yi * linesize];
+++            return geq_read32(src, linesize, xi, yi);
++         } else if (geq->bps == 8) {
++             return src[xi + yi * linesize];
++         }
++@@ -166,23 +166,18 @@
++     int xi, yi;
++     AVFrame *picref = geq->picref;
++     const uint8_t *src = picref->data[plane];
++-    int linesize = picref->linesize[plane];
+++    ptrdiff_t linesize = picref->linesize[plane];
++ 
++     if (!geq->pixel_sums[plane])
++         geq->pixel_sums[plane] = av_malloc_array(w, h * sizeof (*geq->pixel_sums[plane]));
++     if (!geq->pixel_sums[plane])
++         return AVERROR(ENOMEM);
++-    if (geq->bps == 32)
++-        linesize /= 4;
++-    else if (geq->bps > 8 && geq->bps <= 16)
++-        linesize /= 2;
++     for (yi = 0; yi < h; yi ++) {
++         if (geq->bps > 8 && geq->bps <= 16) {
++-            const uint16_t *src16 = (const uint16_t*)src;
++             double linesum = 0;
++ 
++             for (xi = 0; xi < w; xi ++) {
++-                linesum += src16[xi + yi * linesize];
+++                linesum += geq_read16(src, linesize, xi, yi);
++                 geq->pixel_sums[plane][xi + yi * w] = linesum;
++             }
++         } else if (geq->bps == 8) {
++@@ -193,11 +188,10 @@
++                 geq->pixel_sums[plane][xi + yi * w] = linesum;
++             }
++         } else if (geq->bps == 32) {
++-            const float *src32 = (const float*)src;
++             double linesum = 0;
++ 
++             for (xi = 0; xi < w; xi ++) {
++-                linesum += src32[xi + yi * linesize];
+++                linesum += geq_read32(src, linesize, xi, yi);
++                 geq->pixel_sums[plane][xi + yi * w] = linesum;
++             }
++         }
++@@ -281,11 +275,6 @@
++         if (!geq->expr_str[V]) geq->expr_str[V] = av_strdup(geq->expr_str[U]);
++     }
++ 
++-    if (!geq->expr_str[A] && geq->bps != 32) {
++-        geq->expr_str[A] = av_asprintf("%d", (1<<geq->bps) - 1);
++-    } else if (!geq->expr_str[A]) {
++-        geq->expr_str[A] = av_asprintf("%f", 1.f);
++-    }
++     if (!geq->expr_str[G])
++         geq->expr_str[G] = av_strdup("g(X,Y)");
++     if (!geq->expr_str[B])
++@@ -296,7 +285,7 @@
++     if (geq->is_rgb ?
++             (!geq->expr_str[G] || !geq->expr_str[B] || !geq->expr_str[R])
++                     :
++-            (!geq->expr_str[U] || !geq->expr_str[V] || !geq->expr_str[A])) {
+++            (!geq->expr_str[U] || !geq->expr_str[V])) {
++         ret = AVERROR(ENOMEM);
++         goto end;
++     }
++@@ -321,6 +310,10 @@
++             NULL };
++         int counter[10] = {0};
++ 
+++        /* Implicit alpha uses the negotiated sample depth at render time. */
+++        if (plane == A && !geq->expr_str[A])
+++            continue;
+++
++         for (int i = 0; i < MAX_NB_THREADS; i++) {
++             ret = av_expr_parse(&geq->e[plane][i], geq->expr_str[plane < 3 && geq->is_rgb ? plane+4 : plane], var_names,
++                                 NULL, NULL, func2_names, func2, 0, ctx);
++@@ -329,7 +322,11 @@
++         }
++ 
++         av_expr_count_func(geq->e[plane][0], counter, FF_ARRAY_ELEMS(counter), 2);
++-        geq->needs_sum[plane] = counter[5] + counter[6] + counter[7] + counter[8] + counter[9];
+++        for (int i = 0; i < NB_PLANES; i++)
+++            if (counter[5 + i])
+++                geq->needs_sum |= 1U << i;
+++        if (counter[9])
+++            geq->needs_sum |= 1U << plane;
++     }
++ 
++ end:
++@@ -397,6 +394,49 @@
++     int linesize;
++ } ThreadData;
++ 
+++static int geq_opaque_slice(const GEQContext *geq, const ThreadData *td, int first, int last)
+++{
+++    for (int y = first; y < last; y++) {
+++        uint8_t *row = geq->dst + (ptrdiff_t)y * td->linesize;
+++        if (geq->bps == 32) {
+++            for (int x = 0; x < td->width; x++)
+++                AV_WN32(row + (size_t)x * 4, av_float2int(1.f));
+++        } else if (geq->bps == 8 || geq->bps == 16) {
+++            memset(row, 0xff, (size_t)td->width * (geq->bps / 8));
+++        } else {
+++            const uint16_t opaque = (1U << geq->bps) - 1;
+++            for (int x = 0; x < td->width; x++)
+++                AV_WN16(row + (size_t)x * 2, opaque);
+++        }
+++    }
+++    return 0;
+++}
+++
+++/* C's floating-to-unsigned conversion is undefined outside its range. Keep
+++ * the target conversion (and inexact flag) for native signed-32 inputs.
+++ * The remaining finite values truncate modulo the storage width. */
+++static av_noinline int32_t geq_i32(double value)
+++{
+++    return (int32_t)value;
+++}
+++
+++static uint16_t geq_integer_pixel(double value)
+++{
+++    const uint64_t bits = av_double2int(value);
+++    const uint64_t magnitude = bits & INT64_MAX;
+++    const uint64_t limit = UINT64_C(0x41e0000000000000); /* 2^31 */
+++    const int exponent = magnitude >> 52;
+++    uint64_t low;
+++
+++    if (magnitude < limit || (bits >> 63 && magnitude < limit + (1U << 21)))
+++        return (uint16_t)geq_i32(value);
+++    if (exponent >= 1075 + 16)
+++        return 0;
+++    low = (magnitude & UINT64_C(0x000fffffffffffff)) | (UINT64_C(1) << 52);
+++    low = exponent < 1075 ? low >> (1075 - exponent) : low << (exponent - 1075);
+++    return (uint16_t)(bits >> 63 ? -low : low);
+++}
+++
++ static int slice_geq_filter(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
++ {
++     GEQContext *geq = ctx->priv;
++@@ -410,6 +450,9 @@
++     int x, y;
++ 
++     double values[VAR_VARS_NB];
+++    if (!geq->e[plane][jobnr])
+++        return geq_opaque_slice(geq, td, slice_start, slice_end);
+++
++     values[VAR_W] = geq->values[VAR_W];
++     values[VAR_H] = geq->values[VAR_H];
++     values[VAR_N] = geq->values[VAR_N];
++@@ -424,7 +467,7 @@
++ 
++             for (x = 0; x < width; x++) {
++                 values[VAR_X] = x;
++-                ptr[x] = av_expr_eval(geq->e[plane][jobnr], values, geq);
+++                ptr[x] = geq_integer_pixel(av_expr_eval(geq->e[plane][jobnr], values, geq));
++             }
++             ptr += linesize;
++         }
++@@ -434,7 +477,7 @@
++             values[VAR_Y] = y;
++             for (x = 0; x < width; x++) {
++                 values[VAR_X] = x;
++-                ptr16[x] = av_expr_eval(geq->e[plane][jobnr], values, geq);
+++                ptr16[x] = geq_integer_pixel(av_expr_eval(geq->e[plane][jobnr], values, geq));
++             }
++             ptr16 += linesize/2;
++         }
++@@ -469,10 +512,29 @@
++     geq->picref = in;
++     out = ff_get_video_buffer(outlink, outlink->w, outlink->h);
++     if (!out) {
++-        av_frame_free(&in);
+++        av_frame_free(&geq->picref);
++         return AVERROR(ENOMEM);
++     }
++-    av_frame_copy_props(out, in);
+++    int ret = av_frame_copy_props(out, in);
+++    if (ret < 0) {
+++        av_frame_free(&geq->picref);
+++        av_frame_free(&out);
+++        return ret;
+++    }
+++
+++    for (plane = 0; plane < geq->planes && out->data[plane]; plane++) {
+++        if (geq->needs_sum & (1U << plane)) {
+++            const int chroma = plane == 1 || plane == 2;
+++            const int w = chroma ? AV_CEIL_RSHIFT(inlink->w, geq->hsub) : inlink->w;
+++            const int h = chroma ? AV_CEIL_RSHIFT(inlink->h, geq->vsub) : inlink->h;
+++            int ret = calculate_sums(geq, plane, w, h);
+++            if (ret < 0) {
+++                av_frame_free(&geq->picref);
+++                av_frame_free(&out);
+++                return ret;
+++            }
+++        }
+++    }
++ 
++     for (plane = 0; plane < geq->planes && out->data[plane]; plane++) {
++         const int width = (plane == 1 || plane == 2) ? AV_CEIL_RSHIFT(inlink->w, geq->hsub) : inlink->w;
++@@ -494,9 +556,6 @@
++         td.plane = plane;
++         td.linesize = linesize;
++ 
++-        if (geq->needs_sum[plane])
++-            calculate_sums(geq, plane, width, height);
++-
++         ff_filter_execute(ctx, slice_geq_filter, &td,
++                           NULL, FFMIN(height, nb_threads));
++     }
++@@ -514,7 +573,7 @@
++         for (int j = 0; j < MAX_NB_THREADS; j++)
++             av_expr_free(geq->e[i][j]);
++     for (i = 0; i < NB_PLANES; i++)
++-        av_freep(&geq->pixel_sums);
+++        av_freep(&geq->pixel_sums[i]);
++ }
++ 
++ static const AVFilterPad geq_inputs[] = {
++--- a/doc/filters.texi
+++++ b/doc/filters.texi
++@@ -15076,6 +15076,11 @@
++ will have its own expression state. If you want to use only a single expression
++ state because your expressions depend on previous state then you should limit
++ the number of filter threads to 1.
+++
+++For integer output planes, a finite result is truncated toward zero and the
+++low bits of the storage sample are written. Eight-bit planes store eight bits,
+++and integer planes above eight bits store sixteen. An infinite or NaN result
+++produces zero. Floating-point planes retain floating-point results.
++ 
++ @subsection Examples
++ 
+diff --git a/ports/ffmpeg/avfilter/geq/output.vive b/ports/ffmpeg/avfilter/geq/output.vive
+new file mode 100644
+index 0000000000..4bcd9e2c38
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/output.vive
+@@ -0,0 +1,84 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/int_float.vive
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/byte_ranges.vive
++import ../../../../core/std/work_partition.vive
++
++# The AVExpr tree and per-slice value array belong to the native evaluator.
++private foreign trusted nounwind proc evaluate c ff_vive_geq_eval_x in cursor:word x:word sample?:word ok = sample err =
++private foreign trusted nounwind proc to_int c ff_vive_geq_i32 in bits:word value?:word ok = value err =
++private foreign trusted nounwind proc to_float c ff_vive_geq_f32 in bits:word value?:word ok = value err =
++
++# In-range conversion uses the native instruction so fractional conversions
++# raise inexact in the caller's floating environment. Other finite values wrap.
++private proc integer_pixel in bits:word width:word pixel?:word ok = pixel err =
++  locals value?:word
++  call f64_bits_fit_signed bits 32 -> native wide
++native: call to_int bits value ?
++  eq width 8 -> byte half
++byte: and pixel value 255
++  return ok
++half: and pixel value 65535
++  return ok
++wide: call f64_bits_trunc_low bits width pixel -> done nonfinite
++nonfinite: set pixel 0
++done: return ok
++end
++
++proc geq_slice_range in height:word job:word jobs:word first?:word last?:word ok = first last err =
++  call u32_work_partition height job jobs first last ?
++  return ok
++end
++
++# Implicit alpha is the maximum of the negotiated sample format. Float planes use 1.0f.
++proc geq_opaque_row in row:mutbytes depth:word big:word ok = err =
++  locals pixel:word size:word seed:word
++  bytes.len size row
++  eq size 0 -> done format
++format: eq depth 32 -> float integer
++float: call write_u32_order row 0 big 0x3f800000 ?
++  set seed 4
++  jump repeat
++integer: shl pixel 1 depth
++  sub pixel pixel 1
++  eq depth 8 -> byte half
++byte: bytes.write row 0 u8 pixel ?
++  set seed 1
++  jump repeat
++half: set seed 2
++  eq big 0 -> little network
++little: bytes.write row 0 u16le pixel ?
++  jump repeat
++network: bytes.write row 0 u16be pixel ?
++repeat: call byte_repeat_prefix row seed ?
++done: return ok
++end
++
++proc geq_output_row in row:mutbytes cursor:word bytes:word big:word ok = err =
++  locals size:word x:word offset:word sample?:word pixel?:word
++  bytes.len size row
++  set offset 0
++  set x 0
++loop: eq offset size -> done read
++read: call evaluate cursor x sample ?
++  eq bytes 1 -> byte wide
++wide: eq bytes 2 -> half float
++byte: call integer_pixel sample 8 pixel ?
++  bytes.write row offset u8 pixel ?
++  jump advance
++half: call integer_pixel sample 16 pixel ?
++  eq big 0 -> little network
++little: bytes.write row offset u16le pixel ?
++  jump advance
++network: bytes.write row offset u16be pixel ?
++  jump advance
++float: eq bytes 4 ?
++  call to_float sample pixel ?
++  call write_u32_order row offset big pixel ?
++advance: drop pixel
++  drop sample
++  add offset offset bytes
++  add x x 1
++  jump loop
++done: return ok
++end
+diff --git a/ports/ffmpeg/avfilter/geq/sample.vive b/ports/ffmpeg/avfilter/geq/sample.vive
+new file mode 100644
+index 0000000000..7637c72035
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/sample.vive
+@@ -0,0 +1,84 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_io.vive
++import ../../../../core/std/strided_range.vive
++
++proc geq_plane_rows in first:word cap:word width:word rows:word stride:word valid?:word ok = valid err =
++  call byte_rows_within first cap width rows stride valid ?
++  return ok
++end
++
++# The frame owner grants one span for all display rows. first is the offset
++# of the logical top row, including for a negative FFmpeg linesize.
++proc geq_pixel in plane:bytes first:word stride:word x:word y:word element:word big:word value?:word ok = value err =
++  locals row:word column:word at:word
++  mul row y stride
++  add row row first
++  mul column x element
++  add at row column
++  eq element 1 -> byte wider
++byte: bytes.read value plane at u8 ?
++  return ok
++wider: eq element 2 -> half single
++half: call read_u16_order plane at big value ?
++  return ok
++single: eq element 4 ?
++  call read_u32_order plane at big value ?
++  return ok
++end
++
++# Pack the four 8-bit neighbors into one word for the evaluator.
++proc geq_quad_bytes in plane:bytes first:word stride:word x:word y:word xn:word yn:word quad?:word ok = quad err =
++  locals top:word next:word at:word a:word b:word c:word d:word
++  mul top y stride
++  add top top first
++  mul next yn stride
++  add next next first
++  add at top x
++  bytes.read a plane at u8 ?
++  add at top xn
++  bytes.read b plane at u8 ?
++  add at next x
++  bytes.read c plane at u8 ?
++  add at next xn
++  bytes.read d plane at u8 ?
++  shl b b 8
++  shl c c 16
++  shl d d 24
++  or a a b
++  or c c d
++  or quad a c
++  return ok
++end
++
++# xn is x or x + 1 after clipping to the negotiated plane.
++# Adjacent pixels share a checked load. At the right edge the sample repeats.
++proc geq_pair in plane:bytes first:word stride:word x:word y:word xn:word element:word big:word pair?:word ok = pair err =
++  locals at:word column:word bits:word mask:word high:word low:word
++  mul at y stride
++  add at at first
++  mul column x element
++  add at at column
++  eq element 2 -> half single
++half: set bits 16
++  set mask 0xffff
++  eq xn x -> last16 adjacent16
++last16: call read_u16_order plane at big low ?
++  jump duplicate
++adjacent16: call read_u32_order plane at big pair ?
++  jump order
++single: set bits 32
++  set mask 0xffffffff
++  eq xn x -> last32 adjacent32
++last32: call read_u32_order plane at big low ?
++  jump duplicate
++adjacent32: call read_u64_order plane at big pair ?
++order: eq big 0 -> done swap
++swap: shr high pair bits
++  and low pair mask
++  shl low low bits
++  or pair low high
++done: return ok
++duplicate: shl high low bits
++  or pair high low
++  return ok
++end
+diff --git a/ports/ffmpeg/avfilter/geq/sample_adapter.h b/ports/ffmpeg/avfilter/geq/sample_adapter.h
+new file mode 100644
+index 0000000000..0f5d768a84
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/geq/sample_adapter.h
+@@ -0,0 +1,112 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++static double sample_byte(void *, double, double, int);
++static double sample_half(void *, double, double, int);
++static double sample_float(void *, double, double, int);
++
++bool ff_vive_geq_prepare_views(uint64_t input, uint64_t *error)
++{
++    const AVFilterLink *link = (const AVFilterLink *)(uintptr_t)input;
++    GEQContext *geq = link->dst->priv;
++    const AVFrame *frame = geq->picref;
++    const int element = geq->bps == 32 ? 4 : geq->bps > 8 ? 2 : 1;
++    geq->sample_pixel = element == 4 ? sample_float : element == 2 ? sample_half : sample_byte;
++    for (int p = 0; p < NB_PLANES; p++) {
++        GEQSamplePlane *sample = &geq->source_planes[p];
++        const int chroma = p == 1 || p == 2;
++        const int width = chroma ? AV_CEIL_RSHIFT(frame->width, geq->hsub) : frame->width;
++        const int height = chroma ? AV_CEIL_RSHIFT(frame->height, geq->vsub) : frame->height;
++        *sample = (GEQSamplePlane){0};
++        if (!frame->data[p])
++            continue;
++        if (!ff_vive_project_plane(&sample->view, frame, p, (size_t)width * element, height, false)) {
++            *error = (int64_t)AVERROR_INVALIDDATA;
++            return false;
++        }
++        const uint64_t pitch = sample->view.stride < 0 ? -(int64_t)sample->view.stride : sample->view.stride;
++        sample->columns = width;
++        sample->first = (uintptr_t)sample->view.top - sample->view.low;
++        sample->length = (uint64_t)(height - 1) * pitch + sample->view.width;
++    }
++    return true;
++}
++
++static av_always_inline double read_pixel(void *priv, double x, double y, int plane, int element)
++{
++    const GEQContext *geq = priv;
++    const GEQSamplePlane *sample = &geq->source_planes[plane];
++    const uint8_t *data = (const uint8_t *)sample->view.low;
++    const int w = sample->columns;
++    const int h = (int)sample->view.rows;
++    const double original_x = x, original_y = y;
++    uint64_t a, top, bottom;
++    int xi, yi;
++
++    if (!sample->view.top)
++        return 0;
++    xi = x = av_clipd(x, 0, w - 1);
++    yi = y = av_clipd(y, 0, h - 1);
++    if (geq->interpolation != INTERP_BILINEAR) {
++        if (!vive_geq_pixel(data, sample->length, sample->first, (int64_t)sample->view.stride,
++                            xi, yi, element, HAVE_BIGENDIAN, &a))
++            return NAN;
++        return element == 4 ? (double)av_int2float((uint32_t)a) : (double)(unsigned)a;
++    }
++
++    const int xn = FFMIN(xi + 1, w - 1);
++    const int yn = FFMIN(yi + 1, h - 1);
++    x -= xi;
++    y -= yi;
++    /* Four unsigned products have the same value and flags at exact positive zero. */
++    if (element != 4 && !(av_double2int(x) | av_double2int(y))) {
++        if (!vive_geq_pixel(data, sample->length, sample->first, (int64_t)sample->view.stride,
++                            xi, yi, element, HAVE_BIGENDIAN, &a))
++            return NAN;
++        return (double)(unsigned)a;
++    }
++#define GEQ_MIX(A,B,C,D) ((1-y)*((1-x)*(A) + x*(B)) + y*((1-x)*(C) + x*(D)))
++    if (element == 1) {
++        uint64_t quad;
++        if (!vive_geq_quad_bytes(data, sample->length, sample->first, (int64_t)sample->view.stride,
++                                 xi, yi, xn, yn, &quad))
++            return NAN;
++        return GEQ_MIX((unsigned)(uint8_t)quad, (unsigned)(uint8_t)(quad >> 8),
++                       (unsigned)(uint8_t)(quad >> 16), (unsigned)(uint8_t)(quad >> 24));
++    }
++    if (!vive_geq_pair(data, sample->length, sample->first, (int64_t)sample->view.stride,
++                       xi, yi, xn, element, HAVE_BIGENDIAN, &top) ||
++        !vive_geq_pair(data, sample->length, sample->first, (int64_t)sample->view.stride,
++                       xi, yn, xn, element, HAVE_BIGENDIAN, &bottom))
++        return NAN;
++    if (element == 2)
++        return GEQ_MIX((unsigned)(uint16_t)top, (unsigned)(top >> 16),
++                       (unsigned)(uint16_t)bottom, (unsigned)(bottom >> 16));
++    const uint32_t tl = top, tr = top >> 32, bl = bottom, br = bottom >> 32;
++    if (((tl & 0x7f800000) == 0x7f800000) || ((tr & 0x7f800000) == 0x7f800000) ||
++        ((bl & 0x7f800000) == 0x7f800000) || ((br & 0x7f800000) == 0x7f800000))
++        return getpix(priv, original_x, original_y, plane);
++    if ((tl & 0x7fffffff) && !(av_double2int(x) | av_double2int(y)))
++        return av_int2float(tl);
++    return GEQ_MIX(av_int2float(tl), av_int2float(tr), av_int2float(bl), av_int2float(br));
++#undef GEQ_MIX
++}
++
++static double sample_byte(void *priv, double x, double y, int p)
++{
++    return read_pixel(priv, x, y, p, 1);
++}
++
++static double sample_half(void *priv, double x, double y, int p)
++{
++    return read_pixel(priv, x, y, p, 2);
++}
++
++static double sample_float(void *priv, double x, double y, int p)
++{
++    return read_pixel(priv, x, y, p, 4);
++}
++
++static inline double checked_pixel(void *priv, double x, double y, int p)
++{
++    const GEQContext *geq = priv;
++    return geq->sample_pixel(priv, x, y, p);
++}
+diff --git a/ports/ffmpeg/avutil/expr/bitwise.vive b/ports/ffmpeg/avutil/expr/bitwise.vive
+new file mode 100644
+index 0000000000..5163314f19
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/bitwise.vive
+@@ -0,0 +1,18 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/int_float.vive
++
++# FFmpeg exposes the native floating environment, including inexact conversion.
++private foreign trusted nounwind proc native_long c ff_vive_expr_long in bits:word integer?:word ok = integer err =
++
++proc avexpr_bitwise in lhs:word rhs:word width:word use_or:word result?:word ok = result err =
++  locals left?:word right?:word
++  call f64_bits_fit_signed lhs width ?
++  call f64_bits_fit_signed rhs width ?
++  call native_long lhs left ?
++  call native_long rhs right ?
++  eq use_or 0 -> intersect combine
++intersect: and result left right
++  return ok
++combine: or result left right
++  return ok
++end
+diff --git a/ports/ffmpeg/avutil/expr/build.py b/ports/ffmpeg/avutil/expr/build.py
+new file mode 100644
+index 0000000000..6a4044ac70
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/build.py
+@@ -0,0 +1,19 @@
++"""Compile the checked AVExpr tree operations beside the private FFmpeg node layout."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++SOURCE = HERE / 'tree.vive'
++BITWISE = HERE / 'bitwise.vive'
++ROOTS = ('avexpr_count', 'avexpr_free', 'avexpr_parse_tree')
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('expr_vive.h', 'expr_adapter.h'):
++        copyfile(HERE / name, include / name)
++    embed_exports(include / 'expr_adapter.h', native, runtime, 'VIVE_EXPR_BODY', 'expr_vive.h',
++                  [(SOURCE, ROOTS, (SOURCE,)), (BITWISE, ('avexpr_bitwise',), (BITWISE,))])
++    return archive_exports(out, native, runtime, cc, 'include/expr_vive.h', 'libvive_avexpr.a',
++                           [(SOURCE, ('avexpr_count_at',), (SOURCE,))])
+diff --git a/ports/ffmpeg/avutil/expr/expr_adapter.h b/ports/ffmpeg/avutil/expr/expr_adapter.h
+new file mode 100644
+index 0000000000..6e629fabe7
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/expr_adapter.h
+@@ -0,0 +1,114 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_EXPR_BODY
++#define VIVE_EXPR_BODY <expr_vive.h>
++#endif
++#include VIVE_EXPR_BODY
++
++bool ff_vive_expr_long(uint64_t bits, uint64_t *result)
++{
++    *result = expr_long(av_int2double(bits));
++    return true;
++}
++
++bool ff_vive_expr_node(uint64_t raw, uint64_t *op, uint64_t *index,
++                       uint64_t *first, uint64_t *second, uint64_t *third)
++{
++    AVExpr *expr = (AVExpr *)(uintptr_t)raw;
++    *op = expr->type;
++    *index = expr->const_index;
++    *first = (uintptr_t)expr->param[0];
++    *second = (uintptr_t)expr->param[1];
++    *third = (uintptr_t)expr->param[2];
++    return true;
++}
++
++bool ff_vive_expr_take(uint64_t address, uint64_t slot, uint64_t *child)
++{
++    AVExpr *parent = (AVExpr *)(uintptr_t)address;
++    AVExpr *branch = parent->param[slot];
++    if (!branch)
++        return false;
++    parent->param[slot] = NULL;
++    *child = (uintptr_t)branch;
++    return true;
++}
++
++bool ff_vive_expr_release(uint64_t address)
++{
++    AVExpr *expr = (AVExpr *)(uintptr_t)address;
++    if (expr->root) {
++        AVExprRoot *root = (AVExprRoot *)expr;
++        av_freep(&root->var);
++        av_freep(&root->prng_state);
++    }
++    av_free(expr);
++    return true;
++}
++
++static int parse_dB(AVExpr **expr, Parser *parser, int *sign);
++static AVExpr *make_eval_expr(int type, int value, AVExpr *p0, AVExpr *p1);
++
++bool ff_vive_expr_primary(uint64_t ctx, uint64_t *node, uint64_t *sign, uint64_t *code)
++{
++    AVExpr *expr;
++    int multiplier;
++    int ret = parse_dB(&expr, (Parser *)(uintptr_t)ctx, &multiplier);
++    if (ret < 0) {
++        *code = ret;
++        return false;
++    }
++    *node = (uintptr_t)expr;
++    *sign = multiplier | 1;
++    return true;
++}
++
++bool ff_vive_expr_token(uint64_t ctx, uint64_t skip, uint64_t *value)
++{
++    Parser *p = (Parser *)(uintptr_t)ctx;
++    *value = (unsigned char)*p->s;
++    p->s += skip;
++    return true;
++}
++
++bool ff_vive_expr_create(uint64_t op, uint64_t left, uint64_t right,
++                         uint64_t *node, uint64_t *code)
++{
++    static const int operators[] = {
++        ['^'] = e_pow, ['*'] = e_mul, ['/'] = e_div,
++        ['+'] = e_add, ['-'] = e_add, [';'] = e_last,
++    };
++    AVExpr *expr = make_eval_expr(operators[op], 1, (AVExpr *)(uintptr_t)left,
++                                  (AVExpr *)(uintptr_t)right);
++    if (!expr) {
++        *code = AVERROR(ENOMEM);
++        return false;
++    }
++    *node = (uintptr_t)expr;
++    return true;
++}
++
++bool ff_vive_expr_sign(uint64_t node, uint64_t child, uint64_t sign)
++{
++    AVExpr *expr = (AVExpr *)(uintptr_t)node;
++    if (child)
++        expr = expr->param[1];
++    expr->value *= (int64_t)sign;
++    return true;
++}
++
++bool ff_vive_expr_enter(uint64_t ctx, uint64_t *code)
++{
++    Parser *p = (Parser *)(uintptr_t)ctx;
++    if (p->stack_index <= 0) {
++        *code = AVERROR(EINVAL);
++        return false;
++    }
++    p->stack_index--;
++    return true;
++}
++
++bool ff_vive_expr_leave(uint64_t ctx)
++{
++    ((Parser *)(uintptr_t)ctx)->stack_index++;
++    return true;
++}
+diff --git a/ports/ffmpeg/avutil/expr/expr_vive.h b/ports/ffmpeg/avutil/expr/expr_vive.h
+new file mode 100644
+index 0000000000..ea81ea81b7
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/expr_vive.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_AVEXPR_H
++#define VIVE_AVEXPR_H
++#include <stddef.h>
++#include <stdint.h>
++#include <stdbool.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_avexpr_bitwise(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_avexpr_count_at(uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_avexpr_count(uint64_t, uint64_t, uint8_t *, size_t, uint64_t);
++bool vive_avexpr_free(uint64_t);
++bool vive_avexpr_parse_tree(uint64_t, uint64_t *, uint64_t *);
++#endif
++bool ff_vive_expr_long(uint64_t, uint64_t *);
++bool ff_vive_expr_primary(uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_expr_token(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_expr_create(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_expr_sign(uint64_t, uint64_t, uint64_t);
++bool ff_vive_expr_enter(uint64_t, uint64_t *);
++bool ff_vive_expr_leave(uint64_t);
++bool ff_vive_expr_take(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_expr_release(uint64_t);
++bool ff_vive_expr_node(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++#endif
+diff --git a/ports/ffmpeg/avutil/expr/ffmpeg.patch b/ports/ffmpeg/avutil/expr/ffmpeg.patch
+new file mode 100644
+index 0000000000..a44ceee6e7
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/ffmpeg.patch
+@@ -0,0 +1,143 @@
++--- a/configure
+++++ b/configure
++@@ -243,4 +243,5 @@
++   --enable-libiec61883     enable iec61883 via libiec61883 [no]
++   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+++  --enable-libvive-avexpr  use checked AVExpr tree operations [no]
++   --enable-libjack         enable JACK audio sound server [no]
++   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
++@@ -2055,4 +2056,5 @@
++     libiec61883
++     libilbc
+++    libvive_avexpr
++     libjack
++     libjxl
++@@ -7280,4 +7282,6 @@
++                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
++                                done || die "ERROR: libgsm not found"; }
+++enabled libvive_avexpr    && { require libvive_avexpr expr_vive.h vive_avexpr_count_at -lvive_avexpr;
+++                               avutil_extralibs="$avutil_extralibs libvive_avexpr_extralibs"; }
++ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
++--- a/libavutil/eval.c
+++++ b/libavutil/eval.c
++@@ -32,6 +32,7 @@
++ #include "avutil.h"
++ #include "common.h"
++ #include "eval.h"
+++#include "intfloat.h"
++ #include "ffmath.h"
++ #include "log.h"
++ #include "mathematics.h"
++@@ -373,8 +374,15 @@
++ 
++ static int parse_expr(AVExpr **e, Parser *p);
++ 
+++#if CONFIG_LIBVIVE_AVEXPR
+++#include <expr_adapter.h>
+++#endif
+++
++ void av_expr_free(AVExpr *e)
++ {
+++#if CONFIG_LIBVIVE_AVEXPR
+++    vive_avexpr_free((uintptr_t)e);
+++#else
++     if (!e) return;
++     av_expr_free(e->param[0]);
++     av_expr_free(e->param[1]);
++@@ -385,8 +393,10 @@
++         av_freep(&r->prng_state);
++     }
++     av_freep(&e);
++-}
++-
+++#endif
+++}
+++
+++#if !CONFIG_LIBVIVE_AVEXPR
++ static int fits_long(double value)
++ {
++     if (sizeof(long) == 8)
++@@ -395,14 +405,25 @@
++     return value > -2147483649.0 && value < 0x1p31;
++ }
++ 
+++#endif
+++
++ static double eval_bitwise(double scale, double x, double y, int use_or)
++ {
+++#if CONFIG_LIBVIVE_AVEXPR
+++    uint64_t result;
+++    if (isnan(x) || isnan(y) ||
+++        !vive_avexpr_bitwise(av_double2int(x), av_double2int(y),
+++                             sizeof(long) * CHAR_BIT, use_or, &result))
+++        return NAN;
+++    return scale * (long)(int64_t)result;
+++#else
++     long a, b;
++     if (isnan(x) || isnan(y) || !fits_long(x) || !fits_long(y))
++         return NAN;
++     a = expr_long(x);
++     b = expr_long(y);
++     return scale * (use_or ? a | b : a & b);
+++#endif
++ }
++ 
++ static int parse_primary(AVExpr **e, Parser *p)
++@@ -618,6 +639,7 @@
++     return parse_pow(e, p, sign);
++ }
++ 
+++#if !CONFIG_LIBVIVE_AVEXPR
++ static int parse_factor(AVExpr **e, Parser *p)
++ {
++     int sign, sign2, ret;
++@@ -693,8 +715,18 @@
++     return 0;
++ }
++ 
+++#endif
+++
++ static int parse_expr(AVExpr **e, Parser *p)
++ {
+++#if CONFIG_LIBVIVE_AVEXPR
+++    uint64_t raw, code;
+++    if (!vive_avexpr_parse_tree((uintptr_t)p, &raw, &code))
+++        return AVERROR(EINVAL);
+++    if (!code)
+++        *e = (AVExpr *)(uintptr_t)raw;
+++    return (int)code;
+++#else
++     int ret;
++     AVExpr *e0, *e1, *e2;
++     if (p->stack_index <= 0) //protect against stack overflows
++@@ -721,6 +753,7 @@
++     p->stack_index++;
++     *e = e0;
++     return 0;
+++#endif
++ }
++ 
++ static int verify_expr(AVExpr *e)
++@@ -829,6 +862,13 @@
++ 
++ static int expr_count(AVExpr *e, unsigned *counter, int size, int type)
++ {
+++#if CONFIG_LIBVIVE_AVEXPR
+++    if (!counter || size <= 0)
+++        return AVERROR(EINVAL);
+++    return vive_avexpr_count((uintptr_t)e, type, (uint8_t *)counter,
+++                             (size_t)size * sizeof(*counter), HAVE_BIGENDIAN)
+++           ? 0 : AVERROR(EINVAL);
+++#else
++     int i;
++ 
++     if (!e || !counter || size <= 0)
++@@ -841,6 +881,7 @@
++         counter[e->const_index]++;
++ 
++     return 0;
+++#endif
++ }
++ 
++ int av_expr_count_vars(AVExpr *e, unsigned *counter, int size)
+diff --git a/ports/ffmpeg/avutil/expr/native-arguments.patch b/ports/ffmpeg/avutil/expr/native-arguments.patch
+new file mode 100644
+index 0000000000..a91e3911c1
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/native-arguments.patch
+@@ -0,0 +1,20 @@
++--- a/libavutil/eval.c
+++++ b/libavutil/eval.c
++@@ -446,9 +446,15 @@
++     if (p->s[0]== ',') {
++         p->s++; // ","
++-        parse_expr(&d->param[1], p);
+++        if ((ret = parse_expr(&d->param[1], p)) < 0) {
+++            av_expr_free(d);
+++            return ret;
+++        }
++     }
++     if (p->s[0]== ',') {
++         p->s++; // ","
++-        parse_expr(&d->param[2], p);
+++        if ((ret = parse_expr(&d->param[2], p)) < 0) {
+++            av_expr_free(d);
+++            return ret;
+++        }
++     }
++     if (p->s[0] != ')') {
+diff --git a/ports/ffmpeg/avutil/expr/native-bitwise.patch b/ports/ffmpeg/avutil/expr/native-bitwise.patch
+new file mode 100644
+index 0000000000..5a43aafa6d
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/native-bitwise.patch
+@@ -0,0 +1,66 @@
++--- a/libavutil/eval.c
+++++ b/libavutil/eval.c
++@@ -192,6 +192,14 @@
++ {
++     return av_gettime() * 0.000001;
++ }
+++
+++/* Cast only after both expression operands have an integer representation. */
+++static av_noinline long expr_long(double x)
+++{
+++    return (long)x;
+++}
+++
+++static double eval_bitwise(double scale, double x, double y, int use_or);
++ 
++ static double eval_expr(Parser *p, AVExpr *e)
++ {
++@@ -355,8 +363,8 @@
++                 }
++                 case e_hypot:return e->value * hypot(d, d2);
++                 case e_atan2:return e->value * atan2(d, d2);
++-                case e_bitand: return isnan(d) || isnan(d2) ? NAN : e->value * ((long int)d & (long int)d2);
++-                case e_bitor:  return isnan(d) || isnan(d2) ? NAN : e->value * ((long int)d | (long int)d2);
+++                case e_bitand:
+++                case e_bitor:  return eval_bitwise(e->value, d, d2, e->type == e_bitor);
++             }
++         }
++     }
++@@ -377,6 +385,24 @@
++         av_freep(&r->prng_state);
++     }
++     av_freep(&e);
+++}
+++
+++static int fits_long(double value)
+++{
+++    if (sizeof(long) == 8)
+++        return value >= -0x1p63 && value < 0x1p63;
+++    /* Truncation still accepts the open interval below INT32_MIN. */
+++    return value > -2147483649.0 && value < 0x1p31;
+++}
+++
+++static double eval_bitwise(double scale, double x, double y, int use_or)
+++{
+++    long a, b;
+++    if (isnan(x) || isnan(y) || !fits_long(x) || !fits_long(y))
+++        return NAN;
+++    a = expr_long(x);
+++    b = expr_long(y);
+++    return scale * (use_or ? a | b : a & b);
++ }
++ 
++ static int parse_primary(AVExpr **e, Parser *p)
++--- a/doc/utils.texi
+++++ b/doc/utils.texi
++@@ -836,7 +836,9 @@
++ Compute bitwise and/or operation on @var{x} and @var{y}.
++ 
++ The results of the evaluation of @var{x} and @var{y} are converted to
++-integers before executing the bitwise operation.
+++signed integers of the platform's @code{long} width before executing the
+++bitwise operation. If either operand cannot be truncated to that range,
+++the result is NaN.
++ 
++ Note that both the conversion to integer and the conversion back to
++ floating point can lose precision. Beware of unexpected results for
+diff --git a/ports/ffmpeg/avutil/expr/native-count.patch b/ports/ffmpeg/avutil/expr/native-count.patch
+new file mode 100644
+index 0000000000..e870c830fe
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/native-count.patch
+@@ -0,0 +1,20 @@
++--- a/libavutil/eval.c
+++++ b/libavutil/eval.c
++@@ -800,8 +800,8 @@
++     int i;
++ 
++-    if (!e || !counter || !size)
+++    if (!e || !counter || size <= 0)
++         return AVERROR(EINVAL);
++ 
++-    for (i = 0; e->type != type && i < 3 && e->param[i]; i++)
+++    for (i = 0; i < 3 && e->param[i]; i++)
++         expr_count(e->param[i], counter, size, type);
++ 
++@@ -819,4 +819,6 @@
++ int av_expr_count_func(AVExpr *e, unsigned *counter, int size, int arg)
++ {
+++    if ((unsigned)arg > 2)
+++        return AVERROR(EINVAL);
++     return expr_count(e, counter, size, ((int[]){e_const, e_func1, e_func2})[arg]);
++ }
+diff --git a/ports/ffmpeg/avutil/expr/tree.vive b/ports/ffmpeg/avutil/expr/tree.vive
+new file mode 100644
+index 0000000000..2a527222a7
+--- /dev/null
++++ b/ports/ffmpeg/avutil/expr/tree.vive
+@@ -0,0 +1,182 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg expression trees. The public parser transfers ownership at each join.
++import ../../../../core/std/byte_io.vive
++
++private foreign trusted nounwind proc inspect c ff_vive_expr_node in node:word op?:word index?:word first?:word second?:word third?:word ok = op index first second third err =
++
++proc avexpr_count_at in output:mutbytes big:word index:word ok = err =
++  locals count:word size:word offset:word value?:word next:word
++  bytes.len size output
++  shr count size 2
++  lt index count else outside
++  shl offset index 2
++  call read_u32_order output offset big value ?
++  add next value 1
++  and next next 0xffffffff
++  call write_u32_order output offset big next ?
++outside: return ok
++end
++
++private proc walk in node:word wanted:word output:mutbytes big:word ok = err =
++  locals op?:word index?:word first?:word second?:word third?:word
++  eq node 0 -> done read
++read: call inspect node op index first second third ?
++  eq op wanted -> found deeper
++found: call avexpr_count_at output big index ?
++deeper: call walk first wanted output big ?
++  call walk second wanted output big ?
++  call walk third wanted output big ?
++done: return ok
++end
++
++proc avexpr_count in node:word wanted:word output:mutbytes big:word ok = err =
++  locals size:word
++  eq node 0 -> refused start
++start: bytes.len size output
++  lt size 4 -> refused visit
++visit: call walk node wanted output big ?
++  return ok
++refused: return err
++end
++
++# A branch is taken from its native parent before recursively releasing it.
++# The root's variable and random-state storage goes away after all children.
++resource OwnedExpr read address:word
++private foreign trusted nounwind proc take_child c ff_vive_expr_take in parent:word slot:word child?:word ok = child err =
++private foreign trusted nounwind proc release_node c ff_vive_expr_release in address:word ok = err =
++
++private proc destroy in expr:OwnedExpr ok - err -
++  locals borrowed:ref<OwnedExpr> field:ref<word> address:word slot:word raw?:word child:OwnedExpr handle:word
++  ref.local borrowed expr
++  ref.field field borrowed address
++  ref.word address field
++  drop field
++  drop borrowed
++  set slot 0
++next: lt slot 3 -> take finish
++take: call take_child address slot raw -> acquired advance
++acquired: pack child raw
++  call destroy child -> advance advance
++advance: add slot slot 1
++  jump next
++finish: unpack expr handle
++  call release_node handle ?
++  return ok
++end
++
++proc avexpr_free in raw:word ok = err =
++  locals tree:OwnedExpr handle:word
++  eq raw 0 -> done present
++present: set handle raw
++  pack tree handle
++  call destroy tree ?
++done: return ok
++end
++
++# The parser owns both operands until it can install them in a new node.
++private foreign trusted nounwind proc primary c ff_vive_expr_primary in parser:word node?:word sign?:word code?:word ok = node sign err = code
++private foreign trusted nounwind proc token c ff_vive_expr_token in parser:word skip:word value?:word ok = value err = value
++private foreign trusted nounwind proc create c ff_vive_expr_create in op:word left:word right:word node?:word code?:word ok = node err = code
++private foreign trusted nounwind proc multiply c ff_vive_expr_sign in node:word child:word sign:word ok = err =
++private foreign trusted nounwind proc enter c ff_vive_expr_enter in parser:word code?:word ok = err = code
++private foreign trusted nounwind proc leave c ff_vive_expr_leave in parser:word ok = err =
++
++private proc signed_primary in parser:word expr?:OwnedExpr sign?:word code?:word ok = expr sign err = code
++  locals address?:word
++  call primary parser address sign code else rejected
++  pack expr address
++  return ok
++rejected: return err
++end
++
++private proc join_nodes in op:word left:OwnedExpr right:OwnedExpr result?:OwnedExpr code?:word ok op result err op code
++  locals l:word r:word raw?:word
++  unpack left l
++  unpack right r
++  call create op l r raw code else refused
++  pack result raw
++  return ok
++refused: pack left l
++  pack right r
++  call destroy left -> second second
++second: call destroy right -> failed failed
++failed: return err
++end
++
++private proc apply_sign in expr:OwnedExpr child:word sign:word ok = err =
++  locals node:ref<OwnedExpr> field:ref<word> address:word
++  ref.local node expr
++  ref.field field node address
++  ref.word address field
++  drop field
++  drop node
++  call multiply address child sign -> done done
++done: return ok
++end
++
++# Powers fold left. A leading sign applies to the entire factor, and a
++# subsequent sign applies to the newly installed exponent.
++private proc parse_power in parser:word expr?:OwnedExpr code?:word ok = expr err = code
++  locals left:OwnedExpr right:OwnedExpr built:OwnedExpr slot:word sign?:word exponent?:word op?:word
++  call signed_primary parser left sign code else failed
++peek: call token parser 0 op -> test test
++test: eq op 94 -> consume finish
++consume: drop op
++  call token parser 1 op -> rhs rhs
++rhs: call signed_primary parser right exponent code else discard
++  call join_nodes op left right built code else failed
++  set slot 1
++  call apply_sign built slot exponent -> again again
++again: drop op
++  drop exponent
++  move built left
++  jump peek
++finish: set slot 0
++  call apply_sign left slot sign -> ready ready
++ready: move left expr
++  return ok
++discard: call destroy left -> failed failed
++failed: return err
++end
++
++# Products contain powers, sums contain products, and sequences contain sums.
++# A term consumes its own plus or minus to preserve signed dB literals.
++private proc parse_chain in parser:word level:word expr?:OwnedExpr code?:word ok = expr err = code
++  locals inner:word left:OwnedExpr right:OwnedExpr built:OwnedExpr op?:word consumed?:word
++  eq level 0 -> factor first
++factor: call parse_power parser expr code -> success failed
++first: sub inner level 1
++  call parse_chain parser inner left code else failed
++peek: call token parser 0 op -> tier tier
++tier: eq level 1 -> product upper
++product: eq op 42 -> consume division
++division: eq op 47 -> consume finish
++upper: eq level 2 -> sum sequence
++sum: eq op 43 -> rhs minus
++minus: eq op 45 -> rhs finish
++sequence: eq op 59 -> consume finish
++consume: call token parser 1 consumed -> consumed_token consumed_token
++consumed_token: drop consumed
++rhs: call parse_chain parser inner right code else discard
++  call join_nodes op left right built code else failed
++  move built left
++  drop op
++  jump peek
++finish: move left expr
++success: return ok
++discard: call destroy left -> failed failed
++failed: return err
++end
++
++proc avexpr_parse_tree in parser:word raw?:word code?:word ok = raw code err =
++  locals expr:OwnedExpr level:word
++  set level 3
++  call enter parser code else refused
++  call parse_chain parser level expr code else refused
++  call leave parser -> done done
++done: unpack expr raw
++  set code 0
++  return ok
++refused: set raw 0
++  return ok
++end
+diff --git a/ports/ffmpeg/avutil/local_exports.h b/ports/ffmpeg/avutil/local_exports.h
+index 34190304fe..641c176e26 100644
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+diff --git a/ports/ffmpeg/avutil/local_exports.py b/ports/ffmpeg/avutil/local_exports.py
+index 2ca45f534a..e35bbc7264 100644
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+diff --git a/ports/ffmpeg/avfilter/flow/link_frames.h b/ports/ffmpeg/avfilter/flow/link_frames.h
+new file mode 100644
+index 0000000000..c2fac91149
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/flow/link_frames.h
+@@ -0,0 +1,58 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_LINK_FRAMES_H
++#define VIVE_FFMPEG_LINK_FRAMES_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++#include "libavfilter/audio.h"
++static inline bool ff_vive_link_received(int value, AVFrame *frame, uint64_t *address, uint64_t *code)
++{
++    if (value > 0) {
++        *address = (uintptr_t)frame;
++        return true;
++    }
++    *code = (int64_t)value;
++    return false;
++}
++
++static inline bool ff_vive_link_take(uint64_t input, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_frame((AVFilterLink *)(uintptr_t)input, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_take_samples(uint64_t input, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = NULL;
++    int ret = ff_inlink_consume_samples((AVFilterLink *)(uintptr_t)input, (int)n, (int)n, &frame);
++    return ff_vive_link_received(ret, frame, address, code);
++}
++
++static inline bool ff_vive_link_audio_buffer(uint64_t output, uint64_t n, uint64_t *address, uint64_t *code)
++{
++    AVFrame *frame = ff_get_audio_buffer((AVFilterLink *)(uintptr_t)output, (int)n);
++    return ff_vive_link_received(frame ? 1 : AVERROR(ENOMEM), frame, address, code);
++}
++
++static inline bool ff_vive_link_send(uint64_t output, uint64_t address, uint64_t *code)
++{
++    *code = (int64_t)ff_filter_frame((AVFilterLink *)(uintptr_t)output, (AVFrame *)(uintptr_t)address);
++    return true;
++}
++
++static inline bool ff_vive_link_release(uint64_t address)
++{
++    AVFrame *frame = (AVFrame *)(uintptr_t)address;
++    av_frame_free(&frame);
++    return true;
++}
++#else
++bool ff_vive_link_take(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_take_samples(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_audio_buffer(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_link_send(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_link_release(uint64_t);
++#endif
++#endif
+diff --git a/ports/ffmpeg/avfilter/planes/vive_filter_view.h b/ports/ffmpeg/avfilter/planes/vive_filter_view.h
+index a170e7f219..5e79debc51 100644
+--- a/ports/ffmpeg/avfilter/planes/vive_filter_view.h
++++ b/ports/ffmpeg/avfilter/planes/vive_filter_view.h
+@@ -11,23 +11,21 @@ typedef struct VivePlaneView {
+     int stride;
+ } VivePlaneView;
+ 
+-enum VivePlaneAccess { VIVE_PLANE_READ, VIVE_PLANE_WRITE, VIVE_PLANE_SERIAL_WRITE };
+-
+ static inline bool ff_vive_project_plane(VivePlaneView *view, const AVFrame *frame, int p,
+-                         size_t width, size_t rows, enum VivePlaneAccess access)
++                         size_t width, size_t rows, bool writable)
+ {
+     const uintptr_t top = (uintptr_t)frame->data[p];
+     const int stride = frame->linesize[p];
+     const uint64_t pitch = stride < 0 ? -(int64_t)stride : stride;
+     if (!width || !rows)
+         return true;
+-    if (!top || (access == VIVE_PLANE_WRITE && rows > 1 && pitch < width))
++    if (!top || (writable && rows > 1 && pitch < width))
+         return false;
+     if (frame->buf[0]) {
+         AVBufferRef *owner = ff_vive_plane_owner(frame, p, width, rows, stride);
+         if (!owner)
+             return false;
+-        if (access != VIVE_PLANE_READ && (owner->buffer->flags & AV_BUFFER_FLAG_READONLY)) {
++        if (writable && (owner->buffer->flags & AV_BUFFER_FLAG_READONLY)) {
+             /* A later covering view may carry an independent write grant. */
+             for (unsigned i = 0; i < AV_NUM_DATA_POINTERS + (unsigned)frame->nb_extended_buf; i++) {
+                 AVBufferRef *other = i < AV_NUM_DATA_POINTERS ? frame->buf[i] : frame->extended_buf[i - AV_NUM_DATA_POINTERS];

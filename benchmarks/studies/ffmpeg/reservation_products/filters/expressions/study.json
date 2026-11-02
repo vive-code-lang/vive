@@ -1,0 +1,398 @@
+{
+  "id": "expressions",
+  "title": "FFmpeg AVExpr parsing, bitwise evaluation and GEQ callbacks",
+  "scope": "Mark the actual av_expr_parse, av_expr_eval, geq_init, geq_filter_frame or slice_geq_filter call in the registered program. Independent files preserve the original counts and scoped native outputs.",
+  "arms": {
+    "git-parser-original": "git/parser-original/actor",
+    "git-parser-native": "git/parser-native/actor",
+    "git-parser-checked": "git/parser-checked/actor",
+    "git-bit-original": "git/bit-original/actor",
+    "git-bit-native": "git/bit-native/actor",
+    "git-bit-truncated": "git/bit-truncated/actor",
+    "git-bit-magnitude": "git/bit-magnitude/actor",
+    "git-geq-original": "git/geq-original/ffmpeg",
+    "git-geq-integral-native": "git/geq-integral-native/ffmpeg",
+    "git-geq-integral-checked": "git/geq-integral-checked/ffmpeg",
+    "git-geq-sampling-native": "git/geq-sampling-native/ffmpeg",
+    "git-geq-sampling-checked": "git/geq-sampling-checked/ffmpeg",
+    "git-geq-output-native": "git/geq-output-native/ffmpeg",
+    "git-geq-output-checked": "git/geq-output-checked/ffmpeg",
+    "git-geq-frame-native": "git/geq-frame-native/ffmpeg",
+    "git-geq-frame-checked": "git/geq-frame-checked/ffmpeg",
+    "git-geq-bounded-native": "git/geq-bounded-native/ffmpeg",
+    "git-geq-bounded-checked": "git/geq-bounded-checked/ffmpeg",
+    "git-geq-alpha-native": "git/geq-alpha-native/ffmpeg",
+    "git-geq-alpha-checked": "git/geq-alpha-checked/ffmpeg",
+    "official-parser-original": "official/parser-original/actor",
+    "official-parser-native": "official/parser-native/actor",
+    "official-parser-checked": "official/parser-checked/actor",
+    "official-bit-original": "official/bit-original/actor",
+    "official-bit-native": "official/bit-native/actor",
+    "official-bit-truncated": "official/bit-truncated/actor",
+    "official-bit-magnitude": "official/bit-magnitude/actor",
+    "official-geq-original": "official/geq-original/ffmpeg",
+    "official-geq-integral-native": "official/geq-integral-native/ffmpeg",
+    "official-geq-integral-checked": "official/geq-integral-checked/ffmpeg",
+    "official-geq-sampling-native": "official/geq-sampling-native/ffmpeg",
+    "official-geq-sampling-checked": "official/geq-sampling-checked/ffmpeg",
+    "official-geq-output-native": "official/geq-output-native/ffmpeg",
+    "official-geq-output-checked": "official/geq-output-checked/ffmpeg",
+    "official-geq-frame-native": "official/geq-frame-native/ffmpeg",
+    "official-geq-frame-checked": "official/geq-frame-checked/ffmpeg",
+    "official-geq-bounded-native": "official/geq-bounded-native/ffmpeg",
+    "official-geq-bounded-checked": "official/geq-bounded-checked/ffmpeg",
+    "official-geq-alpha-native": "official/geq-alpha-native/ffmpeg",
+    "official-geq-alpha-checked": "official/geq-alpha-checked/ffmpeg"
+  },
+  "sources": {
+    "parser": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "809ccc6df8157497753b68a4818d989593a6c2f4",
+      "files": [
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patch": "sources/parser.patch"
+    },
+    "bit-truncated": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "9222d2dc2661ce166866ce9637c123f783135332",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/int_float.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/expr/bitwise.vive",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-bitwise.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patch": "sources/bit-truncated.patch"
+    },
+    "bit-magnitude": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "b7a09eb7a533cdb20a096fa38eede7df1a469b7e",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/int_float.vive",
+        "ports/ffmpeg/avutil/expr/bitwise.vive",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-bitwise.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patch": "sources/bit-magnitude.patch"
+    },
+    "integral": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "73afe4458f55a6c0518b947c85c2878163754321",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "ports/ffmpeg/avfilter/geq/build.py",
+        "ports/ffmpeg/avfilter/geq/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/geq/geq.vive",
+        "ports/ffmpeg/avfilter/geq/geq_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq_vive.h",
+        "ports/ffmpeg/avfilter/geq/native-integrals.patch",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patch": "sources/integral.patch"
+    },
+    "sampling": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "51c03e3d061f694da06cd96596ec99bbd75ff6b6",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "ports/ffmpeg/avfilter/geq/build.py",
+        "ports/ffmpeg/avfilter/geq/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/geq/geq.vive",
+        "ports/ffmpeg/avfilter/geq/geq_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq_vive.h",
+        "ports/ffmpeg/avfilter/geq/native-integrals.patch",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patch": "sources/sampling.patch"
+    },
+    "output": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "16fcba7bc7c0eee9634ae5a61fa8345f7962a8d2",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "core/std/int_float.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/geq/build.py",
+        "ports/ffmpeg/avfilter/geq/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/geq/geq.vive",
+        "ports/ffmpeg/avfilter/geq/geq_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq_vive.h",
+        "ports/ffmpeg/avfilter/geq/native-integrals.patch",
+        "ports/ffmpeg/avfilter/geq/output.vive",
+        "ports/ffmpeg/avutil/expr/bitwise.vive",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-bitwise.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patch": "sources/output.patch"
+    },
+    "frame": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "88dc5d1044bfee88fe1afd1b76aba34fbd3ffa66",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "core/std/int_float.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/geq/build.py",
+        "ports/ffmpeg/avfilter/geq/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/geq/frame.vive",
+        "ports/ffmpeg/avfilter/geq/frame_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq.vive",
+        "ports/ffmpeg/avfilter/geq/geq_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq_vive.h",
+        "ports/ffmpeg/avfilter/geq/native-integrals.patch",
+        "ports/ffmpeg/avfilter/geq/output.vive",
+        "ports/ffmpeg/avutil/expr/bitwise.vive",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-bitwise.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avfilter/flow/link_frames.h"
+      ],
+      "patch": "sources/frame.patch"
+    },
+    "bounded": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "301e753ba0b4cd13669b394e16e5d00985c74b6e",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "core/std/int_float.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/geq/build.py",
+        "ports/ffmpeg/avfilter/geq/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/geq/frame.vive",
+        "ports/ffmpeg/avfilter/geq/frame_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq.vive",
+        "ports/ffmpeg/avfilter/geq/geq_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq_vive.h",
+        "ports/ffmpeg/avfilter/geq/native-integrals.patch",
+        "ports/ffmpeg/avfilter/geq/output.vive",
+        "ports/ffmpeg/avfilter/geq/sample.vive",
+        "ports/ffmpeg/avfilter/geq/sample_adapter.h",
+        "ports/ffmpeg/avutil/expr/bitwise.vive",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-bitwise.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h"
+      ],
+      "patch": "sources/bounded.patch"
+    },
+    "alpha": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "d1ac67d0ca07b05a5f36569c16d897444a3ba922",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/ieee_bits.vive",
+        "core/std/int_float.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/geq/build.py",
+        "ports/ffmpeg/avfilter/geq/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/geq/frame.vive",
+        "ports/ffmpeg/avfilter/geq/frame_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq.vive",
+        "ports/ffmpeg/avfilter/geq/geq_adapter.h",
+        "ports/ffmpeg/avfilter/geq/geq_vive.h",
+        "ports/ffmpeg/avfilter/geq/native-integrals.patch",
+        "ports/ffmpeg/avfilter/geq/output.vive",
+        "ports/ffmpeg/avfilter/geq/sample.vive",
+        "ports/ffmpeg/avfilter/geq/sample_adapter.h",
+        "ports/ffmpeg/avutil/expr/bitwise.vive",
+        "ports/ffmpeg/avutil/expr/build.py",
+        "ports/ffmpeg/avutil/expr/expr_adapter.h",
+        "ports/ffmpeg/avutil/expr/expr_vive.h",
+        "ports/ffmpeg/avutil/expr/ffmpeg.patch",
+        "ports/ffmpeg/avutil/expr/native-arguments.patch",
+        "ports/ffmpeg/avutil/expr/native-bitwise.patch",
+        "ports/ffmpeg/avutil/expr/native-count.patch",
+        "ports/ffmpeg/avutil/expr/tree.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h"
+      ],
+      "patch": "sources/alpha.patch"
+    },
+    "issuer": {
+      "issuer": "9b503186"
+    }
+  },
+  "compiler": "issuer",
+  "roles": {
+    "parser-original": {
+      "source": "parser",
+      "kind": "parser",
+      "provider": "original"
+    },
+    "parser-native": {
+      "source": "parser",
+      "kind": "parser",
+      "provider": "native"
+    },
+    "parser-checked": {
+      "source": "parser",
+      "kind": "parser",
+      "provider": "checked"
+    },
+    "bit-original": {
+      "source": "bit-magnitude",
+      "kind": "bitwise",
+      "provider": "original"
+    },
+    "bit-native": {
+      "source": "bit-magnitude",
+      "kind": "bitwise",
+      "provider": "native"
+    },
+    "bit-truncated": {
+      "source": "bit-truncated",
+      "kind": "bitwise",
+      "provider": "checked"
+    },
+    "bit-magnitude": {
+      "source": "bit-magnitude",
+      "kind": "bitwise",
+      "provider": "checked"
+    },
+    "geq-original": {
+      "source": "integral",
+      "kind": "geq",
+      "provider": "original"
+    },
+    "geq-integral-native": {
+      "source": "integral",
+      "kind": "geq",
+      "provider": "native"
+    },
+    "geq-integral-checked": {
+      "source": "integral",
+      "kind": "geq",
+      "provider": "checked"
+    },
+    "geq-sampling-native": {
+      "source": "sampling",
+      "kind": "geq",
+      "provider": "native"
+    },
+    "geq-sampling-checked": {
+      "source": "sampling",
+      "kind": "geq",
+      "provider": "checked"
+    },
+    "geq-output-native": {
+      "source": "output",
+      "kind": "geq",
+      "provider": "native"
+    },
+    "geq-output-checked": {
+      "source": "output",
+      "kind": "geq",
+      "provider": "checked"
+    },
+    "geq-frame-native": {
+      "source": "frame",
+      "kind": "geq",
+      "provider": "native"
+    },
+    "geq-frame-checked": {
+      "source": "frame",
+      "kind": "geq",
+      "provider": "checked"
+    },
+    "geq-bounded-native": {
+      "source": "bounded",
+      "kind": "geq",
+      "provider": "native"
+    },
+    "geq-bounded-checked": {
+      "source": "bounded",
+      "kind": "geq",
+      "provider": "checked"
+    },
+    "geq-alpha-native": {
+      "source": "alpha",
+      "kind": "geq",
+      "provider": "native"
+    },
+    "geq-alpha-checked": {
+      "source": "alpha",
+      "kind": "geq",
+      "provider": "checked"
+    }
+  }
+}

@@ -1,0 +1,997 @@
+{
+  "source_origins": [
+    "FFmpeg n8.1.1 Git",
+    "FFmpeg 8.1.1 official release"
+  ],
+  "historical_core": "9b503186",
+  "stage_snapshots": 9,
+  "linked_programs": 38,
+  "original_fields": 573,
+  "inactive_original_marks": 49,
+  "qualified_fields": 524,
+  "equal_original_guest_counts": 249,
+  "baseline": "Registered source-matched FFmpeg C provider, pristine FFmpeg and/or the preceding checked stage as present in each original cohort.",
+  "families": {
+    "ffmpeg-avexpr-parser-instructions": {
+      "scope": "One av_expr_parse call for each of six successful or refused source expressions. The actor also verifies the native parse result, callback sequence and subsequent evaluations.",
+      "original_fields": 36,
+      "inactive_original_marks": 0,
+      "qualified_fields": 36,
+      "equal_original_guest_counts": 0,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "av_expr_parse"
+      ],
+      "complete_normal_outputs": 36,
+      "checked_to_control_guest_instructions": {
+        "numerator": "parser-checked",
+        "denominator": "parser-native",
+        "shapes": {
+          "db": {
+            "git": 1.005959,
+            "official": 1.005959
+          },
+          "geq-shape": {
+            "git": 1.023487,
+            "official": 1.023487
+          },
+          "missing": {
+            "git": 1.002752,
+            "official": 1.002752
+          },
+          "precedence": {
+            "git": 1.006563,
+            "official": 1.006563
+          },
+          "sequence": {
+            "git": 1.023965,
+            "official": 1.023965
+          },
+          "timestamp": {
+            "git": 1.010033,
+            "official": 1.010033
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/parser.json.gz"
+    },
+    "ffmpeg-avexpr-bitwise-instructions": {
+      "scope": "3,840 real av_expr_eval calls per registered arm and input pool. Two width predicates are measured on integer, fractional, wide and refused operands.",
+      "original_fields": 48,
+      "inactive_original_marks": 0,
+      "qualified_fields": 48,
+      "equal_original_guest_counts": 48,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "av_expr_eval"
+      ],
+      "complete_normal_outputs": 48,
+      "checked_to_control_guest_instructions": {
+        "numerator": "bit-magnitude",
+        "denominator": "bit-native",
+        "shapes": {
+          "magnitude-fractional": {
+            "git": 1.035928,
+            "official": 1.035928
+          },
+          "magnitude-integer": {
+            "git": 1.035928,
+            "official": 1.035928
+          },
+          "magnitude-out_of_range": {
+            "git": 1.029197,
+            "official": 1.029197
+          },
+          "magnitude-wide": {
+            "git": 1.035928,
+            "official": 1.035928
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/bitwise.json.gz"
+    },
+    "ffmpeg-geq-integral-instructions": {
+      "scope": "Two frames from the R210 FATE film at 31×17 and 320×180. The original ordinary, integral and nested expressions run through geq_filter_frame.",
+      "original_fields": 24,
+      "inactive_original_marks": 0,
+      "qualified_fields": 24,
+      "equal_original_guest_counts": 0,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "geq_filter_frame"
+      ],
+      "complete_normal_outputs": 24,
+      "checked_to_control_guest_instructions": {
+        "numerator": "geq-integral-checked",
+        "denominator": "geq-integral-native",
+        "shapes": {
+          "31x17-integral": {
+            "git": 1.067439,
+            "official": 1.067439
+          },
+          "31x17-nested": {
+            "git": 1.046582,
+            "official": 1.045927
+          },
+          "31x17-ordinary": {
+            "git": 0.999882,
+            "official": 0.999882
+          },
+          "320x180-integral": {
+            "git": 1.066774,
+            "official": 1.066774
+          },
+          "320x180-nested": {
+            "git": 1.043741,
+            "official": 1.043741
+          },
+          "320x180-ordinary": {
+            "git": 0.999999,
+            "official": 0.998342
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/integrals.json.gz"
+    },
+    "ffmpeg-geq-sampling-instructions": {
+      "scope": "Compare the two registered checked filters on the same two-frame input. Ordinary, interior, reflected and nested coordinates select different sampler paths.",
+      "original_fields": 32,
+      "inactive_original_marks": 0,
+      "qualified_fields": 32,
+      "equal_original_guest_counts": 0,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "geq_filter_frame"
+      ],
+      "complete_normal_outputs": 32,
+      "checked_to_control_guest_instructions": {
+        "numerator": "geq-sampling-checked",
+        "denominator": "geq-integral-checked",
+        "shapes": {
+          "31x17-inside": {
+            "git": 1.012211,
+            "official": 1.012211
+          },
+          "31x17-nested": {
+            "git": 1.008255,
+            "official": 1.008255
+          },
+          "31x17-ordinary": {
+            "git": 1.0,
+            "official": 0.997294
+          },
+          "31x17-reflected": {
+            "git": 1.056554,
+            "official": 1.056554
+          },
+          "320x180-inside": {
+            "git": 1.012576,
+            "official": 1.012576
+          },
+          "320x180-nested": {
+            "git": 1.00842,
+            "official": 1.00842
+          },
+          "320x180-ordinary": {
+            "git": 1.0,
+            "official": 1.0
+          },
+          "320x180-reflected": {
+            "git": 1.057687,
+            "official": 1.057687
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/sampling.json.gz"
+    },
+    "ffmpeg-geq-output-instructions": {
+      "scope": "Mark slice_geq_filter over two gray8, gray16 or gray float frames. Copy, fraction, wrap and nonfinite expressions have independent complete pixel oracles.",
+      "original_fields": 192,
+      "inactive_original_marks": 48,
+      "qualified_fields": 144,
+      "equal_original_guest_counts": 144,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "slice_geq_filter"
+      ],
+      "complete_normal_outputs": 144,
+      "checked_to_control_guest_instructions": {
+        "numerator": "geq-output-checked",
+        "denominator": "geq-output-native",
+        "shapes": {
+          "31x17-gray-copy": {
+            "git": 1.01254,
+            "official": 1.01254
+          },
+          "31x17-gray-fraction": {
+            "git": 1.006221,
+            "official": 1.006221
+          },
+          "31x17-gray-nonfinite": {
+            "git": 1.017179,
+            "official": 1.017179
+          },
+          "31x17-gray-wrap": {
+            "git": 1.013001,
+            "official": 1.013001
+          },
+          "31x17-gray16le-copy": {
+            "git": 1.025836,
+            "official": 1.025836
+          },
+          "31x17-gray16le-fraction": {
+            "git": 1.012989,
+            "official": 1.012989
+          },
+          "31x17-gray16le-nonfinite": {
+            "git": 1.027066,
+            "official": 1.027066
+          },
+          "31x17-gray16le-wrap": {
+            "git": 1.027143,
+            "official": 1.027143
+          },
+          "31x17-grayf32le-copy": {
+            "git": 1.016338,
+            "official": 1.016338
+          },
+          "31x17-grayf32le-fraction": {
+            "git": 1.008105,
+            "official": 1.008105
+          },
+          "31x17-grayf32le-nonfinite": {
+            "git": 1.012142,
+            "official": 1.012142
+          },
+          "31x17-grayf32le-wrap": {
+            "git": 1.017274,
+            "official": 1.017274
+          },
+          "320x180-gray-copy": {
+            "git": 1.009223,
+            "official": 1.009223
+          },
+          "320x180-gray-fraction": {
+            "git": 1.004571,
+            "official": 1.004571
+          },
+          "320x180-gray-nonfinite": {
+            "git": 1.014734,
+            "official": 1.014734
+          },
+          "320x180-gray-wrap": {
+            "git": 1.019195,
+            "official": 1.019195
+          },
+          "320x180-gray16le-copy": {
+            "git": 1.022298,
+            "official": 1.022298
+          },
+          "320x180-gray16le-fraction": {
+            "git": 1.011199,
+            "official": 1.011199
+          },
+          "320x180-gray16le-nonfinite": {
+            "git": 1.024424,
+            "official": 1.024424
+          },
+          "320x180-gray16le-wrap": {
+            "git": 1.034976,
+            "official": 1.034976
+          },
+          "320x180-grayf32le-copy": {
+            "git": 1.013829,
+            "official": 1.013829
+          },
+          "320x180-grayf32le-fraction": {
+            "git": 1.006853,
+            "official": 1.006853
+          },
+          "320x180-grayf32le-nonfinite": {
+            "git": 1.010273,
+            "official": 1.010273
+          },
+          "320x180-grayf32le-wrap": {
+            "git": 1.014622,
+            "official": 1.014622
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/output.json.gz"
+    },
+    "ffmpeg-geq-frame-instructions": {
+      "scope": "Measure the registered geq_filter_frame transfer on two prepared gray frames, with copy, integral and nested expressions at both original sizes.",
+      "original_fields": 36,
+      "inactive_original_marks": 0,
+      "qualified_fields": 36,
+      "equal_original_guest_counts": 14,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "geq_filter_frame"
+      ],
+      "complete_normal_outputs": 36,
+      "checked_to_control_guest_instructions": {
+        "numerator": "geq-frame-checked",
+        "denominator": "geq-frame-native",
+        "shapes": {
+          "31x17-copy": {
+            "git": 1.01181,
+            "official": 1.012402
+          },
+          "31x17-integral": {
+            "git": 1.08552,
+            "official": 1.084148
+          },
+          "31x17-nested": {
+            "git": 1.057659,
+            "official": 1.05678
+          },
+          "320x180-copy": {
+            "git": 1.00918,
+            "official": 1.00918
+          },
+          "320x180-integral": {
+            "git": 1.084758,
+            "official": 1.084758
+          },
+          "320x180-nested": {
+            "git": 1.056054,
+            "official": 1.056054
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/frame.json.gz"
+    },
+    "ffmpeg-geq-pixels-instructions": {
+      "scope": "Measure the typed nearest, fractional and whole-coordinate paths on gray8, gray16 and gray float planes, including the two original integral expressions.",
+      "original_fields": 84,
+      "inactive_original_marks": 0,
+      "qualified_fields": 84,
+      "equal_original_guest_counts": 34,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "geq_filter_frame"
+      ],
+      "complete_normal_outputs": 84,
+      "checked_to_control_guest_instructions": {
+        "numerator": "geq-bounded-checked",
+        "denominator": "geq-bounded-native",
+        "shapes": {
+          "31x17-copy": {
+            "git": 0.95977,
+            "official": 0.960339
+          },
+          "31x17-fraction": {
+            "git": 1.097348,
+            "official": 1.097348
+          },
+          "31x17-integral": {
+            "git": 1.08659,
+            "official": 1.08659
+          },
+          "31x17-nested": {
+            "git": 1.031501,
+            "official": 1.031501
+          },
+          "320x180-copy": {
+            "git": 0.951096,
+            "official": 0.951096
+          },
+          "320x180-fraction": {
+            "git": 1.097714,
+            "official": 1.097714
+          },
+          "320x180-integral": {
+            "git": 1.084718,
+            "official": 1.084718
+          },
+          "320x180-nested": {
+            "git": 1.02817,
+            "official": 1.02817
+          },
+          "gray16le-frac": {
+            "git": 1.130273,
+            "official": 1.130262
+          },
+          "gray16le-nearest": {
+            "git": 1.075525,
+            "official": 1.075496
+          },
+          "gray16le-whole": {
+            "git": 0.995935,
+            "official": 0.995936
+          },
+          "grayf32le-frac": {
+            "git": 1.194514,
+            "official": 1.194514
+          },
+          "grayf32le-nearest": {
+            "git": 1.070006,
+            "official": 1.070006
+          },
+          "grayf32le-whole": {
+            "git": 1.228234,
+            "official": 1.228234
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/pixels.json.gz"
+    },
+    "ffmpeg-geq-alpha-instructions": {
+      "scope": "Mark geq_init or geq_filter_frame separately. Two frames in YUVA, 12-bit GBRA and floating GBRA distinguish default and explicit opaque alpha, checked against each recorded provider outcome.",
+      "original_fields": 121,
+      "inactive_original_marks": 1,
+      "qualified_fields": 120,
+      "equal_original_guest_counts": 9,
+      "matched_source_origins": [
+        "git",
+        "official"
+      ],
+      "marked_symbols": [
+        "geq_filter_frame",
+        "geq_init"
+      ],
+      "complete_normal_outputs": 120,
+      "checked_to_control_guest_instructions": {
+        "numerator": "geq-alpha-checked",
+        "denominator": "geq-alpha-native",
+        "shapes": {
+          "31x17-gbrap12le-geq_filter_frame-default": {
+            "git": 1.097985,
+            "official": 1.099481
+          },
+          "31x17-gbrap12le-geq_init-default": {
+            "git": 0.999976,
+            "official": 0.999976
+          },
+          "31x17-gbrapf32le-geq_filter_frame-default": {
+            "git": 1.088405,
+            "official": 1.088752
+          },
+          "31x17-gbrapf32le-geq_init-default": {
+            "git": 0.999964,
+            "official": 0.999976
+          },
+          "31x17-yuva420p-geq_filter_frame-default": {
+            "git": 1.104674,
+            "official": 1.105955
+          },
+          "31x17-yuva420p-geq_init-default": {
+            "git": 0.999953,
+            "official": 0.999976
+          },
+          "320x180-gbrap12le-geq_filter_frame-default": {
+            "git": 1.091589,
+            "official": 1.091589
+          },
+          "320x180-gbrap12le-geq_init-default": {
+            "git": 0.999953,
+            "official": 0.999976
+          },
+          "320x180-gbrapf32le-geq_filter_frame-default": {
+            "git": 1.082499,
+            "official": 1.08251
+          },
+          "320x180-gbrapf32le-geq_init-default": {
+            "git": 0.999953,
+            "official": 0.999976
+          },
+          "320x180-yuva420p-geq_filter_frame-default": {
+            "git": 1.093468,
+            "official": 1.093465
+          },
+          "320x180-yuva420p-geq_init-default": {
+            "git": 0.999964,
+            "official": 0.999976
+          }
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/alpha.json.gz"
+    }
+  },
+  "native": {
+    "m5": {
+      "host": {
+        "system": "Darwin",
+        "architecture": "arm64",
+        "cpu": "Apple M5 Max",
+        "affinity": null
+      },
+      "seeds": [
+        902941,
+        349187
+      ],
+      "paired_blocks_per_seed": 16,
+      "cases": 8,
+      "arms": [
+        "before",
+        "after",
+        "cpp",
+        "rust"
+      ],
+      "qualification_checksums": {
+        "avexpr-bitwise-integers": 44,
+        "avexpr-bitwise-fractional": 4,
+        "avexpr-bitwise-wide": 576460752303423490,
+        "avexpr-bitwise-refused": 38,
+        "geq-integral-gray8-top": 9321562823261683714,
+        "geq-integral-gray8-above": 9351592684839501826,
+        "geq-integral-gray16-above": 9423667458746613762,
+        "geq-integral-float-above": 9242026464478494722
+      },
+      "linked_input_object_text": {
+        "ff_avexpr_bitwise": {
+          "generated_procedure_text_equal": true,
+          "before_text_bytes": 296,
+          "after_text_bytes": 296
+        },
+        "ff_geq_integral_row": {
+          "generated_procedure_text_equal": true,
+          "before_text_bytes": 864,
+          "after_text_bytes": 864
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/native-m5.json.gz",
+      "ratios": {
+        "avexpr-bitwise-integers": {
+          "before": [
+            1.000938,
+            0.998867
+          ],
+          "cpp": [
+            1.157692,
+            1.16028
+          ],
+          "rust": [
+            1.705225,
+            1.676789
+          ]
+        },
+        "avexpr-bitwise-fractional": {
+          "before": [
+            1.001531,
+            0.991713
+          ],
+          "cpp": [
+            1.148539,
+            1.146211
+          ],
+          "rust": [
+            1.159594,
+            1.153642
+          ]
+        },
+        "avexpr-bitwise-wide": {
+          "before": [
+            0.998336,
+            1.003511
+          ],
+          "cpp": [
+            1.159154,
+            1.155238
+          ],
+          "rust": [
+            0.994544,
+            1.152322
+          ]
+        },
+        "avexpr-bitwise-refused": {
+          "before": [
+            0.999427,
+            1.000796
+          ],
+          "cpp": [
+            0.836404,
+            0.835107
+          ],
+          "rust": [
+            1.24986,
+            1.244683
+          ]
+        },
+        "geq-integral-gray8-top": {
+          "before": [
+            1.003509,
+            0.996921
+          ],
+          "cpp": [
+            9.070386,
+            9.05115
+          ],
+          "rust": [
+            11.403178,
+            11.347473
+          ]
+        },
+        "geq-integral-gray8-above": {
+          "before": [
+            1.002281,
+            1.005352
+          ],
+          "cpp": [
+            6.372548,
+            6.366061
+          ],
+          "rust": [
+            6.03525,
+            6.083757
+          ]
+        },
+        "geq-integral-gray16-above": {
+          "before": [
+            0.999261,
+            0.999511
+          ],
+          "cpp": [
+            6.38056,
+            6.369525
+          ],
+          "rust": [
+            6.048981,
+            6.071049
+          ]
+        },
+        "geq-integral-float-above": {
+          "before": [
+            1.006399,
+            1.009985
+          ],
+          "cpp": [
+            6.108253,
+            6.086183
+          ],
+          "rust": [
+            6.719448,
+            6.777186
+          ]
+        }
+      }
+    },
+    "xeon": {
+      "host": {
+        "system": "Linux",
+        "architecture": "x86_64",
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "affinity": [
+          24
+        ]
+      },
+      "seeds": [
+        902941,
+        349187
+      ],
+      "paired_blocks_per_seed": 16,
+      "cases": 8,
+      "arms": [
+        "before",
+        "after",
+        "cpp",
+        "rust"
+      ],
+      "qualification_checksums": {
+        "avexpr-bitwise-integers": 44,
+        "avexpr-bitwise-fractional": 4,
+        "avexpr-bitwise-wide": 576460752303423490,
+        "avexpr-bitwise-refused": 38,
+        "geq-integral-gray8-top": 9321562823261683714,
+        "geq-integral-gray8-above": 9351592684839501826,
+        "geq-integral-gray16-above": 9423667458746613762,
+        "geq-integral-float-above": 9242026464478494722
+      },
+      "linked_input_object_text": {
+        "ff_avexpr_bitwise": {
+          "generated_procedure_text_equal": true,
+          "before_text_bytes": 263,
+          "after_text_bytes": 263
+        },
+        "ff_geq_integral_row": {
+          "generated_procedure_text_equal": true,
+          "before_text_bytes": 890,
+          "after_text_bytes": 890
+        }
+      },
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/native-xeon.json.gz",
+      "ratios": {
+        "avexpr-bitwise-integers": {
+          "before": [
+            0.937534,
+            0.968532
+          ],
+          "cpp": [
+            1.733096,
+            1.702426
+          ],
+          "rust": [
+            2.255496,
+            2.170565
+          ]
+        },
+        "avexpr-bitwise-fractional": {
+          "before": [
+            1.033168,
+            1.023527
+          ],
+          "cpp": [
+            1.779423,
+            1.770476
+          ],
+          "rust": [
+            2.097388,
+            2.09194
+          ]
+        },
+        "avexpr-bitwise-wide": {
+          "before": [
+            0.991033,
+            0.997477
+          ],
+          "cpp": [
+            2.059549,
+            1.965991
+          ],
+          "rust": [
+            1.633015,
+            1.663756
+          ]
+        },
+        "avexpr-bitwise-refused": {
+          "before": [
+            0.996485,
+            1.000023
+          ],
+          "cpp": [
+            0.899738,
+            0.900234
+          ],
+          "rust": [
+            1.000039,
+            1.000519
+          ]
+        },
+        "geq-integral-gray8-top": {
+          "before": [
+            0.99972,
+            0.999663
+          ],
+          "cpp": [
+            5.59013,
+            5.591204
+          ],
+          "rust": [
+            7.317593,
+            7.320096
+          ]
+        },
+        "geq-integral-gray8-above": {
+          "before": [
+            0.99984,
+            1.000357
+          ],
+          "cpp": [
+            8.255496,
+            8.223766
+          ],
+          "rust": [
+            7.397839,
+            7.405117
+          ]
+        },
+        "geq-integral-gray16-above": {
+          "before": [
+            0.99578,
+            1.017567
+          ],
+          "cpp": [
+            5.066378,
+            5.172003
+          ],
+          "rust": [
+            5.091258,
+            5.198299
+          ]
+        },
+        "geq-integral-float-above": {
+          "before": [
+            1.009812,
+            0.995739
+          ],
+          "cpp": [
+            3.907143,
+            3.886126
+          ],
+          "rust": [
+            4.909897,
+            4.886096
+          ]
+        }
+      }
+    },
+    "revisions": {
+      "before": {
+        "revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "storage_directive": true,
+        "core_tree": "5e86f8be788ea9b2841079cf6bdfb9dc9ff0809a",
+        "core_dirty": false
+      },
+      "after": {
+        "revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "storage_directive": false,
+        "core_tree": "8b457c5e477d1249c21256dd411927c1b755c9f0",
+        "core_dirty": false
+      }
+    }
+  },
+  "private_provider_control": {
+    "host": {
+      "system": "Linux",
+      "architecture": "x86_64",
+      "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "affinity": [
+        24
+      ]
+    },
+    "seeds": [
+      902941,
+      349187
+    ],
+    "blocks": 16,
+    "source": "The control uses the identical emitted post-unification C and provider functions. It marks the latter static and compiles them in the same translation unit. Each seed checks all eight workloads, including refused inputs and observable floating-point flags.",
+    "object_text": {
+      "ff_avexpr_bitwise": {
+        "normal_undefined": [
+          "ff_vive_expr_long"
+        ],
+        "inline_undefined": [],
+        "normal_text_bytes": 263,
+        "inline_text_bytes": 204,
+        "unification_text_identical": true
+      },
+      "ff_geq_integral_row": {
+        "normal_undefined": [
+          "ff_vive_geq_accumulate",
+          "ff_vive_geq_add"
+        ],
+        "inline_undefined": [],
+        "normal_text_bytes": 890,
+        "inline_text_bytes": 749,
+        "unification_text_identical": true
+      }
+    },
+    "ratios": {
+      "avexpr-bitwise-integers": {
+        "before": [
+          0.375061,
+          0.401611
+        ],
+        "cpp": [
+          0.692426,
+          0.692575
+        ],
+        "rust": [
+          0.90013,
+          0.897761
+        ]
+      },
+      "avexpr-bitwise-fractional": {
+        "before": [
+          0.391482,
+          0.388252
+        ],
+        "cpp": [
+          0.692576,
+          0.692403
+        ],
+        "rust": [
+          0.818997,
+          0.81828
+        ]
+      },
+      "avexpr-bitwise-wide": {
+        "before": [
+          0.389175,
+          0.400432
+        ],
+        "cpp": [
+          0.79063,
+          0.794294
+        ],
+        "rust": [
+          0.680213,
+          0.635034
+        ]
+      },
+      "avexpr-bitwise-refused": {
+        "before": [
+          1.08568,
+          1.076961
+        ],
+        "cpp": [
+          0.974346,
+          0.969318
+        ],
+        "rust": [
+          1.069749,
+          1.075564
+        ]
+      },
+      "geq-integral-gray8-top": {
+        "before": [
+          0.496529,
+          0.492402
+        ],
+        "cpp": [
+          2.775154,
+          2.754432
+        ],
+        "rust": [
+          3.628669,
+          3.608479
+        ]
+      },
+      "geq-integral-gray8-above": {
+        "before": [
+          0.428969,
+          0.427387
+        ],
+        "cpp": [
+          3.540063,
+          3.524507
+        ],
+        "rust": [
+          3.174538,
+          3.167464
+        ]
+      },
+      "geq-integral-gray16-above": {
+        "before": [
+          0.516489,
+          0.519746
+        ],
+        "cpp": [
+          2.631966,
+          2.634427
+        ],
+        "rust": [
+          2.622705,
+          2.633149
+        ]
+      },
+      "geq-integral-float-above": {
+        "before": [
+          0.56731,
+          0.569291
+        ],
+        "cpp": [
+          2.236977,
+          2.233532
+        ],
+        "rust": [
+          2.84095,
+          2.804268
+        ]
+      }
+    },
+    "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/native-private-provider-control.json.gz"
+  }
+}
