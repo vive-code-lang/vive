@@ -1,0 +1,240 @@
+--- a/libavcodec/vp56.c
++++ b/libavcodec/vp56.c
+@@ -632,29 +632,84 @@
+     return status;
+ }
+ 
+-int ff_vp56_decode_frame(AVCodecContext *avctx, AVFrame *rframe,
+-                         int *got_frame, AVPacket *avpkt)
+-{
+-    const uint8_t *buf = avpkt->data;
+-    VP56Context *s = avctx->priv_data;
++/* Only these VP6 header values carry over to a later predictive picture. */
++typedef struct VP56HeaderState {
++    const uint8_t *def_coeff_reorder;
++    int sub_version, filter_header, interlaced;
++    int filter_mode, sample_variance_threshold, max_vector_length, filter_selection;
++    int deblock_filtering, golden_frame, use_huffman, quantizer;
++} VP56HeaderState;
++
++static VP56HeaderState vp56_header_state(const VP56Context *s)
++{
++    return (VP56HeaderState) {
++        .def_coeff_reorder = s->def_coeff_reorder,
++        .sub_version = s->sub_version,
++        .filter_header = s->filter_header,
++        .interlaced = s->interlaced,
++        .filter_mode = s->filter_mode,
++        .sample_variance_threshold = s->sample_variance_threshold,
++        .max_vector_length = s->max_vector_length,
++        .filter_selection = s->filter_selection,
++        .deblock_filtering = s->deblock_filtering,
++        .golden_frame = s->golden_frame,
++        .use_huffman = s->use_huffman,
++        .quantizer = s->quantizer,
++    };
++}
++
++static void vp56_restore_header(VP56Context *s, const VP56HeaderState *state)
++{
++    s->def_coeff_reorder = state->def_coeff_reorder;
++    s->sub_version = state->sub_version;
++    s->filter_header = state->filter_header;
++    s->interlaced = state->interlaced;
++    s->filter_mode = state->filter_mode;
++    s->sample_variance_threshold = state->sample_variance_threshold;
++    s->max_vector_length = state->max_vector_length;
++    s->filter_selection = state->filter_selection;
++    s->deblock_filtering = state->deblock_filtering;
++    s->golden_frame = state->golden_frame;
++    s->use_huffman = state->use_huffman;
++    if (state->quantizer < 0)
++        s->quantizer = state->quantizer;
++    else
++        ff_vp56_init_dequant(s, state->quantizer);
++}
++
++/* The primary VP6A plane is immediately followed by alpha bytes in the same packet. */
++static int vp56_plane_has_header(const VP56Context *s, const uint8_t *data, int size)
++{
++    int separate;
++    if (size < 2)
++        return 0;
++    if (data[0] & 0x80) {
++        separate = (data[0] & 1) || !s->filter_header;
++        return size >= (separate ? 4 : 2);
++    }
++    separate = (data[0] & 1) || !(data[1] & 6);
++    return size >= (separate ? 9 : 7);
++}
++
++typedef struct VP56PacketIntake {
++    VP56Context *s;
++    const uint8_t *packet;
++    int decode_alpha;
++    int width, height, coded_width, coded_height;
++    VP56HeaderState color_state, alpha_state;
++} VP56PacketIntake;
++
++static int vp56_primary_header(VP56PacketIntake *in, int offset, int size)
++{
++    VP56Context *s = in->s;
+     AVFrame *const p = s->frames[VP56_FRAME_CURRENT];
+-    int remaining_buf_size = avpkt->size;
+-    int job_status[2] = { 0 };
+-    int jobs;
+-    int alpha_offset = remaining_buf_size;
+-    int i, res;
+-    int ret;
+-
+-    if (s->has_alpha) {
+-        if (remaining_buf_size < 3)
+-            return AVERROR_INVALIDDATA;
+-        alpha_offset = bytestream_get_be24(&buf);
+-        remaining_buf_size -= 3;
+-        if (remaining_buf_size < alpha_offset)
+-            return AVERROR_INVALIDDATA;
+-    }
+-
+-    res = s->parse_header(s, buf, alpha_offset);
++    int res;
++
++    if (in->decode_alpha) {
++        in->color_state = vp56_header_state(s);
++        in->alpha_state = vp56_header_state(s->alpha_context);
++    }
++    res = s->parse_header(s, in->packet + offset, size);
+     if (res < 0)
+         return res;
+ 
+@@ -662,8 +717,18 @@
+         !s->frames[VP56_FRAME_PREVIOUS]->buf[0])
+         return AVERROR_INVALIDDATA;
+ 
++    return res;
++}
++
++static int vp56_acquire_picture(VP56PacketIntake *in, int res)
++{
++    VP56Context *s = in->s;
++    AVCodecContext *avctx = s->avctx;
++    AVFrame *const p = s->frames[VP56_FRAME_CURRENT];
++    int ret;
++
+     if (res == VP56_SIZE_CHANGE) {
+-        for (i = 0; i < 4; i++) {
++        for (int i = 0; i < 4; i++) {
+             av_frame_unref(s->frames[i]);
+             if (s->alpha_context)
+                 av_frame_unref(s->alpha_context->frames[i]);
+@@ -690,32 +755,90 @@
+     if (res == VP56_SIZE_CHANGE) {
+         if (vp56_size_changed(s)) {
+             av_freep(&s->macroblocks);
++            if (in->decode_alpha)
++                av_frame_unref(s->alpha_context->frames[VP56_FRAME_CURRENT]);
+             av_frame_unref(p);
+             return AVERROR_INVALIDDATA;
+         }
+     }
+ 
+-    if (avctx->pix_fmt == AV_PIX_FMT_YUVA420P) {
+-        int bak_w = avctx->width;
+-        int bak_h = avctx->height;
+-        int bak_cw = avctx->coded_width;
+-        int bak_ch = avctx->coded_height;
+-        buf += alpha_offset;
+-        remaining_buf_size -= alpha_offset;
+-
+-        res = s->alpha_context->parse_header(s->alpha_context, buf, remaining_buf_size);
+-        if (res != 0) {
+-            if(res==VP56_SIZE_CHANGE) {
+-                av_log(avctx, AV_LOG_ERROR, "Alpha reconfiguration\n");
+-                avctx->width  = bak_w;
+-                avctx->height = bak_h;
+-                avctx->coded_width  = bak_cw;
+-                avctx->coded_height = bak_ch;
+-            }
+-            av_frame_unref(p);
++    if (in->decode_alpha) {
++        in->width        = avctx->width;
++        in->height       = avctx->height;
++        in->coded_width  = avctx->coded_width;
++        in->coded_height = avctx->coded_height;
++    }
++    return 0;
++}
++
++static int vp56_secondary_header(VP56PacketIntake *in, int offset, int size)
++{
++    VP56Context *a = in->s->alpha_context;
++    return a->parse_header(a, in->packet + offset, size);
++}
++
++static void vp56_reject_secondary(VP56PacketIntake *in, int result)
++{
++    VP56Context *s = in->s;
++    AVCodecContext *avctx = s->avctx;
++    if (result == VP56_SIZE_CHANGE)
++        av_log(avctx, AV_LOG_ERROR, "Alpha reconfiguration\n");
++    avctx->width        = in->width;
++    avctx->height       = in->height;
++    avctx->coded_width  = in->coded_width;
++    avctx->coded_height = in->coded_height;
++    vp56_restore_header(s, &in->color_state);
++    vp56_restore_header(s->alpha_context, &in->alpha_state);
++    av_frame_unref(s->alpha_context->frames[VP56_FRAME_CURRENT]);
++    av_frame_unref(s->frames[VP56_FRAME_CURRENT]);
++}
++
++static int vp56_prepare_picture(VP56PacketIntake *in, const AVPacket *packet)
++{
++    VP56Context *s = in->s;
++    int offset = 0, color_size = packet->size;
++    int alpha_offset, alpha_size;
++    int res;
++
++    if (s->has_alpha) {
++        if (packet->size < 3)
+             return AVERROR_INVALIDDATA;
+-        }
+-    }
++        offset = 3;
++        color_size = AV_RB24(packet->data);
++        if (color_size > packet->size - offset ||
++            !vp56_plane_has_header(s, packet->data + offset, color_size))
++            return AVERROR_INVALIDDATA;
++    }
++    res = vp56_primary_header(in, offset, color_size);
++    if (res < 0)
++        return res;
++    res = vp56_acquire_picture(in, res);
++    if (res < 0 || !in->decode_alpha)
++        return res;
++
++    alpha_offset = offset + color_size;
++    alpha_size = packet->size - alpha_offset;
++    res = vp56_plane_has_header(s->alpha_context, packet->data + alpha_offset, alpha_size)
++          ? vp56_secondary_header(in, alpha_offset, alpha_size) : AVERROR_INVALIDDATA;
++    if (res) {
++        vp56_reject_secondary(in, res);
++        return AVERROR_INVALIDDATA;
++    }
++    return 0;
++}
++
++int ff_vp56_decode_frame(AVCodecContext *avctx, AVFrame *rframe,
++                         int *got_frame, AVPacket *avpkt)
++{
++    VP56Context *s = avctx->priv_data;
++    AVFrame *const p = s->frames[VP56_FRAME_CURRENT];
++    VP56PacketIntake in = { s, avpkt->data, avctx->pix_fmt == AV_PIX_FMT_YUVA420P };
++    int job_status[2] = { 0 };
++    int jobs, res, ret;
++
++    ret = vp56_prepare_picture(&in, avpkt);
++    if (ret < 0)
++        return ret;
+ 
+     jobs = (avctx->pix_fmt == AV_PIX_FMT_YUVA420P) + 1;
+     s->discard_frame = 0;

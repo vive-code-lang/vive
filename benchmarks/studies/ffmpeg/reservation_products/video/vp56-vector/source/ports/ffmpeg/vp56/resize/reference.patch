@@ -1,0 +1,95 @@
+--- a/libavcodec/vp56.c
++++ b/libavcodec/vp56.c
+@@ -605,4 +605,32 @@
+ static int ff_vp56_decode_mbs(AVCodecContext *avctx, void *, int, int);
+ 
++static int vp56_publish_references(VP56Context *s, int jobs, int status,
++                                   const int job_status[2])
++{
++    for (int i = 0; i < jobs && status >= 0; i++)
++        status = job_status[i];
++    if (status >= 0 && s->discard_frame)
++        status = AVERROR_INVALIDDATA;
++
++    for (int i = 0; i < jobs; i++) {
++        VP56Context *ctx = i ? s->alpha_context : s;
++        AVFrame **frames = ctx->frames;
++
++        if (status < 0) {
++            av_frame_unref(frames[VP56_FRAME_PENDING]);
++            av_frame_unref(frames[VP56_FRAME_CURRENT]);
++            continue;
++        }
++
++        if (frames[VP56_FRAME_PENDING]->buf[0]) {
++            FFSWAP(AVFrame *, frames[VP56_FRAME_PENDING], frames[VP56_FRAME_GOLDEN]);
++            av_frame_unref(frames[VP56_FRAME_PENDING]);
++        }
++        av_frame_unref(frames[VP56_FRAME_PREVIOUS]);
++        FFSWAP(AVFrame *, frames[VP56_FRAME_PREVIOUS], frames[VP56_FRAME_CURRENT]);
++    }
++    return status;
++}
++
+ int ff_vp56_decode_frame(AVCodecContext *avctx, AVFrame *rframe,
+                          int *got_frame, AVPacket *avpkt)
+@@ -612,4 +640,6 @@
+     AVFrame *const p = s->frames[VP56_FRAME_CURRENT];
+     int remaining_buf_size = avpkt->size;
++    int job_status[2] = { 0 };
++    int jobs;
+     int alpha_offset = remaining_buf_size;
+     int i, res;
+@@ -628,4 +658,8 @@
+     if (res < 0)
+         return res;
++
++    if (!(p->flags & AV_FRAME_FLAG_KEY) &&
++        !s->frames[VP56_FRAME_PREVIOUS]->buf[0])
++        return AVERROR_INVALIDDATA;
+ 
+     if (res == VP56_SIZE_CHANGE) {
+@@ -684,9 +718,10 @@
+     }
+ 
++    jobs = (avctx->pix_fmt == AV_PIX_FMT_YUVA420P) + 1;
+     s->discard_frame = 0;
+-    avctx->execute2(avctx, ff_vp56_decode_mbs, 0, 0, (avctx->pix_fmt == AV_PIX_FMT_YUVA420P) + 1);
+-
+-    if (s->discard_frame)
+-        return AVERROR_INVALIDDATA;
++    ret = avctx->execute2(avctx, ff_vp56_decode_mbs, NULL, job_status, jobs);
++    ret = vp56_publish_references(s, jobs, ret, job_status);
++    if (ret < 0)
++        return ret;
+ 
+     if ((res = av_frame_ref(rframe, p)) < 0)
+@@ -707,5 +742,4 @@
+     int block, y, uv;
+     ptrdiff_t stride_y, stride_uv;
+-    int res;
+     int damaged = 0;
+ 
+@@ -807,12 +841,6 @@
+ 
+ next:
+-    if ((p->flags & AV_FRAME_FLAG_KEY) || s->golden_frame) {
+-        if ((res = av_frame_replace(s->frames[VP56_FRAME_GOLDEN], p)) < 0)
+-            return res;
+-    }
+-
+-    av_frame_unref(s->frames[VP56_FRAME_PREVIOUS]);
+-    FFSWAP(AVFrame *, s->frames[VP56_FRAME_CURRENT],
+-                      s->frames[VP56_FRAME_PREVIOUS]);
++    if ((p->flags & AV_FRAME_FLAG_KEY) || s->golden_frame)
++        return av_frame_replace(s->frames[VP56_FRAME_PENDING], p);
+     return 0;
+ }
+--- a/libavcodec/vp56.h
++++ b/libavcodec/vp56.h
+@@ -45,4 +45,5 @@
+     VP56_FRAME_PREVIOUS = 1,
+     VP56_FRAME_GOLDEN   = 2,
++    VP56_FRAME_PENDING  = 3,
+ } VP56Frame;
+ 

@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# The binary tree excludes the previous macroblock type; its probability is stored separately.
+private proc alternative_weight in stats:bytes previous:word kind:word weight?:word ok = weight err =
+  locals at:word
+  shl at kind 1
+  add at at 1
+  bytes.load weight stats at ?
+  select.eq weight previous kind 0 weight
+  return ok
+end
+
+# FFmpeg weights each alternative by 100 before adding one to the divisor.
+private proc tree_probability in output:mutbytes at:word left:word total:word ok = err =
+  locals numerator:word denominator:word probability:word remainder:word
+  mul numerator left 25500
+  mul denominator total 100
+  add denominator denominator 1
+  divmod probability remainder numerator denominator ?
+  add probability probability 1
+  bytes.store output at probability ?
+  return ok
+end
+
+private proc type_row in stats:bytes previous:word row:mutbytes ok = err =
+  locals at:word same:word other:word denominator:word numerator:word probability:word remainder:word
+  locals p0?:word p1?:word p2?:word p3?:word p4?:word p5?:word p6?:word p7?:word p8?:word p9?:word
+  locals p02:word p34:word p0234:word p17:word p56:word p89:word p5689:word p156789:word total:word
+  shl at previous 1
+  bytes.load same stats at ?
+  add at at 1
+  bytes.load other stats at ?
+  add denominator same other
+  add denominator denominator 1
+  mul numerator same 255
+  divmod probability remainder numerator denominator ?
+  sub probability 255 probability
+  bytes.store row 0 probability ?
+  call alternative_weight stats previous 0 p0 ?
+  call alternative_weight stats previous 1 p1 ?
+  call alternative_weight stats previous 2 p2 ?
+  call alternative_weight stats previous 3 p3 ?
+  call alternative_weight stats previous 4 p4 ?
+  call alternative_weight stats previous 5 p5 ?
+  call alternative_weight stats previous 6 p6 ?
+  call alternative_weight stats previous 7 p7 ?
+  call alternative_weight stats previous 8 p8 ?
+  call alternative_weight stats previous 9 p9 ?
+  add p02 p0 p2
+  add p34 p3 p4
+  add p0234 p02 p34
+  add p17 p1 p7
+  add p56 p5 p6
+  add p89 p8 p9
+  add p5689 p56 p89
+  add p156789 p17 p5689
+  add total p0234 p156789
+  call tree_probability row 1 p0234 total ?
+  call tree_probability row 2 p02 p0234 ?
+  call tree_probability row 3 p17 p156789 ?
+  call tree_probability row 4 p0 p02 ?
+  call tree_probability row 5 p3 p34 ?
+  call tree_probability row 6 p1 p17 ?
+  call tree_probability row 7 p56 p5689 ?
+  call tree_probability row 8 p5 p56 ?
+  call tree_probability row 9 p8 p89 ?
+  return ok
+end
+
+proc vp56_mb_type_probabilities in stats:bytes output:mutbytes ok = err =
+  locals context:word previous:word base:word row:word
+  set context 0
+  set base 0
+  set row 0
+next_context:
+  lt context 3 -> initial done
+initial:
+  set previous 0
+next_type:
+  lt previous 10 -> build advance
+build:
+  call type_row stats[base,20] previous output[row,10] ?
+  add previous previous 1
+  add row row 10
+  jump next_type
+advance:
+  add context context 1
+  add base base 20
+  jump next_context
+done:
+  return ok
+end

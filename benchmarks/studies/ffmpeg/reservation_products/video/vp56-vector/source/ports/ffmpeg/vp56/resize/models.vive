@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc start_key c ff_vp56_models_key in context:word ok = err =
+private foreign trusted nounwind proc start_inter c ff_vp56_models_inter in context:word ok = err =
+private foreign trusted nounwind proc coefficients c ff_vp56_models_coefficients in context:word status?:word ok = status err =
+
+# Each VP56 macroblock keeps its one-byte type beside its native motion vector.
+proc vp56_prepare_models in context:word key:word macroblocks:mutbytes stride:word type_offset:word intra:word status?:word ok = status err =
+  locals at:word end:word
+  eq key 0 -> predicted keyframe
+predicted:
+  call start_inter context ?
+  jump models
+keyframe:
+  call start_key context ?
+  set at type_offset
+  bytes.len end macroblocks
+next:
+  lt at end -> mark models
+mark:
+  bytes.store macroblocks at intra ?
+  add at at stride
+  jump next
+models:
+  call coefficients context status ?
+  return ok
+end

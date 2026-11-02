@@ -1,0 +1,12 @@
+--- a/libavcodec/vp56.c
++++ b/libavcodec/vp56.c
+@@ -654,8 +654,9 @@
+     }
+ 
+     if (res == VP56_SIZE_CHANGE) {
+         if (vp56_size_changed(s)) {
++            av_freep(&s->macroblocks);
+             av_frame_unref(p);
+             return AVERROR_INVALIDDATA;
+         }
+     }

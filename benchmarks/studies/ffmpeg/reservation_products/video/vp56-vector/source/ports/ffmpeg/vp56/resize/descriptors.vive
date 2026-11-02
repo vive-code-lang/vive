@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+resource VP56Frame address:word
+
+private foreign trusted nounwind proc frame_slot c ff_vp56_descriptor_slot in context:word index:word slot?:word ok = slot err =
+private foreign trusted nounwind proc new_frame c ff_vp56_descriptor_new in frame?:word ok = frame err =
+private foreign trusted nounwind proc write_slot c ff_vp56_descriptor_store in slot:word frame:word ok = err =
+private foreign trusted nounwind proc free_slot c ff_vp56_descriptor_free in slot:word ok = err =
+
+private proc publish in slot:word owner:VP56Frame ok slot err slot
+  locals frame:word
+  unpack owner frame
+  call write_slot slot frame ?
+  return ok
+end
+
+private proc acquire_one in context:word index:word ok = err =
+  locals slot?:word raw?:word owner?:VP56Frame
+  call frame_slot context index slot ?
+  call new_frame raw else absent
+  pack owner raw
+  call publish slot owner ?
+  return ok
+absent:
+  call write_slot slot 0 ?
+  return err
+end
+
+proc vp56_frames_acquire in context:word count:word nomem:word status?:word ok = status err =
+  locals index:word
+  set index 0
+next:
+  eq index count -> done acquire
+acquire:
+  call acquire_one context index else refused
+  add index index 1
+  jump next
+done:
+  set status 0
+  return ok
+refused:
+  set status nomem
+  return ok
+end
+
+proc vp56_frames_release in context:word count:word ok = err =
+  locals index:word slot?:word
+  set index 0
+next:
+  eq index count -> done release
+release:
+  call frame_slot context index slot ?
+  call free_slot slot ?
+  drop slot
+  add index index 1
+  jump next
+done:
+  return ok
+end

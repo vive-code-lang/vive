@@ -1,0 +1,460 @@
+--- a/configure
++++ b/configure
+@@ -193,2 +193,4 @@
+   libraries must be explicitly enabled.
++
++  --enable-libvive-vp56resize use checked VP5/VP6 picture resize and frame ownership [no]
+ 
+@@ -2147,2 +2149,4 @@
+-EXTRALIBS_LIST="
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp56resize"
++
++EXTRALIBS_LIST="
+     cpu_init
+@@ -7320,4 +7324,6 @@
+ if enabled libmfx; then
+    check_cc MFX_CODEC_VP9 "mfxdefs.h mfxstructures.h" "MFX_CODEC_VP9"
+ fi
++enabled libvive_vp56resize && { require libvive_vp56resize vive_vp56_resize.h vive_vp56_mb_type_probabilities -lvive_vp56resize;
++                              avcodec_extralibs="$avcodec_extralibs libvive_vp56resize_extralibs"; }
+ 
+--- a/libavcodec/vp56.c
++++ b/libavcodec/vp56.c
+@@ -32,6 +32,9 @@
+ #include "vp56data.h"
+ #include "vpx_rac.h"
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++#include <vp56_resize_root.h>
++#endif
+ 
+ void ff_vp56_init_dequant(VP56Context *s, int quantizer)
+ {
+@@ -110,6 +113,10 @@
+         }
+     }
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++    vive_vp56_mb_type_probabilities((const uint8_t *)&model->mb_types_stats, sizeof(model->mb_types_stats),
++                                   (uint8_t *)&model->mb_type, sizeof(model->mb_type));
++#else
+     /* compute MB type probability tables based on previous MB type */
+     for (ctx=0; ctx<3; ctx++) {
+         int p[10];
+@@ -149,6 +156,7 @@
+             p[type] = 100 * model->mb_types_stats[ctx][type][1];
+         }
+     }
++#endif
+ }
+ 
+ static VP56mb vp56_parse_mb_type(VP56Context *s,
+@@ -559,6 +567,99 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++bool ff_vp56_resize_shape(uint64_t context, uint64_t *width, uint64_t *height, uint64_t *flip,
++                          uint64_t *line0, uint64_t *line1, uint64_t *line2, uint64_t *line3)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    const AVFrame *frame = s->frames[VP56_FRAME_CURRENT];
++    *width = s->avctx->coded_width;
++    *height = s->avctx->coded_height;
++    *flip = s->flip;
++    *line0 = frame->linesize[0];
++    *line1 = frame->linesize[1];
++    *line2 = frame->linesize[2];
++    *line3 = frame->linesize[3];
++    return true;
++}
++
++bool ff_vp56_resize_store(uint64_t context, uint64_t width, uint64_t height,
++                          uint64_t half_width, uint64_t half_height, uint64_t mb_width,
++                          uint64_t mb_height, uint64_t line0, uint64_t line1,
++                          uint64_t line2, uint64_t line3)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++
++    s->plane_width[0] = s->plane_width[3] = width;
++    s->plane_width[1] = s->plane_width[2] = half_width;
++    s->plane_height[0] = s->plane_height[3] = height;
++    s->plane_height[1] = s->plane_height[2] = half_height;
++    s->have_undamaged_frame = 0;
++    s->stride[0] = (int32_t)line0;
++    s->stride[1] = (int32_t)line1;
++    s->stride[2] = (int32_t)line2;
++    s->stride[3] = (int32_t)line3;
++    s->mb_width = mb_width;
++    s->mb_height = mb_height;
++    return true;
++}
++
++bool ff_vp56_resize_reject(uint64_t context)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    ff_set_dimensions(s->avctx, 0, 0);
++    av_log(s->avctx, AV_LOG_ERROR, "picture too big\n");
++    return true;
++}
++
++bool ff_vp56_resize_above(uint64_t context, uint64_t count)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    av_reallocp_array(&s->above_blocks, count, sizeof(*s->above_blocks));
++    return true;
++}
++
++bool ff_vp56_resize_macroblocks(uint64_t context, uint64_t count)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    av_reallocp_array(&s->macroblocks, count, sizeof(*s->macroblocks));
++    return true;
++}
++
++bool ff_vp56_resize_edge(uint64_t context, uint64_t bytes)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    av_free(s->edge_emu_buffer_alloc);
++    s->edge_emu_buffer_alloc = av_malloc(bytes);
++    s->edge_emu_buffer = s->edge_emu_buffer_alloc;
++    return true;
++}
++
++bool ff_vp56_resize_slots(uint64_t context, uint64_t *above, uint64_t *macroblocks,
++                          uint64_t *edge, uint64_t *alpha)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    *above = (uintptr_t)s->above_blocks;
++    *macroblocks = (uintptr_t)s->macroblocks;
++    *edge = (uintptr_t)s->edge_emu_buffer_alloc;
++    *alpha = (uintptr_t)s->alpha_context;
++    return true;
++}
++
++bool ff_vp56_resize_offset(uint64_t context, uint64_t distance)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    s->edge_emu_buffer += (int64_t)distance;
++    return true;
++}
++
++static int vp56_size_changed(VP56Context *s)
++{
++    uint64_t status;
++    return vive_vp56_resize((uintptr_t)s, AVERROR_INVALIDDATA, AVERROR(ENOMEM), &status)
++           ? (int)status : AVERROR_BUG;
++}
++#else
+ static int vp56_size_changed(VP56Context *s)
+ {
+     AVCodecContext *avctx = s->avctx;
+@@ -601,9 +702,51 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static int ff_vp56_decode_mbs(AVCodecContext *avctx, void *, int, int);
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++bool ff_vp56_picture_stage(uint64_t context, uint64_t *status)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    *status = (int64_t)av_frame_replace(s->frames[VP56_FRAME_PENDING],
++                                       s->frames[VP56_FRAME_CURRENT]);
++    return true;
++}
++
++bool ff_vp56_picture_pending(uint64_t context, uint64_t *pending)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    *pending = !!s->frames[VP56_FRAME_PENDING]->buf[0];
++    return true;
++}
++
++bool ff_vp56_picture_unref(uint64_t context, uint64_t slot)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    av_frame_unref(s->frames[slot]);
++    return true;
++}
++
++bool ff_vp56_picture_swap(uint64_t context, uint64_t first, uint64_t second)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    FFSWAP(AVFrame *, s->frames[first], s->frames[second]);
++    return true;
++}
++
++static int vp56_publish_references(VP56Context *s, int jobs, int status,
++                                   const int job_status[2])
++{
++    uint64_t result;
++    return vive_vp56_publish_pictures((uintptr_t)s,
++                                      (uintptr_t)(jobs == 2 ? s->alpha_context : NULL),
++                                      status, job_status[0], job_status[1],
++                                      s->discard_frame, AVERROR_INVALIDDATA, &result)
++           ? (int)result : AVERROR_BUG;
++}
++#else
+ static int vp56_publish_references(VP56Context *s, int jobs, int status,
+                                    const int job_status[2])
+ {
+@@ -631,6 +774,7 @@
+     }
+     return status;
+ }
++#endif
+ 
+ /* Only these VP6 header values carry over to a later predictive picture. */
+ typedef struct VP56HeaderState {
+@@ -677,6 +821,7 @@
+         ff_vp56_init_dequant(s, state->quantizer);
+ }
+ 
++#if !CONFIG_LIBVIVE_VP56RESIZE
+ /* The primary VP6A plane is immediately followed by alpha bytes in the same packet. */
+ static int vp56_plane_has_header(const VP56Context *s, const uint8_t *data, int size)
+ {
+@@ -690,6 +835,8 @@
+     separate = (data[0] & 1) || !(data[1] & 6);
+     return size >= (separate ? 9 : 7);
+ }
++
++#endif
+ 
+ typedef struct VP56PacketIntake {
+     VP56Context *s;
+@@ -713,9 +860,21 @@
+     if (res < 0)
+         return res;
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++    {
++        uint64_t status;
++        if (!vive_vp56_reference_ready(p->flags & AV_FRAME_FLAG_KEY,
++                                       !!s->frames[VP56_FRAME_PREVIOUS]->buf[0],
++                                       AVERROR_INVALIDDATA, &status))
++            return AVERROR_BUG;
++        if (status)
++            return (int)status;
++    }
++#else
+     if (!(p->flags & AV_FRAME_FLAG_KEY) &&
+         !s->frames[VP56_FRAME_PREVIOUS]->buf[0])
+         return AVERROR_INVALIDDATA;
++#endif
+ 
+     return res;
+ }
+@@ -793,6 +952,48 @@
+     av_frame_unref(s->frames[VP56_FRAME_CURRENT]);
+ }
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++bool ff_vp56_intake_primary(uint64_t context, uint64_t offset, uint64_t size,
++                            uint64_t *status)
++{
++    VP56PacketIntake *in = (VP56PacketIntake *)(uintptr_t)context;
++    *status = (int64_t)vp56_primary_header(in, offset, size);
++    return true;
++}
++
++bool ff_vp56_intake_acquire(uint64_t context, uint64_t header, uint64_t *status)
++{
++    VP56PacketIntake *in = (VP56PacketIntake *)(uintptr_t)context;
++    *status = (int64_t)vp56_acquire_picture(in, header);
++    return true;
++}
++
++bool ff_vp56_intake_alpha(uint64_t context, uint64_t offset, uint64_t size,
++                          uint64_t *status)
++{
++    VP56PacketIntake *in = (VP56PacketIntake *)(uintptr_t)context;
++    *status = (int64_t)vp56_secondary_header(in, offset, size);
++    return true;
++}
++
++bool ff_vp56_intake_reject(uint64_t context, uint64_t status)
++{
++    VP56PacketIntake *in = (VP56PacketIntake *)(uintptr_t)context;
++    vp56_reject_secondary(in, (int64_t)status);
++    return true;
++}
++
++static int vp56_prepare_picture(VP56PacketIntake *in, const AVPacket *packet)
++{
++    VP56Context *s = in->s;
++    uint64_t status;
++    return vive_vp56_prepare_picture((uintptr_t)in, packet->data, packet->size,
++                                     s->has_alpha, in->decode_alpha, s->filter_header,
++                                     in->decode_alpha ? s->alpha_context->filter_header : 0,
++                                     AVERROR_INVALIDDATA, &status) ? (int)(int64_t)status : AVERROR_BUG;
++}
++
++#else
+ static int vp56_prepare_picture(VP56PacketIntake *in, const AVPacket *packet)
+ {
+     VP56Context *s = in->s;
+@@ -827,6 +1028,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ int ff_vp56_decode_frame(AVCodecContext *avctx, AVFrame *rframe,
+                          int *got_frame, AVPacket *avpkt)
+ {
+@@ -866,6 +1069,33 @@
+     return avpkt->size;
+ }
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++bool ff_vp56_models_key(uint64_t context)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    s->frames[VP56_FRAME_CURRENT]->pict_type = AV_PICTURE_TYPE_I;
++    s->default_models_init(s);
++    return true;
++}
++
++bool ff_vp56_models_inter(uint64_t context)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    s->frames[VP56_FRAME_CURRENT]->pict_type = AV_PICTURE_TYPE_P;
++    vp56_parse_mb_type_models(s);
++    s->parse_vector_models(s);
++    s->mb_type = VP56_MB_INTER_NOVEC_PF;
++    return true;
++}
++
++bool ff_vp56_models_coefficients(uint64_t context, uint64_t *status)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    *status = (int64_t)s->parse_coeff_models(s);
++    return true;
++}
++#endif
++
+ static int ff_vp56_decode_mbs(AVCodecContext *avctx, void *data,
+                               int jobnr, int threadnr)
+ {
+@@ -878,6 +1108,16 @@
+     ptrdiff_t stride_y, stride_uv;
+     int damaged = 0;
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++    uint64_t result;
++    const size_t stride = sizeof(*s->macroblocks);
++    const size_t count = (size_t)s->mb_width * s->mb_height;
++    if (!vive_vp56_prepare_models((uintptr_t)s, !!(p->flags & AV_FRAME_FLAG_KEY),
++                                  (uint8_t *)s->macroblocks, count * stride, stride,
++                                  offsetof(VP56Macroblock, type), VP56_MB_INTRA, &result))
++        return AVERROR_BUG;
++    int model_status = (int)result;
++#else
+     if (p->flags & AV_FRAME_FLAG_KEY) {
+         p->pict_type = AV_PICTURE_TYPE_I;
+         s->default_models_init(s);
+@@ -891,6 +1131,7 @@
+     }
+ 
+     int model_status = s->parse_coeff_models(s);
++#endif
+     if (model_status < 0)
+         return model_status;
+ 
+@@ -975,10 +1216,49 @@
+     if (!damaged)
+         s->have_undamaged_frame = 1;
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++    {
++        uint64_t status;
++        return vive_vp56_stage_reference((uintptr_t)s, p->flags & AV_FRAME_FLAG_KEY,
++                                         s->golden_frame, &status)
++               ? (int)status : AVERROR_BUG;
++    }
++#else
+     if ((p->flags & AV_FRAME_FLAG_KEY) || s->golden_frame)
+         return av_frame_replace(s->frames[VP56_FRAME_PENDING], p);
+     return 0;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_VP56RESIZE
++bool ff_vp56_descriptor_slot(uint64_t context, uint64_t index, uint64_t *slot)
++{
++    VP56Context *s = (VP56Context *)(uintptr_t)context;
++    *slot = (uintptr_t)&s->frames[index];
++    return true;
++}
++
++bool ff_vp56_descriptor_new(uint64_t *descriptor)
++{
++    AVFrame *frame = av_frame_alloc();
++    if (!frame)
++        return false;
++    *descriptor = (uintptr_t)frame;
++    return true;
++}
++
++bool ff_vp56_descriptor_store(uint64_t slot, uint64_t descriptor)
++{
++    *(AVFrame **)(uintptr_t)slot = (AVFrame *)(uintptr_t)descriptor;
++    return true;
++}
++
++bool ff_vp56_descriptor_free(uint64_t slot)
++{
++    av_frame_free((AVFrame **)(uintptr_t)slot);
++    return true;
++}
++#endif
+ 
+ av_cold int ff_vp56_init_context(AVCodecContext *avctx, VP56Context *s,
+                                   int flip, int has_alpha)
+@@ -999,11 +1279,20 @@
+ #undef TRANSPOSE
+     }
+ 
++#if CONFIG_LIBVIVE_VP56RESIZE
++    uint64_t status;
++    if (!vive_vp56_frames_acquire((uintptr_t)s, FF_ARRAY_ELEMS(s->frames),
++                                  AVERROR(ENOMEM), &status))
++        return AVERROR_BUG;
++    if (status)
++        return (int)status;
++#else
+     for (i = 0; i < FF_ARRAY_ELEMS(s->frames); i++) {
+         s->frames[i] = av_frame_alloc();
+         if (!s->frames[i])
+             return AVERROR(ENOMEM);
+     }
++#endif
+     s->edge_emu_buffer_alloc = NULL;
+ 
+     s->above_blocks = NULL;
+@@ -1033,14 +1322,17 @@
+ 
+ av_cold int ff_vp56_free_context(VP56Context *s)
+ {
+-    int i;
+-
+     av_freep(&s->above_blocks);
+     av_freep(&s->macroblocks);
+     av_freep(&s->edge_emu_buffer_alloc);
+ 
+-    for (i = 0; i < FF_ARRAY_ELEMS(s->frames); i++)
++#if CONFIG_LIBVIVE_VP56RESIZE
++    if (!vive_vp56_frames_release((uintptr_t)s, FF_ARRAY_ELEMS(s->frames)))
++        return AVERROR_BUG;
++#else
++    for (int i = 0; i < FF_ARRAY_ELEMS(s->frames); i++)
+         av_frame_free(&s->frames[i]);
++#endif
+ 
+     return 0;
+ }

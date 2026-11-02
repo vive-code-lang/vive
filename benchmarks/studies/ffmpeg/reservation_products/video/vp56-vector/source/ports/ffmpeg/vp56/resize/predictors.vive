@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Choose the first two different, nonzero vectors for this reference picture.
+# The four vector bytes are compared and copied as one opaque value on either byte order.
+proc vp56_vector_predictors in grid:bytes offsets:bytes owners:bytes width:word height:word row:word column:word reference:word stride:word type_at:word vector_at:word owner_stride:word prior_rank:word candidates:mutbytes first_rank?:word context?:word ok = first_rank context err =
+  locals rank:word at:word dx:word dy:word x:word y:word block:word kind:word owner:word motion:word first:word second:word selected_rank:word
+  set rank 0
+  set first 0
+  set second 0
+  set selected_rank prior_rank
+neighbor:
+  lt rank 12 -> column_offset finish
+column_offset:
+  shl at rank 1
+  bytes.load dx offsets at ?
+  sext dx dx 8
+  add x column dx
+  sext x x 16
+  lt x width -> row_offset next
+row_offset:
+  add at at 1
+  bytes.load dy offsets at ?
+  sext dy dy 8
+  add y row dy
+  sext y y 16
+  lt y height -> lookup next
+lookup:
+  mul block y width
+  add block block x
+  mul block block stride
+  add at block type_at
+  bytes.load kind grid at ?
+  mul at kind owner_stride
+  bytes.load owner owners at ?
+  eq owner reference -> vector next
+vector:
+  add at block vector_at
+  bytes.read motion grid at u32le ?
+  eq motion 0 -> next distinct
+distinct:
+  eq motion first -> next choose
+choose:
+  eq first 0 -> take_first take_second
+take_first:
+  set first motion
+  set selected_rank rank
+next:
+  add rank rank 1
+  jump neighbor
+take_second:
+  set second motion
+finish:
+  bytes.write candidates 0 u32le first ?
+  bytes.write candidates 4 u32le second ?
+  set first_rank selected_rank
+  select.eq context first 0 1 2
+  select.eq context second 0 context 0
+  return ok
+end

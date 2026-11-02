@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc primary c ff_vp56_intake_primary in context:word offset:word size:word status?:word ok = status err =
+private foreign trusted nounwind proc acquire c ff_vp56_intake_acquire in context:word header:word status?:word ok = status err =
+private foreign trusted nounwind proc alpha_header c ff_vp56_intake_alpha in context:word offset:word size:word status?:word ok = status err =
+private foreign trusted nounwind proc reject_alpha c ff_vp56_intake_reject in context:word reason:word ok = err =
+
+private proc plane_fits in packet:bytes at:word size:word filter:word fits?:word ok = fits err =
+  locals tag?:word flavor?:word separated:word predictive:word second:word required:word
+  lt size 2 -> short inspect
+inspect:
+  bytes.load tag packet at ?
+  and separated tag 1
+  and predictive tag 0x80
+  eq predictive 0 -> key inter
+inter:
+  eq separated 0 -> previous split_inter
+previous:
+  eq filter 0 -> split_inter plain_inter
+split_inter:
+  set required 4
+  jump length
+plain_inter:
+  set required 2
+  jump length
+key:
+  add second at 1
+  bytes.load flavor packet second ?
+  and flavor flavor 6
+  eq separated 0 -> key_filter split_key
+key_filter:
+  eq flavor 0 -> split_key plain_key
+split_key:
+  set required 9
+  jump length
+plain_key:
+  set required 7
+length:
+  lt size required -> short complete
+short:
+  set fits 0
+  return ok
+complete:
+  set fits 1
+  return ok
+end
+
+proc vp56_prepare_picture in context:word packet:bytes packed:word decode_alpha:word primary_filter:word alpha_filter:word invalid:word status?:word ok = status err =
+  locals total:word start:word color:word remaining:word offset:word size:word color_fits?:word alpha_fits?:word primary_rc?:word acquire_rc?:word secondary_rc?:word reason:word
+  bytes.len total packet
+  eq packed 0 -> plain envelope
+plain:
+  set start 0
+  set color total
+  jump read
+envelope:
+  lt total 3 -> invalid_packet split
+split:
+  bytes.read color packet 0 u24be ?
+  set start 3
+  sub remaining total start
+  lt remaining color -> invalid_packet color_extent
+color_extent:
+  call plane_fits packet start color primary_filter color_fits ?
+  eq color_fits 0 -> invalid_packet read
+read:
+  call primary context start color primary_rc ?
+  lt primary_rc 0x8000000000000000 -> picture primary_error
+picture:
+  call acquire context primary_rc acquire_rc ?
+  lt acquire_rc 0x8000000000000000 -> alpha_present acquire_error
+alpha_present:
+  eq decode_alpha 0 -> done alpha_extent
+alpha_extent:
+  add offset start color
+  sub size total offset
+  call plane_fits packet offset size alpha_filter alpha_fits ?
+  eq alpha_fits 0 -> short_alpha secondary
+short_alpha:
+  set reason invalid
+  jump refuse
+secondary:
+  call alpha_header context offset size secondary_rc ?
+  eq secondary_rc 0 -> done rejected
+rejected:
+  set reason secondary_rc
+refuse:
+  call reject_alpha context reason ?
+invalid_packet:
+  set status invalid
+  return ok
+primary_error:
+  set status primary_rc
+  return ok
+acquire_error:
+  set status acquire_rc
+  return ok
+done:
+  set status 0
+  return ok
+end

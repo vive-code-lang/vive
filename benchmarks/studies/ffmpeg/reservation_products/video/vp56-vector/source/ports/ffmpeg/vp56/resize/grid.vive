@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc read_shape c ff_vp56_resize_shape in context:word width?:word height?:word flip?:word line0?:word line1?:word line2?:word line3?:word ok = width height flip line0 line1 line2 line3 err =
+private foreign trusted nounwind proc store_shape c ff_vp56_resize_store in context:word width:word height:word half_width:word half_height:word mb_width:word mb_height:word line0:word line1:word line2:word line3:word ok = err =
+private foreign trusted nounwind proc reject_shape c ff_vp56_resize_reject in context:word ok = err =
+private foreign trusted nounwind proc resize_above c ff_vp56_resize_above in context:word count:word ok = err =
+private foreign trusted nounwind proc resize_macroblocks c ff_vp56_resize_macroblocks in context:word count:word ok = err =
+private foreign trusted nounwind proc replace_edge c ff_vp56_resize_edge in context:word size:word ok = err =
+private foreign trusted nounwind proc read_slots c ff_vp56_resize_slots in context:word above?:word macroblocks?:word edge?:word alpha?:word ok = above macroblocks edge alpha err =
+private foreign trusted nounwind proc offset_edge c ff_vp56_resize_offset in context:word distance:word ok = err =
+
+proc vp56_macroblock_extent in pixels:word blocks?:word ok = blocks err =
+  add blocks pixels 15
+  shr blocks blocks 4
+  return ok
+end
+
+# VP56 retains each backing pointer in its own context. All three allocation
+# calls occur before the native implementation tests the resulting pointers.
+private proc resize_one in context:word invalid:word nomem:word next?:word status?:word ok = next status err =
+  locals width?:word height?:word flip?:word line0?:word line1?:word line2?:word line3?:word chroma_width:word chroma_height:word mb_width?:word mb_height?:word stride0:word stride1:word stride2:word stride3:word count:word above?:word macroblocks?:word edge?:word alpha?:word
+  call read_shape context width height flip line0 line1 line2 line3 ?
+  shr chroma_width width 1
+  shr chroma_height height 1
+  call vp56_macroblock_extent width mb_width ?
+  call vp56_macroblock_extent height mb_height ?
+  mul stride0 line0 flip
+  mul stride1 line1 flip
+  mul stride2 line2 flip
+  mul stride3 line3 flip
+  call store_shape context width height chroma_width chroma_height mb_width mb_height stride0 stride1 stride2 stride3 ?
+  lt 1000 mb_width -> large check_height
+check_height:
+  lt 1000 mb_height -> large allocate
+allocate:
+  mul count mb_width 4
+  add count count 6
+  call resize_above context count ?
+  mul count mb_width mb_height
+  call resize_macroblocks context count ?
+  mul count line0 32
+  call replace_edge context count ?
+  call read_slots context above macroblocks edge alpha ?
+  eq above 0 -> refused check_macroblocks
+check_macroblocks:
+  eq macroblocks 0 -> refused check_edge
+check_edge:
+  eq edge 0 -> refused orient
+orient:
+  lt flip 0x8000000000000000 -> linked flipped
+flipped:
+  mul count line0 30
+  call offset_edge context count ?
+linked:
+  set next alpha
+  set status 0
+  return ok
+large:
+  call reject_shape context ?
+  set next 0
+  set status invalid
+  return ok
+refused:
+  set next 0
+  set status nomem
+  return ok
+end
+
+proc vp56_resize in first:word invalid:word nomem:word status?:word ok = status err =
+  locals context:word next?:word
+  set context first
+pass:
+  call resize_one context invalid nomem next status ?
+  eq next 0 -> done more
+more:
+  set context next
+  drop next
+  drop status
+  jump pass
+done:
+  return ok
+end

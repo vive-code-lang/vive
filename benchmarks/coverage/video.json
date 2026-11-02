@@ -2456,5 +2456,65 @@
         "instructions"
       ]
     }
+  },
+  {
+    "source": "work/2026-10-31/vp6-decoder-f89-vp6-decoder, VP56 vector predictor",
+    "cases": [
+      "ffmpeg-vp56-vector-previous",
+      "ffmpeg-vp56-vector-golden"
+    ],
+    "id": "ffmpeg-port-vp56-vector",
+    "title": "Registered VP5/VP6 reference, model and vector-predictor decode",
+    "metrics": [
+      "resident wall and process CPU per decoded frame",
+      "retained packet and frame observations",
+      "complete decoded active bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp56-vector/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/registered.c",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-public-media.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-public-clock.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-native-capture.json"
+    ],
+    "scope": "Six public films reproduce every original packet-tape byte. Stock, repaired C, the previous model provider and both public compiler issuers decode twelve resident packets per film. Each qualification compares all output pixels and retained packet/frame ownership.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vp56-vector"
+      ]
+    }
+  },
+  {
+    "source": "work/2026-10-31/vp6-decoder-f89-vp6-decoder, VP56 vector predictor",
+    "cases": [
+      "ffmpeg-vp56-vector-previous",
+      "ffmpeg-vp56-vector-golden"
+    ],
+    "id": "ffmpeg-vp56-vector-instructions",
+    "title": "Registered VP5/VP6 predictor placement guest instructions",
+    "metrics": [
+      "guest instructions per packet",
+      "guest instructions by registered function",
+      "complete output pixels"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/vp56-vector/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-original-instructions.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-vector-public-instructions.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-native-capture.json"
+    ],
+    "scope": "Six original films contribute six packets each. The archival prior, caller-local and external programs run separately from stock, repaired C, previous and the two public Core issuers. Each program returns the same complete active pixels and retained ownership.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py",
+        "instructions"
+      ]
+    }
   }
 ]

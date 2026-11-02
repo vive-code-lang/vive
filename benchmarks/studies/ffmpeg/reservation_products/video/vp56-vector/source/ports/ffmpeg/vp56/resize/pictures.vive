@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private foreign trusted nounwind proc replace_pending c ff_vp56_picture_stage in context:word status?:word ok = status err =
+private foreign trusted nounwind proc has_pending c ff_vp56_picture_pending in context:word pending?:word ok = pending err =
+private foreign trusted nounwind proc clear_frame c ff_vp56_picture_unref in context:word slot:word ok = err =
+private foreign trusted nounwind proc swap_frames c ff_vp56_picture_swap in context:word first:word second:word ok = err =
+
+proc vp56_reference_ready in key:word previous:word invalid:word status?:word ok = status err =
+  locals available:word
+  or available key previous
+  select.eq status available 0 invalid 0
+  return ok
+end
+
+proc vp56_stage_reference in context:word key:word golden:word status?:word ok = status err =
+  locals refresh:word
+  or refresh key golden
+  eq refresh 0 -> unchanged stage
+unchanged:
+  set status 0
+  return ok
+stage:
+  call replace_pending context status ?
+  return ok
+end
+
+# Slots 0 and 1 hold the current and previous picture. A worker prepares the
+# new golden reference in slot 3 while the previously published golden is in 2.
+private proc finish_plane in context:word failed:word ok = err =
+  locals pending?:word
+  eq failed 0 -> commit discard
+discard:
+  call clear_frame context 3 ?
+  call clear_frame context 0 ?
+  return ok
+commit:
+  call has_pending context pending ?
+  eq pending 0 -> rotate publish
+publish:
+  call swap_frames context 3 2 ?
+  call clear_frame context 3 ?
+rotate:
+  call clear_frame context 1 ?
+  call swap_frames context 1 0 ?
+  return ok
+end
+
+proc vp56_publish_pictures in primary:word alpha:word dispatch:word color_result:word alpha_result:word discarded:word invalid:word status?:word ok = status err =
+  locals failed:word result:word
+  set result dispatch
+  lt result 0x8000000000000000 -> color finish
+color:
+  set result color_result
+  lt result 0x8000000000000000 -> second finish
+second:
+  set result alpha_result
+  lt result 0x8000000000000000 -> discarded_frame finish
+discarded_frame:
+  select.eq result discarded 0 0 invalid
+finish:
+  shr failed result 63
+  call finish_plane primary failed ?
+  eq alpha 0 -> done alpha_plane
+alpha_plane:
+  call finish_plane alpha failed ?
+done:
+  set status result
+  return ok
+end

@@ -1,0 +1,54 @@
+--- a/libavcodec/vp56.c
++++ b/libavcodec/vp56.c
+@@ -833,6 +833,8 @@
+     VP56Context *s = avctx->priv_data;
+     AVFrame *const p = s->frames[VP56_FRAME_CURRENT];
+     VP56PacketIntake in = { s, avpkt->data, avctx->pix_fmt == AV_PIX_FMT_YUVA420P };
++    VP56Model saved_models[2];
++    int can_fail_models;
+     int job_status[2] = { 0 };
+     int jobs, res, ret;
+ 
+@@ -841,11 +843,21 @@
+         return ret;
+ 
+     jobs = (avctx->pix_fmt == AV_PIX_FMT_YUVA420P) + 1;
++    /* A failing Huffman table must not advance either plane's adaptive model. */
++    can_fail_models = s->use_huffman || (jobs == 2 && s->alpha_context->use_huffman);
++    if (can_fail_models)
++        for (int i = 0; i < jobs; i++)
++            saved_models[i] = *(i ? s->alpha_context : s)->modelp;
++
+     s->discard_frame = 0;
+     ret = avctx->execute2(avctx, ff_vp56_decode_mbs, NULL, job_status, jobs);
+     ret = vp56_publish_references(s, jobs, ret, job_status);
+-    if (ret < 0)
++    if (ret < 0) {
++        if (can_fail_models)
++            for (int i = 0; i < jobs; i++)
++                *(i ? s->alpha_context : s)->modelp = saved_models[i];
+         return ret;
++    }
+ 
+     if ((res = av_frame_ref(rframe, p)) < 0)
+         return res;
+@@ -878,8 +890,9 @@
+         s->mb_type = VP56_MB_INTER_NOVEC_PF;
+     }
+ 
+-    if (s->parse_coeff_models(s))
+-        goto next;
++    int model_status = s->parse_coeff_models(s);
++    if (model_status < 0)
++        return model_status;
+ 
+     if (s->interlaced) {
+        s->frames[VP56_FRAME_CURRENT]->flags |= AV_FRAME_FLAG_INTERLACED;
+@@ -962,7 +975,6 @@
+     if (!damaged)
+         s->have_undamaged_frame = 1;
+ 
+-next:
+     if ((p->flags & AV_FRAME_FLAG_KEY) || s->golden_frame)
+         return av_frame_replace(s->frames[VP56_FRAME_PENDING], p);
+     return 0;

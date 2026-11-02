@@ -1,0 +1,97 @@
+{
+  "id": "vp56-vector",
+  "title": "VP56 registered motion-vector predictors",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "3f433cde7abe5cd8bcccbe35665674f33a2db9e5",
+      "files": [
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/vp56/resize/build.py",
+        "ports/ffmpeg/vp56/resize/descriptors.vive",
+        "ports/ffmpeg/vp56/resize/ffmpeg.patch",
+        "ports/ffmpeg/vp56/resize/grid.vive",
+        "ports/ffmpeg/vp56/resize/intake.patch",
+        "ports/ffmpeg/vp56/resize/intake.vive",
+        "ports/ffmpeg/vp56/resize/model-start.patch",
+        "ports/ffmpeg/vp56/resize/models.vive",
+        "ports/ffmpeg/vp56/resize/pictures.vive",
+        "ports/ffmpeg/vp56/resize/predictors.vive",
+        "ports/ffmpeg/vp56/resize/probabilities.vive",
+        "ports/ffmpeg/vp56/resize/reference.patch",
+        "ports/ffmpeg/vp56/resize/retry.patch",
+        "ports/ffmpeg/vp56/resize/vive_vp56_resize.h",
+        "ports/ffmpeg/vp56/resize/vp56_resize_root.h"
+      ],
+      "directory": "source"
+    },
+    "previous": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "d171b9245fd80939f29d17519daa0e225db8c268",
+      "files": [
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/vp56/resize/build.py",
+        "ports/ffmpeg/vp56/resize/descriptors.vive",
+        "ports/ffmpeg/vp56/resize/ffmpeg.patch",
+        "ports/ffmpeg/vp56/resize/grid.vive",
+        "ports/ffmpeg/vp56/resize/intake.patch",
+        "ports/ffmpeg/vp56/resize/intake.vive",
+        "ports/ffmpeg/vp56/resize/model-start.patch",
+        "ports/ffmpeg/vp56/resize/models.vive",
+        "ports/ffmpeg/vp56/resize/pictures.vive",
+        "ports/ffmpeg/vp56/resize/probabilities.vive",
+        "ports/ffmpeg/vp56/resize/reference.patch",
+        "ports/ffmpeg/vp56/resize/retry.patch",
+        "ports/ffmpeg/vp56/resize/vive_vp56_resize.h",
+        "ports/ffmpeg/vp56/resize/vp56_resize_root.h"
+      ],
+      "directory": "previous"
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "repaired": "repaired/ffmpeg",
+    "previous": "previous/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "inputs": {},
+  "arm_sources": {
+    "previous": "previous"
+  },
+  "arm_issuers": {
+    "previous": "after"
+  },
+  "packages": {
+    "vp56_resize": "CONFIG_LIBVIVE_VP56RESIZE"
+  },
+  "codec_objects": [
+    "vp5",
+    "vp6",
+    "vp56"
+  ],
+  "clients": {
+    "registered": "../vp6/registered.c"
+  },
+  "expanded_upstream": true,
+  "extra_upstream_flags": [
+    "--enable-decoder=vp5"
+  ],
+  "scope": "Decode real VP5/VP6 packet tapes through the shared VP56 registration and independently verify complete active pixels and retained packet/frame ownership.",
+  "upstream_repairs": [
+    "ports/ffmpeg/vp56/resize/retry.patch",
+    "ports/ffmpeg/vp56/resize/reference.patch",
+    "ports/ffmpeg/vp56/resize/intake.patch",
+    "ports/ffmpeg/vp56/resize/model-start.patch"
+  ],
+  "arm_packages": {
+    "repaired": []
+  },
+  "codec_headers": [
+    "vp56.h"
+  ]
+}

@@ -1,0 +1,25 @@
+source = "benchmarks/studies/ffmpeg/reservation_products/video/vp56-vector/source/ports/ffmpeg/vp56/resize/predictors.vive"
+source_builder = "source.py"
+legacy_storage = true
+procedure = "vp56_vector_predictors"
+description = "Search twelve motion-vector neighbors in the previous or golden reference picture of six registered VP5/VP6 films."
+evidence = "benchmarks/studies/ffmpeg/reservation_products/video/results/vp56-native-capture.json"
+
+[files]
+"ranges.hpp" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/ports/ffmpeg/video/video_common/ranges.rs"
+"vp56-vectors.tsv" = "benchmarks/cases/ports/ffmpeg/video/video_vp56_predictor/vp56-vectors.tsv"
+
+[[cases]]
+name = "ffmpeg-vp56-vector-previous"
+shape = "previous"
+unit = "search"
+units_per_call = 1
+probe_calls = 8192
+
+[[cases]]
+name = "ffmpeg-vp56-vector-golden"
+shape = "golden"
+unit = "search"
+units_per_call = 1
+probe_calls = 8192
