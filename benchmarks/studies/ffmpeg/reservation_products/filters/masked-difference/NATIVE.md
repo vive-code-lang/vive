@@ -29,6 +29,8 @@ The original zip takes its vectorizable loop when all sources cover the whole de
 
 On Xeon, the bounded clamp zip still takes 1.34–1.39 times the Rust control on the two short rows. The bounded threshold zip beats both native controls there. The full raw paired blocks include these residuals, all sixteen six-arm cases and all output checksums. [Paired row evidence](row-results.json.gz)
 
+The complete-row lowering and the partial-prefix lowering have separate Core issues. [Complete checked maps](https://github.com/vive-code-lang/vive/issues/216) · [Partial pixel prefixes](https://github.com/vive-code-lang/vive/issues/217)
+
 ## Run one row
 
 Prepare and check the selected native case with the benchmark CLI. Pass its build directory to the comparison driver. The first source-based run stages the historical compiler inputs and builds the two issuers. A prepared export directory can be reused for subsequent clocks. [Native benchmark setup](../../../../../README.md)
