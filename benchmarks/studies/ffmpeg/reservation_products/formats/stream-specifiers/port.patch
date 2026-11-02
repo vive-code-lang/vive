@@ -1,0 +1,1049 @@
+--- a/core/std/ascii.vive
++++ b/core/std/ascii.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ proc ascii_skip_space in src:bytes at:word next:word ok = err =
+   locals pos:word size:word c:word ctl:word
+@@ -15,7 +16,9 @@
+   return ok
+ end
+ 
+-private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
++# Read consecutive decimal digits. On overflow the cursor still advances
++# over every digit, and the value stays at the caller's upper bound.
++proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+   locals pos:word size:word c:word digit:word max_prefix:word last_digit:word n:word large:word
+   bytes.len size src
+   divmod max_prefix last_digit limit 10 ?
+@@ -32,8 +35,7 @@
+ decimal: mul n n 10
+   add n n digit
+   jump advance
+-clamp: eq saturate 0 -> refuse capped
+-capped: set n limit
++clamp: set n limit
+   set large 1
+ advance: add pos pos 1
+   jump loop
+@@ -42,18 +44,4 @@
+   set value n
+   set overflow large
+   return ok
+-refuse: return err
+ end
+-
+-# Consume the entire decimal field and report whether its value exceeded limit.
+-proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+-  call ascii_scan_uint src at limit 1 next value overflow ?
+-  return ok
+-end
+-
+-# Refuse at the first overflowing digit, leaving both outputs vacant.
+-proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
+-  locals overflow?:word
+-  call ascii_scan_uint src at limit 0 next value overflow ?
+-  return ok
+-end
+--- a/core/std/ascii_prefix.vive
++++ b/core/std/ascii_prefix.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ private proc prefix_view in src:bytes pattern:bytes fold:word yes:word ok = err =
+   locals n:word i:word a:word b:word delta:word letter:word left:word
+--- a/core/std/ascii_signed.vive
++++ b/core/std/ascii_signed.vive
+@@ -1,7 +1,8 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import ascii.vive
+ 
+-private proc ascii_radix_digit in byte:word value:word ok = err =
++# Map an ASCII digit or letter to its value in radix 2 through 36.
++proc ascii_radix_digit in byte:word value:word ok = err =
+   locals digit:word folded:word
+   sub digit byte 48
+   lt digit 10 -> decimal letter
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,16 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
++import storage
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -47,6 +36,31 @@
+   return ok
+ end
+ 
++# Find three big-endian bytes. Like byte_find, return the length if absent.
++proc byte_find_u24be in src:bytes start:word value:word at?:word ok = at err =
++  locals n:word room:word tail:word prefix:word seek:word hit?:word first:word pair:word
++  bytes.len n src
++  lt start n else absent
++  sub room n start
++  lt room 3 -> absent width
++width: lt value 0x1000000 else absent
++  and tail value 255
++  shr prefix value 8
++  add seek start 2
++find: call byte_find src seek tail hit ?
++  lt hit n else absent
++  sub first hit 2
++  bytes.read pair src first u16be ?
++  eq pair prefix -> found advance
++advance: add seek hit 1
++  drop hit
++  jump find
++found: set at first
++  return ok
++absent: set at n
++  return ok
++end
++
+ # Return the length after removing trailing copies of value.
+ proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+   locals n:word pos:word repeated:word lanes:word count:word
+@@ -74,3 +88,44 @@
+ done: set used n
+   return ok
+ end
++
++# Count strict unsigned byte comparisons eight at a time. Setting each lane's
++# high bit before subtraction keeps a borrow from reaching the next byte.
++proc byte_count_below in src:bytes threshold:word count?:word ok = count err =
++  locals n:word at:word room:word lanes:word low:word pattern:word group:word sum:word byte:word inc:word total:word
++  bytes.len n src
++  lt threshold 256 else every
++  and low threshold 127
++  mul pattern low 0x0101010101010101
++  set total 0
++  set at 0
++block: sub room n at
++  le 8 room else tail
++  bytes.read lanes src at u64le ?
++  or low lanes 0x8080808080808080
++  sub low low pattern
++  # A low threshold accepts only low input lanes whose difference lost its
++  # high bit. A high threshold also accepts every low input lane.
++  lt threshold 128 -> lower upper
++lower: or group low lanes
++  jump bits
++upper: and group low lanes
++bits: xor group group 0x8080808080808080
++  and group group 0x8080808080808080
++  shr group group 7
++  mul sum group 0x0101010101010101
++  shr sum sum 56
++  add total total sum
++  add at at 8
++  jump block
++tail: lt at n else done
++  bytes.load byte src at ?
++  select.lt inc byte threshold 1 0
++  add total total inc
++  add at at 1
++  jump tail
++done: set count total
++  return ok
++every: set count n
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -8,11 +9,13 @@
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=(), *, procedures=None, value_roots=(), inline_private=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
++        if source in inline_private:
++            trust.append('--inline-private')
+         for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+                                 value_roots=value_roots, grants=trust):
+             obj = c.with_suffix('.o')
+@@ -28,11 +31,9 @@
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +44,18 @@
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/build.py
+@@ -0,0 +1,27 @@
++"""Build stream specifier procedures shared by libavformat and FFTools."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++
++def library(out, native, cc, runtime):
++    out.mkdir(parents=True, exist_ok=True)
++    for name in ('stream_specifier.h', 'stream_specifier_common.h',
++                 'stream_specifier_cli.h', 'stream_specifier_format.h'):
++        copyfile(HERE / name, out / name)
++
++    predicates = ('stream_spec_media', 'stream_spec_usable')
++    local = [(HERE / 'scan.vive', ('stream_spec_format_step',), ()),
++             (HERE / 'match.vive', predicates, ()),
++             (HERE / 'simple.vive', ('stream_spec_simple',), ())]
++    embed_exports(out / 'stream_specifier_common.h', native, runtime,
++                  'VIVE_STREAM_SPEC_LOCAL', 'stream_specifier.h', local,
++                  value_roots=('stream_spec_format_step', *predicates, 'stream_spec_simple'),
++                  inline_private=[source for source, _, _ in local])
++
++    groups = [(HERE / 'scan.vive', ('stream_spec_step',), ()),
++              (HERE / 'match.vive', ('stream_spec_program_contains',), ())]
++    return archive_exports(out, native, runtime, cc, 'stream_specifier.h', 'libvive_stream_specifier.a',
++                           groups, value_roots=('stream_spec_step', 'stream_spec_program_contains'),
++                           inline_private=[source for source, _, _ in groups])
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/ffmpeg.patch
+@@ -0,0 +1,82 @@
++--- a/configure
+++++ b/configure
++@@ -194,2 +194,3 @@
++ 
+++  --enable-libvive-stream-specifier use checked FFTools and libavformat stream selection [no]
++   Also note that the following help text describes the purpose of the libraries
++@@ -2189,2 +2190,3 @@
++ # this list should be kept in linking order
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_stream_specifier"
++ LIBRARY_LIST="
++@@ -7206,2 +7208,4 @@
++ 
+++enabled libvive_stream_specifier && { require libvive_stream_specifier value-results/vive_stream_spec_step.h vive_stream_spec_step -lvive_stream_specifier;
+++                                     avformat_extralibs="$avformat_extralibs libvive_stream_specifier_extralibs"; }
++ check_lib libm math.h sin -lm
++--- a/fftools/cmdutils.c
+++++ b/fftools/cmdutils.c
++@@ -1009,4 +1009,7 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_STREAM_SPECIFIER
+++#include <stream_specifier_cli.h>
+++#else
++ int stream_specifier_parse(StreamSpecifier *ss, const char *spec,
++                            int allow_remainder, void *logctx)
++@@ -1223,4 +1226,5 @@
++     return ret;
++ }
+++#endif
++ 
++ unsigned stream_specifier_match(const StreamSpecifier *ss,
++@@ -1290,8 +1294,13 @@
++                                                p ? p->stream_index[i]   : i];
++ 
+++#if CONFIG_LIBVIVE_STREAM_SPECIFIER
+++        if (!ffss_media(ss->media_type, ss->no_apic, candidate))
+++            continue;
+++#else
++         if (ss->media_type != AVMEDIA_TYPE_UNKNOWN &&
++             (ss->media_type != candidate->codecpar->codec_type ||
++              (ss->no_apic && (candidate->disposition & AV_DISPOSITION_ATTACHED_PIC))))
++             continue;
+++#endif
++ 
++         if (ss->meta_key) {
++@@ -1305,4 +1314,8 @@
++         }
++ 
+++#if CONFIG_LIBVIVE_STREAM_SPECIFIER
+++        if (ss->usable_only && !ffss_usable(candidate, 0))
+++            continue;
+++#else
++         if (ss->usable_only) {
++             const AVCodecParameters *par = candidate->codecpar;
++@@ -1322,4 +1335,5 @@
++             }
++         }
+++#endif
++ 
++         if (ss->disposition &&
++--- a/libavformat/avformat.c
+++++ b/libavformat/avformat.c
++@@ -21,4 +21,5 @@
++ 
++ #include <math.h>
+++#include "config.h"
++ #include "libavutil/avassert.h"
++ #include "libavutil/avstring.h"
++@@ -444,4 +445,7 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_STREAM_SPECIFIER
+++#include <stream_specifier_format.h>
+++#else
++ /**
++  * Matches a stream specifier (but ignores requested index).
++@@ -661,4 +665,5 @@
++     return ret;
++ }
+++#endif
++ 
++ AVRational av_guess_sample_aspect_ratio(AVFormatContext *format, AVStream *stream, AVFrame *frame)
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/match.vive
+@@ -0,0 +1,53 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Port of FFmpeg's stream media, disposition and usability predicates.
++import storage
++
++proc stream_spec_media in requested:word no_pic:word actual:word attached:word yes?:word ok = yes err =
++  eq requested 0xffffffffffffffff -> hit type
++type: eq requested actual else miss
++  eq no_pic 0 -> hit apic
++apic: eq attached 0 -> hit miss
++hit: set yes 1
++  return ok
++miss: set yes 0
++  return ok
++end
++
++# FFTools permits an unassigned codec ID. The public format API requires a
++# known codec for its terminal "usable" selector.
++proc stream_spec_usable in media:word format:word width:word height:word rate:word channels:word codec:word library:word yes?:word ok = yes err =
++  eq library 0 -> type id
++id: eq codec 0 -> miss type
++type: eq media 0 -> video audio
++audio: eq media 1 -> sound other
++other: eq media 0xffffffffffffffff -> miss hit
++video: eq width 0 -> miss height_ok
++height_ok: eq height 0 -> miss fmt
++sound: eq rate 0 -> miss channels_ok
++channels_ok: eq channels 0 -> miss fmt
++fmt: eq format 0xffffffffffffffff -> miss hit
++hit: set yes 1
++  return ok
++miss: set yes 0
++  return ok
++end
++
++# AVProgram owns a contiguous array of unsigned stream indices. The registry
++# and its lifetime stay with libavformat. Search in its declared native order.
++proc stream_spec_program_contains in indices:bytes requested:word big_endian:word yes?:word ok = yes err =
++  locals n:word pos:word idx:word
++  bytes.len n indices
++  set pos 0
++next: lt pos n else miss
++  eq big_endian 0 -> little big
++little: bytes.read idx indices pos u32le ?
++  jump compare
++big: bytes.read idx indices pos u32be ?
++compare: eq idx requested -> hit advance
++advance: add pos pos 4
++  jump next
++hit: set yes 1
++  return ok
++miss: set yes 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/scan.vive
+@@ -0,0 +1,215 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Stream selection grammar from FFmpeg 8.1.1.
++import ../../../core/std/ascii_signed.vive
++import ../../../core/std/ascii_prefix.vive
++import ../../../core/std/byte_search.vive
++
++private proc alnum in c:word yes:word ok = err =
++  locals d:word
++  sub d c 48
++  lt d 10 -> hit letter
++letter: or d c 32
++  sub d d 97
++  select.lt yes d 26 1 0
++  return ok
++hit: set yes 1
++  return ok
++end
++
++# Both interfaces use the C17 strtol base-zero spelling for stream numbers.
++# ascii_signed handles the sign, value and saturation. The radix prefix alone
++# is not a hexadecimal number: its leading zero is then the only digit.
++private proc number in src:bytes at:word longbits:word next:word value:word large:word ok = err =
++  locals pos:word c:word radix:word word2:word end?:word n?:word over?:word
++  set pos at
++  call ascii_skip_space src at pos ?
++  bytes.load c src pos else decimal
++  eq c 43 -> sign minus
++minus: eq c 45 else prefix
++sign: add pos pos 1
++prefix: bytes.load c src pos else decimal
++  eq c 48 else decimal
++  bytes.read word2 src pos u16be else octal
++  or word2 word2 32
++  eq word2 0x3078 else octal
++  set radix 16
++  jump parse
++octal: set radix 8
++  jump parse
++decimal: set radix 10
++parse: call ascii_signed src at radix end n over ?
++  set next end
++  set value n
++  set large over
++  eq longbits 32 else done
++  lt 0x7fffffff n else done
++  lt n 0xffffffff80000000 else done
++  select.lt value n 0x8000000000000000 0x7fffffff 0xffffffff80000000
++  set large 1
++done: return ok
++end
++
++# Kinds and their numeric payload are declared in stream_specifier.h.
++# begin/end delimit the operand. A number with begin == end has no digits.
++private proc stream_spec_token in src:bytes at:word tools:word longbits:word kind?:word begin?:word end?:word value?:word overflow?:word ok = kind begin end value overflow err =
++  locals k:word pos:word stop:word v:word large:word c:word d:word yes:word n:word colon?:word
++  set k 0
++  set yes 0
++  set pos at
++  set stop at
++  set v 0
++  set large 0
++  bytes.load c src at else done
++  sub d c 48
++  lt d 10 -> index media
++index: set k 1
++  jump numeric
++media: eq c 118 -> video upper
++upper: eq c 86 -> strict_video audio
++audio: eq c 97 -> audio_type data
++data: eq c 100 -> data_type sub
++sub: eq c 115 -> sub_type attach
++attach: eq c 116 -> attach_type common
++video: set v 0
++  jump typed
++strict_video: set v 5
++  jump typed
++audio_type: set v 1
++  jump typed
++data_type: set v 2
++  jump typed
++sub_type: set v 3
++  jump typed
++attach_type: set v 4
++typed: add stop at 1
++  eq tools 0 -> type_ok next_byte
++next_byte: bytes.load d src stop else type_ok
++  call alnum d yes ?
++  eq yes 0 -> type_ok unknown
++type_ok: set k 2
++  jump done
++unknown: set stop at
++  set v 0
++common: eq c 35 -> hash prefix2
++hash: add pos at 1
++  set k 6
++  jump numeric
++prefix2: bytes.read d src at u16be else usable
++  eq d 0x703a -> program group
++group: eq d 0x673a -> group_type by_id
++by_id: eq d 0x693a -> stream_id meta
++meta: eq d 0x6d3a -> metadata usable
++program: add pos at 2
++  set k 3
++  jump numeric
++stream_id: add pos at 2
++  set k 6
++  jump numeric
++group_type: add pos at 2
++  set k 4
++  bytes.load d src pos else numeric
++  eq d 35 -> group_hash group_i
++group_hash: add pos pos 1
++  jump group_id
++group_i: bytes.read d src pos u16be else numeric
++  eq d 0x693a else numeric
++  add pos pos 2
++group_id: set k 5
++numeric: call number src pos longbits stop v large ?
++  jump done
++metadata: set k 7
++  add pos at 2
++  set stop pos
++  eq tools 0 else done
++  call byte_find src pos 58 colon ?
++  set stop colon
++  jump done
++usable: eq c 117 else disposition
++  add n at 1
++  bytes.load d src n else use_ok
++  eq tools 0 -> done maybe_use
++maybe_use: eq d 58 else done
++use_ok: set k 9
++  set stop n
++  jump done
++disposition: eq tools 0 -> done maybe_disp
++maybe_disp: call ascii_prefix src at "disp:" 0 yes ?
++  eq yes 0 -> done disp
++disp: set k 8
++  add pos at 5
++  set stop pos
++letters: bytes.load d src stop else done
++  call alnum d yes ?
++  eq yes 1 -> more separator
++separator: eq d 95 -> more plus
++plus: eq d 43 else done
++more: add stop stop 1
++  jump letters
++done: set kind k
++  set begin pos
++  set end stop
++  set value v
++  set overflow large
++  return ok
++end
++
++# Walk one rule of either public grammar. The owning adapter supplies only the
++# three FFTools fields needed to reject duplicate constraints. The next offset
++# consumes a separator only on nonterminal rules. FFTools reads the owned
++# metadata token from begin, using libavutil's av_get_token quoting and allocator.
++proc stream_spec_step in src:bytes at:word tools:word longbits:word typed:word listed:word disp:word kind?:word begin?:word end?:word next?:word value?:word overflow?:word issue?:word ok = kind begin end next value overflow issue err =
++  locals k?:word b?:word e?:word v?:word ov?:word n:word why:word c:word
++  call stream_spec_token src at tools longbits k b e v ov ?
++  set why 0
++  set n e
++  eq tools 0 -> library cli
++cli: eq k 2 -> cli_type cli_list
++cli_type: eq typed 0 -> advance duplicate_type
++duplicate_type: set why 1
++  jump done
++cli_list: le 3 k else advance
++  le k 6 else cli_disp
++  eq listed 0 -> number_ok duplicate_list
++duplicate_list: set why 2
++  jump done
++number_ok: eq b e -> absent advance
++cli_disp: eq k 8 else advance
++  eq disp 0 -> advance duplicate_disp
++duplicate_disp: set why 3
++  jump done
++library: eq k 0 -> invalid library_number
++library_number: le 3 k else library_tail
++  le k 6 else library_tail
++  eq b e -> absent library_tail
++library_tail: eq k 1 -> exact lib_id
++lib_id: eq k 6 -> exact advance
++exact: bytes.load c src e else done
++invalid: set why 5
++  jump done
++absent: set why 4
++  jump done
++advance: eq k 2 -> separator prog
++prog: eq k 3 -> separator group
++group: eq k 4 -> separator gid
++gid: eq k 5 -> separator flags
++flags: eq k 8 else done
++separator: bytes.load c src e else done
++  eq c 58 -> skip strict
++strict: eq tools 0 -> invalid done
++skip: add n e 1
++done: set kind k
++  set begin b
++  set end e
++  set next n
++  set value v
++  set overflow ov
++  set issue why
++  return ok
++end
++
++# Statically select the public grammar inside libavformat. Keep the ordinary
++# command-line stateful entry available to FFTools.
++proc stream_spec_format_step in src:bytes at:word width:word kind?:word begin?:word end?:word next?:word value?:word overflow?:word issue?:word ok = kind begin end next value overflow issue err =
++  call stream_spec_step src at 0 width 0 0 0 kind begin end next value overflow issue ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/simple.vive
+@@ -0,0 +1,38 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import scan.vive
++
++# Classify a short public selector using the same grammar as the general path.
++# Media-only and media-plus-ordinal can then walk the registry without parsing
++# again for each candidate. Other selectors fall through to the full matcher.
++proc stream_spec_simple in src:bytes mode?:word media?:word index?:word ok = mode media index err =
++  locals kind?:word next?:word value?:word issue?:word second?:word index_value?:word second_issue?:word
++  locals type:word size:word action:word rank:word
++  set action 0
++  set type 0
++  set rank 0
++  bytes.len size src
++  call stream_spec_step src 0 0 64 0 0 0 kind _ _ next value _ issue ?
++  eq issue 0 else done
++  eq kind 1 -> absolute typed
++absolute: set action 1
++  set rank value
++  jump done
++typed: eq kind 2 -> type usable
++type: set type value
++  eq next size -> media_only ordinal
++media_only: set action 2
++  jump done
++ordinal:
++  call stream_spec_step src next 0 64 0 0 0 second _ _ _ index_value _ second_issue ?
++  eq second_issue 0 else done
++  eq second 1 else done
++  set action 3
++  set rank index_value
++  jump done
++usable: eq kind 9 else done
++  set action 4
++done: set mode action
++  set media type
++  set index rank
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/stream_specifier.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_STREAM_SPECIFIER_H
++#define VIVE_STREAM_SPECIFIER_H
++
++enum SSAtom {
++    SS_NONE, SS_INDEX, SS_TYPE, SS_PROGRAM, SS_GROUP_INDEX, SS_GROUP_ID,
++    SS_STREAM_ID, SS_METADATA, SS_DISPOSITION, SS_USABLE
++};
++enum SSIssue {
++    SS_OK, SS_DUP_TYPE, SS_DUP_LIST, SS_DUP_DISPOSITION, SS_MISSING_NUMBER, SS_INVALID
++};
++
++enum SSSelection {
++    SS_GENERAL, SS_ABSOLUTE, SS_MEDIA, SS_MEDIA_ORDINAL, SS_ONLY_USABLE
++};
++enum { SS_VIDEO_WITHOUT_ATTACHED_PICTURES = 5 };
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/stream_specifier_cli.h
+@@ -0,0 +1,138 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Included in fftools/cmdutils.c next to StreamSpecifier's owning destructor. */
++#include <stream_specifier_common.h>
++#include <value-results/vive_stream_spec_step.h>
++
++int stream_specifier_parse(StreamSpecifier *ss, const char *spec,
++                           int allow_remainder, void *logctx)
++{
++    const char *start = spec;
++    size_t len = strlen(spec);
++    int ret = AVERROR(EINVAL);
++
++    memset(ss, 0, sizeof(*ss));
++    ss->idx         = -1;
++    ss->media_type  = AVMEDIA_TYPE_UNKNOWN;
++    ss->stream_list = STREAM_LIST_ALL;
++    av_log(logctx, AV_LOG_TRACE, "Parsing stream specifier: %s\n", spec);
++
++    while (*spec) {
++        struct vive_stream_spec_step_result t =
++            vive_stream_spec_step((const uint8_t *)start, len, spec - start, 1, CHAR_BIT * sizeof(long),
++                                  ss->media_type != AVMEDIA_TYPE_UNKNOWN,
++                                  ss->stream_list != STREAM_LIST_ALL, ss->disposition);
++        const char *begin = start + t.out_begin, *end = start + t.out_end;
++
++        switch (t.out_issue) {
++        case SS_DUP_TYPE:
++            av_log(logctx, AV_LOG_ERROR, "Stream type specified multiple times\n");
++            goto fail;
++        case SS_DUP_LIST:
++            av_log(logctx, AV_LOG_ERROR,
++                   "Cannot combine multiple program/group designators in a single stream specifier");
++            goto fail;
++        case SS_DUP_DISPOSITION:
++            av_log(logctx, AV_LOG_ERROR, "Multiple disposition specifiers\n");
++            goto fail;
++        case SS_MISSING_NUMBER:
++            av_log(logctx, AV_LOG_ERROR, "Expected %s, got: %s\n",
++                   t.out_kind == SS_PROGRAM ? "program ID" :
++                   t.out_kind == SS_STREAM_ID ? "stream ID" : "stream group idx/ID", begin);
++            goto fail;
++        }
++        if (t.out_overflow)
++            errno = ERANGE;
++        switch (t.out_kind) {
++        case SS_NONE:
++            goto tail;
++        case SS_INDEX:
++            ss->idx = t.out_value;
++            spec = end;
++            av_log(logctx, AV_LOG_TRACE, "Parsed index: %d; remainder: %s\n", ss->idx, spec);
++            goto tail;
++        case SS_TYPE:
++            ss->no_apic = t.out_value == SS_VIDEO_WITHOUT_ATTACHED_PICTURES;
++            ss->media_type = ss->no_apic ? AVMEDIA_TYPE_VIDEO : (enum AVMediaType)t.out_value;
++            av_log(logctx, AV_LOG_TRACE, "Parsed media type: %s; remainder: %s\n",
++                   av_get_media_type_string(ss->media_type), end);
++            break;
++        case SS_GROUP_INDEX:
++        case SS_GROUP_ID:
++            ss->stream_list = t.out_kind == SS_GROUP_ID ? STREAM_LIST_GROUP_ID : STREAM_LIST_GROUP_IDX;
++            ss->list_id = t.out_value;
++            av_log(logctx, AV_LOG_TRACE, "Parsed stream group %s: %"PRId64"; remainder: %s\n",
++                   ss->stream_list == STREAM_LIST_GROUP_ID ? "ID" : "index", ss->list_id, end);
++            break;
++        case SS_PROGRAM:
++            ss->stream_list = STREAM_LIST_PROGRAM;
++            ss->list_id = t.out_value;
++            av_log(logctx, AV_LOG_TRACE, "Parsed program ID: %"PRId64"; remainder: %s\n",
++                   ss->list_id, end);
++            break;
++        case SS_STREAM_ID:
++            ss->stream_list = STREAM_LIST_STREAM_ID;
++            ss->list_id = t.out_value;
++            spec = end;
++            av_log(logctx, AV_LOG_TRACE, "Parsed stream ID: %"PRId64"; remainder: %s\n",
++                   ss->list_id, spec);
++            goto tail;
++        case SS_METADATA:
++            spec = begin;
++            if (!(ss->meta_key = av_get_token(&spec, ":"))) {
++                ret = AVERROR(ENOMEM);
++                goto fail;
++            }
++            if (*spec == ':') {
++                spec++;
++                if (!(ss->meta_val = av_get_token(&spec, ":"))) {
++                    ret = AVERROR(ENOMEM);
++                    goto fail;
++                }
++            }
++            av_log(logctx, AV_LOG_TRACE, "Parsed metadata: %s:%s; remainder: %s",
++                   ss->meta_key, ss->meta_val ? ss->meta_val : "<any value>", spec);
++            goto tail;
++        case SS_DISPOSITION: {
++            const AVClass *st_class = av_stream_get_class();
++            const AVOption *o = av_opt_find(&st_class, "disposition", NULL, 0, AV_OPT_SEARCH_FAKE_OBJ);
++            char *disp = av_strndup(begin, end - begin);
++            if (!disp) {
++                ret = AVERROR(ENOMEM);
++                goto fail;
++            }
++            ret = av_opt_eval_flags(&st_class, o, disp, &ss->disposition);
++            av_free(disp);
++            if (ret < 0) {
++                av_log(logctx, AV_LOG_ERROR, "Invalid disposition specifier\n");
++                goto fail;
++            }
++            ret = AVERROR(EINVAL);
++            av_log(logctx, AV_LOG_TRACE, "Parsed disposition: 0x%x; remainder: %s\n",
++                   ss->disposition, end);
++            break;
++        }
++        case SS_USABLE:
++            ss->usable_only = 1;
++            spec = end;
++            av_log(logctx, AV_LOG_ERROR, "Parsed 'usable only'\n");
++            goto tail;
++        }
++        spec = start + t.out_next;
++    }
++
++tail:
++    if (*spec) {
++        if (!allow_remainder) {
++            av_log(logctx, AV_LOG_ERROR, "Trailing garbage at the end of a stream specifier: %s\n", spec);
++            goto fail;
++        }
++        if (*spec == ':')
++            spec++;
++        if (!(ss->remainder = av_strdup(spec)))
++            goto fail;
++    }
++    return 0;
++fail:
++    stream_specifier_uninit(ss);
++    return ret;
++}
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/stream_specifier_common.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_STREAM_SPECIFIER_COMMON_H
++#define VIVE_STREAM_SPECIFIER_COMMON_H
++
++#include <errno.h>
++#include <limits.h>
++#include <stream_specifier.h>
++#include VIVE_STREAM_SPEC_LOCAL
++
++static int ffss_media(enum AVMediaType requested, int no_pic, const AVStream *st)
++{
++    return vive_stream_spec_media((int)requested, no_pic, (int)st->codecpar->codec_type,
++                                  !!(st->disposition & AV_DISPOSITION_ATTACHED_PIC)).out_yes;
++}
++
++static int ffss_usable(const AVStream *st, int library)
++{
++    const AVCodecParameters *p = st->codecpar;
++    return vive_stream_spec_usable((int)p->codec_type, p->format, p->width, p->height,
++                                   p->sample_rate, p->ch_layout.nb_channels,
++                                   p->codec_id, library).out_yes;
++}
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/stream_specifier/stream_specifier_format.h
+@@ -0,0 +1,182 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/* Included in libavformat/avformat.c. All selected streams, groups and
++ * programs remain borrowed from the AVFormatContext for this call. */
++#include <stream_specifier_common.h>
++#include <value-results/vive_stream_spec_program_contains.h>
++
++typedef struct FFSSSelection {
++    const char          *ordinal;
++    int                  index;
++    const AVStreamGroup *group;
++    const AVProgram     *program;
++} FFSSSelection;
++
++/* Ordinal lookup revisits the same immutable specifier for each candidate.
++ * Cache its leading atoms on the stack. Arbitrary longer chains still use
++ * the same checked scanner and never allocate merely to select a stream. */
++typedef struct vive_stream_spec_format_step_result FFSSAtom;
++
++typedef struct FFSSCache {
++    unsigned count;
++    FFSSAtom steps[2];
++} FFSSCache;
++
++static av_always_inline FFSSAtom ffss_atom(const char *start, size_t len, const char *spec)
++{
++    return vive_stream_spec_format_step((const uint8_t *)start, len, spec - start, CHAR_BIT * sizeof(long));
++}
++
++static int ffss_format_match(const AVFormatContext *s, const AVStream *st,
++                             const char *start, size_t len, const char *stop,
++                             FFSSSelection *selection, FFSSCache *cache)
++{
++    const char *spec = start;
++    unsigned atom = 0;
++    int match = 1;
++    while (*spec && spec != stop) {
++        FFSSAtom current;
++        const FFSSAtom *t;
++        if (atom < FF_ARRAY_ELEMS(cache->steps)) {
++            if (atom == cache->count)
++                cache->steps[cache->count++] = ffss_atom(start, len, spec);
++            t = &cache->steps[atom++];
++        } else {
++            current = ffss_atom(start, len, spec);
++            t = &current;
++        }
++        if (t->out_overflow)
++            errno = ERANGE;
++        if (t->out_issue)
++            return AVERROR(EINVAL);
++        switch (t->out_kind) {
++        case SS_INDEX:
++            selection->ordinal = spec;
++            selection->index = t->out_value;
++            return match;
++        case SS_TYPE:
++            match &= ffss_media(t->out_value == SS_VIDEO_WITHOUT_ATTACHED_PICTURES ? AVMEDIA_TYPE_VIDEO : (enum AVMediaType)t->out_value,
++                                t->out_value == SS_VIDEO_WITHOUT_ATTACHED_PICTURES, st);
++            break;
++        case SS_GROUP_INDEX:
++        case SS_GROUP_ID: {
++            const AVStreamGroup *group = NULL;
++            if (!match)
++                break;
++            if (t->out_kind == SS_GROUP_ID) {
++                if ((int64_t)t->out_value > 0) {
++                    for (unsigned i = 0; i < s->nb_stream_groups; i++) {
++                        if (s->stream_groups[i]->id == t->out_value) {
++                            group = s->stream_groups[i];
++                            break;
++                        }
++                    }
++                }
++            } else if (t->out_value < s->nb_stream_groups) {
++                group = s->stream_groups[t->out_value];
++            }
++            if (!group)
++                return AVERROR(EINVAL);
++            match = 0;
++            for (unsigned j = 0; j < group->nb_streams; j++) {
++                if (st->index == group->streams[j]->index) {
++                    match = 1;
++                    if (selection)
++                        selection->group = group;
++                    break;
++                }
++            }
++            break;
++        }
++        case SS_PROGRAM:
++            if (match) {
++                match = 0;
++                for (unsigned i = 0; i < s->nb_programs; i++) {
++                    const AVProgram *p = s->programs[i];
++                    if (p->id == (int)t->out_value &&
++                        vive_stream_spec_program_contains((const uint8_t *)p->stream_index,
++                            p->nb_stream_indexes * sizeof(*p->stream_index), st->index, HAVE_BIGENDIAN).out_yes) {
++                        match = 1;
++                        if (selection)
++                            selection->program = p;
++                        break;
++                    }
++                }
++            }
++            break;
++        case SS_STREAM_ID:
++            return match && st->id == (int)t->out_value;
++        case SS_METADATA: {
++            const char *key = start + t->out_begin;
++            const char *val = start + t->out_end;
++            const AVDictionaryEntry *entry;
++            char *owned;
++            if (!match)
++                return 0;
++            owned = *val ? av_strndup(key, val - key) : av_strdup(key);
++            if (!owned)
++                return AVERROR(ENOMEM);
++            entry = av_dict_get(st->metadata, owned, NULL, 0);
++            av_free(owned);
++            return entry && (!*val || !strcmp(entry->value, val + 1));
++        }
++        case SS_USABLE:
++            return match && ffss_usable(st, 1);
++        }
++        spec = start + t->out_next;
++    }
++    return match;
++}
++
++int avformat_match_stream_specifier(AVFormatContext *s, AVStream *st, const char *spec)
++{
++    size_t len = strlen(spec);
++    FFSSSelection seq = { 0 };
++    FFSSCache cache;
++    int ret, nb_streams;
++    if (!len)
++        return 1;
++    if (len <= 3) {
++        struct vive_stream_spec_simple_result sel = vive_stream_spec_simple((const uint8_t *)spec, len);
++        enum AVMediaType type = sel.out_media == SS_VIDEO_WITHOUT_ATTACHED_PICTURES ? AVMEDIA_TYPE_VIDEO : (enum AVMediaType)sel.out_media;
++        if (sel.out_mode == SS_ABSOLUTE)
++            return st->index == (int)sel.out_index;
++        if (sel.out_mode == SS_MEDIA)
++            return ffss_media(type, sel.out_media == SS_VIDEO_WITHOUT_ATTACHED_PICTURES, st);
++        if (sel.out_mode == SS_MEDIA_ORDINAL) {
++            unsigned rank = sel.out_index;
++            for (unsigned i = 0; i < s->nb_streams; i++)
++                if (ffss_media(type, sel.out_media == SS_VIDEO_WITHOUT_ATTACHED_PICTURES, s->streams[i]) && rank-- == 0)
++                    return st == s->streams[i];
++            return 0;
++        }
++        if (sel.out_mode == SS_ONLY_USABLE)
++            return ffss_usable(st, 1);
++    }
++    cache.count = 0;
++    ret = ffss_format_match(s, st, spec, len, NULL, &seq, &cache);
++    if (ret < 0)
++        goto error;
++    if (!seq.ordinal)
++        return ret;
++    if (seq.ordinal == spec)
++        return seq.index == st->index;
++
++    nb_streams = seq.group ? seq.group->nb_streams :
++                     seq.program ? seq.program->nb_stream_indexes : s->nb_streams;
++    for (int i = 0; i < nb_streams && seq.index >= 0; i++) {
++        unsigned idx = seq.group ? seq.group->streams[i]->index :
++                       seq.program ? seq.program->stream_index[i] : i;
++        const AVStream *candidate = s->streams[idx];
++        ret = ffss_format_match(s, candidate, spec, len, seq.ordinal, NULL, &cache);
++        if (ret < 0)
++            goto error;
++        if (ret > 0 && seq.index-- == 0 && candidate == st)
++            return 1;
++    }
++    return 0;
++
++error:
++    if (ret == AVERROR(EINVAL))
++        av_log(s, AV_LOG_ERROR, "Invalid stream specifier: %s.\n", spec);
++    return ret;
++}

@@ -141,5 +141,34 @@
         "git-filter-packets"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-stream-specifiers",
+    "source": "3959f7dfb8b2740f94f96a73eaa5238c3e2411f1:ports/ffmpeg/stream_specifier/scan.vive",
+    "title": "Registered AVFormat and FFTools stream selectors on API and whole-command workloads",
+    "metrics": [
+      "public_matcher_ns",
+      "fftools_matcher_ns",
+      "process_wall_ns",
+      "process_cpu_ns",
+      "complete_packet_csv",
+      "complete_framecrc"
+    ],
+    "evidence": [
+      "3959f7dfb8b2740f94f96a73eaa5238c3e2411f1:ports/ffmpeg/stream_specifier/scan.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/stream-specifiers/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/stream-specifiers/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/stream-specifiers/stream-specifiers-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original 11-stream context, three programs and three stream groups exercise six timed selectors. Qualification records every public and FFTools result over the original grammar corpus. Separate FFmpeg and FFprobe processes select audio from the original three-stream Matroska movie and its 64-stream remux. Complete framecrc and packet CSV are compared across two real SDK origins. Original FFTools allocation refusals and SDL display were conformance observations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-stream-specifiers"
+      ]
+    }
   }
 ]
