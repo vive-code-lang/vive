@@ -1,0 +1,1166 @@
+{
+  "call-sharing": {
+    "source": "docs/spec/results/surface-call-sharing.json",
+    "classification": "archived Linux measurements at one and eight call sites",
+    "rows": [
+      {
+        "calls": 1,
+        "strategy": "inline",
+        "compiler": "clang",
+        "optimization": "O2",
+        "core_bytes": 1434,
+        "generated_c_bytes": 3013,
+        "object_bytes": 1048,
+        "object_text_bytes": 35,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 1,
+        "strategy": "inline",
+        "compiler": "clang",
+        "optimization": "Os",
+        "core_bytes": 1434,
+        "generated_c_bytes": 3013,
+        "object_bytes": 1056,
+        "object_text_bytes": 44,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 1,
+        "strategy": "shared",
+        "compiler": "clang",
+        "optimization": "O2",
+        "core_bytes": 1548,
+        "generated_c_bytes": 3252,
+        "object_bytes": 1048,
+        "object_text_bytes": 35,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 1,
+        "strategy": "shared",
+        "compiler": "clang",
+        "optimization": "Os",
+        "core_bytes": 1548,
+        "generated_c_bytes": 3252,
+        "object_bytes": 1056,
+        "object_text_bytes": 44,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 8,
+        "strategy": "inline",
+        "compiler": "clang",
+        "optimization": "O2",
+        "core_bytes": 9134,
+        "generated_c_bytes": 19412,
+        "object_bytes": 1048,
+        "object_text_bytes": 36,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 8,
+        "strategy": "inline",
+        "compiler": "clang",
+        "optimization": "Os",
+        "core_bytes": 9134,
+        "generated_c_bytes": 19412,
+        "object_bytes": 1488,
+        "object_text_bytes": 479,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 8,
+        "strategy": "shared",
+        "compiler": "clang",
+        "optimization": "O2",
+        "core_bytes": 3965,
+        "generated_c_bytes": 8071,
+        "object_bytes": 1048,
+        "object_text_bytes": 36,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 8,
+        "strategy": "shared",
+        "compiler": "clang",
+        "optimization": "Os",
+        "core_bytes": 3965,
+        "generated_c_bytes": 8071,
+        "object_bytes": 1480,
+        "object_text_bytes": 468,
+        "linked_driver_bytes": 14376
+      },
+      {
+        "calls": 1,
+        "strategy": "inline",
+        "compiler": "gcc",
+        "optimization": "O2",
+        "core_bytes": 1434,
+        "generated_c_bytes": 3013,
+        "object_bytes": 1360,
+        "object_text_bytes": 67,
+        "linked_driver_bytes": 14360
+      },
+      {
+        "calls": 1,
+        "strategy": "inline",
+        "compiler": "gcc",
+        "optimization": "Os",
+        "core_bytes": 1434,
+        "generated_c_bytes": 3013,
+        "object_bytes": 1344,
+        "object_text_bytes": 50,
+        "linked_driver_bytes": 14360
+      },
+      {
+        "calls": 1,
+        "strategy": "shared",
+        "compiler": "gcc",
+        "optimization": "O2",
+        "core_bytes": 1548,
+        "generated_c_bytes": 3252,
+        "object_bytes": 1360,
+        "object_text_bytes": 67,
+        "linked_driver_bytes": 14360
+      },
+      {
+        "calls": 1,
+        "strategy": "shared",
+        "compiler": "gcc",
+        "optimization": "Os",
+        "core_bytes": 1548,
+        "generated_c_bytes": 3252,
+        "object_bytes": 1344,
+        "object_text_bytes": 50,
+        "linked_driver_bytes": 14360
+      },
+      {
+        "calls": 8,
+        "strategy": "inline",
+        "compiler": "gcc",
+        "optimization": "O2",
+        "core_bytes": 9134,
+        "generated_c_bytes": 19412,
+        "object_bytes": 1880,
+        "object_text_bytes": 581,
+        "linked_driver_bytes": 14360
+      },
+      {
+        "calls": 8,
+        "strategy": "inline",
+        "compiler": "gcc",
+        "optimization": "Os",
+        "core_bytes": 9134,
+        "generated_c_bytes": 19412,
+        "object_bytes": 1832,
+        "object_text_bytes": 533,
+        "linked_driver_bytes": 14360
+      },
+      {
+        "calls": 8,
+        "strategy": "shared",
+        "compiler": "gcc",
+        "optimization": "O2",
+        "core_bytes": 3965,
+        "generated_c_bytes": 8071,
+        "object_bytes": 2368,
+        "object_text_bytes": 604,
+        "linked_driver_bytes": 14360
+      },
+      {
+        "calls": 8,
+        "strategy": "shared",
+        "compiler": "gcc",
+        "optimization": "Os",
+        "core_bytes": 3965,
+        "generated_c_bytes": 8071,
+        "object_bytes": 2368,
+        "object_text_bytes": 525,
+        "linked_driver_bytes": 14360
+      }
+    ]
+  },
+  "public-exports": {
+    "classification": "archived per-entry objects and shared libraries, grouped by original treatment",
+    "records": [
+      {
+        "source": "docs/research/results/export-groups/public-costs.json",
+        "source_revision": "90874081102d3a8cd4e885dcbb7007e0af6af4ba",
+        "core_revision": "7d2c2708b9d3e6176f108a540abfccfe109b8442",
+        "rows": [
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "source": "docs/research/results/export-groups/public-costs-deferred.json",
+        "source_revision": "a0f787fa320246848a729877a81c6431471354ec",
+        "core_revision": "7d2c2708b9d3e6176f108a540abfccfe109b8442",
+        "rows": [
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "separate",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "group",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "separate",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "group",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "source": "docs/research/results/export-groups/dispatch-paired.json",
+        "source_revision": "07d72b8a95d5e058b96ba66e60d03017cd314c8f",
+        "core_revision": "7d2c2708b9d3e6176f108a540abfccfe109b8442",
+        "rows": [
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "before",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "before",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "before",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "before",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "after",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "after",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "after",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "inline",
+            "treatment": "after",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "before",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "before",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "before",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "before",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "after",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "after",
+            "entry": "small",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "after",
+            "entry": "doubled",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "plain",
+            "calls": "shared",
+            "treatment": "after",
+            "entry": "classify",
+            "observations": [
+              {
+                "object_bytes": 1016,
+                "shared_bytes": 14672,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "before",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "before",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "after",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "inline",
+            "treatment": "after",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "before",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "before",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "after",
+            "entry": "square",
+            "observations": [
+              {
+                "object_bytes": 960,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          },
+          {
+            "family": "modules",
+            "calls": "shared",
+            "treatment": "after",
+            "entry": "next",
+            "observations": [
+              {
+                "object_bytes": 952,
+                "shared_bytes": 14664,
+                "count": 9
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "provider-tool": {
+    "classification": "archived installed declarations executable comparison",
+    "source": "docs/research/results/provider-bound-edits/compiled/binary-delta.json",
+    "record": {
+      "before": {
+        "source_and_tools": "f6d33b76dc40e813a66fa8d11d2948b9dbd874ba",
+        "path": "$VIVE_ROOT/core/.lake/build/bin/declarations",
+        "bytes": 30603472,
+        "size": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n25604734\t  57360\t 222529\t25884623\t18af7cf\t$VIVE_ROOT/core/.lake/build/bin/declarations\n",
+        "scope": "Existing native declaration tool before proposed snapshot flags. Plain executable bytes; no complete dependency, compressed package or application deployment claim."
+      },
+      "after": {
+        "source_and_tools": "2ff9ccb29a08845bc88cd768e491eed3b8800f2d",
+        "bytes": 30637512,
+        "size": "   text\t   data\t    bss\t    dec\t    hex\tfilename\n25636142\t  57360\t 222593\t25916095\t18b72bf\t$VIVE_ROOT/core/.lake/build/bin/declarations\n"
+      },
+      "delta_bytes": 34040,
+      "scope": "Existing developer executable only; no complete dependency or application deployment claim."
+    }
+  }
+}

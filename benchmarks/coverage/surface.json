@@ -267,10 +267,12 @@
       "docs/research/results/lexical-operation-source-counts.json",
       "docs/research/results/staged-operation-source-counts.json",
       "docs/research/results/borrowed-byte-calls/syntax/source-counts.json",
-      "docs/research/results/borrowed-byte-calls/header-source-counts.json"
+      "docs/research/results/borrowed-byte-calls/header-source-counts.json",
+      "docs/spec/results/surface-resource-reuse-source.json",
+      "docs/spec/results/surface-opaque-resource-source.json"
     ],
     "cases": [],
-    "scope": "Recount whole current files with both historical tokenizers for scalar tasks, nested resources, checked vectors, operation continuations, direct/staged reads, AV1 wrappers and module fan-out. Shared dependencies count once where they belong to the authored arm.",
+    "scope": "Recount whole current files with both historical tokenizers for scalar tasks, nested resources, checked vectors, operation continuations, direct/staged reads, AV1 wrappers and module fan-out. Shared dependencies count once where they belong to the authored arm. Recount each shared and client file in the original opaque-resource and reusable-collection inventories.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -695,6 +697,90 @@
         "python3",
         "benchmarks/studies/surface/run.py",
         "context-delivery"
+      ]
+    }
+  },
+  {
+    "id": "surface-call-sharing-artifacts",
+    "source": "c7d3bd5b6:surface/tests/call_sharing.py",
+    "title": "Private-call sharing through the common linked ELF driver",
+    "metrics": [
+      "core_bytes",
+      "generated_c_bytes",
+      "object_bytes",
+      "object_text_bytes",
+      "linked_driver_bytes"
+    ],
+    "evidence": [
+      "docs/spec/results/surface-call-sharing.json",
+      "surface/tests/call_sharing.py",
+      "benchmarks/studies/surface/artifacts/README.md",
+      "benchmarks/studies/surface/artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Run the original one- and eight-site private helper through inline and shared Surface lowering, Core reference and both GCC/Clang O2 and Os common-driver ELFs. Preserve the original .text section sum separately from the relocatable and complete linked file sizes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/artifacts/run.py",
+        "call-sharing"
+      ]
+    }
+  },
+  {
+    "id": "surface-public-export-artifacts",
+    "source": "908740811:surface/tests/export-groups/costs.py",
+    "title": "Per-entry object and shared-library sizes for public export groups",
+    "metrics": [
+      "generated_c_bytes",
+      "object_bytes",
+      "shared_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/export-groups/public-costs.json",
+      "docs/research/results/export-groups/public-costs-deferred.json",
+      "docs/research/results/export-groups/dispatch-paired.json",
+      "benchmarks/studies/surface/artifacts/README.md",
+      "benchmarks/studies/surface/artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Use the original plain and imported export groups under eager and deferred public frontends and the dispatch change. Compile and link each selected entry separately with the original checked Core issuer. Compare native output with independent fixture vectors.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/artifacts/run.py",
+        "public-exports"
+      ]
+    }
+  },
+  {
+    "id": "surface-provider-declaration-size",
+    "source": "2ff9ccb29:core/Vive/Values/Declarations/Projection.lean",
+    "title": "Installed declaration-query executable before and after source-bound queries",
+    "metrics": [
+      "executable_bytes",
+      "elf_text_bytes",
+      "elf_data_bytes",
+      "elf_bss_bytes",
+      "delta_bytes"
+    ],
+    "evidence": [
+      "docs/research/results/provider-bound-edits/compiled/binary-delta.json",
+      "docs/research/results/provider-bound-edits/compiled/compiled-matched.json",
+      "surface/authoring/provider-edits/COMPILED.md",
+      "benchmarks/studies/surface/artifacts/README.md",
+      "benchmarks/studies/surface/artifacts/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Build the original f6d33b76d and 2ff9ccb29 declaration-query executables, measure their installed ELF files and exercise the common checked ticket/file declaration queries and the added source snapshot flags.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/surface/artifacts/run.py",
+        "provider-tool"
       ]
     }
   }

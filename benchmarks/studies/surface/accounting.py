@@ -30,6 +30,10 @@ def authoring(root, directory, args):
     for stem in ('vector', 'collection-instance'):
         record = read(results/f'surface-{stem}-counts.json')
         cases[stem] = {arm:[root/path for path in paths] for arm,paths in record['authored_paths'].items()}
+    for stem in ('resource-reuse-source', 'opaque-resource-source'):
+        record = read(results/f'surface-{stem}.json')
+        files = record['counts']['cl100k_base']['files']
+        cases[stem] = {path: [root/path] for path in files}
     # Preserve both authored clients and adapters in the operation comparison.
     for stem in ('operation-body', 'operation-continuation'):
         record = read(results/f'surface-{stem}-counts.json')
