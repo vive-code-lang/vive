@@ -218,6 +218,19 @@ def mixed_accesses():
                 out = int.from_bytes(data[index:index+4], "little") if guard >= 4 and room >= 4 else None
             yield name, data[:size], index, tag, out, data[:size]
 
+    for size, index, middle in itertools.product((0, 11, 12, 16, 24), (0, 1, 4, MAX), (0, 4, 5, 8, 16, MAX)):
+        fits = index + 4 <= middle and middle + 8 <= size
+        out = int.from_bytes(data[index+4:index+12], "little") if fits else None
+        yield "chained_field", data[:size], index, middle, out, data[:size]
+
+    for size, index, required in itertools.product((0, 7, 8, 16), (0, 2, MAX), (4, 8, 10, MAX)):
+        out = int.from_bytes(data[index:index+8], "little") if 8 <= required <= size-index else None
+        yield "register_guard", data[:size], index, required, out, data[:size]
+    large = bytes(range(256)) * 16
+    for count in (0, 4088, 4089):
+        out = int.from_bytes(large[count:count+8], "little") if count+8 <= len(large) else None
+        yield "weakening_loop", large, 0, count, out, large
+
 
 def rust_readers(core, work, fixture):
     exporter = core / ".lake/build/bin/nativeRust"

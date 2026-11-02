@@ -1685,13 +1685,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/deque_into_iter.vive](../std/deque_into_iter.vive) |
 | [core/Vive/Core/Reference/WordEntry.lean](../Vive/Core/Reference/WordEntry.lean) |
 | [core/Vive/Core/OutputPlacement.lean](../Vive/Core/OutputPlacement.lean) |
-| [core/Vive/Core/RemainingBounds.lean](../Vive/Core/RemainingBounds.lean) |
+| [core/Vive/Core/RemainingBounds.lean](https://github.com/vive-code-lang/vive/blob/fdfc3392e78fa2480e9a719ca24c4961650e95bf/core/Vive/Core/RemainingBounds.lean) |
 | [core/Vive/Core/Declarations.lean](../Vive/Core/Declarations.lean) |
 | [core/Vive/Core/Declarations/Projection.lean](../Vive/Core/Declarations/Projection.lean) |
 | [core/tools/declarations.lean](../tools/declarations.lean) |
 | [core/Vive/Compiler/LocalExports.lean](../Vive/Compiler/LocalExports.lean) |
 | [core/Vive/Core/TableRows.lean](../Vive/Core/TableRows.lean) |
-| [core/Vive/Core/RemainingPlan.lean](../Vive/Core/RemainingPlan.lean) |
+| [core/Vive/Core/RemainingPlan.lean](https://github.com/vive-code-lang/vive/blob/fdfc3392e78fa2480e9a719ca24c4961650e95bf/core/Vive/Core/RemainingPlan.lean) |
 | [core/Vive/Core/Optimize/Compaction/Close.lean](../Vive/Core/Optimize/Compaction/Close.lean) |
 | [core/Vive/Core/Optimize/Compaction/Vacancy.lean](../Vive/Core/Optimize/Compaction/Vacancy.lean) |
 | [core/Vive/Core/ResultRanges.lean](../Vive/Core/ResultRanges.lean) |

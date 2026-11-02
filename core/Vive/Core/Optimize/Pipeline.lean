@@ -10,7 +10,7 @@ import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess
 import Vive.Core.WindowBounds
 import Vive.Core.FixedBytePlan
-import Vive.Core.RemainingPlan
+import Vive.Core.Difference.Plan
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.CursorBounds
@@ -72,14 +72,13 @@ private def plan (graph : Checked) (inputs : InputPlan) (w : CallBounds.Worker) 
   let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity graph p
   let window := Window.select p
   let fixed := FixedBytes.analyze p
-  let remaining := Remaining.analyze p
-  let bounds := p.code.mapIdx fun pc ins => Id.run do
+  let localBounds : Array BoundsAt := p.code.mapIdx fun pc ins => Id.run do
     let some a := Access.atInstr ins | return ({} : BoundsAt)
-    let bytes := match ins with
-      | .step (.byteLoad ..) .. | .step (.byteStore ..) .. | .step (.octetLoad ..) .. =>
+    let bytes := match a.kind with
+      | .bytes =>
         match a.index with
         | .lit i => fixed.admits pc a.owner (i.toNat+a.width)
-        | .reg i => fixed.admitsIndex pc a.owner i a.width || remaining.admits pc a.owner a.index a.width ||
+        | .reg i => fixed.admitsIndex pc a.owner i a.width ||
           (arity && groups.any (·.admits pc a.owner i a.width))
       | _ => false
     let ranged := fun hot => a.width == 1 && w.ranges.admits hot pc a.owner a.index
@@ -88,6 +87,10 @@ private def plan (graph : Checked) (inputs : InputPlan) (w : CallBounds.Worker) 
     let guarded := plain || ranged true
     let full := guarded || ((ins matches .step (.store ..) ..) && w.stores.any (·.admits pc a.owner a.index))
     return ⟨plain,guarded,full⟩
+  let gaps := GapPlan.planAccesses p fun pc => localBounds[pc]!.ordinary
+  let bounds := if gaps.certificate.isNone then localBounds else localBounds.mapIdx fun pc b =>
+    if !b.ordinary && (GapPlan.access pc p.code[pc]!).any (fun u =>
+        gaps.proveGap pc u.high u.low u.width) then ⟨true,true,true⟩ else b
   let version := loopVersion p inputs (bounds.map (·.ordinary))
   let worker := {w with
     ranges := if version.isSome then {} else w.ranges

@@ -68,7 +68,10 @@ def generated_markdown(layer):
     else:
         rows = ['| Reviewed interface source |', '| --- |']
         for entry in lock['files']:
-            rows.append(f"| [{entry['path']}]({relative(ROOT / entry['path'], base)}) |")
+            path = entry['path']
+            link = relative(ROOT / path, base) if (ROOT / path).exists() else (
+                f"https://github.com/vive-code-lang/vive/blob/{lock['reviewed_commit']}/{path}")
+            rows.append(f"| [{path}]({link}) |")
         text = block(text, 'sources', '\n'.join(rows))
     return text
 

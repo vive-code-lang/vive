@@ -8,7 +8,7 @@ import Vive.Core.WindowReference
 import Vive.Core.ScalarForwarding
 import Vive.Core.ForeignWords
 import Vive.Core.CallBounds
-import Vive.Core.RemainingBounds
+import Vive.Core.Difference.Reference
 import Vive.Core.ReadWindowBounds
 import Vive.Core.Optimize.LoadRuns
 import Vive.Core.FixedByteBounds
