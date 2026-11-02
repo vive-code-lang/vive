@@ -19,7 +19,10 @@ class StudyImports(unittest.TestCase):
             (ambient / "fixture_data.py").write_text("value = 'ambient'\n")
             (root / "fixture_data.py").write_text("value = 'local'\n")
             receiver = root / "run.py"
-            receiver.write_text("from fixture_data import value\nassert value == 'local'\n")
+            receiver.write_text(
+                "import sys\nfrom fixture_data import value\nassert value == 'local'\n"
+                "if sys.argv[1:] == ['read-only']:\n    assert sys.dont_write_bytecode\n"
+            )
             environment = root / "runtime"
             venv.EnvBuilder(symlinks=True).create(environment)
             python = environment / "bin/python"
@@ -37,10 +40,10 @@ class StudyImports(unittest.TestCase):
             in_progress = {"id": "unrelated", "studies": ["pending-export"]}
             with patch("benchmarks.coverage.sys.executable", str(python)), \
                  patch("benchmarks.coverage.subprocess.run", child):
-                for flags in ([], ["-I"], ["-I", "-S"]):
+                for flags in ([], ["-I"], ["-I", "-S"], ["-I", "-S", "-B"]):
                     with self.subTest(flags=flags):
                         argv = ["python3", *flags, str(receiver)]
                         row = {"id": "fixture", "replay": {"cwd": ".", "argv": argv}}
                         with patch("benchmarks.coverage.records", return_value=[row]):
-                            study([row, in_progress], "fixture", [])
+                            study([row, in_progress], "fixture", ["read-only"] if "-B" in flags else [])
                         self.assertFalse(startup.exists())
