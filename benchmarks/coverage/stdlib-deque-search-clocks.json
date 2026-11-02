@@ -1,0 +1,72 @@
+[
+  {
+    "id": "stdlib-deque-search-anchored-clock",
+    "source": "core/bench/deque-search/results/anchored-comparison.tsv",
+    "title": "Logical and anchored-run sorted deque elapsed clocks",
+    "metrics": [
+      "complete build, query and drain nanoseconds",
+      "paired time per call",
+      "child CPU/wall and sibling ticks",
+      "complete result digest",
+      "glibc allocator events",
+      "checked refusal and disposal outcomes"
+    ],
+    "evidence": [
+      "core/bench/deque-search/workload.vive",
+      "core/bench/deque-search/clock.rs",
+      "core/bench/deque-search/results/source-pins.json",
+      "benchmarks/studies/stdlib/deque_search_clocks/history.json.gz",
+      "benchmarks/studies/stdlib/deque_search_clocks/README.md",
+      "benchmarks/studies/stdlib/deque_search_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/deque_search_clocks/measurements-linux.json.gz"
+    ],
+    "scope": "The original logical, anchored-run and Rust roles cover 64 word/owning, contiguous/wrapped and clock-first/kernel-first geometries. Separate shipping cohorts run both checked issuers with the same Rust source and an independent Clang++ std::deque control. The ordinary selection uses two 4,096-element query lifecycles.",
+    "requires": "Linux x86-64 with a quiet SMT pair, Clang 18, Rust 1.88.0 and the historical, before and after Core issuers or their public Git sources and Lean 4.19. The archival regrade needs Python and Git.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/deque_search_clocks/run.py",
+        "anchored"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-search-hoisted-clock",
+    "source": "core/bench/deque-search/results/selected-comparison.tsv",
+    "title": "Logical and hoisted-bound sorted deque elapsed clocks",
+    "metrics": [
+      "complete build, query and drain nanoseconds",
+      "paired time per call",
+      "child CPU/wall and sibling ticks",
+      "complete result digest",
+      "glibc allocator events",
+      "checked refusal and disposal outcomes"
+    ],
+    "evidence": [
+      "core/bench/deque-search/workload.vive",
+      "core/bench/deque-search/clock.rs",
+      "core/bench/deque-search/results/source-pins.json",
+      "benchmarks/studies/stdlib/deque_search_clocks/history.json.gz",
+      "benchmarks/studies/stdlib/deque_search_clocks/README.md",
+      "benchmarks/studies/stdlib/deque_search_clocks/qualification-linux.json",
+      "benchmarks/studies/stdlib/deque_search_clocks/measurements-linux.json.gz"
+    ],
+    "scope": "The original logical, hoisted-bound and Rust roles cover 64 word/owning, contiguous/wrapped and clock-first/kernel-first geometries. Separate shipping cohorts run both checked issuers with the same Rust source and an independent Clang++ std::deque control. The ordinary selection uses two 4,096-element query lifecycles.",
+    "requires": "Linux x86-64 with a quiet SMT pair, Clang 18, Rust 1.88.0 and the historical, before and after Core issuers or their public Git sources and Lean 4.19. The archival regrade needs Python and Git.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/deque_search_clocks/run.py",
+        "hoisted"
+      ]
+    }
+  }
+]

@@ -1,0 +1,39 @@
+# Sorted deque policy clocks
+
+These two clocks run complete sorted-deque lifecycles. The historical programs compare a logical-index search with two alternatives. The anchored policy searches one of two physical runs through a checked run handle. The hoisted policy selects the run once, keeps a shared view of its backing slots and probes physical positions directly. Both historical comparisons use the same original Rust `VecDeque` client. [Logical and anchored source changes](controls/anchored.patch) · [Hoisted source changes](controls/hoisted.patch) · [Original Rust client](../../../../core/bench/deque-search/clock.rs)
+
+```sh
+./benchmarks/bench study stdlib-deque-search-anchored-clock
+./benchmarks/bench study stdlib-deque-search-hoisted-clock
+./benchmarks/bench study stdlib-deque-search-anchored-clock -- --full --cohorts historical
+./benchmarks/bench study stdlib-deque-search-hoisted-clock -- --full --cohorts historical
+./benchmarks/bench study stdlib-deque-search-anchored-clock -- --full --cohorts shipping --target-ms 25
+./benchmarks/bench study stdlib-deque-search-hoisted-clock -- --full --cohorts shipping --target-ms 25
+./benchmarks/bench study stdlib-deque-search-anchored-clock -- --regrade
+```
+
+The normal selection runs a wrapped 4,096-word deque with shuffled external queries in clock-first link order and a wrapped 4,096-owner deque with resident queries in kernel-first order. It calibrates to 25 ms, runs six balanced historical triples and eight four-arm shipping blocks per cell, and checks every returned digest. The two prepared Xeon defaults took 7.07 and 7.11 seconds. Each ran 128 physical children, including 28 pilots. [Bounded and full observations](qualification-linux.json)
+
+`--full --cohorts historical` runs the original 64 cells at the original 175-ms calibration. `--full --cohorts shipping --target-ms 25` runs the measured shipping comparison on all 64 cells. `--check` checks each selected frame, its allocator ledger and checked refusals. `--regrade` recomputes every original child's result and admission and reproduces the original paired table byte for byte. Add `--out result.json.gz` to retain a run.
+
+Source builds require Linux x86-64, Clang and Clang++ 18, Rust 1.88.0, and Git access to the public b7e2, b5 and c601 source revisions. Select a quiet physical core with `--cpu`. Use `--cache DIR` to retain the build, or `--products DIR/products` to reuse it. To use existing issuers, supply `--historical-core`, `--before-core` and `--after-core` with their respective Core directories. Otherwise the preparer uses Lean 4.19 to build them. `--rustc` selects the pinned Rust executable. The archival regrade requires Python and the public Git input.
+
+## Workload and measurements
+
+Each linked program builds 4,096 or 65,536 residents in duplicate runs of four. Even modes append every item. Odd modes push the first quarter onto the front in reverse order, producing the same logical sequence across a physical seam. Modes 0 and 1 build and drain the deque. Modes 2 and 3 search ordered external keys, modes 4 and 5 search permuted external keys, and modes 6 and 7 search resident keys in permuted order. Each search cycles through lower bound, upper bound and first-equal lookup. The returned digest includes each position and hit flag, the reverse drain of the external query buffer and the forward drain of every resident. The clock encloses creation, all queries and disposal. [Checked workload](../../../../core/bench/deque-search/workload.vive)
+
+The before/after comparison uses the actual b5df8260c and c6014b6e7 source editions, the original Rust client and a Clang++ `std::deque` control. The C++ control uses the shared 16-byte owner handle, compares the entire runtime-length word range and creates external and resident payloads in the original interleaved order. All three languages allocate 16 bytes per owning payload. Rust and checked Core reserve the ring. The C++ deque allocates its own segmented backing. The full functional grade checks 448 distinct arm/input/link-order results and 224 complete glibc allocator ledgers. Each of the five checked policies refuses both word allocation sites and all 36 owning sites for the 17-resident external-query frame. All 190 refusals release their partial state and preserve the output sentinel. [C++ client](control.cpp) · [Shared C++ owner](../../../cases/stdlib/queues/std_queue_common/element.hpp) · [Fault injection](refusals.c)
+
+The original anchored clock retained 1,839 children and admitted 384 of 485 triples. The hoisted clock retained 1,884 and admitted 384 of 500 triples. Each includes 384 pilots. Both new 175-ms schedules admitted all 384 triples on the first attempt and ran 1,536 physical children. The anchored schedule took 308.50 seconds and the hoisted schedule took 284.07 seconds. Every scored child met the original 0.98 process-CPU/wall floor with zero busy ticks on its sibling. [Original tapes and paired tables](history.json.gz) · [Fresh child and group observations](measurements-linux.json.gz)
+
+Across the original and fresh schedules and both link orders, anchoring raised the elapsed cost for all 12 word-query geometries and reduced it for five owning-query geometries. Hoisting reduced it for all 24 word and owning query geometries. The grade requires a paired median at least 5% from one and an interquartile range on the same side in all four observations. The eight build/drain controls did not pass that rule for hoisting. Individual link orders can still differ substantially on build-only inputs. [Material comparisons](qualification-linux.json) · [Per-cell medians, quartiles and controls](measurements-linux.json.gz)
+
+The two shipping seeds each checked 2,560 physical children and admitted 512 four-arm groups without a retry. Of the 32 distinct workload geometries, shipping Vive was slower on 20 versus Rust and five versus Clang++ under the same four-observation rule. It was faster on 25 versus Clang++. The 65,536-word shuffled external searches cost 1.407–1.417× Rust. Owning searches on that same geometry cost 1.141–1.153× Rust and 1.179–1.197× Clang++. The before/after ratios ranged from 0.975 to 1.025 across both cohorts. [Shipping results](qualification-linux.json)
+
+The initial exploratory C++ owner used a fixed array handle. The published comparisons use the length-bearing control. Separate diagnostics retain the earlier physical programs and clocks.
+
+## Source and scope
+
+The original logical, anchored and hoisted sources were 579039fb3, 066b5d9a3 and ba043c577. The three checked source changes recover them from public b7e2a5b7a. A source-built issuer and the independently recovered original graphs produced the same six emitted C units. Independent public builds of the seven actors produced identical linked text and entry addresses in all 28 timed programs. The four stripped shipping before/after image pairs differ only in their 20-byte GNU build IDs. The original timed ELF files are unavailable, so the fresh three-arm measurements use source rebuilds. [Historical issuer](https://github.com/vive-code-lang/vive/tree/b7e2a5b7a1dcb33a0a1bc5a50a6e776e04e5f087) · [Logical source reconstruction](controls/logical.patch) · [Build and image observations](qualification-linux.json)
+
+The maintained 256-resident native entries use these same checked procedures. Their larger whole-lifecycle comparisons belong with the existing queue and vector performance investigation. The independently marked resident projected-query study measures the query region and reports guest instructions. [Word native entry](../../../cases/stdlib/queues/std_queue_deque_search_word/case.toml) · [Owning native entry](../../../cases/stdlib/queues/std_queue_deque_search_owner/case.toml) · [Queue and vector investigation #105](https://github.com/vive-code-lang/vive/issues/105) · [Resident projected-query investigation #258](https://github.com/vive-code-lang/vive/issues/258)
