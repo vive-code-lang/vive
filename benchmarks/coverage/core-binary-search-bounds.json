@@ -1,0 +1,22 @@
+[
+  {
+    "id": "core-binary-search-bounds-controls",
+    "source": "4060a812de496b03c59e714f0ad121afaf1b3883:core/bench/algorithms/search.vive",
+    "title": "Midpoint and final bounds checks in complete binary searches",
+    "metrics": ["nanoseconds per complete search call", "paired time ratio against unchanged generated C", "complete folded search digest"],
+    "cases": ["std-slice-search-ordered", "std-slice-search-permuted"],
+    "evidence": [
+      "4060a812de496b03c59e714f0ad121afaf1b3883:core/bench/algorithms/measure.py",
+      "4060a812de496b03c59e714f0ad121afaf1b3883:core/std/search.vive",
+      "28faa9d0a16774e2270b71827adf138608d650ec:core/std/search.vive",
+      "28faa9d0a16774e2270b71827adf138608d650ec:core/bench/owned-vector/driver.c",
+      "benchmarks/studies/core/binary_search_bounds/history/midpoint.tsv",
+      "benchmarks/studies/core/binary_search_bounds/history/window.tsv",
+      "benchmarks/studies/core/binary_search_bounds/README.md",
+      "benchmarks/studies/core/binary_search_bounds/qualification-linux.json.gz"
+    ],
+    "scope": "Two original Core issuers export the complete checked search workload. The first compares the unchanged worker and a midpoint removal against Rust and Clang++. The second adds separate midpoint, final and joint removals. The default times the ordered and mixed 4,096-word inputs and checks all eight original digests per actor. --full restores the 65,536-word inputs, all 24 paired trials, eight calls per child and the exact 384/576 historical participant orders. --edition frozen compares b5df8260c and c6014b6e7 using the same 28faa9d0 library and the same independent Rust and Clang++ controls.",
+    "requires": ["Linux x86-64-v3", "Clang/Clang++", "Rust", "Lean 4.19.0 or the two original prepared Core issuers"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/core/binary_search_bounds/run.py"]}
+  }
+]
