@@ -1,0 +1,281 @@
+[
+  {
+    "id": "stdlib-word-sort-current-median-marks",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Scoped word sort with the current median treatment",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "Two sizes, five orders and both directions cover the whole checked call and the isolated split sort. The default selects one 4,096-word shuffled child. The original 80 guest counts, independent Clang C++ and both unification issuers remain selectable.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-word-sort-current-median-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-word-sort-relative-median-marks",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Scoped word sort with the relative median treatment",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "Two sizes, five orders and both directions cover the whole checked call and the isolated split sort. The default selects one 4,096-word shuffled child. The original 80 guest counts, independent Clang C++ and both unification issuers remain selectable.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-word-sort-relative-median-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-word-sort-oriented-marks",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Scoped word sort with the oriented treatment",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "Two sizes, five orders and both directions cover the whole checked call and the isolated split sort. The default selects one 4,096-word shuffled child. The original 80 guest counts, independent Clang C++ and both unification issuers remain selectable.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-word-sort-oriented-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-word-sort-typed-adaptive-marks",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Scoped word sort with the typed adaptive treatment",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "Two sizes, five orders and both directions cover the whole checked call and the isolated split sort. The default selects one 4,096-word shuffled child. The original 80 guest counts, independent Clang C++ and both unification issuers remain selectable.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-word-sort-typed-adaptive-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-word-sort-typed-median-marks",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Scoped word sort with the typed median treatment",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "Two sizes, five orders and both directions cover the whole checked call and the isolated split sort. The default selects one 4,096-word shuffled child. The original 80 guest counts, independent Clang C++ and both unification issuers remain selectable.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-word-sort-typed-median-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-word-sort-typed-repair-marks",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Scoped word sort with the typed repair treatment",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "Two sizes, five orders and both directions cover the whole checked call and the isolated split sort. The default selects one 4,096-word shuffled child. The original 80 guest counts, independent Clang C++ and both unification issuers remain selectable.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-word-sort-typed-repair-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-word-sort-typed-wide-marks",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Scoped word sort with the typed wide treatment",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "Two sizes, five orders and both directions cover the whole checked call and the isolated split sort. The default selects one 4,096-word shuffled child. The original 80 guest counts, independent Clang C++ and both unification issuers remain selectable.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-word-sort-typed-wide-marks"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-cached-sort-integrated-word-plans",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Owning cached-key sort with integrated word plans",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "The seven original owning histories use the selected generic-word implementation, two actual predecessors, Rust and Clang C++. The measured interval covers one cached sort of the selected child. Both unification issuers run the same source.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-cached-sort-integrated-word-plans"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-cached-sort-final-word-plans",
+    "source": "benchmarks/studies/stdlib/sort_marks/originals.json.gz",
+    "title": "Owning cached-key sort with final word plans",
+    "metrics": [
+      "marked Callgrind Ir",
+      "ordered output digest"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_marks/source-recipes.json.gz",
+      "benchmarks/studies/stdlib/sort_marks/originals.json.gz"
+    ],
+    "scope": "The seven original owning histories use the selected generic-word implementation, two actual predecessors, Rust and Clang C++. The measured interval covers one cached sort of the selected child. Both unification issuers run the same source.",
+    "requires": [
+      "Linux x86-64",
+      "Valgrind Callgrind",
+      "Clang 18",
+      "Rust 1.88",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_marks/run.py",
+        "stdlib-cached-sort-final-word-plans"
+      ]
+    }
+  }
+]

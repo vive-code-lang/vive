@@ -6,6 +6,9 @@ import re
 import subprocess
 
 
+from benchmarks.studies.stdlib.marked import event_totals
+
+
 @dataclass(frozen=True)
 class Shape:
     count: int
@@ -45,12 +48,6 @@ def digest(shape):
                 if not shape.is_set:
                     result = ((result * 33) ^ (4 * rank + 255)) & word_mask
     return result
-
-
-def event_totals(raw):
-    labels = next(line.split()[1:] for line in raw if line.startswith("events:"))
-    values = next(line.split()[1:] for line in raw if line.startswith("totals:"))
-    return dict(zip(labels, map(int, values)))
 
 
 def instruction_sites(executable, raw, symbol):

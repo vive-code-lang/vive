@@ -11,6 +11,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT / "benchmarks/studies/core/footprints"))
 from objects import git_files
+sys.path.insert(0, str(ROOT))
+from benchmarks.studies.stdlib.owning_sort import issue_words
 
 INDIRECT = "0ed9ef172872a9700cef580c93eecb801a181196"
 GENERIC = "4de338709f99a66349a5058183b6c020671382c4"
@@ -58,21 +60,8 @@ def source(args, treatment, issuer, folder):
 def provider(args, issuer, treatment, output):
     core = sdk(args, issuer)
     fixture = source(args, treatment, issuer, output / "source")
-    generated = output / "native"
-    native = core / ".lake/build/bin/nativeOwn"
-    env = dict(os.environ, VIVE_STDLIB=str(output / "source/core/std"))
-    command([native, fixture / "host.vive", fixture / "host.api", "/dev/null", generated], env)
-    geometry = output / "geometry"
-    command([args.cc, "-O2", "-std=c11", "-I", core / "runtime", generated / "geometry.c", "-o", geometry])
-    sizes = command([geometry]).splitlines()
-    if sizes != ["Words 24 8", "@word 8 8", "@loan 8 8"]:
-        raise ValueError(("Words ABI", issuer, treatment, sizes))
-    geometry_txt = generated / "geometry.txt"
-    geometry_txt.write_text("\n".join(sizes)+"\n")
-    api = output / "api.rs"
-    command([sys.executable, core / "tools/host_owned/render_rust.py", "--thread-neutral-provider",
-             generated / "manifest.json", geometry_txt, api])
-    files = sorted(generated.glob("*.c"))
+    product = issue_words(core, fixture, output / "source/core/std", output, args.cc)
+    files = product.units
     historical = issuer in ("old", "public")
     original = json.loads(gzip.decompress((HERE / "original-providers.json.gz").read_bytes())).get(treatment)
     exact = []
@@ -80,15 +69,7 @@ def provider(args, issuer, treatment, output):
         exact = [p.name for p in files if original["units"].get(p.name) == p.read_text()]
         if set(exact) != set(original["units"]):
             raise ValueError((issuer, treatment, "different archived provider units", sorted(set(original["units"])-set(exact))))
-    objects = []
-    for p in files:
-        if p.name != "geometry.c":
-            obj = output / (p.stem + ".o")
-            command([args.cc, "-std=c11", *FLAGS, "-I", core / "runtime", "-c", p, "-o", obj])
-            objects.append(obj)
-    archive = output / "libvive_host_owned.a"
-    command(["ar", "rcs", archive, *objects])
-    owned = dict(os.environ, VIVE_HOST_OWNED_API=str(api))
+    owned = dict(os.environ, VIVE_HOST_OWNED_API=str(product.rust_api))
     client = output / "client"
     command([args.rustc, "--edition=2024", "-O", "-Clinker="+args.cc, fixture / "host_client.rs",
              "-L", "native="+str(output), "-l", "static=vive_host_owned", "-o", client], owned)
@@ -98,7 +79,7 @@ def provider(args, issuer, treatment, output):
     refused = output / "refused"
     command([args.rustc, "--edition=2024", "-O", "-Clinker="+args.cc, HERE / "refused.rs",
              "-L", "native="+str(output), "-l", "static=vive_host_owned", "-o", refused], owned)
-    return archive, owned, dict(issuer=ISSUERS[issuer], geometry=sizes, original_units=exact,
+    return product.archive, owned, dict(issuer=ISSUERS[issuer], geometry=product.geometry, original_units=exact,
                                 owning_client=accepted, refused_cuts=command([refused]))
 
 

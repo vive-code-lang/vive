@@ -26,6 +26,18 @@ def archive(repo: Path, revision: str, paths: list[str], destination: Path):
         files.extractall(destination, filter='data')
 
 
+def restore_recipe(repo: Path, recipe: dict, destination: Path):
+    """Restore a selected source graph from its public Git base and retained delta."""
+    destination.mkdir(parents=True, exist_ok=True)
+    paths = subprocess.check_output(
+        ['git', '-C', repo, 'ls-tree', '-r', '--name-only', recipe['base'], '--', *recipe['paths']], text=True
+    ).splitlines()
+    if paths:
+        archive(repo, recipe['base'], paths, destination)
+    if recipe.get('patch'):
+        apply_patch(destination, recipe['patch'].encode(), '--whitespace=nowarn')
+
+
 def restore_program(repo: Path, revision: str, source: str, destination: Path, *, unified=False):
     """Restore a Vive input and its relative imports at the same Git revision."""
     seen = set()

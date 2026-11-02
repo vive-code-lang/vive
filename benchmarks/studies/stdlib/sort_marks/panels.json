@@ -1,0 +1,85 @@
+{
+  "stdlib-word-sort-current-median-marks": {
+    "name": "current-median",
+    "directory": "current-median-original-cost",
+    "family": "word",
+    "source": "word/median",
+    "issuer": "0bcd3f20bb668f70cc893ef7837fb6d7bb7e0e29",
+    "default": "4096-3-ascending-sort",
+    "issuer_basis": "source-equivalent renderer selected against the original two emitted C units and marked actors"
+  },
+  "stdlib-word-sort-relative-median-marks": {
+    "name": "relative-median",
+    "directory": "relative-median-cost",
+    "family": "word",
+    "source": "word/median",
+    "issuer": "8b00df7c34eda3cbe19067b8fbab1c6b556d1170",
+    "default": "4096-3-ascending-sort",
+    "issuer_basis": "source-equivalent renderer selected against the original two emitted C units and marked actors"
+  },
+  "stdlib-word-sort-oriented-marks": {
+    "name": "oriented",
+    "directory": "oriented-sort-cost",
+    "family": "word",
+    "source": "word/oriented",
+    "issuer": "8b00df7c34eda3cbe19067b8fbab1c6b556d1170",
+    "default": "4096-3-ascending-sort",
+    "issuer_basis": "source-equivalent renderer selected against the original two emitted C units and marked actors"
+  },
+  "stdlib-word-sort-typed-adaptive-marks": {
+    "name": "typed-adaptive",
+    "directory": "typed-adaptive-cost",
+    "family": "word",
+    "source": "word/adaptive",
+    "issuer": "0bcd3f20bb668f70cc893ef7837fb6d7bb7e0e29",
+    "default": "4096-3-ascending-sort",
+    "issuer_basis": "source-equivalent renderer selected against the original two emitted C units and marked actors"
+  },
+  "stdlib-word-sort-typed-median-marks": {
+    "name": "typed-median",
+    "directory": "typed-median-cost",
+    "family": "word",
+    "source": "word/typed-median",
+    "issuer": "0bcd3f20bb668f70cc893ef7837fb6d7bb7e0e29",
+    "default": "4096-3-ascending-sort",
+    "issuer_basis": "source-equivalent renderer selected against the original two emitted C units and marked actors"
+  },
+  "stdlib-word-sort-typed-repair-marks": {
+    "name": "typed-repair",
+    "directory": "typed-repair-alone",
+    "family": "word",
+    "source": "word/repair",
+    "issuer": "0bcd3f20bb668f70cc893ef7837fb6d7bb7e0e29",
+    "default": "4096-3-ascending-sort",
+    "issuer_basis": "source-equivalent renderer selected against the original two emitted C units and marked actors"
+  },
+  "stdlib-word-sort-typed-wide-marks": {
+    "name": "typed-wide",
+    "directory": "typed-wide-cost",
+    "family": "word",
+    "source": "word/wide",
+    "issuer": "0bcd3f20bb668f70cc893ef7837fb6d7bb7e0e29",
+    "default": "4096-3-ascending-sort",
+    "issuer_basis": "source-equivalent renderer selected against the original two emitted C units and marked actors"
+  },
+  "stdlib-cached-sort-integrated-word-plans": {
+    "name": "integrated",
+    "directory": "integrated-sort-region-cost",
+    "family": "owning",
+    "source": "generic/integrated",
+    "issuer": "8cb65a788aa7578ab5f64380bd519999200d35c7",
+    "previous_word_issuer": "a2a2968bcceec2dce3909c45eb9e45d73ebc0c62",
+    "default": "shuffled-4k",
+    "issuer_basis": "original owning provider receipt"
+  },
+  "stdlib-cached-sort-final-word-plans": {
+    "name": "final",
+    "directory": "final-plan-exact-region-cost",
+    "family": "owning",
+    "source": "generic/final",
+    "issuer": "10305f0e9f65b4026a4a77e32b209a96cbe84926",
+    "previous_word_issuer": "a2a2968bcceec2dce3909c45eb9e45d73ebc0c62",
+    "default": "shuffled-4k",
+    "issuer_basis": "original owning provider receipt"
+  }
+}
