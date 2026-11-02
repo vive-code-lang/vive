@@ -28,7 +28,7 @@ These times include driver startup, calibration and all four timed arms. The ben
 
 The verifier loads each kernel/arm library once, then forks an isolated child for each input. In the 2,092-input control, this reduced driver launches from 8,368 to 1,904 with identical checksums. The median Linux verification time fell from 4.38 s to 1.64 s over three warm runs. On the Mac, stock/grouped times were 30.91/8.94 s in one order and 31.16/8.98 s in the reverse order.
 
-Loading a freshly linked Mac library remained expensive. A three-kernel experiment separated process launch, library loading, symbol lookup and the marked call. Across its 12 libraries, median `dlopen` time was 1116.6 ms on first use and 0.294/0.187 ms on two repeats. The first check of all 2,092 inputs at the earlier revision took 419.65 s on the Mac. The 2,098-input first check above took 415.42 s. The loader measurement identifies the phase with the cost. Its operating-system cause remains open.
+Loading a freshly linked Mac library remained expensive. A three-kernel experiment separated process launch, library loading, symbol lookup and the marked call. Across its 12 libraries, median `dlopen` time was 1116.6 ms on first use and 0.294/0.187 ms on two repeats. The first check of all 2,092 inputs at the earlier revision took 419.65 s on the Mac. The 2,098-input first check above took 415.42 s. The loader measurement identifies the phase with the cost. Its operating-system cause remains open. [First-use verification issue #248](https://github.com/vive-code-lang/vive/issues/248)
 
 ## Reproduce
 
