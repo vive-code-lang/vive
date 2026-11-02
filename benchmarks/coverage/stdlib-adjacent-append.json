@@ -1,0 +1,413 @@
+[
+  {
+    "id": "stdlib-vector-adjacent-predicate-instructions",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+    "title": "Marked adjacent Vec cursor, key and predicate calls",
+    "metrics": [
+      "marked guest instructions",
+      "complete output digest",
+      "whole-export inclusive edge qualification"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/guest-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Sixteen word/owner size and key-shape cells, with five checked/Rust roles. Setup, result readback and drop are outside the operation mark.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+        "release"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-keyed-dedup-instructions",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+    "title": "Marked keyed Vec dedup controls",
+    "metrics": [
+      "marked guest instructions",
+      "complete output digest",
+      "whole-export inclusive edge qualification"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/guest-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Sixteen source cells compare the original checked cursor, direct keyed operation and Rust control.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+        "keyed"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-mutable-predicate-instructions",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+    "title": "Marked mutable Vec predicate caller",
+    "metrics": [
+      "marked guest instructions",
+      "complete output digest",
+      "whole-export inclusive edge qualification"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/guest-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Sixteen source cells compare five original checked/Rust roles under the selected compiler. The preceding compiler has the same published counts as the first five-way study.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+        "mutable"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-append-marked-instructions",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+    "title": "Six-way marked ordered-tree append",
+    "metrics": [
+      "marked guest instructions",
+      "complete output digest",
+      "whole-export inclusive edge qualification"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/guest-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Eighteen map/set cells compare four original checked workers and independent Rust/C++ controls. Ninety counts also occur in the earlier five-role table.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/marked.py",
+        "append"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-clang-unique-production-clock",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+    "title": "Production checked dedup against Clang++ unique",
+    "metrics": [
+      "marked wall nanoseconds",
+      "paired within-block ratios",
+      "child CPU and wall admission",
+      "marked thread CPU nanoseconds",
+      "complete returned word file"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/clock-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Two complete 65,536-word outputs at two linked placements, six original balanced blocks.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "unique-production"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-clang-unique-shared-clock",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+    "title": "Shared checked dedup against Clang++ unique",
+    "metrics": [
+      "marked wall nanoseconds",
+      "paired within-block ratios",
+      "child CPU and wall admission",
+      "marked thread CPU nanoseconds",
+      "complete returned word file"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/clock-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Same complete grouped/distinct word outputs and original Clang++ binary as the production study, with a distinct checked projection.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "unique-shared"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-clang-unique-paired-clock",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+    "title": "Paired-borrow dedup against Clang++ unique",
+    "metrics": [
+      "marked wall nanoseconds",
+      "paired within-block ratios",
+      "child CPU and wall admission",
+      "marked thread CPU nanoseconds",
+      "complete returned word file"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/clock-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Same grouped/distinct word outputs and original Clang++ binary with the paired-borrow worker.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "unique-paired"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-dedup-cursor-clock",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+    "title": "Previous and selected mutable dedup compilers",
+    "metrics": [
+      "marked wall nanoseconds",
+      "paired within-block ratios",
+      "child CPU and wall admission",
+      "marked thread CPU admission"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/clock-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Four original word/owner fixtures at two placements compare unchanged checked source under two historical compilers and the matched Rust control.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "cursor"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-dedup-rust-slp-clock",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+    "title": "Stock and SLP-disabled Rust Vec dedup",
+    "metrics": [
+      "marked wall nanoseconds",
+      "paired within-block ratios",
+      "child CPU and wall admission",
+      "marked thread CPU admission"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/clock-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Two word inputs at two placements compare stock Rust with the identical source under -Cno-vectorize-slp and the checked word operation.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "rust-slp"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-spine-append-clock",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+    "title": "Ordered map and set spine append clocks",
+    "metrics": [
+      "marked wall nanoseconds",
+      "paired within-block ratios",
+      "child CPU and wall admission"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/clock-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Eight original shapes at two layouts and three comparators form 48 paired cells. Construction and complete ordered readback are outside the append interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "spines"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-btree-threaded-append-clock",
+    "source": "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+    "title": "Four-way threaded ordered-tree append clock",
+    "metrics": [
+      "marked wall nanoseconds",
+      "paired within-block ratios",
+      "complete ordered output digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/clock-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Four original inputs at two layouts, four genuine workers and 24 blocks give 768 historical children. Source-built programs run the same arguments and rotations.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "threaded"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-readonly-clang-instructions",
+    "source": "core/bench/vector-dedup-by/results/clang-unique.tsv",
+    "title": "Read-only Vec dedup predicates and Clang++ unique/erase",
+    "metrics": [
+      "marked guest instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/earlier-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Forty original input cells cross 8-byte words or 16-byte owners, 4,096 or 65,536 residents, five patterns and equality or low-byte projection. Clang 18 and libstdc++ 14 run the actual std::unique and erase. The counted operation includes duplicate destruction. Each mark also has an independently measured whole-caller edge and complete survivor digest.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/early.py",
+        "read-only"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-first-duplicate-instructions",
+    "source": "core/bench/vector-dedup/results/borrow-scan/instructions.tsv",
+    "title": "Structural Vec dedup first-duplicate scans",
+    "metrics": [
+      "marked guest instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/earlier-originals.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Sixteen original payload, extent and key-pattern cells run the published scan, first two-position loan, alternating-position scan and Clang++ unique/erase. All 64 named marks have independent whole-caller edges and full survivor digests.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/early.py",
+        "first-duplicate"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-vector-first-duplicate-clock",
+    "source": "core/bench/vector-dedup/results/borrow-scan/elapsed.tsv",
+    "title": "Structural Vec dedup fresh-vector operation clock",
+    "metrics": [
+      "operation elapsed nanoseconds",
+      "paired quantiles"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vec_btree_controls/README.md",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/source/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/qualification-linux.json",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/measurements-linux.json.gz",
+      "benchmarks/studies/stdlib/vec_btree_controls/results/earlier-originals.json.gz"
+    ],
+    "cases": [],
+    "scope": "Each operation receives a freshly constructed word or owning vector. The e5209674 caller clocks the actual dedup or unique/erase body at both original object link orders. The historical 24 paired cells use the alternating scan against published or Clang++ roles, three patterns and 65,536 residents. The 1,626 raw child observations include the 96 calibrations and all 765 offered pairs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "benchmarks/studies/stdlib/vec_btree_controls/clock.py",
+        "first-duplicate"
+      ]
+    }
+  }
+]
