@@ -1,0 +1,101 @@
+[
+  {
+    "id": "core-ebml-shift-prototype-clock",
+    "source": "core/bench/optimizer/bit-counts/ebml-prototype-cells.tsv",
+    "title": "Initial shift-loop recognizer on Matroska integer-to-binary64 exports",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "parent, candidate, Rust and C++ median nanoseconds per export call",
+      "paired candidate/parent median and inclusive quartiles",
+      "observed entry residue and full returned checksum"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bit-counts/README.md",
+      "core/bench/optimizer/bit-counts/ebml-prototype-cells.tsv",
+      "benchmarks/studies/core/bit_count_clocks/inputs/timings.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/warm.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/layout.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/issued-c.json.gz",
+      "benchmarks/studies/core/bit_count_clocks/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two host compilers, four actual input banks and three link residues define 24 cells. Each original cell ran all 24 four-arm orders twice at 1,048,576 calls per timed child. The original candidate applies the shift-loop rewrite under both host compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/bit_count_clocks/run.py",
+        "prototype"
+      ]
+    }
+  },
+  {
+    "id": "core-ebml-shift-selection-clock",
+    "source": "core/bench/optimizer/bit-counts/ebml-cells.tsv",
+    "title": "Target-selected shift-loop recognizer on Matroska integer-to-binary64 exports",
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
+    "metrics": [
+      "parent, candidate, Rust and C++ median nanoseconds per export call",
+      "paired candidate/parent median and inclusive quartiles",
+      "observed entry residue and full returned checksum"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bit-counts/README.md",
+      "core/bench/optimizer/bit-counts/ebml-cells.tsv",
+      "benchmarks/studies/core/bit_count_clocks/inputs/timings.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/warm.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/layout.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/issued-c.json.gz",
+      "benchmarks/studies/core/bit_count_clocks/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two host compilers, four actual input banks and three link residues define 24 cells. Each original cell ran all 24 four-arm orders twice at 1,048,576 calls per timed child. The selected candidate keeps the scalar loop on x86 GCC while Clang uses the explicit bit-length expression.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/bit_count_clocks/run.py",
+        "ebml"
+      ]
+    }
+  },
+  {
+    "id": "core-bounded-unary-bit-count-clock",
+    "source": "core/bench/optimizer/bit-counts/unary-cells.tsv",
+    "title": "Scalar and wordwise bounded unary reader export clocks",
+    "components": [
+      "core",
+      "stdlib"
+    ],
+    "metrics": [
+      "parent, candidate, Rust and C++ median nanoseconds per export call",
+      "paired candidate/parent median and inclusive quartiles",
+      "observed entry residue and full returned checksum"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bit-counts/README.md",
+      "core/bench/optimizer/bit-counts/unary-cells.tsv",
+      "benchmarks/studies/core/bit_count_clocks/inputs/timings.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/warm.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/layout.tsv.gz",
+      "benchmarks/studies/core/bit_count_clocks/inputs/issued-c.json.gz",
+      "benchmarks/studies/core/bit_count_clocks/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Two host compilers, four actual input banks and three link residues define 24 cells. Each original cell ran all 24 four-arm orders twice at 1,048,576 calls per timed child. Each original checked arm uses its own standard-library reader. Refused outputs retain the incoming sentinel.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/bit_count_clocks/run.py",
+        "unary"
+      ]
+    }
+  }
+]
