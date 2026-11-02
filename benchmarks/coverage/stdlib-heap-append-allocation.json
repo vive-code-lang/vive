@@ -1,0 +1,58 @@
+[
+  {
+    "id": "stdlib-heap-append-realloc-observations",
+    "source": "50c2926de2903ad47924dead0ec5644a566526ad:core/bench/heap-append/placement/allocator/allocations.tsv",
+    "title": "Heap append realloc requests, backing moves and in-place growth",
+    "metrics": [
+      "realloc requests by byte size and prior backing",
+      "moved and in-place resizes",
+      "six allocation counters per complete lifecycle batch"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/dispatch.jsonl.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/trace.c",
+      "benchmarks/studies/stdlib/queues/receipts/heap-append/placement/allocator/allocations.tsv.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/issued-c.json.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original Linux/glibc interposer brackets repeated complete heap lifecycles. All four checked policies, both word and owner payloads, two sizes, four modes and one versus calibrated repeats give 128 original audit processes and 96 grouped nonempty realloc rows.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/heap_append_allocation/run.py",
+        "realloc"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-heap-append-allocator-syscalls",
+    "source": "50c2926de2903ad47924dead0ec5644a566526ad:core/bench/heap-append/placement/allocator/default-calls.tsv",
+    "title": "Whole-process heap append memory syscalls under default and fixed glibc thresholds",
+    "metrics": [
+      "brk calls",
+      "mmap calls",
+      "mremap calls",
+      "munmap calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/default-launches.jsonl.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/default-strace.jsonl.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/fixed-launches.jsonl.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/fixed-strace.jsonl.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/inputs/issued-c.json.gz",
+      "benchmarks/studies/stdlib/heap_append_allocation/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The uninstrumented 65,536-word exact and geometric executables run 64 lifecycles per panel. Six original default-policy processes and eight low/high trim processes count four Linux syscalls across process startup, execution and exit.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/heap_append_allocation/run.py",
+        "syscalls"
+      ]
+    }
+  }
+]
