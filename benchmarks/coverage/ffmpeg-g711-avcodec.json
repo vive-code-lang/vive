@@ -1,0 +1,212 @@
+[
+  {
+    "id": "ffmpeg-g711-avcodec-arithmetic",
+    "source": "46e7f1c01:ports/ffmpeg/results/README.md, arithmetic",
+    "title": "G.711 registered AVCodec arithmetic",
+    "metrics": [
+      "warmed_send_receive_nanoseconds",
+      "paired_candidate_over_stock",
+      "paired_p25",
+      "paired_p75",
+      "million_samples_per_second",
+      "packets",
+      "samples",
+      "resident_bytes",
+      "ffmpeg_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/g711_codec/README.md",
+      "benchmarks/studies/ffmpeg/g711_codec/source.json",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-original/timings.tsv",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-original/metadata.json",
+      "67e0ba03f:ports/ffmpeg/g711.vive",
+      "benchmarks/studies/ffmpeg/g711_codec/corpus.py",
+      "benchmarks/studies/ffmpeg/g711_codec/MEASUREMENTS.md",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/m5-avcodec.json.gz",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/linux-avcodec.json.gz"
+    ],
+    "cases": [],
+    "scope": "FFmpeg 8.1.1 opens the registered mono G.711 encoder or decoder, preallocates its input frames or packets, warms one full corpus and clocks AVCodec send/receive across arithmetic and the same stock caller. All eight \u03bc-law/A-law, encode/decode, 160/4,096-sample cells use the original 327,680-sample permutation. The default uses two balanced blocks and one timed pass. The original schedule uses 16 blocks and 16 timed passes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/g711_codec/observe.py",
+        "clock",
+        "arithmetic"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-g711-avcodec-table",
+    "source": "46e7f1c01:ports/ffmpeg/results/README.md, table",
+    "title": "G.711 registered AVCodec lookup table",
+    "metrics": [
+      "warmed_send_receive_nanoseconds",
+      "paired_candidate_over_stock",
+      "paired_p25",
+      "paired_p75",
+      "million_samples_per_second",
+      "packets",
+      "samples",
+      "resident_bytes",
+      "ffmpeg_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/g711_codec/README.md",
+      "benchmarks/studies/ffmpeg/g711_codec/source.json",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-tabulated/timings.tsv",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-tabulated/metadata.json",
+      "03f6e1a1c:ports/ffmpeg/g711.vive",
+      "benchmarks/studies/ffmpeg/g711_codec/corpus.py",
+      "benchmarks/studies/ffmpeg/g711_codec/MEASUREMENTS.md",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/m5-avcodec.json.gz",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/linux-avcodec.json.gz"
+    ],
+    "cases": [],
+    "scope": "FFmpeg 8.1.1 opens the registered mono G.711 encoder or decoder, preallocates its input frames or packets, warms one full corpus and clocks AVCodec send/receive across lookup table and the same stock caller. All eight \u03bc-law/A-law, encode/decode, 160/4,096-sample cells use the original 327,680-sample permutation. The default uses two balanced blocks and one timed pass. The original schedule uses 16 blocks and 16 timed passes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/g711_codec/observe.py",
+        "clock",
+        "table"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-g711-avcodec-map",
+    "source": "46e7f1c01:ports/ffmpeg/results/README.md, map",
+    "title": "G.711 registered AVCodec historical map emitter",
+    "metrics": [
+      "warmed_send_receive_nanoseconds",
+      "paired_candidate_over_stock",
+      "paired_p25",
+      "paired_p75",
+      "million_samples_per_second",
+      "packets",
+      "samples",
+      "resident_bytes",
+      "ffmpeg_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/g711_codec/README.md",
+      "benchmarks/studies/ffmpeg/g711_codec/source.json",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-map/timings.tsv",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-map/metadata.json",
+      "63f497a4a:ports/ffmpeg/g711.vive",
+      "benchmarks/studies/ffmpeg/g711_codec/corpus.py",
+      "benchmarks/studies/ffmpeg/g711_codec/MEASUREMENTS.md",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/m5-avcodec.json.gz",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/linux-avcodec.json.gz"
+    ],
+    "cases": [],
+    "scope": "FFmpeg 8.1.1 opens the registered mono G.711 encoder or decoder, preallocates its input frames or packets, warms one full corpus and clocks AVCodec send/receive across historical map emitter and the same stock caller. All eight \u03bc-law/A-law, encode/decode, 160/4,096-sample cells use the original 327,680-sample permutation. The default uses two balanced blocks and one timed pass. The original schedule uses 16 blocks and 16 timed passes. The named compiler generated a separate C map loop that bypassed the checked source body.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/g711_codec/observe.py",
+        "clock",
+        "map"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-g711-avcodec-checked-map",
+    "source": "46e7f1c01:ports/ffmpeg/results/README.md, checked-map",
+    "title": "G.711 registered AVCodec ordinary checked map",
+    "metrics": [
+      "warmed_send_receive_nanoseconds",
+      "paired_candidate_over_stock",
+      "paired_p25",
+      "paired_p75",
+      "million_samples_per_second",
+      "packets",
+      "samples",
+      "resident_bytes",
+      "ffmpeg_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/g711_codec/README.md",
+      "benchmarks/studies/ffmpeg/g711_codec/source.json",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-map/timings.tsv",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-map/metadata.json",
+      "fc13a806:ports/ffmpeg/g711.vive",
+      "benchmarks/studies/ffmpeg/g711_codec/corpus.py",
+      "benchmarks/studies/ffmpeg/g711_codec/MEASUREMENTS.md",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/linux-avcodec.json.gz"
+    ],
+    "cases": [],
+    "scope": "FFmpeg 8.1.1 opens the registered mono G.711 encoder or decoder, preallocates its input frames or packets, warms one full corpus and clocks AVCodec send/receive across ordinary checked map and the same stock caller. All eight \u03bc-law/A-law, encode/decode, 160/4,096-sample cells use the original 327,680-sample permutation. The default uses two balanced blocks and one timed pass. The original schedule uses 16 blocks and 16 timed passes. This additional matched Linux control issues the unchanged historical map source with the first corrected compiler at fc13a806. The original table retains the earlier map treatment.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/g711_codec/observe.py",
+        "clock",
+        "checked"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-g711-avcodec-original-blocks",
+    "source": "46e7f1c01:ports/ffmpeg/results/README.md, original-blocks",
+    "title": "Regrade the original G.711 AVCodec M5 timing tables",
+    "metrics": [
+      "paired_median",
+      "paired_p25",
+      "paired_p75",
+      "million_samples_per_second",
+      "historical_executable_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/g711_codec/README.md",
+      "benchmarks/studies/ffmpeg/g711_codec/source.json",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-original/timings.tsv",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-tabulated/timings.tsv",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-map/timings.tsv",
+      "benchmarks/studies/ffmpeg/g711_codec/MEASUREMENTS.md",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/linux-avcodec.json.gz"
+    ],
+    "cases": [],
+    "scope": "Read all 768 retained child measurements at their named source revision and reconstruct the 24 original paired medians, interquartile ranges and rates, including their packet/sample counts and balanced positions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/g711_codec/observe.py",
+        "history"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-g711-avcodec-pc-samples",
+    "source": "46e7f1c01:ports/ffmpeg/results/README.md, pc-samples",
+    "title": "G.711 registered codec one-second macOS function samples",
+    "metrics": [
+      "main_thread_samples",
+      "top_symbol",
+      "samples_with_symbol_at_top"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/g711_codec/README.md",
+      "benchmarks/studies/ffmpeg/g711_codec/source.json",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-original/profile.json",
+      "46e7f1c01:ports/ffmpeg/results/mac-codec-tabulated/profile.json",
+      "benchmarks/studies/ffmpeg/g711_codec/MEASUREMENTS.md",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/m5-pc-samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "Use the macOS sample program for one second at one-millisecond intervals on the original \u03bc-law encoder and decoder with 4,096-sample packets. Capture stock and checked actors separately for the arithmetic and lookup-table cohorts. Each observed process drains its complete registered AVCodec workload.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/g711_codec/observe.py",
+        "profile"
+      ]
+    }
+  }
+]
