@@ -8,6 +8,8 @@ With those products already built, `./benchmarks/bench run compact-mixed --quick
 
 Running `./benchmarks/bench diagnose compact-mixed --out "$OUT"` produced the Vive, Clang C++ and Rust disassemblies in 0.095 s on Linux and 0.317 s on macOS. The command `./benchmarks/bench replay compact-mixed --built "$OUT" --arm rust --calls 8 --seed 71` returned checksum `9689079785657621856` on both hosts in 0.056 s on Linux and 0.073 s on macOS. All 19 module tests passed in 1.35 s on Linux. The Mac ran the same target in 2.42 s, passing 18 tests and skipping one Linux-specific fixture. The Mac replay and module target used the later runner at `391587a8d`. [Commands and prerequisites](../../../README.md)
 
+The prepared Core stereo peak study ran its four PCM shapes and five roles in 1.38–1.53 s on Xeon. Recursive activation kept its 45 fault positions and took 0.45–0.49 s. Four compiler-export instruction controls took 3.01 s on four available physical cores and 9.47 s on one. Each study retains its expanded observations. [Source controls, operation counts and phase measurements](2113/core-prepared-controls.json.gz)
+
 ## Complete 2,113-input run
 
 Both hosts built 477 drivers and 1,908 native libraries from the same clean suite checkout. Each checked 8,452 arm/input combinations and timed 33,808 arm intervals using four balanced blocks, a 0.15 ms target and seed 20261102. All 2,113 one-call output witnesses also agreed across hosts. The pre-unification and post-unification Core compilers were already built. [Suite revision](https://github.com/vive-code-lang/vive/tree/79e571d68426041a134a46443de326d126839cd0) · [Qualification and tool versions](2113/qualification.json)
