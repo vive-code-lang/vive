@@ -1,0 +1,19 @@
+import ../../../ports/ffmpeg/swscale/resize.vive
+
+proc resize_band in src:bytes dst:mutbytes mode:word out?:word ok = out err =
+  eq mode 0 -> gray next
+gray:
+  call sws_resize src dst 2 0 32 11 17 9 32 17 out ?
+  return ok
+next: eq mode 1 -> rgba filters
+rgba:
+  call sws_resize src dst 6 0 32 11 17 9 128 68 out ?
+  return ok
+filters: eq mode 2 -> bilinear bicubic
+bilinear:
+  call sws_resize src dst 2 1 32 4 16 4 32 16 out ?
+  return ok
+bicubic: eq mode 3 ?
+  call sws_resize src dst 2 2 32 4 16 4 32 16 out ?
+  return ok
+end

@@ -1,0 +1,219 @@
+[
+  {
+    "source": "ports/ffmpeg/swscale/README.md",
+    "title": "Packed FFmpeg pixel maps and RGB block tails",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swscale/image.vive",
+      "ports/ffmpeg/swscale/packed.vive",
+      "ports/ffmpeg/swscale/block.vive",
+      "ports/ffmpeg/swscale/check.py",
+      "ports/ffmpeg/swscale/compare.c",
+      "ports/ffmpeg/swscale/parity.json",
+      "ports/ffmpeg/swscale/safety.json",
+      "ports/ffmpeg/swscale/mono-dispatch.json",
+      "ports/ffmpeg/swscale/timing-initial.tsv",
+      "ports/ffmpeg/swscale/timing-map.tsv",
+      "ports/ffmpeg/swscale/timing-rgb-block.tsv",
+      "ports/ffmpeg/swscale/timing.tsv"
+    ],
+    "cases": [
+      "swscale-packed-gray-rgba",
+      "swscale-packed-rgb24-rgba",
+      "swscale-packed-rgba-rgb24",
+      "swscale-packed-rgba-gray"
+    ],
+    "scope": "Four portable checked 31×4 bands cover gray replication, both packed RGB block directions and the two-stage RGBA-to-gray integer matrix. The linked replay covers all 17 admitted directions on an aligned 33×8 AVFrame, including wide, alpha and monochrome formats. It compares active bytes with stock rawvideo and checks physical padding before and after timing. Historical full-frame results use larger dimensions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_swscale_common/replay.py",
+        "packed"
+      ]
+    }
+  },
+  {
+    "source": "ports/ffmpeg/swscale/packed-ir/README.md",
+    "title": "Generated packed map loops, object size and vectorization",
+    "metrics": [
+      "runtime",
+      "code size",
+      "compiler optimization"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swscale/packed-ir/compare.py",
+      "ports/ffmpeg/swscale/packed-ir/qualify.py",
+      "ports/ffmpeg/swscale/packed-ir/timing.tsv",
+      "ports/ffmpeg/swscale/packed-ir/timing.json",
+      "a52772e66:ports/ffmpeg/swscale/packed.vive"
+    ],
+    "cases": [
+      "swscale-packed-gray-rgba",
+      "swscale-packed-rgb24-rgba",
+      "swscale-packed-rgba-rgb24",
+      "swscale-packed-rgba-gray"
+    ],
+    "scope": "The historical source recipe lowers eleven packed maps to ordinary loops. The bounded replay compares that candidate and its pinned published source against linked stock, and reports emitted C bytes and labels, object bytes and Clang vectorization remarks. The four registered rows call today's public converters.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_swscale_common/replay.py",
+        "packed-ir"
+      ]
+    }
+  },
+  {
+    "source": "ports/ffmpeg/swscale/geometry-timing.md",
+    "title": "FFmpeg nearest, bilinear and bicubic resizing",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swscale/resize.vive",
+      "ports/ffmpeg/swscale/weights.vive",
+      "ports/ffmpeg/swscale/gray_resize.vive",
+      "ports/ffmpeg/swscale/rgb_resize.vive",
+      "ports/ffmpeg/swscale/geometry_check.py",
+      "ports/ffmpeg/swscale/geometry_native.c",
+      "ports/ffmpeg/swscale/geometry.json",
+      "ports/ffmpeg/swscale/geometry-native.json",
+      "ports/ffmpeg/swscale/geometry-timing.tsv"
+    ],
+    "cases": [
+      "swscale-resize-nearest-gray",
+      "swscale-resize-nearest-rgba",
+      "swscale-resize-bilinear-gray",
+      "swscale-resize-bicubic-gray"
+    ],
+    "scope": "Nearest samples gray and RGBA at 32×11 to 17×9. Bilinear and bicubic gray use four and eight horizontal taps at 32×4 to 16×4. Checked calls include their filter-plan and intermediate allocations. Specialized C++ and Rust controls know the single two-to-one coefficient phase, construct indices and store the intermediate frame. Linked stock uses separate fresh and reused contexts and checks all admitted packed formats.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_swscale_common/replay.py",
+        "resize"
+      ]
+    }
+  },
+  {
+    "source": "ports/ffmpeg/swscale/nearest.md",
+    "title": "Point scaling across the independent chroma grid",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swscale/nearest_check.py",
+      "ports/ffmpeg/swscale/nearest-pixels.json",
+      "ports/ffmpeg/swscale/nearest-geometry.json",
+      "ports/ffmpeg/swscale/nearest-native.json",
+      "ports/ffmpeg/swscale/nearest-timing.tsv",
+      "ba46fd75d:ports/ffmpeg/swscale/resize.vive"
+    ],
+    "cases": [
+      "swscale-resize-nearest-gray",
+      "swscale-resize-nearest-rgba"
+    ],
+    "scope": "The four-arm RGBA band uses the high-frequency color-pair distribution one output column above the half-width chroma dispatch threshold. The linked replay additionally runs RGB24 and RGBA below the threshold, where luma and chroma choose source positions independently.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_swscale_common/replay.py",
+        "resize"
+      ]
+    }
+  },
+  {
+    "source": "ports/ffmpeg/swscale/gray-horizontal/README.md",
+    "title": "Packed horizontal gray filter and frame-stage costs",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swscale/gray-horizontal/compare.py",
+      "ports/ffmpeg/swscale/gray-horizontal/profile.py",
+      "ports/ffmpeg/swscale/gray-horizontal/original-stages.json",
+      "ports/ffmpeg/swscale/gray-horizontal/initial-timing.tsv",
+      "ports/ffmpeg/swscale/gray-horizontal/final-timing.tsv",
+      "30384d5bf:ports/ffmpeg/swscale/gray_resize.vive"
+    ],
+    "cases": [
+      "swscale-resize-bilinear-gray",
+      "swscale-resize-bicubic-gray"
+    ],
+    "scope": "The bounded linked comparison calls the historical gray shrink implementation and its selected four-pixel filter, alongside fresh and reused stock. The per-stage 1080p measurements in original-stages.json retain their source revision and instrumentation boundary.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_swscale_common/replay.py",
+        "gray-filter"
+      ]
+    }
+  },
+  {
+    "source": "ports/ffmpeg/swscale/gray-horizontal/profile.py",
+    "title": "Five measured stages of grayscale resizing",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swscale/gray-horizontal/profile.py",
+      "ports/ffmpeg/swscale/gray-horizontal/original-stages.json",
+      "3bf5b829:ports/ffmpeg/swscale/gray_resize.vive"
+    ],
+    "cases": [
+      "swscale-resize-bilinear-gray",
+      "swscale-resize-bicubic-gray"
+    ],
+    "scope": "The bounded stage replay instruments the five calls in the original gray resize graph and compares every output with stock. It records each horizontal and vertical plan, intermediate allocation, horizontal convolution and vertical convolution alongside the complete plain and instrumented call. Zero blocks counts stage visits without reading a clock. Full 1080p medians belong to the retained original host.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_swscale_common/replay.py",
+        "gray-stages"
+      ]
+    }
+  },
+  {
+    "source": "ports/ffmpeg/swscale/planar.md",
+    "title": "FFmpeg planar YUV and RGB conversions",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/swscale/planar.vive",
+      "ports/ffmpeg/swscale/planar_inverse.vive",
+      "ports/ffmpeg/swscale/planar_frame.c",
+      "ports/ffmpeg/swscale/planar_bench.py",
+      "ports/ffmpeg/swscale/planar_check.py",
+      "ports/ffmpeg/swscale/results/planar/linux-x86_64.json",
+      "ports/ffmpeg/swscale/results/planar/linux-aarch64-emulated.json",
+      "ports/ffmpeg/swscale/results/planar/packed-regression.json"
+    ],
+    "cases": [
+      "swscale-planar-yuv420-rgb0",
+      "swscale-planar-bgr24-yuv420"
+    ],
+    "scope": "The two four-arm bands run complete 16×12 Rec.601 limited-range YUV420P-to-RGB0 and BGR24-to-YUV420P conversions. The linked portable replay covers 420, 422 and 444, odd filtered geometry, additional matrices, ranges and chroma locations in both directions. It verifies fresh and reused stock contexts and the checked public call. Native AArch64 dispatch and its deliberate refusals remain separate historical qualification.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/video_swscale_common/replay.py",
+        "planar"
+      ]
+    }
+  }
+]
