@@ -56,8 +56,10 @@ Both native seeds passed all eight cases on M5 Max and Xeon. The generated proce
 python3 benchmarks/studies/ffmpeg/reservation_products/filters/expressions/provider_control.py \
   --built /tmp/expression-native --out /tmp/expression-provider
 ./benchmarks/bench run geq-integral-gray16-above --built /tmp/expression-native \
-  --variant inline=/tmp/expression-provider/ff_geq_integral_row.so \
+  --variant inline /tmp/expression-provider/ff_geq_integral_row.so \
   --out /tmp/geq-provider-comparison --seed 902941
 ```
 
 On macOS the control library uses the `.dylib` extension. The checked native inputs and command-line flags stay the same for all measured arms.
+
+The private-provider experiment and the remaining integral-row cost have separate issue records. The registered filter issue tracks the whole-coordinate sampler and opaque-alpha frames. [Private provider calls](https://github.com/vive-code-lang/vive/issues/209) · [Integral row sweeps](https://github.com/vive-code-lang/vive/issues/210) · [Registered sampling and alpha](https://github.com/vive-code-lang/vive/issues/211)

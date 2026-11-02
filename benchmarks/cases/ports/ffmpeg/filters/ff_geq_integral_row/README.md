@@ -1,1 +1,3 @@
 The registered GEQ filter first builds the horizontal binary64 integral row, then adds the preceding row. The four inputs use actual gray, gray16le and finite float-plane samples captured by the historical FFmpeg clients. Every output bit is checked across four consecutive rows. The native C helper preserves the two floating operations that the original Vive procedure delegates to FFmpeg. [Registered receiver](../../../../../studies/ffmpeg/reservation_products/filters/expressions/)
+
+The two measured costs are tracked in [issue #209](https://github.com/vive-code-lang/vive/issues/209) and [issue #210](https://github.com/vive-code-lang/vive/issues/210).

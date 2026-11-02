@@ -94,7 +94,10 @@
           }
         }
       },
-      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/bitwise.json.gz"
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/bitwise.json.gz",
+      "issues": [
+        "https://github.com/vive-code-lang/vive/issues/209"
+      ]
     },
     "ffmpeg-geq-integral-instructions": {
       "scope": "Two frames from the R210 FATE film at 31×17 and 320×180. The original ordinary, integral and nested expressions run through geq_filter_frame.",
@@ -140,7 +143,11 @@
           }
         }
       },
-      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/integrals.json.gz"
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/integrals.json.gz",
+      "issues": [
+        "https://github.com/vive-code-lang/vive/issues/209",
+        "https://github.com/vive-code-lang/vive/issues/210"
+      ]
     },
     "ffmpeg-geq-sampling-instructions": {
       "scope": "Compare the two registered checked filters on the same two-frame input. Ordinary, interior, reflected and nested coordinates select different sampler paths.",
@@ -194,7 +201,10 @@
           }
         }
       },
-      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/sampling.json.gz"
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/sampling.json.gz",
+      "issues": [
+        "https://github.com/vive-code-lang/vive/issues/211"
+      ]
     },
     "ffmpeg-geq-output-instructions": {
       "scope": "Mark slice_geq_filter over two gray8, gray16 or gray float frames. Copy, fraction, wrap and nonfinite expressions have independent complete pixel oracles.",
@@ -358,7 +368,11 @@
           }
         }
       },
-      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/frame.json.gz"
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/frame.json.gz",
+      "issues": [
+        "https://github.com/vive-code-lang/vive/issues/209",
+        "https://github.com/vive-code-lang/vive/issues/210"
+      ]
     },
     "ffmpeg-geq-pixels-instructions": {
       "scope": "Measure the typed nearest, fractional and whole-coordinate paths on gray8, gray16 and gray float planes, including the two original integral expressions.",
@@ -436,7 +450,10 @@
           }
         }
       },
-      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/pixels.json.gz"
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/pixels.json.gz",
+      "issues": [
+        "https://github.com/vive-code-lang/vive/issues/211"
+      ]
     },
     "ffmpeg-geq-alpha-instructions": {
       "scope": "Mark geq_init or geq_filter_frame separately. Two frames in YUVA, 12-bit GBRA and floating GBRA distinguish default and explicit opaque alpha, checked against each recorded provider outcome.",
@@ -507,7 +524,10 @@
           }
         }
       },
-      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/alpha.json.gz"
+      "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/alpha.json.gz",
+      "issues": [
+        "https://github.com/vive-code-lang/vive/issues/211"
+      ]
     }
   },
   "native": {
@@ -993,5 +1013,10 @@
       }
     },
     "raw": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/expressions/native-private-provider-control.json.gz"
+  },
+  "issues": {
+    "private_provider_calls": "https://github.com/vive-code-lang/vive/issues/209",
+    "residual_integral_row": "https://github.com/vive-code-lang/vive/issues/210",
+    "registered_pixel_and_alpha": "https://github.com/vive-code-lang/vive/issues/211"
   }
 }
