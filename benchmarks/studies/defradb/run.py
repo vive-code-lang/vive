@@ -9,9 +9,10 @@ import tempfile
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from benchmarks.studies.defradb.common import ROOT, run
-from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy, fifo
+from benchmarks.studies.defradb import artifacts, document, planner, storage, history, traversal, legacy, fifo, ordering_observers
 
 STUDIES = {
+    "direct-host-observers":ordering_observers.study,
     "go-helpers":legacy.go_helpers, "number-projection":legacy.number_projection, "compiler-exports":legacy.compiler_exports,
     "doc-fifo-query":fifo.study, "doc-fifo-component":fifo.component,
     "linker-footprint":legacy.linker, "counter-operand":legacy.counter, "vector-suite":legacy.vector, "natural-rest":legacy.natural,
@@ -36,6 +37,8 @@ def main():
     p.add_argument("--install-root",type=Path,help="inspect regular files in a supplied complete installation tree")
     p.add_argument("--wasm",type=Path,default=os.environ.get("DEFRA_WASM"),help="saved application Wasm module")
     p.add_argument("--callgrind",action="store_true",help="measure marked planner helpers or cloned-Doc scan guest instructions using Linux Valgrind")
+    p.add_argument("--ordering-emission",type=Path,help="reuse the generated module and issuer receipt from an earlier direct-host-observers artifact directory")
+    p.add_argument("--ordering-target",type=Path,default=os.environ.get("CARGO_TARGET_DIR"),help="reusable Cargo target for the real ordering query crate")
     p.add_argument("--go-repo",type=Path,help="source checkout at the historical Go helper revision")
     p.add_argument("--wide-genesis",type=Path,help="saved frozen store_wide_genesis Core input")
     p.add_argument("--compiler-before",type=Path,help="saved earlier nativeC executable for export costs")

@@ -126,6 +126,40 @@
     }
   },
   {
+    "source": "core/bench/defradb-ordering/integration/direct/query-substitution.patch",
+    "title": "Direct ordering helper symbol sizes and Rust allocator attempts",
+    "metrics": [
+      "exported helper object text bytes by inlining policy",
+      "Rust GlobalAlloc alloc, alloc_zeroed, dealloc and realloc attempts"
+    ],
+    "evidence": [
+      "core/bench/defradb-ordering/integration/direct/allocation.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/helper/default/assembly-summary.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/helper/inline-never/assembly-summary.json",
+      "core/bench/defradb-ordering/results/direct-host-linux/helper/inline-always-full/assembly-summary.json",
+      "benchmarks/results/2026-11-02-history/evidence/defradb/direct-host-observers.json.gz"
+    ],
+    "cases": [],
+    "scope": "Build the public nativeRust issuer at 2a9bd21 and the pinned DefraDB query crate with its generated borrowed host binding. Run the original four first-call and 40,000-call GlobalAlloc windows. Build the same three exported symbols over real query/schema types under default, wrapper-never and full-always inline policies. Read individual object code extents, excluding alignment and shared code, and verify ten decisions under each policy.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "direct-host-observers"
+      ]
+    },
+    "id": "defradb-direct-host-observers",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/run.py",
+        "direct-host-observers"
+      ]
+    }
+  },
+  {
     "source": "core/bench/defradb-ordering/integration/README.md",
     "title": "Linked query-crate ordering substitution",
     "metrics": [

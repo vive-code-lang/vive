@@ -38,6 +38,8 @@ def git_archive(repo,rev,directory,*paths):
     directory.mkdir(parents=True,exist_ok=True)
     with subprocess.Popen(["git","-C",repo,"archive",rev,*paths],stdout=subprocess.PIPE) as archive:
         run("tar","-xf","-","-C",directory,stdin=archive.stdout)
+        # BSD tar exits at the end marker before Git finishes writing padding.
+        archive.stdout.read()
         if archive.wait():raise RuntimeError("Git source archive failed")
 
 
