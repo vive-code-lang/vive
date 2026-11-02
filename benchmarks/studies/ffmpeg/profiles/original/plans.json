@@ -1,0 +1,530 @@
+{
+  "vp8-motion": {
+    "compiler": "adfb9336060432dc49876fc10644f0f6353885e6",
+    "sources": {
+      "motion-control": "df2f9c17016e437ab3f1cb3345beb8e948e0ead1",
+      "motion-selected": "ad2c2010427df89423ed770ee7c88f841d693962"
+    },
+    "receipt": "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-motion-linux.json",
+    "cases": [
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 1223,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      },
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 977,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      },
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8_vive",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 1223,
+        "adler": "09be6f9d",
+        "repetitions": 130
+      },
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8_vive",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 977,
+        "adler": "09be6f9d",
+        "repetitions": 130
+      },
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 1223,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 977,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8_vive",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 1223,
+        "adler": "d5a220c5",
+        "repetitions": 350
+      },
+      {
+        "source_role": "motion-control",
+        "decoder": "vp8_vive",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 977,
+        "adler": "d5a220c5",
+        "repetitions": 350
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8_vive",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 977,
+        "adler": "d5a220c5",
+        "repetitions": 350
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 977,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8_vive",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 977,
+        "adler": "09be6f9d",
+        "repetitions": 130
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 977,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8_vive",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 1223,
+        "adler": "d5a220c5",
+        "repetitions": 350
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 1223,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8_vive",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 1223,
+        "adler": "09be6f9d",
+        "repetitions": 130
+      },
+      {
+        "source_role": "motion-selected",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 1223,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      }
+    ]
+  },
+  "vp8-residual": {
+    "compiler": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+    "sources": {
+      "residual": "f308f2a216076ed33299870550510686052d6f05"
+    },
+    "receipt": "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-perf-linux.json",
+    "cases": [
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 977,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 977,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      },
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 1223,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 1223,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      },
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 977,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 977,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      },
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 1223,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "residual",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 1223,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      }
+    ]
+  },
+  "vp8-packed": {
+    "compiler": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+    "sources": {
+      "packed": "17264311063ebb147a866ce8863d0b96de470605"
+    },
+    "receipt": "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-packed-linux.json",
+    "cases": [
+      {
+        "source_role": "packed",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 977,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "packed",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 977,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      },
+      {
+        "source_role": "packed",
+        "decoder": "vp8",
+        "input": "vp80-00-comprehensive-002",
+        "interval_us": 1223,
+        "adler": "d5a220c5",
+        "repetitions": 1500
+      },
+      {
+        "source_role": "packed",
+        "decoder": "vp8",
+        "input": "vp80-03-segmentation-1408",
+        "interval_us": 1223,
+        "adler": "09be6f9d",
+        "repetitions": 1000
+      }
+    ]
+  },
+  "webp-prefix": {
+    "compiler": "adfb9336060432dc49876fc10644f0f6353885e6",
+    "sources": {
+      "initial": "ea763d64f4ece412df9456e844f238f2f5e7a54e",
+      "prefix": "71cd8db60d159a6ccb349ec9197b8ec8b0155dbc"
+    },
+    "receipt": "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-prefix-profile-linux.json",
+    "cases": [
+      {
+        "source_role": "initial",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "initial",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "initial",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "initial",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "initial",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "initial",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "initial",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "initial",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "prefix",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      }
+    ]
+  },
+  "webp-predictor": {
+    "compiler": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+    "sources": {
+      "predict-control": "b93c4e5c6492dd508eaf44021931224063520709",
+      "predict-selected": "9cf49c03af5462567828ba0aec2e15df89146c95"
+    },
+    "receipt": "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-predictor-profile-linux.json",
+    "cases": [
+      {
+        "source_role": "predict-control",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-control",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-control",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "predict-control",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "predict-control",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-control",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-control",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "predict-control",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "stock",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "stock",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 977,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "vive",
+        "input": "rgb_lena_lossless.webp",
+        "interval_us": 1543,
+        "adler": "dfcd01ae",
+        "repetitions": 3000
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 977,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      },
+      {
+        "source_role": "predict-selected",
+        "decoder": "vive",
+        "input": "test_webp_js.webp",
+        "interval_us": 1543,
+        "adler": "d8543bcc",
+        "repetitions": 70
+      }
+    ]
+  }
+}

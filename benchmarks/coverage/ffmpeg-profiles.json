@@ -1,0 +1,181 @@
+[
+  {
+    "id": "ffmpeg-flac-darwin-cycles",
+    "source": "benchmarks/studies/ffmpeg/profiles/flac_cycles.py",
+    "title": "Darwin child CPU cycles during registered FLAC encoding",
+    "metrics": [
+      "encoder_cpu_cycles",
+      "encoder_elapsed_ns",
+      "paired_cpu_cycles_ratio"
+    ],
+    "evidence": [
+      "f32bd666d:ports/ffmpeg/results/flac-encode/upstream.json",
+      "f32bd666d:ports/ffmpeg/upstream/flac_encode_api.c",
+      "f32bd666d:ports/ffmpeg/upstream/flac_encode_check.py",
+      "benchmarks/studies/ffmpeg/profiles/evidence/flac-darwin.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original registered stock and checked FLAC encoders measure Darwin ri_cycles and monotonic time inside the warmed encoding loop. Mono and stereo PCM cross 256- and 4,096-sample blocks. The default runs three pairs with 32,768 samples per channel. --full restores the original twelve pairs with 131,072 samples per channel. Independent lossless decoding checks every sample in eight complete frames for each shape and arm.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/profiles/flac_cycles.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-cabac-pc-profile",
+    "source": "benchmarks/studies/ffmpeg/profiles/cabac.py",
+    "title": "Whole-process H.264 CABAC instruction-pointer samples",
+    "metrics": [
+      "pc_bin_samples",
+      "function_samples",
+      "group_samples",
+      "shared_library_samples"
+    ],
+    "evidence": [
+      "84cc41f3d:ports/ffmpeg/h264_cabac/cabac-cost-linux/samples/run.json",
+      "84cc41f3d:ports/ffmpeg/h264_cabac/cabac-cost-linux/samples/addresses.jsonl",
+      "84cc41f3d:ports/ffmpeg/h264_cabac/profile_cpu.c",
+      "benchmarks/studies/ffmpeg/cabac/sources/inventory.json",
+      "benchmarks/studies/ffmpeg/profiles/evidence/xeon-profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Stock and the original 63b648 direct-cache provider decode the complete 667,106-byte 720p stream on Linux x86-64. The unchanged timer samples ordinary child processes at 1 ms. Sized functions from the matching unstripped ELFs attribute each 16-byte address bin, with external samples retained separately. Three alternating pairs run by default and --full restores 24. Complete raw frames from both decoders are compared before sampling.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/profiles/cabac.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp8-motion-profile",
+    "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-motion-linux.json",
+    "title": "Registered VP8 motion decoder source controls",
+    "metrics": [
+      "function_samples",
+      "total_samples"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/results/decoder-perf-motion-linux.json",
+      "benchmarks/studies/ffmpeg/profiles/original/plans.json",
+      "benchmarks/studies/ffmpeg/profiles/evidence/historical-profiles.json.gz",
+      "benchmarks/studies/ffmpeg/profiles/evidence/xeon-profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Replays the 16 original decoder/input/interval combinations using the original registered sampling client, preloaded media, complete pixel checks and the historical Core issuer adfb93360. Each timer uses thread CPU time and resolves sized local ELF functions through the original checked procedure order. The default shortens each repetition count and --full restores the original schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/profiles/resident.py",
+        "vp8-motion"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp8-residual-profile",
+    "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-perf-linux.json",
+    "title": "Registered VP8 native and checked residual decoding",
+    "metrics": [
+      "function_samples",
+      "total_samples"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-perf-linux.json",
+      "benchmarks/studies/ffmpeg/profiles/original/plans.json",
+      "benchmarks/studies/ffmpeg/profiles/evidence/historical-profiles.json.gz",
+      "benchmarks/studies/ffmpeg/profiles/evidence/xeon-profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Replays the 8 original decoder/input/interval combinations using the original registered sampling client, preloaded media, complete pixel checks and the historical Core issuer c76fe1936. Each timer uses thread CPU time and resolves sized local ELF functions through the original checked procedure order. The default shortens each repetition count and --full restores the original schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/profiles/resident.py",
+        "vp8-residual"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-vp8-packed-profile",
+    "source": "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-packed-linux.json",
+    "title": "Registered VP8 packed-residual function samples",
+    "metrics": [
+      "function_samples",
+      "total_samples"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-residuals-packed-linux.json",
+      "benchmarks/studies/ffmpeg/profiles/original/plans.json",
+      "benchmarks/studies/ffmpeg/profiles/evidence/historical-profiles.json.gz",
+      "benchmarks/studies/ffmpeg/profiles/evidence/xeon-profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Replays the 4 original decoder/input/interval combinations using the original registered sampling client, preloaded media, complete pixel checks and the historical Core issuer c76fe1936. Each timer uses thread CPU time and resolves sized local ELF functions through the original checked procedure order. The default shortens each repetition count and --full restores the original schedule.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/profiles/resident.py",
+        "vp8-packed"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-webp-prefix-profile",
+    "source": "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-prefix-profile-linux.json",
+    "title": "Registered WebP lossless prefix lookup and original pixel attribution",
+    "metrics": [
+      "function_samples",
+      "total_samples",
+      "pixel_section_samples"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-prefix-profile-linux.json",
+      "benchmarks/studies/ffmpeg/profiles/original/plans.json",
+      "benchmarks/studies/ffmpeg/profiles/evidence/historical-profiles.json.gz",
+      "benchmarks/studies/ffmpeg/profiles/evidence/xeon-profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Replays the 16 original decoder/input/interval combinations using the original registered sampling client, preloaded media, complete pixel checks and the historical Core issuer adfb93360. Each timer uses thread CPU time and resolves sized local ELF functions through the original checked procedure order. The default shortens each repetition count and --full restores the original schedule. The checked WebP pixel unit also attributes inlined code using a line-mapped compilation with identical machine text.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/profiles/resident.py",
+        "webp-prefix"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-webp-predictor-profile",
+    "source": "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-predictor-profile-linux.json",
+    "title": "Registered WebP predictor controls and original pixel attribution",
+    "metrics": [
+      "function_samples",
+      "total_samples",
+      "pixel_section_samples"
+    ],
+    "evidence": [
+      "64e5a9889:ports/ffmpeg/vp8/results/webp-lossless-predictor-profile-linux.json",
+      "benchmarks/studies/ffmpeg/profiles/original/plans.json",
+      "benchmarks/studies/ffmpeg/profiles/evidence/historical-profiles.json.gz",
+      "benchmarks/studies/ffmpeg/profiles/evidence/xeon-profiles.json.gz"
+    ],
+    "cases": [],
+    "scope": "Replays the 16 original decoder/input/interval combinations using the original registered sampling client, preloaded media, complete pixel checks and the historical Core issuer c76fe1936. Each timer uses thread CPU time and resolves sized local ELF functions through the original checked procedure order. The default shortens each repetition count and --full restores the original schedule. The checked WebP pixel unit also attributes inlined code using a line-mapped compilation with identical machine text.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/profiles/resident.py",
+        "webp-predictor"
+      ]
+    }
+  }
+]
