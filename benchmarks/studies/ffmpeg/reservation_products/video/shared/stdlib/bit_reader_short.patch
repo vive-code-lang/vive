@@ -1,0 +1,32 @@
+--- /dev/null
++++ b/core/std/bit_reader_short.vive
+@@ -0,0 +1,29 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++import bit_reader.vive
++
++# Read up to 16 high-bit-first bits. The common path loads one unaligned
++# network-order word. At the physical tail the ordinary reader touches only
++# the requested bytes. Either failure leaves the bit cursor unchanged.
++proc bits_read_16_bounded in src:bytes pos:word limit:word width:word value?:word ok = value err =
++  locals left:word at:word word:word shift:word mask:word
++  le width 16 ?
++  le pos limit ?
++  sub left limit pos
++  le width left ?
++  eq width 0 -> tail load
++load: shr at pos 3
++  bytes.read word src at u32be else tail
++  and shift pos 7
++  add shift shift width
++  sub shift 32 shift
++  shr word word shift
++  shl mask 1 width
++  sub mask mask 1
++  and word word mask
++  add pos pos width
++  set value word
++  return ok
++tail: call bits_read src pos width value ?
++  return ok
++end

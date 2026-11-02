@@ -1,0 +1,135 @@
+--- /dev/null
++++ b/core/std/bit_packer_be.vive
+@@ -0,0 +1,132 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Cache bits in wire order until a complete 32-bit word is ready to store.
++# The first and last bytes retain bits outside the written interval.
++resource BEBitWriter next:word cache:word held:word
++
++proc bits_be_begin in dst:mutbytes start:word writer?:BEBitWriter ok dst start writer err dst start
++  locals next:word cache:word held:word size:word shift:word
++  shr next start 3
++  and held start 7
++  bytes.len size dst
++  le next size ?
++  set cache 0
++  eq held 0 -> ready prefix
++prefix:
++  bytes.load cache dst next ?
++  sub shift 8 held
++  shr cache cache shift
++ready:
++  pack writer next cache held
++  return ok
++end
++
++# Check the whole new field, including its pending tail, before the first store.
++# Appending up to 64 bits may emit two full words. Refusal leaves both intact.
++proc bits_be_append in dst:mutbytes writer:BEBitWriter width:word value:word ok dst writer width value err dst writer width value
++  locals next:word cache:word held:word size:word total:word bytes:word limit:word mask:word field:word joined:word high:word
++  unpack writer next cache held
++  le held 31 else invalid
++  le width 64 else invalid
++  add total held width
++  sub limit 0xffffffffffffffff total
++  shr limit limit 3
++  le next limit else invalid
++  bytes.len size dst
++  le next size else invalid
++  sub size size next
++  add bytes total 7
++  shr bytes bytes 3
++  le bytes size else invalid
++  lt total 32 -> short flush
++short:
++  shl mask 1 width
++  sub mask mask 1
++  and field value mask
++  shl joined cache width
++  or joined joined field
++  jump keep
++flush:
++  sub bytes 32 held
++  sub total total 32
++  shr field value total
++  shl mask 1 bytes
++  sub mask mask 1
++  and field field mask
++  shl high cache bytes
++  or high high field
++  bytes.write dst next u32be high else invalid
++  add next next 4
++  lt total 32 -> tail another
++another:
++  sub total total 32
++  shr high value total
++  and high high 0xffffffff
++  bytes.write dst next u32be high else invalid
++  add next next 4
++tail:
++  shl mask 1 total
++  sub mask mask 1
++  and joined value mask
++keep:
++  set cache joined
++  set held total
++  pack writer next cache held
++  return ok
++invalid:
++  pack writer next cache held
++  return err
++end
++
++# Consume the writer, commit its pending octets, and return the exact bit end.
++# A shorter supplied view can be retried with the original buffer.
++proc bits_be_finish in dst:mutbytes writer:BEBitWriter end?:word ok dst end err dst writer
++  locals next:word cache:word held:word size:word left:word count:word limit:word pos:word shift:word value:word mask:word tail:word
++  unpack writer next cache held
++  le held 31 else invalid
++  sub limit 0xffffffffffffffff held
++  shr limit limit 3
++  le next limit else invalid
++  bytes.len size dst
++  le next size else invalid
++  sub left size next
++  add count held 7
++  shr count count 3
++  le count left else invalid
++  shl pos next 3
++  add pos pos held
++loop:
++  le 8 held -> octet partial
++octet:
++  sub held held 8
++  shr value cache held
++  and value value 255
++  bytes.store dst next value else invalid
++  add next next 1
++  jump loop
++partial:
++  eq held 0 -> done merge
++merge:
++  sub shift 8 held
++  shl mask 1 shift
++  sub mask mask 1
++  bytes.load tail dst next else invalid
++  and tail tail mask
++  shl value cache shift
++  or value value tail
++  and value value 255
++  bytes.store dst next value else invalid
++done:
++  set end pos
++  return ok
++invalid:
++  pack writer next cache held
++  return err
++end
++
++proc bits_be_cancel in writer:BEBitWriter ok - err -
++  locals next:word cache:word held:word
++  unpack writer next cache held
++  return ok
++end

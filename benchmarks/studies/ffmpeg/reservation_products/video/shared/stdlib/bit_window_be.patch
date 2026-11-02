@@ -1,0 +1,31 @@
+--- /dev/null
++++ b/core/std/bit_window_be.vive
+@@ -0,0 +1,28 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import bit_reader.vive
++
++# Return the last at-most-eight bytes of an MSB-first logical stream. The
++# first bit at base occupies bit 63 of window. Bits after limit are zero,
++# including unused bits in the last physical byte.
++proc bits_tail_window_be64 in src:bytes limit:word base?:word window?:word ok = base window err =
++  locals used:word partial:word length:word first:word width:word at:word value:word shift:word
++  stage results
++  shr used limit 3
++  and partial limit 7
++  eq partial 0 -> count rounded
++rounded: add used used 1
++count: bytes.len length src
++  le used length ?
++  select.lt first used 8 8 used
++  sub first first 8
++  shl base first 3
++  sub width limit base
++  eq width 64 -> full short
++full: bytes.read window src first u64be ?
++  return ok
++short: set at base
++  call bits_read src at width value ?
++  sub shift 64 width
++  shl window value shift
++  return ok
++end

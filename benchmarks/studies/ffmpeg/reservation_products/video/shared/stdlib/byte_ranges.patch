@@ -1,0 +1,118 @@
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -90,6 +90,84 @@
+   return err
+ end
+ 
++# Repeat the first two initialized bytes in register-sized stores. The last
++# block can overlap its predecessor because both start on a pair boundary.
++private proc repeat_tile64 in data:mutbytes tile:word ok = err =
++  call repeat_tile16 data[0,16] tile ?
++  call repeat_tile16 data[16,16] tile ?
++  call repeat_tile16 data[32,16] tile ?
++  call repeat_tile16 data[48,16] tile ?
++  return ok
++end
++
++private proc repeat_tile16 in data:mutbytes tile:word ok = err =
++  bytes.write data 0 u64le tile ?
++  bytes.write data 8 u64le tile ?
++  return ok
++end
++
++private proc byte_repeat_pair in data:mutbytes ok = err =
++  locals size:word full:word value:word tile:word limit:word at:word part:word
++  bytes.len size data
++  and full size 0xfffffffffffffffe
++  bytes.read value data 0 u16le ?
++  mul tile value 0x0001000100010001
++range64: le 64 full else range16
++  sub limit full 64
++  set at 0
++loop64: lt at limit else final64
++  call repeat_tile64 data[at,64] tile ?
++  add at at 64
++  jump loop64
++final64: call repeat_tile64 data[limit,64] tile ?
++  jump tail
++range16: le 16 full else small
++  sub limit full 16
++  set at 0
++loop16: lt at limit else final16
++  call repeat_tile16 data[at,16] tile ?
++  add at at 16
++  jump loop16
++final16: call repeat_tile16 data[limit,16] tile ?
++  jump tail
++small: le 8 full else four
++  bytes.write data 0 u64le tile ?
++  sub at full 8
++  bytes.write data at u64le tile ?
++  jump tail
++four: le 4 full else tail
++  and part tile 0xffffffff
++  bytes.write data 0 u32le part ?
++  sub at full 4
++  bytes.write data at u32le part ?
++  jump tail
++tail: eq full size -> done odd
++odd: bytes.load part data 0 ?
++  bytes.store data full part ?
++done: return ok
++end
++
++# Fill a view by repeating its initialized prefix, including a final partial copy.
++proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
++  locals size:word filled:word count:word
++  bytes.len size data
++  le prefix size ?
++  eq size 0 -> done start
++start: lt 0 prefix ?
++  eq prefix 2 -> pair general
++pair: call byte_repeat_pair data ?
++  return ok
++general: set filled prefix
++loop: lt filled size else done
++  sub count size filled
++  le count filled -> copy double
++double: set count filled
++copy: call byte_move data 0 filled count ?
++  add filled filled count
++  jump loop
++done: return ok
++end
++
+ private proc byte_fill_view in data:mutbytes value:word ok = err =
+   locals n:word i:word tile:word
+   bytes.len n data
+@@ -113,26 +191,11 @@
+ # bytes untouched. The implementation does not read the existing contents.
+ proc byte_fill in data:mutbytes first:word count:word value:word ok = err =
+   le value 255 else invalid
+-  call byte_fill_view data[first,count] value ?
++  eq count 1 -> single fill
++single: bytes.store data first value ?
++  return ok
++fill: call byte_fill_view data[first,count] value ?
+   return ok
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end

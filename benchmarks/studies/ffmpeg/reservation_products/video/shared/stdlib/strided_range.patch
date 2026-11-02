@@ -1,0 +1,48 @@
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -27,6 +27,45 @@
+ fits: set valid 1
+   return ok
+ invalid: set valid 0
++  return ok
++end
++
++# Open a borrowed row descriptor [first byte, width in bytes, signed pitch].
++proc byte_rows_open in data:bytes shape:span field:word count:word at?:word width?:word pitch?:word ok = at width pitch err =
++  locals next:word first:word bytes:word stride:word capacity:word valid?:word
++  span.load first shape field ?
++  add next field 1
++  span.load bytes shape next ?
++  add next next 1
++  span.load stride shape next ?
++  bytes.len capacity data
++  call byte_rows_within first capacity bytes count stride valid ?
++  eq valid 1 ?
++  set at first
++  set width bytes
++  set pitch stride
++  return ok
++end
++
++# Get the smallest span containing every active row and the offset of its
++# first display row. Repeated, overlapping and descending rows are valid.
++proc byte_rows_window in capacity:word offset:word pitch:word width:word rows:word low?:word span?:word first?:word ok = low span first err =
++  locals valid?:word steps:word travel:word stride:word
++  lt 0 rows ?
++  lt 0 width ?
++  call byte_rows_within offset capacity width rows pitch valid ?
++  eq valid 1 ?
++  sub steps rows 1
++  lt pitch 0x8000000000000000 -> forward backward
++forward: mul travel steps pitch
++  set low offset
++  set first 0
++  jump finish
++backward: sub stride 0 pitch
++  mul travel steps stride
++  sub low offset travel
++  set first travel
++finish: add span travel width
+   return ok
+ end
+ 
