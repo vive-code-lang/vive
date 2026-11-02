@@ -1,0 +1,10 @@
+{
+  "kit": "r54-prores-alpha-codec",
+  "matched_joint_files": [
+    "alpha.vive",
+    "prores_alpha_frame.h",
+    "ffmpeg.patch",
+    "build.py",
+    "prores_alpha.h"
+  ]
+}

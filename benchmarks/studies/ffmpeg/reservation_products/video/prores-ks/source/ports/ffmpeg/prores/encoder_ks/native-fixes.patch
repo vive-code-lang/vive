@@ -1,0 +1,255 @@
+--- a/libavcodec/proresenc_kostya.c
++++ b/libavcodec/proresenc_kostya.c
+@@ -144,7 +144,7 @@
+         for (j = copy_w; j < slice_width; j++)
+             blocks[j] = blocks[copy_w - 1];
+         blocks += slice_width;
+-        src    += linesize >> 1;
++        src = (const uint16_t *)((const uint8_t *)src + linesize);
+     }
+     for (; i < 16; i++) {
+         memcpy(blocks, blocks - slice_width, slice_width * sizeof(*blocks));
+@@ -333,6 +333,8 @@
+         line_add = 0;
+     else
+         line_add = ctx->cur_picture_idx ^ !(pic->flags & AV_FRAME_FLAG_TOP_FIELD_FIRST);
++    if (avctx->height == 1) line_add = 0;
++    int field_height = ctx->pictures_per_frame == 1 ? avctx->height : (avctx->height + !line_add) / 2;
+ 
+     if (ctx->force_quant) {
+         qmat = ctx->quants[0];
+@@ -353,23 +355,23 @@
+         is_chroma    = (i == 1 || i == 2);
+         if (!is_chroma || ctx->chroma_factor == CFACTOR_Y444) {
+             xp          = x << 4;
+-            yp          = y << 4;
++            yp          = FFMIN(y << 4, field_height - 1);
+             num_cblocks = 4;
+             pwidth      = avctx->width;
+         } else {
+             xp          = x << 3;
+-            yp          = y << 4;
++            yp          = FFMIN(y << 4, field_height - 1);
+             num_cblocks = 2;
+-            pwidth      = avctx->width >> 1;
+-        }
+-
+-        linesize = pic->linesize[i] * ctx->pictures_per_frame;
++            pwidth      = (avctx->width + 1) >> 1;
++        }
++
++        linesize = (ptrdiff_t)pic->linesize[i] * ctx->pictures_per_frame;
+         src = (const uint16_t*)(pic->data[i] + yp * linesize +
+                                 line_add * pic->linesize[i]) + xp;
+ 
+         if (i < 3) {
+             get_slice_data(ctx, src, linesize, xp, yp,
+-                           pwidth, avctx->height / ctx->pictures_per_frame,
++                           pwidth, field_height,
+                            ctx->blocks[0], ctx->emu_buf,
+                            mbs_per_slice, num_cblocks, is_chroma);
+             if (!is_chroma) {/* luma quant */
+@@ -383,7 +385,7 @@
+             }
+         } else {
+             get_alpha_data(ctx, src, linesize, xp, yp,
+-                           pwidth, avctx->height / ctx->pictures_per_frame,
++                           pwidth, field_height,
+                            ctx->blocks[0], mbs_per_slice, ctx->alpha_bits);
+             encode_alpha_plane(ctx, pb, mbs_per_slice, ctx->blocks[0], quant);
+         }
+@@ -570,41 +572,44 @@
+     int overquant;
+     uint16_t *qmat;
+     uint16_t *qmat_chroma;
+-    int linesize[4], line_add;
++    ptrdiff_t linesize[4];
++    int line_add;
+     int alpha_bits = 0;
+ 
+     if (ctx->pictures_per_frame == 1)
+         line_add = 0;
+     else
+         line_add = ctx->cur_picture_idx ^ !(ctx->pic->flags & AV_FRAME_FLAG_TOP_FIELD_FIRST);
++    if (avctx->height == 1) line_add = 0;
++    int field_height = ctx->pictures_per_frame == 1 ? avctx->height : (avctx->height + !line_add) / 2;
+     mbs = x + mbs_per_slice;
+ 
+     for (i = 0; i < ctx->num_planes; i++) {
+         is_chroma[i]    = (i == 1 || i == 2);
+         if (!is_chroma[i] || ctx->chroma_factor == CFACTOR_Y444) {
+             xp             = x << 4;
+-            yp             = y << 4;
++            yp             = FFMIN(y << 4, field_height - 1);
+             num_cblocks[i] = 4;
+             pwidth         = avctx->width;
+         } else {
+             xp             = x << 3;
+-            yp             = y << 4;
++            yp             = FFMIN(y << 4, field_height - 1);
+             num_cblocks[i] = 2;
+-            pwidth         = avctx->width >> 1;
+-        }
+-
+-        linesize[i] = ctx->pic->linesize[i] * ctx->pictures_per_frame;
++            pwidth         = (avctx->width + 1) >> 1;
++        }
++
++        linesize[i] = (ptrdiff_t)ctx->pic->linesize[i] * ctx->pictures_per_frame;
+         src = (const uint16_t *)(ctx->pic->data[i] + yp * linesize[i] +
+                                  line_add * ctx->pic->linesize[i]) + xp;
+ 
+         if (i < 3) {
+             get_slice_data(ctx, src, linesize[i], xp, yp,
+-                           pwidth, avctx->height / ctx->pictures_per_frame,
++                           pwidth, field_height,
+                            td->blocks[i], td->emu_buf,
+                            mbs_per_slice, num_cblocks[i], is_chroma[i]);
+         } else {
+             get_alpha_data(ctx, src, linesize[i], xp, yp,
+-                           pwidth, avctx->height / ctx->pictures_per_frame,
++                           pwidth, field_height,
+                            td->blocks[i], mbs_per_slice, ctx->alpha_bits);
+         }
+     }
+@@ -741,6 +746,42 @@
+     return 0;
+ }
+ 
++#include "libavcodec/internal.h"
++/* Check a complete active grid independently of the checked implementation. */
++#include "libavutil/buffer_internal.h"
++static int ks_native_grid(const AVFrame *f, int p, int wide, int high, const uint8_t *forbidden, size_t bytes, int write)
++{
++    int64_t stride=f->linesize[p];
++    uintptr_t first=(uintptr_t)f->data[p],step=FFABS(stride),span=(high-1)*step;
++    if (!first || (write && high>1 && step<wide) || (stride<0 && first<span)) return 0;
++    uintptr_t low=stride<0 ? first-span : first;
++    if (span>UINTPTR_MAX-low || (uint64_t)wide>UINTPTR_MAX-low-span) return 0;
++    if (f->buf[0]) {
++        int ok=0;
++        for (unsigned i=0; i<AV_NUM_DATA_POINTERS+(unsigned)f->nb_extended_buf; ++i) {
++            AVBufferRef *b=i<AV_NUM_DATA_POINTERS?f->buf[i]:f->extended_buf[i-AV_NUM_DATA_POINTERS];
++            if (b && (!write || !(b->buffer->flags & AV_BUFFER_FLAG_READONLY)) && low>=(uintptr_t)b->data &&
++                low+span+wide-(uintptr_t)b->data<=b->size) { ok=1; break; }
++        }
++        if (!ok) return 0;
++    }
++    if (!bytes || low+span+wide<=(uintptr_t)forbidden || (uintptr_t)forbidden+bytes<=low) return 1;
++    for (int y=0;y<high;y++) {
++        uintptr_t at=low+y*step; if (at<(uintptr_t)forbidden+bytes && (uintptr_t)forbidden<at+wide) return 0;
++    }
++    return 1;
++}
++static int ks_native_planes(AVCodecContext *av, const AVFrame *f, const uint8_t *forbidden, size_t bytes)
++{
++    ProresContext *ctx = av->priv_data;
++    for (int p = 0; p < ctx->num_planes; ++p) {
++        int width = (p == 1 || p == 2) && ctx->chroma_factor == CFACTOR_Y422 ? (av->width + 1) / 2 : av->width;
++        if (!ks_native_grid(f, p, 2 * width, av->height, forbidden, bytes, 0))
++            return AVERROR_INVALIDDATA;
++    }
++    return 0;
++}
++
+ static int encode_frame(AVCodecContext *avctx, AVPacket *pkt,
+                         const AVFrame *pic, int *got_packet)
+ {
+@@ -759,8 +800,20 @@
+     ctx->pic = pic;
+     pkt_size = ctx->frame_size_upper_bound;
+ 
++    if (pkt_size < 1 || pkt_size > INT_MAX - FF_INPUT_BUFFER_MIN_SIZE - AV_INPUT_BUFFER_PADDING_SIZE ||
++        avctx->width > 65535 || avctx->height > 65535 || ctx->slices_per_picture > 65535)
++        return AVERROR_INVALIDDATA;
++    AVCodecInternal *avci = avctx->internal;
++    size_t allocation = pkt_size + FF_INPUT_BUFFER_MIN_SIZE;
++    ret = ks_native_planes(avctx, pic, avci->byte_buffer,
++                           avci->byte_buffer ? FFMIN(allocation + AV_INPUT_BUFFER_PADDING_SIZE, avci->byte_buffer_size) : 0);
++    if (ret < 0) return ret;
+     if ((ret = ff_alloc_packet(avctx, pkt, pkt_size + FF_INPUT_BUFFER_MIN_SIZE)) < 0)
+         return ret;
++    if (ks_native_planes(avctx, pic, pkt->data, (size_t)pkt->size + AV_INPUT_BUFFER_PADDING_SIZE) < 0) {
++        av_packet_unref(pkt);
++        return AVERROR_INVALIDDATA;
++    }
+ 
+     orig_buf = pkt->data;
+ 
+@@ -828,42 +881,23 @@
+                 while (ctx->mb_width - x < mbs_per_slice)
+                     mbs_per_slice >>= 1;
+ 
++                size_t used = buf - pkt->data;
++                if (used + 65535 > (unsigned)pkt->size) {
++                    ptrdiff_t offsets[] = { orig_buf - pkt->data, picture_size_pos - pkt->data, slice_sizes - pkt->data };
++                    uint64_t required = used + 65535;
++                    if (required > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE) { av_packet_unref(pkt); return AVERROR_INVALIDDATA; }
++                    ret = av_grow_packet(pkt, required - pkt->size);
++                    if (ret < 0) { av_packet_unref(pkt); return ret; }
++                    orig_buf = pkt->data + offsets[0];
++                    picture_size_pos = pkt->data + offsets[1];
++                    slice_sizes = pkt->data + offsets[2];
++                    buf = pkt->data + used;
++                    ctx->frame_size_upper_bound = FFMAX(ctx->frame_size_upper_bound, pkt->size - FF_INPUT_BUFFER_MIN_SIZE);
++                }
+                 bytestream_put_byte(&buf, slice_hdr_size << 3);
+                 slice_hdr = buf;
+                 buf += slice_hdr_size - 1;
+-                if (pkt_size <= buf - orig_buf + 2 * max_slice_size) {
+-                    uint8_t *start = pkt->data;
+-                    // Recompute new size according to max_slice_size
+-                    // and deduce delta
+-                    int delta = 200 + (ctx->pictures_per_frame *
+-                                ctx->slices_per_picture + 1) *
+-                                max_slice_size - pkt_size;
+-
+-                    delta = FFMAX(delta, 2 * max_slice_size);
+-                    ctx->frame_size_upper_bound += delta;
+-
+-                    if (!ctx->warn) {
+-                        avpriv_request_sample(avctx,
+-                                              "Packet too small: is %i,"
+-                                              " needs %i (slice: %i). "
+-                                              "Correct allocation",
+-                                              pkt_size, delta, max_slice_size);
+-                        ctx->warn = 1;
+-                    }
+-
+-                    ret = av_grow_packet(pkt, delta);
+-                    if (ret < 0)
+-                        return ret;
+-
+-                    pkt_size += delta;
+-                    orig_buf         = pkt->data + (orig_buf         - start);
+-                    buf              = pkt->data + (buf              - start);
+-                    picture_size_pos = pkt->data + (picture_size_pos - start);
+-                    slice_sizes      = pkt->data + (slice_sizes      - start);
+-                    slice_hdr        = pkt->data + (slice_hdr        - start);
+-                    tmp              = pkt->data + (tmp              - start);
+-                }
+-                init_put_bits(&pb, buf, (pkt_size - (buf - orig_buf)));
++                init_put_bits(&pb, buf, pkt->size - (buf - pkt->data));
+                 ret = encode_slice(avctx, pic, &pb, sizes, x, y, q,
+                                    mbs_per_slice);
+                 if (ret < 0)
+@@ -875,6 +909,7 @@
+                     bytestream_put_be16(&slice_hdr, sizes[i]);
+                     slice_size += sizes[i];
+                 }
++                if (slice_size > 65535) { av_packet_unref(pkt); return AVERROR_INVALIDDATA; }
+                 bytestream_put_be16(&slice_sizes, slice_size);
+                 buf += slice_size - slice_hdr_size;
+                 if (max_slice_size < slice_size)
+@@ -918,9 +953,8 @@
+     const uint16_t *tsrc = src;
+ 
+     for (y = 0; y < 8; y++) {
+-        for (x = 0; x < 8; x++)
+-            block[y * 8 + x] = tsrc[x];
+-        tsrc += linesize >> 1;
++        memcpy(block + y * 8, tsrc, 16);
++        tsrc = (const uint16_t *)((const uint8_t *)tsrc + linesize);
+     }
+     fdsp->fdct(block);
+ }

@@ -1696,5 +1696,135 @@
       ]
     },
     "scope": "Three original Proxy, HQ and 4444 movies and resident packet tapes exercise the four registered frame, coefficient, alpha and DSP providers. The resident clock surrounds preloaded AVCodec packet decoding. File and stdin clocks measure complete FFmpeg commands after qualification against all output bytes."
+  },
+  {
+    "id": "ffmpeg-port-prores-ks",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-ks/study.json",
+    "title": "Registered Kostya ProRes packet encoder",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-ks/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-ks/fixture-provenance.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-ks/registered.c"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-ks"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-ks"
+      ]
+    },
+    "scope": "Six original shapes retain dense rate estimation, fixed quantizers, alpha and odd interlaced layout. Each resident event encodes four frames and a separate capture compares every complete packet. The three whole jobs decode, scale, encode and mux a real FATE movie through the original file/pipe routes."
+  },
+  {
+    "id": "ffmpeg-port-prores-aw",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-aw/study.json",
+    "title": "Classic ProRes and ProRes AW encoders",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-aw/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-aw/fixture-provenance.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-aw/registered.c"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-aw"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-aw"
+      ]
+    },
+    "scope": "Five original source shapes retain dense, flat alpha and odd interlaced output through the registered classic encoder. The receiver compares four complete packets per arm and runs the original FATE MOV source through complete FFmpeg commands."
+  },
+  {
+    "id": "ffmpeg-port-prores-alpha",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-alpha/study.json",
+    "title": "Standalone ProRes alpha decoder and writer",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-alpha/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-alpha/source-match.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-alpha/clips.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-alpha/resident.c"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-alpha"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-alpha"
+      ]
+    },
+    "scope": "The standalone alpha provider receives two authored run-length clips and two Apple or transparent FATE movies. Resident AVCodec packet decoding and complete FFmpeg framecrc commands retain separate clocks. Each arm must match all decoded active bytes."
+  },
+  {
+    "id": "ffmpeg-port-prores-frame",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/prores-frame/study.json",
+    "title": "Standalone ProRes frame and slice decoder",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-frame/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-frame/source-match.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-family/fixture-provenance.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/prores-family/resident.c"
+    ],
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-frame"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-prores-frame"
+      ]
+    },
+    "scope": "This earlier registration installs only the frame and slice operations. The Proxy, HQ and 4444 packet tapes pass through the resident AVCodec caller. File and stdin routes time complete commands and compare every output byte."
   }
 ]

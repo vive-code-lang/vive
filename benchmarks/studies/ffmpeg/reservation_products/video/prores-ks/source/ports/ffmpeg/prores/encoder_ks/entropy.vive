@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../entropy/encoding.vive
+
+proc ks_write_coefficients in src:bytes matrix:bytes scan:bytes dst:mutbytes blocks:word big:word count?:word ok = count err =
+  call prores_write_plane src matrix scan dst blocks 1 1 big count ?
+  return ok
+end
+
+# Rate and distortion use Kostya's selected, already quantized 16-bit matrix.
+# Its original DC metric weights the second block twice and excludes the first.
+proc ks_estimate_coefficients in src:bytes matrix:bytes scan:bytes blocks:word big:word rate?:word distortion?:word ok = rate distortion err =
+  locals at:word scale:word offset:word raw?:word value:word quot?:word rem?:word magnitude?:word dc:word prev:word sign:word prior:word code:word book:word state:word width?:word bits?:word total:word error:word first_error:word k:word index:word end:word run:word runbook:word levelbook:word reciprocal:word extra:word product:word
+  stage results
+  le 2 blocks ?
+  le blocks 32 ?
+  set scale 0
+  call prores_quant_scale matrix 0 1 1 big scale ?
+  set at 0
+  set prev 0
+  set prior 0
+  set state 5
+  set error 0
+  set total 0
+dc_loop: shl offset at 7
+  call prores_read_s16 src offset big raw ?
+  sub value raw 16384
+  drop raw
+  call signed_divmod value scale quot rem ?
+  set dc quot
+  drop quot
+  call i64_magnitude rem magnitude ?
+  drop rem
+  set first_error magnitude
+  drop magnitude
+  sub value dc prev
+  set prev dc
+  sar sign value 63 64
+  eq at 0 -> dc_first dc_delta
+dc_first: set book 184
+  jump dc_code
+dc_delta: add error error first_error
+  select.eq first_error at 1 first_error 0
+  add error error first_error
+  set book state
+  call prores_dc_book book ?
+  xor value value prior
+  sub value value prior
+dc_code: sar code value 63 64
+  shl value value 1
+  xor code value code
+  call prores_codeword book code width bits ?
+  add total total width
+  drop width
+  drop bits
+  eq at 0 -> dc_next dc_adapt
+dc_adapt: select.lt state code 6 code 6
+  set prior sign
+dc_next: add at at 1
+  lt at blocks -> dc_loop ac_start
+ac_start: set k 1
+  set run 0
+  set runbook 4
+  set levelbook 2
+  shl end blocks 6
+frequency: bytes.load index scan k ?
+  call prores_quant_scale matrix index 1 1 big scale ?
+  lt 0 scale ?
+  set at index
+  set reciprocal 0
+ac_loop: shl offset at 1
+  call prores_read_s16 src offset big raw ?
+  call i64_magnitude raw magnitude ?
+  drop raw
+  # A sub-quantizer magnitude contributes itself to distortion and emits no bits.
+  lt magnitude scale -> zero nonzero
+zero: add error error magnitude
+  drop magnitude
+  add run run 1
+  jump next
+nonzero: eq reciprocal 0 -> denominator quotient
+  # An s16 magnitude and u16 divisor have product below 2^32. Multiplying
+  # by ceil(2^32 / scale) therefore rounds down to the exact integer quotient.
+denominator: divmod reciprocal extra 0xffffffff scale ?
+  add reciprocal reciprocal 1
+quotient: mul product magnitude reciprocal
+  shr value product 32
+  mul product value scale
+  sub code magnitude product
+  drop magnitude
+  add error error code
+  set book runbook
+  call prores_run_book book ?
+  call prores_codeword book run width bits ?
+  add total total width
+  drop bits
+  drop width
+  select.lt runbook run 15 run 15
+  set book levelbook
+  call prores_level_book book ?
+  sub code value 1
+  call prores_codeword book code width bits ?
+  add total total width
+  add total total 1
+  drop width
+  drop bits
+  select.lt levelbook value 9 value 9
+  set run 0
+next: add at at 64
+  lt at end -> ac_loop more
+more: add k k 1
+  lt k 64 -> frequency done
+done: add value total 7
+  and rate value 0xfffffffffffffff8
+  set distortion error
+  return ok
+end

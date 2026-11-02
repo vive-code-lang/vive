@@ -1,0 +1,221 @@
+--- a/libavcodec/proresenc_anatoliy.c
++++ b/libavcodec/proresenc_anatoliy.c
+@@ -180,6 +180,32 @@
+ };
+ 
+ 
++#include "libavcodec/internal.h"
++/* Check a complete active grid independently of the checked implementation. */
++#include "libavutil/buffer_internal.h"
++static int aw_native_grid(const AVFrame *f, int p, int wide, int high, const uint8_t *forbidden, size_t bytes, int write)
++{
++    int64_t stride=f->linesize[p];
++    uintptr_t first=(uintptr_t)f->data[p],step=FFABS(stride),span=(high-1)*step;
++    if (!first || (write && high>1 && step<wide) || (stride<0 && first<span)) return 0;
++    uintptr_t low=stride<0 ? first-span : first;
++    if (span>UINTPTR_MAX-low || (uint64_t)wide>UINTPTR_MAX-low-span) return 0;
++    if (f->buf[0]) {
++        int ok=0;
++        for (unsigned i=0; i<AV_NUM_DATA_POINTERS+(unsigned)f->nb_extended_buf; ++i) {
++            AVBufferRef *b=i<AV_NUM_DATA_POINTERS?f->buf[i]:f->extended_buf[i-AV_NUM_DATA_POINTERS];
++            if (b && (!write || !(b->buffer->flags & AV_BUFFER_FLAG_READONLY)) && low>=(uintptr_t)b->data &&
++                low+span+wide-(uintptr_t)b->data<=b->size) { ok=1; break; }
++        }
++        if (!ok) return 0;
++    }
++    if (!bytes || low+span+wide<=(uintptr_t)forbidden || (uintptr_t)forbidden+bytes<=low) return 1;
++    for (int y=0;y<high;y++) {
++        uintptr_t at=low+y*step; if (at<(uintptr_t)forbidden+bytes && (uintptr_t)forbidden<at+wide) return 0;
++    }
++    return 1;
++}
++
+ typedef struct {
+     AVClass *class;
+     FDCTDSPContext fdsp;
+@@ -481,7 +507,7 @@
+ }
+ 
+ static inline void subimage_with_fill_template(const uint16_t *src, unsigned x, unsigned y,
+-                                               unsigned stride, unsigned width, unsigned height, uint16_t *dst,
++                                               int stride, unsigned width, unsigned height, uint16_t *dst,
+                                                unsigned dst_width, unsigned dst_height, int is_alpha_plane,
+                                                int is_interlaced, int is_top_field)
+ {
+@@ -491,12 +517,12 @@
+ 
+     if (!is_interlaced) {
+         src_stride = stride >> 1;
+-        src += y * src_stride + x;
++        src += (ptrdiff_t)y * src_stride + x;
+         box_height = FFMIN(height - y, dst_height);
+     } else {
+         src_stride = stride; /* 2 lines stride */
+-        src += y * src_stride + x;
+-        box_height = FFMIN(height/2 - y, dst_height);
++        src += (ptrdiff_t)y * src_stride + x;
++        box_height = FFMIN((height + is_top_field)/2 - y, dst_height);
+         if (!is_top_field)
+             src += stride >> 1;
+     }
+@@ -512,7 +538,7 @@
+         if (!is_alpha_plane) {
+             last_pix = dst[j - 1];
+         } else {
+-            last_pix = dst[j - 1] << 6; /* alpha 10b to 16b */
++            last_pix = dst[j - 1];
+         }
+         for (; j < dst_width; j++)
+             dst[j] = last_pix;
+@@ -529,7 +555,7 @@
+ }
+ 
+ static void subimage_with_fill(const uint16_t *src, unsigned x, unsigned y,
+-        unsigned stride, unsigned width, unsigned height, uint16_t *dst,
++        int stride, unsigned width, unsigned height, uint16_t *dst,
+         unsigned dst_width, unsigned dst_height, int is_interlaced, int is_top_field)
+ {
+     subimage_with_fill_template(src, x, y, stride, width, height, dst, dst_width, dst_height, 0, is_interlaced, is_top_field);
+@@ -537,7 +563,7 @@
+ 
+ /* reorganize alpha data and convert 10b -> 16b */
+ static void subimage_alpha_with_fill(const uint16_t *src, unsigned x, unsigned y,
+-                               unsigned stride, unsigned width, unsigned height, uint16_t *dst,
++                               int stride, unsigned width, unsigned height, uint16_t *dst,
+                                unsigned dst_width, unsigned dst_height, int is_interlaced, int is_top_field)
+ {
+     subimage_with_fill_template(src, x, y, stride, width, height, dst, dst_width, dst_height, 1, is_interlaced, is_top_field);
+@@ -547,7 +573,7 @@
+         int mb_y, unsigned mb_count, uint8_t *buf, unsigned data_size,
+         int unsafe, int *qp, int is_interlaced, int is_top_field)
+ {
+-    int luma_stride, chroma_stride, alpha_stride = 0;
++    int luma_stride, chroma_stride, v_stride, alpha_stride = 0;
+     ProresContext* ctx = avctx->priv_data;
+     int hdr_size = 6 + (ctx->need_alpha * 2); /* v data size is write when there is alpha */
+     int ret = 0, slice_size;
+@@ -564,6 +590,7 @@
+ 
+     luma_stride   = pic->linesize[0];
+     chroma_stride = pic->linesize[1];
++    v_stride = pic->linesize[2];
+ 
+     if (ctx->need_alpha)
+         alpha_stride = pic->linesize[3];
+@@ -571,15 +598,15 @@
+     if (!is_interlaced) {
+         dest_y = pic->data[0] + (mb_y << 4) * luma_stride   + (mb_x << 5);
+         dest_u = pic->data[1] + (mb_y << 4) * chroma_stride + (mb_x << (5 - ctx->is_422));
+-        dest_v = pic->data[2] + (mb_y << 4) * chroma_stride + (mb_x << (5 - ctx->is_422));
++        dest_v = pic->data[2] + (ptrdiff_t)(mb_y << 4) * v_stride + (mb_x << (5 - ctx->is_422));
+     } else {
+         dest_y = pic->data[0] + (mb_y << 4) * luma_stride * 2   + (mb_x << 5);
+         dest_u = pic->data[1] + (mb_y << 4) * chroma_stride * 2 + (mb_x << (5 - ctx->is_422));
+-        dest_v = pic->data[2] + (mb_y << 4) * chroma_stride * 2 + (mb_x << (5 - ctx->is_422));
++        dest_v = pic->data[2] + (ptrdiff_t)(mb_y << 4) * v_stride * 2 + (mb_x << (5 - ctx->is_422));
+         if (!is_top_field){ /* bottom field, offset dest */
+             dest_y += luma_stride;
+             dest_u += chroma_stride;
+-            dest_v += chroma_stride;
++            dest_v += v_stride;
+         }
+     }
+ 
+@@ -591,7 +618,7 @@
+                            chroma_stride, avctx->width >> ctx->is_422, avctx->height,
+                            (uint16_t *) ctx->fill_u, mb_count << (4 - ctx->is_422), 16, is_interlaced, is_top_field);
+         subimage_with_fill((const uint16_t *) pic->data[2], mb_x << (4 - ctx->is_422), mb_y << 4,
+-                           chroma_stride, avctx->width >> ctx->is_422, avctx->height,
++                           v_stride, avctx->width >> ctx->is_422, avctx->height,
+                            (uint16_t *) ctx->fill_v, mb_count << (4 - ctx->is_422), 16, is_interlaced, is_top_field);
+ 
+         /* no need for interlaced special case, data already reorganized in subimage_with_fill */
+@@ -607,11 +634,11 @@
+         if (!is_interlaced) {
+             calc_plane_dct(fdsp, dest_y, blocks_y, luma_stride, mb_count, 0, 0);
+             calc_plane_dct(fdsp, dest_u, blocks_u, chroma_stride, mb_count, 1, ctx->is_422);
+-            calc_plane_dct(fdsp, dest_v, blocks_v, chroma_stride, mb_count, 1, ctx->is_422);
++            calc_plane_dct(fdsp, dest_v, blocks_v, v_stride, mb_count, 1, ctx->is_422);
+         } else {
+             calc_plane_dct(fdsp, dest_y, blocks_y, luma_stride   * 2, mb_count, 0, 0);
+             calc_plane_dct(fdsp, dest_u, blocks_u, chroma_stride * 2, mb_count, 1, ctx->is_422);
+-            calc_plane_dct(fdsp, dest_v, blocks_v, chroma_stride * 2, mb_count, 1, ctx->is_422);
++            calc_plane_dct(fdsp, dest_v, blocks_v, v_stride * 2, mb_count, 1, ctx->is_422);
+         }
+ 
+         slice_size = encode_slice_data(avctx, blocks_y, blocks_u, blocks_v,
+@@ -673,6 +700,7 @@
+     int slice_per_line = 0, rem = mb_width;
+ 
+     if (!ctx->is_interlaced) { /* progressive encoding */
++        picture_height = avctx->height;
+         mb_height = (avctx->height + 15) >> 4;
+         unsafe_mb_height_limit = mb_height;
+     } else {
+@@ -693,6 +721,9 @@
+     qp = qp_start_table[avctx->profile];
+     hdr_size = 8; sl_data_size = buf_size - hdr_size;
+     sl_data_sizes = buf + hdr_size;
++    if ((int64_t)slice_per_line*mb_height>65535 || sl_data_size<slice_per_line*mb_height*2)
++        return AVERROR_INVALIDDATA;
++    sl_data_size -= slice_per_line*mb_height*2;
+     sl_data = sl_data_sizes + (slice_per_line * mb_height * 2);
+     for (mb_y = 0; mb_y < mb_height; mb_y++) {
+         int mb_x = 0;
+@@ -701,7 +732,7 @@
+             while (mb_width - mb_x < slice_mb_count)
+                 slice_mb_count >>= 1;
+ 
+-            unsafe_bot = (avctx->height & 0xf) && (mb_y == unsafe_mb_height_limit - 1);
++            unsafe_bot = (picture_height & 0xf) && (mb_y == unsafe_mb_height_limit - 1);
+             unsafe_right = (avctx->width & 0xf) && (mb_x + slice_mb_count == mb_width);
+ 
+             sl_size = encode_slice(avctx, pic, mb_x, mb_y, slice_mb_count,
+@@ -710,6 +741,7 @@
+                 return sl_size;
+             }
+ 
++            if (sl_size>65535 || sl_size>sl_data_size) return AVERROR_INVALIDDATA;
+             bytestream_put_be16(&sl_data_sizes, sl_size);
+             sl_data           += sl_size;
+             sl_data_size      -= sl_size;
+@@ -733,11 +765,16 @@
+     uint8_t *buf;
+     int compress_frame_size, pic_size, ret, is_top_field_first = 0;
+     uint8_t frame_flags;
+-    int frame_size = FFALIGN(avctx->width, 16) * FFALIGN(avctx->height, 16)*16 + 500 + FF_INPUT_BUFFER_MIN_SIZE; //FIXME choose tighter limit
+-
+-
+-    if ((ret = ff_alloc_packet(avctx, pkt, frame_size + FF_INPUT_BUFFER_MIN_SIZE)) < 0)
+-        return ret;
++    int64_t padded_h=ctx->is_interlaced ? 2*FFALIGN((avctx->height+1)/2,16) : FFALIGN(avctx->height,16);
++    int64_t capacity=(int64_t)FFALIGN(avctx->width,16)*padded_h*16+500+2*FF_INPUT_BUFFER_MIN_SIZE;
++    if (capacity>INT_MAX-AV_INPUT_BUFFER_PADDING_SIZE) return AVERROR_INVALIDDATA;
++    AVCodecInternal *internal=avctx->internal;
++    size_t n=FFMIN(capacity+AV_INPUT_BUFFER_PADDING_SIZE,internal->byte_buffer_size);
++    for (int p=0;p<3+ctx->need_alpha;p++) {
++        int width=2*(avctx->width>>((p==1||p==2)&&ctx->is_422));
++        if (!aw_native_grid(pict,p,width,avctx->height,internal->byte_buffer,n,0)) return AVERROR_INVALIDDATA;
++    }
++    if ((ret=ff_alloc_packet(avctx,pkt,capacity))<0) return ret;
+ 
+     buf = pkt->data;
+     compress_frame_size = 8 + header_size;
+@@ -884,7 +921,7 @@
+ 
+     if (avctx->profile < AV_PROFILE_PRORES_4444) { /* 422 versions */
+         ctx->is_422 = 1;
+-        if ((avctx->height & 0xf) || (avctx->width & 0xf)) {
++        if ((avctx->height & (ctx->is_interlaced ? 31 : 15)) || (avctx->width & 0xf)) {
+             ctx->fill_y = av_malloc(4 * (DEFAULT_SLICE_MB_WIDTH << 8));
+             if (!ctx->fill_y)
+                 return AVERROR(ENOMEM);
+@@ -893,7 +930,7 @@
+         }
+     } else { /* 444 */
+         ctx->is_422 = 0;
+-        if ((avctx->height & 0xf) || (avctx->width & 0xf)) {
++        if ((avctx->height & (ctx->is_interlaced ? 31 : 15)) || (avctx->width & 0xf)) {
+             ctx->fill_y = av_malloc(3 * (DEFAULT_SLICE_MB_WIDTH << 9));
+             if (!ctx->fill_y)
+                 return AVERROR(ENOMEM);

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+private foreign trusted nounwind proc fdct c ff_ks_dct in job:word plane:word block:word x:word y:word pitch:word ok = err =
+
+# Four luma blocks are in raster order; the full-chroma order is column-major.
+proc ks_transform in job:word plane:word count:word sub:word ok = err =
+  locals number:word slot:word block:word x:word y:word width:word pitch:word mb:word col:word shift:word
+  lt 0 count ?
+  le count 8 ?
+  lt plane 3 ?
+  select.eq shift plane 0 0 sub
+  shr width 16 shift
+  mul pitch count width
+  shl pitch pitch 1
+  shr number 4 shift
+  set mb 0
+  set block 0
+macro: set slot 0
+one: mul col mb width
+  and x slot 1
+  shr y slot 1
+  eq plane 0 -> position chroma
+chroma: and y slot 1
+  shr x slot 1
+position: shl x x 3
+  add x x col
+  shl y y 3
+  call fdct job plane block x y pitch ?
+  add slot slot 1
+  add block block 1
+  lt slot number -> one next
+next: add mb mb 1
+  lt mb count -> macro done
+done: return ok
+end

@@ -1,0 +1,14 @@
+{
+  "kit": "prores-decoder-e43c1a15",
+  "matched_joint_files": [
+    "frame.vive",
+    "fields.vive",
+    "prores_decoder_slice.h",
+    "prores_decoder_frame.h",
+    "ffmpeg.patch",
+    "decoder.vive",
+    "prores_decoder_vive.h",
+    "build.py",
+    "picture.vive"
+  ]
+}

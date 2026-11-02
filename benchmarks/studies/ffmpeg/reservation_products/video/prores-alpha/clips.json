@@ -1,0 +1,26 @@
+[
+  {
+    "name": "runs16",
+    "file": "fixtures/runs16.mov",
+    "bytes": 16436
+  },
+  {
+    "name": "short8",
+    "file": "fixtures/short8.mov",
+    "bytes": 192300
+  },
+  {
+    "name": "Sequence_1-Apple_ProRes_with_Alpha",
+    "fate": "prores/Sequence_1-Apple_ProRes_with_Alpha.mov",
+    "bytes": 220347,
+    "stream_bytes": 220374,
+    "original_stream_member": "card/streamable/Sequence_1-Apple_ProRes_with_Alpha.mov"
+  },
+  {
+    "name": "prores4444_with_transparency",
+    "fate": "prores/prores4444_with_transparency.mov",
+    "bytes": 217309,
+    "stream_bytes": 204929,
+    "original_stream_member": "card/streamable/prores4444_with_transparency.mov"
+  }
+]

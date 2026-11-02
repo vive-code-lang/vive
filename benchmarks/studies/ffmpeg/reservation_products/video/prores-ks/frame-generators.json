@@ -1,0 +1,26 @@
+{
+  "320x180-yuv422p10le-structured": {
+    "generator": "aw",
+    "bytes": 230400
+  },
+  "256x144-yuv422p10le-noise": {
+    "generator": "aw",
+    "bytes": 147456
+  },
+  "256x144-yuv444p10le-structured": {
+    "generator": "aw",
+    "bytes": 221184
+  },
+  "256x144-yuva444p10le-flat": {
+    "generator": "aw",
+    "bytes": 294912
+  },
+  "130x49-yuva444p10le-structured": {
+    "generator": "aw",
+    "bytes": 50960
+  },
+  "640x360-yuv422p10le-structured": {
+    "generator": "ks",
+    "bytes": 921600
+  }
+}

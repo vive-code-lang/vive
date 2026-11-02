@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../entropy/encoding.vive
+
+private proc ks_alpha_delta in cur:word prev:word precision:word width?:word bits?:word ok = width bits err =
+  locals mask:word magnitude:word step:word delta:word dbits:word edge:word negative:word
+  select.eq dbits precision 8 4 7
+  sub step dbits 1
+  shl step 1 step
+  shl mask 1 precision
+  sub edge mask step
+  sub delta cur prev
+  sub magnitude mask 1
+  and delta delta magnitude
+  le edge delta -> minus plus
+minus: sub magnitude mask delta
+  set negative 1
+  jump small
+plus: set magnitude delta
+  set negative 0
+  eq delta 0 -> absolute bound
+bound: le delta step -> small absolute
+small: sub bits magnitude 1
+  shl bits bits 1
+  or bits bits negative
+  add width dbits 1
+  return ok
+absolute: or bits mask delta
+  add width precision 1
+  return ok
+end
+
+# The estimator intentionally omits the selector bit of a nonempty run and
+# the trailing change bit for an empty run. Emission writes the real syntax.
+private proc ks_alpha_run in count:word last:word width?:word bits?:word cost?:word ok = width bits cost err =
+  eq count 0 -> change repeat
+change: set width 1
+  set bits 1
+  select.eq cost last 0 1 0
+  return ok
+repeat: select.lt width count 16 5 16
+  sub cost width 1
+  set bits count
+  return ok
+end
+
+proc ks_alpha_plane in src:bytes dst:mutbytes precision:word big:word estimate:word count?:word ok = count err =
+  locals writer:BEBitWriter size:word at:word mask:word prev:word value:word run:word width?:word bits?:word cost?:word total:word last:word
+  eq precision 8 -> begin valid16
+valid16: eq precision 16 ?
+begin: bytes.len size src
+  lt 0 size ?
+  call bits_be_begin dst 0 writer ?
+  shl mask 1 precision
+  sub prev mask 1
+  set at 0
+  set total 0
+  set run 0
+load: eq big 0 -> little network
+little: bytes.read value src at u16le else cancel
+  jump sample
+network: bytes.read value src at u16be else cancel
+sample: eq at 0 -> delta compare
+compare: eq value prev -> same pre_run
+same: add run run 1
+  jump advance
+pre_run: set last 0
+  jump put_run
+delta: call ks_alpha_delta value prev precision width bits else cancel
+  add total total width
+  eq estimate 0 -> write_delta accepted_delta
+write_delta: call bits_be_append dst writer width bits else cancel
+accepted_delta: drop bits
+  drop width
+  set prev value
+advance: add at at 2
+  lt at size -> load finish
+finish: set last 1
+put_run: call ks_alpha_run run last width bits cost else cancel
+  set run 0
+  add total total cost
+  drop cost
+  eq estimate 0 -> write_run accepted_run
+write_run: call bits_be_append dst writer width bits else cancel
+accepted_run: drop bits
+  drop width
+  eq last 0 -> delta complete
+complete: eq estimate 0 -> emit measured
+emit: call prores_finish_octet dst writer count -> good invalid
+measured: call bits_be_cancel writer -> result invalid
+result: set count total
+good: return ok
+cancel: call bits_be_cancel writer -> invalid invalid
+invalid: return err
+end

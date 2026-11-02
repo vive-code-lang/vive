@@ -1,0 +1,74 @@
+{
+  "id": "prores-aw",
+  "title": "Classic ProRes and ProRes AW encoders",
+  "upstream": "FFmpeg 8.1.1",
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "96dc4aa0a46612dd48eb605999dd572b8d2578c0",
+      "directory": "source",
+      "files": [
+        "core/runtime/public_ffi.h",
+        "core/std/bit_count.vive",
+        "core/std/bit_packer_be.vive",
+        "core/std/bit_reader.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/signed_arithmetic.vive",
+        "core/std/signed_divmod.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avutil/overlap_view.h",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/prores/encoder_aw/adapter.h",
+        "ports/ffmpeg/prores/encoder_aw/blocks.vive",
+        "ports/ffmpeg/prores/encoder_aw/build.py",
+        "ports/ffmpeg/prores/encoder_aw/coefficients.vive",
+        "ports/ffmpeg/prores/encoder_aw/encoder.vive",
+        "ports/ffmpeg/prores/encoder_aw/ffmpeg.patch",
+        "ports/ffmpeg/prores/encoder_aw/gather.vive",
+        "ports/ffmpeg/prores/encoder_aw/native-fixes.patch",
+        "ports/ffmpeg/prores/encoder_aw/prores_aw_vive.h",
+        "ports/ffmpeg/prores/encoder_aw/wire.vive",
+        "ports/ffmpeg/prores/entropy/coefficients.vive"
+      ],
+      "git_files": {
+        "4ef81c9cc75843a39665447ded9d8a13667adb53": [
+          "core/std/bit_reader.vive"
+        ]
+      },
+      "patches": [
+        "../shared/stdlib/bit_packer_be.patch",
+        "../shared/stdlib/byte_io.patch",
+        "../shared/stdlib/byte_ranges.patch",
+        "../shared/stdlib/signed_arithmetic.patch",
+        "../shared/stdlib/strided_copy.patch",
+        "../shared/stdlib/strided_range.patch"
+      ]
+    }
+  },
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "repaired": "repaired/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg"
+  },
+  "packages": {
+    "encoder_aw": "CONFIG_LIBVIVE_PRORES_AW"
+  },
+  "codec_objects": [
+    "proresenc_anatoliy"
+  ],
+  "clients": {
+    "registered": "registered.c",
+    "packets": "registered.c"
+  },
+  "inputs": {},
+  "scope": "Five original source shapes retain dense, flat alpha and odd interlaced output through the registered classic encoder. The receiver compares four complete packets per arm and runs the original FATE MOV source through complete FFmpeg commands."
+}
