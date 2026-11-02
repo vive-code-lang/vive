@@ -54,7 +54,7 @@ def artifact(path, build_seconds):
         result.update(text_bytes=info["executable_section_bytes"], padding_bytes=info["file_padding_bytes"],
                       elf_and_section_table_bytes=info["elf_and_section_table_bytes"],
                       sections=[{"name": section["name"], "bytes": section["bytes"]} for section in info["sections"]],
-                      exports=info["exports"], needed=info["needed"])
+                      segments=info["segments"], exports=info["exports"], needed=info["needed"])
     return result
 
 

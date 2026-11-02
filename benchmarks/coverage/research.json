@@ -9,7 +9,8 @@
       "text_bytes",
       "padding_bytes",
       "build_seconds",
-      "ns_per_call"
+      "ns_per_call",
+      "ELF program-header file and memory extents"
     ],
     "evidence": [
       "examples/prototype/kernel.vive",
@@ -20,7 +21,8 @@
       "docs/vive/results/size.json",
       "docs/vive/results/size-verification.json",
       "docs/vive/results/size-optimization.json",
-      "docs/vive/results/arithmetic-rust-1.98.json"
+      "docs/vive/results/arithmetic-rust-1.98.json",
+      "benchmarks/results/2026-11-02-history/evidence/research/native-program-headers.json.gz"
     ],
     "cases": [],
     "scope": "Build the original checked sum of squares with dev, speed and release size search. Exercise portable versus builtin multiply, system versus tuned linking, unwind and stripping policy, export selection, and independent checked C++ and Rust direct-trap/unwrap controls. File and transfer sizes describe one shared library. Warm call batches include the common ctypes boundary.",
@@ -137,12 +139,14 @@
       "ns_per_call",
       "file_bytes",
       "text_bytes",
-      "build_seconds"
+      "build_seconds",
+      "ELF program-header file and memory extents"
     ],
     "evidence": [
       "docs/vive/results/generic-sharing.json",
       "docs/vive/14-size-optimization.md",
-      "experiments/layout_proofs.py"
+      "experiments/layout_proofs.py",
+      "benchmarks/results/2026-11-02-history/evidence/research/native-program-headers.json.gz"
     ],
     "cases": [],
     "scope": "Replay a checked little-endian field fold over 2,048 records from 1 and 8 layouts, including both specialized hot IDs and a shared fallback. Compare original candidate and Rust generators with independently written shared and templated C++ bodies. Prefix overflow and invalid input preserve the original status/output behavior. Set --layouts 64 to reproduce the large specialization family.",
@@ -216,7 +220,9 @@
   },
   {
     "id": "core-reference-calls",
-    "components": ["core"],
+    "components": [
+      "core"
+    ],
     "source": "core/Vive/Core/Reference/Host.lean",
     "title": "Reference host entry reuse and nested call transfer",
     "metrics": [
@@ -246,7 +252,9 @@
   },
   {
     "id": "core-reference-disposer",
-    "components": ["core"],
+    "components": [
+      "core"
+    ],
     "source": "core/bench/resource/fault-stack/timing/ReleaseBench.lean",
     "title": "Reference resource disposer cost",
     "metrics": [
@@ -277,7 +285,9 @@
   },
   {
     "id": "core-scalar-input-compile",
-    "components": ["core"],
+    "components": [
+      "core"
+    ],
     "source": "core/bench/scalar-inputs/README.md",
     "title": "Native compiler cost of literal and repeated scalar call arguments",
     "metrics": [
@@ -313,7 +323,9 @@
   },
   {
     "id": "core-scalar-input-tokens",
-    "components": ["core"],
+    "components": [
+      "core"
+    ],
     "source": "core/bench/scalar-inputs/README.md",
     "title": "Source tokens for explicit and compact scalar call inputs",
     "metrics": [
@@ -339,7 +351,10 @@
   },
   {
     "id": "core-word-or-form",
-    "components": ["core", "ffmpeg"],
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
     "source": "core/tests/integration/source_forms/word_or.vive",
     "title": "FFmpeg channelmap word OR syntax and object size",
     "metrics": [
@@ -373,7 +388,9 @@
   },
   {
     "id": "core-fork-protocol-size",
-    "components": ["core"],
+    "components": [
+      "core"
+    ],
     "source": "core/design/protocol-obligations/fork/check_plan.py",
     "title": "Worker protocol evidence and dispatch-unit footprint",
     "metrics": [
@@ -406,7 +423,9 @@
   },
   {
     "id": "core-private-proc-compile",
-    "components": ["core"],
+    "components": [
+      "core"
+    ],
     "source": "ports/ffmpeg/results/compiler/private-procs/bench.py",
     "title": "Private procedure resolution on balanced call trees and FFmpeg",
     "metrics": [
@@ -471,7 +490,10 @@
   },
   {
     "id": "core-backptr-export",
-    "components": ["core", "ffmpeg"],
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
     "source": "ports/ffmpeg/avutil/backptr/measure.py",
     "title": "Fresh backpointer and adjacent-swap exports, one-line edit and disjointness diagnostics",
     "metrics": [
@@ -511,7 +533,10 @@
   },
   {
     "id": "core-pcm-layout-exports",
-    "components": ["core", "ffmpeg"],
+    "components": [
+      "core",
+      "ffmpeg"
+    ],
     "source": "ports/ffmpeg/pcm/layouts.py",
     "title": "PCM fixed and named-layout compiler exports and shared bit-reversal sizes",
     "metrics": [
