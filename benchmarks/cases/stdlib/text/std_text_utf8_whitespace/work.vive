@@ -1,0 +1,12 @@
+import ../../../../../core/bench/utf8-mutate/ascii_region.vive
+import ../shared/clock.vive
+
+proc whitespace in raw:bytes out:mutbytes lo:word hi:word op:word score?:word ok = score err =
+  le 0xfffffffffffffffe op -> clock visit
+clock:
+  call text_elapsed op score ?
+  return ok
+visit:
+  call ascii_region raw out lo hi op score ?
+  return ok
+end

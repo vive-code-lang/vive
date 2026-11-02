@@ -1,0 +1,87 @@
+import utf8_view.vive
+
+proc utf8_str_is_ascii in text:ref<Utf8String> view:Utf8Str@text ascii?:word ok = ascii err =
+  locals data:slice<u8> size:word prefix:word
+  call utf8_str_as_bytes text view data ?
+  slice.len size data
+  call byte_slice_ascii_prefix data prefix else held
+  drop data
+  select.eq ascii size prefix 1 0
+  return ok
+held:
+  drop data
+  return err
+end
+
+# Setting bit 5 folds only ASCII capitals. Each addition stays within its own
+# octet. The high bit changes between the two sums exactly for A through Z.
+private proc fold_ascii_word in val raw:word folded?:word ok = folded err -
+  locals seven:word first:word stop:word uppercase:word ascii_lanes:word
+  and seven raw 0x7f7f7f7f7f7f7f7f
+  add first seven 0x3f3f3f3f3f3f3f3f
+  add stop seven 0x2525252525252525
+  xor uppercase first stop
+  and uppercase uppercase 0x8080808080808080
+  xor ascii_lanes raw 0xffffffffffffffff
+  and uppercase uppercase ascii_lanes
+  shr uppercase uppercase 2
+  or folded raw uppercase
+  return ok
+end
+
+private proc equal_ascii_bytes in left:slice<u8> right:slice<u8> equal?:word ok = equal err =
+  locals n:word m:word i:word rest:word a:word b:word first:word second:word width:word
+  slice.len n left
+  slice.len m right
+  eq n m else different
+  set i 0
+next:
+  sub rest n i
+  eq rest 0 -> same width_check
+width_check:
+  lt rest 8 -> tail full
+full:
+  slice.read a left i u64le ?
+  slice.read b right i u64le ?
+  set width 8
+  jump compare
+tail:
+  slice.read a left i u8 ?
+  slice.read b right i u8 ?
+  set width 1
+compare:
+  eq a b -> more fold
+fold:
+  call fold_ascii_word a first ?
+  call fold_ascii_word b second ?
+  eq first second else different
+  drop first
+  drop second
+more:
+  drop a
+  drop b
+  add i i width
+  jump next
+same:
+  set equal 1
+  return ok
+different:
+  set equal 0
+  return ok
+end
+
+proc utf8_str_eq_ignore_ascii_case in left:ref<Utf8String> a:Utf8Str@left right:ref<Utf8String> b:Utf8Str@right equal?:word ok = equal err =
+  locals x:slice<u8> y:slice<u8>
+  call utf8_str_as_bytes left a x ?
+  call utf8_str_as_bytes right b y else held_left
+  call equal_ascii_bytes x y equal -> done held_both
+done:
+  drop y
+  drop x
+  return ok
+held_both:
+  drop y
+held_left:
+  drop x
+  return err
+end

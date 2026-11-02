@@ -1,0 +1,18 @@
+# The backing buffer knows which prefix is initialized. This library chooses
+# the public operations and growth policy; moving an item never copies its payload.
+type Vector<T> = buffer<T>
+
+# Keep the prefix in its original allocation and dispose of the suffix in order.
+# A position beyond the initialized prefix leaves the vector unchanged.
+proc vector_truncate<T> in vec:Vector<T> length:word ok = err =
+  locals cur:compact<T> item:T
+  compact.open cur vec length else done
+next:
+  compact.next cur item else close
+  drop item
+  jump next
+close:
+  compact.close vec cur -> done next
+done:
+  return ok
+end

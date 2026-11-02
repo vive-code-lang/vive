@@ -1,0 +1,12 @@
+private foreign trusted nounwind proc mark c vive_text_mark in phase:word tag:word ok = err =
+private foreign trusted nounwind proc elapsed c vive_text_elapsed in mode:word ticks?:word ok = ticks err =
+
+proc text_mark in phase:word tag:word ok = err =
+  call mark phase tag ?
+  return ok
+end
+
+proc text_elapsed in mode:word ticks?:word ok = ticks err =
+  call elapsed mode ticks ?
+  return ok
+end

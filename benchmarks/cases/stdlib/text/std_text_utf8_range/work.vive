@@ -1,0 +1,91 @@
+import ../shared/source/utf8_view.vive
+import ../shared/clock.vive
+
+private proc checkpoint in val phase:word val tag:word ok = err =
+  call text_mark phase tag ?
+  return ok
+end
+
+private proc emit_views in dest:ref<Utf8String> source:ref<Utf8String> part:Utf8Str@source out:mutbytes val tag:word ok = err =
+  locals n:word cap:word m:word width:word offset:word i:word pos:word byte:word
+  call utf8_string_len dest n ?
+  call utf8_string_capacity dest cap ?
+  call utf8_string_len source m ?
+  call utf8_str_len source part width ?
+  bytes.write out 0 u64le tag ?
+  bytes.write out 8 u64le n ?
+  bytes.write out 16 u64le cap ?
+  bytes.write out 24 u64le m ?
+  bytes.write out 32 u64le width ?
+  call utf8_string_write dest out 40 ?
+  add offset n 40
+  call utf8_string_write source out offset ?
+  add offset offset m
+  set i 0
+next:
+  lt i width else done
+  call utf8_str_byte source part i byte ?
+  add pos offset i
+  bytes.write out pos u8 byte ?
+  drop byte
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+proc replace_history in raw:bytes donor:bytes out:mutbytes val extra:word val first:word val stop:word val from:word val limit:word val insert:word result?:word ok = result err =
+  locals dest:Utf8String source:Utf8String held:ref<Utf8String> read:ref<Utf8String> whole:Utf8Str@held part:Utf8Str@held tag:word zero:word other_zero:word
+  le 0xfffffffffffffffe insert -> clock prepared
+clock:
+  call text_elapsed insert result ?
+  return ok
+prepared:
+  call utf8_string_from_bytes raw dest ?
+  call utf8_string_reserve_exact dest extra else no_source
+  call utf8_string_from_bytes donor source else no_source
+  ref.local held source
+  call utf8_as_str held whole else held_source
+  call utf8_str_get held whole from limit part else absent
+  call checkpoint 1 0 else close_part
+  eq insert 1 -> insertion replacement
+insertion:
+  call utf8_string_insert_str dest first held part -> accepted refused
+replacement:
+  call utf8_string_replace_range dest first stop held part -> accepted refused
+accepted:
+  set tag 0
+  jump observe
+refused:
+  set tag 2
+  jump observe
+absent:
+  set zero 0
+  set other_zero 0
+  call utf8_str_get held whole zero other_zero part else opened
+  set tag 1
+observe:
+  call checkpoint 2 tag else close_part
+  ref.local read dest
+  call emit_views read held part out tag else close_read
+  drop read
+  drop part
+  drop whole
+  drop held
+  drop source
+  drop dest
+  set result tag
+  return ok
+close_read:
+  drop read
+close_part:
+  drop part
+opened:
+  drop whole
+held_source:
+  drop held
+  drop source
+no_source:
+  drop dest
+  return err
+end

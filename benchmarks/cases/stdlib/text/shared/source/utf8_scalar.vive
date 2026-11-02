@@ -1,0 +1,73 @@
+# This private representation excludes surrogate code points and values
+# above U+10FFFF. Both string iteration and string mutation use this type.
+private record Utf8Scalar value:word
+
+proc utf8_scalar_from_word in val value:word scalar?:Utf8Scalar ok = scalar err =
+  locals code:word
+  le value 1114111 else invalid
+  lt value 55296 -> valid upper
+upper:
+  lt 57343 value else invalid
+valid:
+  set code value
+  pack scalar code
+  return ok
+invalid:
+  return err
+end
+
+proc utf8_scalar_value in scalar:Utf8Scalar value?:word ok = value err =
+  locals code:word
+  unpack scalar code
+  set value code
+  pack scalar code
+  return ok
+end
+
+# The first byte occupies the high end of wire, as in a byte-vector window.
+proc utf8_scalar_encode in scalar:Utf8Scalar wire?:word width?:word ok = wire width err =
+  locals code:word lead:word last:word middle:word second:word
+  call utf8_scalar_value scalar code ?
+  lt code 128 -> ascii longer
+ascii:
+  shl wire code 56
+  set width 1
+  return ok
+longer:
+  and last code 63
+  shr lead code 6
+  lt code 2048 -> two wider
+two:
+  shl wire lead 56
+  shl last last 48
+  or wire wire last
+  or wire wire 0xc080000000000000
+  set width 2
+  return ok
+wider:
+  and middle lead 63
+  shr lead lead 6
+  lt code 65536 -> three four
+three:
+  shl wire lead 56
+  shl middle middle 48
+  shl last last 40
+  or wire wire middle
+  or wire wire last
+  or wire wire 0xe080800000000000
+  set width 3
+  return ok
+four:
+  and second lead 63
+  shr lead lead 6
+  shl wire lead 56
+  shl second second 48
+  shl middle middle 40
+  shl last last 32
+  or wire wire second
+  or wire wire middle
+  or wire wire last
+  or wire wire 0xf080808000000000
+  set width 4
+  return ok
+end
