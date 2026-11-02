@@ -1,0 +1,43 @@
+[
+  {
+    "id": "stdlib-xatu-typed-rank-clock",
+    "source": "8b00df7c34eda3cbe19067b8fbab1c6b556d1170:core/bench/slice-bound-sort/profile_natural.py",
+    "title": "Xatu physical typed-rank selection with owned residents",
+    "metrics": [
+      "marked wall and thread CPU nanoseconds",
+      "whole-child CPU/wall and sibling busy ticks",
+      "selected/normal and selected/Rust paired ratios",
+      "complete returned resident identity frames"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/typed_rank_clock/source/history.json.gz",
+      "benchmarks/studies/stdlib/typed_rank_clock/source/revisions.json.gz",
+      "benchmarks/studies/stdlib/typed_rank_clock/README.md",
+      "benchmarks/studies/stdlib/typed_rank_clock/qualification.json",
+      "benchmarks/studies/stdlib/typed_rank_clock/samples.json.gz"
+    ],
+    "cases": [],
+    "scope": "Times one checked or Rust rank selection on prepared owning records. The original 16 cells compare two checked library policies and Rust 1.88 in two ELF link orders. The default selects three cells and preserves every original identity frame.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "taskset",
+        "-c",
+        "58",
+        "python3",
+        "elapsed-typed-rank.py",
+        "physical-typed-rank-58",
+        "typed-rank-clock-products",
+        "58",
+        "59"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/typed_rank_clock/run.py"
+      ]
+    }
+  }
+]

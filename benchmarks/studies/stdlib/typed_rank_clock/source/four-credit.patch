@@ -1,0 +1,16 @@
+diff --git a/core/std/slice_unstable_by.vive b/core/std/slice_unstable_by.vive
+index 072bb9e31..9827b6467 100644
+--- a/core/std/slice_unstable_by.vive
++++ b/core/std/slice_unstable_by.vive
+@@ -461,8 +461,9 @@ exchange:
+   return ok
+ interior:
+   set zero 0
+-  add budget n n
+-  select.lt budget budget n 18446744073709551615 budget
++  # Bound total quick partitions before switching to deterministic pivots.
++  shl budget n 2
++  select.le budget n 4611686018427387903 budget 18446744073709551615
+   call child_select_range<P,T> child policy zero n rank budget ?
+ done:
+   return ok
