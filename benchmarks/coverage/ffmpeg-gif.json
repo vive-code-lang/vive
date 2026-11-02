@@ -70,6 +70,39 @@
     ]
   },
   {
+    "id": "ffmpeg-port-gif-palette",
+    "source": "ports/ffmpeg/gif_images/palette.vive",
+    "title": "Complete GIF palette history",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "complete_output_bytes",
+      "incorrect_pixels"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/gif/palette/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/palette/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/palette/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/palette/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Time the registered PAL8 GIF encoder over stable, used, unused and changing palette entries. Compare complete GIF output and displayed BGRA pixels against the literal input history.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-gif-palette"
+      ]
+    },
+    "requires": [
+      "FFmpeg 8.1.1 and Clang on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py"
+    ]
+  },
+  {
     "id": "ffmpeg-port-gif-images",
     "source": "ports/ffmpeg/gif_images/canvas.vive",
     "title": "Registered GIF image codec and checked LZW controls",

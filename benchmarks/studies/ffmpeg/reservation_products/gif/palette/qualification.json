@@ -1,0 +1,35 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C, CPU 82, Ubuntu Clang 18.1.3",
+  "ffmpeg": "8.1.1",
+  "warmups": 1,
+  "rounds_per_window": 9,
+  "windows": {
+    "a": {
+      "jobs": 10,
+      "timed_processes": 135,
+      "complete_observed_bytes": 187687
+    },
+    "b": {
+      "jobs": 10,
+      "timed_processes": 135,
+      "complete_observed_bytes": 187687
+    }
+  },
+  "samples": "qualified-linux.json.gz",
+  "source_reconstruction": {
+    "lzw": 22,
+    "lifecycle": 39,
+    "palette": 40
+  },
+  "prior_wrong_pixels": {
+    "solid-aba": 403200,
+    "sparse-aba": 13909,
+    "animated": 13909,
+    "stable": 0,
+    "unused-aba": 0
+  },
+  "equivalent_arms": [
+    "corrected-c",
+    "checked"
+  ]
+}
