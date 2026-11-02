@@ -1,0 +1,45 @@
+[
+  {
+    "id": "ffmpeg-wave-info-ownership",
+    "title": "Standalone WAVE INFO ownership, allocation refusals and complete RIFF output",
+    "source": "ports/ffmpeg/wave/info-ownership-linux.json",
+    "metrics": [
+      "standalone_elf_bytes",
+      "allocation_refusals",
+      "peak_live_allocations",
+      "live_on_all_returns",
+      "complete_physical_output_bytes",
+      "held_stdin_output_bytes",
+      "process_count"
+    ],
+    "scope": "The original f04dcd81e checked metadata encoder, its Clang 18 and GCC 13 sanitizer standalone programs and the registered FFmpeg 8.1.1 command. The full replay retains 192 INFO routes, 64 earlier WAVE controls, the previous 2e61fd66 application, held-open stdin and the release process observer.",
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio/wave-info/history.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio/wave-info/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio/wave-info/README.md"
+    ],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "ports/ffmpeg/wave/info_check.py",
+        "--stock",
+        "stock/ffmpeg",
+        "--app",
+        "release/vive-ffmpeg",
+        "--out",
+        "info",
+        "--alloc-probe",
+        "release/info-alloc"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/audio/wave-info/run.py"
+      ]
+    }
+  }
+]
