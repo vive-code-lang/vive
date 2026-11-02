@@ -72,7 +72,7 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4):
     out.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(c.kernel for c in cases))
     meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {},
-            "stream_samples": True}
+            "stream_samples": True, "batch_checks": True}
     # Controls and transitive Core imports may live outside the case directory.
     meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"]))
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
@@ -214,7 +214,8 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
             outputs[arm] = {"library": str(lib), "object": str(obj), "symbol": symbol}
         (folder / "commands.json").write_text(json.dumps(log, indent=2) + "\n")
         return key, {"driver": str(driver), "inputs": str(inputs), "arms": outputs,
-                     "stream_samples": meta.get("stream_samples", False)}
+                     "stream_samples": meta.get("stream_samples", False),
+                     "batch_checks": meta.get("batch_checks", False)}
     products = parallel_kernels(build_kernel, keys, jobs, out)
     (out / "runtime-commands.json").write_text(json.dumps(setup_commands, indent=2) + "\n")
     return products, {"versions": versions, "c_flags": flags, "rust_flags": rust_flags}

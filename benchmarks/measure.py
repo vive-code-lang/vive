@@ -101,15 +101,36 @@ def host(cpu):
             "affinity": sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None}
 
 
+def checked_witness(case, seed, witnesses):
+    if len(set(witnesses.values())) != 1:
+        raise ValueError(f"{case.name}, seed {seed}: one-call checksums differ: {witnesses}")
+    return witnesses["after"]
+
+
 def check_case(case, product, seed):
     with sample_drivers(product, case, product.get("stream_samples", False)) as run:
         witnesses = {}
         for arm in product["arms"]:
             run(arm, 0, seed)
             _, witnesses[arm] = run(arm, 1, seed)
-        if len(set(witnesses.values())) != 1:
-            raise ValueError(f"{case.name}, seed {seed}: one-call checksums differ: {witnesses}")
-        return witnesses["after"]
+        return checked_witness(case, seed, witnesses)
+
+
+def check_arm(group, product, arm, seed):
+    binding = product["arms"][arm]
+    args = [product["driver"], "--check", binding["library"], binding["symbol"], seed,
+            "--", *(case.shape for case in group)]
+    try:
+        proc = subprocess.run(list(map(str, args)), cwd=product.get("inputs"), text=True, errors="replace",
+                              capture_output=True)
+    except OSError as error:
+        return [str(error)] * len(group)
+    missing = proc.stderr.strip() or f"driver exited {proc.returncode} without a witness"
+    results = [missing] * len(group)
+    for line in proc.stdout.splitlines():
+        index, status, value = line.split(" ", 2)
+        results[int(index)] = int(value) if status == "ok" else (value + "\n" + proc.stderr).rstrip()
+    return results
 
 
 def check(cases, products, seed, jobs):
@@ -120,9 +141,24 @@ def check(cases, products, seed, jobs):
     def verify(group):
         passed, failures = {}, {}
         product = products[group[0].kernel]
-        for case in group:
+        checks = {}
+        if product.get("batch_checks"):
             try:
-                passed[case.name] = check_case(case, product, seed)
+                checks = {arm: check_arm(group, product, arm, seed) for arm in product["arms"]}
+            except (ValueError, IndexError) as error:
+                # Attribute unexpected fixture output to its shape with the single-case protocol.
+                print(f"{group[0].kernel}: verifying shapes individually after invalid check output: {error}",
+                      flush=True)
+        for index, case in enumerate(group):
+            try:
+                if checks:
+                    witnesses = {arm: rows[index] for arm, rows in checks.items()}
+                    for arm, value in witnesses.items():
+                        if isinstance(value, str):
+                            raise RuntimeError(f"{case.name} / {arm}, seed {seed}: {value}")
+                    passed[case.name] = checked_witness(case, seed, witnesses)
+                else:
+                    passed[case.name] = check_case(case, product, seed)
                 print(f"{case.name}: checked {', '.join(product['arms'])}", flush=True)
             except (OSError, RuntimeError, ValueError) as error:
                 failures[case.name] = str(error)
