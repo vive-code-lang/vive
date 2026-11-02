@@ -1,0 +1,1952 @@
+{
+  "source_host_receipt": {
+    "logical_payload": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/stdlib-btree-promoted-median-linux",
+    "host": "vive-products-history-nov02-0",
+    "file": "/tmp/vive-btree-routing-1402/closed-linux.tar.gz",
+    "bytes": 13791138,
+    "members": 215,
+    "original_journal": "tree-median-native.tar.gz:tree-median-study/clock/{commands,pairs}.jsonl",
+    "original_reissue": "reissued-original-operator/clock",
+    "shipping_and_confirmation": "receipts",
+    "matched_profiles": "profiles and lines",
+    "products": "shipping-products and both original native archives"
+  },
+  "environment": {
+    "source_host": "vive-products-history-nov02-0",
+    "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "physical_cpu": 80,
+    "sibling_cpu": 81,
+    "guest_profile_cpu": 66,
+    "kernel": "6.2.0-1019-azure",
+    "gcc": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)",
+    "valgrind": "valgrind-3.22.0",
+    "issuer_build": ["\u2714 [279/279] Built nativeC", "Build completed successfully."],
+    "checked": {
+      "historical": "09d940c524ca6aa1603dd1fad70493d92c1f9097",
+      "median": "e1add92d46f46d0dcf4758df475efc2a81197170",
+      "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+    }
+  },
+  "original_fields_regraded": {
+    "cells": 40,
+    "pilots": 160,
+    "children": 1100,
+    "attempts": 470,
+    "accepted_pairs": 240
+  },
+  "historical_original_issuer_public_rebuild": {
+    "complete_files_compared": 40,
+    "byte_identical_files": 40,
+    "timed_ELFs": 16,
+    "products": [
+      {
+        "role": "prior",
+        "name": "map_into-clock-first",
+        "original_bytes": 33176,
+        "reissued_bytes": 33176,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "map_into-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "map_into-kernel-first",
+        "original_bytes": 33176,
+        "reissued_bytes": 33176,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "map_into.c",
+        "original_bytes": 44049,
+        "reissued_bytes": 44049,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "map_into.o",
+        "original_bytes": 21736,
+        "reissued_bytes": 21736,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_map-clock-first",
+        "original_bytes": 33168,
+        "reissued_bytes": 33168,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_map-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_map-kernel-first",
+        "original_bytes": 33168,
+        "reissued_bytes": 33168,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_map.c",
+        "original_bytes": 48817,
+        "reissued_bytes": 48817,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_map.o",
+        "original_bytes": 21520,
+        "reissued_bytes": 21520,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_set-clock-first",
+        "original_bytes": 33136,
+        "reissued_bytes": 33136,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_set-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_set-kernel-first",
+        "original_bytes": 33136,
+        "reissued_bytes": 33136,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_set.c",
+        "original_bytes": 36989,
+        "reissued_bytes": 36989,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "ordered_set.o",
+        "original_bytes": 19192,
+        "reissued_bytes": 19192,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "set_into-clock-first",
+        "original_bytes": 33184,
+        "reissued_bytes": 33184,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "set_into-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "set_into-kernel-first",
+        "original_bytes": 33184,
+        "reissued_bytes": 33184,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "set_into.c",
+        "original_bytes": 46129,
+        "reissued_bytes": 46129,
+        "identical": true
+      },
+      {
+        "role": "prior",
+        "name": "set_into.o",
+        "original_bytes": 22744,
+        "reissued_bytes": 22744,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "map_into-clock-first",
+        "original_bytes": 33176,
+        "reissued_bytes": 33176,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "map_into-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "map_into-kernel-first",
+        "original_bytes": 33176,
+        "reissued_bytes": 33176,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "map_into.c",
+        "original_bytes": 44486,
+        "reissued_bytes": 44486,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "map_into.o",
+        "original_bytes": 23112,
+        "reissued_bytes": 23112,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_map-clock-first",
+        "original_bytes": 33168,
+        "reissued_bytes": 33168,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_map-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_map-kernel-first",
+        "original_bytes": 33168,
+        "reissued_bytes": 33168,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_map.c",
+        "original_bytes": 49253,
+        "reissued_bytes": 49253,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_map.o",
+        "original_bytes": 22896,
+        "reissued_bytes": 22896,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_set-clock-first",
+        "original_bytes": 33136,
+        "reissued_bytes": 33136,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_set-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_set-kernel-first",
+        "original_bytes": 33136,
+        "reissued_bytes": 33136,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_set.c",
+        "original_bytes": 37425,
+        "reissued_bytes": 37425,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "ordered_set.o",
+        "original_bytes": 20664,
+        "reissued_bytes": 20664,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "set_into-clock-first",
+        "original_bytes": 37272,
+        "reissued_bytes": 37272,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "set_into-clock.o",
+        "original_bytes": 2840,
+        "reissued_bytes": 2840,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "set_into-kernel-first",
+        "original_bytes": 37272,
+        "reissued_bytes": 37272,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "set_into.c",
+        "original_bytes": 46566,
+        "reissued_bytes": 46566,
+        "identical": true
+      },
+      {
+        "role": "median",
+        "name": "set_into.o",
+        "original_bytes": 23784,
+        "reissued_bytes": 23784,
+        "identical": true
+      }
+    ]
+  },
+  "shipping_before_after_files": [
+    {
+      "name": "map_into-clock-first",
+      "bytes": 33104,
+      "identical": true
+    },
+    {
+      "name": "map_into-clock.o",
+      "bytes": 2840,
+      "identical": true
+    },
+    {
+      "name": "map_into-kernel-first",
+      "bytes": 33104,
+      "identical": true
+    },
+    {
+      "name": "map_into.c",
+      "bytes": 42389,
+      "identical": false
+    },
+    {
+      "name": "map_into.o",
+      "bytes": 20896,
+      "identical": true
+    },
+    {
+      "name": "ordered_map-clock-first",
+      "bytes": 33160,
+      "identical": true
+    },
+    {
+      "name": "ordered_map-clock.o",
+      "bytes": 2840,
+      "identical": true
+    },
+    {
+      "name": "ordered_map-kernel-first",
+      "bytes": 33160,
+      "identical": true
+    },
+    {
+      "name": "ordered_map.c",
+      "bytes": 45759,
+      "identical": false
+    },
+    {
+      "name": "ordered_map.o",
+      "bytes": 23216,
+      "identical": true
+    },
+    {
+      "name": "ordered_set-clock-first",
+      "bytes": 33096,
+      "identical": true
+    },
+    {
+      "name": "ordered_set-clock.o",
+      "bytes": 2840,
+      "identical": true
+    },
+    {
+      "name": "ordered_set-kernel-first",
+      "bytes": 33096,
+      "identical": true
+    },
+    {
+      "name": "ordered_set.c",
+      "bytes": 34598,
+      "identical": false
+    },
+    {
+      "name": "ordered_set.o",
+      "bytes": 20040,
+      "identical": true
+    },
+    {
+      "name": "set_into-clock-first",
+      "bytes": 33088,
+      "identical": true
+    },
+    {
+      "name": "set_into-clock.o",
+      "bytes": 2840,
+      "identical": true
+    },
+    {
+      "name": "set_into-kernel-first",
+      "bytes": 33088,
+      "identical": true
+    },
+    {
+      "name": "set_into.c",
+      "bytes": 44384,
+      "identical": false
+    },
+    {
+      "name": "set_into.o",
+      "bytes": 19064,
+      "identical": true
+    }
+  ],
+  "fresh_original_operator_09d940c52": {
+    "pilots": 160,
+    "attempted_pairs": 240,
+    "accepted_pairs": 240,
+    "accepted_children": 480,
+    "min_cpu_wall": 0.9891244494452964,
+    "duration_ns": [297500743, 405619272],
+    "rows": [
+      ["map_into", 4096, 0, "clock-first", 427608.3439189189, 416209.7027027027, 0.9646342708694835, 0.9742416892411452, 0.9906009151317674],
+      ["map_into", 4096, 0, "kernel-first", 430685.97297297296, 408121.5472972973, 0.943962466814384, 0.9503242290684208, 0.9512628585811517],
+      ["map_into", 4096, 3, "clock-first", 495980.81008902076, 478064.55341246293, 0.9503644745492519, 0.9656712053722236, 0.9696346319713287],
+      ["map_into", 4096, 3, "kernel-first", 494876.8486646884, 466506.66839762614, 0.9347590857580311, 0.9407336428821658, 0.9448087955172466],
+      ["map_into", 4096, 5, "clock-first", 651285.8951120162, 634565.5621181263, 0.9730899229877986, 0.9747607526260681, 0.9837318892211564],
+      ["map_into", 4096, 5, "kernel-first", 655480.7953156822, 633646.2657841141, 0.941187275444374, 0.9699793292570373, 0.9723368759567603],
+      ["map_into", 65536, 0, "clock-first", 8411859.618421054, 8365360.328947369, 0.9937217328915484, 1.0043005663825273, 1.011947609107974],
+      ["map_into", 65536, 0, "kernel-first", 8385240.47368421, 8465102.72368421, 0.9888207657959517, 0.990665814315234, 1.0078853402123706],
+      ["map_into", 65536, 3, "clock-first", 9242416.111111112, 9204720.180555556, 0.9873376508186464, 0.9979738437111421, 1.0114578991320449],
+      ["map_into", 65536, 3, "kernel-first", 9705779.527777778, 9148681.736111112, 0.9483149989710308, 0.975520097357241, 1.0013227938692952],
+      ["map_into", 65536, 5, "clock-first", 11130713.714285715, 11207829.80357143, 0.9966413899595138, 0.999361452582617, 1.0108155583152039],
+      ["map_into", 65536, 5, "kernel-first", 11289174.92857143, 11179619.714285715, 0.9792128635883224, 0.9943420891544474, 0.9986321478552584],
+      ["ordered_map", 4096, 0, "clock-first", 646641.1237322516, 643653.8742393509, 0.9923961717098163, 0.995084093410475, 0.9995251626581367],
+      ["ordered_map", 4096, 0, "kernel-first", 650281.7931034482, 655353.9188640974, 1.0037462752207138, 1.010117148843383, 1.0148795136656243],
+      ["ordered_map", 4096, 1, "clock-first", 1247662.1177606178, 1227639.776061776, 0.9845706686676172, 0.9886509581158764, 0.9930355421363005],
+      ["ordered_map", 4096, 1, "kernel-first", 1239685.833976834, 1225417.2779922779, 0.9840446770491392, 0.9873602385427175, 0.992393570665232],
+      ["ordered_map", 65536, 0, "clock-first", 13739664.291666668, 13740200.375, 0.9964668503510308, 1.0036089819544483, 1.0201563982440645],
+      ["ordered_map", 65536, 0, "kernel-first", 13597874.458333332, 14172434.104166666, 1.0302644117064241, 1.0328598103164324, 1.0420500349984878],
+      ["ordered_map", 65536, 1, "clock-first", 29465397.68181818, 29342530.90909091, 0.9920402350289264, 0.9936165617894972, 0.9993960076763956],
+      ["ordered_map", 65536, 1, "kernel-first", 29413680.818181816, 29419748.18181818, 0.9959253564182259, 0.9986319677124381, 1.0002438701557632],
+      ["ordered_set", 4096, 0, "clock-first", 583017.2734657039, 588728.0758122744, 1.0015924615737837, 1.0021489869161868, 1.0124561204030118],
+      ["ordered_set", 4096, 0, "kernel-first", 592911.9738267148, 588559.239169675, 0.9794196301728727, 0.9941739553667306, 1.0034740010850551],
+      ["ordered_set", 4096, 1, "clock-first", 1081336.4785478548, 1074247.3448844883, 0.9563370672633156, 0.9864729942524328, 0.9970916755906034],
+      ["ordered_set", 4096, 1, "kernel-first", 1088435.0808580858, 1089223.6732673268, 0.9914866281624223, 1.0006874895833424, 1.00261352339219],
+      ["ordered_set", 65536, 0, "clock-first", 12086389.17857143, 11994308.607142858, 0.9846375570451189, 0.9923472261208494, 0.9972038522202593],
+      ["ordered_set", 65536, 0, "kernel-first", 12094738.625, 11984278.160714285, 0.9892069126905844, 0.992938293683733, 0.9960594448747784],
+      ["ordered_set", 65536, 1, "clock-first", 25098301.92857143, 24977716.285714284, 0.9684726397946617, 0.9973413237773538, 1.008458319414478],
+      ["ordered_set", 65536, 1, "kernel-first", 24911294.32142857, 24839342.57142857, 0.9931206683907164, 0.993317383130684, 1.005504946656243],
+      ["set_into", 4096, 0, "clock-first", 415391.75243243243, 352968.75837837835, 0.8430166283217096, 0.8530564417087643, 0.8589995798859755],
+      ["set_into", 4096, 0, "kernel-first", 401218.89081081084, 348667.7616216216, 0.8676424897710224, 0.8691623358131066, 0.8706276712274652],
+      ["set_into", 4096, 3, "clock-first", 435171.4617142857, 364182.72228571423, 0.8373640433461702, 0.8405224376844944, 0.8434067268879573],
+      ["set_into", 4096, 3, "kernel-first", 418491.1314285714, 365454.752, 0.8726172745148817, 0.8730538352782389, 0.9081634619958149],
+      ["set_into", 4096, 5, "clock-first", 622288.878559464, 536197.6507537689, 0.8591679779905627, 0.8600610960238886, 0.8627410770537307],
+      ["set_into", 4096, 5, "kernel-first", 623407.0904522613, 544667.014237856, 0.8691850330343149, 0.8827379655608494, 0.8932208983618587],
+      ["set_into", 65536, 0, "clock-first", 7786417.583333334, 6883510.65625, 0.8799135093137023, 0.8837987972500234, 0.8874832955979588],
+      ["set_into", 65536, 0, "kernel-first", 7718098.21875, 6829048.614583333, 0.8846795826727266, 0.8877055456974792, 0.890156840664256],
+      ["set_into", 65536, 3, "clock-first", 8193937.755555555, 7358115.288888888, 0.8784696693126248, 0.8817399324358933, 0.9050912859362247],
+      ["set_into", 65536, 3, "kernel-first", 8635540.777777778, 7333489.977777777, 0.8322104992228753, 0.876690517310803, 0.8814631680201873],
+      ["set_into", 65536, 5, "clock-first", 11635667.306451613, 10646248.209677419, 0.9132998541012929, 0.9172945730964916, 0.9232837153061355],
+      ["set_into", 65536, 5, "kernel-first", 11620515.661290321, 10588770.741935484, 0.9073903233541881, 0.9134590468679101, 0.9179123316954271]
+    ]
+  },
+  "historical_row_columns": ["kind", "n", "mode", "layout", "prior_ns", "median_ns", "q25", "paired_median", "q75"],
+  "fresh_clock_columns": ["kind", "n", "mode", "layout", "control", "accepted_pairs", "candidate_ns", "control_ns", "q25", "paired_median", "q75"],
+  "shipping_cohorts": {
+    "shipping-full": {
+      "seed": 1733634,
+      "target_ms": 60.0,
+      "minimum_cpu_wall": 0.98,
+      "pilots": 320,
+      "attempts": 480,
+      "accepted_pairs": 480,
+      "minimum_accepted_cpu_wall": 0.9953306682491962,
+      "maximum_accepted_sibling_ticks": 0,
+      "rows": [
+        ["map_into", 4096, 0, "clock-first", "before", 4, 394238.973, 396194.586, 0.9863, 0.99433, 0.99715],
+        ["map_into", 4096, 0, "clock-first", "cpp", 4, 394769.62, 351967.124, 1.11605, 1.11955, 1.12872],
+        ["map_into", 4096, 0, "clock-first", "rust", 4, 395393.803, 270459.477, 1.45979, 1.46235, 1.4632],
+        ["map_into", 4096, 0, "kernel-first", "before", 4, 380552.572, 379102.688, 0.99837, 1.00439, 1.01014],
+        ["map_into", 4096, 0, "kernel-first", "cpp", 4, 380194.423, 352368.027, 1.07596, 1.07977, 1.08384],
+        ["map_into", 4096, 0, "kernel-first", "rust", 4, 379152.251, 286239.498, 1.32194, 1.32436, 1.32827],
+        ["map_into", 4096, 3, "clock-first", "before", 4, 439453.804, 437837.995, 1.00282, 1.00585, 1.00793],
+        ["map_into", 4096, 3, "clock-first", "cpp", 4, 438948.374, 381341.088, 1.1448, 1.15107, 1.15358],
+        ["map_into", 4096, 3, "clock-first", "rust", 4, 439522.784, 269257.887, 1.62836, 1.6291, 1.63361],
+        ["map_into", 4096, 3, "kernel-first", "before", 4, 424026.3, 423946.851, 1.00083, 1.00245, 1.00342],
+        ["map_into", 4096, 3, "kernel-first", "cpp", 4, 425826.552, 384365.788, 1.10102, 1.10586, 1.11172],
+        ["map_into", 4096, 3, "kernel-first", "rust", 4, 423897.892, 286260.745, 1.47706, 1.48303, 1.49038],
+        ["map_into", 4096, 5, "clock-first", "before", 4, 599583.141, 600713.37, 0.99527, 0.99578, 0.99976],
+        ["map_into", 4096, 5, "clock-first", "cpp", 4, 603277.446, 515344.301, 1.15652, 1.16331, 1.17144],
+        ["map_into", 4096, 5, "clock-first", "rust", 4, 600402.982, 438641.714, 1.35982, 1.36879, 1.37653],
+        ["map_into", 4096, 5, "kernel-first", "before", 4, 590102.326, 589461.022, 0.9942, 1.00109, 1.00282],
+        ["map_into", 4096, 5, "kernel-first", "cpp", 4, 589909.837, 514463.141, 1.14434, 1.14466, 1.14575],
+        ["map_into", 4096, 5, "kernel-first", "rust", 4, 590375.971, 437706.236, 1.34309, 1.34623, 1.34944],
+        ["map_into", 65536, 0, "clock-first", "before", 4, 7999362.6, 8008624.5, 0.99554, 1.00114, 1.00496],
+        ["map_into", 65536, 0, "clock-first", "cpp", 4, 8003512.5, 10698914.3, 0.74475, 0.74606, 0.7505],
+        ["map_into", 65536, 0, "clock-first", "rust", 4, 7978832.9, 6685438.45, 1.18815, 1.1894, 1.19707],
+        ["map_into", 65536, 0, "kernel-first", "before", 4, 7627169.6, 7621502.9, 0.99655, 0.99905, 1.00261],
+        ["map_into", 65536, 0, "kernel-first", "cpp", 4, 7580716.15, 10623163.65, 0.71241, 0.71311, 0.71473],
+        ["map_into", 65536, 0, "kernel-first", "rust", 4, 7583433.85, 6608702.35, 1.1487, 1.15196, 1.15545],
+        ["map_into", 65536, 3, "clock-first", "before", 4, 8459379.5, 8469542.818, 0.99443, 0.9988, 0.99982],
+        ["map_into", 65536, 3, "clock-first", "cpp", 4, 8446980.682, 8301105.273, 1.01171, 1.01679, 1.02857],
+        ["map_into", 65536, 3, "clock-first", "rust", 4, 8488137.409, 5555935.545, 1.51361, 1.53559, 1.55581],
+        ["map_into", 65536, 3, "kernel-first", "before", 4, 8074800.773, 8097811.818, 0.99157, 0.99911, 1.00237],
+        ["map_into", 65536, 3, "kernel-first", "cpp", 4, 8077685.136, 8396003.091, 0.95879, 0.96139, 0.96515],
+        ["map_into", 65536, 3, "kernel-first", "rust", 4, 8077695.682, 5448469.636, 1.47844, 1.48091, 1.48634],
+        ["map_into", 65536, 5, "clock-first", "before", 4, 10973071.571, 11038596.857, 0.99123, 0.99838, 1.00529],
+        ["map_into", 65536, 5, "clock-first", "cpp", 4, 11017905.5, 12843491.857, 0.85669, 0.85832, 0.85984],
+        ["map_into", 65536, 5, "clock-first", "rust", 4, 11099114.143, 9401034.429, 1.17784, 1.18063, 1.18448],
+        ["map_into", 65536, 5, "kernel-first", "before", 4, 10638105.571, 10575168.786, 0.99914, 1.00507, 1.00784],
+        ["map_into", 65536, 5, "kernel-first", "cpp", 4, 10948721.5, 13097202.786, 0.81676, 0.82414, 0.83986],
+        ["map_into", 65536, 5, "kernel-first", "rust", 4, 10618080.429, 9314100.857, 1.12907, 1.13472, 1.13916],
+        ["ordered_map", 4096, 0, "clock-first", "before", 4, 605163.764, 604796.618, 0.99956, 1.00059, 1.00118],
+        ["ordered_map", 4096, 0, "clock-first", "cpp", 4, 604814.891, 538316.595, 1.12243, 1.12353, 1.12552],
+        ["ordered_map", 4096, 0, "clock-first", "rust", 4, 609078.773, 710961.309, 0.85574, 0.85863, 0.86306],
+        ["ordered_map", 4096, 0, "kernel-first", "before", 4, 604340.286, 606244.873, 0.99075, 0.99775, 0.99931],
+        ["ordered_map", 4096, 0, "kernel-first", "cpp", 4, 602551.636, 541403.105, 1.10891, 1.11202, 1.11668],
+        ["ordered_map", 4096, 0, "kernel-first", "rust", 4, 604328.791, 686417.3, 0.8802, 0.8827, 0.88707],
+        ["ordered_map", 4096, 1, "clock-first", "before", 4, 1175709.825, 1184189.794, 0.99469, 0.9972, 0.99813],
+        ["ordered_map", 4096, 1, "clock-first", "cpp", 4, 1183606.337, 759316.194, 1.53336, 1.55914, 1.58176],
+        ["ordered_map", 4096, 1, "clock-first", "rust", 4, 1177939.0, 891317.537, 1.32121, 1.32159, 1.32184],
+        ["ordered_map", 4096, 1, "kernel-first", "before", 4, 1186837.669, 1183084.163, 0.99059, 1.00281, 1.01622],
+        ["ordered_map", 4096, 1, "kernel-first", "cpp", 4, 1190333.606, 754310.7, 1.55935, 1.56864, 1.57889],
+        ["ordered_map", 4096, 1, "kernel-first", "rust", 4, 1181575.231, 887724.294, 1.32565, 1.3303, 1.33455],
+        ["ordered_map", 65536, 0, "clock-first", "before", 4, 13098372.4, 13001815.8, 0.98484, 1.01084, 1.03179],
+        ["ordered_map", 65536, 0, "clock-first", "cpp", 4, 13008595.5, 19115153.9, 0.6716, 0.68055, 0.68394],
+        ["ordered_map", 65536, 0, "clock-first", "rust", 4, 13114604.2, 14865971.7, 0.87726, 0.8796, 0.88124],
+        ["ordered_map", 65536, 0, "kernel-first", "before", 4, 12807749.7, 12807398.7, 0.99214, 1.00004, 1.00601],
+        ["ordered_map", 65536, 0, "kernel-first", "cpp", 4, 12758688.0, 18806203.5, 0.67261, 0.67618, 0.67988],
+        ["ordered_map", 65536, 0, "kernel-first", "rust", 4, 12726559.5, 14531956.7, 0.86756, 0.87283, 0.87961],
+        ["ordered_map", 65536, 1, "clock-first", "before", 4, 27961561.333, 28158553.5, 0.9899, 0.99384, 0.99802],
+        ["ordered_map", 65536, 1, "clock-first", "cpp", 4, 28290206.333, 22716972.667, 1.23953, 1.24467, 1.25079],
+        ["ordered_map", 65536, 1, "clock-first", "rust", 4, 28152620.333, 20804761.167, 1.35216, 1.35671, 1.36033],
+        ["ordered_map", 65536, 1, "kernel-first", "before", 4, 28070161.667, 27990638.167, 0.99796, 1.00243, 1.00902],
+        ["ordered_map", 65536, 1, "kernel-first", "cpp", 4, 28188811.5, 22966464.667, 1.21016, 1.22739, 1.23051],
+        ["ordered_map", 65536, 1, "kernel-first", "rust", 4, 28115708.5, 20651518.667, 1.35525, 1.36066, 1.36604],
+        ["ordered_set", 4096, 0, "clock-first", "before", 4, 561831.645, 565654.744, 0.9926, 0.99442, 0.99672],
+        ["ordered_set", 4096, 0, "clock-first", "cpp", 4, 565588.756, 442620.298, 1.27745, 1.28801, 1.2924],
+        ["ordered_set", 4096, 0, "clock-first", "rust", 4, 562809.107, 576958.511, 0.9738, 0.97536, 0.97755],
+        ["ordered_set", 4096, 0, "kernel-first", "before", 4, 567866.809, 568108.137, 0.99841, 1.00001, 1.01442],
+        ["ordered_set", 4096, 0, "kernel-first", "cpp", 4, 565803.584, 440717.225, 1.28483, 1.2873, 1.29389],
+        ["ordered_set", 4096, 0, "kernel-first", "rust", 4, 571231.198, 590626.107, 0.95968, 0.9728, 0.98763],
+        ["ordered_set", 4096, 1, "clock-first", "before", 4, 1047799.769, 1047184.971, 0.99421, 0.99921, 1.00355],
+        ["ordered_set", 4096, 1, "clock-first", "cpp", 4, 1053712.692, 579791.163, 1.8029, 1.81806, 1.83338],
+        ["ordered_set", 4096, 1, "clock-first", "rust", 4, 1048996.587, 706214.99, 1.48153, 1.48557, 1.49069],
+        ["ordered_set", 4096, 1, "kernel-first", "before", 4, 1058649.293, 1058296.279, 0.99891, 1.002, 1.00504],
+        ["ordered_set", 4096, 1, "kernel-first", "cpp", 4, 1053280.697, 595735.803, 1.75563, 1.76675, 1.77915],
+        ["ordered_set", 4096, 1, "kernel-first", "rust", 4, 1060762.279, 703481.644, 1.49158, 1.51034, 1.52106],
+        ["ordered_set", 65536, 0, "clock-first", "before", 4, 11685193.917, 11707408.417, 0.99383, 0.9963, 1.00184],
+        ["ordered_set", 65536, 0, "clock-first", "cpp", 4, 11588669.417, 15575413.917, 0.7438, 0.74399, 0.74768],
+        ["ordered_set", 65536, 0, "clock-first", "rust", 4, 11822291.5, 10612204.25, 1.10904, 1.10917, 1.11164],
+        ["ordered_set", 65536, 0, "kernel-first", "before", 4, 11526732.333, 11463644.167, 0.99923, 1.00092, 1.00633],
+        ["ordered_set", 65536, 0, "kernel-first", "cpp", 4, 11494787.333, 15607340.0, 0.73366, 0.7368, 0.73826],
+        ["ordered_set", 65536, 0, "kernel-first", "rust", 4, 11563007.417, 10696067.917, 1.07623, 1.08074, 1.08338],
+        ["ordered_set", 65536, 1, "clock-first", "before", 4, 23840205.9, 23878693.3, 0.98965, 0.99841, 1.00222],
+        ["ordered_set", 65536, 1, "clock-first", "cpp", 4, 23763705.9, 14710601.5, 1.61205, 1.61614, 1.62071],
+        ["ordered_set", 65536, 1, "clock-first", "rust", 4, 23925602.1, 15542884.4, 1.52843, 1.5424, 1.5536],
+        ["ordered_set", 65536, 1, "kernel-first", "before", 4, 23916000.4, 23927847.8, 0.99458, 0.99602, 0.99927],
+        ["ordered_set", 65536, 1, "kernel-first", "cpp", 4, 23973528.2, 14830383.2, 1.61149, 1.61443, 1.61835],
+        ["ordered_set", 65536, 1, "kernel-first", "rust", 4, 23950926.5, 15319242.7, 1.56294, 1.56762, 1.58669],
+        ["set_into", 4096, 0, "clock-first", "before", 4, 340684.908, 340255.585, 0.99758, 0.9994, 1.00213],
+        ["set_into", 4096, 0, "clock-first", "cpp", 4, 340689.875, 263565.57, 1.29044, 1.29262, 1.29457],
+        ["set_into", 4096, 0, "clock-first", "rust", 4, 343335.44, 221184.892, 1.54963, 1.55749, 1.58102],
+        ["set_into", 4096, 0, "kernel-first", "before", 4, 337422.17, 336692.262, 1.0009, 1.0022, 1.00372],
+        ["set_into", 4096, 0, "kernel-first", "cpp", 4, 337381.948, 265868.944, 1.26106, 1.27057, 1.27763],
+        ["set_into", 4096, 0, "kernel-first", "rust", 4, 337603.143, 217208.773, 1.54825, 1.55919, 1.57097],
+        ["set_into", 4096, 3, "clock-first", "before", 4, 354830.881, 355665.652, 0.9976, 0.99945, 1.00002],
+        ["set_into", 4096, 3, "clock-first", "cpp", 4, 354880.3, 288793.143, 1.21316, 1.22897, 1.24318],
+        ["set_into", 4096, 3, "clock-first", "rust", 4, 355079.007, 223048.818, 1.58921, 1.59385, 1.59686],
+        ["set_into", 4096, 3, "kernel-first", "before", 4, 352602.94, 352757.617, 0.99379, 0.99871, 1.00065],
+        ["set_into", 4096, 3, "kernel-first", "cpp", 4, 351633.632, 290424.449, 1.20371, 1.21058, 1.2186],
+        ["set_into", 4096, 3, "kernel-first", "rust", 4, 352155.354, 216672.608, 1.62461, 1.62532, 1.62624],
+        ["set_into", 4096, 5, "clock-first", "before", 4, 540435.125, 539406.698, 0.99583, 1.00285, 1.00938],
+        ["set_into", 4096, 5, "clock-first", "cpp", 4, 537092.762, 420437.195, 1.26288, 1.27545, 1.2777],
+        ["set_into", 4096, 5, "clock-first", "rust", 4, 539856.032, 359187.692, 1.49943, 1.50408, 1.50819],
+        ["set_into", 4096, 5, "kernel-first", "before", 4, 532653.314, 531932.881, 1.0002, 1.00084, 1.0012],
+        ["set_into", 4096, 5, "kernel-first", "cpp", 4, 535463.148, 411863.064, 1.29168, 1.29839, 1.3021],
+        ["set_into", 4096, 5, "kernel-first", "rust", 4, 538404.625, 348489.439, 1.54173, 1.54585, 1.55091],
+        ["set_into", 65536, 0, "clock-first", "before", 4, 6615287.0, 6605716.688, 0.99716, 0.99863, 1.00096],
+        ["set_into", 65536, 0, "clock-first", "cpp", 4, 6597887.625, 7819643.406, 0.84271, 0.84467, 0.84629],
+        ["set_into", 65536, 0, "clock-first", "rust", 4, 6610840.906, 4036960.0, 1.63795, 1.64037, 1.64583],
+        ["set_into", 65536, 0, "kernel-first", "before", 4, 6612215.375, 6620345.719, 0.99134, 0.99971, 1.00211],
+        ["set_into", 65536, 0, "kernel-first", "cpp", 4, 6630965.25, 7807322.844, 0.84846, 0.85018, 0.85322],
+        ["set_into", 65536, 0, "kernel-first", "rust", 4, 6646156.469, 3799031.469, 1.73298, 1.73915, 1.74946],
+        ["set_into", 65536, 3, "clock-first", "before", 4, 6986241.406, 6964558.656, 0.99606, 0.99749, 1.00043],
+        ["set_into", 65536, 3, "clock-first", "cpp", 4, 6963939.312, 6463544.188, 1.07318, 1.07742, 1.08453],
+        ["set_into", 65536, 3, "clock-first", "rust", 4, 6947212.906, 4061407.781, 1.70942, 1.71388, 1.71753],
+        ["set_into", 65536, 3, "kernel-first", "before", 4, 6947202.219, 6929890.219, 0.9898, 0.99856, 1.00101],
+        ["set_into", 65536, 3, "kernel-first", "cpp", 4, 6951239.312, 6518923.5, 1.06349, 1.06632, 1.06866],
+        ["set_into", 65536, 3, "kernel-first", "rust", 4, 6964042.375, 3809949.5, 1.82312, 1.82836, 1.83238],
+        ["set_into", 65536, 5, "clock-first", "before", 4, 10218585.2, 10215092.15, 0.99148, 1.00149, 1.00449],
+        ["set_into", 65536, 5, "clock-first", "cpp", 4, 10247775.4, 10100571.2, 1.01295, 1.01431, 1.01659],
+        ["set_into", 65536, 5, "clock-first", "rust", 4, 10243266.65, 6280451.45, 1.62512, 1.63098, 1.63512],
+        ["set_into", 65536, 5, "kernel-first", "before", 4, 10184293.1, 10163819.5, 0.99687, 1.00159, 1.00224],
+        ["set_into", 65536, 5, "kernel-first", "cpp", 4, 10186667.75, 9892041.3, 1.02759, 1.02858, 1.03145],
+        ["set_into", 65536, 5, "kernel-first", "rust", 4, 10189346.45, 6002126.4, 1.69357, 1.69524, 1.69978]
+      ]
+    },
+    "shipping-routing-full": {
+      "seed": 1733634,
+      "target_ms": 60.0,
+      "minimum_cpu_wall": 0.98,
+      "pilots": 160,
+      "attempts": 187,
+      "accepted_pairs": 160,
+      "minimum_accepted_cpu_wall": 0.9911266688679091,
+      "maximum_accepted_sibling_ticks": 0,
+      "rows": [
+        ["map_into", 4096, 0, "clock-first", "restart", 4, 397136.777, 386347.874, 1.02473, 1.02705, 1.02908],
+        ["map_into", 4096, 0, "kernel-first", "restart", 4, 380864.271, 386743.542, 0.98567, 0.99072, 0.99693],
+        ["map_into", 4096, 3, "clock-first", "restart", 4, 454985.421, 444887.392, 1.02029, 1.02316, 1.03132],
+        ["map_into", 4096, 3, "kernel-first", "restart", 4, 439476.676, 432044.784, 0.98958, 0.99108, 1.00541],
+        ["map_into", 4096, 5, "clock-first", "restart", 4, 605269.385, 596418.75, 0.99871, 1.01234, 1.01842],
+        ["map_into", 4096, 5, "kernel-first", "restart", 4, 598393.255, 597657.415, 1.00257, 1.00434, 1.00456],
+        ["map_into", 65536, 0, "clock-first", "restart", 4, 8164421.562, 7908896.0, 1.03319, 1.03869, 1.04409],
+        ["map_into", 65536, 0, "kernel-first", "restart", 4, 7916239.875, 7935045.062, 0.99556, 0.99818, 1.00101],
+        ["map_into", 65536, 3, "clock-first", "restart", 4, 8694820.062, 8341976.688, 1.03609, 1.04395, 1.05894],
+        ["map_into", 65536, 3, "kernel-first", "restart", 4, 8413250.188, 8304570.188, 1.00796, 1.01312, 1.01878],
+        ["map_into", 65536, 5, "clock-first", "restart", 4, 11163517.667, 11129169.25, 0.99806, 1.00809, 1.01356],
+        ["map_into", 65536, 5, "kernel-first", "restart", 4, 10815401.667, 10747812.167, 0.97801, 0.99431, 1.00895],
+        ["ordered_map", 4096, 0, "clock-first", "restart", 4, 611156.651, 601555.391, 1.01177, 1.01596, 1.03111],
+        ["ordered_map", 4096, 0, "kernel-first", "restart", 4, 606443.896, 605444.849, 1.00167, 1.00197, 1.00231],
+        ["ordered_map", 4096, 1, "clock-first", "restart", 4, 1188528.35, 1201584.58, 0.98223, 0.98733, 0.99255],
+        ["ordered_map", 4096, 1, "kernel-first", "restart", 4, 1202642.72, 1195443.26, 0.999, 1.00629, 1.01189],
+        ["ordered_map", 65536, 0, "clock-first", "restart", 4, 13149366.9, 13073091.6, 0.99771, 0.99997, 1.01476],
+        ["ordered_map", 65536, 0, "kernel-first", "restart", 4, 13044281.2, 12994616.1, 1.00249, 1.01056, 1.01819],
+        ["ordered_map", 65536, 1, "clock-first", "restart", 4, 28576173.0, 28921882.333, 0.98884, 1.00014, 1.00614],
+        ["ordered_map", 65536, 1, "kernel-first", "restart", 4, 29097225.167, 29001026.667, 0.9786, 1.0033, 1.0334],
+        ["ordered_set", 4096, 0, "clock-first", "restart", 4, 563977.019, 560225.266, 1.0086, 1.01209, 1.01362],
+        ["ordered_set", 4096, 0, "kernel-first", "restart", 4, 571025.869, 562953.846, 1.00613, 1.01383, 1.0198],
+        ["ordered_set", 4096, 1, "clock-first", "restart", 4, 1050696.741, 1058224.405, 0.9893, 0.99089, 0.9934],
+        ["ordered_set", 4096, 1, "kernel-first", "restart", 4, 1063361.707, 1068379.586, 0.98352, 0.99531, 1.00381],
+        ["ordered_set", 65536, 0, "clock-first", "restart", 4, 11790337.333, 11567150.083, 1.01001, 1.02035, 1.03237],
+        ["ordered_set", 65536, 0, "kernel-first", "restart", 4, 11630194.75, 11737017.917, 0.98917, 0.99671, 1.00401],
+        ["ordered_set", 65536, 1, "clock-first", "restart", 4, 24435881.333, 24517454.0, 0.99084, 0.99668, 1.00565],
+        ["ordered_set", 65536, 1, "kernel-first", "restart", 4, 24244483.167, 24462002.667, 0.96915, 0.98071, 0.99024],
+        ["set_into", 4096, 0, "clock-first", "restart", 4, 343098.458, 359836.938, 0.95352, 0.95386, 0.95599],
+        ["set_into", 4096, 0, "kernel-first", "restart", 4, 340789.661, 362213.314, 0.92964, 0.93887, 0.94137],
+        ["set_into", 4096, 3, "clock-first", "restart", 4, 363743.902, 384391.548, 0.95175, 0.96051, 0.96993],
+        ["set_into", 4096, 3, "kernel-first", "restart", 4, 356080.101, 375127.292, 0.94421, 0.94828, 0.95795],
+        ["set_into", 4096, 5, "clock-first", "restart", 4, 541731.252, 558672.597, 0.96269, 0.96674, 0.97634],
+        ["set_into", 4096, 5, "kernel-first", "restart", 4, 539454.558, 563907.522, 0.95152, 0.95509, 0.95641],
+        ["set_into", 65536, 0, "clock-first", "restart", 4, 6763445.5, 7060962.2, 0.95911, 0.96803, 0.9768],
+        ["set_into", 65536, 0, "kernel-first", "restart", 4, 6727174.55, 7003759.1, 0.9595, 0.96051, 0.96392],
+        ["set_into", 65536, 3, "clock-first", "restart", 4, 7200625.5, 7511681.389, 0.95075, 0.96145, 0.96546],
+        ["set_into", 65536, 3, "kernel-first", "restart", 4, 7099625.0, 7446226.889, 0.95061, 0.96039, 0.97165],
+        ["set_into", 65536, 5, "clock-first", "restart", 4, 10387688.0, 10470817.0, 0.97514, 0.98838, 1.00482],
+        ["set_into", 65536, 5, "kernel-first", "restart", 4, 10225155.833, 10585418.25, 0.9533, 0.96224, 0.96544]
+      ]
+    },
+    "shipping-set-confirm": {
+      "seed": 1733660,
+      "target_ms": 64.0,
+      "minimum_cpu_wall": 0.98,
+      "pilots": 48,
+      "attempts": 72,
+      "accepted_pairs": 72,
+      "minimum_accepted_cpu_wall": 0.996046113873202,
+      "maximum_accepted_sibling_ticks": 0,
+      "rows": [
+        ["set_into", 65536, 0, "clock-first", "before", 4, 6621433.735, 6606608.971, 0.99922, 1.00083, 1.00218],
+        ["set_into", 65536, 0, "clock-first", "cpp", 4, 6623806.882, 7745687.853, 0.85455, 0.85526, 0.8558],
+        ["set_into", 65536, 0, "clock-first", "rust", 4, 6605434.529, 4018758.029, 1.64415, 1.64565, 1.6483],
+        ["set_into", 65536, 0, "kernel-first", "before", 4, 6615387.294, 6615695.059, 0.99736, 0.99995, 1.00407],
+        ["set_into", 65536, 0, "kernel-first", "cpp", 4, 6595676.735, 7734270.618, 0.85041, 0.85275, 0.85443],
+        ["set_into", 65536, 0, "kernel-first", "rust", 4, 6608219.706, 3784995.5, 1.72079, 1.74347, 1.74915],
+        ["set_into", 65536, 3, "clock-first", "before", 4, 6954385.382, 6950692.647, 0.99965, 1.00053, 1.00176],
+        ["set_into", 65536, 3, "clock-first", "cpp", 4, 6957593.559, 6492770.441, 1.06616, 1.07238, 1.07374],
+        ["set_into", 65536, 3, "clock-first", "rust", 4, 6956939.471, 4063251.471, 1.71056, 1.71237, 1.71429],
+        ["set_into", 65536, 3, "kernel-first", "before", 4, 6948777.559, 6950994.912, 0.99855, 0.99995, 1.00103],
+        ["set_into", 65536, 3, "kernel-first", "cpp", 4, 6947830.147, 6524530.382, 1.06283, 1.06431, 1.06517],
+        ["set_into", 65536, 3, "kernel-first", "rust", 4, 6951439.912, 3812694.618, 1.81166, 1.82343, 1.82824],
+        ["set_into", 65536, 5, "clock-first", "before", 4, 10231836.682, 10241808.273, 0.99847, 0.99948, 1.00053],
+        ["set_into", 65536, 5, "clock-first", "cpp", 4, 10238084.182, 10095397.136, 1.01212, 1.01409, 1.01481],
+        ["set_into", 65536, 5, "clock-first", "rust", 4, 10236626.955, 6289154.455, 1.62481, 1.62631, 1.62859],
+        ["set_into", 65536, 5, "kernel-first", "before", 4, 10166930.364, 10180570.182, 0.99295, 0.99823, 1.00365],
+        ["set_into", 65536, 5, "kernel-first", "cpp", 4, 10164297.455, 9935935.773, 1.0228, 1.02296, 1.0231],
+        ["set_into", 65536, 5, "kernel-first", "rust", 4, 10186083.773, 5992650.773, 1.69676, 1.69927, 1.70188]
+      ]
+    }
+  },
+  "qualified_export_invocations": {
+    "historical": 80,
+    "shipping": 160,
+    "shipping-routing": 80
+  },
+  "shape_control": {
+    "historical": [
+      {
+        "role": "median",
+        "entry_ticket": false,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "median",
+        "entry_ticket": false,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "median",
+        "entry_ticket": false,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "median",
+        "entry_ticket": true,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "median",
+        "entry_ticket": true,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "median",
+        "entry_ticket": true,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "prior",
+        "entry_ticket": false,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "prior",
+        "entry_ticket": false,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "prior",
+        "entry_ticket": false,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "prior",
+        "entry_ticket": true,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "prior",
+        "entry_ticket": true,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "prior",
+        "entry_ticket": true,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      }
+    ],
+    "shipping": [
+      {
+        "role": "after",
+        "entry_ticket": false,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": false,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": false,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": true,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": true,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": true,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "before",
+        "entry_ticket": false,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "before",
+        "entry_ticket": false,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "before",
+        "entry_ticket": false,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "before",
+        "entry_ticket": true,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "before",
+        "entry_ticket": true,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "before",
+        "entry_ticket": true,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      }
+    ],
+    "shipping-routing": [
+      {
+        "role": "after",
+        "entry_ticket": false,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": false,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": false,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": true,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": true,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "after",
+        "entry_ticket": true,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "restart",
+        "entry_ticket": false,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "restart",
+        "entry_ticket": false,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "restart",
+        "entry_ticket": false,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "restart",
+        "entry_ticket": true,
+        "key": 17,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "restart",
+        "entry_ticket": true,
+        "key": 18,
+        "operations": 16,
+        "levels": 2
+      },
+      {
+        "role": "restart",
+        "entry_ticket": true,
+        "key": 19,
+        "operations": 16,
+        "levels": 2
+      }
+    ]
+  },
+  "marked_counts": {
+    "historical": [
+      {
+        "role": "median",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 5456736,
+          "Bc": 1380025,
+          "Bcm": 38489,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 5456736,
+          "Bc": 1380025,
+          "Bcm": 38491,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "witness": 0
+      },
+      {
+        "role": "median",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 5991303,
+          "Bc": 1443087,
+          "Bcm": 43003,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 5991303,
+          "Bc": 1443087,
+          "Bcm": 43005,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "median",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 7789068,
+          "Bc": 1794639,
+          "Bcm": 63274,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 7789068,
+          "Bc": 1794639,
+          "Bcm": 63277,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "median",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3687185,
+          "Bc": 1013820,
+          "Bcm": 39771,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 3687185,
+          "Bc": 1013820,
+          "Bcm": 39772,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "witness": 0
+      },
+      {
+        "role": "median",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 4051651,
+          "Bc": 1075071,
+          "Bcm": 45143,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 4051651,
+          "Bc": 1075071,
+          "Bcm": 45144,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "witness": 417118191606689833
+      },
+      {
+        "role": "median",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 5683697,
+          "Bc": 1392548,
+          "Bcm": 62933,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 5683697,
+          "Bc": 1392548,
+          "Bcm": 62933,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "witness": 3390876717213118159
+      },
+      {
+        "role": "prior",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 5520048,
+          "Bc": 1406793,
+          "Bcm": 40433,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 5520048,
+          "Bc": 1406793,
+          "Bcm": 40437,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "witness": 0
+      },
+      {
+        "role": "prior",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 6054615,
+          "Bc": 1469855,
+          "Bcm": 47474,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 6054615,
+          "Bc": 1469855,
+          "Bcm": 47479,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "prior",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 7849894,
+          "Bc": 1821433,
+          "Bcm": 67236,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 7849894,
+          "Bc": 1821433,
+          "Bcm": 67238,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "prior",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3836221,
+          "Bc": 1040588,
+          "Bcm": 38059,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 3836221,
+          "Bc": 1040588,
+          "Bcm": 38060,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "witness": 0
+      },
+      {
+        "role": "prior",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 4200687,
+          "Bc": 1101839,
+          "Bcm": 43421,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 4200687,
+          "Bc": 1101839,
+          "Bcm": 43422,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "witness": 417118191606689833
+      },
+      {
+        "role": "prior",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 5846010,
+          "Bc": 1419342,
+          "Bcm": 60887,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": {
+          "Ir": 5846010,
+          "Bc": 1419342,
+          "Bcm": 60887,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "witness": 3390876717213118159
+      },
+      {
+        "role": "rust",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3347014,
+          "Bc": 512076,
+          "Bcm": 26603,
+          "Bi": 30776,
+          "Bim": 1180
+        },
+        "original": {
+          "Ir": 3347014,
+          "Bc": 512076,
+          "Bcm": 26609,
+          "Bi": 30776,
+          "Bim": 1180
+        },
+        "witness": 0
+      },
+      {
+        "role": "rust",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 3415890,
+          "Bc": 523861,
+          "Bcm": 28656,
+          "Bi": 30777,
+          "Bim": 1181
+        },
+        "original": {
+          "Ir": 3415890,
+          "Bc": 523861,
+          "Bcm": 28662,
+          "Bi": 30777,
+          "Bim": 1181
+        },
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "rust",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 4329749,
+          "Bc": 662471,
+          "Bcm": 43146,
+          "Bi": 41246,
+          "Bim": 1278
+        },
+        "original": {
+          "Ir": 4329749,
+          "Bc": 662471,
+          "Bcm": 43153,
+          "Bi": 41246,
+          "Bim": 1278
+        },
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "rust",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 1754427,
+          "Bc": 277860,
+          "Bcm": 26314,
+          "Bi": 8949,
+          "Bim": 18
+        },
+        "original": {
+          "Ir": 1754427,
+          "Bc": 277860,
+          "Bcm": 26315,
+          "Bi": 8949,
+          "Bim": 18
+        },
+        "witness": 0
+      },
+      {
+        "role": "rust",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 1808970,
+          "Bc": 287607,
+          "Bcm": 26368,
+          "Bi": 8949,
+          "Bim": 19
+        },
+        "original": {
+          "Ir": 1808970,
+          "Bc": 287607,
+          "Bcm": 26369,
+          "Bi": 8949,
+          "Bim": 19
+        },
+        "witness": 417118191606689833
+      },
+      {
+        "role": "rust",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 2456286,
+          "Bc": 391015,
+          "Bcm": 39984,
+          "Bi": 13177,
+          "Bim": 33
+        },
+        "original": {
+          "Ir": 2456286,
+          "Bc": 391015,
+          "Bcm": 39985,
+          "Bi": 13177,
+          "Bim": 33
+        },
+        "witness": 3390876717213118159
+      }
+    ],
+    "shipping": [
+      {
+        "role": "after",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 5034843,
+          "Bc": 1386024,
+          "Bcm": 37550,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "after",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 5267163,
+          "Bc": 1432488,
+          "Bcm": 42330,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "after",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 6837182,
+          "Bc": 1788054,
+          "Bcm": 63071,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "after",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3517654,
+          "Bc": 1005648,
+          "Bcm": 35233,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "after",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 3845727,
+          "Bc": 1066894,
+          "Bcm": 39868,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 417118191606689833
+      },
+      {
+        "role": "after",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 5502589,
+          "Bc": 1392542,
+          "Bcm": 59753,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 3390876717213118159
+      },
+      {
+        "role": "before",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 5034843,
+          "Bc": 1386024,
+          "Bcm": 37550,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "before",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 5267163,
+          "Bc": 1432488,
+          "Bcm": 42330,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "before",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 6837182,
+          "Bc": 1788054,
+          "Bcm": 63071,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "before",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3517654,
+          "Bc": 1005648,
+          "Bcm": 35232,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "before",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 3845727,
+          "Bc": 1066894,
+          "Bcm": 39867,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 417118191606689833
+      },
+      {
+        "role": "before",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 5502589,
+          "Bc": 1392542,
+          "Bcm": 59752,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 3390876717213118159
+      },
+      {
+        "role": "cpp",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 4500995,
+          "Bc": 658180,
+          "Bcm": 19138,
+          "Bi": 40971,
+          "Bim": 19
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "cpp",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 4875678,
+          "Bc": 738140,
+          "Bcm": 22407,
+          "Bi": 47118,
+          "Bim": 23
+        },
+        "original": null,
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "cpp",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 5642437,
+          "Bc": 874548,
+          "Bcm": 34545,
+          "Bi": 55658,
+          "Bim": 26
+        },
+        "original": null,
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "cpp",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 2591121,
+          "Bc": 415525,
+          "Bcm": 20027,
+          "Bi": 23564,
+          "Bim": 19
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "cpp",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 2948404,
+          "Bc": 499724,
+          "Bcm": 21930,
+          "Bi": 29714,
+          "Bim": 27
+        },
+        "original": null,
+        "witness": 417118191606689833
+      },
+      {
+        "role": "cpp",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 3505771,
+          "Bc": 605443,
+          "Bcm": 34590,
+          "Bi": 35010,
+          "Bim": 30
+        },
+        "original": null,
+        "witness": 3390876717213118159
+      },
+      {
+        "role": "rust",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3347014,
+          "Bc": 512076,
+          "Bcm": 26603,
+          "Bi": 30776,
+          "Bim": 1180
+        },
+        "original": {
+          "Ir": 3347014,
+          "Bc": 512076,
+          "Bcm": 26609,
+          "Bi": 30776,
+          "Bim": 1180
+        },
+        "witness": 0
+      },
+      {
+        "role": "rust",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 3415890,
+          "Bc": 523861,
+          "Bcm": 28656,
+          "Bi": 30777,
+          "Bim": 1181
+        },
+        "original": {
+          "Ir": 3415890,
+          "Bc": 523861,
+          "Bcm": 28662,
+          "Bi": 30777,
+          "Bim": 1181
+        },
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "rust",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 4329749,
+          "Bc": 662471,
+          "Bcm": 43146,
+          "Bi": 41246,
+          "Bim": 1278
+        },
+        "original": {
+          "Ir": 4329749,
+          "Bc": 662471,
+          "Bcm": 43153,
+          "Bi": 41246,
+          "Bim": 1278
+        },
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "rust",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 1754427,
+          "Bc": 277860,
+          "Bcm": 26314,
+          "Bi": 8949,
+          "Bim": 18
+        },
+        "original": {
+          "Ir": 1754427,
+          "Bc": 277860,
+          "Bcm": 26315,
+          "Bi": 8949,
+          "Bim": 18
+        },
+        "witness": 0
+      },
+      {
+        "role": "rust",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 1808970,
+          "Bc": 287607,
+          "Bcm": 26368,
+          "Bi": 8949,
+          "Bim": 19
+        },
+        "original": {
+          "Ir": 1808970,
+          "Bc": 287607,
+          "Bcm": 26369,
+          "Bi": 8949,
+          "Bim": 19
+        },
+        "witness": 417118191606689833
+      },
+      {
+        "role": "rust",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 2456286,
+          "Bc": 391015,
+          "Bcm": 39984,
+          "Bi": 13177,
+          "Bim": 33
+        },
+        "original": {
+          "Ir": 2456286,
+          "Bc": 391015,
+          "Bcm": 39985,
+          "Bi": 13177,
+          "Bim": 33
+        },
+        "witness": 3390876717213118159
+      }
+    ],
+    "shipping-routing": [
+      {
+        "role": "after",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 5034843,
+          "Bc": 1386024,
+          "Bcm": 37550,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "after",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 5267163,
+          "Bc": 1432488,
+          "Bcm": 42330,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "after",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 6837182,
+          "Bc": 1788054,
+          "Bcm": 63071,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "after",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3517654,
+          "Bc": 1005648,
+          "Bcm": 35233,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "after",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 3845727,
+          "Bc": 1066894,
+          "Bcm": 39868,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 417118191606689833
+      },
+      {
+        "role": "after",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 5502589,
+          "Bc": 1392542,
+          "Bcm": 59753,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 3390876717213118159
+      },
+      {
+        "role": "restart",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 5074974,
+          "Bc": 1411275,
+          "Bcm": 38626,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "restart",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 5307294,
+          "Bc": 1457739,
+          "Bcm": 43829,
+          "Bi": 8311,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 13401428195399987177
+      },
+      {
+        "role": "restart",
+        "kind": "map_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 6869874,
+          "Bc": 1813328,
+          "Bcm": 64771,
+          "Bi": 9677,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 14460047619282583205
+      },
+      {
+        "role": "restart",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 0,
+        "events": {
+          "Ir": 3730980,
+          "Bc": 1032416,
+          "Bcm": 36694,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 0
+      },
+      {
+        "role": "restart",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 3,
+        "events": {
+          "Ir": 4059053,
+          "Bc": 1093662,
+          "Bcm": 41331,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 417118191606689833
+      },
+      {
+        "role": "restart",
+        "kind": "set_into",
+        "n": 4096,
+        "mode": 5,
+        "events": {
+          "Ir": 5730083,
+          "Bc": 1419336,
+          "Bcm": 60898,
+          "Bi": 113,
+          "Bim": 9
+        },
+        "original": null,
+        "witness": 3390876717213118159
+      }
+    ]
+  },
+  "historical_mark_field_matches": {
+    "Ir": 18,
+    "Bc": 18,
+    "Bcm": 2,
+    "Bi": 18,
+    "Bim": 18
+  },
+  "matched_source_line_profile": {
+    "shape": "4,096-key interleaved set construction and drop, one complete invocation",
+    "original_post_Ir": 3517654,
+    "controlled_restart_Ir": 3730980,
+    "export_self_insertion_Ir": 3084777,
+    "restart_self_insertion_Ir": 3298103,
+    "self_Ir_delta": 213326,
+    "sources": ["c6014b6e7:core/bench/btree-bounds/bounds.vive:496", "c6014b6e7:core/std/btree.vive:78", "c6014b6e7:core/std/btree.vive:88", "c6014b6e7:core/std/btree.vive:248"],
+    "same_machine_code": "GCC13 -O3 debug and production .text are byte-identical for the set and owning-map objects and final ELF. The raw .text sections, instructions, annotated files and four physical equality outputs are in the source-host pack.",
+    "line_observations": {
+      "word_order_materialization_Ir": 363070,
+      "load_needle_word_Ir": 217842,
+      "load_node_slot_index_Ir": 234004
+    },
+    "interpretation": "The source counterfactual changes all 213,326 instructions inside the generated set insertion function. The surviving word-order and checked slot lookup observations locate the scan in the production build. Removing a particular check requires a checked-preserving comparison."
+  },
+  "standing_route": {
+    "issue": 151,
+    "url": "https://github.com/vive-code-lang/vive/issues/151",
+    "scope": "The eight shipping before/after ELFs are byte-identical. The 4,096-key build/drop alone accounts for 86.57% of the set and 91.17% of the map excess Ir versus Rust on the corresponding complete alternating workload. The held current route improves set builds while a standing Rust difference remains."
+  }
+}

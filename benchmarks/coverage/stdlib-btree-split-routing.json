@@ -1,0 +1,38 @@
+[
+  {
+    "id": "stdlib-btree-promoted-median-clock",
+    "source": "2546845c7b77ad05f1014acd39804989f6c63946:core/bench/btree-into/results/split-routing.tsv",
+    "title": "Route a checked insertion directly after a B-tree child split",
+    "metrics": [
+      "prior and selected complete lifecycle ns per call",
+      "paired ratio quartiles",
+      "admitted and rejected arm-order pairs",
+      "child CPU and wall time",
+      "sibling busy ticks",
+      "complete lifecycle witnesses",
+      "original marked guest instructions and simulated branches"
+    ],
+    "evidence": [
+      "2546845c7b77ad05f1014acd39804989f6c63946:core/bench/btree-into/results/split-routing.tsv",
+      "e1add92d46f46d0dcf4758df475efc2a81197170:core/std/btree.vive",
+      "09d940c524ca6aa1603dd1fad70493d92c1f9097:core/bench/btree-into/measure.py",
+      "09d940c524ca6aa1603dd1fad70493d92c1f9097:core/bench/ordered/measure.py",
+      "benchmarks/studies/stdlib/btree_split_routing/README.md",
+      "benchmarks/studies/stdlib/btree_split_routing/originals.json.gz",
+      "benchmarks/studies/stdlib/btree_split_routing/prepare.py",
+      "benchmarks/studies/stdlib/btree_split_routing/run.py",
+      "benchmarks/studies/stdlib/btree_split_routing/shape.py",
+      "benchmarks/studies/stdlib/btree_split_routing/instructions.py",
+      "benchmarks/studies/stdlib/btree_split_routing/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "All 40 paired historical rows cover whole map/set construction and consuming or mixed ordered workloads at 4,096 and 65,536 keys in both link placements. Fresh source-matched originals, matched shipping Core/Rust/Clang++ controls and a post-unification parent-rescan intervention have separate observations. The normal run selects two 4,096-key set workloads. The 18 original marked profiles cover six complete consuming/build operations and three roles at 4,096 keys.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/btree_split_routing/run.py"
+      ]
+    }
+  }
+]
