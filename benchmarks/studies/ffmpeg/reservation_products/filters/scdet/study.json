@@ -1,0 +1,206 @@
+{
+  "id": "scdet",
+  "title": "Registered scene detector sink pulls and corrected score predicate",
+  "scope": "Twelve marked av_buffersink_get_frame requests over 64\u00d732 or 320\u00d7180 gray, planar YUV420 or 10-bit YUV420. The frozen and corrected providers run the native, held and scene-only branches. The input repeats the ten pictures from the original independent scene actor. The historical cost actor source was unavailable. Full planes, metadata, passed and dropped frames are checked outside the marked region.",
+  "default_jobs": [
+    "git-64x32-gray-held1-pass1"
+  ],
+  "arms": {
+    "git-stock": "git/stock/pull",
+    "git-stock-proof": "git/stock/proof",
+    "official-stock": "official/stock/pull",
+    "official-stock-proof": "official/stock/proof",
+    "git-native": "git/native/pull",
+    "git-native-proof": "git/native/proof",
+    "official-native": "official/native/pull",
+    "official-native-proof": "official/native/proof",
+    "git-frozen": "git/frozen/pull",
+    "git-frozen-proof": "git/frozen/proof",
+    "official-frozen": "official/frozen/pull",
+    "official-frozen-proof": "official/frozen/proof",
+    "git-corrected": "git/corrected/pull",
+    "git-corrected-proof": "git/corrected/proof",
+    "official-corrected": "official/corrected/pull",
+    "official-corrected-proof": "official/corrected/proof"
+  },
+  "sources": {
+    "frozen": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "0c92cf2116bbeca99b7c1a00ae28a0fe1b859da3",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/scdet/build.py",
+        "ports/ffmpeg/avfilter/scdet/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/scdet/native.patch",
+        "ports/ffmpeg/avfilter/scdet/scdet.vive",
+        "ports/ffmpeg/avfilter/scdet/scdet_adapter.h",
+        "ports/ffmpeg/avfilter/scdet/vive_scdet.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/aggregate/adelay-shared-02.patch",
+        "../sources/aggregate/adelay-shared-03.patch",
+        "../sources/aggregate/adelay-shared-04.patch",
+        "../sources/aggregate/adelay-shared-05.patch",
+        "../sources/aggregate/adelay-shared-07.patch",
+        "../sources/aggregate/asetrate-shared-08.patch",
+        "../sources/aggregate/asetrate-shared-10.patch",
+        "../sources/aggregate/freeze-shared-11.patch",
+        "../sources/aggregate/freeze-shared-12.patch",
+        "../sources/aggregate/freeze-shared-13.patch",
+        "../sources/aggregate/scdet-shared-17.patch",
+        "../sources/aggregate/scdet-shared-18.patch",
+        "../sources/aggregate/scdet.patch"
+      ]
+    },
+    "corrected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "e8849a0eae1b7d55f3ff4a948de2abb406f50fe6",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avfilter/scdet/build.py",
+        "ports/ffmpeg/avfilter/scdet/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/scdet/native.patch",
+        "ports/ffmpeg/avfilter/scdet/scdet.vive",
+        "ports/ffmpeg/avfilter/scdet/scdet_adapter.h",
+        "ports/ffmpeg/avfilter/scdet/vive_scdet.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/adelay-shared-01.patch",
+        "../sources/aggregate/adelay-shared-02.patch",
+        "../sources/aggregate/adelay-shared-03.patch",
+        "../sources/aggregate/adelay-shared-04.patch",
+        "../sources/aggregate/adelay-shared-05.patch",
+        "../sources/aggregate/adelay-shared-06.patch",
+        "../sources/aggregate/adelay-shared-07.patch",
+        "../sources/aggregate/asetrate-shared-08.patch",
+        "../sources/aggregate/scdet-shared-17.patch",
+        "../sources/aggregate/scdet-g4.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "267483de"
+    }
+  },
+  "registered": {
+    "package": "avfilter/scdet",
+    "module": "avfilter.scdet.build",
+    "members": [
+      "libavfilter/vf_scdet"
+    ],
+    "actors": {
+      "stock": {
+        "source": "corrected",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_SCDET": 0
+        }
+      },
+      "native": {
+        "source": "corrected",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SCDET": 0
+        }
+      },
+      "frozen": {
+        "source": "frozen",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SCDET": 1
+        },
+        "compiler": "issuer"
+      },
+      "corrected": {
+        "source": "corrected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SCDET": 1
+        },
+        "compiler": "issuer"
+      }
+    },
+    "clients": {
+      "pull": {
+        "file": "pull.c"
+      },
+      "proof": {
+        "file": "pull.c",
+        "flags": [
+          "-DVIVE_FILTER_PROOF"
+        ]
+      }
+    }
+  }
+}
