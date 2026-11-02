@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c8910768f30ffa5263e71ea4bf93d88b5a962e56`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.76 / contract 87.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -36,7 +36,7 @@ The reference separates source syntax, validation, execution, libraries and impl
 
 Core resolves ordinary procedures in one linked module graph. Each declaration supplies named slots, any protocol grants, and the states of its success and refusal exits. A bare input slot starts vacant and its type follows its declared exits and checked uses, defaulting to word. A typed input is live unless marked vacant. The frontend checks private names, frame brands, argument types, loan origins and held grants at their points of use. Protocol operations require a file-local library import. The requested host entry determines the executable or export ABI.
 
-The Core checker records resolved slot operands, block occupancy and fault cleanup once. Native lowering uses those facts to choose each procedure’s C frame. A procedure can receive read-only inputs by value and receive writable or owned slots by address. It also receives bank addresses when its own operations or a callee require them. Services and host exports call workers produced by the same C emitter. A copied-word-buffer host links the Core runtime for allocator admission and disposal. The scheduler certificate used by formal studies describes a projection of the checked graph. [Frame lowering](../Vive/Values/Native/Lowering.lean) · [Worker emission](../Vive/Values/Native/WorkerBody.lean)
+The Core checker records resolved slot operands, block occupancy and fault cleanup once. The optimizer transforms this checked graph and records bounds decisions at the original instruction positions. Native lowering uses the resulting procedure plans to choose each C frame. A procedure can receive read-only inputs by value and receive writable or owned slots by address. It also receives bank addresses when its own operations or a callee require them. Services and host exports call workers produced by the same C emitter. A copied-word-buffer host links the Core runtime for allocator admission and disposal. The scheduler certificate used by formal studies describes a projection of the checked graph. [Frame lowering](../Vive/Values/Native/Lowering.lean) · [Worker emission](../Vive/Values/Native/WorkerBody.lean)
 
 ## A complete ordinary program
 
@@ -447,7 +447,7 @@ A checked storage procedure can export live words and shared byte views to Rust.
 
 The [shared slice library](../std/slice_match.vive) supplies membership, prefix and suffix tests, prefix and suffix stripping, and a nondecreasing-order check. The first five use the element’s checked key equality. The order check uses borrowed comparison. A successful strip returns a shared remainder anchored to the data slice, including an empty remainder. A mismatch refuses before opening the result. [Loan rules](#vc-005)
 
-An `import storage` in a root file or linked dependency selects the typed-storage route. It supports nominal records, opaque resources, transparent type aliases, generics, initialized-prefix `buffer<T>`, sparse `slots<T>`, the scoped views in VC-005 and joined workers with whole mobile captures. Historical System capability instructions belong to their original loader. General escaping references and user-defined implicit destructors remain outside this profile.
+Core storage declarations support nominal records, opaque resources, transparent type aliases, generics, initialized-prefix `buffer<T>`, sparse `slots<T>`, the scoped views in VC-005 and joined workers with whole mobile captures. Protocol instructions require their file-local library imports and declared grants. General escaping references and user-defined implicit destructors remain outside this profile.
 
 A record can own descendants of its own type. For example, `Node<T>` can store `children:slots<Node<T>>`. An initialized buffer, sparse slots or a compaction cursor stores a fixed-size descriptor. The size of that descriptor is independent of the element type. A user-defined record around such storage has the same property for any parameter it stores only behind a descriptor. Storing a record inline still requires the complete size of its inline fields. A cycle requiring its own size is rejected.
 
@@ -1371,7 +1371,7 @@ For square root, the reference brackets the exact integer radicand between adjac
 
 The [byte-loop proof](../Vive/Values/EqualFieldBounds.lean) establishes ordinary Core success and mismatch continuations for complete reads whose private scratch and exit results meet its premises. The Rust emitter can compare borrowed slices directly on those spans. If a bound or either view cannot cover the span, the scalar path retains the original checked reads and refusal edges. The proof concerns the Core machine. Rust rendering and the native toolchain have separate execution tests.
 
-The native C path can simplify constants, promote scalar frames and use admitted reachability, bounds, owner-access, descriptor, forwarding and saved-word analyses. Native lowering/export admission must agree on the final reachable graph. Any removed check or native assumption must concern the exact justified subject and be invalidated by interfering changes.
+The Core optimizer applies constant propagation, access and owner-cell analysis, saved-word analysis and call-graph refinement to each concrete checked procedure. A bounds fact identifies the descriptor, index and complete access width. Each ordinary incoming edge must establish the fact, or a guarded body must establish it at its entry and preserve it to the use. Calls invalidate facts about writable actual slots and preserve facts about unpassed slots and retained formals. Byte stores retain their independent value-range refusal. The C emitter consumes the selected decisions. The read-only Rust profile uses the same optimized instructions and retains safe Rust indexing. Native rendering and host toolchains remain in the trusted boundary. [Optimizer](../Vive/Values/Optimize/Pipeline.lean) · [Width and call-footprint proofs](../Vive/Optimize/Bounds.lean)
 
 The [loan-state proofs](../Vive/Values/Loans.lean) establish immediate-parent retention and the universal origin-coverage test. `SlotState.joinReads_retains` requires a valid parent index below the slot-table size; alternative-parent protection and successful coverage retain their stated premises. These results and `BorrowPath.protects_root` do not establish complete checker correctness, native pointer lifetimes or provider refinement. The origin union is checked metadata; the runtime still carries one reference or slice, with no additional origin tag or host ABI change.
 
@@ -1884,7 +1884,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Check/CallAccess.lean](../Vive/Values/Check/CallAccess.lean) |
 | [core/Vive/Values/Check/SlotDeclarations.lean](../Vive/Values/Check/SlotDeclarations.lean) |
 | [core/Vive/Values/Parallel.lean](../Vive/Values/Parallel.lean) |
-| [core/Vive/Values/Native/Inputs.lean](../Vive/Values/Native/Inputs.lean) |
+| [core/Vive/Values/Optimize/Inputs.lean](../Vive/Values/Optimize/Inputs.lean) |
 | [core/Vive/Values/Native/Workers.lean](../Vive/Values/Native/Workers.lean) |
 | [core/Vive/Values/Native/RecordFields.lean](../Vive/Values/Native/RecordFields.lean) |
 | [core/Vive/Values/Native/RecordFieldsProof.lean](../Vive/Values/Native/RecordFieldsProof.lean) |
@@ -2226,7 +2226,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/StagedResults.lean](../Vive/Values/StagedResults.lean) |
 | [core/spec/examples/staged-owner-refusal.vive](examples/staged-owner-refusal.vive) |
 | [core/spec/examples/staged-scalar-results.vive](examples/staged-scalar-results.vive) |
-| [core/Vive/Values/Native/InputPlan.lean](../Vive/Values/Native/InputPlan.lean) |
 | [core/Vive/Values/Instantiation/Callees.lean](../Vive/Values/Instantiation/Callees.lean) |
 | [core/std/byte_difference.vive](../std/byte_difference.vive) |
 | [core/Vive/Values/SlotUse/DiscardedDivResults.lean](../Vive/Values/SlotUse/DiscardedDivResults.lean) |
@@ -2263,6 +2262,18 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/System/Cleanup.lean](../Vive/System/Cleanup.lean) |
 | [core/Vive/Values/Native/Frames.lean](../Vive/Values/Native/Frames.lean) |
 | [core/Vive/Values/Native/Lowering.lean](../Vive/Values/Native/Lowering.lean) |
-| [core/Vive/Values/Native/WordFlow.lean](../Vive/Values/Native/WordFlow.lean) |
+| [core/Vive/Values/Optimize/Pipeline.lean](../Vive/Values/Optimize/Pipeline.lean) |
+| [core/Vive/Values/Optimize/Effects.lean](../Vive/Values/Optimize/Effects.lean) |
+| [core/Vive/Values/Optimize/Constants.lean](../Vive/Values/Optimize/Constants.lean) |
+| [core/Vive/Values/Optimize/Access.lean](../Vive/Values/Optimize/Access.lean) |
+| [core/Vive/Values/Optimize/Calls.lean](../Vive/Values/Optimize/Calls.lean) |
+| [core/Vive/Values/Optimize/Versions.lean](../Vive/Values/Optimize/Versions.lean) |
+| [core/Vive/Optimize/Bounds.lean](../Vive/Optimize/Bounds.lean) |
+| [core/Vive/Optimize/CallEffects.lean](../Vive/Optimize/CallEffects.lean) |
+| [core/Vive/Optimize/ForwardLoads.lean](../Vive/Optimize/ForwardLoads.lean) |
+| [core/Vive/Optimize/Model.lean](../Vive/Optimize/Model.lean) |
+| [core/tests/integration/checked_optimizer/accesses.vive](../tests/integration/checked_optimizer/accesses.vive) |
+| [core/tests/integration/checked_optimizer/Decisions.lean](../tests/integration/checked_optimizer/Decisions.lean) |
+| [core/bench/optimizer/call-effects/Analysis.lean](../bench/optimizer/call-effects/Analysis.lean) |
 | [core/runtime/service-values.h](../runtime/service-values.h) |
 <!-- sources:end -->

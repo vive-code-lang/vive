@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.76 / contract 87<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/c8910768f30ffa5263e71ea4bf93d88b5a962e56">c891076</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.76 / contract 87<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd">14afdc7</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the <a href="../../surface/spec/SPEC.html">Surface specification</a>. Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.</p>
 <p>The scalar-0 connector uses existing public <code>check-exe</code>, reference execution and <code>nativeC</code> entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the <a href="../../surface/spec/SPEC.html#implemented-scalar-development-profile">implemented profile</a> and <a href="../../docs/spec/results/surface-scalar.json">independent integration evidence</a>.</p>
 <p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
@@ -72,7 +72,7 @@
 </tbody>
 </table></div>
 <p>Core resolves ordinary procedures in one linked module graph. Each declaration supplies named slots, any protocol grants, and the states of its success and refusal exits. A bare input slot starts vacant and its type follows its declared exits and checked uses, defaulting to word. A typed input is live unless marked vacant. The frontend checks private names, frame brands, argument types, loan origins and held grants at their points of use. Protocol operations require a file-local library import. The requested host entry determines the executable or export ABI.</p>
-<p>The Core checker records resolved slot operands, block occupancy and fault cleanup once. Native lowering uses those facts to choose each procedure’s C frame. A procedure can receive read-only inputs by value and receive writable or owned slots by address. It also receives bank addresses when its own operations or a callee require them. Services and host exports call workers produced by the same C emitter. A copied-word-buffer host links the Core runtime for allocator admission and disposal. The scheduler certificate used by formal studies describes a projection of the checked graph. <a href="../Vive/Values/Native/Lowering.lean">Frame lowering</a> · <a href="../Vive/Values/Native/WorkerBody.lean">Worker emission</a></p>
+<p>The Core checker records resolved slot operands, block occupancy and fault cleanup once. The optimizer transforms this checked graph and records bounds decisions at the original instruction positions. Native lowering uses the resulting procedure plans to choose each C frame. A procedure can receive read-only inputs by value and receive writable or owned slots by address. It also receives bank addresses when its own operations or a callee require them. Services and host exports call workers produced by the same C emitter. A copied-word-buffer host links the Core runtime for allocator admission and disposal. The scheduler certificate used by formal studies describes a projection of the checked graph. <a href="../Vive/Values/Native/Lowering.lean">Frame lowering</a> · <a href="../Vive/Values/Native/WorkerBody.lean">Worker emission</a></p>
 </section><section class="chapter"><h2 id="a-complete-ordinary-program">A complete ordinary program</h2>
 <pre><code class="language-vive">proc main in buffer value ok value:word err -
   alloc buffer 2 else failed
@@ -403,7 +403,7 @@ Surface exception. <a href="../../surface/spec/SPEC.html#s-owner-012">Surface lo
 <h3 id="vc-007-values-compose-their-duties"><a class="rule-id" href="#vc-007">VC-007</a>Values compose their duties</h3>
 <p>A checked storage procedure can export live words and shared byte views to Rust. Its locals and named results must be words. The host keeps ownership of the bytes for the call. <a href="examples/borrowed-fields.vive">Borrowed field example</a></p>
 <p>The <a href="../std/slice_match.vive">shared slice library</a> supplies membership, prefix and suffix tests, prefix and suffix stripping, and a nondecreasing-order check. The first five use the element’s checked key equality. The order check uses borrowed comparison. A successful strip returns a shared remainder anchored to the data slice, including an empty remainder. A mismatch refuses before opening the result. <a href="#vc-005">Loan rules</a></p>
-<p>An <code>import storage</code> in a root file or linked dependency selects the typed-storage route. It supports nominal records, opaque resources, transparent type aliases, generics, initialized-prefix <code>buffer&lt;T&gt;</code>, sparse <code>slots&lt;T&gt;</code>, the scoped views in VC-005 and joined workers with whole mobile captures. Historical System capability instructions belong to their original loader. General escaping references and user-defined implicit destructors remain outside this profile.</p>
+<p>Core storage declarations support nominal records, opaque resources, transparent type aliases, generics, initialized-prefix <code>buffer&lt;T&gt;</code>, sparse <code>slots&lt;T&gt;</code>, the scoped views in VC-005 and joined workers with whole mobile captures. Protocol instructions require their file-local library imports and declared grants. General escaping references and user-defined implicit destructors remain outside this profile.</p>
 <p>A record can own descendants of its own type. For example, <code>Node&lt;T&gt;</code> can store <code>children:slots&lt;Node&lt;T&gt;&gt;</code>. An initialized buffer, sparse slots or a compaction cursor stores a fixed-size descriptor. The size of that descriptor is independent of the element type. A user-defined record around such storage has the same property for any parameter it stores only behind a descriptor. Storing a record inline still requires the complete size of its inline fields. A cycle requiring its own size is rejected.</p>
 <p>The reachable field types must also have finitely many specializations. Recursive declarations can forward or permute their parameters or choose a concrete type. A parameter that returns to itself under a new type constructor on each trip around a cycle is rejected. Removing a child from an occupied slot transfers its existing ownership. A refused take preserves the parent, and dropping a disposable parent releases each remaining live descendant with its ordinary field and element disposal rules. A resource in any reachable field retains its explicit settlement duty. <a href="examples/recursive-stored-record.vive">Stored child example</a> · <a href="examples/recursive-expanding-record.vive">Expanding type rejection</a></p>
 <p>Native disposal visits live elements of recursive stores in their ordinary reverse order. The generated traversal allocates no memory and uses stack space bounded by the concrete type layout, independently of the number of live descendants. A registered host destructor receives its original element address. <a href="../bench/owned-vector/recursive.vive">Iterative construction and disposal</a></p>
@@ -1113,7 +1113,7 @@ private foreign trusted nounwind noescape proc fill c foreign_fill in dst:mutbyt
 <p>The borrowed Rust backend may reorder checked blocks and simplify read-only spans. A reordered branch must still reach its original destination. Short inputs must preserve the order of reads and intervening calls, including word changes visible to a caller that handles refusal. <code>ControlFlow.Layout.target</code> relates reordered successors to the source graph. The word-span and byte-window replays compare compiled behavior separately. These results cover the stated graph relation and the exercised programs. Full Rust backend refinement remains open. <a href="../Vive/ControlFlow.lean">Control-flow proof</a> · <a href="../bench/read-span/host/rust.py">Span replay</a> · <a href="../bench/byte-windows/rust.py">Window replay</a></p>
 <p>For square root, the reference brackets the exact integer radicand between adjacent squared significands, chooses the nearest significand, and packs it once. The decoded-input proof covers every finite nonzero operand's shift onto the significand grid. Native conformance also depends on the selected floating-point environment and the platform square-root routine. <a href="../Vive/IEEE/Sqrt.lean">Integer bounds and rounding</a> · <a href="../Vive/IEEE/SqrtBounds.lean">Decoded grid</a></p>
 <p>The <a href="../Vive/Values/EqualFieldBounds.lean">byte-loop proof</a> establishes ordinary Core success and mismatch continuations for complete reads whose private scratch and exit results meet its premises. The Rust emitter can compare borrowed slices directly on those spans. If a bound or either view cannot cover the span, the scalar path retains the original checked reads and refusal edges. The proof concerns the Core machine. Rust rendering and the native toolchain have separate execution tests.</p>
-<p>The native C path can simplify constants, promote scalar frames and use admitted reachability, bounds, owner-access, descriptor, forwarding and saved-word analyses. Native lowering/export admission must agree on the final reachable graph. Any removed check or native assumption must concern the exact justified subject and be invalidated by interfering changes.</p>
+<p>The Core optimizer applies constant propagation, access and owner-cell analysis, saved-word analysis and call-graph refinement to each concrete checked procedure. A bounds fact identifies the descriptor, index and complete access width. Each ordinary incoming edge must establish the fact, or a guarded body must establish it at its entry and preserve it to the use. Calls invalidate facts about writable actual slots and preserve facts about unpassed slots and retained formals. Byte stores retain their independent value-range refusal. The C emitter consumes the selected decisions. The read-only Rust profile uses the same optimized instructions and retains safe Rust indexing. Native rendering and host toolchains remain in the trusted boundary. <a href="../Vive/Values/Optimize/Pipeline.lean">Optimizer</a> · <a href="../Vive/Optimize/Bounds.lean">Width and call-footprint proofs</a></p>
 <p>The <a href="../Vive/Values/Loans.lean">loan-state proofs</a> establish immediate-parent retention and the universal origin-coverage test. <code>SlotState.joinReads_retains</code> requires a valid parent index below the slot-table size; alternative-parent protection and successful coverage retain their stated premises. These results and <code>BorrowPath.protects_root</code> do not establish complete checker correctness, native pointer lifetimes or provider refinement. The origin union is checked metadata; the runtime still carries one reference or slice, with no additional origin tag or host ABI change.</p>
 <p>A word-width analysis may emit a 32-bit right shift when its closed analysis proves the source word fits 32 bits at that instruction. The selected literal count still follows the source word's modulo 64 rule: effective counts 32..63 yield zero for a proven 32-bit value. Unknown or invalidated facts keep ordinary 64-bit lowering. The analysis follows actual call/refusal histories; it does not infer a floating arithmetic contract from raw binary32 transport. This is an internal selection with no source, custody, host-ABI or Surface change; its model proof and native measurements remain separate.</p>
 <p>A separate <code>LowWord.select</code> analysis may keep a private word local in 32-bit storage on speed-optimized x86-64 GCC when every use is insensitive to its upper bits. This is a property of uses, not a bound on the source value: arithmetic still evaluates on widened 64-bit operands before a selected local assignment discards upper bits. Full-width observations, escapes and unsupported operations prevent selection; formal parameters retain their original representation. Under its local-state relation and an original nonfaulting step, <code>LowWord.selected_step</code> preserves the control-flow edge, memory and formal slots while allowing low-word representatives for selected locals; an ordinary refused byte read is included. It is a per-step representation result, not a native-renderer or C-compiler proof. <a href="../Vive/Values/LowWordPlan.lean">Selection</a> · <a href="../Vive/Values/LowWordBounds.lean">Reference relation</a></p>
@@ -2312,7 +2312,7 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Values/Parallel.lean">core/Vive/Values/Parallel.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/Native/Inputs.lean">core/Vive/Values/Native/Inputs.lean</a></td>
+<td><a href="../Vive/Values/Optimize/Inputs.lean">core/Vive/Values/Optimize/Inputs.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Values/Native/Workers.lean">core/Vive/Values/Native/Workers.lean</a></td>
@@ -3338,9 +3338,6 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="examples/staged-scalar-results.vive">core/spec/examples/staged-scalar-results.vive</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/Native/InputPlan.lean">core/Vive/Values/Native/InputPlan.lean</a></td>
-</tr>
-<tr>
 <td><a href="../Vive/Values/Instantiation/Callees.lean">core/Vive/Values/Instantiation/Callees.lean</a></td>
 </tr>
 <tr>
@@ -3449,7 +3446,43 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 <td><a href="../Vive/Values/Native/Lowering.lean">core/Vive/Values/Native/Lowering.lean</a></td>
 </tr>
 <tr>
-<td><a href="../Vive/Values/Native/WordFlow.lean">core/Vive/Values/Native/WordFlow.lean</a></td>
+<td><a href="../Vive/Values/Optimize/Pipeline.lean">core/Vive/Values/Optimize/Pipeline.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/Effects.lean">core/Vive/Values/Optimize/Effects.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/Constants.lean">core/Vive/Values/Optimize/Constants.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/Access.lean">core/Vive/Values/Optimize/Access.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/Calls.lean">core/Vive/Values/Optimize/Calls.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Values/Optimize/Versions.lean">core/Vive/Values/Optimize/Versions.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Optimize/Bounds.lean">core/Vive/Optimize/Bounds.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Optimize/CallEffects.lean">core/Vive/Optimize/CallEffects.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Optimize/ForwardLoads.lean">core/Vive/Optimize/ForwardLoads.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Optimize/Model.lean">core/Vive/Optimize/Model.lean</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/checked_optimizer/accesses.vive">core/tests/integration/checked_optimizer/accesses.vive</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/checked_optimizer/Decisions.lean">core/tests/integration/checked_optimizer/Decisions.lean</a></td>
+</tr>
+<tr>
+<td><a href="../bench/optimizer/call-effects/Analysis.lean">core/bench/optimizer/call-effects/Analysis.lean</a></td>
 </tr>
 <tr>
 <td><a href="../runtime/service-values.h">core/runtime/service-values.h</a></td>
@@ -3458,5 +3491,5 @@ lake exe nativeRust export spec/examples/host.vive read_point &gt; /tmp/vive-hos
 </table></div>
 <!-- sources:end --></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: c8910768f30ffa5263e71ea4bf93d88b5a962e56 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd -->
 </body></html>

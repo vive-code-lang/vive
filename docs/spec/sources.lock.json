@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c8910768f30ffa5263e71ea4bf93d88b5a962e56",
+  "reviewed_commit": "14afdc770f9ed6c4657c0d587d4ed8b37cc5f9dd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -973,7 +973,7 @@
       "path": "core/Vive/Values/Parallel.lean"
     },
     {
-      "path": "core/Vive/Values/Native/Inputs.lean"
+      "path": "core/Vive/Values/Optimize/Inputs.lean"
     },
     {
       "path": "core/Vive/Values/Native/Workers.lean"
@@ -1999,9 +1999,6 @@
       "path": "core/spec/examples/staged-scalar-results.vive"
     },
     {
-      "path": "core/Vive/Values/Native/InputPlan.lean"
-    },
-    {
       "path": "core/Vive/Values/Instantiation/Callees.lean"
     },
     {
@@ -2110,11 +2107,47 @@
       "path": "core/Vive/Values/Native/Lowering.lean"
     },
     {
-      "path": "core/Vive/Values/Native/WordFlow.lean"
+      "path": "core/Vive/Values/Optimize/Pipeline.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/Effects.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/Constants.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/Access.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/Calls.lean"
+    },
+    {
+      "path": "core/Vive/Values/Optimize/Versions.lean"
+    },
+    {
+      "path": "core/Vive/Optimize/Bounds.lean"
+    },
+    {
+      "path": "core/Vive/Optimize/CallEffects.lean"
+    },
+    {
+      "path": "core/Vive/Optimize/ForwardLoads.lean"
+    },
+    {
+      "path": "core/Vive/Optimize/Model.lean"
+    },
+    {
+      "path": "core/tests/integration/checked_optimizer/accesses.vive"
+    },
+    {
+      "path": "core/tests/integration/checked_optimizer/Decisions.lean"
+    },
+    {
+      "path": "core/bench/optimizer/call-effects/Analysis.lean"
     },
     {
       "path": "core/runtime/service-values.h"
     }
   ],
-  "review_reason": "Reviewed checked occupancy, per-procedure frame and tail lowering, fork observations, saved-bank disposal, the shared C worker emitter and host packaging. Surface scalar and byte bindings retain their existing conventions."
+  "review_reason": "Reviewed the checked-IR pass pipeline, width and slot-footprint proofs, guarded loop plans, saved-bank reachability and C and Rust consumers. Surface supplies the same Core slots and success and refusal edges."
 }
