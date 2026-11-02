@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ffmpeg-smk2-row-address-instructions",
+    "source": "0f9425dfa4e6fbedddcb8b187cd37babd28ad976:core/std/strided_range.vive",
+    "title": "Smacker SMK2 FULL row offsets on captured decoder layouts",
+    "metrics": [
+      "guest_instructions",
+      "row_helper_self_instructions",
+      "calls",
+      "symbol_bytes",
+      "minimum_reference_fuel",
+      "complete_row_outcomes"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/smk2_rows/original.json",
+      "benchmarks/studies/ffmpeg/smk2_rows/original-profiles.tar.gz",
+      "benchmarks/studies/ffmpeg/smk2_rows/inputs.json",
+      "benchmarks/studies/ffmpeg/smk2_rows/README.md"
+    ],
+    "scope": "Each marked loop makes 6,656 real calls over 52 row visits from ten completed SMK2 fixture/layout histories. The original profile compares both Clang 18 and GCC 13 under the old, fixed-width and generic checked functions. The generic function also grades 75 accepted/refused row frames. Its normal command uses Clang 18 on all three forms.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/smk2_rows/run.py"
+      ]
+    }
+  }
+]

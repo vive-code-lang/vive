@@ -1,0 +1,259 @@
+{
+  "host": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "issuer": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+  "input": "52 four-byte visits from ten completed registered histories",
+  "complete_native_source_frames": 358,
+  "complete_control_frames": 508,
+  "source_issued_c_matching": 3,
+  "source_issued_native_scores": [
+    {
+      "role": "old",
+      "form": "fixed",
+      "compiler": "gcc-13",
+      "pid": 3540309,
+      "calls": 6656,
+      "body_Ir": 212480,
+      "driver_inclusive_Ir": 312858,
+      "symbol_size": 131,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "old",
+      "form": "fixed",
+      "compiler": "clang-18",
+      "pid": 3540388,
+      "calls": 6656,
+      "body_Ir": 169984,
+      "driver_inclusive_Ir": 283795,
+      "symbol_size": 99,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "fixed",
+      "form": "fixed",
+      "compiler": "gcc-13",
+      "pid": 3540446,
+      "calls": 6656,
+      "body_Ir": 227072,
+      "driver_inclusive_Ir": 327450,
+      "symbol_size": 189,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "fixed",
+      "form": "fixed",
+      "compiler": "clang-18",
+      "pid": 3540551,
+      "calls": 6656,
+      "body_Ir": 227840,
+      "driver_inclusive_Ir": 341651,
+      "symbol_size": 145,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "generic",
+      "form": "generic",
+      "compiler": "gcc-13",
+      "pid": 3540574,
+      "calls": 6656,
+      "body_Ir": 283648,
+      "driver_inclusive_Ir": 410650,
+      "symbol_size": 479,
+      "divides": 3,
+      "checksum": 3357184
+    },
+    {
+      "role": "generic",
+      "form": "generic",
+      "compiler": "clang-18",
+      "pid": 3540637,
+      "calls": 6656,
+      "body_Ir": 223744,
+      "driver_inclusive_Ir": 344211,
+      "symbol_size": 366,
+      "divides": 6,
+      "checksum": 3357184
+    }
+  ],
+  "matched_fixed_and_generic_controls": [
+    {
+      "role": "before",
+      "form": "fixed",
+      "compiler": "clang-18",
+      "pid": 3579121,
+      "calls": 6656,
+      "body_Ir": 227840,
+      "driver_inclusive_Ir": 341651,
+      "symbol_size": 145,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "after",
+      "form": "fixed",
+      "compiler": "clang-18",
+      "pid": 3579156,
+      "calls": 6656,
+      "body_Ir": 227840,
+      "driver_inclusive_Ir": 341651,
+      "symbol_size": 145,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "cpp",
+      "form": "fixed",
+      "compiler": "clang-18",
+      "pid": 3579200,
+      "calls": 6656,
+      "body_Ir": 305664,
+      "driver_inclusive_Ir": 419475,
+      "symbol_size": 152,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "rust",
+      "form": "fixed",
+      "compiler": "clang-18",
+      "pid": 3579269,
+      "calls": 6656,
+      "body_Ir": 257536,
+      "driver_inclusive_Ir": 371347,
+      "symbol_size": 137,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "before",
+      "form": "generic",
+      "compiler": "clang-18",
+      "pid": 3579375,
+      "calls": 6656,
+      "body_Ir": 223744,
+      "driver_inclusive_Ir": 344211,
+      "symbol_size": 366,
+      "divides": 6,
+      "checksum": 3357184
+    },
+    {
+      "role": "after",
+      "form": "generic",
+      "compiler": "clang-18",
+      "pid": 3579472,
+      "calls": 6656,
+      "body_Ir": 223744,
+      "driver_inclusive_Ir": 344211,
+      "symbol_size": 366,
+      "divides": 6,
+      "checksum": 3357184
+    },
+    {
+      "role": "cpp",
+      "form": "generic",
+      "compiler": "clang-18",
+      "pid": 3579533,
+      "calls": 6656,
+      "body_Ir": 252416,
+      "driver_inclusive_Ir": 372883,
+      "symbol_size": 128,
+      "divides": 0,
+      "checksum": 3357184
+    },
+    {
+      "role": "rust",
+      "form": "generic",
+      "compiler": "clang-18",
+      "pid": 3579615,
+      "calls": 6656,
+      "body_Ir": 210944,
+      "driver_inclusive_Ir": 331411,
+      "symbol_size": 113,
+      "divides": 0,
+      "checksum": 3357184
+    }
+  ],
+  "minimum_reference_fuel_matching": {
+    "old": 52,
+    "fixed": 52,
+    "generic": 75
+  },
+  "warm_cli_seconds": {
+    "quick": 0.761790223,
+    "recorded": 0.161432947,
+    "original": 1.915449819,
+    "reissue": 3.247599855,
+    "controls": 2.95656016
+  },
+  "source_issued_object_comparisons": [
+    {
+      "role": "old",
+      "compiler": "gcc-13",
+      "whole_object_equal": true,
+      "text_equal": true,
+      "text_bytes": 131,
+      "relocation_tables_equal": true,
+      "clang_ir_conditional_branches": 6,
+      "clang_ir_comparisons": 8
+    },
+    {
+      "role": "old",
+      "compiler": "clang-18",
+      "whole_object_equal": true,
+      "text_equal": true,
+      "text_bytes": 99,
+      "relocation_tables_equal": true,
+      "clang_ir_conditional_branches": 6,
+      "clang_ir_comparisons": 8
+    },
+    {
+      "role": "fixed",
+      "compiler": "gcc-13",
+      "whole_object_equal": true,
+      "text_equal": true,
+      "text_bytes": 189,
+      "relocation_tables_equal": true,
+      "clang_ir_conditional_branches": 9,
+      "clang_ir_comparisons": 14
+    },
+    {
+      "role": "fixed",
+      "compiler": "clang-18",
+      "whole_object_equal": true,
+      "text_equal": true,
+      "text_bytes": 145,
+      "relocation_tables_equal": true,
+      "clang_ir_conditional_branches": 9,
+      "clang_ir_comparisons": 14
+    },
+    {
+      "role": "generic",
+      "compiler": "gcc-13",
+      "whole_object_equal": true,
+      "text_equal": true,
+      "text_bytes": 479,
+      "relocation_tables_equal": true,
+      "clang_ir_conditional_branches": 18,
+      "clang_ir_comparisons": 21
+    },
+    {
+      "role": "generic",
+      "compiler": "clang-18",
+      "whole_object_equal": true,
+      "text_equal": true,
+      "text_bytes": 366,
+      "relocation_tables_equal": true,
+      "clang_ir_conditional_branches": 18,
+      "clang_ir_comparisons": 21
+    }
+  ],
+  "original_issuer_checkout": {
+    "revision": "611f3aca03c227f54bd24d2171dfa39f8aaf5fda",
+    "worktree": "instance-names/stock",
+    "original_source_setup_utc": "2026-10-28T15:45:26Z"
+  }
+}
