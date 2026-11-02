@@ -1,0 +1,59 @@
+source = "core/bench/owned-octets/collections.vive"
+procedure = "collections"
+description = "Build hash and ordered maps keyed by u8, query both and pop the ordered map while emitting the full history."
+evidence = "core/bench/owned-octets/profile_collections.py"
+rust_symbol = "vive_octet_collections"
+[files]
+"items.hpp" = "core/bench/map-filter/items.hpp"
+"original/collection_regions.rs" = "core/bench/owned-octets/collection_regions.rs"
+"original/collection_history.rs" = "core/bench/owned-octets/collection_history.rs"
+"owned-collections/word_hash.rs" = "core/bench/owned-collections/word_hash.rs"
+
+[[cases]]
+name = "stdlib-octets-collections-empty"
+shape = "empty"
+unit = "complete map history"
+units_per_call = 1
+probe_calls = 16
+
+[[cases]]
+name = "stdlib-octets-collections-ascending-16"
+shape = "ascending-16"
+unit = "complete map history"
+units_per_call = 1
+probe_calls = 2
+
+[[cases]]
+name = "stdlib-octets-collections-ascending-256"
+shape = "ascending-256"
+unit = "complete map history"
+units_per_call = 1
+probe_calls = 2
+
+[[cases]]
+name = "stdlib-octets-collections-reverse-256"
+shape = "reverse-256"
+unit = "complete map history"
+units_per_call = 1
+probe_calls = 2
+
+[[cases]]
+name = "stdlib-octets-collections-permuted-256"
+shape = "permuted-256"
+unit = "complete map history"
+units_per_call = 1
+probe_calls = 2
+
+[[cases]]
+name = "stdlib-octets-collections-repeated-1024"
+shape = "repeated-1024"
+unit = "complete map history"
+units_per_call = 1
+probe_calls = 2
+
+[[cases]]
+name = "stdlib-octets-collections-eight-keys-4096"
+shape = "eight-keys-4096"
+unit = "complete map history"
+units_per_call = 1
+probe_calls = 2

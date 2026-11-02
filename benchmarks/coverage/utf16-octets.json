@@ -52,6 +52,79 @@
       "stdlib-octets-append-shifted-grow",
       "stdlib-octets-append-all-offsets"
     ],
-    "scope": "The owning-octet study reports measured Xeon timings and instruction counts for a contiguous typed-slice append. Its marker encloses the append and the public length/capacity reads. The native timer encloses the original OctetText export, including input validation, owner construction, result copying and destruction. Aligned and shifted 64 KiB inputs use reserved and growing destinations. The alignment sweep cycles through all 64 pairs of source start and destination prefix modulo eight, and checks every resulting byte, the exact capacity and the poison suffix. The native C++ control uses a byte vector to expose the same capacity on both standard libraries. The historical elapsed-time C++ control used std::string. The separately reported OctetText map and byte-search measurements exercise other procedures."
+    "scope": "The owning-octet study reports measured Xeon timings and instruction counts for a contiguous typed-slice append. Its marker encloses the append and the public length/capacity reads. The native timer encloses the original OctetText export, including input validation, owner construction, result copying and destruction. Aligned and shifted 64 KiB inputs use reserved and growing destinations. The alignment sweep cycles through all 64 pairs of source start and destination prefix modulo eight, and checks every resulting byte, the exact capacity and the poison suffix. The native C++ control uses a byte vector to expose the same capacity on both standard libraries. The historical elapsed-time C++ control used std::string."
+  },
+  {
+    "id": "owned-octets-collections",
+    "title": "Hash and ordered maps keyed by owning octets",
+    "source": "core/bench/owned-octets/collections.vive",
+    "metrics": [
+      "whole-history guest instructions",
+      "complete insertion, borrowed query and ordered removal frames",
+      "native ns per complete history"
+    ],
+    "evidence": [
+      "core/bench/owned-octets/README.md",
+      "core/bench/owned-octets/profile_collections.py",
+      "core/bench/owned-octets/collection_region.c",
+      "core/bench/owned-octets/collection_regions.rs"
+    ],
+    "cases": [
+      "stdlib-octets-collections-empty",
+      "stdlib-octets-collections-ascending-16",
+      "stdlib-octets-collections-ascending-256",
+      "stdlib-octets-collections-reverse-256",
+      "stdlib-octets-collections-permuted-256",
+      "stdlib-octets-collections-repeated-1024",
+      "stdlib-octets-collections-eight-keys-4096"
+    ],
+    "scope": "All seven historical input shapes use the original key and query sequences, including repeated inserts across 256 keys and across eight keys. The original Rust hash/BTreeMap control and the C++ word-hash control emit the same first-insertion, lookup and sorted-removal frames. Input setup and whole-frame comparison are outside the native timer."
+  },
+  {
+    "id": "owned-octets-nested-seek",
+    "title": "Nested original-byte slices with forward and reverse byte search",
+    "source": "core/bench/owned-octets/seek.vive",
+    "metrics": [
+      "observed nested-slice search outcomes",
+      "native ns per owning-vector construction and search"
+    ],
+    "evidence": [
+      "core/bench/owned-octets/README.md",
+      "core/bench/owned-octets/check_fields.py",
+      "core/bench/owned-octets/seek.rs"
+    ],
+    "cases": [
+      "stdlib-octets-seek-forward-hit",
+      "stdlib-octets-seek-forward-miss",
+      "stdlib-octets-seek-reverse-hit",
+      "stdlib-octets-seek-reverse-miss"
+    ],
+    "scope": "The historical conformance corpus covers 29,772 nested-slice queries. The bounded native corpus selects twelve two-hit and absent fixtures around reverse-block boundaries. Hits just outside the nested range must be invisible, and a refused search preserves its scalar result. Each native arm creates the owned input vector before searching."
+  },
+  {
+    "id": "owned-octets-string-search",
+    "title": "Contiguous octet string search and complete split histories",
+    "source": "core/bench/utf8-mutate/search_region.vive",
+    "metrics": [
+      "marked guest instructions for the historical typed, packed and stock controls",
+      "native ns per complete checked export"
+    ],
+    "evidence": [
+      "core/bench/owned-octets/README.md",
+      "core/bench/utf8-mutate/profile_search.py",
+      "core/bench/utf8-mutate/search_regions.rs",
+      "core/std/byte_vector.vive"
+    ],
+    "cases": [
+      "stdlib-octets-text-find-late-two",
+      "stdlib-octets-text-find-absent-two",
+      "stdlib-octets-text-rfind-late-two",
+      "stdlib-octets-text-rfind-absent-two",
+      "stdlib-octets-text-split-late-two",
+      "stdlib-octets-text-split-absent-two",
+      "stdlib-octets-text-split-dense-one",
+      "stdlib-octets-text-split-overlap-three"
+    ],
+    "scope": "The native cases reproduce the historical 64 KiB late and absent two-byte input, the 8 KiB dense single-byte split and the overlapping three-byte split. They run the real string API over ByteVector storage and retain the original bounds, poison and output layout. The historical marker excludes construction and the second traversal that verifies the result. The native timer includes both."
   }
 ]
