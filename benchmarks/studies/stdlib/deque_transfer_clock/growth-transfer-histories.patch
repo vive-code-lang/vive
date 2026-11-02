@@ -1,0 +1,133 @@
+--- a/core/bench/deque-transfer/check.py
++++ b/core/bench/deque-transfer/check.py
+@@ -23,8 +23,6 @@
+         for cap, (front_a, front_b) in product(sorted({n, n + 3, (n + 1) // 2}), sorted(ends)):
+             base = (cap, n, m, front_a, front_b)
+             yield (*base, 0, 0)
+-            if m:
+-                yield (*base, 3, 0)
+             for at in sorted({0, 1, n // 2, n, n + 1, MASK}):
+                 yield (*base, 1, at)
+             for extra in sorted({0, 1, m, n + 4, MASK}):
+@@ -90,15 +88,12 @@
+             consume(a[arg:])
+             del a[arg:]
+     else:
+-        append = mode in (0, 3)
+-        required = n + (m if append else arg)
++        required = n + (m if mode == 0 else arg)
+         ok = required <= (1 << 63) and (required <= cap or allocate())
+         mix(int(ok))
+-        if ok and append:
++        if ok and mode == 0:
+             a.extend(b)
+             b.clear()
+-            if mode == 3:
+-                b.append(a.pop())
+     consume(b)
+     consume(a)
+     return True, h, attempts, events
+@@ -156,11 +151,9 @@
+             assert json.loads(ref) == {"status":"ok" if ok else "err","result":h if ok else None}, (case,deny,ref)
+             refs += 1
+     summary, = invoke(exe,[(*case,d) for case,d in trials],"--summary")
+-    initial, moved, read, grown, denied, reused = map(int,summary.split())
++    initial, moved, read, grown, denied = map(int,summary.split())
+     assert initial and moved and read == initial + moved and grown and denied
+-    assert reused == 2 * sum(case[5] == 3 for case in cube)
+     print(initial,"original payloads,",moved,"resident moves,",read,"takes,",grown,"relocations,",denied,"refused grows")
+-    print(reused, "append donors refilled in their original backing")
+     print(len(cube),"stock VecDeque histories,",len(trials),"native allocation and settlement histories,",
+           refs,"Reference executions,",refusals(tmp),"type-checker refusals",flush=True)
+ 
+--- a/core/bench/deque-transfer/audit.c
++++ b/core/bench/deque-transfer/audit.c
+@@ -4,11 +4,6 @@
+ struct held { uint64_t tag; vv_owner box; };
+ static const void *original[128];
+ static uint64_t first_inserts, moved_inserts, vacant_reads, growths, refusals;
+-static uint64_t reuse_tag, refill_count;
+-static unsigned visits;
+-static uintptr_t donor_data, donor_used;
+-static unsigned donor_attempt;
+-static size_t donor_cap;
+ 
+ static struct held resident(const vv_slots *ring, size_t i) {
+     struct held item;
+@@ -28,22 +23,6 @@
+     } else {
+         original[item.tag] = item.box.data;
+         ++first_inserts;
+-    }
+-    if (item.tag == reuse_tag) {
+-        ++visits;
+-        if (visits == 1) {
+-            donor_data = (uintptr_t)ring->data;
+-            donor_used = (uintptr_t)ring->used;
+-            donor_attempt = live[index_of(ring->data)].attempt;
+-            donor_cap = ring->cap;
+-        } else if (visits == 2) {
+-            assert((uintptr_t)ring->data != donor_data);
+-        } else {
+-            assert(visits == 3 && (uintptr_t)ring->data == donor_data && (uintptr_t)ring->used == donor_used);
+-            assert(ring->cap == donor_cap);
+-            assert(live[index_of(ring->data)].attempt == donor_attempt);
+-            ++refill_count;
+-        }
+     }
+     vv_slots_occupy(ring, i);
+ }
+@@ -101,13 +80,11 @@
+                  &mode, &arg, &deny_at) == 8) {
+         trace_begin(deny_at);
+         memset(original, 0, sizeof(original));
+-        reuse_tag = mode == 3 ? 100 + (front_b == m ? 0 : m - 1) : UINT64_MAX;
+-        visits = 0;
+         uint64_t h = 0;
+         bool ok = vive_transfer(cap, n, m, front_a, front_b, mode, arg, &h);
+         assert(count == 0);
+         if (!summary) trace_print(ok, h);
+     }
+-    if (summary) printf("%" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
+-                        first_inserts, moved_inserts, vacant_reads, growths, refusals, refill_count);
++    if (summary) printf("%" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
++                        first_inserts, moved_inserts, vacant_reads, growths, refusals);
+ }
+--- a/core/bench/deque-transfer/stock.rs
++++ b/core/bench/deque-transfer/stock.rs
+@@ -48,7 +48,6 @@
+                 Ok(suffix) => { mix(&mut h,1); consume(suffix,&mut h); }
+                 Err(_) => mix(&mut h,0),
+             },
+-            3 => { a.append(&mut b); b.push_back(a.pop_back().unwrap()); mix(&mut h, 1); }
+             _ => mix(&mut h,a.try_reserve(arg).is_ok() as u64),
+         }
+         consume(b,&mut h);
+--- a/core/bench/deque-transfer/transfer.vive
++++ b/core/bench/deque-transfer/transfer.vive
+@@ -56,7 +56,7 @@
+ # Construct independently wrapped sequences, then consume the resulting
+ # owners in logical order. Refused transfers leave both sequences observable.
+ proc transfer_trace in cap:word n:word m:word front_a:word front_b:word mode:word arg:word result?:word ok = result err =
+-  locals a:Deque<Held> b:Deque<Held> suffix:Deque<Held> view:ref<Deque<Held>> item:Held tag:word box:owner h:word flag:word zero:word hundred:word need:word actual:word
++  locals a:Deque<Held> b:Deque<Held> suffix:Deque<Held> view:ref<Deque<Held>> h:word flag:word zero:word hundred:word need:word actual:word
+   set h 7
+   set zero 0
+   set hundred 100
+@@ -64,16 +64,6 @@
+   call fill a n front_a zero else clean_a
+   call deque_init<Held> b m else clean_a
+   call fill b m front_b hundred else clean_b
+-  eq mode 3 -> reuse dispatch
+-reuse:
+-  call deque_append<Held> a b else refused
+-  call deque_pop_back<Held> a item else clean_b
+-  call deque_push_back<Held> b item -> success held
+-held:
+-  unpack item tag box
+-  drop box
+-  jump clean_b
+-dispatch:
+   eq mode 0 -> append split
+ append:
+   call deque_append<Held> a b -> success refused

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "stdlib-deque-growth-existing-clock",
+    "source": "133958442006b77beca2ea52657c76e18128de30:core/bench/deque-transfer/compare_growth.py",
+    "title": "Deque growth strategies on the existing wrapped clients",
+    "metrics": [
+      "warmed native ns per complete lifecycle",
+      "paired full/preserve and spare/preserve ratios",
+      "per-child CPU/wall and sibling ticks",
+      "native link placement and material selection"
+    ],
+    "evidence": [
+      "133958442006b77beca2ea52657c76e18128de30:core/bench/deque-transfer/source-lineage.json",
+      "133958442006b77beca2ea52657c76e18128de30:core/bench/deque-transfer/compare_growth.py",
+      "benchmarks/studies/stdlib/deque_transfer_clock/growth-sources.json"
+    ],
+    "cases": [],
+    "scope": "Four original actors on wrapped scalar words and owned two-word payloads in four rotation modes, with separate clock-first and kernel-first links. The full schedule has 32 cells and eight balanced blocks per cell. The normal quick profile retains both placements for one calibrated cell geometry.",
+    "requires": "Linux x86-64, Clang 18, Rust 1.88, Lean 4.19 and one CPU with an idle SMT sibling",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/growth.py",
+        "existing"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-deque-growth-transfer-clock",
+    "source": "133958442006b77beca2ea52657c76e18128de30:core/bench/deque-transfer/compare_growth.py",
+    "title": "Deque growth strategies on the transfer lifecycles",
+    "metrics": [
+      "warmed native ns per complete lifecycle",
+      "paired full/preserve and spare/preserve ratios",
+      "per-child CPU/wall and sibling ticks",
+      "native link placement and material selection"
+    ],
+    "evidence": [
+      "133958442006b77beca2ea52657c76e18128de30:core/bench/deque-transfer/source-lineage.json",
+      "133958442006b77beca2ea52657c76e18128de30:core/bench/deque-transfer/compare_growth.py",
+      "benchmarks/studies/stdlib/deque_transfer_clock/growth-sources.json"
+    ],
+    "cases": [],
+    "scope": "Four original actors on scalar words and owned two-word payloads across ten transfer and growth modes, with separate clock-first and kernel-first links. The full schedule has 80 cells and eight balanced blocks per cell. The normal quick profile retains both placements for one calibrated cell geometry.",
+    "requires": "Linux x86-64, Clang 18, Rust 1.88, Lean 4.19 and one CPU with an idle SMT sibling",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_transfer_clock/growth.py",
+        "transfer"
+      ]
+    }
+  }
+]
