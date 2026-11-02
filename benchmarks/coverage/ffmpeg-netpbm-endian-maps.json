@@ -1,0 +1,46 @@
+[
+  {
+    "id": "ffmpeg-port-netpbm-endian-maps",
+    "title": "Registered Netpbm endian maps with the original public Core compiler pair",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-maps/study.json",
+    "metrics": [
+      "registered AVCodec process CPU and wall time per frame",
+      "complete native FFmpeg CLI child CPU and wall time per frame",
+      "complete stream pixel bytes and verified output stride",
+      "original group order, child work and sibling ticks",
+      "admitted endian-map calls and input bytes",
+      "generated raster C, Clang/GCC raster .text and final FFmpeg .text bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-endian-maps/qualification.json",
+      "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-maps.json.gz"
+    ],
+    "cases": [],
+    "workloads": [
+      "64x48-p5-gray16be-resident",
+      "64x48-p5-gray16be-cli",
+      "64x48-p6-rgb48be-resident",
+      "64x48-p6-rgb48be-cli",
+      "960x540-p5-gray16be-resident",
+      "960x540-p5-gray16be-cli",
+      "960x540-p6-rgb48be-resident",
+      "960x540-p6-rgb48be-cli",
+      "960x540-p5-gray-resident",
+      "960x540-p5-gray-cli",
+      "960x540-p6-rgb24-resident",
+      "960x540-p6-rgb24-cli"
+    ],
+    "scope": "P5 grayscale and P6 RGB at 64\u00d748 and 960\u00d7540, plus two 960\u00d7540 eight-bit controls. The resident times registered AVCodec decoding. The whole-file command returns every dense frame.",
+    "requires": [
+      "FFmpeg n8.1.1 Git source, Clang 18, GCC 13, Lean 4.19.0 and the original 196,668-byte FATE Lena PPM"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-netpbm-endian-maps"
+      ]
+    }
+  }
+]

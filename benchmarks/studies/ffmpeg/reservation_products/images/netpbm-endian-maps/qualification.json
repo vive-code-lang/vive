@@ -1,0 +1,761 @@
+{
+  "study": "ffmpeg-port-netpbm-endian-maps",
+  "source_revisions": {
+    "port": "f4f5a67e04f47c6121152881823fb14fd1de1f39",
+    "client": "8e04fb2c9398344849112d7a73aca67321c60dd4",
+    "experiment": "d3b571f70571d193dc97752e35f2345123116ce1",
+    "baseline-issuer": "635a2d49",
+    "candidate-issuer": "0ffd8d3e",
+    "held-issuer": "918b011b"
+  },
+  "input": {
+    "file": "lena.pnm",
+    "bytes": 196668,
+    "origin": "FFmpeg FATE sample root. The product-worker fixture is byte-identical to the original developer workdir sample."
+  },
+  "platform": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "kernel": "6.2.0-1019-azure",
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "gcc": "gcc-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "linker": "GNU ld (GNU Binutils for Ubuntu) 2.42"
+  },
+  "native_clocks": {
+    "resident": "CLOCK_PROCESS_CPUTIME_ID and CLOCK_MONOTONIC_RAW in the original reused AVCodec context. Complete frames are checked immediately before and after the measured loop.",
+    "cli": "Sum of native FFmpeg child CPU and elapsed wall time. Every returned dense frame is compared with its prepared reference.",
+    "denominator": "Decoded frames. The CLI work includes all children and every frame per child."
+  },
+  "pixel_receipts": {
+    "rows": 68,
+    "by_arm": {
+      "stock": {
+        "cases": 16,
+        "frames": 1980,
+        "bytes": 37476096
+      },
+      "baseline": {
+        "cases": 16,
+        "frames": 1980,
+        "bytes": 37476096
+      },
+      "candidate": {
+        "cases": 16,
+        "frames": 1980,
+        "bytes": 37476096
+      },
+      "held": {
+        "cases": 16,
+        "frames": 1980,
+        "bytes": 37476096
+      },
+      "observe": {
+        "cases": 4,
+        "frames": 995,
+        "bytes": 8902656
+      }
+    }
+  },
+  "historical": {
+    "attempts": 338,
+    "admitted_groups": 288,
+    "excluded_attempts": 50,
+    "all_attempt_children": 5268,
+    "admitted_children": 4608,
+    "calibration_children": 36,
+    "admitted_frames": {
+      "resident": 15868368,
+      "cli": 413712
+    },
+    "cells": {
+      "960x540-p6-rgb24/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 3829575.0,
+          "baseline": 3814525.0,
+          "candidate": 3842050.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 4631828.875,
+          "baseline": 4580111.275,
+          "candidate": 4609173.35
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.0004261775315437,
+          "candidate/stock": 1.0036504714834125,
+          "candidate/baseline": 0.9961368288531534
+        }
+      },
+      "64x48-p6-rgb48be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 1052.318571759796,
+          "baseline": 9315.660664142,
+          "candidate": 1013.3845995311333
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 1055.3811603163563,
+          "baseline": 9320.622246696035,
+          "candidate": 1016.0834106190587
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 8.854972927055794,
+          "candidate/stock": 0.9634844839756609,
+          "candidate/baseline": 0.10883111721719307
+        }
+      },
+      "960x540-p5-gray/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 15392.245056223343,
+          "baseline": 14132.764637456377,
+          "candidate": 14124.428072896471
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 15437.350038774719,
+          "baseline": 14187.964715005815,
+          "candidate": 14170.161884451338
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 0.9173708108251872,
+          "candidate/stock": 0.9185399744500399,
+          "candidate/baseline": 0.9997012874297568
+        }
+      },
+      "960x540-p6-rgb48be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 219285.77023498697,
+          "baseline": 1482544.5169712794,
+          "candidate": 218300.78328981722
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 219777.02480417755,
+          "baseline": 1483203.6958224543,
+          "candidate": 218709.8041775457
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 6.777209319281715,
+          "candidate/stock": 0.9937381564548324,
+          "candidate/baseline": 0.14693624157479634
+        }
+      },
+      "960x540-p5-gray16be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 46743.76649076517,
+          "baseline": 486891.6226912929,
+          "candidate": 46436.510554089706
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 46900.877968337736,
+          "baseline": 487006.38456464384,
+          "candidate": 46564.26715039578
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 10.405734139048342,
+          "candidate/stock": 0.981287950525795,
+          "candidate/baseline": 0.09539805016714045
+        }
+      },
+      "64x48-p5-gray16be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 25624.098557692305,
+          "baseline": 27258.41346153846,
+          "candidate": 25534.104567307695
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 29392.235576923078,
+          "baseline": 31200.068209134617,
+          "candidate": 29142.05078125
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.0704735169942714,
+          "candidate/stock": 0.9952043490933289,
+          "candidate/baseline": 0.9305107800810792
+        }
+      },
+      "960x540-p5-gray16be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 2358138.888888889,
+          "baseline": 2781708.333333333,
+          "candidate": 2328430.555555556
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 2931677.888888889,
+          "baseline": 3370971.305555556,
+          "candidate": 2917605.527777778
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.1709886515145853,
+          "candidate/stock": 1.0025577817513072,
+          "candidate/baseline": 0.8429249794434195
+        }
+      },
+      "960x540-p6-rgb48be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 7201583.333333333,
+          "baseline": 8508125.0,
+          "candidate": 7104750.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 9666863.875,
+          "baseline": 10939113.041666668,
+          "candidate": 9605798.625
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.1742619518309838,
+          "candidate/stock": 0.9823833853288979,
+          "candidate/baseline": 0.8454636037649131
+        }
+      },
+      "960x540-p6-rgb24/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 98960.6294536817,
+          "baseline": 99625.59382422804,
+          "candidate": 99886.99524940617
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 99120.62114014252,
+          "baseline": 99854.04097387173,
+          "candidate": 100186.46080760096
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.015377738065276,
+          "candidate/stock": 1.0122328418075375,
+          "candidate/baseline": 0.9966290558891353
+        }
+      },
+      "960x540-p5-gray/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 1061200.0,
+          "baseline": 1074943.75,
+          "candidate": 1061918.75
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 1353879.0125000002,
+          "baseline": 1345666.825,
+          "candidate": 1331858.3562500002
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 0.9995720908425847,
+          "candidate/stock": 0.9883151430194013,
+          "candidate/baseline": 0.9902942860572792
+        }
+      },
+      "64x48-p6-rgb48be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 39316.9603524229,
+          "baseline": 45234.58149779736,
+          "candidate": 39583.92070484581
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 49862.79295154185,
+          "baseline": 56102.750220264315,
+          "candidate": 50334.3255506608
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.1499948914629692,
+          "candidate/stock": 1.0062804140558377,
+          "candidate/baseline": 0.8625617827752431
+        }
+      },
+      "64x48-p5-gray16be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 685.6515226789064,
+          "baseline": 3470.753961486271,
+          "candidate": 681.6244132847895
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 687.2729699468341,
+          "baseline": 3473.1679729499265,
+          "candidate": 683.2955598727578
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 5.058317897842349,
+          "candidate/stock": 0.9940705576154489,
+          "candidate/baseline": 0.19651071747162813
+        }
+      }
+    }
+  },
+  "source_replay": {
+    "full_groups": 288,
+    "arm_observations": 864,
+    "native_children": 4608,
+    "calibration_rows": 36,
+    "calibration_children": 36,
+    "frames": {
+      "resident": 15868368,
+      "cli": 413712
+    },
+    "bounded_jobs": 12,
+    "bounded_first_arms": 36,
+    "bounded_timed_arms": 72,
+    "cpu": 78,
+    "nice": 19,
+    "sibling": [
+      79
+    ],
+    "cells": {
+      "960x540-p6-rgb24/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 2767300.0,
+          "baseline": 2755175.0,
+          "candidate": 2769975.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 3095019.675,
+          "baseline": 3088671.075,
+          "candidate": 3102806.4000000004
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 0.99849734585681,
+          "candidate/stock": 0.9977992488050577,
+          "candidate/baseline": 1.0015828584841155
+        }
+      },
+      "64x48-p6-rgb48be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 885.2081562202128,
+          "baseline": 7813.052914959941,
+          "candidate": 838.1765721204627
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 885.6666537857125,
+          "baseline": 7813.869032897957,
+          "candidate": 838.6344578406369
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 8.878210794847709,
+          "candidate/stock": 0.95175436749451,
+          "candidate/baseline": 0.10729136159113165
+        }
+      },
+      "960x540-p5-gray/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 12854.526948429622,
+          "baseline": 11967.652190771616,
+          "candidate": 11875.47499030632
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 12863.071054672353,
+          "baseline": 11987.47460255913,
+          "candidate": 11937.398894920512
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 0.9251528865302265,
+          "candidate/stock": 0.9183048543771369,
+          "candidate/baseline": 0.9978207834077338
+        }
+      },
+      "960x540-p6-rgb48be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 197507.83289817232,
+          "baseline": 1221938.3812010442,
+          "candidate": 197885.5091383812
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 197775.64882506526,
+          "baseline": 1221957.2493472584,
+          "candidate": 198066.63968668407
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 6.190964321370453,
+          "candidate/stock": 1.002624126928267,
+          "candidate/baseline": 0.1620909030618774
+        }
+      },
+      "960x540-p5-gray16be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 40801.2203166227,
+          "baseline": 406123.6147757256,
+          "candidate": 39012.69788918206
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 40840.150395778364,
+          "baseline": 406166.6203825858,
+          "candidate": 39051.53990765172
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 10.059386625779199,
+          "candidate/stock": 0.9603705623899563,
+          "candidate/baseline": 0.0956540232991421
+        }
+      },
+      "64x48-p5-gray16be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 17927.43389423077,
+          "baseline": 20687.049278846152,
+          "candidate": 17927.734375
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 19968.404447115383,
+          "baseline": 22908.079927884617,
+          "candidate": 19999.025090144234
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.156201652142705,
+          "candidate/stock": 1.003175629061027,
+          "candidate/baseline": 0.8661913811956454
+        }
+      },
+      "960x540-p5-gray16be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 1615208.3333333335,
+          "baseline": 1999763.888888889,
+          "candidate": 1621180.5555555555
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 1812758.4305555555,
+          "baseline": 2208537.708333333,
+          "candidate": 1821770.888888889
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.2371254754190075,
+          "candidate/stock": 1.0055247570152295,
+          "candidate/baseline": 0.8147475892575828
+        }
+      },
+      "960x540-p6-rgb48be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 4972250.0,
+          "baseline": 5993250.0,
+          "candidate": 4937750.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 5928087.791666666,
+          "baseline": 6935977.75,
+          "candidate": 5838223.25
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.2111941261282713,
+          "candidate/stock": 1.0106298606501238,
+          "candidate/baseline": 0.8287492652438997
+        }
+      },
+      "960x540-p6-rgb24/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 88213.06413301663,
+          "baseline": 89000.89073634204,
+          "candidate": 88993.8836104513
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 88271.92102137767,
+          "baseline": 89054.4174584323,
+          "candidate": 89055.182304038
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.001099552823656,
+          "candidate/stock": 1.0049680777797207,
+          "candidate/baseline": 1.0002494998621683
+        }
+      },
+      "960x540-p5-gray/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 754362.5,
+          "baseline": 757012.5,
+          "candidate": 754250.0
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 851220.6625,
+          "baseline": 855307.11875,
+          "candidate": 853663.61875
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 0.9992164865836475,
+          "candidate/stock": 1.0026329545246222,
+          "candidate/baseline": 0.9959475931211741
+        }
+      },
+      "64x48-p6-rgb48be/cli": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 25110.572687224667,
+          "baseline": 32545.154185022027,
+          "candidate": 25067.621145374447
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 28726.552863436125,
+          "baseline": 36333.10881057269,
+          "candidate": 28620.468281938323
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 1.2896134865835613,
+          "candidate/stock": 0.9997307389533239,
+          "candidate/baseline": 0.7728415548038646
+        }
+      },
+      "64x48-p5-gray16be/resident": {
+        "groups": 24,
+        "orders": {
+          "baseline,candidate,stock": 4,
+          "baseline,stock,candidate": 4,
+          "candidate,baseline,stock": 4,
+          "candidate,stock,baseline": 4,
+          "stock,baseline,candidate": 4,
+          "stock,candidate,baseline": 4
+        },
+        "median_cpu_ns_per_frame": {
+          "stock": 578.070012828023,
+          "baseline": 2911.082892756245,
+          "candidate": 567.0586752285687
+        },
+        "median_wall_ns_per_frame": {
+          "stock": 578.6965764750373,
+          "baseline": 2911.473847146321,
+          "candidate": 567.331026019383
+        },
+        "paired_cpu_ratio": {
+          "baseline/stock": 5.030287957269085,
+          "candidate/stock": 0.9812014180238808,
+          "candidate/baseline": 0.19483254386028764
+        }
+      }
+    }
+  },
+  "admission": "The historical report retains every attempt and its acceptance decision. Fresh source products run each admitted order once on the ordinary Xeon and record the observed sibling jiffies.",
+  "raw_evidence": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-netpbm/netpbm-endian-maps.json.gz",
+  "linked_footprints": {
+    "ffmpeg_C_compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "baseline": {
+      "raster_C_bytes": 26046,
+      "clang18_raster_text": 4507,
+      "gcc13_raster_text": 4478,
+      "ffmpeg_text": 2233003
+    },
+    "candidate": {
+      "raster_C_bytes": 26530,
+      "clang18_raster_text": 4987,
+      "gcc13_raster_text": 4862,
+      "ffmpeg_text": 2233483
+    },
+    "same_generated_C": {
+      "header": true,
+      "plane": true,
+      "raster": false
+    }
+  },
+  "endian_map_prefix": [
+    {
+      "case": "64x48-p5-gray",
+      "calls": 0,
+      "swap_input_bytes": 0
+    },
+    {
+      "case": "64x48-p5-gray16be",
+      "calls": 256,
+      "swap_input_bytes": 1572864
+    },
+    {
+      "case": "64x48-p6-rgb24",
+      "calls": 0,
+      "swap_input_bytes": 0
+    },
+    {
+      "case": "64x48-p6-rgb48be",
+      "calls": 227,
+      "swap_input_bytes": 4184064
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "id": "netpbm-endian-maps",
+  "title": "Registered Netpbm endian maps with the original public Core compiler pair",
+  "scope": "P5 grayscale and P6 RGB at 64\u00d748 and 960\u00d7540, plus two 960\u00d7540 eight-bit controls. The resident times registered AVCodec decoding. The whole-file command returns every dense frame.",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "baseline": "baseline/ffmpeg",
+    "candidate": "candidate/ffmpeg"
+  },
+  "compiler": "baseline-issuer",
+  "ffmpeg_flags": [
+    "--disable-everything",
+    "--disable-autodetect",
+    "--disable-network",
+    "--disable-doc",
+    "--disable-debug",
+    "--disable-ffplay",
+    "--enable-ffprobe",
+    "--enable-ffmpeg",
+    "--enable-protocol=file,pipe",
+    "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le",
+    "--enable-filter=scale,format,anull,null",
+    "--enable-encoder=pbm,pgm,ppm,pam,pgmyuv,pfm,phm",
+    "--enable-decoder=rawvideo,pbm,pgm,ppm,pam,pgmyuv,pfm,phm",
+    "--enable-demuxer=image2,image2pipe,rawvideo,image_pbm_pipe,image_pgm_pipe,image_ppm_pipe,image_pam_pipe,image_pgmyuv_pipe,image_pfm_pipe,image_phm_pipe",
+    "--enable-muxer=rawvideo,image2,image2pipe,framecrc,crc",
+    "--enable-parser=pnm"
+  ],
+  "exports": {
+    "header.vive": "pnm_dec_header",
+    "plane.vive": "pnm_dec_plane",
+    "raster.vive": "pnm_dec_raster"
+  },
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "f4f5a67e04f47c6121152881823fb14fd1de1f39",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_swap.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/pnm/decoder/build.py",
+        "ports/ffmpeg/pnm/decoder/ffmpeg.patch",
+        "ports/ffmpeg/pnm/decoder/header.vive",
+        "ports/ffmpeg/pnm/decoder/plane.vive",
+        "ports/ffmpeg/pnm/decoder/pnm_decode_adapter.h",
+        "ports/ffmpeg/pnm/decoder/pnm_decode_vive.h",
+        "ports/ffmpeg/pnm/decoder/raster.vive",
+        "ports/ffmpeg/pnm/layout.vive",
+        "ports/ffmpeg/pnm/packet_text.vive"
+      ],
+      "patch": "port.patch"
+    },
+    "client": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "8e04fb2c9398344849112d7a73aca67321c60dd4",
+      "files": [
+        "ports/ffmpeg/pnm/decoder/timing.py",
+        "ports/ffmpeg/pnm/decoder/timing_client.c",
+        "ports/ffmpeg/pnm/fixtures.py",
+        "ports/ffmpeg/pnm/timing-registered.py",
+        "ports/ffmpeg/upstream/avclient.py"
+      ],
+      "patch": "client.patch"
+    },
+    "experiment": {
+      "base": "d3b571f70571d193dc97752e35f2345123116ce1",
+      "revision": "d3b571f70571d193dc97752e35f2345123116ce1",
+      "files": [
+        "core/bench/byte-map/NETPBM-RESULTS.md",
+        "core/bench/byte-map/netpbm/setup.json",
+        "core/bench/byte-map/netpbm/pixels.json",
+        "core/bench/byte-map/netpbm/groups.jsonl.gz",
+        "core/bench/byte-map/netpbm/measure.py",
+        "core/bench/byte-map/netpbm/children.jsonl.gz",
+        "core/bench/byte-map/netpbm/warm.jsonl.gz",
+        "core/bench/byte-map/netpbm/summarize.py"
+      ]
+    },
+    "baseline-issuer": {
+      "issuer": "635a2d49"
+    },
+    "candidate-issuer": {
+      "issuer": "0ffd8d3e"
+    },
+    "held-issuer": {
+      "issuer": "918b011b"
+    }
+  },
+  "pixel_controls": {
+    "held": {
+      "port": "f4f5a67e04f47c6121152881823fb14fd1de1f39",
+      "issuer_witness": "918b011b",
+      "source_equivalence": "The original Core Vive directory, native entry point, runtime, Lake inputs and embedded stdlib input match this issuer."
+    },
+    "observe": {
+      "issuer": "0ffd8d3ec6175821f260ba75b26fc66e70202c5d",
+      "counter": "calls and full input-view bytes on entry to the admitted disjoint two-byte prefix"
+    }
+  },
+  "providers": {
+    "baseline": {
+      "issuer": "baseline-issuer",
+      "raster_footprint": true
+    },
+    "candidate": {
+      "issuer": "candidate-issuer",
+      "raster_footprint": true
+    },
+    "held": {
+      "issuer": "held-issuer",
+      "trusted_module": true
+    },
+    "observe": {
+      "issuer": "candidate-issuer",
+      "instrument": true
+    }
+  },
+  "original_dataset": "core/bench/byte-map/netpbm"
+}

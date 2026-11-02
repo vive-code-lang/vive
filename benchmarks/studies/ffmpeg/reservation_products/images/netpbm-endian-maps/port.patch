@@ -1,0 +1,858 @@
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -33,15 +33,6 @@
+   return err
+ end
+ 
+-# A zero order selects little endian and a nonzero order selects big endian.
+-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  eq big 0 -> little network
+-little: bytes.read value src offset u16le ?
+-  return ok
+-network: bytes.read value src offset u16be ?
+-  return ok
+-end
+-
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -59,24 +50,3 @@
+ network: bytes.write dst offset u32be value ?
+   return ok
+ end
+-
+-# A signed halfword is represented as a sign-extended word. Reject a write
+-# outside [-32768, 32767] before touching the destination.
+-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
+-  locals bits:word
+-  call read_u16_order src offset big bits ?
+-  sext value bits 16
+-  return ok
+-end
+-
+-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
+-  locals bits:word
+-  sext bits value 16
+-  eq bits value ?
+-  and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
+-  return ok
+-end
+--- a/core/std/strided_disjoint.vive
++++ b/core/std/strided_disjoint.vive
+@@ -1,29 +1,20 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import strided_range.vive
+ 
+-# The half-open address range covering rows in increasing address order.
+-# A read may have overlapping rows. Empty views touch no address.
+-proc byte_rows_end in base:word width:word rows:word pitch:word end?:word ok = end err =
++# Rows are described in increasing address order, by their lowest byte and
++# nonnegative pitch. Their half-open endpoint must fit in one machine word.
++private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+   locals limit:word valid?:word last:word span:word
+-  eq rows 0 -> empty bytes
+-bytes: eq width 0 -> empty bound
+-bound: lt pitch 0x8000000000000000 ?
+-  set limit 0xffffffffffffffff
++  lt pitch 0x8000000000000000 ?
++  le rows 1 -> extent separated
++separated: le width pitch ?
++extent: set limit 0xffffffffffffffff
+   call byte_rows_within base limit width rows pitch valid ?
+   eq valid 1 ?
+   sub last rows 1
+   mul span last pitch
+   add span span width
+   add end base span
+-  return ok
+-empty: set end base
+-  return ok
+-end
+-
+-private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
+-  le rows 1 -> extent separated
+-separated: le width pitch ?
+-extent: call byte_rows_end base width rows pitch end ?
+   return ok
+ end
+ 
+--- a/core/std/strided_range.vive
++++ b/core/std/strided_range.vive
+@@ -29,77 +29,3 @@
+ invalid: set valid 0
+   return ok
+ end
+-
+-# Locate a single active row window. Stride and y are signed words.
+-# A zero-width window can designate the one-past position.
+-proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
+-  locals limit:word step:word rows:word negative:word travel:word start:word room:word q:word r:word available:word tail:word
+-  le origin capacity ?
+-  le width capacity ?
+-  sub limit capacity width
+-  xor negative stride y
+-  set step stride
+-  set rows y
+-  lt stride 0x8000000000000000 -> index flip_stride
+-flip_stride: sub step 0 stride
+-index: lt y 0x8000000000000000 -> grid flip_index
+-flip_index: sub rows 0 y
+-grid: eq step 0 -> zero nonzero
+-nonzero: le step 0xffffffff else wide
+-  le rows 0xffffffff else wide
+-  mul travel rows step
+-  lt negative 0x8000000000000000 -> forward backward
+-zero: set travel 0
+-forward: le origin limit ?
+-  sub room limit origin
+-  le x room ?
+-  sub room room x
+-  le travel room ?
+-  add start origin x
+-  add start start travel
+-  jump done
+-backward: le travel x -> gain loss
+-gain: sub travel x travel
+-  le origin limit ?
+-  sub room limit origin
+-  le travel room ?
+-  add start origin travel
+-  jump done
+-loss: sub travel travel x
+-  le travel origin ?
+-  sub start origin travel
+-  jump bounded
+-# The usual signed 32-bit coordinates fit one word of multiplication.
+-# For wider inputs, compare quotients before multiplying.
+-wide: lt negative 0x8000000000000000 -> wide_forward wide_backward
+-wide_forward: le origin limit ?
+-  sub room limit origin
+-  le x room ?
+-  sub room room x
+-  divmod q r room step ?
+-  le rows q ?
+-  mul travel rows step
+-  add start origin x
+-  add start start travel
+-  jump done
+-wide_backward: divmod q r x step ?
+-  le rows q -> within_x past_x
+-within_x: mul travel rows step
+-  jump gain
+-past_x: sub rows rows q
+-  divmod available tail origin step ?
+-  le rows available -> within_origin crossing
+-within_origin: mul travel rows step
+-  sub start origin travel
+-  add start start r
+-  jump bounded
+-# A final step can be covered jointly by the two remainders.
+-crossing: sub rows rows available
+-  eq rows 1 ?
+-  sub travel step tail
+-  le travel r ?
+-  sub start r travel
+-bounded: le start limit ?
+-done: set offset start
+-  return ok
+-end
+--- /dev/null
++++ b/ports/ffmpeg/pnm/decoder/build.py
+@@ -0,0 +1,29 @@
++"""Install the checked P1–P6 readers in the original FFmpeg."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++
++GROUPS = {"header.vive": ("pnm_dec_header",), "plane.vive": ("pnm_dec_plane",),
++          "raster.vive": ("pnm_dec_raster",)}
++FLAGS = ["--enable-encoder=pbm,pgm,ppm,pam,pgmyuv,pfm,phm",
++         "--enable-decoder=rawvideo,pbm,pgm,ppm,pam,pgmyuv,pfm,phm",
++         "--enable-demuxer=image2,image2pipe,rawvideo,image_pbm_pipe,image_pgm_pipe,image_ppm_pipe,image_pam_pipe,image_pgmyuv_pipe,image_pfm_pipe,image_phm_pipe",
++         "--enable-muxer=rawvideo,image2,image2pipe,framecrc,crc", "--enable-parser=pnm"]
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
++                                "pnm_decode_vive.h", "VIVE_PNM_DECODE_LOCAL", component="pnm_decode")
++
++
++if __name__ == "__main__":
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, component="pnm_decode")
++    if args.mode == "vive":
++        for unit, groups in (("pnm", {"header.vive": GROUPS["header.vive"]}),
++                             ("pnmdec", {k: v for k, v in GROUPS.items() if k != "header.vive"})):
++            annexb_build.check_registered_exports(args.out.resolve() / "vive", unit, groups,
++                                                  args.local_exports)
+--- /dev/null
++++ b/ports/ffmpeg/pnm/decoder/ffmpeg.patch
+@@ -0,0 +1,72 @@
++--- a/configure
+++++ b/configure
++@@ -314,4 +314,5 @@
++   --enable-libxcb-xfixes   enable X11 grabbing mouse rendering [autodetect]
++   --enable-libxcb-shape    enable X11 grabbing shape rendering [autodetect]
+++  --enable-libvive-pnm-decode use checked Netpbm decoders [no]
++   --enable-libxvid         enable Xvid encoding via xvidcore,
++                            native MPEG-4/Xvid encoder exists [no]
++@@ -2009,4 +2010,5 @@
++ 
++ EXTERNAL_LIBRARY_VERSION3_LIST="
+++    libvive_pnm_decode
++     gmp
++     libaribb24
++@@ -7438,4 +7440,6 @@
++ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
++ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+++enabled libvive_pnm_decode && { require libvive_pnm_decode pnm_decode_vive.h vive_pnm_dec_raster -lvive_pnm_decode;
+++                                avcodec_extralibs="$avcodec_extralibs libvive_pnm_decode_extralibs"; }
++ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++--- a/libavcodec/pnm.c
+++++ b/libavcodec/pnm.c
++@@ -30,4 +30,9 @@
++ #include "pnm.h"
++ 
+++#if CONFIG_LIBVIVE_PNM_DECODE
+++#define VIVE_PNM_HEADER_UNIT
+++#include "pnm_decode_adapter.h"
+++#endif
+++
++ static inline int pnm_space(int c)
++ {
++@@ -69,4 +74,9 @@
++     int ret;
++ 
+++#if CONFIG_LIBVIVE_PNM_DECODE
+++    if (pnm_registered_id(avctx->codec_id) && s->bytestream_end - s->bytestream >= 3 &&
+++        s->bytestream[0] == 'P' && s->bytestream[1] >= '1' && s->bytestream[1] <= '6')
+++        return pnm_registered_header(avctx, s);
+++#endif
++     if (s->bytestream_end - s->bytestream < 3 ||
++         s->bytestream[0] != 'P' ||
++--- a/libavcodec/pnmdec.c
+++++ b/libavcodec/pnmdec.c
++@@ -31,4 +31,8 @@
++ #include "pnm.h"
++ 
+++#if CONFIG_LIBVIVE_PNM_DECODE
+++#include "pnm_decode_adapter.h"
+++#endif
+++
++ static void samplecpy(uint8_t *dst, const uint8_t *src, int n, int maxval)
++ {
++@@ -54,4 +58,8 @@
++     float scale;
++ 
+++#if CONFIG_LIBVIVE_PNM_DECODE
+++    if (pnm_registered_id(avctx->codec_id) && !pnm_packet_backed(avpkt))
+++        return AVERROR_INVALIDDATA;
+++#endif
++     s->bytestream_start =
++     s->bytestream       = buf;
++@@ -71,4 +79,8 @@
++     avctx->bits_per_raw_sample = av_log2(s->maxval) + 1;
++ 
+++#if CONFIG_LIBVIVE_PNM_DECODE
+++    if (pnm_registered_id(avctx->codec_id) && s->type >= 1 && s->type <= 6)
+++        return pnm_registered_raster(avctx, s, p, got_frame, avpkt);
+++#endif
++     switch (avctx->pix_fmt) {
++     default:
+--- /dev/null
++++ b/ports/ffmpeg/pnm/decoder/header.vive
+@@ -0,0 +1,119 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../packet_text.vive
++
++# ff_pnm_decode_header's pnm_get consumes one lookahead byte and emits at
++# most 31 characters. A comment begins only while looking for a field.
++private proc field in src:bytes at:word start:word stop:word ok = err =
++  locals n:word c:word space:word count:word first:word limit:word
++  set space 0
++  bytes.len n src
++skip: lt at n else empty
++  bytes.load c src at ?
++  add at at 1
++  eq c 35 -> comment classify
++comment: lt at n else empty
++  bytes.load c src at ?
++  add at at 1
++  eq c 10 -> skip comment
++classify: call packet_space c space ?
++  eq space 1 -> skip first
++first: sub first at 1
++  set limit first
++  set count 0
++scan: lt at n else done
++  call packet_space c space ?
++  eq space 0 else done
++  lt count 31 else done
++  add limit limit 1
++  add count count 1
++  bytes.load c src at ?
++  add at at 1
++  jump scan
++empty: set first at
++  set limit at
++done: set start first
++  set stop limit
++  return ok
++end
++
++# atoi consumes a signed decimal prefix. FFmpeg converts the platform long
++# to int, including its saturation at the signed long endpoints.
++private proc integer in src:bytes start:word stop:word longmax:word value?:word ok = value err =
++  locals c:word neg:word ceiling:word cutoff:word last:word digit:word v:word
++  set v 0
++  set neg 0
++space: lt start stop else finish
++  bytes.load c src start ?
++  eq c 11 -> skip ff
++ff: eq c 12 -> skip sign
++skip: add start start 1
++  jump space
++sign: eq c 45 -> minus plus
++minus: set neg 1
++  jump advance
++plus: eq c 43 -> advance bounds
++advance: add start start 1
++bounds: add ceiling longmax neg
++  divmod cutoff last ceiling 10 ?
++number: lt start stop else finish
++  bytes.load c src start ?
++  le 48 c else finish
++  le c 57 else finish
++  sub digit c 48
++  lt v cutoff -> append edge
++edge: lt cutoff v -> saturated fits
++fits: le digit last else saturated
++append: mul v v 10
++  add v v digit
++  add start start 1
++  jump number
++saturated: set v ceiling
++finish: eq neg 0 -> narrow negative
++negative: sub v 0 v
++narrow: and v v 0xffffffff
++  set value v
++  return ok
++end
++
++proc pnm_dec_header in src:bytes longmax:word kind?:word width?:word height?:word dimensions_end?:word rawmax?:word limit?:word raster?:word separated?:word ok = kind width height dimensions_end rawmax limit raster separated err =
++  locals at:word start:word stop:word last:word c:word k:word w?:word h?:word middle:word raw:word maximum_value:word endpos:word sep:word
++  set sep 0
++  bytes.load c src 0 ?
++  eq c 80 ?
++  bytes.load k src 1 ?
++  le 49 k ?
++  le k 54 ?
++  sub k k 48
++  set at 0
++  set start 0
++  set stop 0
++  call field src at start stop ?
++  call field src at start stop ?
++  call integer src start stop longmax w ?
++  call field src at start stop ?
++  call integer src start stop longmax h ?
++  set middle at
++  eq k 1 -> mono bitmap
++bitmap: eq k 4 -> mono sample
++mono: set raw 1
++  jump maximum
++sample: call field src at start stop ?
++  call integer src start stop longmax raw ?
++maximum: set maximum_value raw
++  lt 0 maximum_value else fallback
++  le maximum_value 65535 -> end_header fallback
++fallback: set maximum_value 255
++end_header: set endpos at
++  sub last at 1
++  bytes.load c src last ?
++  call packet_space c sep ?
++  set kind k
++  set width w
++  set height h
++  set dimensions_end middle
++  set rawmax raw
++  set limit maximum_value
++  set raster endpos
++  set separated sep
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/pnm/decoder/plane.vive
+@@ -0,0 +1,36 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/strided_disjoint.vive
++
++# A caller-provided AVFrame may run backwards or have a packet in its row
++# gaps. Check the active destination bytes before allowing any raster writes.
++proc pnm_dec_plane in capacity:word first:word stride:word row:word height:word address:word packet:word length:word low?:word span?:word offset?:word relation?:word ok = low span offset relation err =
++  locals fit?:word steps:word step:word travel:word base:word lo:word extent:word begin:word kind?:word
++  lt 0 row ?
++  lt 0 height ?
++  call byte_rows_within first capacity row height stride fit ?
++  eq fit 1 ?
++  sub steps height 1
++  lt stride 0x8000000000000000 -> forward reverse
++forward: set step stride
++  mul travel steps step
++  set lo first
++  set begin 0
++  jump interval
++reverse: sub step 0 stride
++  mul travel steps step
++  sub lo first travel
++  set begin travel
++interval: add extent travel row
++  add base address lo
++  le address base ?
++  le row step -> rows contiguous
++rows: call byte_rows_relation base row height step packet length 1 0 kind ?
++  jump separate
++contiguous: call byte_rows_relation base extent 1 0 packet length 1 0 kind ?
++separate: lt kind 2 ?
++  set low lo
++  set span extent
++  set offset begin
++  set relation kind
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/pnm/decoder/pnm_decode_adapter.h
+@@ -0,0 +1,91 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_PNM_DECODE_LOCAL
++#include VIVE_PNM_DECODE_LOCAL
++#else
++#include "pnm_decode_vive.h"
++#endif
++
++static int pnm_registered_id(enum AVCodecID id)
++{
++    return id == AV_CODEC_ID_PBM || id == AV_CODEC_ID_PGM || id == AV_CODEC_ID_PPM;
++}
++
++#ifdef VIVE_PNM_HEADER_UNIT
++static int pnm_registered_header(AVCodecContext *avctx, PNMContext *s)
++{
++    const uint8_t *src = s->bytestream;
++    size_t size = s->bytestream_end - src;
++    uint64_t kind, width, height, middle, raw, limit, raster, separated;
++    if (!vive_pnm_dec_header(src, size, LONG_MAX, &kind, &width, &height, &middle,
++                             &raw, &limit, &raster, &separated))
++        return AVERROR_INVALIDDATA;
++    s->type = kind;
++    s->half = 0;
++    static const enum AVPixelFormat base[] = { AV_PIX_FMT_MONOWHITE, AV_PIX_FMT_GRAY8, AV_PIX_FMT_RGB24 };
++    avctx->pix_fmt = base[(kind - 1) % 3];
++    s->bytestream = src + middle;
++    if ((int32_t)width <= 0 || (int32_t)height <= 0 ||
++        av_image_check_size(width, height, 0, avctx) || middle >= size)
++        return AVERROR_INVALIDDATA;
++    int ret = ff_set_dimensions(avctx, width, height);
++    if (ret < 0)
++        return ret;
++    s->bytestream = src + raster;
++    s->maxval = limit;
++    if (limit != raw)
++        av_log(avctx, AV_LOG_ERROR, "Invalid maxval: %d\n", (int32_t)raw);
++    if (limit >= 256)
++        avctx->pix_fmt = avctx->pix_fmt == AV_PIX_FMT_GRAY8 ? AV_PIX_FMT_GRAY16 : AV_PIX_FMT_RGB48;
++    return separated ? 0 : AVERROR_INVALIDDATA;
++}
++#else
++#include "libavutil/buffer_internal.h"
++#include "libavutil/imgutils.h"
++
++static int pnm_packet_backed(const AVPacket *packet)
++{
++    if (!packet->buf)
++        return 1;
++    uintptr_t start = (uintptr_t)packet->data - (uintptr_t)packet->buf->data;
++    return start <= packet->buf->size && (size_t)packet->size <= packet->buf->size - start;
++}
++
++static int pnm_registered_raster(AVCodecContext *avctx, PNMContext *s, AVFrame *frame,
++                                 int *got_frame, const AVPacket *packet)
++{
++    AVBufferRef *buf = av_frame_get_plane_buffer(frame, 0);
++    uint64_t low, span, offset, relation, consumed, invalid;
++    size_t readable = packet->size;
++    if (packet->buf) {
++        size_t start = (uintptr_t)packet->data - (uintptr_t)packet->buf->data;
++        readable = FFMIN(packet->buf->size - start, readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++    int row = av_image_get_linesize(avctx->pix_fmt, avctx->width, 0);
++    if (!buf || (buf->buffer->flags & AV_BUFFER_FLAG_READONLY) || row < 0 ||
++        !vive_pnm_dec_plane(buf->size, (uintptr_t)frame->data[0] - (uintptr_t)buf->data,
++                            (int64_t)frame->linesize[0], row, avctx->height, (uintptr_t)buf->data,
++                            (uintptr_t)packet->data, readable, &low, &span, &offset, &relation))
++        return AVERROR_INVALIDDATA;
++    /* A shared packet in a stride gap divides the writable plane into two
++     * disjoint borrowed spans. The checked row relation excludes live data. */
++    uint8_t *pixels = buf->data + low;
++    size_t before = span, after = span;
++    if (relation) {
++        before = (uintptr_t)packet->data - (uintptr_t)pixels;
++        after = before + readable;
++    }
++    bool ok = vive_pnm_dec_raster(packet->data, packet->size, pixels, before,
++                                  pixels + after, span - after, after, s->type, avctx->width,
++                                  avctx->height, s->maxval, s->bytestream - packet->data, offset,
++                                  (int64_t)frame->linesize[0], HAVE_BIGENDIAN, BUF_BITS,
++                                  &consumed, &invalid);
++    if (!ok)
++        return AVERROR_INVALIDDATA;
++    if (invalid) {
++        av_log(avctx, AV_LOG_ERROR, "value %d larger than maxval %d\n", (int)invalid, s->maxval);
++        return AVERROR_INVALIDDATA;
++    }
++    *got_frame = 1;
++    return consumed;
++}
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/pnm/decoder/pnm_decode_vive.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_PNM_DECODE_H
++#define VIVE_PNM_DECODE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_pnm_dec_header(const uint8_t *src, size_t n, uint64_t long_max,
++                         uint64_t *kind, uint64_t *width, uint64_t *height, uint64_t *middle,
++                         uint64_t *raw, uint64_t *limit, uint64_t *raster, uint64_t *separated);
++bool vive_pnm_dec_plane(uint64_t capacity, uint64_t first, uint64_t stride, uint64_t row,
++                        uint64_t height, uint64_t base, uint64_t packet, uint64_t length,
++                        uint64_t *low, uint64_t *span, uint64_t *offset, uint64_t *relation);
++bool vive_pnm_dec_raster(const uint8_t *src, size_t n, uint8_t *dst, size_t cap, uint8_t *tail, size_t tail_size,
++                         uint64_t tail_at, uint64_t kind,
++                         uint64_t width, uint64_t height, uint64_t limit, uint64_t raster,
++                         uint64_t offset, uint64_t stride, uint64_t big, uint64_t wordbits,
++                         uint64_t *consumed, uint64_t *invalid_sample);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/pnm/decoder/raster.vive
+@@ -0,0 +1,183 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../layout.vive
++import ../../../../core/std/byte_copy.vive
++import ../../../../core/std/strided_range.vive
++import ../packet_text.vive
++import ../../../../core/std/byte_swap.vive
++
++private proc store_sample in dst:mutbytes at:word value:word big:word ok = err =
++  eq big 0 -> little native_big
++little: bytes.write dst at u16le value ?
++  return ok
++native_big: bytes.write dst at u16be value ?
++  return ok
++end
++
++# Full-scale binary samples are a copy or byte swap. Lower MAXVALs use the
++# upstream fixed-point multiplier; out-of-range raw samples narrow on store.
++private proc raw_row in src:bytes dst:mutbytes kind:word limit:word big:word factor:word ok = err =
++  locals n:word i:word sample:word value:word count?:word
++  eq kind 4 -> copy depth
++depth: eq limit 255 -> copy wide
++wide: eq limit 65535 -> endian scaled
++endian: eq big 0 -> swap copy
++copy: call byte_copy src dst count ?
++  return ok
++swap: call byte_swap16 src dst count ?
++  return ok
++scaled: bytes.len n src
++  set i 0
++  le limit 255 -> byte word
++byte: lt i n else done
++  bytes.load sample src i ?
++  mul value sample factor
++  add value value 64
++  shr value value 7
++  and value value 255
++  bytes.store dst i value ?
++  add i i 1
++  jump byte
++word: lt i n else done
++  bytes.read sample src i u16be ?
++  mul value sample factor
++  add value value 16384
++  shr value value 15
++  and value value 65535
++  call store_sample dst i value big ?
++  add i i 2
++  jump word
++done: return ok
++end
++
++# Keep the original PutBitContext flush boundary. A caller retaining its
++# frame allocation sees only complete bit words from a malformed plain row.
++private proc plain_row in src:bytes pos:word dst:mutbytes kind:word samples:word limit:word big:word wordbits:word bad:word ok = err =
++  locals stop:word x:word out:word bits:word peak:word half:word v:word got:word scaled:word rem:word acc:word buffered:word bytes:word shift:word
++  bytes.len stop src
++  set x 0
++  set out 0
++  set v 0
++  set got 0
++  set buffered 0
++  set acc 0
++  shr half limit 1
++  eq kind 1 -> bitmap depth
++bitmap: set bits 1
++  set peak 1
++  jump sample
++depth: le limit 255 -> eight sixteen
++eight: set bits 8
++  set peak 255
++  jump sample
++sixteen: set bits 16
++  set peak 65535
++sample: lt x samples else flush
++  call packet_digit src pos stop kind 99999 1 1 v got ?
++  eq got 1 ?
++  le v limit else invalid
++  mul scaled v peak
++  add scaled scaled half
++  divmod scaled rem scaled limit ?
++  eq bits 16 -> word pack
++word: call store_sample dst out scaled big ?
++  add out out 2
++  jump next
++pack: shl acc acc bits
++  or acc acc scaled
++  add buffered buffered bits
++  eq buffered wordbits -> store next
++store: eq wordbits 64 -> long short
++long: bytes.write dst out u64be acc ?
++  add out out 8
++  jump reset
++short: bytes.write dst out u32be acc ?
++  add out out 4
++reset: set acc 0
++  set buffered 0
++next: add x x 1
++  jump sample
++flush: add bytes buffered 7
++  shr bytes bytes 3
++  shl shift bytes 3
++  sub rem shift buffered
++  shl acc acc rem
++last: eq shift 0 -> done octet
++octet: sub shift shift 8
++  shr scaled acc shift
++  and scaled scaled 255
++  bytes.store dst out scaled ?
++  add out out 1
++  jump last
++invalid: set bad v
++done: return ok
++end
++
++proc pnm_dec_raster in src:bytes dst:mutbytes tail:mutbytes tail_at:word kind:word width:word height:word limit:word raster:word offset:word stride:word big:word wordbits:word consumed?:word invalid_sample?:word ok = consumed invalid_sample err =
++  locals size:word row:word rem:word n:word left:word tail_size:word cap:word relative:word fit?:word pos:word at:word y:word samples:word factor:word half:word bad:word
++  set size 0
++  call pnm_layout kind width height limit size ?
++  divmod row rem size height ?
++  bytes.len n src
++  le raster n ?
++  sub n n raster
++  le size n ?
++  bytes.len left dst
++  bytes.len tail_size tail
++  set cap left
++  eq tail_size 0 -> geometry split
++split: le left tail_at ?
++  add cap tail_at tail_size
++  le tail_at cap ?
++geometry: call byte_rows_within offset cap row height stride fit ?
++  eq fit 1 ?
++  set pos raster
++  set at offset
++  set bad 0
++  set y 0
++  set samples width
++  eq kind 3 -> rgb choose
++rgb: mul samples samples 3
++choose: lt kind 4 -> plain_layout raw
++# The bit writer owns abs(linesize) bytes per row. Its native flush aborts
++# when the allocator supplies less; wide plain samples use direct stores.
++plain_layout: le limit 255 else plain
++  set rem stride
++  lt stride 0x8000000000000000 -> bit_capacity backwards
++backwards: sub rem 0 stride
++bit_capacity: le row rem ?
++  jump plain
++raw: shr half limit 1
++  le limit 255 -> scale8 scale16
++scale8: add factor 32640 half
++  jump factor_ready
++scale16: add factor 2147450880 half
++factor_ready: divmod factor rem factor limit ?
++  eq tail_size 0 else raw_rows
++  eq row stride -> fused raw_rows
++fused: call raw_row src[pos,size] dst[at,size] kind limit big factor ?
++  add pos pos size
++  jump done
++raw_rows: lt y height else done
++  lt at left -> raw_left raw_right
++raw_left: call raw_row src[pos,row] dst[at,row] kind limit big factor ?
++  jump advance_raw
++raw_right: sub relative at tail_at
++  call raw_row src[pos,row] tail[relative,row] kind limit big factor ?
++advance_raw: add pos pos row
++  add at at stride
++  add y y 1
++  jump raw_rows
++plain: lt y height else done
++  lt at left -> plain_left plain_right
++plain_left: call plain_row src pos dst[at,row] kind samples limit big wordbits bad ?
++  jump advance_plain
++plain_right: sub relative at tail_at
++  call plain_row src pos tail[relative,row] kind samples limit big wordbits bad ?
++advance_plain: eq bad 0 else done
++  add at at stride
++  add y y 1
++  jump plain
++done: set consumed pos
++  set invalid_sample bad
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/pnm/layout.vive
+@@ -0,0 +1,42 @@
++import storage
++
++# P1/P4 store one bit per pixel. P2/P5 use a gray sample, P3/P6 an RGB triple.
++# The packed external pixel view uses most-significant-bit first and big-endian words.
++proc pnm_layout in kind:word width:word height:word limit:word size:word ok = err =
++  locals row:word room:word rem:word
++  lt 0 width ?
++  lt 0 height ?
++  le width 2147483647 ?
++  le height 2147483647 ?
++  eq kind 1 -> bitmap raw_bitmap
++raw_bitmap:
++  eq kind 4 -> bitmap color
++bitmap:
++  eq limit 1 ?
++  add row width 7
++  shr row row 3
++  jump extent
++color:
++  lt 0 limit ?
++  le limit 65535 ?
++  set row width
++  eq kind 3 -> rgb raw_rgb
++raw_rgb:
++  eq kind 6 -> rgb gray
++gray:
++  eq kind 2 -> depth gray_binary
++gray_binary:
++  eq kind 5 ?
++  jump depth
++rgb:
++  mul row row 3
++depth:
++  lt 255 limit -> wide extent
++wide:
++  mul row row 2
++extent:
++  divmod room rem 2147483647 height ?
++  le row room ?
++  mul size row height
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/pnm/packet_text.vive
+@@ -0,0 +1,64 @@
++import storage
++
++# FFmpeg's P1-P6 parser recognizes four header separators. At the start of a
++# field, '#' skips through LF. Inside a field it belongs to the token.
++proc packet_space in byte:word space:word ok = err =
++  set space 1
++  eq byte 32 -> done tab
++tab:
++  eq byte 9 -> done lf
++lf:
++  eq byte 10 -> done cr
++cr:
++  eq byte 13 -> done no
++no:
++  set space 0
++done:
++  return ok
++end
++
++# The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
++# sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
++proc packet_digit in src:bytes at:word stop:word k:word limit:word closed:word padded:word value:word got:word ok = err =
++  locals byte:word digits:word
++  set value 0
++  set got 0
++skip:
++  lt at stop -> look done
++look:
++  bytes.load byte src at ?
++  add at at 1
++  le 48 byte -> upper skip
++upper:
++  le byte 57 -> first skip
++first:
++  eq k 1 -> bit number
++bit:
++  and value byte 1
++  jump ready
++number:
++  set digits 0
++decimal:
++  sub byte byte 48
++  mul value value 10
++  add value value byte
++  le value limit ?
++  add digits digits 1
++  lt at stop -> following exhausted
++following:
++  bytes.load byte src at ?
++  add at at 1
++  eq digits 5 -> ready classify
++classify:
++  le 48 byte -> upper_digit ready
++upper_digit:
++  le byte 57 -> decimal ready
++exhausted:
++  eq closed 1 -> finish done
++finish:
++  add at at padded
++ready:
++  set got 1
++done:
++  return ok
++end
