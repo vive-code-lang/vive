@@ -1,0 +1,38 @@
+source = "benchmarks/cases/std_primitive_ascii_prefix/prefix.vive"
+procedure = "prefix"
+description = "Compare bounded ASCII prefixes from RealText and SubViewer, including exact and case-folded matches."
+evidence = "ports/ffmpeg/subtitle_clock/realtext.vive"
+cpp_symbol = "cpp_prefix"
+rust_symbol = "rust_prefix"
+
+[files]
+"views.hpp" = "benchmarks/cases/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/format_shared/views.rs"
+
+[[cases]]
+name = "stdlib-ascii-prefix-exact"
+shape = "exact"
+unit = "prefix comparison"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-ascii-prefix-fold"
+shape = "fold"
+unit = "prefix comparison"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-ascii-prefix-punctuation"
+shape = "punctuation"
+unit = "prefix comparison"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "stdlib-ascii-prefix-shifted-long"
+shape = "shifted-long"
+unit = "prefix comparison"
+units_per_call = 1
+probe_calls = 32768

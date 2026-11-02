@@ -1,0 +1,41 @@
+source = "core/std/byte_copy.vive"
+procedure = "byte_copy"
+description = "Copy a FIFO payload into a ring view and back out, varying each buffer offset over the historical eight alignments."
+evidence = "230051d1a0:core/bench/byte-copy/results/map/ratios.tsv"
+cpp_symbol = "cpp_copy"
+rust_symbol = "rust_copy"
+cpp_standard = "c++20"
+
+[files]
+"copy_control.cpp" = "benchmarks/cases/std_primitive_common/copy_control.cpp"
+"copy_control.rs" = "benchmarks/cases/std_primitive_common/copy_control.rs"
+"views.hpp" = "benchmarks/cases/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/format_shared/views.rs"
+
+[[cases]]
+name = "stdlib-byte-copy-4"
+shape = "copy-4"
+unit = "copied byte"
+units_per_call = 8
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-byte-copy-8"
+shape = "copy-8"
+unit = "copied byte"
+units_per_call = 16
+probe_calls = 8192
+
+[[cases]]
+name = "stdlib-byte-copy-388"
+shape = "copy-388"
+unit = "copied byte"
+units_per_call = 776
+probe_calls = 512
+
+[[cases]]
+name = "stdlib-byte-copy-4096"
+shape = "copy-4096"
+unit = "copied byte"
+units_per_call = 8192
+probe_calls = 512

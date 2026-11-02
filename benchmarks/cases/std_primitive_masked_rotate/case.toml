@@ -1,0 +1,32 @@
+source = "core/bench/masked-rotate/check.py"
+source_builder = "source.py"
+procedure = "ranged"
+description = "Rotate a dynamically bounded 32-bit lane while keeping all five original shift outputs observable."
+evidence = "core/bench/masked-rotate/check.py"
+cpp_symbol = "cpp_rotate"
+rust_symbol = "rust_rotate"
+
+[files]
+"views.hpp" = "benchmarks/cases/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/format_shared/views.rs"
+
+[[cases]]
+name = "core-masked-rotate-bounded"
+shape = "bounded"
+unit = "rotate"
+units_per_call = 1
+probe_calls = 65536
+
+[[cases]]
+name = "core-masked-rotate-wide"
+shape = "wide"
+unit = "rotate"
+units_per_call = 1
+probe_calls = 65536
+
+[[cases]]
+name = "core-masked-rotate-interior"
+shape = "interior"
+unit = "rotate"
+units_per_call = 1
+probe_calls = 65536

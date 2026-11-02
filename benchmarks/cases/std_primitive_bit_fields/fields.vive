@@ -1,0 +1,17 @@
+import ../../../core/std/bit_reader.vive
+import ../../../core/std/bit_reader_le.vive
+
+proc field in src:bytes pos:word limit:word width:word mode:word value?:word next?:word ok = value next err =
+  eq mode 0 -> bounded other
+bounded: call bits_read_bounded src pos limit width value ?
+  jump done
+other: eq mode 1 -> signed little
+signed: call bits_signed src pos width value ?
+  jump done
+little: eq mode 2 -> fixed unary
+fixed: call bits_read_le src pos width value ?
+  jump done
+unary: call bits_ones_le src pos width value ?
+done: set next pos
+  return ok
+end

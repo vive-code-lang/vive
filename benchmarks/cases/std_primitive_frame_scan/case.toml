@@ -1,0 +1,39 @@
+source = "benchmarks/cases/std_primitive_frame_scan/frames.vive"
+procedure = "scan_frames"
+description = "Scan a batch of byte-length-prefixed frames and return either their count or the offset of the truncated frame."
+evidence = "core/bench/scanner/evidence/timings.tsv"
+cpp_symbol = "cpp_scan_frames"
+rust_symbol = "rust_scan_frames"
+cpp_standard = "c++20"
+
+[files]
+"scanner.cpp" = "core/bench/scanner/scan.cpp"
+"scanner.rs" = "core/bench/scanner/scan.rs"
+
+[[cases]]
+name = "core-frames-scan-valid"
+shape = "valid"
+unit = "visited frame"
+units_per_call = 64
+probe_calls = 2048
+
+[[cases]]
+name = "core-frames-scan-early"
+shape = "early"
+unit = "visited frame"
+units_per_call = 8
+probe_calls = 8192
+
+[[cases]]
+name = "core-frames-scan-late"
+shape = "late"
+unit = "visited frame"
+units_per_call = 64
+probe_calls = 2048
+
+[[cases]]
+name = "core-frames-scan-mixed"
+shape = "mixed"
+unit = "packet"
+units_per_call = 1
+probe_calls = 8192

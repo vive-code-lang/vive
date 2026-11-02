@@ -1,0 +1,9 @@
+import ../../../core/std/ascii_prefix.vive
+
+proc prefix in input:bytes at:word pattern:bytes fold:word matched?:word ok = matched err =
+  locals result:word
+  set result 0
+  call ascii_prefix input at pattern fold result ?
+  set matched result
+  return ok
+end

@@ -1,0 +1,24 @@
+source = "core/bench/packed-lookup/lifecycle.vive"
+procedure = "packed_set_run"
+description = "Build a packed-key set, probe it with borrowed byte queries and release its owned contents."
+evidence = "core/bench/packed-lookup/results/timings.tsv"
+cpp = "core/bench/packed-lookup/controls.cpp"
+rust = "core/bench/packed-lookup/controls.rs"
+cpp_symbol = "vive_packed_set"
+rust_symbol = "vive_packed_set"
+cpp_standard = "c++20"
+support = ["benchmarks/cases/std_primitive_common/packed_corpus.hpp","benchmarks/cases/std_primitive_common/lookup_workload.hpp"]
+
+[[cases]]
+name = "stdlib-packed-set-borrow-short-hits"
+shape = "short-hits"
+unit = "build/probe key"
+units_per_call = 128
+probe_calls = 8
+
+[[cases]]
+name = "stdlib-packed-set-borrow-shared-prefix-misses"
+shape = "shared-prefix-misses"
+unit = "build/probe key"
+units_per_call = 128
+probe_calls = 8

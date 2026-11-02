@@ -33,8 +33,10 @@ WORD, PTR, LEN = ct.c_uint64, ct.c_void_p, ct.c_size_t
 SENTINEL = 0x1badc0defeedface
 
 
-def native_md5(native, cc, temp):
-    source, units = CORE / "std/md5.vive", []
+def native_md5(native, cc, temp, *, source=None, runtime=None):
+    source = source or CORE / "std/md5.vive"
+    runtime = runtime or CORE / "runtime"
+    units = []
     for suffix in ("init", "update", "final"):
         entry = "md5_" + suffix
         unit = temp / (entry + ".c")
@@ -48,7 +50,7 @@ def native_md5(native, cc, temp):
                     "#define VV_MALLOC(n) unexpected_allocation()\n"
                     "#define VV_CALLOC(n, size) unexpected_allocation()\n"
                     "#define VV_REALLOC(p, n) unexpected_allocation()\n")
-    subprocess.run([cc, "-O2", "-std=c11", "-fPIC", "-shared", "-I", CORE / "runtime",
+    subprocess.run([cc, "-O2", "-std=c11", "-fPIC", "-shared", "-I", runtime,
                     "-include", hook, *units, "-o", so], check=True)
     lib = ct.CDLL(str(so))
     for suffix, args in (("init", [PTR, LEN]), ("update", [PTR, LEN, PTR, LEN]), ("final", [PTR, LEN, PTR, LEN])):

@@ -1,0 +1,712 @@
+[
+  {
+    "id": "primitive-utf8-validation",
+    "source": "core/bench/utf8/client.vive",
+    "title": "UTF-8 validation and owned copy",
+    "metrics": [
+      "runtime",
+      "instructions",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/utf8/results/elapsed.tsv",
+      "core/bench/utf8/results/instructions.tsv",
+      "core/bench/utf8/cost.cpp",
+      "core/bench/utf8/cost.rs"
+    ],
+    "cases": [
+      "stdlib-utf8-scan-ascii",
+      "stdlib-utf8-scan-two-byte",
+      "stdlib-utf8-scan-mixed",
+      "stdlib-utf8-scan-invalid-tail",
+      "stdlib-utf8-scan-truncated",
+      "stdlib-utf8-scan-invalid-first",
+      "stdlib-utf8-owned-ascii",
+      "stdlib-utf8-owned-mixed"
+    ],
+    "scope": "The original ICU and Rust controls process 256 bytes per call. Cases preserve aligned and shifted input, ASCII, two-byte and mixed scalars, and invalid first, invalid last and truncated sequences. The owned result includes allocation, boundary lookup and the output copy. The retained tables contain the longer inputs and guest instructions. The bounded replay collects Callgrind guest instructions for ASCII and mixed 256-byte inputs in all three original implementations. Use --check-only to verify the controls without Callgrind.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_primitive_common/study.py",
+        "utf8"
+      ]
+    }
+  },
+  {
+    "id": "primitive-utf8-owned-views",
+    "source": "core/bench/utf8-view/ranges.vive",
+    "title": "Owned UTF-8 slicing and split boundaries",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/utf8-view/results/instructions.tsv",
+      "core/bench/utf8-view/ranges.cpp",
+      "core/bench/utf8-view/ranges.rs"
+    ],
+    "cases": [
+      "stdlib-utf8-view-ranges-ascii",
+      "stdlib-utf8-view-ranges-mixed"
+    ],
+    "scope": "Each complete native call validates and owns 256 bytes, then runs 128 original substring/split queries. The historical table reports instructions for the string operation region."
+  },
+  {
+    "id": "primitive-utf8-borrowed-views",
+    "source": "core/bench/utf8-borrow/ranges.vive",
+    "title": "Borrowed UTF-8 slicing and split boundaries",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/utf8-borrow/results/elapsed.tsv",
+      "core/bench/utf8-borrow/results/instructions.tsv"
+    ],
+    "cases": [
+      "stdlib-utf8-borrow-ranges-ascii",
+      "stdlib-utf8-borrow-ranges-mixed"
+    ],
+    "scope": "The matching ICU and Rust controls run the original borrowed-input variant on the same 256-byte strings and 128 queries as the owned-view cohort."
+  },
+  {
+    "id": "primitive-utf8-iteration",
+    "source": "core/bench/utf8-iter/client.vive",
+    "title": "Forward and double-ended UTF-8 iteration",
+    "metrics": [
+      "runtime",
+      "instructions"
+    ],
+    "evidence": [
+      "core/bench/utf8-iter/results/elapsed.tsv",
+      "core/bench/utf8-iter/results/instructions.tsv",
+      "core/bench/utf8-iter/cost.rs"
+    ],
+    "cases": [
+      "stdlib-utf8-iter-ascii-forward-indices",
+      "stdlib-utf8-iter-mixed-forward-indices",
+      "stdlib-utf8-iter-mixed-reverse-indices",
+      "stdlib-utf8-iter-mixed-alternating-chars",
+      "stdlib-utf8-iter-mixed-reverse-bytes"
+    ],
+    "scope": "The original native roots and ICU/Rust controls emit 16-byte index/value records for every result. The resident ASCII and mixed-scalar strings exercise forward, reverse and alternating char, char-index and byte walks."
+  },
+  {
+    "id": "primitive-utf8-consumed-bytes",
+    "source": "core/bench/utf8-owned-bytes/measure.vive",
+    "title": "Consume and recover an owned UTF-8 byte vector",
+    "metrics": [
+      "instructions",
+      "allocation",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/utf8-owned-bytes/README.md",
+      "core/bench/utf8-owned-bytes/profile.py",
+      "core/bench/utf8-owned-bytes/measure.rs"
+    ],
+    "cases": [
+      "stdlib-utf8-from-bytes-mixed",
+      "stdlib-utf8-from-bytes-invalid-tail",
+      "stdlib-utf8-into-bytes-mixed",
+      "stdlib-utf8-truncate-mixed",
+      "stdlib-utf8-truncate-refused-mixed",
+      "stdlib-utf8-pop-two-byte",
+      "stdlib-utf8-clear-ascii"
+    ],
+    "scope": "Validate and move byte ownership, return bytes, truncate at or inside a scalar, pop and clear. The original marked instruction study isolates the operation. Native timings include input owner construction, the operation and publication of its bytes. The C++ control uses a moved string buffer and ICU validation."
+  },
+  {
+    "id": "primitive-utf8-mutation",
+    "source": "core/bench/utf8-mutate/measure.vive",
+    "title": "UTF-8 append, scalar push and reserve",
+    "metrics": [
+      "instructions",
+      "allocation",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/utf8-mutate/README.md",
+      "core/bench/utf8-mutate/profile.py",
+      "core/bench/utf8-mutate/measure.rs"
+    ],
+    "cases": [
+      "stdlib-utf8-append-aligned-reserved",
+      "stdlib-utf8-append-shifted-reserved",
+      "stdlib-utf8-append-shifted-grow",
+      "stdlib-utf8-push-ascii",
+      "stdlib-utf8-push-four-byte-grow",
+      "stdlib-utf8-reserve-fits",
+      "stdlib-utf8-reserve-grows"
+    ],
+    "scope": "The 256-byte native cases cover aligned and shifted view appends, spare capacity and growth, one- and four-byte scalar pushes and reserve. The complete call constructs the source and destination and checks bytes and capacity. The original Callgrind study isolates the edit and records all 64 alignment combinations."
+  },
+  {
+    "id": "primitive-utf8-edges",
+    "source": "core/bench/utf8-mutate/edge_regions.vive",
+    "title": "UTF-8 split-off, prefix, suffix and word equality",
+    "metrics": [
+      "instructions",
+      "allocation",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/utf8-mutate/README.md",
+      "core/bench/utf8-mutate/profile_edges.py",
+      "core/bench/utf8-mutate/profile_cpp.py",
+      "core/bench/utf8-mutate/word_equal.vive"
+    ],
+    "cases": [
+      "stdlib-utf8-starts-with-mismatch",
+      "stdlib-utf8-ends-with-long",
+      "stdlib-utf8-strip-prefix",
+      "stdlib-utf8-strip-suffix",
+      "stdlib-utf8-split-off",
+      "stdlib-utf8-starts-with-aligned",
+      "stdlib-utf8-starts-with-shifted"
+    ],
+    "scope": "The complete call includes two validated owner views, a prefix or suffix check, returned substring bytes or an owned split. The archived instruction comparisons isolate the operation, including grouped word equality and unequal alignments."
+  },
+  {
+    "id": "primitive-utf8-literals",
+    "source": "core/bench/utf8-mutate/search_region.vive",
+    "title": "Literal find, match and split cursors",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/utf8-mutate/README.md",
+      "core/bench/utf8-mutate/profile_search.py",
+      "core/bench/utf8-mutate/search_regions.rs",
+      "core/bench/utf8-mutate/search_cpp.cc",
+      "core/bench/utf8-mutate/word_window.vive"
+    ],
+    "cases": [
+      "stdlib-utf8-find-late-two",
+      "stdlib-utf8-rfind-early-long",
+      "stdlib-utf8-find-periodic-miss",
+      "stdlib-utf8-contains-unicode",
+      "stdlib-utf8-split-once",
+      "stdlib-utf8-rsplit-once",
+      "stdlib-utf8-matches",
+      "stdlib-utf8-rmatches",
+      "stdlib-utf8-matches-empty-unicode",
+      "stdlib-utf8-splitn",
+      "stdlib-utf8-rsplitn",
+      "stdlib-utf8-split-inclusive",
+      "stdlib-utf8-find-periodic-both-present",
+      "stdlib-utf8-split-dense-byte",
+      "stdlib-utf8-split-dense-two"
+    ],
+    "scope": "Native cases include late two-byte and early long literals, a repetitive miss, Unicode, empty patterns, reverse matches, bounded splits and inclusive splits. They check every emitted offset and segment. The existing Rust and C++ algorithms are reused. The whole native call includes owner validation and output replay, whereas the original instruction counts cover the marked search."
+  },
+  {
+    "id": "primitive-utf8-words",
+    "source": "core/bench/utf8-mutate/ascii_region.vive",
+    "title": "Borrowed word, line and whitespace traversals",
+    "metrics": [
+      "instructions",
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/utf8-mutate/profile_ascii.py",
+      "core/bench/utf8-mutate/ascii_regions.rs",
+      "core/bench/utf8-mutate/README.md"
+    ],
+    "cases": [
+      "stdlib-utf8-ascii-words-dense",
+      "stdlib-utf8-ascii-words-alternating",
+      "stdlib-utf8-ascii-trim",
+      "stdlib-utf8-lines-crlf-reverse",
+      "stdlib-utf8-lines-blank-alternating",
+      "stdlib-utf8-unicode-words-alternating",
+      "stdlib-utf8-unicode-trim"
+    ],
+    "scope": "Native traversals preserve ASCII whitespace and vertical-tab behavior, CRLF and blank lines, Unicode whitespace, double-ended traversal and trimming. The Rust control is the original stock iterator. The C++ control walks validated Unicode scalars. Each call emits and verifies the complete sequence."
+  },
+  {
+    "id": "primitive-packed-pairs",
+    "source": "core/bench/packed-bytes/probe.vive",
+    "title": "Packed-byte pair comparison and ordered prefix indexes",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/packed-bytes/results/timings.tsv",
+      "core/bench/packed-bytes/results/allocations.tsv",
+      "core/bench/packed-bytes/measure.py"
+    ],
+    "cases": [
+      "stdlib-packed-pair-short",
+      "stdlib-packed-pair-shared-prefix",
+      "stdlib-packed-index-sorted-limit",
+      "stdlib-packed-index-shuffled-shared-all"
+    ],
+    "scope": "Historical length-prefixed keys have 7–10 or 23–26 bytes. The pair cases rotate among 64 neighboring keys. The index builds 512 sorted or shuffled keys and scans either a 64-entry prefix or all keys. The native suite uses the original C++ and Rust bodies. The full cohorts retain allocator events and larger trees. The bounded replay uses the historical Linux allocator observer at 128 keys.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_primitive_common/study.py",
+        "packed-bytes"
+      ]
+    }
+  },
+  {
+    "id": "primitive-packed-lookup",
+    "source": "core/bench/packed-lookup/lifecycle.vive",
+    "title": "Borrowed and copying packed map/set probes",
+    "metrics": [
+      "runtime",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/packed-lookup/results/timings.tsv",
+      "core/bench/packed-lookup/results/allocations.tsv",
+      "core/bench/packed-lookup/measure.py",
+      "core/bench/packed-lookup/copying.vive"
+    ],
+    "cases": [
+      "stdlib-packed-map-borrow-short-hits",
+      "stdlib-packed-map-borrow-shared-prefix-misses",
+      "stdlib-packed-map-copy-short-hits",
+      "stdlib-packed-map-copy-shared-prefix-misses",
+      "stdlib-packed-set-borrow-short-hits",
+      "stdlib-packed-set-borrow-shared-prefix-misses",
+      "stdlib-packed-set-copy-short-hits",
+      "stdlib-packed-set-copy-shared-prefix-misses"
+    ],
+    "scope": "Both Vive lookup policies run the same build/query/drop lifecycle. The 128-key workloads preserve short all-hit and long shared-prefix 75%-hit shapes and the historical independent C++ and Rust hash streams. The retained allocator audit distinguishes materialized query keys from borrowed probes. The bounded replay uses the historical Linux allocator observer at 128 keys.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_primitive_common/study.py",
+        "packed-lookup"
+      ]
+    }
+  },
+  {
+    "id": "primitive-frame-scanner",
+    "source": "core/bench/scanner/Rendering.lean",
+    "title": "Length-prefixed frame scanner",
+    "metrics": [
+      "runtime",
+      "text_bytes",
+      "link_placement"
+    ],
+    "evidence": [
+      "core/bench/scanner/evidence/timings.tsv",
+      "core/bench/scanner/evidence/placement.tsv",
+      "core/bench/scanner/evidence/sizes.tsv",
+      "core/bench/scanner/scan.cpp",
+      "core/bench/scanner/scan.rs"
+    ],
+    "cases": [
+      "core-frames-scan-valid",
+      "core-frames-scan-early",
+      "core-frames-scan-late",
+      "core-frames-scan-mixed"
+    ],
+    "scope": "An ordinary Core procedure implements the archived scanner grammar and calls through the current public ABI. It reuses the original C++ and Rust scanners, with 64 resident frames, truncation at frame 8 or 64, and mixed 1–32-frame packets. The original Lean scanner renderer, unchecked index diagnostic and two link layouts remain separately identifiable."
+  },
+  {
+    "id": "primitive-number-projection",
+    "source": "core/design/ieee/consumers/number.vive",
+    "title": "IEEE Number projection and environment admission",
+    "metrics": [
+      "runtime",
+      "text_bytes"
+    ],
+    "evidence": [
+      "core/bench/ieee/cost/results/number.csv",
+      "core/bench/ieee/cost/results/clang-x87.csv",
+      "core/bench/ieee/cost/results/clang-fixed.csv",
+      "core/bench/ieee/cost/results/clang-fixed-sizes.txt",
+      "core/bench/ieee/cost/number.cc",
+      "core/bench/ieee/cost/number.rs"
+    ],
+    "cases": [
+      "stdlib-number-float",
+      "stdlib-number-positive",
+      "stdlib-number-negative"
+    ],
+    "scope": "The three real Number projections share 256 pseudorandom payloads. Native checks cover IEEE bits and admission under a changed rounding mode. The x86 control reads both x87 and MXCSR, and the AArch64 control reads FPCR. Historical fixed-header and direct-conversion diagnostics and resampling callback evidence have their own scopes."
+  },
+  {
+    "id": "primitive-extractplanes",
+    "source": "core/bench/packed-lanes/packed-row.vive",
+    "title": "Packed lane selection in ExtractPlanes and AlphaExtract",
+    "metrics": [
+      "runtime",
+      "text_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "core/bench/packed-lanes/results/paired.tsv",
+      "core/bench/packed-lanes/results/products.json",
+      "core/bench/packed-lanes/results/cohort.json"
+    ],
+    "cases": [
+      "ffmpeg-extractplanes-ya8",
+      "ffmpeg-extractplanes-rgb24",
+      "ffmpeg-extractplanes-rgba-alpha",
+      "ffmpeg-extractplanes-rgb48"
+    ],
+    "scope": "One 352-pixel row preserves YA, RGB24 and RGBA selection and the generic RGB48 two-byte sample path. The checked historical alternate map is the source. The C++ and Rust controls select channels directly. The original measurements additionally compare stock FFmpeg, compact code generation, full frames and complete CLI binaries."
+  },
+  {
+    "id": "primitive-netpbm",
+    "source": "core/std/byte_swap.vive",
+    "title": "Netpbm 16-bit endian map",
+    "metrics": [
+      "runtime",
+      "text_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "core/bench/byte-map/NETPBM-RESULTS.md",
+      "core/bench/byte-map/FORWARD16.md",
+      "core/bench/byte-map/netpbm/groups.jsonl.gz",
+      "core/bench/byte-map/netpbm/setup.json"
+    ],
+    "cases": [
+      "ffmpeg-netpbm-gray16",
+      "ffmpeg-netpbm-rgb48"
+    ],
+    "scope": "The complete public endian-map export processes 320 grayscale or 960 RGB samples at a shifted address. The archived registered decoder and end-to-end FFmpeg rows retain decoder setup, dispatch, frame sizes, code-size differences and CLI work outside this kernel."
+  },
+  {
+    "id": "primitive-byte-copy",
+    "source": "core/std/byte_copy.vive",
+    "title": "Checked disjoint byte copies and FIFO map specialization",
+    "metrics": [
+      "runtime",
+      "emitted_c_bytes",
+      "object_bytes"
+    ],
+    "evidence": [
+      "230051d1a0:core/bench/byte-copy/results/map/ratios.tsv",
+      "230051d1a0:core/bench/byte-copy/results/map/fifo-units.tsv",
+      "230051d1a0:core/bench/byte-copy/clock.c",
+      "230051d1a0:core/bench/byte-copy/controls.cpp",
+      "230051d1a0:core/bench/byte-copy/controls.rs"
+    ],
+    "cases": [
+      "stdlib-byte-copy-4",
+      "stdlib-byte-copy-8",
+      "stdlib-byte-copy-388",
+      "stdlib-byte-copy-4096"
+    ],
+    "scope": "Reuse the archived C++/Rust copy bodies and the two transfers per FIFO iteration. Input, ring and output cycle over eight byte alignments at 4, 8, 388 and 4,096 bytes. The historic FIFO units table retains generated C and object size for each exported operation."
+  },
+  {
+    "id": "primitive-byte-range",
+    "source": "core/std/byte_ranges.vive",
+    "title": "Checked directional moves and byte fills",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "bbf23d4ea7:core/bench/byte-ranges/results/baseline/ratios.tsv",
+      "bbf23d4ea7:core/bench/byte-ranges/results/simple-fill/ratios.tsv",
+      "bbf23d4ea7:core/bench/byte-ranges/clock.c",
+      "bbf23d4ea7:core/bench/byte-ranges/controls.cpp",
+      "bbf23d4ea7:core/bench/byte-ranges/controls.rs"
+    ],
+    "cases": [
+      "stdlib-byte-move-left-4",
+      "stdlib-byte-move-right-8",
+      "stdlib-byte-move-left-388",
+      "stdlib-byte-move-right-388",
+      "stdlib-byte-move-disjoint-4096",
+      "stdlib-byte-fill-4",
+      "stdlib-byte-fill-388",
+      "stdlib-byte-fill-4096"
+    ],
+    "scope": "Preserve short moves, 388-byte overlapping ranges in both directions, a disjoint 4 KiB transfer and fills. A fresh entering byte on each move and the whole output are checked against memmove or memset. The archived native language controls remain the measured operation bodies."
+  },
+  {
+    "id": "primitive-byte-windows",
+    "source": "core/bench/byte-windows/split-at.vive",
+    "title": "Adjacent mutable call windows",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/byte-windows/swap-clock.c",
+      "core/bench/byte-windows/split.cpp",
+      "core/bench/byte-windows/split.rs",
+      "core/bench/byte-windows/README.md"
+    ],
+    "cases": [
+      "core-byte-windows-swap-8",
+      "core-byte-windows-swap-256"
+    ],
+    "scope": "The original Rust split_at_mut and C++ span controls exchange two adjacent slices. The native workloads compare an 8-byte split and a 256-byte split, including a short buffer refusal before mutation."
+  },
+  {
+    "id": "primitive-byte-order",
+    "source": "core/std/byte_order.vive",
+    "title": "Borrowed byte ordering for document identifiers",
+    "metrics": [
+      "runtime"
+    ],
+    "evidence": [
+      "core/bench/byte-order/README.md",
+      "ports/defradb/unique_index/binding.rs"
+    ],
+    "cases": [
+      "defradb-docid-early",
+      "defradb-docid-equal",
+      "defradb-docid-late"
+    ],
+    "scope": "The DefraDB short, equal and late-mismatch cases execute the same borrowed byte comparator without constructing a packed key."
+  },
+  {
+    "id": "primitive-flac-md5",
+    "source": "core/bench/md5/check.py",
+    "title": "FLAC incremental MD5 allocation qualification",
+    "metrics": [
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/md5/README.md",
+      "core/bench/md5/results.json",
+      "core/bench/md5/Reference.lean"
+    ],
+    "cases": [],
+    "scope": "The retained checker denies owned allocation, checks RFC digests, split updates and PCM serialization, and records full FLAC fixture checks. These results establish digest and allocation behavior. They contain no matched MD5 throughput measurement. The bounded replay denies allocations while hashing split 0–192-byte messages at MD5 padding and block boundaries.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_primitive_common/study.py",
+        "md5"
+      ]
+    }
+  },
+  {
+    "id": "primitive-primitive-semantics",
+    "source": "core/bench/signed-words/check.py",
+    "title": "Signed and finite numeric primitives and bounded bit transport",
+    "metrics": [
+      "correctness",
+      "allocation"
+    ],
+    "evidence": [
+      "core/bench/signed-words/README.md",
+      "core/bench/word-sign/stock.rs",
+      "core/bench/word-product/stock.rs",
+      "core/bench/word-align/check.c",
+      "core/bench/ieee-finite-bits/check.py",
+      "core/bench/ieee/signed64/check.py",
+      "core/bench/bit-copy/check.py",
+      "core/bench/bit-reader/check.py",
+      "core/bench/bit-reader/check_le.py"
+    ],
+    "cases": [],
+    "scope": "These source-level and native oracles qualify finite IEEE bit conversion, signed arithmetic, low/high products, alignment and bitstream copying. The stored qualification results do not provide independent performance ratios for these primitives. Named numeric and bitstream buyers remain separate benchmark cases."
+  },
+  {
+    "id": "primitive-base64",
+    "source": "core/std/base64.vive",
+    "title": "Bounded Base64 quantum encoding and decoding",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "2a2938186:core/std/base64.vive",
+      "0fd8d8958:core/std/base64.vive",
+      "core/bench/base64/check.py"
+    ],
+    "cases": [
+      "stdlib-base64-encode-full",
+      "stdlib-base64-encode-padded",
+      "stdlib-base64-decode-full",
+      "stdlib-base64-decode-padded",
+      "stdlib-base64-decode-limited",
+      "stdlib-base64-decode-invalid-middle"
+    ],
+    "scope": "Each native encoder processes 64 known quanta with a full or padded tail. The decoder also stops on an invalid digit or drains the remaining input after filling a short destination. Corpus output, consumed length, produced length and poison bytes match all arms. The earlier optimization commits retain operation changes and correctness evidence."
+  },
+  {
+    "id": "primitive-byte-find",
+    "source": "core/std/byte_search.vive",
+    "title": "Borrowed byte search in eight-lane groups",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "96fed0576:core/std/byte_search.vive",
+      "68409d00e:core/std/byte_search.vive",
+      "core/bench/byte-search/host.c",
+      "core/bench/byte-search/Reference.lean"
+    ],
+    "cases": [
+      "stdlib-byte-find-early",
+      "stdlib-byte-find-late",
+      "stdlib-byte-find-absent"
+    ],
+    "scope": "Probe a shifted 512-byte buffer with an early, late or absent byte. The C++ control calls memchr, matching the protected-page correctness oracle. The Rust control uses slice iteration."
+  },
+  {
+    "id": "primitive-descriptor-inputs",
+    "source": "core/bench/byte-inputs/aliases.vive",
+    "title": "Forwarding preserved byte descriptors through private calls",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "bb399b0fa:core/bench/byte-inputs/aliases.vive",
+      "core/bench/byte-inputs/README.md",
+      "core/bench/byte-inputs/host.c"
+    ],
+    "cases": [
+      "core-byte-descriptor-forward"
+    ],
+    "scope": "The original private-call graph forwards the same descriptor twice, overlaps read-only windows and writes one exclusive sibling after reading another. The 16-byte shifting corpus checks the complete result and mutation; it isolates descriptor handling from long byte copies."
+  },
+  {
+    "id": "primitive-masked-rotate",
+    "source": "core/bench/masked-rotate/check.py",
+    "title": "Bounded complementary shifts and rotate fusion",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "d7cb8c3ea:core/bench/masked-rotate/check.py",
+      "55c02d564:core/bench/masked-rotate/check.py",
+      "core/bench/masked-rotate/check.py"
+    ],
+    "cases": [
+      "core-masked-rotate-bounded",
+      "core-masked-rotate-wide",
+      "core-masked-rotate-interior"
+    ],
+    "scope": "Generate the original dynamically bounded 32-bit left/right shift procedure. The measured roots preserve all five live words, including the raw shifts and unmasked merged value. Separate inputs exercise in-range fusion, high source bits with out-of-range counts, and interior entry where the first shift is bypassed."
+  },
+  {
+    "id": "primitive-quotients",
+    "source": "core/bench/word-division/check.py",
+    "title": "Dead division results, quotient bounds and exact record counts",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "303ae1c25:core/bench/word-division/check.py",
+      "837427880:core/bench/word-division/divide.vive",
+      "1810feadc:core/bench/word-division/divide.vive",
+      "core/std/strided_range.vive"
+    ],
+    "cases": [
+      "core-division-quotient",
+      "core-division-remainder",
+      "core-division-discard",
+      "core-division-bound",
+      "core-division-exact",
+      "core-division-partial"
+    ],
+    "scope": "The bounded projections exercise quotient-only, remainder-only and fully discarded results. The retained experimental procedures test quotient comparison and exact 36-byte record counts, including partial records that preserve the caller result slot. Inputs and comparison factors are precomputed outside the clock."
+  },
+  {
+    "id": "primitive-periodic-byte-views",
+    "source": "5c95ab87f:core/bench/byte-views/native.vive",
+    "title": "Periodic lane, field, map and comparison specialization",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "9dba91d27:core/bench/byte-views/native.vive",
+      "772252138:core/bench/byte-views/native.vive",
+      "24978046b:core/bench/byte-views/native.vive",
+      "863fdd7f9:core/bench/byte-views/native.vive",
+      "5c95ab87f:core/bench/byte-views/host.c"
+    ],
+    "cases": [
+      "core-periodic-gather",
+      "core-periodic-map",
+      "core-periodic-project-samples",
+      "core-periodic-project-limit",
+      "core-periodic-project-override"
+    ],
+    "scope": "Retain four original experimental Core loops under one dispatch. Native cases execute 64 low-bit or projected-index iterations, 192 table-map iterations, and a projected comparison with inferred or supplied extent. Every write, live result, untouched lane and boundary byte is checked. The historical fixture preserves the extended overflow, short-span and interior-join controls."
+  },
+  {
+    "id": "primitive-bit-fields",
+    "source": "core/std/bit_reader.vive",
+    "title": "Bounded codec fields, signed projection and committed cursors",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "0c2b7cfc8:core/std/bit_reader.vive",
+      "4df58ee44:core/std/bit_reader.vive",
+      "core/bench/bit-reader/check.py",
+      "core/bench/bit-reader/check_le.py"
+    ],
+    "cases": [
+      "stdlib-bit-msb-header-13",
+      "stdlib-bit-msb-cross-word-64",
+      "stdlib-bit-signed-residual-17",
+      "stdlib-bit-le-field-11",
+      "stdlib-bit-le-cross-word-64",
+      "stdlib-bit-le-unary"
+    ],
+    "scope": "The native roots preserve the one-word MSB window, 64-bit cross-word fallback, signed residual, little-endian field and unary run. Independent C++/Rust controls return both field value and next cursor. Short input leaves both result words unchanged."
+  },
+  {
+    "id": "primitive-ascii-prefix",
+    "source": "core/std/ascii_prefix.vive",
+    "title": "Bounded ASCII prefixes in subtitle parsing",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "35cef0805:core/std/ascii_prefix.vive",
+      "ports/ffmpeg/subtitle_clock/realtext.vive",
+      "ports/ffmpeg/subtitle_clock/subviewer.vive"
+    ],
+    "cases": [
+      "stdlib-ascii-prefix-exact",
+      "stdlib-ascii-prefix-fold",
+      "stdlib-ascii-prefix-punctuation",
+      "stdlib-ascii-prefix-shifted-long"
+    ],
+    "scope": "The RealText and SubViewer predicates keep punctuation distinct from letter case. Native cases cover exact and folded prefixes, a punctuation mismatch, a shifted multiword view and a too-short source."
+  },
+  {
+    "id": "primitive-packed-write",
+    "source": "core/bench/packed-bytes/probe.vive",
+    "title": "Packed byte range construction and publication",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "8f8892298:core/std/packed_bytes.vive",
+      "core/bench/packed-bytes/check_write.py",
+      "core/bench/packed-bytes/WriteReference.lean"
+    ],
+    "cases": [
+      "stdlib-packed-write-short",
+      "stdlib-packed-write-aligned",
+      "stdlib-packed-write-shifted"
+    ],
+    "scope": "Copy an owned packed key back to a caller view at aligned and shifted positions, including a partial final word. The 9-byte and 256-byte shapes retain construction and drop in the call. Short destinations preserve output."
+  }
+]

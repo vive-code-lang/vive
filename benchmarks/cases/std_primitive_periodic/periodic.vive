@@ -1,0 +1,105 @@
+proc periodic_gather in data:bytes target:mutbytes start:word stop:word out?:word ok = out err =
+  locals i:word slot:word value:word sum:word
+  set i start
+  set sum 0
+loop:
+  lt i stop else finish
+  add i i 3
+  and slot 3 i
+  bytes.load value data slot ?
+  bytes.store target slot value ?
+  add sum sum value
+  jump loop
+finish:
+  set out sum
+  return ok
+end
+
+proc periodic_map in data:bytes target:mutbytes stop:word out?:word ok = out err =
+  locals i:word phase:word digit:word mapped:word
+  set i 0
+loop:
+  lt i stop else finish
+  and phase i 3
+  bytes.load digit data i ?
+  and digit digit 7
+  lt 3 digit -> high low
+high:
+  xor mapped 12 digit
+  jump joined
+low:
+  add mapped digit 80
+joined:
+  add mapped mapped phase
+  eq digit 2 else write
+  bytes.store target stop mapped ?
+write:
+  bytes.store target i mapped ?
+  add i i 1
+  jump loop
+finish:
+  set out i
+  return ok
+end
+
+proc projected_samples in data:bytes target:mutbytes start:word stop:word total?:word ok = total err =
+  locals i:word at:word phase:word value:word sum:word
+  set i start
+  set sum 0
+loop:
+  lt i stop else finish
+  shr at i 65
+  bytes.load value data at ?
+  and phase i 3
+  add value value phase
+  bytes.store target i value ?
+  add sum sum value
+  add i i 3
+  jump loop
+finish:
+  set total sum
+  return ok
+end
+
+proc projected_limit in data:bytes target:mutbytes stop:word cap:word out?:word ok = out err =
+  locals i:word at:word phase:word value:word limit:word
+  set i 0
+  bytes.len limit data
+  eq cap 0 -> loop override
+override:
+  set limit cap
+loop:
+  lt i stop else finish
+  shr at i 65
+  bytes.load value data at ?
+  add at at 1
+  le limit at -> high low
+high:
+  xor value value 99
+  jump write
+low:
+  add value value 1
+write:
+  and phase i 3
+  add value value phase
+  bytes.store target i value ?
+  add i i 3
+  jump loop
+finish:
+  set out i
+  return ok
+end
+
+proc periodic_rows in data:bytes target:mutbytes mode:word start:word stop:word result?:word ok = result err =
+  eq mode 0 -> gather select
+gather: call periodic_gather data target start stop result ?
+  return ok
+select: eq mode 1 -> map project
+map: call periodic_map data target stop result ?
+  return ok
+project: eq mode 2 -> samples limit
+samples: call projected_samples data target start stop result ?
+  return ok
+limit: call projected_limit data target stop start result ?
+  return ok
+end

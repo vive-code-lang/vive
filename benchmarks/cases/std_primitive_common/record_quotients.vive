@@ -1,0 +1,34 @@
+proc limited in n:word d:word factor:word side:word out?:word ok = out err =
+  locals q:word r:word
+  eq side 0 -> divide supplied
+supplied:
+  set q 9
+  jump test
+divide:
+  set r 77
+  divmod q r n d -> test refused
+test:
+  lt factor q -> fits short
+fits:
+  set out 1
+  return ok
+short:
+  set out 0
+  return ok
+refused:
+  set out r
+  return ok
+end
+
+proc record_count in size:word side:word supplied:word marker:word out?:word ok = out err =
+  locals q:word r:word
+  eq side 0 -> divide supplied_values
+supplied_values: set q supplied
+  set r marker
+  jump divisible
+divide: divmod q r size 36 ?
+divisible: eq r 0 else partial
+  set out q
+  return ok
+partial: return err
+end

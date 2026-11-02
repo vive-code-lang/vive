@@ -1,0 +1,16 @@
+source = "benchmarks/cases/std_primitive_common/record_quotients.vive"
+procedure = "limited"
+description = "Compare a variable divisor quotient with a live product bound."
+evidence = "1810feadc:core/bench/word-division/divide.vive"
+cpp = "benchmarks/cases/std_primitive_common/quotient_control.cpp"
+rust = "benchmarks/cases/std_primitive_common/quotient_control.rs"
+cpp_symbol = "cpp_limited"
+rust_symbol = "rust_limited"
+support = ["benchmarks/cases/std_primitive_common/quotient_workload.hpp"]
+
+[[cases]]
+name = "core-division-bound"
+shape = "bound"
+unit = "division decision"
+units_per_call = 1
+probe_calls = 65536

@@ -1,0 +1,23 @@
+source = "core/bench/utf8-view/ranges.vive"
+procedure = "ranges"
+description = "Validate an owned string and repeatedly split character-boundary views."
+evidence = "core/bench/utf8-view/results/instructions.tsv"
+cpp = "core/bench/utf8-view/ranges.cpp"
+rust = "core/bench/utf8-view/ranges.rs"
+cpp_symbol = "vive_ranges"
+rust_symbol = "vive_ranges"
+support = ["benchmarks/cases/std_primitive_common/text_corpus.hpp","benchmarks/cases/std_primitive_common/ranges_workload.hpp"]
+
+[[cases]]
+name = "stdlib-utf8-view-ranges-ascii"
+shape = "view-ranges-ascii"
+unit = "range query"
+units_per_call = 128
+probe_calls = 256
+
+[[cases]]
+name = "stdlib-utf8-view-ranges-mixed"
+shape = "view-ranges-mixed"
+unit = "range query"
+units_per_call = 128
+probe_calls = 256

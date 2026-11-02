@@ -1,0 +1,41 @@
+source = "core/std/base64.vive"
+procedure = "base64_decode_prefix"
+description = "Exercise checked Base64 decode over full bounded blocks and the trailing prefix."
+evidence = "core/bench/base64/check.py"
+cpp = "benchmarks/cases/std_primitive_common/base64_control.cpp"
+rust = "benchmarks/cases/std_primitive_common/base64_control.rs"
+cpp_symbol = "cpp_base64_decode"
+rust_symbol = "rust_base64_decode"
+support = ["benchmarks/cases/std_primitive_common/base64_workload.hpp"]
+
+[files]
+"views.hpp" = "benchmarks/cases/format_shared/views.hpp"
+"views.rs" = "benchmarks/cases/format_shared/views.rs"
+
+[[cases]]
+name = "stdlib-base64-decode-full"
+shape = "full"
+unit = "input byte"
+units_per_call = 256
+probe_calls = 512
+
+[[cases]]
+name = "stdlib-base64-decode-padded"
+shape = "padded"
+unit = "input byte"
+units_per_call = 258
+probe_calls = 512
+
+[[cases]]
+name = "stdlib-base64-decode-limited"
+shape = "limited"
+unit = "input byte"
+units_per_call = 256
+probe_calls = 512
+
+[[cases]]
+name = "stdlib-base64-decode-invalid-middle"
+shape = "invalid-middle"
+unit = "input byte"
+units_per_call = 97
+probe_calls = 512

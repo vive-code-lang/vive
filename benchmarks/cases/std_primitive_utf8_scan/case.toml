@@ -1,0 +1,51 @@
+source = "core/bench/utf8/client.vive"
+procedure = "scan"
+description = "Validate UTF-8 and return the first invalid offset and error length using the original ICU and Rust controls."
+evidence = "core/bench/utf8/results/elapsed.tsv"
+cpp = "core/bench/utf8/cost.cpp"
+rust = "core/bench/utf8/cost.rs"
+cpp_symbol = "vive_scan"
+rust_symbol = "vive_scan"
+support = ["benchmarks/cases/std_primitive_common/text_corpus.hpp"]
+
+[[cases]]
+name = "stdlib-utf8-scan-ascii"
+shape = "scan-ascii"
+unit = "input byte"
+units_per_call = 256
+probe_calls = 1024
+
+[[cases]]
+name = "stdlib-utf8-scan-two-byte"
+shape = "scan-two-byte"
+unit = "input byte"
+units_per_call = 256
+probe_calls = 1024
+
+[[cases]]
+name = "stdlib-utf8-scan-mixed"
+shape = "scan-mixed"
+unit = "input byte"
+units_per_call = 256
+probe_calls = 1024
+
+[[cases]]
+name = "stdlib-utf8-scan-invalid-tail"
+shape = "scan-invalid-tail"
+unit = "input byte"
+units_per_call = 256
+probe_calls = 1024
+
+[[cases]]
+name = "stdlib-utf8-scan-truncated"
+shape = "scan-truncated"
+unit = "input byte"
+units_per_call = 256
+probe_calls = 1024
+
+[[cases]]
+name = "stdlib-utf8-scan-invalid-first"
+shape = "scan-invalid-first"
+unit = "rejected input"
+units_per_call = 1
+probe_calls = 65536
