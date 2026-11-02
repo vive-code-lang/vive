@@ -1,0 +1,31 @@
+{
+  "base": "13fa45b5fc9c021a56525fa35bd4f9bf3e138be5",
+  "revision": "b6e03663af9b6159031868476a7a224cf7ca1004",
+  "files": [
+    "LICENSE",
+    "NOTICE",
+    "ports/ffmpeg/avutil/rational/reduce.vive",
+    "ports/ffmpeg/avutil/time/time.vive",
+    "ports/ffmpeg/bsf/pcm_rechunk/bench.py",
+    "ports/ffmpeg/bsf/pcm_rechunk/build.py",
+    "ports/ffmpeg/bsf/pcm_rechunk/ffmpeg.patch",
+    "ports/ffmpeg/bsf/pcm_rechunk/filter.vive",
+    "ports/ffmpeg/bsf/pcm_rechunk/pcm_rechunk_vive_adapter.h",
+    "ports/ffmpeg/bsf/pcm_rechunk/policy.vive",
+    "ports/ffmpeg/bsf/pcm_rechunk/rechunk_vive.h",
+    "ports/ffmpeg/daud/bench.py",
+    "ports/ffmpeg/daud/build.py",
+    "ports/ffmpeg/pcm/format/build.py",
+    "ports/ffmpeg/pcm/header/build.py",
+    "ports/ffmpeg/upstream/build.py",
+    "ports/ffmpeg/upstream/licenses/COPYING.GPLv3",
+    "ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1",
+    "ports/ffmpeg/upstream/licenses/COPYING.LGPLv3"
+  ],
+  "registered_imports": [
+    "vive_rechunk_advance",
+    "vive_rechunk_clock",
+    "vive_rechunk_filter",
+    "vive_rechunk_setup"
+  ]
+}

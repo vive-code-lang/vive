@@ -1,0 +1,1189 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "date": "2026-11-02",
+  "registered_setup": {
+    "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "provider_revision": "b6e03663af9b6159031868476a7a224cf7ca1004",
+    "compiler_revision": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+    "registered_imports": {
+      "stock": [],
+      "vive": [
+        "vive_rechunk_advance",
+        "vive_rechunk_clock",
+        "vive_rechunk_filter",
+        "vive_rechunk_setup"
+      ]
+    },
+    "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "compiler_and_source_setup_seconds": 0.00010703131556510925,
+    "build_seconds_by_arm": {
+      "stock": 26.315801087766886,
+      "vive": 37.063018021173775
+    },
+    "total_setup_seconds": 37.09526220150292
+  },
+  "unification_setup": {
+    "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "provider_revision": "b6e03663af9b6159031868476a7a224cf7ca1004",
+    "reissued_procedures": [
+      "ports/ffmpeg/bsf/pcm_rechunk/filter.vive",
+      "ports/ffmpeg/bsf/pcm_rechunk/policy.vive"
+    ],
+    "after_builtin_import_removed_from": [
+      "ports/ffmpeg/avutil/time/time.vive",
+      "ports/ffmpeg/avutil/rational/reduce.vive"
+    ],
+    "arms": {
+      "before": {
+        "issuer": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+        "executable_bytes": 2407776,
+        "provider_bytes": 7880,
+        "preparation_seconds": 0.4010140532627702
+      },
+      "after": {
+        "issuer": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "executable_bytes": 2407776,
+        "provider_bytes": 7880,
+        "preparation_seconds": 0.381747473962605
+      }
+    },
+    "before_after_byte_identity": {
+      "ffmpeg": true,
+      "ffmpeg_g": true,
+      "link/libvive_pcm_rechunk.a": true,
+      "link/vive_rechunk_setup.o": true,
+      "link/vive_rechunk_clock.o": true,
+      "link/vive_rechunk_advance.o": true,
+      "link/vive_rechunk_filter.o": true
+    }
+  },
+  "original_receiver": "The unmodified historical bench.py also ran two paired groups per cell. Its four generated film and raw PCM input files matched the original-scale maintained replay byte for byte. Both products passed complete output comparison on all eight size/operation combinations.",
+  "profiles": {
+    "quick": {
+      "roles": [
+        "stock",
+        "vive"
+      ],
+      "cpu": 90,
+      "sibling": 91,
+      "frames_by_size": {
+        "small": 2,
+        "large": 32
+      },
+      "pairs_per_cell": 2,
+      "timed_processes": 80,
+      "complete_compared_bytes": 9792992,
+      "cells": [
+        {
+          "size": "small",
+          "path": "aligned",
+          "input_bytes": 72008,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72008,
+          "paired_cpu_ratio_median": 1.004609,
+          "paired_cpu_ratio_quartiles": [
+            1.0045096317655016,
+            1.0046085798750362,
+            1.004707527984571
+          ],
+          "paired_wall_ratio_median": 0.999526,
+          "median_ms": {
+            "stock": 1.00425,
+            "vive": 1.008875
+          },
+          "sibling_total_idle_ticks": [
+            2,
+            2
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 4000,
+            "duration_counts": {
+              "2000": 2
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 258
+          }
+        },
+        {
+          "size": "small",
+          "path": "split",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 0.97454,
+          "paired_cpu_ratio_quartiles": [
+            0.9679277752731357,
+            0.9745398220310988,
+            0.9811518687890618
+          ],
+          "paired_wall_ratio_median": 0.965544,
+          "median_ms": {
+            "stock": 1.060625,
+            "vive": 1.033375
+          },
+          "sibling_total_idle_ticks": [
+            2,
+            2
+          ],
+          "packet_map": {
+            "packets": 94,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "48": 1,
+              "64": 93
+            },
+            "final_duration": 48,
+            "trace_bytes_per_arm": 5592
+          }
+        },
+        {
+          "size": "small",
+          "path": "append",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 1.002479,
+          "paired_cpu_ratio_quartiles": [
+            0.9925701905560025,
+            1.0024785984502225,
+            1.0123870063444422
+          ],
+          "paired_wall_ratio_median": 1.053295,
+          "median_ms": {
+            "stock": 1.00525,
+            "vive": 1.007375
+          },
+          "sibling_total_idle_ticks": [
+            2,
+            2
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "1904": 1,
+              "4096": 1
+            },
+            "final_duration": 1904,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "small",
+          "path": "fractional",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 1.058812,
+          "paired_cpu_ratio_quartiles": [
+            1.0533319968120276,
+            1.0588124311240554,
+            1.0642928654360833
+          ],
+          "paired_wall_ratio_median": 1.044607,
+          "median_ms": {
+            "stock": 1.00825,
+            "vive": 1.067375
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "2797": 1,
+              "3203": 1
+            },
+            "final_duration": 2797,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "large",
+          "path": "aligned",
+          "input_bytes": 1152128,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152128,
+          "paired_cpu_ratio_median": 0.97929,
+          "paired_cpu_ratio_quartiles": [
+            0.9406498734548656,
+            0.9792896966584749,
+            1.0179295198620841
+          ],
+          "paired_wall_ratio_median": 0.977148,
+          "median_ms": {
+            "stock": 1.817,
+            "vive": 1.766
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 32,
+            "payload_bytes": 1152000,
+            "samples": 64000,
+            "duration_counts": {
+              "2000": 32
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 1998
+          }
+        },
+        {
+          "size": "large",
+          "path": "split",
+          "input_bytes": 1152120,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152120,
+          "paired_cpu_ratio_median": 1.028336,
+          "paired_cpu_ratio_quartiles": [
+            0.9999815538126307,
+            1.0283356986316854,
+            1.05668984345074
+          ],
+          "paired_wall_ratio_median": 1.110513,
+          "median_ms": {
+            "stock": 1.7865,
+            "vive": 1.8325
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 1501,
+            "payload_bytes": 1152120,
+            "samples": 96010,
+            "duration_counts": {
+              "10": 1,
+              "64": 1500
+            },
+            "final_duration": 10,
+            "trace_bytes_per_arm": 87198
+          }
+        },
+        {
+          "size": "large",
+          "path": "append",
+          "input_bytes": 1152120,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152120,
+          "paired_cpu_ratio_median": 1.008113,
+          "paired_cpu_ratio_quartiles": [
+            0.9914539467438508,
+            1.0081130517526486,
+            1.0247721567614467
+          ],
+          "paired_wall_ratio_median": 1.006479,
+          "median_ms": {
+            "stock": 1.6495,
+            "vive": 1.661
+          },
+          "sibling_total_idle_ticks": [
+            0,
+            0
+          ],
+          "packet_map": {
+            "packets": 24,
+            "payload_bytes": 1152120,
+            "samples": 96010,
+            "duration_counts": {
+              "1802": 1,
+              "4096": 23
+            },
+            "final_duration": 1802,
+            "trace_bytes_per_arm": 1532
+          }
+        },
+        {
+          "size": "large",
+          "path": "fractional",
+          "input_bytes": 1152120,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152120,
+          "paired_cpu_ratio_median": 0.99241,
+          "paired_cpu_ratio_quartiles": [
+            0.9679696394686907,
+            0.9924098671726755,
+            1.0168500948766603
+          ],
+          "paired_wall_ratio_median": 0.990753,
+          "median_ms": {
+            "stock": 1.625,
+            "vive": 1.609
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 30,
+            "payload_bytes": 1152120,
+            "samples": 96010,
+            "duration_counts": {
+              "3117": 1,
+              "3203": 23,
+              "3204": 6
+            },
+            "final_duration": 3117,
+            "trace_bytes_per_arm": 1880
+          }
+        }
+      ]
+    },
+    "original": {
+      "roles": [
+        "stock",
+        "vive"
+      ],
+      "cpu": 90,
+      "sibling": 91,
+      "frames_by_size": {
+        "small": 2,
+        "large": 466
+      },
+      "pairs_per_cell": 40,
+      "timed_processes": 1600,
+      "complete_compared_bytes": 134798904,
+      "cells": [
+        {
+          "size": "small",
+          "path": "aligned",
+          "input_bytes": 72008,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72008,
+          "paired_cpu_ratio_median": 1.003783,
+          "paired_cpu_ratio_quartiles": [
+            0.9921071250923386,
+            1.0037832649245084,
+            1.016982713019762
+          ],
+          "paired_wall_ratio_median": 0.998518,
+          "median_ms": {
+            "stock": 1.052625,
+            "vive": 1.055125
+          },
+          "sibling_total_idle_ticks": [
+            39,
+            39
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 4000,
+            "duration_counts": {
+              "2000": 2
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 258
+          }
+        },
+        {
+          "size": "small",
+          "path": "split",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 1.010797,
+          "paired_cpu_ratio_quartiles": [
+            0.9925790834507017,
+            1.010796680549811,
+            1.0310241956296635
+          ],
+          "paired_wall_ratio_median": 0.990857,
+          "median_ms": {
+            "stock": 1.083625,
+            "vive": 1.095125
+          },
+          "sibling_total_idle_ticks": [
+            41,
+            41
+          ],
+          "packet_map": {
+            "packets": 94,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "48": 1,
+              "64": 93
+            },
+            "final_duration": 48,
+            "trace_bytes_per_arm": 5592
+          }
+        },
+        {
+          "size": "small",
+          "path": "append",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 1.00457,
+          "paired_cpu_ratio_quartiles": [
+            0.9909854846938695,
+            1.0045699606365766,
+            1.0141402960957469
+          ],
+          "paired_wall_ratio_median": 1.010935,
+          "median_ms": {
+            "stock": 1.064,
+            "vive": 1.0715
+          },
+          "sibling_total_idle_ticks": [
+            40,
+            40
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "1904": 1,
+              "4096": 1
+            },
+            "final_duration": 1904,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "small",
+          "path": "fractional",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 1.005427,
+          "paired_cpu_ratio_quartiles": [
+            0.9915991979074945,
+            1.0054272346577546,
+            1.0206431177339563
+          ],
+          "paired_wall_ratio_median": 1.004524,
+          "median_ms": {
+            "stock": 1.05025,
+            "vive": 1.04875
+          },
+          "sibling_total_idle_ticks": [
+            34,
+            34
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "2797": 1,
+              "3203": 1
+            },
+            "final_duration": 2797,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "large",
+          "path": "aligned",
+          "input_bytes": 16777864,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777864,
+          "paired_cpu_ratio_median": 1.001319,
+          "paired_cpu_ratio_quartiles": [
+            0.9884774598378094,
+            1.0013193185035094,
+            1.0208586899446683
+          ],
+          "paired_wall_ratio_median": 1.000523,
+          "median_ms": {
+            "stock": 4.629,
+            "vive": 4.6575
+          },
+          "sibling_total_idle_ticks": [
+            40,
+            40
+          ],
+          "packet_map": {
+            "packets": 466,
+            "payload_bytes": 16776000,
+            "samples": 932000,
+            "duration_counts": {
+              "2000": 466
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 27170
+          }
+        },
+        {
+          "size": "large",
+          "path": "split",
+          "input_bytes": 16777860,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777860,
+          "paired_cpu_ratio_median": 1.034064,
+          "paired_cpu_ratio_quartiles": [
+            1.0087277147925313,
+            1.0340643469586182,
+            1.0472235368855713
+          ],
+          "paired_wall_ratio_median": 1.031137,
+          "median_ms": {
+            "stock": 6.2355,
+            "vive": 6.439
+          },
+          "sibling_total_idle_ticks": [
+            54,
+            54
+          ],
+          "packet_map": {
+            "packets": 21847,
+            "payload_bytes": 16777860,
+            "samples": 1398155,
+            "duration_counts": {
+              "11": 1,
+              "64": 21846
+            },
+            "final_duration": 11,
+            "trace_bytes_per_arm": 1267266
+          }
+        },
+        {
+          "size": "large",
+          "path": "append",
+          "input_bytes": 16777860,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777860,
+          "paired_cpu_ratio_median": 1.009001,
+          "paired_cpu_ratio_quartiles": [
+            0.9976918434848303,
+            1.009000733121736,
+            1.019356101101951
+          ],
+          "paired_wall_ratio_median": 1.013667,
+          "median_ms": {
+            "stock": 3.417,
+            "vive": 3.458
+          },
+          "sibling_total_idle_ticks": [
+            30,
+            30
+          ],
+          "packet_map": {
+            "packets": 342,
+            "payload_bytes": 16777860,
+            "samples": 1398155,
+            "duration_counts": {
+              "1419": 1,
+              "4096": 341
+            },
+            "final_duration": 1419,
+            "trace_bytes_per_arm": 19976
+          }
+        },
+        {
+          "size": "large",
+          "path": "fractional",
+          "input_bytes": 16777860,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777860,
+          "paired_cpu_ratio_median": 1.003862,
+          "paired_cpu_ratio_quartiles": [
+            0.9928681494635663,
+            1.0038622921216482,
+            1.0133783783783783
+          ],
+          "paired_wall_ratio_median": 1.004012,
+          "median_ms": {
+            "stock": 3.5935,
+            "vive": 3.609
+          },
+          "sibling_total_idle_ticks": [
+            32,
+            32
+          ],
+          "packet_map": {
+            "packets": 437,
+            "payload_bytes": 16777860,
+            "samples": 1398155,
+            "duration_counts": {
+              "1560": 1,
+              "3203": 349,
+              "3204": 87
+            },
+            "final_duration": 1560,
+            "trace_bytes_per_arm": 25486
+          }
+        }
+      ]
+    },
+    "compare-quick": {
+      "roles": [
+        "before",
+        "after"
+      ],
+      "cpu": 90,
+      "sibling": 91,
+      "frames_by_size": {
+        "small": 2,
+        "large": 32
+      },
+      "pairs_per_cell": 2,
+      "timed_processes": 80,
+      "complete_compared_bytes": 9792992,
+      "cells": [
+        {
+          "size": "small",
+          "path": "aligned",
+          "input_bytes": 72008,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72008,
+          "paired_cpu_ratio_median": 1.02665,
+          "paired_cpu_ratio_quartiles": [
+            0.9654264229729886,
+            1.0266495223878151,
+            1.0878726218026415
+          ],
+          "paired_wall_ratio_median": 1.026629,
+          "median_ms": {
+            "before": 1.206125,
+            "after": 1.229375
+          },
+          "sibling_total_idle_ticks": [
+            2,
+            2
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 4000,
+            "duration_counts": {
+              "2000": 2
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 258
+          }
+        },
+        {
+          "size": "small",
+          "path": "split",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 0.978369,
+          "paired_cpu_ratio_quartiles": [
+            0.9749241219829454,
+            0.9783687430746254,
+            0.9818133641663054
+          ],
+          "paired_wall_ratio_median": 0.974704,
+          "median_ms": {
+            "before": 1.120625,
+            "after": 1.096375
+          },
+          "sibling_total_idle_ticks": [
+            2,
+            2
+          ],
+          "packet_map": {
+            "packets": 94,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "48": 1,
+              "64": 93
+            },
+            "final_duration": 48,
+            "trace_bytes_per_arm": 5592
+          }
+        },
+        {
+          "size": "small",
+          "path": "append",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 0.99012,
+          "paired_cpu_ratio_quartiles": [
+            0.9820403019324955,
+            0.9901198912108109,
+            0.9981994804891265
+          ],
+          "paired_wall_ratio_median": 0.993113,
+          "median_ms": {
+            "before": 1.08475,
+            "after": 1.073875
+          },
+          "sibling_total_idle_ticks": [
+            2,
+            2
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "1904": 1,
+              "4096": 1
+            },
+            "final_duration": 1904,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "small",
+          "path": "fractional",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 0.985773,
+          "paired_cpu_ratio_quartiles": [
+            0.9715727476929973,
+            0.9857734892335006,
+            0.9999742307740039
+          ],
+          "paired_wall_ratio_median": 0.988025,
+          "median_ms": {
+            "before": 1.13325,
+            "after": 1.117
+          },
+          "sibling_total_idle_ticks": [
+            2,
+            2
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "2797": 1,
+              "3203": 1
+            },
+            "final_duration": 2797,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "large",
+          "path": "aligned",
+          "input_bytes": 1152128,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152128,
+          "paired_cpu_ratio_median": 0.978654,
+          "paired_cpu_ratio_quartiles": [
+            0.963086295032564,
+            0.9786535060956627,
+            0.9942207171587614
+          ],
+          "paired_wall_ratio_median": 1.050195,
+          "median_ms": {
+            "before": 1.9675,
+            "after": 1.9215
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 32,
+            "payload_bytes": 1152000,
+            "samples": 64000,
+            "duration_counts": {
+              "2000": 32
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 1998
+          }
+        },
+        {
+          "size": "large",
+          "path": "split",
+          "input_bytes": 1152120,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152120,
+          "paired_cpu_ratio_median": 0.975198,
+          "paired_cpu_ratio_quartiles": [
+            0.9580534699675325,
+            0.9751978490259741,
+            0.9923422280844156
+          ],
+          "paired_wall_ratio_median": 0.971141,
+          "median_ms": {
+            "before": 1.886,
+            "after": 1.836
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 1501,
+            "payload_bytes": 1152120,
+            "samples": 96010,
+            "duration_counts": {
+              "10": 1,
+              "64": 1500
+            },
+            "final_duration": 10,
+            "trace_bytes_per_arm": 87198
+          }
+        },
+        {
+          "size": "large",
+          "path": "append",
+          "input_bytes": 1152120,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152120,
+          "paired_cpu_ratio_median": 1.000546,
+          "paired_cpu_ratio_quartiles": [
+            0.9524950690335305,
+            1.0005456936226167,
+            1.0485963182117028
+          ],
+          "paired_wall_ratio_median": 1.132702,
+          "median_ms": {
+            "before": 1.6605,
+            "after": 1.648
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 24,
+            "payload_bytes": 1152120,
+            "samples": 96010,
+            "duration_counts": {
+              "1802": 1,
+              "4096": 23
+            },
+            "final_duration": 1802,
+            "trace_bytes_per_arm": 1532
+          }
+        },
+        {
+          "size": "large",
+          "path": "fractional",
+          "input_bytes": 1152120,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 1152120,
+          "paired_cpu_ratio_median": 0.96728,
+          "paired_cpu_ratio_quartiles": [
+            0.9378209984300034,
+            0.9672800266423665,
+            0.9967390548547296
+          ],
+          "paired_wall_ratio_median": 0.966789,
+          "median_ms": {
+            "before": 1.6555,
+            "after": 1.596
+          },
+          "sibling_total_idle_ticks": [
+            1,
+            1
+          ],
+          "packet_map": {
+            "packets": 30,
+            "payload_bytes": 1152120,
+            "samples": 96010,
+            "duration_counts": {
+              "3117": 1,
+              "3203": 23,
+              "3204": 6
+            },
+            "final_duration": 3117,
+            "trace_bytes_per_arm": 1880
+          }
+        }
+      ]
+    },
+    "compare-original": {
+      "roles": [
+        "before",
+        "after"
+      ],
+      "cpu": 90,
+      "sibling": 91,
+      "frames_by_size": {
+        "small": 2,
+        "large": 466
+      },
+      "pairs_per_cell": 40,
+      "timed_processes": 1600,
+      "complete_compared_bytes": 134798904,
+      "cells": [
+        {
+          "size": "small",
+          "path": "aligned",
+          "input_bytes": 72008,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72008,
+          "paired_cpu_ratio_median": 0.998573,
+          "paired_cpu_ratio_quartiles": [
+            0.9833134875937308,
+            0.9985728431319718,
+            1.014800640513397
+          ],
+          "paired_wall_ratio_median": 1.001708,
+          "median_ms": {
+            "before": 0.972375,
+            "after": 0.975
+          },
+          "sibling_total_idle_ticks": [
+            37,
+            37
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 4000,
+            "duration_counts": {
+              "2000": 2
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 258
+          }
+        },
+        {
+          "size": "small",
+          "path": "split",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 0.997656,
+          "paired_cpu_ratio_quartiles": [
+            0.9889329916612907,
+            0.9976564562250507,
+            1.0109201647409194
+          ],
+          "paired_wall_ratio_median": 1.00171,
+          "median_ms": {
+            "before": 1.004625,
+            "after": 1.003875
+          },
+          "sibling_total_idle_ticks": [
+            35,
+            35
+          ],
+          "packet_map": {
+            "packets": 94,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "48": 1,
+              "64": 93
+            },
+            "final_duration": 48,
+            "trace_bytes_per_arm": 5592
+          }
+        },
+        {
+          "size": "small",
+          "path": "append",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 0.998309,
+          "paired_cpu_ratio_quartiles": [
+            0.9817592193039184,
+            0.9983085102896564,
+            1.0082167730572542
+          ],
+          "paired_wall_ratio_median": 0.995547,
+          "median_ms": {
+            "before": 0.976,
+            "after": 0.970875
+          },
+          "sibling_total_idle_ticks": [
+            37,
+            37
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "1904": 1,
+              "4096": 1
+            },
+            "final_duration": 1904,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "small",
+          "path": "fractional",
+          "input_bytes": 72000,
+          "runs_per_arm_per_pair": 4,
+          "complete_output_bytes_per_arm": 72000,
+          "paired_cpu_ratio_median": 1.00064,
+          "paired_cpu_ratio_quartiles": [
+            0.9862352862589047,
+            1.0006400517686798,
+            1.0116147295526858
+          ],
+          "paired_wall_ratio_median": 1.000993,
+          "median_ms": {
+            "before": 0.9805,
+            "after": 0.97675
+          },
+          "sibling_total_idle_ticks": [
+            35,
+            35
+          ],
+          "packet_map": {
+            "packets": 2,
+            "payload_bytes": 72000,
+            "samples": 6000,
+            "duration_counts": {
+              "2797": 1,
+              "3203": 1
+            },
+            "final_duration": 2797,
+            "trace_bytes_per_arm": 256
+          }
+        },
+        {
+          "size": "large",
+          "path": "aligned",
+          "input_bytes": 16777864,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777864,
+          "paired_cpu_ratio_median": 1.001421,
+          "paired_cpu_ratio_quartiles": [
+            0.9893852167212859,
+            1.0014210281188627,
+            1.010375201783992
+          ],
+          "paired_wall_ratio_median": 1.00526,
+          "median_ms": {
+            "before": 4.6065,
+            "after": 4.6085
+          },
+          "sibling_total_idle_ticks": [
+            38,
+            38
+          ],
+          "packet_map": {
+            "packets": 466,
+            "payload_bytes": 16776000,
+            "samples": 932000,
+            "duration_counts": {
+              "2000": 466
+            },
+            "final_duration": 2000,
+            "trace_bytes_per_arm": 27170
+          }
+        },
+        {
+          "size": "large",
+          "path": "split",
+          "input_bytes": 16777860,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777860,
+          "paired_cpu_ratio_median": 1.008878,
+          "paired_cpu_ratio_quartiles": [
+            0.988918936616239,
+            1.0088777605187187,
+            1.0347537389077588
+          ],
+          "paired_wall_ratio_median": 1.008864,
+          "median_ms": {
+            "before": 6.68,
+            "after": 6.731
+          },
+          "sibling_total_idle_ticks": [
+            55,
+            55
+          ],
+          "packet_map": {
+            "packets": 21847,
+            "payload_bytes": 16777860,
+            "samples": 1398155,
+            "duration_counts": {
+              "11": 1,
+              "64": 21846
+            },
+            "final_duration": 11,
+            "trace_bytes_per_arm": 1267266
+          }
+        },
+        {
+          "size": "large",
+          "path": "append",
+          "input_bytes": 16777860,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777860,
+          "paired_cpu_ratio_median": 1.011392,
+          "paired_cpu_ratio_quartiles": [
+            0.9976045742097271,
+            1.011391975312676,
+            1.029595754491124
+          ],
+          "paired_wall_ratio_median": 1.01505,
+          "median_ms": {
+            "before": 3.3825,
+            "after": 3.4295
+          },
+          "sibling_total_idle_ticks": [
+            29,
+            29
+          ],
+          "packet_map": {
+            "packets": 342,
+            "payload_bytes": 16777860,
+            "samples": 1398155,
+            "duration_counts": {
+              "1419": 1,
+              "4096": 341
+            },
+            "final_duration": 1419,
+            "trace_bytes_per_arm": 19976
+          }
+        },
+        {
+          "size": "large",
+          "path": "fractional",
+          "input_bytes": 16777860,
+          "runs_per_arm_per_pair": 1,
+          "complete_output_bytes_per_arm": 16777860,
+          "paired_cpu_ratio_median": 1.001548,
+          "paired_cpu_ratio_quartiles": [
+            0.9846357762385363,
+            1.0015475759575443,
+            1.0249396365717978
+          ],
+          "paired_wall_ratio_median": 1.000224,
+          "median_ms": {
+            "before": 3.7405,
+            "after": 3.743
+          },
+          "sibling_total_idle_ticks": [
+            32,
+            32
+          ],
+          "packet_map": {
+            "packets": 437,
+            "payload_bytes": 16777860,
+            "samples": 1398155,
+            "duration_counts": {
+              "1560": 1,
+              "3203": 349,
+              "3204": 87
+            },
+            "final_duration": 1560,
+            "trace_bytes_per_arm": 25486
+          }
+        }
+      ]
+    }
+  },
+  "setup_scope": "The recorded registered preparation used an already built historical Lean issuer and a previously configured stock FFmpeg directory. The two unification products relinked the historical checked FFmpeg objects with a separately generated native archive.",
+  "packet_qualification": "The original and bounded streams were observed in a separate functional run. Both arms emitted the same AVPacket timing, sizes and CRCs in all four profiles. DAUD was read back from the actual complete output; each raw case kept the registered filter and selected the framecrc muxer.",
+  "relinked_ffprobe_qualification": {
+    "packets": 4,
+    "complete_observation_bytes": 548
+  }
+}

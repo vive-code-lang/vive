@@ -1,0 +1,186 @@
+{
+  "provider": "b6e03663af9b6159031868476a7a224cf7ca1004",
+  "issuer": "c76fe1936fa62cfc2afb73cec57b3ce470f4cc57",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "fixture": "First complete packet of THX_Science_FLT_1920-partial.302; raw input is stock S16LE decode of that packet repeated to aligned lengths.",
+  "pairs_per_cell": 40,
+  "timed_processes": 1600,
+  "cells": [
+    {
+      "size": "small",
+      "path": "aligned",
+      "input_bytes": 72008,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 4,
+      "sibling_total_idle_ticks": [
+        46,
+        46
+      ],
+      "paired_cpu_ratio_median": 1.0009994212390008,
+      "paired_cpu_ratio_quartiles": [
+        0.9896355468107072,
+        1.0009994212390008,
+        1.012645187702688
+      ],
+      "median_ms": {
+        "stock": 1.267375,
+        "vive": 1.27225
+      }
+    },
+    {
+      "size": "small",
+      "path": "split",
+      "input_bytes": 72000,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 4,
+      "sibling_total_idle_ticks": [
+        47,
+        47
+      ],
+      "paired_cpu_ratio_median": 1.001043933994989,
+      "paired_cpu_ratio_quartiles": [
+        0.9904461246930898,
+        1.001043933994989,
+        1.0087427572546508
+      ],
+      "median_ms": {
+        "stock": 1.309125,
+        "vive": 1.30725
+      }
+    },
+    {
+      "size": "small",
+      "path": "append",
+      "input_bytes": 72000,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 4,
+      "sibling_total_idle_ticks": [
+        49,
+        47
+      ],
+      "paired_cpu_ratio_median": 0.9939274257620978,
+      "paired_cpu_ratio_quartiles": [
+        0.9805937634516796,
+        0.9939274257620978,
+        1.0059726031388263
+      ],
+      "median_ms": {
+        "stock": 1.306375,
+        "vive": 1.2985
+      }
+    },
+    {
+      "size": "small",
+      "path": "fractional",
+      "input_bytes": 72000,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 4,
+      "sibling_total_idle_ticks": [
+        51,
+        47
+      ],
+      "paired_cpu_ratio_median": 0.9973392018701898,
+      "paired_cpu_ratio_quartiles": [
+        0.9621383243746842,
+        0.9973392018701898,
+        1.0097854649494122
+      ],
+      "median_ms": {
+        "stock": 1.325,
+        "vive": 1.308375
+      }
+    },
+    {
+      "size": "large",
+      "path": "aligned",
+      "input_bytes": 16777864,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 1,
+      "sibling_total_idle_ticks": [
+        51,
+        47
+      ],
+      "paired_cpu_ratio_median": 1.0034343330898052,
+      "paired_cpu_ratio_quartiles": [
+        0.9926233853038235,
+        1.0034343330898052,
+        1.0144092533525797
+      ],
+      "median_ms": {
+        "stock": 5.854,
+        "vive": 5.8635
+      }
+    },
+    {
+      "size": "large",
+      "path": "split",
+      "input_bytes": 16777860,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 1,
+      "sibling_total_idle_ticks": [
+        66,
+        63
+      ],
+      "paired_cpu_ratio_median": 1.0362825408220413,
+      "paired_cpu_ratio_quartiles": [
+        1.021601310996994,
+        1.0362825408220413,
+        1.0427602522966561
+      ],
+      "median_ms": {
+        "stock": 7.7085,
+        "vive": 7.9605
+      }
+    },
+    {
+      "size": "large",
+      "path": "append",
+      "input_bytes": 16777860,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 1,
+      "sibling_total_idle_ticks": [
+        40,
+        37
+      ],
+      "paired_cpu_ratio_median": 0.9968315534477616,
+      "paired_cpu_ratio_quartiles": [
+        0.9908816843417315,
+        0.9968315534477616,
+        1.0072746875823029
+      ],
+      "median_ms": {
+        "stock": 4.329,
+        "vive": 4.3285
+      }
+    },
+    {
+      "size": "large",
+      "path": "fractional",
+      "input_bytes": 16777860,
+      "cpu": 12,
+      "sibling": 13,
+      "runs_per_arm_per_pair": 1,
+      "sibling_total_idle_ticks": [
+        42,
+        38
+      ],
+      "paired_cpu_ratio_median": 1.0001113585746102,
+      "paired_cpu_ratio_quartiles": [
+        0.9904688513336761,
+        1.0001113585746102,
+        1.0131523943948635
+      ],
+      "median_ms": {
+        "stock": 4.544,
+        "vive": 4.552
+      }
+    }
+  ]
+}

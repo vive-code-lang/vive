@@ -1,0 +1,656 @@
+diff --git a/ports/ffmpeg/avutil/rational/reduce.vive b/ports/ffmpeg/avutil/rational/reduce.vive
+index 3113db588..19ea22aeb 100644
+--- a/ports/ffmpeg/avutil/rational/reduce.vive
++++ b/ports/ffmpeg/avutil/rational/reduce.vive
+@@ -24,7 +24,7 @@ end
+ 
+ # FFmpeg's zero-operand cases return the other signed operand unchanged.
+ private proc rat_gcd in a:word b:word g?:word ok = g err =
+-  locals x:word y:word sign:word q:word r:word
++  locals x:word y:word sign:word xZeros:word yZeros:word common:word temp:word
+   eq a 0 -> take_b has_a
+ has_a:
+   eq b 0 -> take_a absolute
+@@ -35,16 +35,42 @@ absolute:
+   sar sign b 63 64
+   xor y b sign
+   sub y y sign
+-loop:
+-  eq y 0 -> done step
+-step:
+-  divmod q r x y ?
++  eq x y -> equal small_x
++small_x:
++  eq x 1 -> one small_y
++small_y:
++  eq y 1 -> one reduce
++reduce:
++  ctz xZeros x
++  ctz yZeros y
++  shr x x xZeros
++  shr y y yZeros
++  set common xZeros
++  le xZeros yZeros -> compare from_y
++from_y:
++  set common yZeros
++compare:
++  eq x y -> done order
++order:
++  le x y -> subtract swap
++swap:
++  set temp x
+   set x y
+-  set y r
+-  jump loop
++  set y temp
++subtract:
++  sub y y x
++  ctz yZeros y
++  shr y y yZeros
++  jump compare
+ done:
++  shl g x common
++  return ok
++equal:
+   set g x
+   return ok
++one:
++  set g 1
++  return ok
+ take_a:
+   set g a
+   return ok
+@@ -69,8 +95,27 @@ proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok =
+   call rat_gcd n d gcdValue ?
+   set p gcdValue
+   drop gcdValue
+-  eq p 0 -> bound_check divide
++  le p 1 -> bound_check checked_magnitude
++checked_magnitude:
++  lt n 0x8000000000000000 -> check_den signed_divide
++check_den:
++  lt d 0x8000000000000000 -> divide signed_divide
+ divide:
++  eq n p -> unit_n quotient_n
++unit_n:
++  set n 1
++  jump denominator
++quotient_n:
++  divmod n rem n p ?
++denominator:
++  eq d p -> unit_d quotient_d
++unit_d:
++  set d 1
++  jump bound_check
++quotient_d:
++  divmod d rem d p ?
++  jump bound_check
++signed_divide:
+   call rat_divmod n p quo residue ?
+   set n quo
+   drop quo
+@@ -170,10 +215,21 @@ end
+ proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
+   locals g?:word q?:word rem?:word lcm:word key:word limit:word
+   call rat_gcd ad bd g ?
+-  eq g 0 -> fallback quotient
++  eq g 0 -> fallback common
++common:
++  eq g 1 -> coprime same
++same:
++  eq g ad -> divides quotient
++coprime:
++  mul lcm ad bd
++  jump limited
++divides:
++  set lcm bd
++  jump limited
+ quotient:
+   call rat_divmod ad g q rem ?
+   mul lcm q bd
++limited:
+   xor key lcm 9223372036854775808
+   xor limit max 9223372036854775808
+   lt key limit -> reduced fallback
+diff --git a/ports/ffmpeg/bsf/pcm_rechunk/build.py b/ports/ffmpeg/bsf/pcm_rechunk/build.py
+index 4058a3eeb..3b67ef7c7 100644
+--- a/ports/ffmpeg/bsf/pcm_rechunk/build.py
++++ b/ports/ffmpeg/bsf/pcm_rechunk/build.py
+@@ -2,33 +2,26 @@
+ import argparse
+ import os
+ from pathlib import Path
+-import shutil
+ import subprocess
+ import sys
+ 
+ HERE = Path(__file__).resolve().parent
+ PORT = HERE.parents[1]
+ sys.path.insert(0, str(PORT))
+-from avutil.local_exports import embed_exports
++from daud.build import FLAGS, SAN
+ from upstream.build import prepare
+ 
+ EXPORTS = {"policy.vive": ("rechunk_setup", "rechunk_clock", "rechunk_advance"),
+            "filter.vive": ("rechunk_filter",)}
+-SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+ 
+-def library(link, core, cc, native=None, flags=(), source=HERE, local_exports=False):
++def library(link, core, cc, native=None, flags=(), source=HERE):
+     link.mkdir(parents=True, exist_ok=True)
+-    compiler = native or core / ".lake/build/bin/nativeC"
+-    for name in ("rechunk_vive.h", "pcm_rechunk_vive_adapter.h"):
+-        shutil.copyfile(HERE / name, link / name)
+     objects = []
+-    groups = []
+     for module, names in EXPORTS.items():
+         path = source / module
+-        groups.append((path, names, module == "filter.vive"))
+         pairs = [arg for name in names for arg in (name, "vive_" + name)]
+         trust = ["--trust-foreign-module", path] if module == "filter.vive" else []
+-        subprocess.run([compiler, "export-many", path, link,
++        subprocess.run([native or core / ".lake/build/bin/nativeC", "export-many", path, link,
+                         *pairs, *trust], check=True)
+         for name in names:
+             unit = link / ("vive_" + name + ".c")
+@@ -38,9 +31,6 @@ def library(link, core, cc, native=None, flags=(), source=HERE, local_exports=Fa
+             objects.append(obj)
+     archive = link / "libvive_pcm_rechunk.a"
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+-    if local_exports:
+-        embed_exports(link / "pcm_rechunk_vive_adapter.h", compiler, core / "runtime",
+-                      "VIVE_PCM_RECHUNK_ROOTS", "rechunk_vive.h", groups)
+     return archive
+ 
+ def build(args):
+@@ -52,23 +42,18 @@ def build(args):
+     env = os.environ | {"GIT_CEILING_DIRECTORIES": str(out)}
+     san = SAN if args.sanitize else []
+     cflags, ldflags = list(san), list(san)
+-    flags = ["--disable-everything", "--disable-autodetect", "--disable-network", "--disable-doc",
+-             "--disable-debug", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
+-             "--enable-protocol=file,pipe", "--enable-bsf=pcm_rechunk", "--enable-parser=mpegvideo",
+-             "--enable-demuxer=daud,wav,pcm_s16le,mpegps,mxf,gxf",
+-             "--enable-muxer=daud,wav,pcm_s16le,framecrc,framemd5,md5,mpeg2vob,mxf,mxf_d10,mxf_opatom,gxf",
+-             "--enable-encoder=pcm_s24daud,pcm_s16le,pcm_dvd,rawvideo",
+-             "--enable-decoder=pcm_s24daud,pcm_s16le,pcm_dvd,mpeg2video,pcm_s24le",
+-             "--enable-filter=aresample,anull,aformat", "--cc=" + args.cc]
++    flags = [*FLAGS, "--enable-bsf=pcm_rechunk", "--enable-demuxer=mxf,gxf",
++             "--enable-muxer=mxf,mxf_d10,mxf_opatom,gxf", "--enable-parser=mpegvideo",
++             "--enable-decoder=mpeg2video,pcm_s24le", "--cc=" + args.cc]
+     if args.mode == "vive":
+         link = out / "link"
+-        library(link, core, args.cc, args.native, san, local_exports=args.local_exports)
++        library(link, core, args.cc, args.native, san)
+         patch = HERE / "ffmpeg.patch"
+         if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env,
+                           capture_output=True).returncode:
+             subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
+         flags += ["--enable-version3", "--enable-libvive-pcm-rechunk"]
+-        cflags += ["-I" + str(link)]
++        cflags += ["-I" + str(HERE)]
+         ldflags += ["-L" + str(link)]
+     if cflags:
+         flags.append("--extra-cflags=" + " ".join(cflags))
+@@ -86,7 +71,5 @@ if __name__ == "__main__":
+     p.add_argument("--native", type=Path)
+     p.add_argument("--cc", default="cc")
+     p.add_argument("--sanitize", action="store_true")
+-    p.add_argument("--external-exports", dest="local_exports", action="store_false",
+-                   help="call checked archive roots instead of embedding them in pcm_rechunk.c")
+     p.add_argument("-j", dest="jobs", type=int, default=4)
+     build(p.parse_args())
+diff --git a/ports/ffmpeg/bsf/pcm_rechunk/filter.vive b/ports/ffmpeg/bsf/pcm_rechunk/filter.vive
+index 4e14a4f39..478111f4e 100644
+--- a/ports/ffmpeg/bsf/pcm_rechunk/filter.vive
++++ b/ports/ffmpeg/bsf/pcm_rechunk/filter.vive
+@@ -5,16 +5,16 @@ resource StagedChunk handle:word
+ resource ReadyChunk handle:word
+ 
+ private foreign trusted nounwind proc sizes c ff_vive_rechunk_sizes in job:word input?:word staged?:word ok = input staged err =
+-private foreign trusted nounwind proc allocate c ff_vive_rechunk_allocate in job:word size:word handle?:word rc?:word ok = handle err = rc
+-private foreign trusted nounwind proc properties c ff_vive_rechunk_properties in job:word handle:word rc?:word ok = err = rc
++private foreign trusted nounwind proc allocate c ff_vive_rechunk_allocate in job:word size:word handle?:word rc?:word ok = handle rc err =
++private foreign trusted nounwind proc properties c ff_vive_rechunk_properties in job:word handle:word rc?:word ok = rc err =
+ private foreign trusted nounwind proc clear_size c ff_vive_rechunk_empty in handle:word ok = err =
+ private foreign trusted nounwind proc release c ff_vive_rechunk_unref in handle:word ok = err =
+ private foreign trusted nounwind proc copy_bytes c ff_vive_rechunk_append in job:word count:word ok = err =
+ private foreign trusted nounwind proc drain c ff_vive_rechunk_drain in job:word count:word samples:word ok = err =
+ private foreign trusted nounwind proc clear_input c ff_vive_rechunk_unref_input in job:word ok = err =
+-private foreign trusted nounwind proc fetch c ff_vive_rechunk_fetch in job:word rc?:word ok = err = rc
++private foreign trusted nounwind proc fetch c ff_vive_rechunk_fetch in job:word rc?:word ok = rc err =
+ private foreign trusted nounwind proc rescale c ff_vive_rechunk_rescale in job:word ok = err =
+-private foreign trusted nounwind proc reference c ff_vive_rechunk_ref in job:word count:word rc?:word ok = err = rc
++private foreign trusted nounwind proc reference c ff_vive_rechunk_ref in job:word count:word rc?:word ok = rc err =
+ private foreign trusted nounwind proc move_input c ff_vive_rechunk_move_input in job:word ok = err =
+ private foreign trusted nounwind proc move_staged c ff_vive_rechunk_move_staged in job:word ok = err =
+ private foreign trusted nounwind proc silence c ff_vive_rechunk_pad in job:word target:word value:word ok = err =
+@@ -27,11 +27,12 @@ private proc discard in item:StagedChunk ok - err -
+ done: return ok
+ end
+ 
+-private proc copy_properties in item:StagedChunk job:word status?:word ok item job err item job status
+-  locals raw:word
++private proc copy_properties in item:StagedChunk job:word status?:word ok item job status err item job
++  locals raw:word rc?:word
+   unpack item raw
+-  call properties job raw status -> acquired refused
++  call properties job raw rc -> acquired refused
+ acquired: pack item raw
++  set status rc
+   return ok
+ refused: pack item raw
+   return err
+@@ -49,15 +50,22 @@ end
+ # A newly allocated chunk must either acquire its packet properties or be unreferenced.
+ private proc begin_chunk in job:word size:word status?:word ok = status err =
+   locals raw?:word rc?:word item:StagedChunk
+-  call allocate job size raw rc -> owner report
++  call allocate job size raw rc ?
++  lt rc 0x8000000000000000 -> owner failed
++failed: set status rc
++  return ok
+ owner: pack item raw
+-  call copy_properties item job rc -> accept abandon
++  drop rc
++  call copy_properties item job rc -> copied broken
++copied: lt rc 0x8000000000000000 -> accept abandon
+ accept: call commit item ?
+   set status 0
+   return ok
+ abandon: call discard item -> report report
+ report: set status rc
+   return ok
++broken: call discard item -> refuse refuse
++refuse: return err
+ end
+ 
+ private proc publish in item:ReadyChunk samples:word status?:word ok samples status err samples
+@@ -95,7 +103,8 @@ last_input: call clear_input job ?
+ filled: add end staged count
+   eq end target -> send_staged fetch_input
+ 
+-split: call reference job target rc -> drain_split failed
++split: call reference job target rc ?
++  lt rc 0x8000000000000000 -> drain_split failed
+ drain_split: call drain job target samples ?
+   jump emit
+ whole: call move_input job ?
+@@ -105,9 +114,11 @@ fetch_input: drop inbytes
+   drop staged
+   drop op
+   drop count
+-  call fetch job rc -> scale fetch_error
+-fetch_error: eq rc eof -> eof_stage failed
++  call fetch job rc ?
++  eq rc eof -> eof_stage fetched
++fetched: lt rc 0x8000000000000000 -> scale failed
+ scale: call rescale job ?
++  drop rc
+   jump loop
+ eof_stage: call sizes job inbytes staged ?
+   eq staged 0 -> failed finish_stage
+diff --git a/ports/ffmpeg/bsf/pcm_rechunk/pcm_rechunk_vive_adapter.h b/ports/ffmpeg/bsf/pcm_rechunk/pcm_rechunk_vive_adapter.h
+index c8e0ed850..1bae0161f 100644
+--- a/ports/ffmpeg/bsf/pcm_rechunk/pcm_rechunk_vive_adapter.h
++++ b/ports/ffmpeg/bsf/pcm_rechunk/pcm_rechunk_vive_adapter.h
+@@ -1,9 +1,6 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later
+  * Adapted from FFmpeg libavcodec/bsf/pcm_rechunk.c, Copyright (c) 2020 Marton Balint. */
+-#ifndef VIVE_PCM_RECHUNK_ROOTS
+-#define VIVE_PCM_RECHUNK_ROOTS <rechunk_vive.h>
+-#endif
+-#include VIVE_PCM_RECHUNK_ROOTS
++#include "rechunk_vive.h"
+ 
+ typedef struct RechunkJob {
+     AVBSFContext *ctx;
+@@ -24,26 +21,18 @@ bool ff_vive_rechunk_sizes(uint64_t raw, uint64_t *input, uint64_t *staged)
+     return true;
+ }
+ 
+-static bool rechunk_status(int ret, uint64_t *status)
+-{
+-    if (ret < 0)
+-        *status = ret;
+-    return ret >= 0;
+-}
+-
+ bool ff_vive_rechunk_allocate(uint64_t raw, uint64_t size, uint64_t *handle, uint64_t *status)
+ {
+     AVPacket *pkt = rechunk_job(raw)->s->out_pkt;
+-    int ret = av_new_packet(pkt, size);
+-    if (ret >= 0)
+-        *handle = (uintptr_t)pkt;
+-    return rechunk_status(ret, status);
++    *status = av_new_packet(pkt, size);
++    *handle = (uintptr_t)pkt;
++    return true;
+ }
+ 
+ bool ff_vive_rechunk_properties(uint64_t raw, uint64_t handle, uint64_t *status)
+ {
+-    return rechunk_status(av_packet_copy_props((AVPacket *)(uintptr_t)handle,
+-                                               rechunk_job(raw)->s->in_pkt), status);
++    *status = av_packet_copy_props((AVPacket *)(uintptr_t)handle, rechunk_job(raw)->s->in_pkt);
++    return true;
+ }
+ 
+ bool ff_vive_rechunk_empty(uint64_t handle)
+@@ -88,7 +77,8 @@ bool ff_vive_rechunk_unref_input(uint64_t raw)
+ bool ff_vive_rechunk_fetch(uint64_t raw, uint64_t *status)
+ {
+     RechunkJob *job = rechunk_job(raw);
+-    return rechunk_status(ff_bsf_get_packet_ref(job->ctx, job->s->in_pkt), status);
++    *status = ff_bsf_get_packet_ref(job->ctx, job->s->in_pkt);
++    return true;
+ }
+ 
+ bool ff_vive_rechunk_rescale(uint64_t raw)
+@@ -104,7 +94,8 @@ bool ff_vive_rechunk_ref(uint64_t raw, uint64_t count, uint64_t *status)
+     int ret = av_packet_ref(job->output, job->s->in_pkt);
+     if (ret >= 0)
+         job->output->size = count;
+-    return rechunk_status(ret, status);
++    *status = ret;
++    return true;
+ }
+ 
+ bool ff_vive_rechunk_move_input(uint64_t raw)
+diff --git a/ports/ffmpeg/bsf/pcm_rechunk/rechunk_vive.h b/ports/ffmpeg/bsf/pcm_rechunk/rechunk_vive.h
+index e5dad29c6..9437a7551 100644
+--- a/ports/ffmpeg/bsf/pcm_rechunk/rechunk_vive.h
++++ b/ports/ffmpeg/bsf/pcm_rechunk/rechunk_vive.h
+@@ -4,7 +4,6 @@
+ #include <stdbool.h>
+ #include <stdint.h>
+ 
+-#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ bool vive_rechunk_setup(uint64_t channels, uint64_t rate, uint64_t bits, uint64_t fixed,
+                         uint64_t num, uint64_t den, uint64_t *width);
+ bool vive_rechunk_clock(uint64_t n, uint64_t rate, uint64_t fixed,
+@@ -14,8 +13,6 @@ bool vive_rechunk_advance(uint64_t pts, uint64_t dts, uint64_t count,
+ bool vive_rechunk_filter(uint64_t job, uint64_t samples, uint64_t width, uint64_t pad,
+                          uint64_t silence_class, uint64_t eof, uint64_t *status);
+ 
+-#endif
+-
+ bool ff_vive_rechunk_sizes(uint64_t job, uint64_t *input, uint64_t *staged);
+ bool ff_vive_rechunk_allocate(uint64_t job, uint64_t size, uint64_t *handle, uint64_t *status);
+ bool ff_vive_rechunk_properties(uint64_t job, uint64_t handle, uint64_t *status);
+diff --git a/ports/ffmpeg/daud/build.py b/ports/ffmpeg/daud/build.py
+new file mode 100644
+index 000000000..b631b150c
+--- /dev/null
++++ b/ports/ffmpeg/daud/build.py
+@@ -0,0 +1,78 @@
++"""Build FFmpeg 8.1.1 with stock or checked D-Cinema packet framing."""
++import argparse
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++PORT = HERE.parent
++sys.path.insert(0, str(PORT))
++from pcm.format import build as pcm
++from upstream.build import prepare
++
++EXPORTS = ("daud_stream", "daud_read", "daud_setup", "daud_write")
++SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-network",
++         "--disable-doc", "--disable-debug", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
++         "--enable-protocol=file,pipe", "--enable-demuxer=daud,wav,pcm_s16le,mpegps",
++         "--enable-muxer=daud,wav,pcm_s16le,framecrc,framemd5,md5,mpeg2vob",
++         "--enable-encoder=pcm_s24daud,pcm_s16le,pcm_dvd,rawvideo",
++         "--enable-decoder=pcm_s24daud,pcm_s16le,pcm_dvd", "--enable-filter=aresample,anull,aformat"]
++
++def library(link, core, cc, native=None, flags=(), source=None):
++    link.mkdir(parents=True, exist_ok=True)
++    module = (source or HERE / "format.vive").resolve()
++    native = native or core / ".lake/build/bin/nativeC"
++    pairs = [arg for name in EXPORTS for arg in (name, "vive_" + name)]
++    subprocess.run([native, "export-many", module, link, *pairs, "--trust-foreign-module", module,
++                    "--trust-foreign-module", PORT / "pcm/format/read.vive"], check=True)
++    objects = []
++    for name in EXPORTS:
++        source = link / ("vive_" + name + ".c")
++        obj = source.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", core / "runtime",
++                        "-include", HERE / "daud_vive.h", "-c", source, "-o", obj], check=True)
++        objects.append(obj)
++    archive = link / "libvive_daud.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++def build(args):
++    out, core = args.out.resolve(), args.core.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    src, target = out / ("src-" + args.mode), out / args.mode
++    prepare(src, args.archive.resolve())
++    target.mkdir(exist_ok=True)
++    env = os.environ | {"GIT_CEILING_DIRECTORIES": str(out)}
++    san = SAN if args.sanitize else []
++    cflags, ldflags = list(san), list(san)
++    flags = [*FLAGS, "--cc=" + args.cc]
++    if args.mode == "vive":
++        link = out / "link"
++        pcm.library(link, core, args.cc, args.native, flags=san)
++        library(link, core, args.cc, args.native, san)
++        for patch in (pcm.HERE / "ffmpeg.patch", HERE / "ffmpeg.patch"):
++            if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src, env=env, capture_output=True).returncode:
++                subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
++        flags += ["--enable-version3", "--enable-libvive-pcm-format", "--enable-libvive-daud"]
++        cflags += ["-I" + str(pcm.HERE), "-I" + str(HERE)]
++        ldflags += ["-L" + str(link)]
++    if cflags:
++        flags.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        flags.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run([src / "configure", *flags], cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(args.jobs), "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("mode", choices=("stock", "vive"))
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--core", type=Path, default=PORT.parents[1] / "core")
++    p.add_argument("--native", type=Path)
++    p.add_argument("--cc", default="cc")
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("-j", dest="jobs", type=int, default=4)
++    build(p.parse_args())
+diff --git a/ports/ffmpeg/pcm/format/build.py b/ports/ffmpeg/pcm/format/build.py
+new file mode 100644
+index 000000000..87fe36586
+--- /dev/null
++++ b/ports/ffmpeg/pcm/format/build.py
+@@ -0,0 +1,115 @@
++"""Build the checked packet and seek arithmetic into FFmpeg's PCM demuxers."""
++import argparse
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++CORE = HERE.parents[3] / "core"
++sys.path.insert(0, str(HERE.parents[1]))
++from upstream.build import prepare
++from pcm.header import build as header
++
++EXPORTS = ("pcm_packet_size", "pcm_seek_position", "pcm_raw_read")
++AIFF_EXPORTS = ("aiff_packet_request", "aiff_packet_finish")
++SANITIZE = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++CONFIG = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
++          "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
++          "--enable-protocol=file,pipe", "--enable-demuxer=pcm_*,sln,wav,aiff",
++          "--enable-muxer=pcm_*,wav,aiff,framecrc", "--enable-decoder=pcm_*,adpcm_ima_qt",
++          "--enable-encoder=pcm_*,adpcm_ima_qt", "--enable-filter=aresample"]
++CONTROLS = {
++    "packets": ("divmod count rem bitrate 80 ?", "divmod count rem bitrate 40 ?"),
++    "seek": ("mul pos count block", "mul pos count block\n  add pos pos block"),
++    "aiff": ("divmod blocks rem 4096 align ?", "divmod blocks rem 2048 align ?"),
++    "flags": ("and flags flags mask", "set flags corrupt"),
++}
++
++
++def library(link, core, cc, native=None, mutation=None, flags=()):
++    link.mkdir(exist_ok=True, parents=True)
++    compiler = native or core / ".lake/build/bin/nativeC"
++    pcm = HERE / "packet.vive"
++    receive = HERE / "read.vive"
++    aiff = HERE.parents[1] / "aiff/packet.vive"
++    if mutation:
++        old, new = CONTROLS[mutation]
++        target = {"aiff": aiff, "flags": receive}.get(mutation, pcm)
++        src = target.read_text()
++        assert src.count(old) == 1
++        module = link / target.name
++        src = src.replace("../../avutil/time/time.vive", os.path.relpath(HERE.parents[1] / "avutil/time/time.vive", link))
++        module.write_text(src.replace(old, new))
++        if mutation == "aiff":
++            aiff = module
++        else:
++            if mutation != "flags":
++                pcm = module
++            receive = link / "read.vive"
++            text = receive.read_text() if mutation == "flags" else (HERE / "read.vive").read_text()
++            receive.write_text(text.replace("import packet.vive", "import " + os.path.relpath(pcm, link)))
++    objects = []
++    modules = dict.fromkeys(EXPORTS, pcm)
++    modules.update(dict.fromkeys(AIFF_EXPORTS, aiff))
++    modules["pcm_raw_read"] = receive
++    for name, entry in modules.items():
++        source = link / (name + ".c")
++        with source.open("w") as out:
++            trust = ["--trust-foreign-module", entry] if entry == receive else []
++            subprocess.run([compiler, "export", entry, name, "vive_" + name, *trust], stdout=out, check=True)
++        obj = source.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", core / "runtime", "-c", source, "-o", obj], check=True)
++        objects.append(obj)
++    archive = link / "libvive_pcm_format.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(args):
++    root = args.out.resolve()
++    root.mkdir(exist_ok=True, parents=True)
++    src = root / ("src-" + args.mode)
++    prepare(src, args.archive.resolve())
++    target = root / args.mode
++    target.mkdir(exist_ok=True)
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(root)}
++    configure = [src / "configure", *CONFIG, "--cc=" + args.cc]
++    flags = SANITIZE if args.sanitize else []
++    cflags, ldflags = list(flags), list(flags)
++    if args.mode != "stock":
++        if '#include "pcm_format_vive.h"' not in (src / "libavformat/pcm.c").read_text():
++            subprocess.run(["git", "apply", HERE / "ffmpeg.patch"], cwd=src, env=env, check=True)
++        link = root / ("link-" + args.mode)
++        library(link, args.core.resolve(), args.cc, args.native_c, args.mode if args.mode in CONTROLS else None, flags)
++        configure.extend(["--enable-version3", "--enable-libvive-pcm-format"])
++        cflags.append("-I" + str(HERE))
++        ldflags.append("-L" + str(link))
++        if args.with_header:
++            if '#include "pcm_header_vive.h"' not in (src / "libavformat/pcmdec.c").read_text():
++                subprocess.run(["git", "apply", header.HERE / "ffmpeg.patch"], cwd=src, env=env, check=True)
++            core = args.core.resolve()
++            header.library(link, args.native_c or core / ".lake/build/bin/nativeC", core / "runtime", args.cc, flags)
++            configure.append("--enable-libvive-pcm-header")
++            cflags.append("-I" + str(header.HERE))
++    if cflags:
++        configure.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        configure.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(configure, cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(args.jobs), "ffprobe", "ffmpeg"], cwd=target, env=env, check=True)
++    return target
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--mode", choices=("stock", "vive", *CONTROLS), required=True)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--core", type=Path, default=CORE)
++    p.add_argument("--native-c", type=Path)
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("--with-header", action="store_true", help="also use the checked raw PCM stream header and L16 options")
++    p.add_argument("-j", "--jobs", type=int, default=4)
++    print(build(p.parse_args()))
+diff --git a/ports/ffmpeg/pcm/header/build.py b/ports/ffmpeg/pcm/header/build.py
+new file mode 100644
+index 000000000..3296d804d
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/build.py
+@@ -0,0 +1,65 @@
++"""Build the 22 raw PCM headers with pristine or checked FFmpeg libavformat."""
++import argparse
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[1]))
++from upstream.build import prepare
++
++FLAGS = ['--disable-everything','--disable-autodetect','--disable-network','--disable-doc','--disable-debug',
++         '--disable-ffplay','--enable-ffprobe','--enable-ffmpeg','--enable-protocol=file,pipe',
++         '--enable-demuxer=pcm_*,sln,wav','--enable-muxer=pcm_*,wav','--enable-decoder=pcm_*',
++         '--enable-encoder=pcm_*','--enable-filter=aresample,aformat']
++
++
++def library(link, native, runtime, cc, flags=(), control=False):
++    link.mkdir(exist_ok=True)
++    module = HERE/'header.vive'
++    if control:
++        module = link/'header.vive'
++        text = (HERE/'header.vive').read_text().replace('import ascii.vive','import '+os.path.relpath(HERE/'ascii.vive',link))
++        before = 'set hz rate'
++        assert text.count(before) == 1
++        module.write_text(text.replace(before,'xor hz rate 1'))
++    with (link/'header.c').open('w') as stream:
++        subprocess.run([native,'export',module,'pcm_raw_header','vive_pcm_raw_header'],stdout=stream,check=True)
++    subprocess.run([cc,'-O2','-std=c11','-fPIC',*flags,'-I',runtime,'-c',link/'header.c','-o',link/'header.o'],check=True)
++    subprocess.run(['ar','rcs',link/'libvive_pcm_header.a',link/'header.o'],check=True)
++
++
++def build(args):
++    root = args.out.resolve()
++    root.mkdir(parents=True,exist_ok=True)
++    src = root/('src-stock' if args.mode == 'stock' else 'src-vive')
++    target = root/args.mode
++    target.mkdir(exist_ok=True)
++    prepare(src,args.archive.resolve())
++    env = {**os.environ,'GIT_CEILING_DIRECTORIES':str(root)}
++    flags = [*FLAGS,'--cc='+args.cc]
++    if args.mode != 'stock':
++        patch = HERE/'ffmpeg.patch'
++        if subprocess.run(['git','apply','--reverse','--check',patch],cwd=src,env=env,capture_output=True).returncode:
++            subprocess.run(['git','apply',patch],cwd=src,env=env,check=True)
++        link = root/('link-'+args.mode)
++        library(link, args.native, args.runtime, args.cc, control=args.mode == 'control')
++        flags += ['--enable-version3','--enable-libvive-pcm-header','--extra-cflags=-I'+str(HERE),'--extra-ldflags=-L'+str(link)]
++        # FFmpeg's build does not track configured external archive dependencies.
++        for name in ('ffmpeg','ffmpeg_g','ffprobe','ffprobe_g'):
++            (target/name).unlink(missing_ok=True)
++    subprocess.run([src/'configure',*flags],cwd=target,env=env,check=True)
++    subprocess.run(['make','-j'+str(args.jobs),'ffmpeg','ffprobe'],cwd=target,env=env,check=True)
++
++
++if __name__ == '__main__':
++    cli = argparse.ArgumentParser(description=__doc__)
++    cli.add_argument('mode',choices=('stock','vive','control'))
++    cli.add_argument('--out',type=Path,required=True)
++    cli.add_argument('--archive',type=Path,required=True)
++    cli.add_argument('--native',type=Path,required=True)
++    cli.add_argument('--runtime',type=Path,required=True)
++    cli.add_argument('--cc',default=os.environ.get('CC','cc'))
++    cli.add_argument('-j','--jobs',type=int,default=4)
++    build(cli.parse_args())
