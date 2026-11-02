@@ -1,0 +1,116 @@
+{
+  "id": "masked-minmax",
+  "title": "Three-input masked minimum and maximum callback instructions",
+  "scope": "One real process_frame emits the masked minimum or maximum from three held or writable buffers. The two source origins and complete integer and finite float output planes are retained.",
+  "default_jobs": [
+    "git-gray-31x17-maskedmin-held1"
+  ],
+  "arms": {
+    "git-stock": "git/stock/cost",
+    "official-stock": "official/stock/cost",
+    "git-native": "git/native/cost",
+    "official-native": "official/native/cost",
+    "git-selected": "git/selected/cost",
+    "official-selected": "official/selected/cost"
+  },
+  "sources": {
+    "provider": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "c38094b433788e2a234ef6f3e6cfe05bef506e47",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/three_rows.h",
+        "ports/ffmpeg/avfilter/flow/video.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/maskedminmax/build.py",
+        "ports/ffmpeg/avfilter/maskedminmax/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/maskedminmax/maskedminmax_adapter.h",
+        "ports/ffmpeg/avfilter/maskedminmax/maskedminmax_vive.h",
+        "ports/ffmpeg/avfilter/maskedminmax/native.patch",
+        "ports/ffmpeg/avfilter/maskedminmax/pixels.vive",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/masked-shared-12.patch",
+        "../sources/projects/masked.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "da760129"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/maskedminmax",
+    "module": "avfilter.maskedminmax.build",
+    "members": [
+      "libavfilter/vf_maskedminmax"
+    ],
+    "actors": {
+      "stock": {
+        "source": "provider",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDMINMAX": 0
+        }
+      },
+      "native": {
+        "source": "provider",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDMINMAX": 0
+        }
+      },
+      "selected": {
+        "source": "provider",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_MASKEDMINMAX": 1
+        }
+      }
+    },
+    "clients": {
+      "cost": {
+        "file": "cost.c",
+        "link_flags": [
+          "-Wl,--wrap=av_frame_copy_props",
+          "-Wl,--wrap=av_buffer_alloc"
+        ]
+      }
+    }
+  }
+}

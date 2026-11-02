@@ -105,5 +105,31 @@
         "port-weighted-mask"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-masked-minmax",
+    "source": "work/2026-10-30/ordered-float-f89-vive-ordered-comparison",
+    "title": "Three-input masked minimum and maximum callback instructions",
+    "metrics": [
+      "process_frame_guest_Ir",
+      "complete_output_plane",
+      "retained_and_writable_inputs"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-minmax/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/masked-minmax/driver.py",
+      "c38094b433788e2a234ef6f3e6cfe05bef506e47:ports/ffmpeg/avfilter/maskedminmax/pixels.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-graphs-linux.json"
+    ],
+    "cases": [],
+    "scope": "One real process_frame emits the masked minimum or maximum from three held or writable buffers. The two source origins and complete integer and finite float output planes are retained.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-masked-minmax"
+      ]
+    }
   }
 ]
