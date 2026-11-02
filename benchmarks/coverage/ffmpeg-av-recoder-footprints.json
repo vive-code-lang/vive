@@ -1,0 +1,39 @@
+[
+  {
+    "id": "ffmpeg-av-recoder-linked-footprints",
+    "title": "Five unstripped Linux two-worker AV recoder executables",
+    "source": "ports/ffmpeg/recode/av/README.md",
+    "metrics": [
+      "linked_elf_file_bytes",
+      "elf_text_bytes",
+      "complete_packet_bytes",
+      "decoded_video_bytes",
+      "decoded_pcm_bytes",
+      "stdout_duration_ticks"
+    ],
+    "scope": "Build the five historical application revisions with the actual 07ba336 nativeC issuer and one full image2-fixed, twelve-callback FFmpeg 8.1.1 SDK. Measure each complete ELF and its .text section and grade bounded real video, horizontal flip, PCM copy and duration outputs.",
+    "cases": [],
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "sh",
+        "-c",
+        "python3 ports/ffmpeg/build.py --native-c \"$NATIVEC\" --parallel-recode --ffmpeg-build \"$HYBRID\" --cc \"$CC\" --out \"$VIVE_BUILD\" && wc -c \"$VIVE_BUILD/vive-ffmpeg\" && size -A \"$VIVE_BUILD/vive-ffmpeg\""
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/audio/av-recoder-footprints/run.py"
+      ]
+    },
+    "evidence": [
+      "ports/ffmpeg/recode/av/README.md",
+      "ports/ffmpeg/results/recode/av/00f9b02/linux/admission/build.json",
+      "ports/ffmpeg/results/recode/parallel/c2be66d/linux/library-comparison.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio/av-recoder-footprints/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio/av-recoder-footprints/qualification.json"
+    ]
+  }
+]
