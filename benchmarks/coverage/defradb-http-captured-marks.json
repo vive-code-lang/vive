@@ -1,0 +1,27 @@
+[
+  {
+    "id": "defradb-http-captured-parser-instructions",
+    "source": "0af3ab9a4fcfe2415b3fb80b4c4e6b2bb718f9f8:ports/defradb/natural_http/request.vive",
+    "title": "Three checked HTTP parser roots over 48 captured DefraDB PATCH and DELETE wires",
+    "metrics": [
+      "guest_instructions",
+      "complete_parsed_fields",
+      "checked_source_emissions"
+    ],
+    "cases": [],
+    "evidence": [
+      "0af3ab9a4fcfe2415b3fb80b4c4e6b2bb718f9f8:ports/defradb/natural_http/request.vive",
+      "benchmarks/studies/defradb/http_wire_markers/README.md",
+      "benchmarks/studies/defradb/http_wire_markers/original-marks.tar.gz"
+    ],
+    "scope": "All 48 reqwest requests cross each of the three original parser ABIs. The quick profile executes one tape order under all three retained source roles. The original and source-reissue profiles execute six opposite-order processes and 18 named marks. Complete returned fields are graded outside every marker. The captured socket, Rust HTTP client, and process startup have separate boundaries.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/http_wire_markers/run.py"
+      ]
+    },
+    "requires": "Linux, Valgrind and Clang 18. Source emission uses Lean 4.19, and the separate controls require Clang++ and Rust."
+  }
+]
