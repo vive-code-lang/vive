@@ -1,0 +1,32 @@
+[
+  {
+    "id": "stdlib-cached-suffix-source-marks",
+    "source": "benchmarks/studies/stdlib/cached_suffix_marks/README.md",
+    "title": "Cached-key owning suffix sort across eight source treatments",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/cached_suffix_marks/history.json.gz",
+      "benchmarks/studies/stdlib/cached_suffix_marks/source/revisions.json.gz",
+      "benchmarks/studies/stdlib/cached_suffix_marks/run.py",
+      "benchmarks/studies/stdlib/cached_suffix_marks/qualification-linux.json",
+      "benchmarks/studies/stdlib/cached_suffix_marks/measurements-linux.json.gz"
+    ],
+    "scope": "Eight original Vive/Rust source cohorts of 28 complete protected-prefix, sorted-suffix and owner-ledger frames each. A separate comparison uses the two shipping issuers, Clang++ and Rust.",
+    "requires": [
+      "Linux x86-64, Valgrind, Clang 18, Rust 1.88 and the selected Lean Core issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/cached_suffix_marks/run.py"
+      ]
+    }
+  }
+]

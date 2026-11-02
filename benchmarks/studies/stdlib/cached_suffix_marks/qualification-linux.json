@@ -1,0 +1,305 @@
+{
+  "id": "stdlib-cached-suffix-source-marks",
+  "platform": {
+    "cpu": "Intel Xeon Platinum 8573C",
+    "target": "x86-64-v3",
+    "clang": "18.1.3",
+    "rust": "1.88.0",
+    "valgrind": "3.22.0"
+  },
+  "issuers": {
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "historical": {
+    "source_stages": [
+      {
+        "stage": "cached-key-cost",
+        "source": "f45065ced215bbb030de032f3dead29dfe25d40b",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 48,
+          "vive": 48
+        }
+      },
+      {
+        "stage": "direct-cached-cost",
+        "source": "e05f2a9959a6259746f5fb7b7abac9f9913fc54f",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 51,
+          "vive": 51
+        }
+      },
+      {
+        "stage": "shared-cached-cost",
+        "source": "6f3b6d8bb69ee62a2586ef93ab2ea40697bfe3d2",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 51,
+          "vive": 51
+        }
+      },
+      {
+        "stage": "dense-cached-cost",
+        "source": "1746d6ff753ca0331e9cc54587c30997acf74713",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 50,
+          "vive": 50
+        }
+      },
+      {
+        "stage": "adaptive-fast-cost",
+        "source": "014ce9f988dede2410c51297ed06d8414bad6877",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 51,
+          "vive": 51
+        }
+      },
+      {
+        "stage": "adaptive-word-cost",
+        "source": "2bbd57df02bae75f6ffb6c9671f76d5c341156d8",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 51,
+          "vive": 51
+        }
+      },
+      {
+        "stage": "public-generic-cost",
+        "source": "4de338709f99a66349a5058183b6c020671382c4",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 52,
+          "vive": 52
+        }
+      },
+      {
+        "stage": "word-radix-cost",
+        "source": "df0556fda5ac178134c4005a3589a6f2e630a438",
+        "frames": 28,
+        "marks": 56,
+        "matching_original_ir": 56,
+        "program_name_bytes": {
+          "rust": 48,
+          "vive": 48
+        }
+      }
+    ],
+    "frames": 224,
+    "marks": 448,
+    "exact_original_ir": 448,
+    "ordinary_witnesses": 448,
+    "issued_C_units": 72,
+    "equal_C_units": 72,
+    "original_text_sections": 64,
+    "equal_text_sections": 64,
+    "complete_equal_object_files": 64,
+    "provider_checks": {
+      "cached-key-cost": {
+        "client_source": "f45065ced215bbb030de032f3dead29dfe25d40b",
+        "issued_provider_source": "f50eae29cf283c84c6f60134c3b690033c2e808a",
+        "units": {
+          "Words_cached_child.c": 15718,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19077,
+          "Words_sort_child.c": 21572,
+          "Words_stable_child.c": 21203,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      },
+      "direct-cached-cost": {
+        "client_source": "e05f2a9959a6259746f5fb7b7abac9f9913fc54f",
+        "issued_provider_source": "e05f2a9959a6259746f5fb7b7abac9f9913fc54f",
+        "units": {
+          "Words_cached_child.c": 15754,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19077,
+          "Words_sort_child.c": 21572,
+          "Words_stable_child.c": 21203,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      },
+      "shared-cached-cost": {
+        "client_source": "6f3b6d8bb69ee62a2586ef93ab2ea40697bfe3d2",
+        "issued_provider_source": "6f3b6d8bb69ee62a2586ef93ab2ea40697bfe3d2",
+        "units": {
+          "Words_cached_child.c": 17157,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19077,
+          "Words_sort_child.c": 21572,
+          "Words_stable_child.c": 21203,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      },
+      "dense-cached-cost": {
+        "client_source": "1746d6ff753ca0331e9cc54587c30997acf74713",
+        "issued_provider_source": "1746d6ff753ca0331e9cc54587c30997acf74713",
+        "units": {
+          "Words_cached_child.c": 29596,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19077,
+          "Words_sort_child.c": 21572,
+          "Words_stable_child.c": 21203,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      },
+      "adaptive-fast-cost": {
+        "client_source": "014ce9f988dede2410c51297ed06d8414bad6877",
+        "issued_provider_source": "014ce9f988dede2410c51297ed06d8414bad6877",
+        "units": {
+          "Words_cached_child.c": 19374,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19156,
+          "Words_sort_child.c": 21651,
+          "Words_stable_child.c": 21282,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      },
+      "adaptive-word-cost": {
+        "client_source": "2bbd57df02bae75f6ffb6c9671f76d5c341156d8",
+        "issued_provider_source": "2bbd57df02bae75f6ffb6c9671f76d5c341156d8",
+        "units": {
+          "Words_cached_child.c": 16953,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19156,
+          "Words_sort_child.c": 21651,
+          "Words_stable_child.c": 21282,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      },
+      "public-generic-cost": {
+        "client_source": "4de338709f99a66349a5058183b6c020671382c4",
+        "issued_provider_source": "4de338709f99a66349a5058183b6c020671382c4",
+        "units": {
+          "Words_cached_child.c": 17236,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19156,
+          "Words_sort_child.c": 21651,
+          "Words_stable_child.c": 21282,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      },
+      "word-radix-cost": {
+        "client_source": "df0556fda5ac178134c4005a3589a6f2e630a438",
+        "issued_provider_source": "df0556fda5ac178134c4005a3589a6f2e630a438",
+        "units": {
+          "Words_cached_child.c": 16145,
+          "Words_create.c": 1480,
+          "Words_pop.c": 1498,
+          "Words_push.c": 2422,
+          "Words_select_child.c": 19156,
+          "Words_sort_child.c": 21651,
+          "Words_stable_child.c": 21282,
+          "geometry.c": 274,
+          "own_drop.c": 139
+        },
+        "owner_refusals": "2 refused suffix cuts retained 4 owning residents"
+      }
+    }
+  },
+  "shipping": {
+    "frames": 28,
+    "marks": 112,
+    "ordinary_witnesses": 112,
+    "equal_before_after_counts": 24,
+    "after_over_baseline_ir": {
+      "before": {
+        "minimum": 0.9763343908396875,
+        "maximum": 1.0,
+        "maximum_input": 27
+      },
+      "cpp": {
+        "minimum": 0.08469029768693406,
+        "maximum": 1.1830487331504196,
+        "maximum_input": 8
+      },
+      "rust": {
+        "minimum": 0.2014194800237596,
+        "maximum": 0.7441756562368862,
+        "maximum_input": 9
+      }
+    },
+    "role_counts": {
+      "before": 28,
+      "after": 28,
+      "rust": 28,
+      "cpp": 28
+    }
+  },
+  "normal": {
+    "wall_seconds": 0.9473248887807131,
+    "marks": 4,
+    "ordinary_witnesses": 4,
+    "inputs": [
+      {
+        "stage": "shared-cached-cost",
+        "actor": "vive",
+        "index": 9,
+        "n": 4096
+      },
+      {
+        "stage": "shared-cached-cost",
+        "actor": "rust",
+        "index": 9,
+        "n": 4096
+      },
+      {
+        "stage": "word-radix-cost",
+        "actor": "vive",
+        "index": 9,
+        "n": 4096
+      },
+      {
+        "stage": "word-radix-cost",
+        "actor": "rust",
+        "index": 9,
+        "n": 4096
+      }
+    ]
+  }
+}
