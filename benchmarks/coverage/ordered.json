@@ -505,10 +505,18 @@
       "core/bench/btree-order/mutate_perf.py",
       "core/bench/btree-order/mutate_cost.cpp",
       "core/bench/btree-order/mutate_cost.rs",
+      "core/bench/btree-retain/cost.c",
       "1c056f97b:core/bench/btree-order/mutate_perf.py"
     ],
     "cases": [],
-    "scope": "The historical driver isolates opening, editing and closing the mutable iterator. Setup and full ordered readback occur outside its interval. This registry has the driver and controls but no retained elapsed table for this isolated region.",
+    "scope": "The bounded replay uses the original checked, Rust and C++ open/edit/close regions with 4,096 residents. It tests pair, value-only and range traversal in forward and alternating-end order, with one edit and with full exhaustion. Each history verifies its edited-value digest and complete ordered readback outside the interval. Raw per-block nanoseconds and paired ratios use the clock-first layout.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/cases/std_btree_history/regions.py"
+      ]
+    },
     "command": {
       "cwd": "core",
       "argv": [

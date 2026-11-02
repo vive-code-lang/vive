@@ -13,7 +13,11 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def run(*argv, stdin=None):
-    result = subprocess.run([str(a) for a in argv], input=stdin, text=True, capture_output=True)
+    # The trace can fill both stdin and stdout pipes on macOS.
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as tape:
+        tape.write(stdin or "")
+        tape.seek(0)
+        result = subprocess.run([str(a) for a in argv], stdin=tape, text=True, capture_output=True)
     if result.returncode:
         raise RuntimeError((argv, result.stderr, result.stdout[-400:]))
     return result.stdout
