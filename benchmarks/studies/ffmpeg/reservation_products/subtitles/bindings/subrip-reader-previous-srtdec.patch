@@ -1,0 +1,159 @@
+--- a/libavformat/srtdec.c
++++ b/libavformat/srtdec.c
+@@ -26,13 +26,36 @@
+ #include "subtitles.h"
+ #include "libavutil/bprint.h"
+ #include "libavutil/intreadwrite.h"
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++#include <subtitle_text.h>
++#endif
+ 
+ typedef struct {
+     FFDemuxSubtitlesQueue q;
+ } SRTContext;
+ 
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++static int ff_vive_srt_index(const char *line)
++{
++    uint64_t kind;
++    return vive_subtitle_index((const uint8_t *)line, strlen(line), &kind) ? kind : 0;
++}
++#endif
++
+ static int srt_probe(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    char line[64];
++    FFTextReader tr;
++    uint64_t score;
++    ff_text_init_buf(&tr, p->buf, p->buf_size);
++    while (ff_text_peek_r8(&tr) == '\r' || ff_text_peek_r8(&tr) == '\n')
++        ff_text_r8(&tr);
++    if (ff_subtitles_read_line(&tr, line, sizeof(line)) < 0 || !ff_vive_srt_index(line) ||
++        ff_subtitles_read_line(&tr, line, sizeof(line)) < 0)
++        return 0;
++    return vive_subtitle_srt_probe_time((const uint8_t *)line, strlen(line), &score) && score ? AVPROBE_SCORE_MAX : 0;
++#else
+     int v;
+     char buf[64], *pbuf;
+     FFTextReader tr;
+@@ -61,6 +84,7 @@
+         return AVPROBE_SCORE_MAX;
+ 
+     return 0;
++#endif
+ }
+ 
+ struct event_info {
+@@ -72,6 +96,19 @@
+ 
+ static int get_event_info(const char *line, struct event_info *ei)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    uint64_t pts, duration, x1, x2, y1, y2;
++    if (!vive_subtitle_srt_event((const uint8_t *)line, strlen(line), &pts, &duration, &x1, &x2, &y1, &y2))
++        return -1;
++    ei->pts = pts;
++    ei->duration = duration;
++    ei->x1 = x1;
++    ei->x2 = x2;
++    ei->y1 = y1;
++    ei->y2 = y2;
++    ei->pos = -1;
++    return 0;
++#else
+     int hh1, mm1, ss1, ms1;
+     int hh2, mm2, ss2, ms2;
+ 
+@@ -90,20 +127,36 @@
+         return 0;
+     }
+     return -1;
++#endif
+ }
+ 
+ static int add_event(FFDemuxSubtitlesQueue *q, AVBPrint *buf, char *line_cache,
+                      const struct event_info *ei, int append_cache)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    uint64_t append, payload, position;
++    if (!vive_subtitle_srt_finish((const uint8_t *)line_cache, strlen(line_cache),
++                                  buf->len, append_cache, &append))
++        return AVERROR_INVALIDDATA;
++    if (append && line_cache[0])
++#else
+     if (append_cache && line_cache[0])
++#endif
+         av_bprintf(buf, "%s\n", line_cache);
+     line_cache[0] = 0;
+     if (!av_bprint_is_complete(buf))
+         return AVERROR(ENOMEM);
+ 
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    if (!vive_subtitle_srt_packet((const uint8_t *)buf->str, buf->len, ei->x1, &payload, &position))
++        return AVERROR_INVALIDDATA;
++    buf->len = payload;
++    buf->str[buf->len] = 0;
++#else
+     while (buf->len > 0 && buf->str[buf->len - 1] == '\n')
+         buf->str[--buf->len] = 0;
+ 
++#endif
+     if (buf->len) {
+         AVPacket *sub = ff_subtitles_queue_insert_bprint(q, buf, 0);
+         if (!sub)
+@@ -112,7 +165,11 @@
+         sub->pos = ei->pos;
+         sub->pts = ei->pts;
+         sub->duration = ei->duration;
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++        if (position) {
++#else
+         if (ei->x1 != -1) {
++#endif
+             uint8_t *p = av_packet_new_side_data(sub, AV_PKT_DATA_SUBTITLE_POSITION, 16);
+             if (p) {
+                 AV_WL32(p,      ei->x1);
+@@ -160,6 +217,22 @@
+             continue;
+ 
+         if (get_event_info(line, &tmp_ei) < 0) {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++            uint64_t action, flush;
++            if (!vive_subtitle_srt_line((const uint8_t *)line, strlen(line), has_event_info,
++                                        !!line_cache[0], &action, &flush)) {
++                res = AVERROR_INVALIDDATA;
++                goto end;
++            }
++            if (flush) {
++                av_bprintf(&buf, "%s\n", line_cache);
++                line_cache[0] = 0;
++            }
++            if (action == 1)
++                av_bprintf(&buf, "%s\n", line);
++            else if (action == 2)
++                strcpy(line_cache, line);
++#else
+             char *pline;
+ 
+             if (!has_event_info)
+@@ -180,14 +253,19 @@
+                 av_bprintf(&buf, "%s\n", line);
+             else
+                 strcpy(line_cache, line);
++#endif
+         } else {
+             if (has_event_info) {
+                 /* We have the information of previous event, append it to the
+                  * queue. We insert the cached line if and only if the payload
+                  * is empty and the cached line is not a standalone number. */
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++                res = add_event(&srt->q, &buf, line_cache, &ei, 0);
++#else
+                 char *pline = NULL;
+                 const int standalone_number = strtol(line_cache, &pline, 10) >= 0 && pline && !*pline;
+                 res = add_event(&srt->q, &buf, line_cache, &ei, !buf.len && !standalone_number);
++#endif
+                 if (res < 0)
+                     goto end;
+             } else {

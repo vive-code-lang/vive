@@ -1,0 +1,91 @@
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index f7dbfd654..c24d95245 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -58,7 +58,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
+     checkParams r.params
+     if let some root := r.anchor then
+       unless r.isPrivate && !r.isResource do throw "an anchored record must be private"
+-      validTy p r.params false root
++      unless root == .mutbytes do validTy p r.params false root
+     unique s!"field in '{r.name}'" (r.fields.map (·.name))
+     for f in r.fields do
+       atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params false f.ty)
+@@ -100,14 +100,22 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
+   for n in d.keyParams ++ d.orderParams do
+     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
+   unique "slot name" (d.slots.map (·.name))
++  let mut mutablePositions : List Slot := []
+   for s in d.slots do
+     if let some root := s.ty.scopeRoot? p.records then
+       let some src := s.loanFrom | throw s!"scoped record '{s.name}' must name its shared view"
+       let some parent := d.slots.find? (·.name == src) | throw s!"unknown scoped view '{src}'"
+-      unless parent.ty == .ref root do throw s!"scoped record '{s.name}' needs ref<{root.spelling}>"
++      let view := if root == .mutbytes then Ty.mutbytes else .ref root
++      unless parent.ty == view do throw s!"scoped record '{s.name}' needs {view.spelling}"
+       if d.args.any (·.name == s.name) then
+         unless d.args.any (fun arg => arg.name == src && arg.live) && d.yes.contains src && d.no.contains src do
+           throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
++        if root == .mutbytes then
++          let overlaps := mutablePositions.any fun a => a.loanFrom == s.loanFrom &&
++            ((a.live && s.live) || (d.liveOnExit true a && d.liveOnExit true s) ||
++              (d.liveOnExit false a && d.liveOnExit false s))
++          if overlaps then throw "simultaneously live mutable positions require distinct descriptors"
++          mutablePositions := s :: mutablePositions
+   for a in d.args do
+     if (a.ty.scopeRoot? p.records).isSome then continue
+     if let some src := a.loanFrom then
+@@ -709,6 +717,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+     if let some root := (slotAt d dst).loanFrom then
+       let parent ← slotIndex d root
+       read parent
++      if (slotAt d dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
++        throw "mutable record position requires sole access to its descriptor"
+       pure (moved.set! dst (.borrowed parent))
+     else pure (mark moved dst true)
+   | .unpack src fields => unchanged do
+@@ -758,11 +768,21 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+     let callee ← findProc p name
+     let mut yes := s
+     let mut no := s
+-    for (actual, formal) in args.zip callee.args do
++    let bindings := args.zip callee.args
++    for (actual, formal) in bindings do
+       requireState d s actual formal.live
++      if formal.ty == .mutbytes then
++        let passed := bindings.filterMap fun (index, arg) =>
++          if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some index else none
++        unless ScopedRecords.coversMutableLoans s actual passed do
++          throw "mutable byte call would bypass a live record position"
+       if let some source := formal.loanFrom then
+         let parent := args[← slotIndex callee source]!
+         if (formal.ty.scopeRoot? p.records).isSome then
++          if formal.ty.scopeRoot? p.records == some .mutbytes then
++            let position ← slotIndex callee source
++            if windows.any (·.position == position) then
++              throw "mutable record position requires the whole named descriptor"
+           let some root := (slotAt d actual).loanFrom | throw "scoped actual must name its view"
+           unless (← slotIndex d root) == parent do throw "scoped record belongs to a different view"
+           if formal.live then ScopedRecords.checkSource s[actual]! parent
+diff --git a/core/Vive/Values/ScopedRecords.lean b/core/Vive/Values/ScopedRecords.lean
+index a20ae365d..2caf64de2 100644
+--- a/core/Vive/Values/ScopedRecords.lean
++++ b/core/Vive/Values/ScopedRecords.lean
+@@ -14,6 +14,17 @@ def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
+ 
+ namespace ScopedRecords
+ 
++/-- A mutable descriptor crosses a call only with every live position on it. -/
++def coversMutableLoans (state : Array SlotState) (root : Nat) (passed : List Nat) : Bool :=
++  (List.range state.size).all fun i => state[i]! != .borrowed root || passed.contains i
++
++theorem covered_mutable_position {state : Array SlotState} {root i : Nat} {passed : List Nat}
++    (covered : coversMutableLoans state root passed = true) (valid : i < state.size)
++    (held : state[i]! = .borrowed root) : passed.contains i = true := by
++  unfold coversMutableLoans at covered
++  have result := List.all_eq_true.mp covered i (List.mem_range.mpr valid)
++  simpa [held] using result
++
+ /-- Only the same view slot can move or advance an already-live position. -/
+ def checkSource (held : SlotState) (root : Nat) : Result Unit :=
+   if held = .borrowed root then .ok () else .error "scoped record belongs to a different view"

@@ -1,0 +1,31 @@
+{
+  "revision": "dfb5a07254b4f492d77d96bd48e8e8a5b5d12b71",
+  "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "files": [
+    "core/std/byte_copy.vive",
+    "core/std/byte_io.vive",
+    "core/std/int_float.vive",
+    "core/std/structural_keys.vive",
+    "ports/ffmpeg/avutil/ambient64.h",
+    "ports/ffmpeg/avutil/ambient64.vive",
+    "ports/ffmpeg/avutil/decimal.vive",
+    "ports/ffmpeg/movtext/build.py",
+    "ports/ffmpeg/movtext/decode.vive",
+    "ports/ffmpeg/movtext/encode.vive",
+    "ports/ffmpeg/movtext/encoder_frame.vive",
+    "ports/ffmpeg/movtext/encoder_header.vive",
+    "ports/ffmpeg/movtext/encoder_styles.vive",
+    "ports/ffmpeg/movtext/movtext.h",
+    "ports/ffmpeg/movtext/movtext_decode.h",
+    "ports/ffmpeg/movtext/movtext_encoder_frame.h",
+    "ports/ffmpeg/movtext/movtext_encoder_header.h",
+    "ports/ffmpeg/movtext/movtext_encoder_styles.h",
+    "ports/ffmpeg/movtext/movtext_render.h",
+    "ports/ffmpeg/movtext/movtext_tables.h",
+    "ports/ffmpeg/movtext/packet.vive",
+    "ports/ffmpeg/movtext/render.vive",
+    "ports/ffmpeg/movtext/styles.vive",
+    "ports/ffmpeg/movtext/tables.vive"
+  ],
+  "patch": "movtext-ambient-movtext.patch"
+}

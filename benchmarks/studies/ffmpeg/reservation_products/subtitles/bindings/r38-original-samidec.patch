@@ -1,0 +1,47 @@
+--- a/libavcodec/samidec.c
++++ b/libavcodec/samidec.c
+@@ -41,6 +41,9 @@
+     int readorder;
+ } SAMIContext;
+ 
++#if CONFIG_LIBVIVE_SAMI
++#include <sami_decode.h>
++#else
+ static int sami_paragraph_to_ass(AVCodecContext *avctx, const char *src)
+ {
+     SAMIContext *sami = avctx->priv_data;
+@@ -145,13 +148,17 @@
+         if (ret < 0)
+             return ret;
+         // TODO: pass escaped sami->encoded_source.str as source
+-        ret = ff_ass_add_rect(sub, sami->full.str, sami->readorder++, 0, NULL, NULL);
++        int order = sami->readorder;
++        sami->readorder = (unsigned)order + 1;
++        ret = ff_ass_add_rect(sub, sami->full.str, order, 0, NULL, NULL);
+         if (ret < 0)
+             return ret;
+     }
+     *got_sub_ptr = sub->num_rects > 0;
+     return avpkt->size;
+ }
++
++#endif
+ 
+ static av_cold int sami_init(AVCodecContext *avctx)
+ {
+@@ -175,12 +182,15 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_SAMI
+ static av_cold void sami_flush(AVCodecContext *avctx)
+ {
+     SAMIContext *sami = avctx->priv_data;
+     if (!(avctx->flags2 & AV_CODEC_FLAG2_RO_FLUSH_NOOP))
+         sami->readorder = 0;
+ }
++
++#endif
+ 
+ const FFCodec ff_sami_decoder = {
+     .p.name         = "sami",

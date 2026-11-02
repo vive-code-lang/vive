@@ -1,0 +1,127 @@
+--- a/libavcodec/srtenc.c
++++ b/libavcodec/srtenc.c
+@@ -27,6 +27,9 @@
+ #include "ass_split.h"
+ #include "ass.h"
+ #include "codec_internal.h"
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++#include <subtitle_text.h>
++#endif
+ 
+ 
+ #define SRT_STACK_SIZE 64
+@@ -51,10 +54,18 @@
+ 
+ static int srt_stack_push(SRTContext *s, const char c)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    uint64_t next;
++    if (!vive_subtitle_tag_push((uint8_t *)s->stack, sizeof(s->stack), s->stack_ptr, c, &next))
++        return -1;
++    s->stack_ptr = next;
++    return 0;
++#else
+     if (s->stack_ptr >= SRT_STACK_SIZE)
+         return -1;
+     s->stack[s->stack_ptr++] = c;
+     return 0;
++#endif
+ }
+ 
+ static char srt_stack_pop(SRTContext *s)
+@@ -64,6 +75,7 @@
+     return s->stack[--s->stack_ptr];
+ }
+ 
++#if !CONFIG_LIBVIVE_SUBTITLE_TEXT
+ static int srt_stack_find(SRTContext *s, const char c)
+ {
+     int i;
+@@ -73,6 +85,8 @@
+     return i;
+ }
+ 
++#endif
++
+ static void srt_close_tag(SRTContext *s, char tag)
+ {
+     srt_print(s, "</%c%s>", tag, tag == 'f' ? "ont" : "");
+@@ -81,9 +95,16 @@
+ static void srt_stack_push_pop(SRTContext *s, const char c, int close)
+ {
+     if (close) {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++        uint64_t stop;
++        if (!vive_subtitle_tag_stop((const uint8_t *)s->stack, sizeof(s->stack), s->stack_ptr, c, &stop))
++            return;
++        int i = stop;
++#else
+         int i = c ? srt_stack_find(s, c) : 0;
+         if (i < 0)
+             return;
++#endif
+         while (s->stack_ptr != i)
+             srt_close_tag(s, srt_stack_pop(s));
+     } else if (srt_stack_push(s, c) < 0)
+@@ -92,6 +113,31 @@
+ 
+ static void srt_style_apply(SRTContext *s, const char *style)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    ASSStyle *st = ff_ass_style_get(s->ass_ctx, style);
++    if (!st) return;
++    const char *face = st->font_name ? st->font_name : "";
++    uint64_t flags, rgb;
++    if (!vive_subtitle_srt_style((const uint8_t *)face, strlen(face), st->font_name != NULL,
++                                 st->font_size, st->primary_color, st->bold, st->italic,
++                                 st->underline, st->alignment, &flags, &rgb))
++        return;
++    if (flags & 7) {
++        srt_print(s, "<font");
++        if (flags & 1) srt_print(s, " face=\"%s\"", face);
++        if (flags & 2) srt_print(s, " size=\"%d\"", st->font_size);
++        if (flags & 4) srt_print(s, " color=\"#%06x\"", (unsigned)rgb);
++        srt_print(s, ">");
++        srt_stack_push(s, 'f');
++    }
++    if (flags & 8)  { srt_print(s, "<b>"); srt_stack_push(s, 'b'); }
++    if (flags & 16) { srt_print(s, "<i>"); srt_stack_push(s, 'i'); }
++    if (flags & 32) { srt_print(s, "<u>"); srt_stack_push(s, 'u'); }
++    if (flags & 64) {
++        srt_print(s, "{\\an%d}", st->alignment);
++        s->alignment_applied = 1;
++    }
++#else
+     ASSStyle *st = ff_ass_style_get(s->ass_ctx, style);
+     if (st) {
+         int c = st->primary_color & 0xFFFFFF;
+@@ -126,6 +172,7 @@
+             s->alignment_applied = 1;
+         }
+     }
++#endif
+ }
+ 
+ 
+@@ -157,12 +204,21 @@
+ 
+ static void srt_color_cb(void *priv, unsigned int color, unsigned int color_id)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    uint64_t action, rgb;
++    if (!vive_subtitle_srt_color(color, color_id, &action, &rgb) || !action)
++        return;
++    srt_stack_push_pop(priv, 'f', action == 1);
++    if (action == 2)
++        srt_print(priv, "<font color=\"#%06x\">", (unsigned)rgb);
++#else
+     if (color_id > 1)
+         return;
+     srt_stack_push_pop(priv, 'f', color == 0xFFFFFFFF);
+     if (color != 0xFFFFFFFF)
+         srt_print(priv, "<font color=\"#%06x\">",
+               (color & 0xFF0000) >> 16 | color & 0xFF00 | (color & 0xFF) << 16);
++#endif
+ }
+ 
+ static void srt_font_name_cb(void *priv, const char *name)

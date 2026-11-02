@@ -1,0 +1,1132 @@
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -80,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/structural_keys.vive
++++ b/core/std/structural_keys.vive
+@@ -105,79 +105,9 @@
+   return ok
+ end
+ 
+-# Both hash modes call these stages in order. The compiler binds fold_word
+-# to the owning or borrowed fold for the concrete key type.
+-private proc structural_hash_pipeline in key:word result:word ok = err =
+-  call hash_seed result -> fold fold
+-fold:
+-  call fold_word key result -> finish finish
+-finish:
+-  call hash_finish result -> done done
+-done:
+-  return ok
+-end
+-
+ # Three-way order: less = 0, equal = 1, greater = 2.
+ proc compare_word in left:word right:word order:word ok = err =
+   value.cmp order left right
+-  return ok
+-end
+-
+-# Octet keys widen exactly. Owning and borrowed operations feed the same
+-# word fold, equality and ordering used by the existing structural keys.
+-proc fold_u8 in key:u8 state:word ok = err =
+-  locals value:word
+-  u8.to_word value key
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc fold_ref_u8 in key:ref<u8> state:word ok = err =
+-  locals byte:u8 value:word
+-  ref.u8 byte key
+-  u8.to_word value byte
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc equal_u8 in left:u8 right:u8 ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call equal_word a b ?
+-  return ok
+-end
+-
+-proc compare_u8 in left:u8 right:u8 order:word ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call compare_word a b order ?
+-  return ok
+-end
+-
+-proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call equal_word a b -> same different
+-same:
+-  set order 1
+-  return ok
+-different:
+-  set order 0
+-  return ok
+-end
+-
+-proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call compare_word a b order ?
+   return ok
+ end
+ 
+@@ -232,7 +162,7 @@
+   add i i 1
+   jump next
+ different:
+-  select.lt order a b 0 2
++  value.cmp order a b
+   return ok
+ lengths:
+   ref.len n left
+--- /dev/null
++++ b/ports/ffmpeg/movtext/build.py
+@@ -0,0 +1,39 @@
++"""Build the checked 3GPP Timed Text wire routines for the original registered codecs."""
++from pathlib import Path
++import shutil
++import subprocess
++
++HERE = Path(__file__).resolve().parent
++MODULES = {
++    'packet': ('packet', 'box', 'character', 'positions'),
++    'styles': ('defaults', 'font', 'style_count', 'style', 'modifier'),
++    'decode': ('decode_frame',),
++    'render': ('render',),
++    'encode': ('write_header', 'write_pair', 'write_style', 'write_defaults', 'write_font',
++               'write_text_length', 'changed_style', 'style_flag', 'highlight'),
++}
++DECODER = tuple('movtext_' + name for name in ('decode_frame', 'render', *MODULES['styles']))
++ENCODER = tuple('movtext_' + name for name in ('positions', *MODULES['encode']))
++OPTIONS = ('--enable-decoder=movtext', '--enable-encoder=movtext')
++
++
++def library(out, native, cc, runtime, flags=(), source=HERE):
++    out.mkdir(parents=True, exist_ok=True)
++    for header in ('movtext.h', 'movtext_decode.h', 'movtext_render.h'):
++        shutil.copyfile(source / header, out / header)
++    objects = []
++    for module, names in MODULES.items():
++        roots = ['movtext_' + name for name in names]
++        exports = [arg for root in roots for arg in (root, 'vive_' + root)]
++        path = source / (module + '.vive')
++        trust = ['--trust-foreign-module', path] if module in ('decode', 'render') else []
++        includes = ['-include', out / 'movtext.h'] if trust else []
++        subprocess.run([native, 'export-many', path, out, *exports, *trust], check=True)
++        for root in roots:
++            obj = out / (root + '.o')
++            subprocess.run([cc, '-O3', '-std=c11', '-fPIC', '-I', runtime, *includes, *flags, '-c',
++                            out / ('vive_' + root + '.c'), '-o', obj], check=True)
++            objects.append(obj)
++    archive = out / 'libvive_movtext.a'
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
++    return archive
+--- /dev/null
++++ b/ports/ffmpeg/movtext/decode.vive
+@@ -0,0 +1,88 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import packet.vive
++
++# Before text rendering the native print buffer contains only its inline storage.
++# Rendering can allocate. From that point the cue owns its finalization.
++resource MovTextCue job:word
++
++private foreign trusted nounwind proc begin c ff_vive_mtd_begin in job:word entries:word flags:word ok = err =
++private foreign trusted nounwind proc style_box c ff_vive_mtd_style in job:word payload:word next:word ok = err =
++private foreign trusted nounwind proc highlight_box c ff_vive_mtd_highlight in job:word payload:word next:word ok = err =
++private foreign trusted nounwind proc color_box c ff_vive_mtd_color in job:word payload:word next:word ok = err =
++private foreign trusted nounwind proc wrap_box c ff_vive_mtd_wrap in job:word payload:word next:word ok = err =
++private foreign trusted nounwind proc bad_box c ff_vive_mtd_bad_box in job:word ok = err =
++private foreign trusted nounwind proc render_text c ff_vive_mtd_render in job:word start:word end:word ok = err =
++private foreign trusted nounwind proc clear_styles c ff_vive_mtd_clear in job:word ok = err =
++private foreign trusted nounwind proc read_order c ff_vive_mtd_order in job:word order?:word ok = order err =
++private foreign trusted nounwind proc add_rect c ff_vive_mtd_add in job:word order:word next:word result?:word ok = result err =
++private foreign trusted nounwind proc finalize c ff_vive_mtd_finalize in job:word ok - err -
++private foreign trusted nounwind proc rectangle_count c ff_vive_mtd_rects in job:word count?:word ok = count err =
++private foreign trusted nounwind proc got c ff_vive_mtd_got in job:word present:word ok = err =
++
++private proc render in job:word end:word cue?:MovTextCue ok = cue err =
++  locals owner:word
++  set owner job
++  pack cue owner
++  call render_text job 2 end -> done failed
++done: return ok
++failed: call close cue ?
++  return err
++end
++
++private proc close in cue:MovTextCue ok - err -
++  locals job:word
++  unpack cue job
++  call finalize job ?
++  return ok
++end
++
++proc movtext_decode_frame in job:word src:bytes consumed?:word ok = consumed err =
++  locals present?:word end?:word size:word at:word remaining:word kind?:word payload?:word next?:word cue?:MovTextCue order?:word successor:word result?:word negative:word count?:word flag:word
++  call movtext_packet src present end ?
++  eq present 0 -> empty start
++empty: set consumed 0
++  return ok
++start: bytes.len size src
++  call begin job 0 0 ?
++  set at end
++box: sub remaining size at
++  lt remaining 8 -> text parse
++parse: call movtext_box src at kind payload next else invalid
++  eq kind 1 -> style try_highlight
++try_highlight: eq kind 2 -> highlight try_color
++try_color: eq kind 3 -> color try_wrap
++try_wrap: eq kind 4 -> wrap advance
++style: call style_box job payload next ?
++  jump advance
++highlight: call highlight_box job payload next ?
++  jump advance
++color: call color_box job payload next ?
++  jump advance
++wrap: call wrap_box job payload next ?
++advance: set at next
++  drop kind
++  drop payload
++  drop next
++  jump box
++invalid: call bad_box job ?
++  return err
++text: call render job end cue ?
++  eq end size -> publish modifiers
++modifiers: call clear_styles job else unwind
++publish: call read_order job order else unwind
++  add successor order 1
++  and successor successor 0xffffffff
++  call add_rect job order successor result else unwind
++  call close cue ?
++  shr negative result 63
++  eq negative 0 -> rectangles failure
++failure: set consumed result
++  return ok
++rectangles: call rectangle_count job count ?
++  select.eq flag count 0 0 1
++  call got job flag ?
++  set consumed size
++  return ok
++unwind: call close cue ?
++  return err
++end
+--- /dev/null
++++ b/ports/ffmpeg/movtext/encode.vive
+@@ -0,0 +1,104 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# These writers only publish their FFmpeg stack buffer through AVBPrint after
++# success. The eight-byte type and size prefix belongs to the atom itself.
++proc movtext_write_header in dst:mutbytes count:word tag:word size:word ok = err =
++  bytes.write dst 0 u32be size ?
++  bytes.write dst 4 u32be tag ?
++  bytes.write dst 8 u16be count ?
++  return ok
++end
++
++proc movtext_write_pair in dst:mutbytes tag:word value:word ok = err =
++  bytes.write dst 0 u32be 12 ?
++  bytes.write dst 4 u32be tag ?
++  bytes.write dst 8 u32be value ?
++  return ok
++end
++
++proc movtext_write_style in dst:mutbytes at:word start:word stop:word font:word flags:word size:word color:word ok = err =
++  locals pos:word
++  bytes.write dst at u16be start ?
++  add pos at 2
++  bytes.write dst pos u16be stop ?
++  add pos pos 2
++  bytes.write dst pos u16be font ?
++  add pos pos 2
++  bytes.write dst pos u8 flags ?
++  add pos pos 1
++  bytes.write dst pos u8 size ?
++  add pos pos 1
++  bytes.write dst pos u32be color ?
++  return ok
++end
++
++proc movtext_write_defaults in dst:mutbytes back:word start:word stop:word font:word flags:word size:word color:word ok = err =
++  bytes.write dst 0 u32be 0 ?
++  bytes.write dst 4 u16be 0x01ff ?
++  bytes.write dst 6 u32be back ?
++  bytes.write dst 10 u64be 0 ?
++  call movtext_write_style dst 18 start stop font flags size color ?
++  return ok
++end
++
++proc movtext_write_font in dst:mutbytes id:word length:word ok = err =
++  bytes.write dst 0 u16be id ?
++  bytes.write dst 2 u8 length ?
++  return ok
++end
++
++# The native writer rejects events over 65535 text bytes before publication.
++proc movtext_write_text_length in dst:mutbytes length:word ok = err =
++  le length 65535 ?
++  bytes.write dst 0 u16be length ?
++  return ok
++end
++
++proc movtext_changed_style in start:word pos:word current:word default_key:word action?:word ok = action err =
++  eq start pos -> same compare
++compare: eq current default_key -> reset append
++same: set action 0
++  return ok
++reset: set action 1
++  return ok
++append: set action 2
++  return ok
++end
++
++proc movtext_style_flag in c:word flag?:word ok = flag err =
++  eq c 98 -> bold next
++next: eq c 105 -> italic last
++last: select.eq flag c 117 4 0
++  return ok
++bold: set flag 1
++  return ok
++italic: set flag 2
++  return ok
++end
++
++# Timed text admits one highlight per sample. The first secondary change
++# opens it; later changes at a different text position extend its end.
++proc movtext_highlight in flags:word pos:word start:word stop:word stored:word primary:word value:word alpha:word next_flags?:word next_start?:word next_stop?:word color?:word ok = next_flags next_start next_stop color err =
++  locals old:word bit:word tint:word
++  set next_flags flags
++  set next_start start
++  set next_stop stop
++  and bit flags 4
++  select.eq old bit 0 primary stored
++  set color old
++  and bit flags 2
++  eq bit 0 -> open same
++same: eq start pos -> open close
++close: set next_stop pos
++  return ok
++open: or next_flags flags 6
++  set next_start pos
++  eq alpha 0 -> rgb opacity
++rgb: and tint old 255
++  or color value tint
++  return ok
++opacity: and tint old 0xffffff00
++  or color tint value
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/movtext/movtext.h
+@@ -0,0 +1,50 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MOVTEXT_H
++#define VIVE_MOVTEXT_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_movtext_decode_frame(uint64_t, const uint8_t *, size_t, uint64_t *);
++bool vive_movtext_render(uint64_t, const uint8_t *, size_t, uint8_t *, size_t);
++bool ff_vive_mtr_state(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *,
++                       uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_mtr_style(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_mtr_font(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_mtr_print(uint64_t, uint64_t);
++bool ff_vive_mtr_print_name(uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_mtr_data(uint64_t, uint64_t, uint64_t);
++bool ff_vive_mtr_bad(uint64_t);
++bool ff_vive_mtd_begin(uint64_t job, uint64_t entries, uint64_t flags);
++bool ff_vive_mtd_style(uint64_t job, uint64_t payload, uint64_t next);
++bool ff_vive_mtd_highlight(uint64_t job, uint64_t payload, uint64_t next);
++bool ff_vive_mtd_color(uint64_t job, uint64_t payload, uint64_t next);
++bool ff_vive_mtd_wrap(uint64_t job, uint64_t payload, uint64_t next);
++bool ff_vive_mtd_bad_box(uint64_t job);
++bool ff_vive_mtd_render(uint64_t job, uint64_t start, uint64_t end);
++bool ff_vive_mtd_clear(uint64_t job);
++bool ff_vive_mtd_order(uint64_t job, uint64_t *order);
++bool ff_vive_mtd_add(uint64_t job, uint64_t order, uint64_t next, uint64_t *result);
++bool ff_vive_mtd_finalize(uint64_t job);
++bool ff_vive_mtd_rects(uint64_t job, uint64_t *count);
++bool ff_vive_mtd_got(uint64_t job, uint64_t present);
++
++bool vive_movtext_packet(const uint8_t *, size_t, uint64_t *, uint64_t *);
++bool vive_movtext_box(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_movtext_character(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_movtext_positions(const uint8_t *, size_t, uint64_t *);
++bool vive_movtext_defaults(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_movtext_font(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_movtext_style_count(const uint8_t *, size_t, uint64_t *);
++bool vive_movtext_style(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_movtext_modifier(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_movtext_write_header(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
++bool vive_movtext_write_pair(uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_movtext_write_style(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_movtext_write_defaults(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_movtext_write_font(uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_movtext_write_text_length(uint8_t *, size_t, uint64_t);
++bool vive_movtext_changed_style(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_movtext_style_flag(uint64_t, uint64_t *);
++bool vive_movtext_highlight(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/movtext/movtext_decode.h
+@@ -0,0 +1,126 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <movtext_render.h>
++
++typedef struct {
++    AVCodecContext *avctx;
++    AVSubtitle *sub;
++    int *got;
++    const AVPacket *packet;
++    AVBPrint text;
++} MovTextFrame;
++
++bool ff_vive_mtd_begin(uint64_t job, uint64_t entries, uint64_t flags)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    MovTextContext *m = frame->avctx->priv_data;
++    mov_text_cleanup(m);
++    m->style_entries = entries;
++    m->box_flags = flags;
++    av_bprint_init(&frame->text, 0, AV_BPRINT_SIZE_UNLIMITED);
++    return true;
++}
++
++bool ff_vive_mtd_style(uint64_t job, uint64_t payload, uint64_t next)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    decode_styl(frame->packet->data + payload, frame->avctx->priv_data, next - payload);
++    return true;
++}
++
++bool ff_vive_mtd_highlight(uint64_t job, uint64_t payload, uint64_t next)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    decode_hlit(frame->packet->data + payload, frame->avctx->priv_data, next - payload);
++    return true;
++}
++
++bool ff_vive_mtd_color(uint64_t job, uint64_t payload, uint64_t next)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    decode_hclr(frame->packet->data + payload, frame->avctx->priv_data, next - payload);
++    return true;
++}
++
++bool ff_vive_mtd_wrap(uint64_t job, uint64_t payload, uint64_t next)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    decode_twrp(frame->packet->data + payload, frame->avctx->priv_data, next - payload);
++    return true;
++}
++
++bool ff_vive_mtd_bad_box(uint64_t job)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    av_log(frame->avctx, AV_LOG_ERROR, "tsmb_size invalid\n");
++    return true;
++}
++
++bool ff_vive_mtd_render(uint64_t job, uint64_t start, uint64_t end)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    MovTextRender render;
++    render.codec = frame->avctx;
++    render.out = &frame->text;
++    render.data = frame->packet->data + start;
++    return vive_movtext_render((uintptr_t)&render, render.data, end - start,
++                               render.tag, sizeof(render.tag));
++}
++
++bool ff_vive_mtd_clear(uint64_t job)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    mov_text_cleanup(frame->avctx->priv_data);
++    return true;
++}
++
++bool ff_vive_mtd_order(uint64_t job, uint64_t *order)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    MovTextContext *m = frame->avctx->priv_data;
++    *order = (uint32_t)m->readorder;
++    return true;
++}
++
++bool ff_vive_mtd_add(uint64_t job, uint64_t order, uint64_t next, uint64_t *result)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    MovTextContext *m = frame->avctx->priv_data;
++    m->readorder = (int32_t)next;
++    *result = (int64_t)ff_ass_add_rect(frame->sub, frame->text.str, (int32_t)order, 0, NULL, NULL);
++    return true;
++}
++
++bool ff_vive_mtd_finalize(uint64_t job)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    av_bprint_finalize(&frame->text, NULL);
++    return true;
++}
++
++bool ff_vive_mtd_rects(uint64_t job, uint64_t *count)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    *count = frame->sub->num_rects;
++    return true;
++}
++
++bool ff_vive_mtd_got(uint64_t job, uint64_t present)
++{
++    MovTextFrame *frame = (void *)(uintptr_t)job;
++    *frame->got = present;
++    return true;
++}
++
++static int mov_text_decode_frame(AVCodecContext *avctx, AVSubtitle *sub,
++                                 int *got_sub_ptr, const AVPacket *packet)
++{
++    MovTextFrame frame;
++    uint64_t consumed;
++    frame.avctx = avctx;
++    frame.sub = sub;
++    frame.got = got_sub_ptr;
++    frame.packet = packet;
++    if (!packet->data || !vive_movtext_decode_frame((uintptr_t)&frame, packet->data, packet->size, &consumed))
++        return AVERROR_INVALIDDATA;
++    return (int)consumed;
++}
+--- /dev/null
++++ b/ports/ffmpeg/movtext/movtext_render.h
+@@ -0,0 +1,83 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <movtext.h>
++
++typedef struct {
++    AVCodecContext *codec;
++    AVBPrint *out;
++    const uint8_t *data;
++    uint8_t tag[48];
++} MovTextRender;
++
++static uint64_t mov_text_render_style(const StyleBox *style)
++{
++    unsigned flags = style->bold | style->italic << 1 | style->underline << 2;
++    return (uint64_t)style->font_id << 48 | (uint64_t)flags << 40 |
++           (uint64_t)style->fontsize << 32 | (uint32_t)style->color << 8 | style->alpha;
++}
++
++bool ff_vive_mtr_state(uint64_t job, uint64_t *flags, uint64_t *styles,
++                       uint64_t *fonts, uint64_t *base, uint64_t *begin,
++                       uint64_t *end, uint64_t *tint, uint64_t *wrap)
++{
++    MovTextRender *r = (void *)(uintptr_t)job;
++    MovTextContext *m = r->codec->priv_data;
++    *flags = m->box_flags;
++    *styles = m->style_entries;
++    *fonts = m->ftab_entries;
++    *base = mov_text_render_style(&m->d.style);
++    *begin = m->h.hlit_start;
++    *end = m->h.hlit_end;
++    *tint = m->c.hlit_color[2] << 16 | m->c.hlit_color[1] << 8 | m->c.hlit_color[0];
++    *wrap = m->w.wrap_flag;
++    return true;
++}
++
++bool ff_vive_mtr_style(uint64_t job, uint64_t index, uint64_t *first,
++                       uint64_t *last, uint64_t *key)
++{
++    MovTextRender *r = (void *)(uintptr_t)job;
++    MovTextContext *m = r->codec->priv_data;
++    const StyleBox *style = &m->s[index];
++    *first = style->start;
++    *last = style->end;
++    *key = mov_text_render_style(style);
++    return true;
++}
++
++bool ff_vive_mtr_font(uint64_t job, uint64_t index, uint64_t *id, uint64_t *name)
++{
++    MovTextRender *r = (void *)(uintptr_t)job;
++    MovTextContext *m = r->codec->priv_data;
++    *id = m->ftab[index].font_id;
++    *name = (uintptr_t)m->ftab[index].font;
++    return true;
++}
++
++bool ff_vive_mtr_print(uint64_t job, uint64_t size)
++{
++    MovTextRender *r = (void *)(uintptr_t)job;
++    av_bprintf(r->out, "%.*s", (int)size, (const char *)r->tag);
++    return true;
++}
++
++bool ff_vive_mtr_print_name(uint64_t job, uint64_t name, uint64_t prefix, uint64_t suffix)
++{
++    MovTextRender *r = (void *)(uintptr_t)job;
++    av_bprintf(r->out, "%.*s%s%.*s", (int)prefix, (const char *)r->tag,
++               (const char *)(uintptr_t)name, (int)suffix, (const char *)r->tag + prefix);
++    return true;
++}
++
++bool ff_vive_mtr_data(uint64_t job, uint64_t at, uint64_t width)
++{
++    MovTextRender *r = (void *)(uintptr_t)job;
++    av_bprint_append_data(r->out, (const char *)r->data + at, width);
++    return true;
++}
++
++bool ff_vive_mtr_bad(uint64_t job)
++{
++    MovTextRender *r = (void *)(uintptr_t)job;
++    av_log(r->codec, AV_LOG_ERROR, "invalid UTF-8 byte in subtitle\n");
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/movtext/packet.vive
+@@ -0,0 +1,145 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# A zero-length two-byte sample terminates the preceding subtitle. Longer
++# truncated text is consumed up to the packet end, as the native decoder does.
++proc movtext_packet in src:bytes present?:word text_end?:word ok = present text_end err =
++  locals size:word length:word stop:word
++  bytes.len size src
++  bytes.read length src 0 u16be ?
++  eq size 2 -> terminal text
++terminal: eq length 0 ?
++  set present 0
++  set text_end 2
++  return ok
++text: add stop length 2
++  select.lt text_end size stop size stop
++  set present 1
++  return ok
++end
++
++# A truncated header or payload terminates modifier traversal. A declared
++# size smaller than its own header is an invalid packet, including size zero.
++proc movtext_box in src:bytes at:word kind?:word payload?:word next?:word ok = kind payload next err =
++  locals size:word available:word length:word tag:word width:word pos:word need:word code:word
++  bytes.len size src
++  le at size ?
++  sub available size at
++  lt available 8 -> stop header
++header: bytes.read length src at u32be ?
++  add pos at 4
++  bytes.read tag src pos u32be ?
++  set width 8
++  eq length 1 -> extended bounded
++extended: lt available 16 -> stop wide
++wide: add pos at 8
++  bytes.read length src pos u64be ?
++  set width 16
++bounded: le width length ?
++  lt available length -> stop classify
++classify: add payload at width
++  add next at length
++  eq tag 0x7374796c -> styl highlight
++highlight: eq tag 0x686c6974 -> hlit color
++color: eq tag 0x68636c72 -> hclr wrap
++wrap: eq tag 0x74777270 -> twrp unknown
++styl: set need 2
++  set code 1
++  jump test
++hlit: set need 4
++  set code 2
++  jump test
++hclr: set need 4
++  set code 3
++  jump test
++twrp: set need 1
++  set code 4
++test: sub available length width
++  lt available need -> unknown recognized
++recognized: set kind code
++  return ok
++unknown: set kind 0
++  return ok
++stop: set kind 0
++  set payload size
++  set next size
++  return ok
++end
++
++# FFmpeg accepts historic multibyte UTF-8 leads through 0xfd. The decoder
++# logs one malformed byte and advances by one when a continuation is missing.
++proc movtext_character in src:bytes at:word width?:word action?:word ok = width action err =
++  locals c:word step:word pos:word end:word digit:word
++  bytes.load c src at ?
++  eq c 13 -> cr lf_test
++lf_test: eq c 10 -> lf ascii
++ascii: lt c 128 -> single high
++high: lt c 192 -> invalid two
++two: lt c 224 -> pair three
++three: lt c 240 -> triple four
++four: lt c 248 -> quad five
++five: lt c 252 -> penta six
++six: lt c 254 -> hexa invalid
++pair: set step 2
++  jump start
++triple: set step 3
++  jump start
++quad: set step 4
++  jump start
++penta: set step 5
++  jump start
++hexa: set step 6
++start: add end at step
++  add pos at 1
++more: eq pos end -> valid read
++read: bytes.load digit src pos else invalid
++  and digit digit 0xc0
++  eq digit 0x80 -> advance invalid
++advance: add pos pos 1
++  jump more
++valid: set width step
++  set action 0
++  return ok
++single: set width 1
++  set action 0
++  return ok
++cr: set width 1
++  set action 1
++  return ok
++lf: set width 1
++  set action 2
++  return ok
++invalid: set width 1
++  set action 3
++  return ok
++end
++
++# The encoder counts lead widths without checking continuation bytes. An
++# invalid lead makes its caller fall back to byte positions for the whole run.
++proc movtext_positions in src:bytes length?:word ok = length err =
++  locals size:word pos:word count:word c:word step:word
++  bytes.len size src
++  set pos 0
++  set count 0
++scan: lt pos size -> read done
++read: bytes.load c src pos ?
++  lt c 128 -> one lower
++lower: lt c 192 -> fallback two
++two: lt c 224 -> pair three
++three: lt c 240 -> triple four
++four: lt c 248 -> quad fallback
++one: set step 1
++  jump add
++pair: set step 2
++  jump add
++triple: set step 3
++  jump add
++quad: set step 4
++add: add pos pos step
++  add count count 1
++  jump scan
++fallback: set length size
++  return ok
++done: set length count
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/movtext/render.vive
+@@ -0,0 +1,234 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import packet.vive
++import ../../../core/std/byte_copy.vive
++import ../avutil/decimal.vive
++
++private foreign trusted nounwind proc state c ff_vive_mtr_state in job:word flags?:word styles?:word fonts?:word base?:word begin?:word end?:word tint?:word wrap?:word ok = flags styles fonts base begin end tint wrap err =
++private foreign trusted nounwind proc style c ff_vive_mtr_style in job:word i:word first?:word last?:word key?:word ok = first last key err =
++private foreign trusted nounwind proc font c ff_vive_mtr_font in job:word i:word id?:word name?:word ok = id name err =
++private foreign trusted nounwind proc print c ff_vive_mtr_print in job:word n:word ok = err =
++private foreign trusted nounwind proc print_name c ff_vive_mtr_print_name in job:word name:word prefix:word suffix:word ok = err =
++private foreign trusted nounwind proc data c ff_vive_mtr_data in job:word at:word width:word ok = err =
++private foreign trusted nounwind proc bad_utf8 c ff_vive_mtr_bad in job:word ok = err =
++
++private proc put in dst:mutbytes offset:word literal:bytes end?:word ok = end err =
++  locals n:word copied?:word
++  bytes.len n literal
++  call byte_copy literal dst[offset,n] copied ?
++  add end offset copied
++  return ok
++end
++
++# Each ASS tag is sent to AVBPrint as one format operation, preserving its
++# original room, allocation and truncation behavior at the tag boundary.
++private proc literal in job:word dst:mutbytes value:bytes ok = err =
++  locals end?:word
++  call put dst 0 value end ?
++  call print job end ?
++  return ok
++end
++
++private proc decimal_tag in job:word dst:mutbytes prefix:bytes value:word ok = err =
++  locals at?:word digits?:word end?:word
++  call put dst 0 prefix at ?
++  call ff_decimal dst at value 0 digits ?
++  call put dst digits "}" end ?
++  call print job end ?
++  return ok
++end
++
++# Uppercase variable width for ASS colors, uppercase two digits for alpha,
++# lowercase six digits for the stored three-byte highlight color.
++private proc hex in dst:mutbytes offset:word value:word width:word letter:word end?:word ok = end err =
++  locals size:word rest:word limit:word cursor:word digit:word c:word
++  set size 1
++  set rest value
++count: shr rest rest 4
++  eq rest 0 -> pad grow
++grow: add size size 1
++  jump count
++pad: select.lt size size width width size
++  add limit offset size
++  set cursor limit
++  set rest value
++fill: sub cursor cursor 1
++  and digit rest 15
++  lt digit 10 -> decimal alpha
++decimal: add c digit 48
++  jump write
++alpha: add c digit letter
++write: bytes.write dst cursor u8 c ?
++  shr rest rest 4
++  eq cursor offset -> done fill
++done: set end limit
++  return ok
++end
++
++private proc color_tag in job:word dst:mutbytes prefix:bytes color:word width:word letter:word ok = err =
++  locals at?:word digits?:word end?:word
++  call put dst 0 prefix at ?
++  call hex dst at color width letter digits ?
++  call put dst digits "&}" end ?
++  call print job end ?
++  return ok
++end
++
++private proc reset_highlight in job:word dst:mutbytes current:word base:word ok = err =
++  locals a?:word b?:word c?:word d?:word end?:word
++  call put dst 0 "{\\1c&H" a ?
++  call hex dst a current 1 55 b ?
++  call put dst b "&}{\\2c&H" c ?
++  call hex dst c base 1 55 d ?
++  call put dst d "&}" end ?
++  call print job end ?
++  return ok
++end
++
++private proc flags in job:word dst:mutbytes base:word active:word mask:word shift:word prefix:bytes ok = err =
++  locals differs:word value:word
++  xor differs base active
++  and differs differs mask
++  eq differs 0 -> done tag
++tag: shr value active shift
++  and value value 1
++  call decimal_tag job dst prefix value ?
++done: return ok
++end
++
++private proc face in job:word dst:mutbytes fonts:word id:word ok = err =
++  locals i:word found?:word name?:word prefix?:word suffix?:word
++  set i 0
++next: lt i fonts -> inspect done
++inspect: call font job i found name ?
++  eq found id -> emit advance
++emit: call put dst 0 "{\\fn" prefix ?
++  call put dst prefix "}" suffix ?
++  call print_name job name prefix 1 ?
++  drop prefix
++  drop suffix
++advance: drop found
++  drop name
++  add i i 1
++  jump next
++done: return ok
++end
++
++private proc start_style in job:word dst:mutbytes base:word active:word fonts:word color:word next?:word ok = next err =
++  locals before:word after:word b:word a:word opacity:word chosen:word
++  shr before base 40
++  shr after active 40
++  call flags job dst before after 1 0 "{\\b" ?
++  call flags job dst before after 2 1 "{\\i" ?
++  call flags job dst before after 4 2 "{\\u" ?
++  shr a active 32
++  and a a 255
++  shr b base 32
++  and b b 255
++  eq a b -> font_size_done size
++size: call decimal_tag job dst "{\\fs" a ?
++font_size_done: shr a active 48
++  shr b base 48
++  eq a b -> color_value name
++name: call face job dst fonts a ?
++color_value: shr a active 8
++  and a a 0xffffff
++  shr b base 8
++  and b b 0xffffff
++  eq a b -> keep_color switch_color
++switch_color: call color_tag job dst "{\\1c&H" a 1 55 ?
++  set chosen a
++  jump alpha_value
++keep_color: set chosen color
++alpha_value: and a active 255
++  and b base 255
++  eq a b -> done change_alpha
++change_alpha: sub opacity 255 a
++  call color_tag job dst "{\\1a&H" opacity 2 55 ?
++done: set next chosen
++  return ok
++end
++
++private proc highlight in job:word dst:mutbytes pos:word begin:word stop:word color_box:word tint:word current:word base:word ok = err =
++  eq pos begin -> enter check_end
++enter: eq color_box 0 -> inverse_color set_color
++inverse_color: call literal job dst "{\\1c&H000000&}{\\2c&HFFFFFF&}" ?
++  jump check_end
++set_color: call color_tag job dst "{\\2c&H" tint 6 87 ?
++check_end: eq pos stop -> leave done
++leave: eq color_box 0 -> reset_both reset_one
++reset_both: call reset_highlight job dst current base ?
++  return ok
++reset_one: call color_tag job dst "{\\2c&H" base 1 55 ?
++done: return ok
++end
++
++proc movtext_render in job:word text:bytes out:mutbytes ok = err =
++  locals length:word at:word pos:word entry:word active:word color:word base_color:word box?:word styles?:word fonts?:word base?:word begin?:word stop?:word tint?:word wrap?:word first?:word last?:word key?:word updated?:word width?:word action?:word value:word
++  bytes.len length text
++  eq length 0 -> done init
++init: call state job box styles fonts base begin stop tint wrap ?
++  shr base_color base 8
++  and base_color base_color 0xffffff
++  set color base_color
++  set entry 0
++  set pos 0
++  set at 0
++  and value box 8
++  eq value 0 -> scan wrapping
++wrapping: eq wrap 1 -> wrap_one wrap_two
++wrap_one: call literal job out "{\\q1}" ?
++  jump scan
++wrap_two: call literal job out "{\\q2}" ?
++scan: lt at length -> style_flag done
++style_flag: and value box 1
++  eq value 0 -> hilit style_entry
++style_entry: lt entry styles -> fetch hilit
++fetch: call style job entry first last key ?
++  eq pos last -> reset start
++reset: call literal job out "{\\r}" ?
++  set color base_color
++  add entry entry 1
++  drop first
++  drop last
++  drop key
++  lt entry styles -> carry hilit
++carry: call style job entry first last key ?
++start: eq pos first -> style_start style_done
++style_start: call start_style job out base key fonts color updated ?
++  set color updated
++  drop updated
++style_done: drop first
++  drop last
++  drop key
++hilit: and value box 2
++  eq value 0 -> character active_highlight
++active_highlight: and active box 4
++  call highlight job out pos begin stop active tint color base_color ?
++character: call movtext_character text at width action ?
++  eq action 3 -> invalid choose
++invalid: call bad_utf8 job ?
++  # The FFmpeg diagnostic can synchronously decode another packet in this
++  # context, releasing the original modifier array before the next character.
++  drop box
++  drop styles
++  drop fonts
++  drop base
++  drop begin
++  drop stop
++  drop tint
++  drop wrap
++  call state job box styles fonts base begin stop tint wrap ?
++  shr base_color base 8
++  and base_color base_color 0xffffff
++choose: eq action 2 -> newline other
++newline: call literal job out "\\N" ?
++  jump advance
++other: eq action 1 -> advance copy
++copy: call data job at width ?
++advance: add at at width
++  add pos pos 1
++  drop width
++  drop action
++  jump scan
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/movtext/styles.vive
+@@ -0,0 +1,109 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++proc movtext_defaults in src:bytes align_in:word align?:word back?:word style?:word fonts?:word ok = align back style fonts err =
++  locals size:word horiz:word vert:word row:word column:word a:word background:word wire:word entries:word
++  bytes.len size src
++  le 40 size ?
++  bytes.load horiz src 4 ?
++  bytes.load vert src 5 ?
++  bytes.read background src 6 u32be ?
++  bytes.read wire src 22 u64be ?
++  bytes.read entries src 38 u16be ?
++  set a align_in
++  eq horiz 255 -> right h0
++h0: eq horiz 0 -> left h1
++h1: eq horiz 1 -> center done
++left: set column 1
++  jump vertical
++center: set column 2
++  jump vertical
++right: set column 3
++vertical: eq vert 255 -> bottom v0
++v0: eq vert 0 -> top v1
++v1: eq vert 1 -> middle done
++top: set row 6
++  jump result
++middle: set row 3
++  jump result
++bottom: set row 0
++result: add a row column
++done: set align a
++  set back background
++  set style wire
++  set fonts entries
++  return ok
++end
++
++# The native parser reserves three header bytes for every font before it
++# debits variable name lengths. This preserves its malformed-table fallback.
++proc movtext_font in src:bytes at:word remaining:word id?:word name?:word length?:word left?:word ok = id name length left err =
++  locals p:word font:word span:word
++  bytes.read font src at u16be ?
++  add p at 2
++  bytes.load span src p ?
++  le span remaining ?
++  set id font
++  add name p 1
++  set length span
++  sub left remaining span
++  return ok
++end
++
++proc movtext_style_count in src:bytes count?:word ok = count err =
++  locals n:word required:word entries:word
++  bytes.read entries src 0 u16be ?
++  bytes.len n src
++  mul required entries 12
++  add required required 2
++  le required n ?
++  set count entries
++  return ok
++end
++
++# Actions are omit, publish and extend the preceding published range.
++proc movtext_style in src:bytes at:word default_key:word prior:word prior_end:word prior_key:word action?:word start?:word stop?:word wire?:word ok = action start stop wire err =
++  locals p:word key:word lo:word hi:word value:word
++  bytes.read lo src at u16be ?
++  add p at 2
++  bytes.read hi src p u16be ?
++  le lo hi ?
++  eq prior 0 -> range order
++order: le prior_end lo ?
++range: set value 0
++  eq lo hi -> omit fields
++fields: add p at 4
++  bytes.read value src p u64be ?
++  # The native decoder compares only bold, italic and underline in the flags.
++  and key value 0xffff07ffffffffff
++  eq key default_key -> omit check_prior
++check_prior: eq prior 0 -> publish position
++position: eq prior_end lo -> compare publish
++compare: eq prior_key key -> merge publish
++omit: set action 0
++  jump done
++publish: set action 1
++  jump done
++merge: set action 2
++done: set start lo
++  set stop hi
++  set wire value
++  return ok
++end
++
++proc movtext_modifier in src:bytes kind:word first?:word second?:word ok = first second err =
++  locals a:word b:word
++  set b 0
++  eq kind 2 -> highlight color
++highlight: bytes.read a src 0 u16be ?
++  bytes.read b src 2 u16be ?
++  jump done
++color: eq kind 3 -> rgba wrap
++rgba: bytes.read a src 0 u32be ?
++  jump done
++wrap: eq kind 4 ?
++  bytes.load a src 0 ?
++done: set first a
++  set second b
++  return ok
++end

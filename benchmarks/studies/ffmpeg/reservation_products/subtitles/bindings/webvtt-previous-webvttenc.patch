@@ -1,0 +1,89 @@
+--- a/libavcodec/webvttenc.c
++++ b/libavcodec/webvttenc.c
+@@ -26,6 +26,9 @@
+ #include "ass_split.h"
+ #include "ass.h"
+ #include "codec_internal.h"
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++#include <subtitle_text.h>
++#endif
+ 
+ #define WEBVTT_STACK_SIZE 64
+ typedef struct {
+@@ -48,10 +51,18 @@
+ 
+ static int webvtt_stack_push(WebVTTContext *s, const char c)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    uint64_t next;
++    if (!vive_subtitle_tag_push((uint8_t *)s->stack, sizeof(s->stack), s->stack_ptr, c, &next))
++        return -1;
++    s->stack_ptr = next;
++    return 0;
++#else
+     if (s->stack_ptr >= WEBVTT_STACK_SIZE)
+         return -1;
+     s->stack[s->stack_ptr++] = c;
+     return 0;
++#endif
+ }
+ 
+ static char webvtt_stack_pop(WebVTTContext *s)
+@@ -61,6 +72,7 @@
+     return s->stack[--s->stack_ptr];
+ }
+ 
++#if !CONFIG_LIBVIVE_SUBTITLE_TEXT
+ static int webvtt_stack_find(WebVTTContext *s, const char c)
+ {
+     int i;
+@@ -70,6 +82,8 @@
+     return i;
+ }
+ 
++#endif
++
+ static void webvtt_close_tag(WebVTTContext *s, char tag)
+ {
+     webvtt_print(s, "</%c>", tag);
+@@ -78,9 +92,16 @@
+ static void webvtt_stack_push_pop(WebVTTContext *s, const char c, int close)
+ {
+     if (close) {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++        uint64_t stop;
++        if (!vive_subtitle_tag_stop((const uint8_t *)s->stack, sizeof(s->stack), s->stack_ptr, c, &stop))
++            return;
++        int i = stop;
++#else
+         int i = c ? webvtt_stack_find(s, c) : 0;
+         if (i < 0)
+             return;
++#endif
+         while (s->stack_ptr != i)
+             webvtt_close_tag(s, webvtt_stack_pop(s));
+     } else if (webvtt_stack_push(s, c) < 0)
+@@ -89,6 +110,15 @@
+ 
+ static void webvtt_style_apply(WebVTTContext *s, const char *style)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    ASSStyle *st = ff_ass_style_get(s->ass_ctx, style);
++    uint64_t flags;
++    if (!st || !vive_subtitle_vtt_style(st->bold, st->italic, st->underline, &flags))
++        return;
++    if (flags & 8)  { webvtt_print(s, "<b>"); webvtt_stack_push(s, 'b'); }
++    if (flags & 16) { webvtt_print(s, "<i>"); webvtt_stack_push(s, 'i'); }
++    if (flags & 32) { webvtt_print(s, "<u>"); webvtt_stack_push(s, 'u'); }
++#else
+     ASSStyle *st = ff_ass_style_get(s->ass_ctx, style);
+     if (st) {
+         if (st->bold != ASS_DEFAULT_BOLD) {
+@@ -104,6 +134,7 @@
+             webvtt_stack_push(s, 'u');
+         }
+     }
++#endif
+ }
+ 
+ static void webvtt_text_cb(void *priv, const char *text, int len)

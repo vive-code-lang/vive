@@ -1,0 +1,21 @@
+{
+  "revision": "3525d9de4d9e9636cd00a1723b3e4294e8fabf75",
+  "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "files": [
+    "core/std/ascii.vive",
+    "core/std/ascii_signed.vive",
+    "core/std/ascii_unsigned.vive",
+    "core/std/byte_copy.vive",
+    "core/std/byte_io.vive",
+    "core/std/byte_ranges.vive",
+    "core/std/byte_search.vive",
+    "core/std/structural_keys.vive",
+    "ports/ffmpeg/html_subtitles/build.py",
+    "ports/ffmpeg/html_subtitles/convert.vive",
+    "ports/ffmpeg/html_subtitles/font.vive",
+    "ports/ffmpeg/html_subtitles/html_service.h",
+    "ports/ffmpeg/html_subtitles/html_subtitles.h",
+    "ports/ffmpeg/subtitles/scan.vive"
+  ],
+  "patch": "html-recovery-html-subtitles.patch"
+}

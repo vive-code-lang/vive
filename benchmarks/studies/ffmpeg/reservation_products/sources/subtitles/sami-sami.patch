@@ -1,0 +1,1042 @@
+--- a/core/std/ascii.vive
++++ b/core/std/ascii.vive
+@@ -16,7 +16,9 @@
+   return ok
+ end
+ 
+-private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
++# Read consecutive decimal digits. On overflow the cursor still advances
++# over every digit, and the value stays at the caller's upper bound.
++proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+   locals pos:word size:word c:word digit:word max_prefix:word last_digit:word n:word large:word
+   bytes.len size src
+   divmod max_prefix last_digit limit 10 ?
+@@ -33,8 +35,7 @@
+ decimal: mul n n 10
+   add n n digit
+   jump advance
+-clamp: eq saturate 0 -> refuse capped
+-capped: set n limit
++clamp: set n limit
+   set large 1
+ advance: add pos pos 1
+   jump loop
+@@ -43,18 +44,4 @@
+   set value n
+   set overflow large
+   return ok
+-refuse: return err
+ end
+-
+-# Consume the entire decimal field and report whether its value exceeded limit.
+-proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+-  call ascii_scan_uint src at limit 1 next value overflow ?
+-  return ok
+-end
+-
+-# Refuse at the first overflowing digit, leaving both outputs vacant.
+-proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
+-  locals overflow?:word
+-  call ascii_scan_uint src at limit 0 next value overflow ?
+-  return ok
+-end
+--- a/core/std/ascii_signed.vive
++++ b/core/std/ascii_signed.vive
+@@ -1,7 +1,8 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import ascii.vive
+ 
+-private proc ascii_radix_digit in byte:word value:word ok = err =
++# Map an ASCII digit or letter to its value in radix 2 through 36.
++proc ascii_radix_digit in byte:word value:word ok = err =
+   locals digit:word folded:word
+   sub digit byte 48
+   lt digit 10 -> decimal letter
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,17 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import storage
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -48,30 +36,27 @@
+   return ok
+ end
+ 
+-# Return the length after removing trailing copies of value.
+-proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+-  locals n:word pos:word repeated:word lanes:word count:word
++# Find three big-endian bytes. Like byte_find, return the length if absent.
++proc byte_find_u24be in src:bytes start:word value:word at?:word ok = at err =
++  locals n:word room:word tail:word prefix:word seek:word hit?:word first:word pair:word
+   bytes.len n src
+-  eq n 0 -> done first
+-first: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> scan done
+-scan: mul repeated value 0x0101010101010101
+-trimmed: set n pos
+-  lt n 8 -> tail wide
+-wide: sub pos n 8
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes repeated
+-  eq lanes 0 -> trimmed partial
+-  # The last byte is the high lane of this little-endian word.
+-partial: clz count lanes
+-  shr count count 3
+-  sub n n count
+-  jump done
+-tail: eq n 0 -> done last
+-last: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> trimmed done
+-done: set used n
++  lt start n else absent
++  sub room n start
++  lt room 3 -> absent width
++width: lt value 0x1000000 else absent
++  and tail value 255
++  shr prefix value 8
++  add seek start 2
++find: call byte_find src seek tail hit ?
++  lt hit n else absent
++  sub first hit 2
++  bytes.read pair src first u16be ?
++  eq pair prefix -> found advance
++advance: add seek hit 1
++  drop hit
++  jump find
++found: set at first
++  return ok
++absent: set at n
+   return ok
+ end
+--- a/core/std/structural_keys.vive
++++ b/core/std/structural_keys.vive
+@@ -105,79 +105,9 @@
+   return ok
+ end
+ 
+-# Both hash modes call these stages in order. The compiler binds fold_word
+-# to the owning or borrowed fold for the concrete key type.
+-private proc structural_hash_pipeline in key:word result:word ok = err =
+-  call hash_seed result -> fold fold
+-fold:
+-  call fold_word key result -> finish finish
+-finish:
+-  call hash_finish result -> done done
+-done:
+-  return ok
+-end
+-
+ # Three-way order: less = 0, equal = 1, greater = 2.
+ proc compare_word in left:word right:word order:word ok = err =
+   value.cmp order left right
+-  return ok
+-end
+-
+-# Octet keys widen exactly. Owning and borrowed operations feed the same
+-# word fold, equality and ordering used by the existing structural keys.
+-proc fold_u8 in key:u8 state:word ok = err =
+-  locals value:word
+-  u8.to_word value key
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc fold_ref_u8 in key:ref<u8> state:word ok = err =
+-  locals byte:u8 value:word
+-  ref.u8 byte key
+-  u8.to_word value byte
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc equal_u8 in left:u8 right:u8 ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call equal_word a b ?
+-  return ok
+-end
+-
+-proc compare_u8 in left:u8 right:u8 order:word ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call compare_word a b order ?
+-  return ok
+-end
+-
+-proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call equal_word a b -> same different
+-same:
+-  set order 1
+-  return ok
+-different:
+-  set order 0
+-  return ok
+-end
+-
+-proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call compare_word a b order ?
+   return ok
+ end
+ 
+@@ -232,7 +162,7 @@
+   add i i 1
+   jump next
+ different:
+-  select.lt order a b 0 2
++  value.cmp order a b
+   return ok
+ lengths:
+   ref.len n left
+--- /dev/null
++++ b/ports/ffmpeg/sami/build.py
+@@ -0,0 +1,34 @@
++"""Link SAMI's two original FFmpeg callers to one checked provider."""
++from pathlib import Path
++import shutil
++import subprocess
++
++HERE = Path(__file__).resolve().parent
++CALLERS = {
++    'libavformat/samidec': ('sami_probe', 'sami_chunk', 'sami_pts'),
++    'libavcodec/samidec': ('sami_open', 'sami_close', 'sami_flush', 'sami_decode', 'sami_render'),
++}
++MODULES = {'format': CALLERS['libavformat/samidec'], 'paragraph': ('sami_paragraph', 'sami_text', 'sami_order'),
++           'decoder': CALLERS['libavcodec/samidec']}
++OPTIONS = ('--enable-demuxer=sami', '--enable-decoder=sami')
++
++
++def library(out, native, cc, runtime, flags=(), source=HERE):
++    out.mkdir(parents=True, exist_ok=True)
++    for header in ('sami.h', 'sami_input.h', 'sami_decode.h'):
++        shutil.copyfile(source / header, out / header)
++    objects = []
++    for module, names in MODULES.items():
++        exports = [arg for name in names for arg in (name, 'vive_' + name)]
++        path = source / (module + '.vive')
++        trust = ['--trust-foreign-module', path] if module == 'decoder' else []
++        subprocess.run([native, 'export-many', path, out, *exports, *trust], check=True)
++        includes = ['-include', out / 'sami.h'] if trust else []
++        for name in names:
++            obj = out / (name + '.o')
++            subprocess.run([cc, '-O3', '-std=c11', '-fPIC', '-I', runtime, *includes, *flags, '-c',
++                            out / ('vive_' + name + '.c'), '-o', obj], check=True)
++            objects.append(obj)
++    archive = out / 'libvive_sami.a'
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
++    return archive
+--- /dev/null
++++ b/ports/ffmpeg/sami/decoder.vive
+@@ -0,0 +1,196 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import paragraph.vive
++
++resource SamiPacketText ptr:word count:word
++
++private foreign trusted nounwind proc retain_text c ff_vive_samid_clone in job:word size:word ptr?:word n?:word ok = ptr n err =
++private foreign trusted nounwind proc release_text c ff_vive_samid_drop in ptr:word ok = err =
++private foreign trusted nounwind proc render_owned c ff_vive_samid_render in job:word ptr:word n:word status?:word ok = status err =
++private foreign trusted nounwind proc buf_init c ff_vive_samid_init_buffer in job:word slot:word maximum:word ok = err =
++private foreign trusted nounwind proc buf_finish c ff_vive_samid_finish_buffer in job:word slot:word ok = err =
++private foreign trusted nounwind proc header c ff_vive_samid_header in job:word status?:word ok = status err =
++private foreign trusted nounwind proc clear c ff_vive_samid_clear in job:word slot:word ok = err =
++private foreign trusted nounwind proc length c ff_vive_samid_len in job:word slot:word len?:word ok = len err =
++private foreign trusted nounwind proc character c ff_vive_samid_character in job:word slot:word ch:word ok = err =
++private foreign trusted nounwind proc print_format c ff_vive_samid_print in job:word dst:word src:word first:word second:word ok = err =
++private foreign trusted nounwind proc markup c ff_vive_samid_html in job:word dst:word src:word ret?:word ok = ret err =
++private foreign trusted nounwind proc order c ff_vive_samid_order in job:word current?:word ok = current err =
++private foreign trusted nounwind proc store_order c ff_vive_samid_set_order in job:word current:word ok = err =
++private foreign trusted nounwind proc append_rect c ff_vive_samid_rect in job:word order:word ret?:word ok = ret err =
++private foreign trusted nounwind proc rectangle_count c ff_vive_samid_rects in job:word count?:word ok = count err =
++private foreign trusted nounwind proc got_subtitle c ff_vive_samid_got in job:word got:word ok = err =
++
++# The original single AVBPrint call receives the same format bytes on all
++# targets. The trailing zero bytes terminate this fixed SAMI spelling.
++private proc newline in job:word slot:word ok = err =
++  locals dst:word source:word
++  set dst slot
++  set source slot
++  # ASS newline, "\N".
++  call print_format job dst source 0x5c4e000000000000 0 ?
++  return ok
++end
++
++proc sami_open in job:word status?:word ok = status err =
++  locals index:word
++  set index 0
++next: lt index 5 -> init done
++init: call buf_init job index 2048 ?
++  add index index 1
++  jump next
++done: call header job status ?
++  return ok
++end
++
++proc sami_close in job:word ok = err =
++  locals index:word
++  set index 0
++next: lt index 5 -> finish done
++finish: call buf_finish job index ?
++  add index index 1
++  jump next
++done: return ok
++end
++
++# AVBPrint slots follow the native context: speaker, content, encoded speaker,
++# encoded content and final ASS. A speaker survives into the next packet.
++private proc paragraph_text in job:word text:bytes slot:word first:word stop?:word ok = stop err =
++  locals pos:word space:word action?:word end?:word spaced?:word c:word
++  set pos first
++  set space 0
++next: call sami_text text pos space action end spaced ?
++  eq action 3 -> done exhausted
++exhausted: eq action 5 -> done regular
++regular: eq action 0 -> copy is_space
++copy: lt pos end else advanced
++  bytes.load c text pos ?
++  call character job slot c ?
++  add pos pos 1
++  jump copy
++is_space: eq action 1 -> one_space is_break
++one_space: call character job slot 32 ?
++  jump advanced
++is_break: eq action 2 -> line advanced
++line: call newline job slot ?
++advanced: set pos end
++  set space spaced
++  drop action
++  drop end
++  drop spaced
++  jump next
++done: set stop pos
++  return ok
++end
++
++# Reuse the packet classifier and byte cursor used by the direct format tests.
++proc sami_render in job:word text:bytes plain:bytes quoted:bytes nbsp:bytes status?:word ok = status err =
++  locals kind?:word start?:word speaker?:word count?:word end?:word rc?:word pos:word slot:word n:word
++  call clear job 3 ?
++  call clear job 1 ?
++  call clear job 2 ?
++  set pos 0
++next: call sami_paragraph text pos plain quoted nbsp kind start speaker ?
++  eq kind 0 -> finish separated
++separated: call length job 1 count ?
++  set n count
++  drop count
++  eq n 0 -> classify add_line
++add_line: call newline job 1 ?
++classify: eq kind 1 -> finish choose
++choose: eq speaker 0 -> content speaker_slot
++speaker_slot: set slot 0
++  call clear job slot ?
++  jump text_scan
++content: set slot 1
++text_scan: eq kind 3 -> skip scan
++scan: call paragraph_text job text slot start end ?
++  set pos end
++  drop end
++  drop kind
++  drop start
++  drop speaker
++  jump next
++finish: call clear job 4 ?
++  call length job 0 count ?
++  eq count 0 -> html_content html_speaker
++html_speaker: call markup job 2 0 rc ?
++  lt rc 0x8000000000000000 -> styled failure
++# "{\i1}%s{\i0}\N", with the rendered speaker as the single argument.
++styled: call print_format job 4 2 0x7b5c69317d25737b 0x5c69307d5c4e0000 ?
++  drop rc
++html_content: call markup job 3 1 rc ?
++  lt rc 0x8000000000000000 -> display failure
++# "%s", with the rendered content as the single argument.
++display: call print_format job 4 3 0x2573000000000000 0 ?
++  set status 0
++  return ok
++failure: set status rc
++  return ok
++skip: set status 0xffffffffffffffff
++  return ok
++end
++
++private proc render_snapshot in job:word owner:SamiPacketText status?:word ok job owner status err job owner
++  locals ptr:word n:word rc?:word
++  unpack owner ptr n
++  call render_owned job ptr n rc else failed
++  pack owner ptr n
++  set status rc
++  return ok
++failed: pack owner ptr n
++  return err
++end
++
++private proc release_snapshot in owner:SamiPacketText ok - err -
++  locals ptr:word n:word
++  unpack owner ptr n
++  call release_text ptr ?
++  return ok
++end
++
++private proc parse_owned in job:word owner:SamiPacketText status?:word ok job status err job
++  locals rc?:word
++  call render_snapshot job owner rc else failed
++  call release_snapshot owner ?
++  set status rc
++  return ok
++failed: call release_snapshot owner ?
++  return err
++end
++
++proc sami_decode in job:word size:word data:word nomem:word status?:word ok = status err =
++  locals ptr?:word len?:word owner?:SamiPacketText p:word n:word ret?:word previous?:word used?:word next?:word rects?:word got:word
++  eq data 0 -> result positive
++positive: lt 0 size else result
++  lt size 0x8000000000000000 else result
++  call retain_text job size ptr len ?
++  eq ptr 0 -> no_mem own
++own: set p ptr
++  set n len
++  pack owner p n
++  call parse_owned job owner ret ?
++  lt ret 0x8000000000000000 -> consume failed
++consume: call order job previous ?
++  call sami_order previous 0 0 used next ?
++  call store_order job next ?
++  drop ret
++  call append_rect job used ret ?
++  lt ret 0x8000000000000000 -> result failed
++result: call rectangle_count job rects ?
++  select.eq got rects 0 0 1
++  call got_subtitle job got ?
++  set status size
++  return ok
++no_mem: set status nomem
++  return ok
++failed: set status ret
++  return ok
++end
++
++proc sami_flush in job:word retain:word ok = err =
++  locals old?:word used?:word next?:word
++  call order job old ?
++  call sami_order old 1 retain used next ?
++  call store_order job next ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/sami/format.vive
+@@ -0,0 +1,55 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../subtitles/scan_long.vive
++import ../../../core/std/ascii_prefix.vive
++
++# FFTextReader supplies six decoded bytes, including padding for short probes.
++proc sami_probe in text:bytes mark:bytes score?:word ok = score err =
++  locals match:word
++  set match 0
++  call ascii_prefix text 0 mark 0 match ?
++  select.eq score match 1 100 0
++  return ok
++end
++
++# Chunk actions are EOF, append header, start cue, append cue, and close body.
++# The cached first byte belongs to this chunk's original AVIO position.
++proc sami_chunk in text:bytes body:bytes sync:bytes seen:word position:word cached:word action?:word after?:word start?:word ok = action after start err =
++  locals yes:word at:word
++  select.eq at cached 0 0 1
++  sub at position at
++  set yes 0
++  call ascii_prefix text 0 body 1 yes ?
++  eq yes 1 -> close check
++check: call ascii_prefix text 0 sync 1 yes ?
++  eq yes 1 -> first append
++first: set action 2
++  set after 1
++  jump finish
++append: select.eq action seen 0 1 3
++  set after seen
++  jump finish
++close: set action 4
++  set after seen
++finish: set start at
++  return ok
++end
++
++# A missing Start or a strtol conversion with no digits has timestamp zero.
++# The native queue reserves both ends of the int64 range for its duration math.
++proc sami_pts in text:bytes bits:word value?:word accepted?:word range?:word ok = value accepted range err =
++  locals next:word stamp:word large:word neg:word valid:word
++  set next 0
++  set stamp 0
++  set large 0
++  call subtitle_strtol_decimal text 0 bits next stamp large ?
++  set valid 0
++  shr neg stamp 63
++  eq neg 0 -> positive negative
++positive: lt stamp 0x3fffffffffffffff -> accept done
++negative: lt 0xc000000000000000 stamp -> accept done
++accept: set valid 1
++done: set value stamp
++  set accepted valid
++  set range large
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/sami/paragraph.vive
+@@ -0,0 +1,157 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/ascii.vive
++import ../../../core/std/ascii_prefix.vive
++import ../../../core/std/byte_search.vive
++
++# FFmpeg av_isspace is the ASCII set space, tab, newline, CR, vertical tab and form feed.
++private proc sami_space in c:word yes:word ok = err =
++  locals d:word
++  eq c 32 -> hit control
++control: sub d c 9
++  select.lt yes d 5 1 0
++  return ok
++hit: set yes 1
++  return ok
++end
++
++private proc sami_p in text:bytes pos:word yes:word ok = err =
++  locals next:word c:word
++  bytes.load c text pos else no
++  eq c 60 else no
++  add next pos 1
++  bytes.load c text next else no
++  or c c 32
++  eq c 112 else no
++  add next next 1
++  bytes.load c text next else no
++  eq c 62 -> hit space
++space: call sami_space c yes ?
++  return ok
++hit: set yes 1
++  return ok
++no: set yes 0
++  return ok
++end
++
++# Match ID=Source or ID="Source" inside exactly the tag as native av_strtok
++# delimits it. A longer attribute containing that spelling still matches.
++private proc sami_speaker in text:bytes first:word end:word plain:bytes quoted:bytes yes:word ok = err =
++  locals at:word n:word m:word left:word hit:word
++  bytes.len n plain
++  bytes.len m quoted
++  set at first
++  set hit 0
++next: sub left end at
++  le n left else no
++  call ascii_prefix text at plain 1 hit ?
++  eq hit 1 -> found quote
++quote: le m left else advance
++  call ascii_prefix text at quoted 1 hit ?
++  eq hit 1 -> found advance
++advance: add at at 1
++  jump next
++found: set yes 1
++  return ok
++no: set yes 0
++  return ok
++end
++
++# 0 no paragraph, 1 recognized opener without '>', 2 text, 3 native &nbsp; refusal.
++# A truncated opener still consumes the preceding paragraph separator.
++proc sami_paragraph in text:bytes begin:word plain:bytes quoted:bytes nbsp:bytes kind?:word body?:word speaker?:word ok = kind body speaker err =
++  locals at:word n:word open?:word close?:word yes:word sp:word pos:word take:word
++  bytes.len n text
++  set at begin
++  set yes 0
++scan: call byte_find text at 60 open ?
++  lt open n else absent
++  call sami_p text open yes ?
++  eq yes 1 -> tag another
++another: add at open 1
++  drop open
++  jump scan
++tag: call byte_find text open 62 close ?
++  lt close n else truncated
++  set sp 0
++  call sami_speaker text open close plain quoted sp ?
++  add pos close 1
++  set take pos
++  call ascii_skip_space text pos take ?
++  call ascii_prefix text take nbsp 0 yes ?
++  select.eq kind yes 1 3 2
++  set body take
++  set speaker sp
++  return ok
++truncated: set kind 1
++  jump none
++absent: set kind 0
++none: set body n
++  set speaker 0
++  return ok
++end
++
++# One event is literal text, collapsed space, a line break, a following paragraph,
++# or the input bound. prev_space survives a <BR>, including a truncated one.
++proc sami_text in text:bytes begin:word previous:word action?:word end?:word next_space?:word ok = action end next_space err =
++  locals pos:word n:word c:word p:word val:word yes:word gt?:word
++  bytes.len n text
++  set pos begin
++  set yes 0
++  lt pos n else stop
++  bytes.load c text pos ?
++  eq c 60 -> markup is_space
++markup: call sami_p text pos yes ?
++  eq yes 1 -> paragraph br
++br: add p pos 1
++  bytes.read val text p u16be else literal
++  or val val 0x2020
++  eq val 0x6272 -> linebreak literal
++linebreak: call byte_find text p 62 gt ?
++  set pos gt
++  lt gt n -> after_gt line_end
++after_gt: add pos pos 1
++line_end: set action 2
++  set end pos
++  set next_space previous
++  return ok
++is_space: call sami_space c yes ?
++  eq yes 1 -> whitespace literal
++whitespace: set p pos
++  call ascii_skip_space text pos p ?
++  select.eq action previous 0 1 4
++  set end p
++  set next_space 1
++  return ok
++literal: add pos pos 1
++run: lt pos n else text_end
++  bytes.load c text pos ?
++  eq c 60 -> text_end white
++white: call sami_space c yes ?
++  eq yes 1 -> text_end more
++more: add pos pos 1
++  jump run
++text_end: set action 0
++  set end pos
++  set next_space 0
++  return ok
++paragraph: set action 3
++  jump boundary
++stop: set action 5
++boundary: set end begin
++  set next_space previous
++  return ok
++end
++
++# Each attempted ASS rect consumes its read order, including a failed append.
++# The caller's AV_CODEC_FLAG2_RO_FLUSH_NOOP preserves it across an explicit flush.
++proc sami_order in current:word flushing:word retain:word used?:word next?:word ok = used next err =
++  locals value:word
++  and value current 0xffffffff
++  set used value
++  eq flushing 0 -> increment reset
++increment: add value value 1
++  and next value 0xffffffff
++  return ok
++reset: select.eq next retain 0 0 value
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/sami/sami.h
+@@ -0,0 +1,39 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SAMI_H
++#define VIVE_SAMI_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_sami_probe(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
++bool vive_sami_chunk(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                     uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_sami_pts(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_sami_paragraph(const uint8_t *, size_t, uint64_t, const uint8_t *, size_t,
++                         const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_sami_text(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_sami_order(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_samid_clone(uint64_t job, uint64_t size, uint64_t *ptr, uint64_t *len);
++bool ff_vive_samid_drop(uint64_t ptr);
++bool ff_vive_samid_render(uint64_t job, uint64_t ptr, uint64_t n, uint64_t *status);
++bool ff_vive_samid_init_buffer(uint64_t job, uint64_t slot, uint64_t maximum);
++bool ff_vive_samid_finish_buffer(uint64_t job, uint64_t slot);
++bool ff_vive_samid_header(uint64_t job, uint64_t *status);
++bool ff_vive_samid_clear(uint64_t job, uint64_t slot);
++bool ff_vive_samid_len(uint64_t job, uint64_t slot, uint64_t *len);
++bool ff_vive_samid_character(uint64_t job, uint64_t slot, uint64_t ch);
++bool ff_vive_samid_print(uint64_t job, uint64_t dst, uint64_t src,
++                         uint64_t first, uint64_t second);
++bool ff_vive_samid_html(uint64_t job, uint64_t dst, uint64_t src, uint64_t *ret);
++bool ff_vive_samid_order(uint64_t job, uint64_t *current);
++bool ff_vive_samid_set_order(uint64_t job, uint64_t current);
++bool ff_vive_samid_rect(uint64_t job, uint64_t order, uint64_t *ret);
++bool ff_vive_samid_rects(uint64_t job, uint64_t *count);
++bool ff_vive_samid_got(uint64_t job, uint64_t got);
++bool vive_sami_open(uint64_t, uint64_t *);
++bool vive_sami_close(uint64_t);
++bool vive_sami_flush(uint64_t, uint64_t);
++bool vive_sami_decode(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_sami_render(uint64_t, const uint8_t *, size_t, const uint8_t *, size_t,
++                      const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/sami/sami_decode.h
+@@ -0,0 +1,160 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <sami.h>
++#include "libavutil/intreadwrite.h"
++
++typedef struct SamiDecodeJob {
++    AVCodecContext *codec;
++    AVSubtitle *sub;
++    const AVPacket *packet;
++    int *got;
++} SamiDecodeJob;
++
++static SamiDecodeJob *sami_job(uint64_t handle)
++{
++    return (SamiDecodeJob *)(uintptr_t)handle;
++}
++
++static AVBPrint *sami_buffer(uint64_t job, uint64_t slot)
++{
++    SAMIContext *s = sami_job(job)->codec->priv_data;
++    AVBPrint *fields[] = { &s->source, &s->content, &s->encoded_source,
++                           &s->encoded_content, &s->full };
++    return fields[slot];
++}
++
++bool ff_vive_samid_clone(uint64_t job, uint64_t size, uint64_t *ptr, uint64_t *len)
++{
++    const char *input = (const char *)sami_job(job)->packet->data;
++    char *copy = av_strndup(input, size);
++    *ptr = (uintptr_t)copy;
++    *len = copy ? strlen(copy) : 0;
++    return true;
++}
++
++bool ff_vive_samid_drop(uint64_t ptr)
++{
++    av_free((void *)(uintptr_t)ptr);
++    return true;
++}
++
++bool ff_vive_samid_render(uint64_t job, uint64_t ptr, uint64_t n, uint64_t *status)
++{
++    static const uint8_t plain[] = "ID=Source", quoted[] = "ID=\"Source\"", nbsp[] = "&nbsp;";
++    return vive_sami_render(job, (const uint8_t *)(uintptr_t)ptr, n,
++                            plain, sizeof(plain) - 1, quoted, sizeof(quoted) - 1,
++                            nbsp, sizeof(nbsp) - 1, status);
++}
++
++bool ff_vive_samid_init_buffer(uint64_t job, uint64_t slot, uint64_t maximum)
++{
++    av_bprint_init(sami_buffer(job, slot), 0, maximum);
++    return true;
++}
++
++bool ff_vive_samid_finish_buffer(uint64_t job, uint64_t slot)
++{
++    av_bprint_finalize(sami_buffer(job, slot), NULL);
++    return true;
++}
++
++bool ff_vive_samid_header(uint64_t job, uint64_t *status)
++{
++    *status = (int64_t)ff_ass_subtitle_header_default(sami_job(job)->codec);
++    return true;
++}
++
++bool ff_vive_samid_clear(uint64_t job, uint64_t slot)
++{
++    av_bprint_clear(sami_buffer(job, slot));
++    return true;
++}
++
++bool ff_vive_samid_len(uint64_t job, uint64_t slot, uint64_t *len)
++{
++    *len = sami_buffer(job, slot)->len;
++    return true;
++}
++
++bool ff_vive_samid_character(uint64_t job, uint64_t slot, uint64_t ch)
++{
++    av_bprint_chars(sami_buffer(job, slot), ch, 1);
++    return true;
++}
++
++bool ff_vive_samid_print(uint64_t job, uint64_t dst, uint64_t src,
++                         uint64_t first, uint64_t second)
++{
++    char format[16];
++    AV_WB64(format, first);
++    AV_WB64(format + 8, second);
++    av_bprintf(sami_buffer(job, dst), format, sami_buffer(job, src)->str);
++    return true;
++}
++
++bool ff_vive_samid_html(uint64_t job, uint64_t dst, uint64_t src, uint64_t *ret)
++{
++    *ret = (int64_t)ff_htmlmarkup_to_ass(sami_job(job)->codec, sami_buffer(job, dst),
++                                         sami_buffer(job, src)->str);
++    return true;
++}
++
++bool ff_vive_samid_order(uint64_t job, uint64_t *current)
++{
++    const SAMIContext *s = sami_job(job)->codec->priv_data;
++    *current = (uint32_t)s->readorder;
++    return true;
++}
++
++bool ff_vive_samid_set_order(uint64_t job, uint64_t current)
++{
++    SAMIContext *s = sami_job(job)->codec->priv_data;
++    s->readorder = (int32_t)current;
++    return true;
++}
++
++bool ff_vive_samid_rect(uint64_t job, uint64_t order, uint64_t *ret)
++{
++    *ret = (int64_t)ff_ass_add_rect(sami_job(job)->sub, sami_buffer(job, 4)->str,
++                                    (int32_t)order, 0, NULL, NULL);
++    return true;
++}
++
++bool ff_vive_samid_rects(uint64_t job, uint64_t *count)
++{
++    *count = sami_job(job)->sub->num_rects;
++    return true;
++}
++
++bool ff_vive_samid_got(uint64_t job, uint64_t got)
++{
++    *sami_job(job)->got = got;
++    return true;
++}
++
++static av_cold int sami_init(AVCodecContext *ctx)
++{
++    SamiDecodeJob job = { .codec = ctx };
++    uint64_t status;
++    return vive_sami_open((uintptr_t)&job, &status) ? (int)status : AVERROR_INVALIDDATA;
++}
++
++static av_cold int sami_close(AVCodecContext *ctx)
++{
++    SamiDecodeJob job = { .codec = ctx };
++    return vive_sami_close((uintptr_t)&job) ? 0 : AVERROR_INVALIDDATA;
++}
++
++static void sami_flush(AVCodecContext *ctx)
++{
++    SamiDecodeJob job = { .codec = ctx };
++    vive_sami_flush((uintptr_t)&job, ctx->flags2 & AV_CODEC_FLAG2_RO_FLUSH_NOOP);
++}
++
++static int sami_decode_frame(AVCodecContext *ctx, AVSubtitle *sub, int *got,
++                             const AVPacket *packet)
++{
++    SamiDecodeJob job = { ctx, sub, packet, got };
++    uint64_t status;
++    return vive_sami_decode((uintptr_t)&job, (int64_t)packet->size,
++                            packet->data != NULL, (int64_t)AVERROR(ENOMEM), &status) ? (int)status : AVERROR_INVALIDDATA;
++}
+--- /dev/null
++++ b/ports/ffmpeg/sami/sami_input.h
+@@ -0,0 +1,90 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <errno.h>
++#include <limits.h>
++#include <sami.h>
++
++static const uint8_t sami_signature[] = "<SAMI>", sami_body[] = "</BODY", sami_sync[] = "<SYNC";
++
++static int sami_probe(const AVProbeData *p)
++{
++    FFTextReader tr;
++    uint8_t buf[6];
++    uint64_t score;
++    ff_text_init_buf(&tr, p->buf, p->buf_size);
++    ff_text_read(&tr, (char *)buf, sizeof(buf));
++    return vive_sami_probe(buf, sizeof(buf), sami_signature, sizeof(sami_signature) - 1, &score) ? score : 0;
++}
++
++static int sami_read_header(AVFormatContext *s)
++{
++    SAMIContext *sami = s->priv_data;
++    AVStream *st = avformat_new_stream(s, NULL);
++    AVBPrint buf, header;
++    FFTextReader tr;
++    uint64_t seen = 0;
++    char cached = 0;
++    int ret = 0;
++    ff_text_init_avio(s, &tr, s->pb);
++    if (!st)
++        return AVERROR(ENOMEM);
++    avpriv_set_pts_info(st, 64, 1, 1000);
++    st->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
++    st->codecpar->codec_id = AV_CODEC_ID_SAMI;
++    av_bprint_init(&buf, 0, AV_BPRINT_SIZE_UNLIMITED);
++    av_bprint_init(&header, 0, AV_BPRINT_SIZE_UNLIMITED);
++    while (!ff_text_eof(&tr)) {
++        uint64_t position = ff_text_pos(&tr), lookahead = (uint8_t)cached;
++        uint64_t kind, pos, next;
++        ret = ff_smil_extract_next_text_chunk(&tr, &buf, &cached);
++        if (ret < 0)
++            goto fail;
++        if (!ret)
++            break;
++        if (!vive_sami_chunk((uint8_t *)buf.str, buf.len, sami_body, sizeof(sami_body) - 1,
++                             sami_sync, sizeof(sami_sync) - 1, seen, position, lookahead,
++                             &kind, &next, &pos)) {
++            ret = AVERROR_INVALIDDATA;
++            goto fail;
++        }
++        seen = next;
++        if (kind == 4)
++            break;
++        if (kind == 1) {
++            av_bprintf(&header, "%s", buf.str);
++        } else {
++            AVPacket *sub = ff_subtitles_queue_insert_bprint(&sami->q, &buf, kind != 2);
++            if (!sub) {
++                ret = AVERROR(ENOMEM);
++                goto fail;
++            }
++            if (kind == 2) {
++                const char *value = ff_smil_get_attr_ptr(buf.str, "Start");
++                uint64_t pts, accepted, range;
++                if (!vive_sami_pts((const uint8_t *)value, value ? strlen(value) : 0,
++                                   sizeof(long) * CHAR_BIT, &pts, &accepted, &range)) {
++                    ret = AVERROR_INVALIDDATA;
++                    goto fail;
++                }
++                if (range)
++                    errno = ERANGE;
++                if (!accepted) {
++                    ret = AVERROR_PATCHWELCOME;
++                    goto fail;
++                }
++                sub->pos = pos;
++                sub->pts = (int64_t)pts;
++                sub->duration = -1;
++            }
++        }
++        av_bprint_clear(&buf);
++    }
++    ret = ff_bprint_to_codecpar_extradata(st->codecpar, &header);
++    if (ret >= 0)
++        ff_subtitles_queue_finalize(s, &sami->q);
++    av_bprint_finalize(&buf, NULL);
++    return ret;
++fail:
++    av_bprint_finalize(&header, NULL);
++    av_bprint_finalize(&buf, NULL);
++    return ret;
++}
+--- /dev/null
++++ b/ports/ffmpeg/subtitles/scan_long.vive
+@@ -0,0 +1,70 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import scan.vive
++
++# strtol saturates to the platform's signed long, even when a later %d
++# conversion narrows that value again to a C int.
++private proc sub_long_bound in number:word over:word bits:word value:word large:word ok = err =
++  locals sign:word
++  set value number
++  set large over
++  eq bits 32 else done
++  shr sign number 63
++  eq sign 0 -> positive negative
++positive: le number 0x7fffffff -> done high
++high: set value 0x7fffffff
++  jump range
++negative: le 0xffffffff80000000 number -> done low
++low: set value 0xffffffff80000000
++range: set large 1
++done: return ok
++end
++
++# Plain strtol has no scanf EOF side effect. A missing conversion returns
++# zero, keeps errno, and leaves its cursor at start.
++proc subtitle_strtol in text:bytes start:word radix:word bits:word next:word value:word large:word ok = err =
++  locals end?:word n?:word overflow?:word
++  call ascii_signed text start radix end n overflow ?
++  set next end
++  call sub_long_bound n overflow bits value large ?
++  return ok
++end
++
++proc subtitle_strtol_decimal in text:bytes start:word bits:word next:word value:word large:word ok = err =
++  call subtitle_strtol text start 10 bits next value large ?
++  return ok
++end
++
++proc subtitle_scan_i32 in text:bytes pos:word bits:word continues:word state:word value:word ok = err =
++  locals previous:word n:word narrowed:word large:word c:word
++  set previous state
++  set n 0
++  set narrowed 0
++  set large 0
++  call subtitle_scan_decimal text pos 1 0 continues state n ?
++  call sub_long_bound n 0 bits narrowed large ?
++  sext value narrowed 32
++  eq large 0 -> done check_end
++check_end: eq continues 0 -> range following
++following: bytes.load c text pos else cache
++  eq c 0 -> cache range
++cache: set state previous
++  return ok
++range: set state 2
++done: return ok
++end
++
++# scanf's field width starts after leading whitespace and includes the sign.
++proc subtitle_scan_width_i32 in text:bytes pos:word limit:word bits:word state:word value:word ok = err =
++  locals start:word n:word room:word last:word count:word
++  eq limit 0 -> whole bounded
++bounded: set start pos
++  call ascii_skip_space text pos start ?
++  bytes.len n text
++  sub room n start
++  select.lt count room limit room limit
++  add last start count
++  call subtitle_scan_i32 text[0,last] pos bits 1 state value ?
++  return ok
++whole: call subtitle_scan_i32 text pos bits 1 state value ?
++  return ok
++end

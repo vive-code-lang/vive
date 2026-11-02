@@ -1,0 +1,34 @@
+--- a/libavcodec/srtdec.c
++++ b/libavcodec/srtdec.c
+@@ -30,6 +30,9 @@
+ #include "codec_internal.h"
+ #include "htmlsubtitles.h"
+ 
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++#include <srt_decode.h>
++#else
+ static int srt_to_ass(AVCodecContext *avctx, AVBPrint *dst,
+                        const char *in, int x1, int y1, int x2, int y2)
+ {
+@@ -78,8 +81,11 @@
+     av_bprint_init(&buffer, 0, AV_BPRINT_SIZE_UNLIMITED);
+ 
+     ret = srt_to_ass(avctx, &buffer, avpkt->data, x1, y1, x2, y2);
+-    if (ret >= 0)
+-        ret = ff_ass_add_rect(sub, buffer.str, s->readorder++, 0, NULL, NULL);
++    if (ret >= 0) {
++        int order = s->readorder;
++        s->readorder = (unsigned)order + 1;
++        ret = ff_ass_add_rect(sub, buffer.str, order, 0, NULL, NULL);
++    }
+     av_bprint_finalize(&buffer, NULL);
+     if (ret < 0)
+         return ret;
+@@ -87,6 +93,7 @@
+     *got_sub_ptr = sub->num_rects > 0;
+     return avpkt->size;
+ }
++#endif
+ 
+ #if CONFIG_SRT_DECODER
+ /* deprecated decoder */

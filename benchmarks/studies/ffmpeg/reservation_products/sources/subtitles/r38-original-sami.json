@@ -1,0 +1,21 @@
+{
+  "revision": "425de267edad803871e9efa53a262a99741b2a60",
+  "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "files": [
+    "core/std/ascii.vive",
+    "core/std/ascii_prefix.vive",
+    "core/std/ascii_signed.vive",
+    "core/std/ascii_unsigned.vive",
+    "core/std/byte_search.vive",
+    "core/std/structural_keys.vive",
+    "ports/ffmpeg/sami/build.py",
+    "ports/ffmpeg/sami/format.vive",
+    "ports/ffmpeg/sami/paragraph.vive",
+    "ports/ffmpeg/sami/sami.h",
+    "ports/ffmpeg/sami/sami_decode.h",
+    "ports/ffmpeg/sami/sami_input.h",
+    "ports/ffmpeg/subtitles/scan.vive",
+    "ports/ffmpeg/subtitles/scan_long.vive"
+  ],
+  "patch": "r38-original-sami.patch"
+}

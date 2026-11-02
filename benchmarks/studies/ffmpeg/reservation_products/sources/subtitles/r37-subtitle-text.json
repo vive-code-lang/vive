@@ -1,0 +1,33 @@
+{
+  "revision": "4f56a89738c9e83f3104d5d4762a46a3cfdb10ef",
+  "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "files": [
+    "core/std/ascii.vive",
+    "core/std/ascii_signed.vive",
+    "core/std/ascii_unsigned.vive",
+    "core/std/byte_search.vive",
+    "core/std/structural_keys.vive",
+    "ports/ffmpeg/avutil/decimal.vive",
+    "ports/ffmpeg/subtitle_text/build.py",
+    "ports/ffmpeg/subtitle_text/format.vive",
+    "ports/ffmpeg/subtitle_text/markup.vive",
+    "ports/ffmpeg/subtitle_text/srt_buffer.vive",
+    "ports/ffmpeg/subtitle_text/srt_decode.h",
+    "ports/ffmpeg/subtitle_text/srt_decode.vive",
+    "ports/ffmpeg/subtitle_text/subtitle_text.h",
+    "ports/ffmpeg/subtitle_text/time.vive",
+    "ports/ffmpeg/subtitle_text/vtt_text.h",
+    "ports/ffmpeg/subtitle_text/vtt_time.h",
+    "ports/ffmpeg/subtitle_text/webvtt_decode.vive",
+    "ports/ffmpeg/subtitle_text/webvtt_demux.h",
+    "ports/ffmpeg/subtitle_text/webvtt_demux.vive",
+    "ports/ffmpeg/subtitle_text/webvtt_dialog.vive",
+    "ports/ffmpeg/subtitle_text/webvtt_encode.h",
+    "ports/ffmpeg/subtitle_text/webvtt_encode.vive",
+    "ports/ffmpeg/subtitle_text/webvtt_mux.h",
+    "ports/ffmpeg/subtitle_text/webvtt_mux.vive",
+    "ports/ffmpeg/subtitles/scan.vive",
+    "ports/ffmpeg/subtitles/subtitle_scan_status.h"
+  ],
+  "patch": "r37-subtitle-text.patch"
+}

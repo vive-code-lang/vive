@@ -1,0 +1,269 @@
+--- a/libavcodec/movtextdec.c
++++ b/libavcodec/movtextdec.c
+@@ -29,6 +29,9 @@
+ #include "libavutil/mem.h"
+ #include "bytestream.h"
+ #include "codec_internal.h"
++#if CONFIG_LIBVIVE_MOVTEXT
++#include <movtext.h>
++#endif
+ 
+ #define STYLE_FLAG_BOLD         (1<<0)
+ #define STYLE_FLAG_ITALIC       (1<<1)
+@@ -129,6 +132,7 @@
+     m->ftab_entries = 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_MOVTEXT
+ static void mov_text_parse_style_record(StyleBox *style, const uint8_t **ptr)
+ {
+     // fontID
+@@ -146,8 +150,75 @@
+     style->alpha     = bytestream_get_byte(ptr);
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_MOVTEXT
++static void mov_text_style_from_wire(StyleBox *s, uint64_t wire)
++{
++    s->font_id = wire >> 48;
++    s->flags = wire >> 40;
++    s->bold = !!(s->flags & STYLE_FLAG_BOLD);
++    s->italic = !!(s->flags & STYLE_FLAG_ITALIC);
++    s->underline = !!(s->flags & STYLE_FLAG_UNDERLINE);
++    s->fontsize = wire >> 32;
++    s->color = RGB_TO_BGR((uint32_t)wire >> 8);
++    s->alpha = wire;
++}
++
++static uint64_t mov_text_style_key(const StyleBox *s)
++{
++    return ((uint64_t)s->font_id << 48) | ((uint64_t)(s->flags & 7) << 40) |
++           ((uint64_t)s->fontsize << 32) | ((uint32_t)RGB_TO_BGR(s->color) << 8) | s->alpha;
++}
++#endif
++
+ static int mov_text_tx3g(AVCodecContext *avctx, MovTextContext *m)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    const uint8_t *src = avctx->extradata;
++    size_t size = avctx->extradata_size;
++    uint64_t alignment, back, style, count, remaining, pos = BOX_SIZE_INITIAL;
++    int chosen = -1;
++
++    m->ftab_entries = 0;
++    if (!vive_movtext_defaults(src, size, m->d.alignment, &alignment, &back, &style, &count))
++        return -1;
++    m->d.alignment = alignment;
++    m->d.back_color = RGB_TO_BGR((uint32_t)back >> 8);
++    m->d.back_alpha = back;
++    mov_text_style_from_wire(&m->d.style, style);
++    m->d.font = ASS_DEFAULT_FONT;
++    if (!count)
++        return 0;
++    if (3 * count > size - pos)
++        return AVERROR_INVALIDDATA;
++    remaining = size - pos - 3 * count;
++    m->ftab = av_calloc(count, sizeof(*m->ftab));
++    if (!m->ftab)
++        return AVERROR(ENOMEM);
++    m->ftab_entries = count;
++    for (unsigned i = 0; i < count; i++) {
++        uint64_t id, name, length;
++        if (!vive_movtext_font(src, size, pos, remaining, &id, &name, &length, &remaining)) {
++            mov_text_cleanup_ftab(m);
++            return -1;
++        }
++        m->ftab[i].font_id = id;
++        if (id == m->d.style.font_id)
++            chosen = i;
++        m->ftab[i].font = av_malloc(length + 1);
++        if (!m->ftab[i].font) {
++            mov_text_cleanup_ftab(m);
++            return AVERROR(ENOMEM);
++        }
++        memcpy(m->ftab[i].font, src + name, length);
++        m->ftab[i].font[length] = 0;
++        pos = name + length;
++    }
++    if (chosen >= 0)
++        m->d.font = m->ftab[chosen].font;
++    return 0;
++#else
+     const uint8_t *tx3g_ptr = avctx->extradata;
+     int i, j = -1, font_length, remaining = avctx->extradata_size - BOX_SIZE_INITIAL;
+     int8_t v_align, h_align;
+@@ -237,30 +308,60 @@
+     if (j >= 0)
+         m->d.font = m->ftab[j].font;
+     return 0;
++#endif
+ }
+ 
+ static int decode_twrp(const uint8_t *tsmb, MovTextContext *m, uint64_t size)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    uint64_t wrap, ignored;
++    if (!vive_movtext_modifier(tsmb, size, 4, &wrap, &ignored))
++        return -1;
++    m->box_flags |= TWRP_BOX;
++    m->w.wrap_flag = wrap;
++    return 0;
++#else
+     m->box_flags |= TWRP_BOX;
+     m->w.wrap_flag = bytestream_get_byte(&tsmb);
+     return 0;
++#endif
+ }
+ 
+ static int decode_hlit(const uint8_t *tsmb, MovTextContext *m, uint64_t size)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    uint64_t start, end;
++    if (!vive_movtext_modifier(tsmb, size, 2, &start, &end))
++        return -1;
++    m->box_flags |= HLIT_BOX;
++    m->h.hlit_start = start;
++    m->h.hlit_end = end;
++    return 0;
++#else
+     m->box_flags |= HLIT_BOX;
+     m->h.hlit_start = bytestream_get_be16(&tsmb);
+     m->h.hlit_end   = bytestream_get_be16(&tsmb);
+     return 0;
++#endif
+ }
+ 
+ static int decode_hclr(const uint8_t *tsmb, MovTextContext *m, uint64_t size)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    uint64_t color, ignored;
++    if (!vive_movtext_modifier(tsmb, size, 3, &color, &ignored))
++        return -1;
++    m->box_flags |= HCLR_BOX;
++    AV_WB32(m->c.hlit_color, color);
++    return 0;
++#else
+     m->box_flags |= HCLR_BOX;
+     bytestream_get_buffer(&tsmb, m->c.hlit_color, 4);
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MOVTEXT
+ static int styles_equivalent(const StyleBox *a, const StyleBox *b)
+ {
+ #define CMP(field) ((a)->field == (b)->field)
+@@ -269,8 +370,43 @@
+ #undef CMP
+ }
+ 
++#endif
++
+ static int decode_styl(const uint8_t *tsmb, MovTextContext *m, uint64_t size)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    uint64_t count, key = mov_text_style_key(&m->d.style), previous_key = 0, previous_end = 0;
++    unsigned stored = 0;
++    StyleBox *tmp;
++    if (!vive_movtext_style_count(tsmb, size, &count))
++        return -1;
++    tmp = av_realloc_array(m->s, count, sizeof(*m->s));
++    if (!tmp)
++        return AVERROR(ENOMEM);
++    m->s = tmp;
++    m->box_flags |= STYL_BOX;
++    for (unsigned i = 0; i < count; i++) {
++        uint64_t action, start, end, wire;
++        if (!vive_movtext_style(tsmb, size, 2 + 12 * i, key, stored, previous_end,
++                                previous_key, &action, &start, &end, &wire)) {
++            mov_text_cleanup(m);
++            return AVERROR_INVALIDDATA;
++        }
++        if (action == 1) {
++            StyleBox *style = &m->s[stored++];
++            style->start = start;
++            style->end = end;
++            mov_text_style_from_wire(style, wire);
++            previous_key = mov_text_style_key(style);
++            previous_end = end;
++        } else if (action == 2) {
++            m->s[stored - 1].end = end;
++            previous_end = end;
++        }
++    }
++    m->style_entries = stored;
++    return 0;
++#else
+     int i;
+     int style_entries = bytestream_get_be16(&tsmb);
+     StyleBox *tmp;
+@@ -320,8 +456,10 @@
+         }
+     }
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MOVTEXT
+ static const Box box_types[] = {
+     { MKBETAG('s','t','y','l'), 2, decode_styl },
+     { MKBETAG('h','l','i','t'), 4, decode_hlit },
+@@ -344,6 +482,23 @@
+ error:
+     return 0;
+ }
++
++#endif
++
++#if CONFIG_LIBVIVE_MOVTEXT
++static int get_utf8_length_at(const char *text, const char *text_end)
++{
++    const char *start = text;
++    int err = 0;
++    uint32_t c;
++    GET_UTF8(c, text < text_end ? (uint8_t)*text++ : (err = 1, 0), goto error;);
++    if (err)
++        goto error;
++    return text - start;
++error:
++    return 0;
++}
++#endif
+ 
+ static int text_to_ass(AVBPrint *buf, const char *text, const char *text_end,
+                        AVCodecContext *avctx)
+@@ -472,6 +627,9 @@
+         return ff_ass_subtitle_header_default(avctx);
+ }
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++#include <movtext_decode.h>
++#else
+ static int mov_text_decode_frame(AVCodecContext *avctx, AVSubtitle *sub,
+                                  int *got_sub_ptr, const AVPacket *avpkt)
+ {
+@@ -553,13 +711,17 @@
+     } else
+         text_to_ass(&buf, ptr, end, avctx);
+ 
+-    ret = ff_ass_add_rect(sub, buf.str, m->readorder++, 0, NULL, NULL);
++    int order = m->readorder;
++    m->readorder = (unsigned)order + 1;
++    ret = ff_ass_add_rect(sub, buf.str, order, 0, NULL, NULL);
+     av_bprint_finalize(&buf, NULL);
+     if (ret < 0)
+         return ret;
+     *got_sub_ptr = sub->num_rects > 0;
+     return avpkt->size;
+ }
++
++#endif
+ 
+ static av_cold int mov_text_decode_close(AVCodecContext *avctx)
+ {

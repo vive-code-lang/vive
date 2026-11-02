@@ -1,0 +1,393 @@
+--- a/core/std/structural_keys.vive
++++ b/core/std/structural_keys.vive
+@@ -105,79 +105,9 @@
+   return ok
+ end
+ 
+-# Both hash modes call these stages in order. The compiler binds fold_word
+-# to the owning or borrowed fold for the concrete key type.
+-private proc structural_hash_pipeline in key:word result:word ok = err =
+-  call hash_seed result -> fold fold
+-fold:
+-  call fold_word key result -> finish finish
+-finish:
+-  call hash_finish result -> done done
+-done:
+-  return ok
+-end
+-
+ # Three-way order: less = 0, equal = 1, greater = 2.
+ proc compare_word in left:word right:word order:word ok = err =
+   value.cmp order left right
+-  return ok
+-end
+-
+-# Octet keys widen exactly. Owning and borrowed operations feed the same
+-# word fold, equality and ordering used by the existing structural keys.
+-proc fold_u8 in key:u8 state:word ok = err =
+-  locals value:word
+-  u8.to_word value key
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc fold_ref_u8 in key:ref<u8> state:word ok = err =
+-  locals byte:u8 value:word
+-  ref.u8 byte key
+-  u8.to_word value byte
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc equal_u8 in left:u8 right:u8 ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call equal_word a b ?
+-  return ok
+-end
+-
+-proc compare_u8 in left:u8 right:u8 order:word ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call compare_word a b order ?
+-  return ok
+-end
+-
+-proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call equal_word a b -> same different
+-same:
+-  set order 1
+-  return ok
+-different:
+-  set order 0
+-  return ok
+-end
+-
+-proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call compare_word a b order ?
+   return ok
+ end
+ 
+@@ -232,7 +162,7 @@
+   add i i 1
+   jump next
+ different:
+-  select.lt order a b 0 2
++  value.cmp order a b
+   return ok
+ lengths:
+   ref.len n left
+--- /dev/null
++++ b/ports/ffmpeg/ass_codec/ass_codec.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_ASS_CODEC_H
++#define VIVE_ASS_CODEC_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_ass_codec_header(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_ass_codec_decode(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_ass_codec_copy_status(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_ass_codec_encode(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++bool ff_vive_ass_allocate(uint64_t size, uint64_t clear, uint64_t *ptr);
++bool ff_vive_ass_attach(uint64_t job, uint64_t slot, uint64_t ptr);
++bool ff_vive_ass_header_extent(uint64_t job, uint64_t *n);
++bool ff_vive_ass_copy_header(uint64_t job, uint64_t n);
++bool ff_vive_ass_header_size(uint64_t job, uint64_t n);
++bool ff_vive_ass_rectangle(uint64_t job, uint64_t count, uint64_t type);
++bool ff_vive_ass_clone_text(uint64_t job, uint64_t *ptr);
++bool ff_vive_ass_packet_size(uint64_t job, uint64_t *n);
++bool ff_vive_ass_got(uint64_t job, uint64_t got);
++bool ff_vive_ass_type(uint64_t job, uint64_t *kind);
++bool ff_vive_ass_copy_event(uint64_t job, uint64_t size, uint64_t *len);
++bool ff_vive_ass_report(uint64_t job, uint64_t reason);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/ass_codec/ass_codec_host.h
+@@ -0,0 +1,101 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <ass_codec_job.h>
++#include "libavutil/avstring.h"
++#include "libavutil/mem.h"
++
++static AssCodecJob *ass_job(uint64_t job)
++{
++    return (AssCodecJob *)(uintptr_t)job;
++}
++
++bool ff_vive_ass_allocate(uint64_t size, uint64_t clear, uint64_t *ptr)
++{
++    *ptr = (uintptr_t)(clear ? av_mallocz(size) : av_malloc(size));
++    return true;
++}
++
++bool ff_vive_ass_attach(uint64_t job, uint64_t slot, uint64_t ptr)
++{
++    AssCodecJob *j = ass_job(job);
++    void *storage = (void *)(uintptr_t)ptr;
++    switch (slot) {
++    case 0: *j->header = storage; break;
++    case 1: j->decoded->rects = storage; break;
++    case 2: j->decoded->rects[0] = storage; break;
++    case 3: j->decoded->rects[0]->ass = storage; break;
++    }
++    return true;
++}
++
++bool ff_vive_ass_header_extent(uint64_t job, uint64_t *n)
++{
++    *n = (int64_t)*ass_job(job)->input_size;
++    return true;
++}
++
++bool ff_vive_ass_copy_header(uint64_t job, uint64_t n)
++{
++    AssCodecJob *j = ass_job(job);
++    memcpy(*j->header, *j->header_input, n);
++    return true;
++}
++
++bool ff_vive_ass_header_size(uint64_t job, uint64_t n)
++{
++    AssCodecJob *j = ass_job(job);
++    (*j->header)[n] = 0;
++    *j->header_size = n;
++    return true;
++}
++
++bool ff_vive_ass_rectangle(uint64_t job, uint64_t count, uint64_t type)
++{
++    AVSubtitle *sub = ass_job(job)->decoded;
++    sub->num_rects = count;
++    sub->rects[0]->type = type;
++    return true;
++}
++
++bool ff_vive_ass_clone_text(uint64_t job, uint64_t *ptr)
++{
++    const AVPacket *packet = ass_job(job)->packet;
++    size_t count = packet->size > 0 ? (size_t)packet->size : 0;
++    *ptr = (uintptr_t)av_strndup((const char *)packet->data, count + AV_INPUT_BUFFER_PADDING_SIZE);
++    return true;
++}
++
++bool ff_vive_ass_packet_size(uint64_t job, uint64_t *n)
++{
++    *n = (int64_t)ass_job(job)->packet->size;
++    return true;
++}
++
++bool ff_vive_ass_got(uint64_t job, uint64_t got)
++{
++    *ass_job(job)->got = got;
++    return true;
++}
++
++bool ff_vive_ass_type(uint64_t job, uint64_t *kind)
++{
++    *kind = ass_job(job)->input->rects[0]->type;
++    return true;
++}
++
++bool ff_vive_ass_copy_event(uint64_t job, uint64_t size, uint64_t *len)
++{
++    AssCodecJob *j = ass_job(job);
++    *len = av_strlcpy((char *)j->output, j->input->rects[0]->ass, size);
++    return true;
++}
++
++bool ff_vive_ass_report(uint64_t job, uint64_t reason)
++{
++    AVCodecContext *ctx = ass_job(job)->ctx;
++    switch (reason) {
++    case 0: av_log(ctx, AV_LOG_ERROR, "Only one rect per AVSubtitle is supported in ASS.\n"); break;
++    case 1: av_log(ctx, AV_LOG_ERROR, "Only SUBTITLE_ASS type supported.\n"); break;
++    case 2: av_log(ctx, AV_LOG_ERROR, "Buffer too small for ASS event.\n"); break;
++    }
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/ass_codec/ass_codec_job.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_ASS_CODEC_JOB_H
++#define VIVE_ASS_CODEC_JOB_H
++#include <ass_codec.h>
++#include "libavcodec/avcodec.h"
++
++typedef struct AssCodecJob {
++    AVCodecContext *ctx;
++    uint8_t **header;
++    int *header_size;
++    uint8_t *const *header_input;
++    const int *input_size;
++    AVSubtitle *decoded;
++    const AVPacket *packet;
++    int *got;
++    const AVSubtitle *input;
++    uint8_t *output;
++} AssCodecJob;
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/ass_codec/build.py
+@@ -0,0 +1,29 @@
++"""Build the checked ASS/SSA callbacks for the original native compiler."""
++from pathlib import Path
++import shutil
++import subprocess
++
++HERE = Path(__file__).resolve().parent
++CALLERS = {
++    'libavcodec/assdec': ('ass_codec_header', 'ass_codec_decode'),
++    'libavcodec/assenc': ('ass_codec_header', 'ass_codec_encode'),
++}
++EXPORTS = ('ass_codec_header', 'ass_codec_decode', 'ass_codec_copy_status', 'ass_codec_encode')
++OPTIONS = ('--enable-decoder=ass,ssa', '--enable-encoder=ass,ssa')
++
++def library(out, native, cc, runtime, flags=(), source=HERE):
++    out.mkdir(parents=True, exist_ok=True)
++    for header in ('ass_codec.h', 'ass_codec_job.h', 'ass_codec_host.h'):
++        shutil.copyfile(source / header, out / header)
++    module = source / 'codec.vive'
++    exports = [arg for name in EXPORTS for arg in (name, 'vive_' + name)]
++    subprocess.run([native, 'export-many', module, out, *exports, '--trust-foreign-module', module], check=True)
++    objects = []
++    for name in EXPORTS:
++        obj = out / (name + '.o')
++        subprocess.run([cc, '-O3', '-std=c11', '-fPIC', '-I', runtime, '-include', out / 'ass_codec.h',
++                        *flags, '-c', out / ('vive_' + name + '.c'), '-o', obj], check=True)
++        objects.append(obj)
++    archive = out / 'libvive_ass_codec.a'
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
++    return archive
+--- /dev/null
++++ b/ports/ffmpeg/ass_codec/codec.vive
+@@ -0,0 +1,114 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++resource AssAllocation ptr:word
++
++private foreign trusted nounwind proc allocate c ff_vive_ass_allocate in size:word cleared:word ptr?:word ok = ptr err =
++private foreign trusted nounwind proc attach_ptr c ff_vive_ass_attach in job:word slot:word ptr:word ok = err =
++private foreign trusted nounwind proc header_extent c ff_vive_ass_header_extent in job:word n?:word ok = n err =
++private foreign trusted nounwind proc copy_header c ff_vive_ass_copy_header in job:word n:word ok = err =
++private foreign trusted nounwind proc publish_size c ff_vive_ass_header_size in job:word n:word ok = err =
++private foreign trusted nounwind proc set_rectangle c ff_vive_ass_rectangle in job:word count:word kind:word ok = err =
++private foreign trusted nounwind proc clone_text c ff_vive_ass_clone_text in job:word ptr?:word ok = ptr err =
++private foreign trusted nounwind proc packet_size c ff_vive_ass_packet_size in job:word n?:word ok = n err =
++private foreign trusted nounwind proc set_got c ff_vive_ass_got in job:word got:word ok = err =
++private foreign trusted nounwind proc rectangle_type c ff_vive_ass_type in job:word type?:word ok = type err =
++private foreign trusted nounwind proc copy_event c ff_vive_ass_copy_event in job:word capacity:word len?:word ok = len err =
++private foreign trusted nounwind proc report c ff_vive_ass_report in job:word reason:word ok = err =
++
++# AVCodecContext owns slot 0; AVSubtitle owns the three nested slots that
++# follow. The public decoder releases each slot already published on error.
++private proc handoff in job:word slot:word owner:AssAllocation ok job slot err job slot
++  locals pointer:word
++  unpack owner pointer
++  call attach_ptr job slot pointer ?
++  return ok
++end
++
++private proc attach in job:word slot:word pointer:word ok = err =
++  locals owner?:AssAllocation p:word target:word
++  set target slot
++  eq pointer 0 -> vacant owned
++owned: set p pointer
++  pack owner p
++  call handoff job target owner ?
++  return ok
++vacant: call attach_ptr job target 0 ?
++  return ok
++end
++
++proc ass_codec_header in job:word size:word nomem:word invalid:word status?:word ok = status err =
++  locals n:word ptr?:word live?:word
++  lt size 0x8000000000000000 -> valid_size invalid_size
++valid_size: add n size 1
++  call allocate n 0 ptr ?
++  call attach job 0 ptr ?
++  eq ptr 0 -> failed valid
++# The allocator may replace or shrink the context's input during the call.
++valid: call header_extent job live ?
++  le live size else invalid_size
++  eq live 0 -> publish copy
++copy: call copy_header job live ?
++publish: call publish_size job live ?
++  set status 0
++  return ok
++failed: set status nomem
++  return ok
++invalid_size: set status invalid
++  return ok
++end
++
++proc ass_codec_decode in job:word size:word list_bytes:word rect_bytes:word ass:word nomem:word status?:word ok = status err =
++  locals ptr?:word consumed?:word
++  eq size 0 -> result positive
++positive: lt size 0x8000000000000000 else result
++  call allocate list_bytes 0 ptr ?
++  call attach job 1 ptr ?
++  eq ptr 0 -> failed rectangle
++rectangle: drop ptr
++  call allocate rect_bytes 1 ptr ?
++  call attach job 2 ptr ?
++  eq ptr 0 -> failed text
++text: call set_rectangle job 1 ass ?
++  drop ptr
++  call clone_text job ptr ?
++  call attach job 3 ptr ?
++  eq ptr 0 -> failed got
++got: call set_got job 1 ?
++result: call packet_size job consumed ?
++  set status consumed
++  return ok
++failed: set status nomem
++  return ok
++end
++
++proc ass_codec_copy_status in n:word capacity:word too_small:word status?:word ok = status err =
++  lt n capacity -> fits short
++fits: set status n
++  return ok
++short: set status too_small
++  return ok
++end
++
++proc ass_codec_encode in job:word rects:word capacity:word ass:word invaliddata:word invalid:word too_small:word status?:word ok = status err =
++  locals kind?:word n?:word rc?:word
++  eq rects 1 -> rectangle count_error
++rectangle: call rectangle_type job kind ?
++  eq kind ass -> capacity_check type_error
++capacity_check: lt capacity 0x8000000000000000 -> copy negative_capacity
++negative_capacity: set status invalid
++  return ok
++copy: call copy_event job capacity n ?
++  call ass_codec_copy_status n capacity too_small rc ?
++  eq rc too_small -> capacity_error ok
++ok: set status rc
++  return ok
++capacity_error: call report job 2 ?
++  set status too_small
++  return ok
++count_error: call report job 0 ?
++  set status invaliddata
++  return ok
++type_error: call report job 1 ?
++  set status invalid
++  return ok
++end

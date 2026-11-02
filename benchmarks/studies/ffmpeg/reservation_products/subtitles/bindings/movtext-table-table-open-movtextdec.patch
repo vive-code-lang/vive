@@ -1,0 +1,190 @@
+--- a/libavcodec/movtextdec.c
++++ b/libavcodec/movtextdec.c
+@@ -113,6 +113,167 @@
+     int (*decode)(const uint8_t *tsmb, MovTextContext *m, uint64_t size);
+ } Box;
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++#include <movtext_tables.h>
++#include <movtext_decode.h>
++
++static void mov_text_cleanup_ftab(MovTextContext *m)
++{
++    for (unsigned i = 0; i < m->ftab_entries; i++)
++        av_freep(&m->ftab[i].font);
++    av_freep(&m->ftab);
++    m->ftab_entries = 0;
++}
++
++static void mov_text_parse_style_record(StyleBox *style, const uint8_t **ptr)
++{
++    // fontID
++    style->font_id   = bytestream_get_be16(ptr);
++    // face-style-flags
++    style->flags     = bytestream_get_byte(ptr);
++    style->bold      = !!(style->flags & STYLE_FLAG_BOLD);
++    style->italic    = !!(style->flags & STYLE_FLAG_ITALIC);
++    style->underline = !!(style->flags & STYLE_FLAG_UNDERLINE);
++    // fontsize
++    style->fontsize  = bytestream_get_byte(ptr);
++    // Primary color
++    style->color     = bytestream_get_be24(ptr);
++    style->color     = RGB_TO_BGR(style->color);
++    style->alpha     = bytestream_get_byte(ptr);
++}
++
++static int mov_text_tx3g(AVCodecContext *avctx, MovTextContext *m)
++{
++    const uint8_t *tx3g_ptr = avctx->extradata;
++    int i, j = -1, font_length, remaining = avctx->extradata_size - BOX_SIZE_INITIAL;
++    int8_t v_align, h_align;
++    unsigned ftab_entries;
++
++    m->ftab_entries = 0;
++    if (remaining < 0)
++        return -1;
++
++    // Display Flags
++    tx3g_ptr += 4;
++    // Alignment
++    h_align = bytestream_get_byte(&tx3g_ptr);
++    v_align = bytestream_get_byte(&tx3g_ptr);
++    if (h_align == 0) {
++        if (v_align == 0)
++            m->d.alignment = TOP_LEFT;
++        if (v_align == 1)
++            m->d.alignment = MIDDLE_LEFT;
++        if (v_align == -1)
++            m->d.alignment = BOTTOM_LEFT;
++    }
++    if (h_align == 1) {
++        if (v_align == 0)
++            m->d.alignment = TOP_CENTER;
++        if (v_align == 1)
++            m->d.alignment = MIDDLE_CENTER;
++        if (v_align == -1)
++            m->d.alignment = BOTTOM_CENTER;
++    }
++    if (h_align == -1) {
++        if (v_align == 0)
++            m->d.alignment = TOP_RIGHT;
++        if (v_align == 1)
++            m->d.alignment = MIDDLE_RIGHT;
++        if (v_align == -1)
++            m->d.alignment = BOTTOM_RIGHT;
++    }
++    // Background Color
++    m->d.back_color = bytestream_get_be24(&tx3g_ptr);
++    m->d.back_color = RGB_TO_BGR(m->d.back_color);
++    m->d.back_alpha = bytestream_get_byte(&tx3g_ptr);
++    // BoxRecord
++    tx3g_ptr += 8;
++    // StyleRecord
++    tx3g_ptr += 4;
++    mov_text_parse_style_record(&m->d.style, &tx3g_ptr);
++    // FontRecord
++    // FontRecord Size
++    tx3g_ptr += 4;
++    // ftab
++    tx3g_ptr += 4;
++
++    // In case of broken header, init default font
++    m->d.font = ASS_DEFAULT_FONT;
++
++    ftab_entries = bytestream_get_be16(&tx3g_ptr);
++    if (!ftab_entries)
++        return 0;
++    remaining   -= 3 * ftab_entries;
++    if (remaining < 0)
++        return AVERROR_INVALIDDATA;
++    m->ftab = av_calloc(ftab_entries, sizeof(*m->ftab));
++    if (!m->ftab)
++        return AVERROR(ENOMEM);
++    m->ftab_entries = ftab_entries;
++
++    for (i = 0; i < m->ftab_entries; i++) {
++        m->ftab[i].font_id = bytestream_get_be16(&tx3g_ptr);
++        if (m->ftab[i].font_id == m->d.style.font_id)
++            j = i;
++        font_length = bytestream_get_byte(&tx3g_ptr);
++
++        remaining  -= font_length;
++        if (remaining < 0) {
++            mov_text_cleanup_ftab(m);
++            return -1;
++        }
++        m->ftab[i].font = av_malloc(font_length + 1);
++        if (!m->ftab[i].font) {
++            mov_text_cleanup_ftab(m);
++            return AVERROR(ENOMEM);
++        }
++        bytestream_get_buffer(&tx3g_ptr, m->ftab[i].font, font_length);
++        m->ftab[i].font[font_length] = '\0';
++    }
++    if (j >= 0)
++        m->d.font = m->ftab[j].font;
++    return 0;
++}
++
++static av_cold int mov_text_init(AVCodecContext *avctx) {
++    /*
++     * TODO: Handle the default text style.
++     * NB: Most players ignore styles completely, with the result that
++     * it's very common to find files where the default style is broken
++     * and respecting it results in a worse experience than ignoring it.
++     */
++    int ret;
++    MovTextContext *m = avctx->priv_data;
++    ret = mov_text_tx3g(avctx, m);
++    if (ret == 0) {
++        const StyleBox *const default_style = &m->d.style;
++        if (!m->frame_width || !m->frame_height) {
++            m->frame_width = ASS_DEFAULT_PLAYRESX;
++            m->frame_height = ASS_DEFAULT_PLAYRESY;
++        }
++        return ff_ass_subtitle_header_full(avctx,
++                    m->frame_width, m->frame_height,
++                    m->d.font, default_style->fontsize,
++                    (255U - default_style->alpha) << 24 | default_style->color,
++                    (255U - default_style->alpha) << 24 | default_style->color,
++                    (255U - m->d.back_alpha) << 24 | m->d.back_color,
++                    (255U - m->d.back_alpha) << 24 | m->d.back_color,
++                    default_style->bold, default_style->italic, default_style->underline,
++                    ASS_DEFAULT_BORDERSTYLE, m->d.alignment);
++    } else
++        return ff_ass_subtitle_header_default(avctx);
++}
++
++static av_cold int mov_text_decode_close(AVCodecContext *avctx)
++{
++    return vive_movtext_codec_close((uintptr_t)avctx->priv_data) ? 0 : AVERROR_INVALIDDATA;
++}
++
++static av_cold void mov_text_flush(AVCodecContext *avctx)
++{
++    vive_movtext_codec_flush((uintptr_t)avctx->priv_data, avctx->flags2, AV_CODEC_FLAG2_RO_FLUSH_NOOP);
++}
++#else
+ static void mov_text_cleanup(MovTextContext *m)
+ {
+     if (m->box_flags & STYL_BOX) {
+@@ -553,7 +714,9 @@
+     } else
+         text_to_ass(&buf, ptr, end, avctx);
+ 
+-    ret = ff_ass_add_rect(sub, buf.str, m->readorder++, 0, NULL, NULL);
++    int order = m->readorder;
++    m->readorder = (unsigned)order + 1;
++    ret = ff_ass_add_rect(sub, buf.str, order, 0, NULL, NULL);
+     av_bprint_finalize(&buf, NULL);
+     if (ret < 0)
+         return ret;
+@@ -575,6 +738,8 @@
+     if (!(avctx->flags2 & AV_CODEC_FLAG2_RO_FLUSH_NOOP))
+         m->readorder = 0;
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(MovTextContext, x)
+ #define FLAGS AV_OPT_FLAG_DECODING_PARAM | AV_OPT_FLAG_SUBTITLE_PARAM

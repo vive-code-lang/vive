@@ -1,0 +1,53 @@
+--- a/libavcodec/srtdec.c
++++ b/libavcodec/srtdec.c
+@@ -29,10 +29,20 @@
+ #include "ass.h"
+ #include "codec_internal.h"
+ #include "htmlsubtitles.h"
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++#include <srt_html.h>
++#endif
+ 
+ static int srt_to_ass(AVCodecContext *avctx, AVBPrint *dst,
+-                       const char *in, int x1, int y1, int x2, int y2)
++                       const char *in, size_t length, int x1, int y1, int x2, int y2)
+ {
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    uint64_t align, x, y;
++    if (!vive_subtitle_srt_position(x1, y1, x2, y2, ASS_DEFAULT_PLAYRESX, ASS_DEFAULT_PLAYRESY, &align, &x, &y))
++        return AVERROR_INVALIDDATA;
++    if (align)
++        av_bprintf(dst, "{\\an%d}{\\pos(%d,%d)}", (int)align, (int)x, (int)y);
++#else
+     if (x1 >= 0 && y1 >= 0) {
+         /* XXX: here we rescale coordinate assuming they are in DVD resolution
+          * (720x480) since we don't have anything better */
+@@ -52,7 +62,12 @@
+         }
+     }
+ 
++#endif
++#if CONFIG_LIBVIVE_SUBTITLE_TEXT
++    return ff_vive_srt_html(avctx, dst, (const uint8_t *)in, length);
++#else
+     return ff_htmlmarkup_to_ass(avctx, dst, in);
++#endif
+ }
+ 
+ static int srt_decode_frame(AVCodecContext *avctx, AVSubtitle *sub,
+@@ -77,9 +92,12 @@
+ 
+     av_bprint_init(&buffer, 0, AV_BPRINT_SIZE_UNLIMITED);
+ 
+-    ret = srt_to_ass(avctx, &buffer, avpkt->data, x1, y1, x2, y2);
+-    if (ret >= 0)
+-        ret = ff_ass_add_rect(sub, buffer.str, s->readorder++, 0, NULL, NULL);
++    ret = srt_to_ass(avctx, &buffer, avpkt->data, avpkt->size, x1, y1, x2, y2);
++    if (ret >= 0) {
++        int order = s->readorder;
++        s->readorder = (unsigned)order + 1;
++        ret = ff_ass_add_rect(sub, buffer.str, order, 0, NULL, NULL);
++    }
+     av_bprint_finalize(&buffer, NULL);
+     if (ret < 0)
+         return ret;

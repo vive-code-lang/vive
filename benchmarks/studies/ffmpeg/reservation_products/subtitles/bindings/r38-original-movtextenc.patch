@@ -1,0 +1,323 @@
+--- a/libavcodec/movtextenc.c
++++ b/libavcodec/movtextenc.c
+@@ -30,6 +30,9 @@
+ #include "ass.h"
+ #include "bytestream.h"
+ #include "codec_internal.h"
++#if CONFIG_LIBVIVE_MOVTEXT
++#include <movtext.h>
++#endif
+ 
+ #define STYLE_FLAG_BOLD         (1<<0)
+ #define STYLE_FLAG_ITALIC       (1<<1)
+@@ -103,17 +106,30 @@
+ static void encode_styl(MovTextContext *s)
+ {
+     if ((s->box_flags & STYL_BOX) && s->count) {
+-        uint8_t buf[12], *p = buf;
+-
++        uint8_t buf[12];
++#if !CONFIG_LIBVIVE_MOVTEXT
++        uint8_t *p = buf;
++#endif
++
++#if CONFIG_LIBVIVE_MOVTEXT
++        vive_movtext_write_header(buf, sizeof(buf), s->count, MKBETAG('s','t','y','l'),
++                                  s->count * STYLE_RECORD_SIZE + SIZE_ADD);
++#else
+         bytestream_put_be32(&p, s->count * STYLE_RECORD_SIZE + SIZE_ADD);
+         bytestream_put_be32(&p, MKBETAG('s','t','y','l'));
+         bytestream_put_be16(&p, s->count);
++#endif
+         /*The above three attributes are hard coded for now
+         but will come from ASS style in the future*/
+         av_bprint_append_any(&s->buffer, buf, 10);
+         for (unsigned j = 0; j < s->count; j++) {
+             const StyleBox *style = &s->style_attributes[j];
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++            vive_movtext_write_style(buf, sizeof(buf), 0, style->style_start, style->style_end,
++                                     style->style_fontID, style->style_flag, style->style_fontsize,
++                                     style->style_color);
++#else
+             p = buf;
+             bytestream_put_be16(&p, style->style_start);
+             bytestream_put_be16(&p, style->style_end);
+@@ -121,7 +137,7 @@
+             bytestream_put_byte(&p, style->style_flag);
+             bytestream_put_byte(&p, style->style_fontsize);
+             bytestream_put_be32(&p, style->style_color);
+-
++#endif
+             av_bprint_append_any(&s->buffer, buf, 12);
+         }
+     }
+@@ -131,13 +147,20 @@
+ static void encode_hlit(MovTextContext *s)
+ {
+     if (s->box_flags & HLIT_BOX) {
+-        uint8_t buf[12], *p = buf;
+-
++        uint8_t buf[12];
++#if !CONFIG_LIBVIVE_MOVTEXT
++        uint8_t *p = buf;
++#endif
++
++#if CONFIG_LIBVIVE_MOVTEXT
++        vive_movtext_write_pair(buf, sizeof(buf), MKBETAG('h','l','i','t'),
++                                ((uint32_t)s->hlit.start << 16) | s->hlit.end);
++#else
+         bytestream_put_be32(&p, 12);
+         bytestream_put_be32(&p, MKBETAG('h','l','i','t'));
+         bytestream_put_be16(&p, s->hlit.start);
+         bytestream_put_be16(&p, s->hlit.end);
+-
++#endif
+         av_bprint_append_any(&s->buffer, buf, 12);
+     }
+ }
+@@ -145,12 +168,18 @@
+ static void encode_hclr(MovTextContext *s)
+ {
+     if (s->box_flags & HCLR_BOX) {
+-        uint8_t buf[12], *p = buf;
+-
++        uint8_t buf[12];
++#if !CONFIG_LIBVIVE_MOVTEXT
++        uint8_t *p = buf;
++#endif
++
++#if CONFIG_LIBVIVE_MOVTEXT
++        vive_movtext_write_pair(buf, sizeof(buf), MKBETAG('h','c','l','r'), s->hclr.color);
++#else
+         bytestream_put_be32(&p, 12);
+         bytestream_put_be32(&p, MKBETAG('h','c','l','r'));
+         bytestream_put_be32(&p, s->hclr.color);
+-
++#endif
+         av_bprint_append_any(&s->buffer, buf, 12);
+     }
+ }
+@@ -181,7 +210,10 @@
+     uint32_t back_color = 0;
+     int font_names_total_len = 0;
+     MovTextContext *s = avctx->priv_data;
+-    uint8_t buf[30], *p = buf;
++    uint8_t buf[30];
++#if !CONFIG_LIBVIVE_MOVTEXT
++    uint8_t *p = buf;
++#endif
+     int ret;
+ 
+     av_bprint_init(&s->buffer, 0, INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE + 1);
+@@ -243,6 +275,11 @@
+                      (255 - ((uint32_t)style->back_color >> 24));
+     }
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++    vive_movtext_write_defaults(buf, sizeof(buf), back_color, s->d.style_start,
++                                s->d.style_end, s->d.style_fontID, s->d.style_flag,
++                                s->d.style_fontsize, s->d.style_color);
++#else
+     bytestream_put_be32(&p, 0); // displayFlags
+     bytestream_put_be16(&p, 0x01FF); // horizontal/vertical justification (2x int8_t)
+     bytestream_put_be32(&p, back_color);
+@@ -255,6 +292,7 @@
+     bytestream_put_byte(&p, s->d.style_fontsize);
+     bytestream_put_be32(&p, s->d.style_color);
+     //     };
++#endif
+     av_bprint_append_any(&s->buffer, buf, 30);
+ 
+     // Build font table
+@@ -287,20 +325,27 @@
+         av_dynarray_add(&s->fonts, &s->font_count, (char*)"Serif");
+ 
+     //     FontTableBox {
++#if CONFIG_LIBVIVE_MOVTEXT
++    vive_movtext_write_header(buf, sizeof(buf), s->font_count, MKBETAG('f','t','a','b'),
++                              SIZE_ADD + 3 * s->font_count + font_names_total_len);
++#else
+     p = buf;
+     bytestream_put_be32(&p, SIZE_ADD + 3 * s->font_count + font_names_total_len); // Size
+     bytestream_put_be32(&p, MKBETAG('f','t','a','b'));
+     bytestream_put_be16(&p, s->font_count);
+-
++#endif
+     av_bprint_append_any(&s->buffer, buf, 10);
+     //     FontRecord {
+     for (i = 0; i < s->font_count; i++) {
+         size_t len = strlen(s->fonts[i]);
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++        vive_movtext_write_font(buf, sizeof(buf), i + 1, len);
++#else
+         p = buf;
+         bytestream_put_be16(&p, i + 1); //fontID
+         bytestream_put_byte(&p, len);
+-
++#endif
+         av_bprint_append_any(&s->buffer, buf, 3);
+         av_bprint_append_any(&s->buffer, s->fonts[i], len);
+     }
+@@ -343,9 +388,26 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++static uint64_t mov_text_attributes(const StyleBox *style)
++{
++    return ((uint64_t)style->style_fontID << 48) | ((uint64_t)style->style_flag << 40) |
++           ((uint64_t)style->style_fontsize << 32) | style->style_color;
++}
++#endif
++
+ // Start a new style box if needed
+ static int mov_text_style_start(MovTextContext *s)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    uint64_t action;
++    vive_movtext_changed_style(s->style_attributes_temp.style_start, s->text_pos,
++                               mov_text_attributes(&s->style_attributes_temp),
++                               mov_text_attributes(&s->d), &action);
++    if (!action)
++        return 1;
++    if (action == 2) {
++#else
+     // there's an existing style entry
+     if (s->style_attributes_temp.style_start == s->text_pos)
+         // Still at same text pos, use same entry
+@@ -354,6 +416,7 @@
+         s->style_attributes_temp.style_color    != s->d.style_color  ||
+         s->style_attributes_temp.style_fontID   != s->d.style_fontID ||
+         s->style_attributes_temp.style_fontsize != s->d.style_fontsize) {
++#endif
+         StyleBox *tmp;
+ 
+         // last style != defaults, end the style entry and start a new one
+@@ -381,6 +444,11 @@
+ 
+ static uint8_t mov_text_style_to_flag(const char style)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    uint64_t flag;
++    vive_movtext_style_flag((uint8_t)style, &flag);
++    return flag;
++#else
+     uint8_t style_flag = 0;
+ 
+     switch (style){
+@@ -395,6 +463,7 @@
+         break;
+     }
+     return style_flag;
++#endif
+ }
+ 
+ static void mov_text_style_set(MovTextContext *s, uint8_t style_flags)
+@@ -435,6 +504,20 @@
+                             (s->style_attributes_temp.style_color & 0xff);
+ }
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++static void mov_text_highlight(MovTextContext *s, uint32_t value, int alpha)
++{
++    uint64_t flags, start, end, color;
++    vive_movtext_highlight(s->box_flags, s->text_pos, s->hlit.start, s->hlit.end,
++                           s->hclr.color, s->style_attributes_temp.style_color, value,
++                           alpha, &flags, &start, &end, &color);
++    s->box_flags = flags;
++    s->hlit.start = start;
++    s->hlit.end = end;
++    s->hclr.color = color;
++}
++#endif
++
+ static void mov_text_color_cb(void *priv, unsigned int color, unsigned int color_id)
+ {
+     MovTextContext *s = priv;
+@@ -443,6 +526,9 @@
+     if (color_id == 1) {    //primary color changes
+         mov_text_color_set(s, color);
+     } else if (color_id == 2) {    //secondary color changes
++#if CONFIG_LIBVIVE_MOVTEXT
++        mov_text_highlight(s, color, 0);
++#else
+         if (!(s->box_flags & HCLR_BOX))
+             // Highlight alpha not set yet, use current primary alpha
+             s->hclr.color = s->style_attributes_temp.style_color;
+@@ -454,6 +540,7 @@
+         }
+         else //close tag
+             s->hlit.end = s->text_pos;
++#endif
+         /* If there are more than one secondary color changes in ASS,
+            take start of first section and end of last section. Movtext
+            allows only one highlight box per sample.
+@@ -481,6 +568,9 @@
+     if (alpha_id == 1) // primary alpha changes
+         mov_text_alpha_set(s, alpha);
+     else if (alpha_id == 2) {    //secondary alpha changes
++#if CONFIG_LIBVIVE_MOVTEXT
++        mov_text_highlight(s, alpha, 1);
++#else
+         if (!(s->box_flags & HCLR_BOX))
+             // Highlight color not set yet, use current primary color
+             s->hclr.color = s->style_attributes_temp.style_color;
+@@ -492,6 +582,7 @@
+         }
+         else //close tag
+             s->hlit.end = s->text_pos;
++#endif
+     }
+     // Movtext does not support changes to other alpha_id (outline, background)
+ }
+@@ -589,6 +680,7 @@
+     mov_text_ass_style_set(s, style);
+ }
+ 
++#if !CONFIG_LIBVIVE_MOVTEXT
+ static unsigned utf8_strlen(const char *text, int len)
+ {
+     unsigned i = 0, ret = 0;
+@@ -609,13 +701,24 @@
+     return ret;
+ }
+ 
++#endif
++
+ static void mov_text_text_cb(void *priv, const char *text, int len)
+ {
++#if CONFIG_LIBVIVE_MOVTEXT
++    MovTextContext *s = priv;
++    uint64_t positions;
++    if (vive_movtext_positions((const uint8_t *)text, len, &positions)) {
++        av_bprint_append_data(&s->buffer, text, len);
++        s->text_pos += positions;
++    }
++#else
+     unsigned utf8_len = utf8_strlen(text, len);
+     MovTextContext *s = priv;
+     av_bprint_append_data(&s->buffer, text, len);
+     // If it's not utf-8, just use the byte length
+     s->text_pos += utf8_len ? utf8_len : len;
++#endif
+ }
+ 
+ static void mov_text_new_line_cb(void *priv, int forced)
+@@ -668,10 +771,14 @@
+         ff_ass_free_dialog(&dialog);
+     }
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++    if (!vive_movtext_write_text_length(buf, bufsize, s->buffer.len))
++        return AVERROR(ERANGE);
++#else
+     if (s->buffer.len > UINT16_MAX)
+         return AVERROR(ERANGE);
+     AV_WB16(buf, s->buffer.len);
+-
++#endif
+     for (size_t j = 0; j < box_count; j++)
+         box_types[j].encode(s);
+ 

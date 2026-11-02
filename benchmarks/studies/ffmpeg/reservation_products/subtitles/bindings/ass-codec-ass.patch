@@ -1,0 +1,13 @@
+--- a/libavcodec/ass.c
++++ b/libavcodec/ass.c
+@@ -21,6 +21,10 @@
+ 
+ #include "avcodec.h"
+ #include "ass.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_ASS_CODEC
++#include <ass_codec_host.h>
++#endif
+ #include "libavutil/avstring.h"
+ #include "libavutil/bprint.h"
+ #include "libavutil/mem.h"

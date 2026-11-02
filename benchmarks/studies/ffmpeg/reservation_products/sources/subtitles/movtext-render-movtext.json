@@ -1,0 +1,20 @@
+{
+  "revision": "d0e5aa5106479fef4e943168591ef60ad16ffde4",
+  "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "files": [
+    "core/std/byte_copy.vive",
+    "core/std/byte_io.vive",
+    "core/std/structural_keys.vive",
+    "ports/ffmpeg/avutil/decimal.vive",
+    "ports/ffmpeg/movtext/build.py",
+    "ports/ffmpeg/movtext/decode.vive",
+    "ports/ffmpeg/movtext/encode.vive",
+    "ports/ffmpeg/movtext/movtext.h",
+    "ports/ffmpeg/movtext/movtext_decode.h",
+    "ports/ffmpeg/movtext/movtext_render.h",
+    "ports/ffmpeg/movtext/packet.vive",
+    "ports/ffmpeg/movtext/render.vive",
+    "ports/ffmpeg/movtext/styles.vive"
+  ],
+  "patch": "movtext-render-movtext.patch"
+}

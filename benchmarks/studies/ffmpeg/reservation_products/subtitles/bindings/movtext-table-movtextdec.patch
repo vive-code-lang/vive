@@ -1,0 +1,51 @@
+--- a/libavcodec/movtextdec.c
++++ b/libavcodec/movtextdec.c
+@@ -113,6 +113,28 @@
+     int (*decode)(const uint8_t *tsmb, MovTextContext *m, uint64_t size);
+ } Box;
+ 
++#if CONFIG_LIBVIVE_MOVTEXT
++#include <movtext_tables.h>
++#include <movtext_decode.h>
++
++static av_cold int mov_text_init(AVCodecContext *avctx)
++{
++    uint64_t result;
++    return vive_movtext_codec_open((uintptr_t)avctx, (uintptr_t)avctx->priv_data,
++                    avctx->extradata, avctx->extradata_size, ASS_DEFAULT_PLAYRESX,
++                    ASS_DEFAULT_PLAYRESY, &result) ? (int)result : AVERROR_INVALIDDATA;
++}
++
++static av_cold int mov_text_decode_close(AVCodecContext *avctx)
++{
++    return vive_movtext_codec_close((uintptr_t)avctx->priv_data) ? 0 : AVERROR_INVALIDDATA;
++}
++
++static av_cold void mov_text_flush(AVCodecContext *avctx)
++{
++    vive_movtext_codec_flush((uintptr_t)avctx->priv_data, avctx->flags2, AV_CODEC_FLAG2_RO_FLUSH_NOOP);
++}
++#else
+ static void mov_text_cleanup(MovTextContext *m)
+ {
+     if (m->box_flags & STYL_BOX) {
+@@ -553,7 +575,9 @@
+     } else
+         text_to_ass(&buf, ptr, end, avctx);
+ 
+-    ret = ff_ass_add_rect(sub, buf.str, m->readorder++, 0, NULL, NULL);
++    int order = m->readorder;
++    m->readorder = (unsigned)order + 1;
++    ret = ff_ass_add_rect(sub, buf.str, order, 0, NULL, NULL);
+     av_bprint_finalize(&buf, NULL);
+     if (ret < 0)
+         return ret;
+@@ -575,6 +599,8 @@
+     if (!(avctx->flags2 & AV_CODEC_FLAG2_RO_FLUSH_NOOP))
+         m->readorder = 0;
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(MovTextContext, x)
+ #define FLAGS AV_OPT_FLAG_DECODING_PARAM | AV_OPT_FLAG_SUBTITLE_PARAM

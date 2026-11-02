@@ -1,0 +1,2863 @@
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -9,24 +9,11 @@
+ #include <string.h>
+ #include "allocation.h"
+ 
++/* A fixed-size memcpy can use a host word when its byte order is known. */
+ #ifdef __has_builtin
+-#define VV_HAS_BUILTIN(op) __has_builtin(op)
+-#else
+-#define VV_HAS_BUILTIN(op) 0
+-#endif
+-
+-/* x86 rotates byte, halfword and word lanes directly. AArch64 starts at 32 bits. */
+-#if defined(__i386__) || defined(__x86_64__)
+-#define VV_DIRECT_ROTATE(width) 1
+-#elif defined(__aarch64__)
+-#define VV_DIRECT_ROTATE(width) ((width) == 32)
+-#else
+-#define VV_DIRECT_ROTATE(width) 0
+-#endif
+-
+-/* A fixed-size memcpy can use a host word when its byte order is known. */
+-#if VV_HAS_BUILTIN(__builtin_bswap16) && VV_HAS_BUILTIN(__builtin_bswap32) && VV_HAS_BUILTIN(__builtin_bswap64)
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+ #define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
+ #endif
+ #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+ #define VV_LITTLE_WORD(bits, value) (value)
+@@ -39,22 +26,6 @@
+ #define VV_LITTLE_WORD VV_SWAP_WORD
+ #endif
+ #endif
+-
+-typedef struct { uint64_t hi, lo; } vv_product_words;
+-
+-static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
+-#if defined(__SIZEOF_INT128__)
+-    const __uint128_t full = (__uint128_t)a * b;
+-    return (vv_product_words){(uint64_t)(full >> 64), (uint64_t)full};
+-#else
+-    const uint64_t al = (uint32_t)a, bl = (uint32_t)b;
+-    const uint64_t ah = a >> 32, bh = b >> 32;
+-    const uint64_t ll = al * bl, hl = ah * bl, lh = al * bh;
+-    const uint64_t carry = (ll >> 32) + (uint32_t)hl + (uint32_t)lh;
+-    return (vv_product_words){ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
+-                              (carry << 32) | (uint32_t)ll};
+-#endif
+-}
+ 
+ static inline uint64_t vv_clz64(uint64_t word) {
+     if (!word) return 64;
+@@ -92,33 +63,6 @@
+ #endif
+ }
+ 
+-/* If one operand fits, clipping its peer to the lane maximum preserves min. */
+-static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_min)
+-    if (__builtin_constant_p(x <= UINT16_MAX) && x <= UINT16_MAX) {
+-        uint16_t right = y < UINT16_MAX ? (uint16_t)y : UINT16_MAX;
+-        return __builtin_elementwise_min((uint16_t)x, right);
+-    }
+-    if (__builtin_constant_p(y <= UINT16_MAX) && y <= UINT16_MAX) {
+-        uint16_t left = x < UINT16_MAX ? (uint16_t)x : UINT16_MAX;
+-        return __builtin_elementwise_min(left, (uint16_t)y);
+-    }
+-#endif
+-#endif
+-    return vv_select(x < y, x, y);
+-}
+-
+-static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
+-#ifdef __clang__
+-#if __has_builtin(__builtin_elementwise_max)
+-    if (__builtin_constant_p((x | y) <= UINT16_MAX) && (x | y) <= UINT16_MAX)
+-        return __builtin_elementwise_max((uint16_t)x, (uint16_t)y);
+-#endif
+-#endif
+-    return vv_select(x < y, y, x);
+-}
+-
+ /* Untimed tests can supply allocators with the same signatures as libc. */
+ #ifndef VV_MALLOC
+ #define VV_MALLOC malloc
+@@ -162,26 +106,6 @@
+    address ranges before entering Vive, without forming past-the-end pointers. */
+ static inline bool vv_byte_range_valid(const void *data, size_t len) {
+     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+-}
+-
+-typedef struct vv_addr_range {
+-    uintptr_t first, last;
+-} vv_addr_range;
+-
+-/* Nonempty live objects start above zero. The reversed empty interval thus
+-   misses even a live object whose last byte is UINTPTR_MAX. */
+-static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, size_t len) {
+-    if (!len) {
+-        *range = (vv_addr_range){ UINTPTR_MAX, 0 };
+-        return true;
+-    }
+-    range->first = (uintptr_t)data;
+-    range->last = range->first + (len - 1);
+-    return range->first && range->first <= range->last;
+-}
+-
+-static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
+-    return a.first <= b.last && b.first <= a.last;
+ }
+ 
+ /* Word spans use element counts internally and byte extents for host alias checks. */
+@@ -211,12 +135,6 @@
+                                           const void *b, size_t m) {
+     if (!n || !m) return false;
+     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+-#ifdef __clang__
+-    /* Two equal power-of-two ranges aligned to their size overlap only at
+-       the same address. Keep the general path for unknown caller addresses. */
+-    bool aligned_peers = n == m && !(n & (n - 1)) && !((x | y) & (n - 1));
+-    if (__builtin_constant_p(aligned_peers) && aligned_peers) return a == b;
+-#endif
+     uintptr_t tail = m - 1, width = n + tail;
+     return width < n || y + tail - x < width;
+ }
+@@ -231,6 +149,69 @@
+     if (n == 1) *dst = *src;
+ }
+ 
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
+@@ -245,34 +226,6 @@
+     out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
+     out->len = (size_t)count;
+     return true;
+-}
+-
+-/* Return the view length when no octet matches. The backward search uses
+-   bounded memchr blocks, then selects the last hit in the matching block. */
+-static inline size_t vv_octet_find(const vv_slice *view, uint8_t needle, bool reverse) {
+-    const uint8_t *data = view->data;
+-    size_t remaining = view->len;
+-    while (remaining) {
+-        size_t maximum = reverse ? 2048 : (size_t)PTRDIFF_MAX;
+-        size_t width = remaining < maximum ? remaining : maximum;
+-        size_t start = reverse ? remaining - width : view->len - remaining;
+-        if (reverse && data[start + width - 1] == needle) return start + width - 1;
+-        const uint8_t *hit = memchr(data + start, needle, width);
+-        if (hit) {
+-            if (!reverse) return start + (size_t)(hit - (data + start));
+-            size_t at = start + width;
+-            do { --at; } while (data[at] != needle);
+-            return at;
+-        }
+-        remaining -= width;
+-    }
+-    return view->len;
+-}
+-
+-/* Both views contain initialized uint64_t elements and may overlap. */
+-static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *right) {
+-    return left->len == right->len &&
+-        (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
+ }
+ 
+ typedef struct vv_buffer {
+@@ -353,127 +306,11 @@
+     size_t read;
+ } vv_compact;
+ 
+-static inline size_t vv_compact_unread(const vv_compact *cursor) {
+-    return cursor->storage.len - cursor->read;
+-}
+-
+-/* Slice indices are relative to the contiguous unread interval. */
+-static inline bool vv_compact_slice_open(vv_slice *out, const vv_compact *cursor,
+-                                         uint64_t start, uint64_t count, size_t stride) {
+-    if (start > vv_compact_unread(cursor)) return false;
+-    return vv_slice_open(out, cursor->storage.data, cursor->storage.len,
+-                         cursor->read + (size_t)start, count, stride);
+-}
+-
+ /* The caller has already dropped the initialized prefix. */
+ static inline void vv_buffer_free(vv_buffer *buf) {
+     VV_FREE(buf->data);
+     buf->data = NULL;
+     buf->len = buf->cap = 0;
+-}
+-
+-/* The source ends at or before the uninitialized tail. The reservation has
+-   already checked cap * stride, and length changes only after the copy. */
+-static inline bool vv_buffer_extend_within(vv_buffer *buf, uint64_t first,
+-                                            uint64_t stop, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first > buf->cap - buf->len)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (count) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, bytes + (size_t)first * stride, count * stride);
+-        buf->len += count;
+-    }
+-    return true;
+-}
+-
+-/* Reverse complete blocks from opposite ends. The caller exchanges the
+-   remaining elements with its normal typed operation. */
+-static inline size_t vv_reverse_blocks(void *start, size_t count, size_t stride) {
+-#if VV_HAS_BUILTIN(__builtin_shufflevector) && (defined(__x86_64__) || defined(__aarch64__)) && !defined(__CHERI_PURE_CAPABILITY__)
+-    if (stride != 8 && stride != 16) return 0;
+-    typedef uint64_t block __attribute__((vector_size(64)));
+-    unsigned char *bytes = start;
+-    const size_t width = sizeof(block) / stride;
+-    size_t k = 0;
+-    for (; count / 2 - k >= width; k += width) {
+-        unsigned char *front = bytes + k * stride;
+-        unsigned char *back = bytes + (count - k - width) * stride;
+-        block a, b;
+-        memcpy(&a, front, sizeof(a));
+-        memcpy(&b, back, sizeof(b));
+-        if (stride == 8) {
+-            a = __builtin_shufflevector(a,a,7,6,5,4,3,2,1,0);
+-            b = __builtin_shufflevector(b,b,7,6,5,4,3,2,1,0);
+-        } else {
+-            a = __builtin_shufflevector(a,a,6,7,4,5,2,3,0,1);
+-            b = __builtin_shufflevector(b,b,6,7,4,5,2,3,0,1);
+-        }
+-        memcpy(front, &b, sizeof(b));
+-        memcpy(back, &a, sizeof(a));
+-    }
+-    return k;
+-#else
+-    (void)start;
+-    (void)count;
+-    (void)stride;
+-    return 0;
+-#endif
+-}
+-
+-/* Only scalar elements may be copied. Validate both extents even for a no-op. */
+-static inline bool vv_buffer_copy_within(vv_buffer *buf, uint64_t first,
+-                                         uint64_t stop, uint64_t dest, size_t stride) {
+-    if (first > stop || stop > buf->len || dest > buf->len || stop - first > buf->len - dest)
+-        return false;
+-    if (first != stop && first != dest) {
+-        unsigned char *bytes = buf->data;
+-        memmove(bytes + (size_t)dest * stride, bytes + (size_t)first * stride,
+-                (size_t)(stop - first) * stride);
+-    }
+-    return true;
+-}
+-
+-/* The initialized range and disjoint source are checked before the first write. */
+-static inline bool vv_buffer_copy_from_slice(vv_buffer *buf, uint64_t first, uint64_t stop,
+-                                              const vv_slice *source, size_t stride) {
+-    if (first > stop || stop > buf->len || stop - first != source->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + (size_t)first * stride, source->data, source->len * stride);
+-    }
+-    return true;
+-}
+-
+-/* Admission excludes any source view of the exclusive destination. */
+-static inline bool vv_buffer_append_slice(vv_buffer *buf, const vv_slice *source, size_t stride) {
+-    if (source->len > buf->cap - buf->len) return false;
+-    if (source->len) {
+-        unsigned char *bytes = buf->data;
+-        memcpy(bytes + buf->len * stride, source->data, source->len * stride);
+-        buf->len += source->len;
+-    }
+-    return true;
+-}
+-
+-/* The live prefix owns every element. The floor never enlarges the buffer. */
+-static inline size_t vv_buffer_shrink_target(const vv_buffer *buf, uint64_t floor) {
+-    if (floor >= buf->cap) return buf->cap;
+-    return floor > buf->len ? (size_t)floor : buf->len;
+-}
+-
+-static inline bool vv_buffer_shrink_to(vv_buffer *buf, uint64_t floor, size_t stride) {
+-    size_t target = vv_buffer_shrink_target(buf, floor);
+-    if (target == buf->cap) return true;
+-    if (!target) {
+-        vv_buffer_free(buf);
+-        return true;
+-    }
+-    void *data = vv_allocation_result(VV_REALLOC(buf->data, target * stride));
+-    if (!data) return false;
+-    buf->data = data;
+-    buf->cap = target;
+-    return true;
+ }
+ 
+ typedef struct vv_slots {
+@@ -551,81 +388,6 @@
+     return i < s->cap && !s->used[i];
+ }
+ 
+-/* Move opaque residents without copying their custody. The overlapping
+-   portion remains occupied and only the two exposed ends change flags. */
+-static inline bool vv_slots_move_within(vv_slots *s, uint64_t first, uint64_t stop,
+-                                       uint64_t dest, size_t stride) {
+-    if (first > stop || stop > s->cap || dest > s->cap || stop - first > s->cap - dest)
+-        return false;
+-    size_t count = (size_t)(stop - first);
+-    if (!count) return true;
+-    if (memchr(s->used + first, 0, count)) return false;
+-    if (first == dest) return true;
+-    size_t distance = first < dest ? dest - first : first - dest;
+-    size_t exposed = distance < count ? distance : count;
+-    size_t incoming = dest < first ? dest : dest + count - exposed;
+-    size_t outgoing = dest < first ? stop - exposed : first;
+-    if (memchr(s->used + incoming, 1, exposed)) return false;
+-    unsigned char *data = s->data;
+-    memmove(data + dest * stride, data + first * stride, count * stride);
+-    memset(s->used + outgoing, 0, exposed);
+-    memset(s->used + incoming, 1, exposed);
+-    return true;
+-}
+-
+-/* The ranges are disjoint and have equal size. Copying fixed-size blocks
+-   lets the compiler exchange several opaque residents at a time. */
+-static inline void vv_swap_byte_blocks(unsigned char *restrict a, unsigned char *restrict b, size_t n) {
+-    unsigned char temp[256];
+-    while (n >= sizeof(temp)) {
+-        memcpy(temp, a, sizeof(temp));
+-        memcpy(a, b, sizeof(temp));
+-        memcpy(b, temp, sizeof(temp));
+-        a += sizeof(temp);
+-        b += sizeof(temp);
+-        n -= sizeof(temp);
+-    }
+-    if (n) {
+-        memcpy(temp, a, n);
+-        memcpy(a, b, n);
+-        memcpy(b, temp, n);
+-    }
+-}
+-
+-/* Rotate two initialized runs. Occupancy and owner identities stay with
+-   the same backing, and all refusal checks precede the first byte move. */
+-static inline bool vv_slots_rotate(vv_slots *s, uint64_t first, uint64_t cut,
+-                                   uint64_t stop, size_t stride) {
+-    if (first > cut || cut > stop || stop > s->cap) return false;
+-    if (first == stop) return true;
+-    if (memchr(s->used + first, 0, stop-first)) return false;
+-    if (cut == first || cut == stop) return true;
+-    unsigned char *start = (unsigned char *)s->data + first * stride;
+-    size_t left = (cut-first) * stride, right = (stop-cut) * stride;
+-    unsigned char temp[256];
+-    while (left > sizeof(temp) && right > sizeof(temp)) {
+-        if (left <= right) {
+-            vv_swap_byte_blocks(start, start + left, left);
+-            start += left;
+-            right -= left;
+-        } else {
+-            vv_swap_byte_blocks(start + left - right, start + left, right);
+-            left -= right;
+-        }
+-    }
+-    if (!left || !right) return true;
+-    if (left <= right) {
+-        memcpy(temp, start, left);
+-        memmove(start, start + left, right);
+-        memcpy(start + right, temp, left);
+-    } else {
+-        memcpy(temp, start + left, right);
+-        memmove(start + right, start, left);
+-        memcpy(start, temp, right);
+-    }
+-    return true;
+-}
+-
+ /* Generated typed moves call these after checking the source or destination. */
+ static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+     s->used[i] = 1;
+--- a/core/std/ascii.vive
++++ b/core/std/ascii.vive
+@@ -16,7 +16,9 @@
+   return ok
+ end
+ 
+-private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
++# Read consecutive decimal digits. On overflow the cursor still advances
++# over every digit, and the value stays at the caller's upper bound.
++proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+   locals pos:word size:word c:word digit:word max_prefix:word last_digit:word n:word large:word
+   bytes.len size src
+   divmod max_prefix last_digit limit 10 ?
+@@ -33,8 +35,7 @@
+ decimal: mul n n 10
+   add n n digit
+   jump advance
+-clamp: eq saturate 0 -> refuse capped
+-capped: set n limit
++clamp: set n limit
+   set large 1
+ advance: add pos pos 1
+   jump loop
+@@ -43,18 +44,4 @@
+   set value n
+   set overflow large
+   return ok
+-refuse: return err
+ end
+-
+-# Consume the entire decimal field and report whether its value exceeded limit.
+-proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+-  call ascii_scan_uint src at limit 1 next value overflow ?
+-  return ok
+-end
+-
+-# Refuse at the first overflowing digit, leaving both outputs vacant.
+-proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
+-  locals overflow?:word
+-  call ascii_scan_uint src at limit 0 next value overflow ?
+-  return ok
+-end
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,17 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import storage
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -47,31 +35,3 @@
+ absent: set at n
+   return ok
+ end
+-
+-# Return the length after removing trailing copies of value.
+-proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+-  locals n:word pos:word repeated:word lanes:word count:word
+-  bytes.len n src
+-  eq n 0 -> done first
+-first: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> scan done
+-scan: mul repeated value 0x0101010101010101
+-trimmed: set n pos
+-  lt n 8 -> tail wide
+-wide: sub pos n 8
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes repeated
+-  eq lanes 0 -> trimmed partial
+-  # The last byte is the high lane of this little-endian word.
+-partial: clz count lanes
+-  shr count count 3
+-  sub n n count
+-  jump done
+-tail: eq n 0 -> done last
+-last: sub pos n 1
+-  bytes.load lanes src pos ?
+-  eq lanes value -> trimmed done
+-done: set used n
+-  return ok
+-end
+--- a/core/std/structural_keys.vive
++++ b/core/std/structural_keys.vive
+@@ -105,79 +105,9 @@
+   return ok
+ end
+ 
+-# Both hash modes call these stages in order. The compiler binds fold_word
+-# to the owning or borrowed fold for the concrete key type.
+-private proc structural_hash_pipeline in key:word result:word ok = err =
+-  call hash_seed result -> fold fold
+-fold:
+-  call fold_word key result -> finish finish
+-finish:
+-  call hash_finish result -> done done
+-done:
+-  return ok
+-end
+-
+ # Three-way order: less = 0, equal = 1, greater = 2.
+ proc compare_word in left:word right:word order:word ok = err =
+   value.cmp order left right
+-  return ok
+-end
+-
+-# Octet keys widen exactly. Owning and borrowed operations feed the same
+-# word fold, equality and ordering used by the existing structural keys.
+-proc fold_u8 in key:u8 state:word ok = err =
+-  locals value:word
+-  u8.to_word value key
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc fold_ref_u8 in key:ref<u8> state:word ok = err =
+-  locals byte:u8 value:word
+-  ref.u8 byte key
+-  u8.to_word value byte
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc equal_u8 in left:u8 right:u8 ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call equal_word a b ?
+-  return ok
+-end
+-
+-proc compare_u8 in left:u8 right:u8 order:word ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call compare_word a b order ?
+-  return ok
+-end
+-
+-proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call equal_word a b -> same different
+-same:
+-  set order 1
+-  return ok
+-different:
+-  set order 0
+-  return ok
+-end
+-
+-proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call compare_word a b order ?
+   return ok
+ end
+ 
+@@ -232,7 +162,7 @@
+   add i i 1
+   jump next
+ different:
+-  select.lt order a b 0 2
++  value.cmp order a b
+   return ok
+ lengths:
+   ref.len n left
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/build.py
+@@ -0,0 +1,95 @@
++"""Build the checked SubRip/WebVTT callback archive for the original FFmpeg caller."""
++from pathlib import Path
++import subprocess
++import shutil
++
++HERE = Path(__file__).resolve().parent
++MODULES = {
++    'time': ('subtitle_index','subtitle_srt_probe_time','subtitle_srt_event','subtitle_srt_line','subtitle_srt_finish','subtitle_srt_packet','subtitle_vtt_probe','subtitle_vtt_cue'),
++    'markup': ('subtitle_tag_push','subtitle_tag_stop','subtitle_srt_position','subtitle_srt_style','subtitle_srt_color'),
++    'html': ('subtitle_html_token','subtitle_html_tail','subtitle_html_attr','subtitle_html_restore'),
++    'format': ('subtitle_vtt_time','subtitle_vtt_side'),
++}
++FOREIGN_MODULES = {
++    'webvtt_demux': ('subtitle_vtt_header',),
++    'webvtt_mux': ('subtitle_vtt_write_header','subtitle_vtt_write_packet'),
++    'webvtt_decode': ('subtitle_vtt_decode',),
++    'webvtt_encode': ('subtitle_vtt_encode_open','subtitle_vtt_encode_event','subtitle_vtt_encode_action','subtitle_vtt_encode_close'),
++}
++CALLERS = {
++    'libavformat/srtdec': ('subtitle_index','subtitle_srt_probe_time','subtitle_srt_event','subtitle_srt_line','subtitle_srt_finish','subtitle_srt_packet'),
++    'libavformat/webvttdec': ('subtitle_vtt_probe','subtitle_vtt_cue','subtitle_vtt_header'),
++    'libavformat/webvttenc': ('subtitle_vtt_time','subtitle_vtt_side','subtitle_vtt_write_header','subtitle_vtt_write_packet'),
++    'libavcodec/srtdec': ('subtitle_srt_position','subtitle_html_token','subtitle_html_tail','subtitle_html_attr','subtitle_html_restore'),
++    'libavcodec/webvttdec': ('subtitle_vtt_decode',),
++    'libavcodec/srtenc': ('subtitle_tag_push','subtitle_tag_stop','subtitle_srt_style','subtitle_srt_color'),
++    'libavcodec/webvttenc': ('subtitle_vtt_encode_open','subtitle_vtt_encode_event','subtitle_vtt_encode_action','subtitle_vtt_encode_close'),
++}
++OPTIONS = ('--enable-demuxer=srt,webvtt','--enable-decoder=srt,subrip,webvtt',
++           '--enable-encoder=srt,subrip,webvtt','--enable-muxer=webvtt')
++
++
++def library(out, native, cc, runtime, flags=(), source=HERE):
++    out.mkdir(parents=True, exist_ok=True)
++    for header in ('subtitle_text.h','vtt_text.h','vtt_time.h','srt_html.h','webvtt_demux.h','webvtt_mux.h','webvtt_encode.h'):
++        shutil.copyfile(source/header, out/header)
++    shutil.copyfile(source.parent/'subtitles/subtitle_scan_status.h', out/'subtitle_scan_status.h')
++    objects=[]
++    for module,names in (MODULES | FOREIGN_MODULES).items():
++        path = source / (module + '.vive')
++        trust, includes = [], []
++        if module in FOREIGN_MODULES:
++            trust = ['--trust-foreign-module', path]
++            includes = ['-include', out/'subtitle_text.h']
++        exports=[value for name in names for value in (name,'vive_'+name)]
++        subprocess.run([native,'export-many',path,out,*exports,*trust],check=True)
++        for name in names:
++            obj=out/(name+'.o')
++            subprocess.run([cc,'-std=c11','-O3','-fPIC','-I',runtime,*includes,*flags,'-c',out/('vive_'+name+'.c'),'-o',obj],check=True)
++            objects.append(obj)
++    archive=out/'libvive_subtitle_text.a'
++    subprocess.run(['ar','rcs',archive,*objects],check=True)
++    return archive
++
++
++def build(out, archive, mode, native, runtime, cc, jobs, sanitize):
++    import os
++    import sys
++    sys.path.insert(0, str(HERE.parent))
++    from upstream.build import prepare
++
++    out.mkdir(parents=True, exist_ok=True)
++    source, target, link = out/('src-'+mode), out/mode, out/'link'
++    target.mkdir(exist_ok=True)
++    fresh = not source.exists()
++    prepare(source, archive)
++    env = {**os.environ, 'GIT_CEILING_DIRECTORIES':str(out)}
++    flags = ['--disable-everything','--disable-autodetect','--disable-doc','--disable-debug',
++             '--disable-ffplay','--enable-ffmpeg','--enable-ffprobe','--enable-protocol=file,pipe',
++             '--enable-demuxer=srt,webvtt,ass,mov,matroska','--enable-muxer=srt,webvtt,ass,matroska,framecrc',
++             '--enable-decoder=srt,subrip,webvtt,ass,ssa,movtext','--enable-encoder=srt,subrip,webvtt,ass,ssa,text',
++             '--cc='+cc]
++    cflags = ['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer'] if sanitize else []
++    if fresh:
++        for patch in ('webvtt-end-time.patch', 'webvtt-readorder.patch'):
++            subprocess.run(['git','apply',HERE.parent/'upstream'/patch],cwd=source,env=env,check=True)
++    if mode=='vive':
++        if fresh:
++            subprocess.run(['git','apply',HERE/'ffmpeg.patch'],cwd=source,env=env,check=True)
++        library(link,native,cc,runtime,cflags)
++        flags += ['--enable-libvive-subtitle-text','--extra-cflags=-I'+str(link),'--extra-ldflags=-L'+str(link)]
++    if cflags:
++        flags += ['--extra-cflags='+' '.join(cflags),'--extra-ldflags='+' '.join(cflags)]
++    subprocess.run([source/'configure',*flags],cwd=target,env=env,check=True)
++    subprocess.run(['make',f'-j{jobs}','ffmpeg','ffprobe'],cwd=target,env=env,check=True)
++    return target
++
++
++if __name__=='__main__':
++    import argparse
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument('--out',required=True,type=Path);p.add_argument('--archive',required=True,type=Path)
++    p.add_argument('--mode',required=True,choices=('stock','vive'));p.add_argument('--native-c',type=Path)
++    p.add_argument('--runtime',type=Path);p.add_argument('--cc',default='cc');p.add_argument('-j',type=int,default=1)
++    p.add_argument('--sanitize',action='store_true');a=p.parse_args()
++    print(build(a.out.resolve(),a.archive.resolve(),a.mode,a.native_c,a.runtime,a.cc,a.j,a.sanitize))
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/format.vive
+@@ -0,0 +1,75 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../avutil/decimal.vive
++
++private proc vtt_field in out:mutbytes pos:word value:word neg:word width:word ok = err =
++  locals pad:word next?:word
++  set pad width
++  eq neg 0 -> hundreds sign
++sign: eq value 0 -> hundreds minus
++minus: bytes.store out pos 45 ?
++  add pos pos 1
++  sub pad pad 1
++hundreds: le 3 pad else tens
++  lt value 100 else tens
++  bytes.store out pos 48 ?
++  add pos pos 1
++tens: le 2 pad else digits
++  lt value 10 else digits
++  bytes.store out pos 48 ?
++  add pos pos 1
++digits: call ff_decimal out pos value 0 next ?
++  set pos next
++  return ok
++end
++
++# Preserve the AVIO write boundary between the optional hours and the tail.
++proc subtitle_vtt_time in out:mutbytes stamp:word hour_len?:word length?:word ok = hour_len length err =
++  locals mag:word neg:word tmp:word millis:word secs:word mins:word hours:word pos:word cut:word
++  set mag stamp
++  shr neg stamp 63
++  eq neg 0 -> split absolute
++absolute: sub mag 0 stamp
++split: divmod tmp millis mag 1000 ?
++  divmod mag secs tmp 60 ?
++  divmod hours mins mag 60 ?
++  set pos 0
++  set cut 0
++  eq neg 0 else minute
++  eq hours 0 -> minute hour
++hour: call vtt_field out pos hours 0 2 ?
++  bytes.store out pos 58 ?
++  add pos pos 1
++  set cut pos
++minute: call vtt_field out pos mins neg 2 ?
++  bytes.store out pos 58 ?
++  add pos pos 1
++  call vtt_field out pos secs neg 2 ?
++  bytes.store out pos 46 ?
++  add pos pos 1
++  call vtt_field out pos millis neg 3 ?
++  set hour_len cut
++  set length pos
++  return ok
++end
++
++# An oversized identifier or settings field is refused before its bytes are
++# consulted. A present nonempty field still emits its separator for leading NUL.
++proc subtitle_vtt_side in text:bytes declared:word present:word span?:word emit?:word ok = span emit err =
++  locals n:word pos:word c:word
++  bytes.len n text
++  le declared 0x7fffffff ?
++  set pos 0
++  eq present 0 -> absent valid
++valid: eq n 0 -> absent scan
++scan: eq pos n -> publish read
++read: bytes.load c text pos ?
++  eq c 0 -> publish step
++step: add pos pos 1
++  jump scan
++publish: set span pos
++  set emit 1
++  return ok
++absent: set span 0
++  set emit 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/html.vive
+@@ -0,0 +1,335 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import time.vive
++
++private proc html_tag in text:bytes n:word count:word event:word prefix:word start:word width:word aux:word ok = err =
++  locals at:word c:word closing:word likely:word first:word end:word name:word name_end:word name_len:word attr:word t:word magic:word lower:word
++  set prefix 0
++  set likely 1
++less: add at prefix 1
++  lt at n -> next_less baseline
++next_less: bytes.load c text at ?
++  eq c 60 -> another baseline
++another: add prefix prefix 1
++  set likely 0
++  jump less
++baseline: add count prefix 1
++  set event 0
++  set start prefix
++  set width 1
++  set aux 0
++  set first count
++  lt first n else done
++  bytes.load c text first ?
++  select.eq closing c 47 1 0
++  eq closing 0 -> scan close
++close: set likely 1
++  add first first 1
++scan: set end first
++find_end: lt end n else done
++  sub t end first
++  lt t 128 else done
++  bytes.load c text end ?
++  eq c 62 -> name_start nested
++nested: eq c 60 -> done walk
++walk: add end end 1
++  jump find_end
++name_start: set name first
++leading: lt name end -> blank after_blanks
++blank: bytes.load c text name ?
++  eq c 32 -> skip_blank after_blanks
++skip_blank: set likely 0
++  add name name 1
++  jump leading
++after_blanks: set name_end name
++name_loop: lt name_end end -> name_byte noattr
++name_byte: bytes.load c text name_end ?
++  eq c 32 -> attrs range
++range: sub t c 48
++  lt t 10 -> valid letters
++letters: or lower c 32
++  sub t lower 97
++  lt t 26 -> valid underscore
++underscore: eq c 95 -> valid slash
++slash: eq c 47 -> valid other
++other: set likely 0
++valid: add name_end name_end 1
++  jump name_loop
++attrs: add attr name_end 1
++  jump classify
++noattr: set attr end
++classify: sub name_len name_end name
++  eq name_len 4 -> font single
++font: bytes.read magic text name u32be ?
++  or magic magic 0x20202020
++  eq magic 0x666f6e74 -> font_tag unknown
++single: eq name_len 1 -> style br_test
++style: bytes.load c text name ?
++  or lower c 32
++  eq lower 98 -> tag_style italic
++italic: eq lower 105 -> tag_style strike
++strike: eq lower 115 -> tag_style under
++under: eq lower 117 -> tag_style unknown
++br_test: eq name_len 2 -> br maybe_br
++maybe_br: eq name_len 3 else unknown
++  add t name 2
++  bytes.load c text t ?
++  eq c 47 else unknown
++br: bytes.read magic text name u16be ?
++  or magic magic 0x2020
++  eq magic 0x6272 else unknown
++  set event 5
++  jump consumed
++font_tag: set event 6
++  add event event closing
++  set start attr
++  sub width end attr
++  jump consumed
++tag_style: set event 4
++  shl t closing 8
++  or aux lower t
++  jump consumed
++unknown: eq likely 0 -> done discard
++discard: eq closing 0 -> warn silent
++warn: set event 8
++  set start name
++  set width name_len
++  jump consumed
++silent: set event 1
++consumed: add count end 1
++done: return ok
++end
++
++private proc html_brace in text:bytes n:word an:word missing:word count:word event:word ok = err =
++  locals c:word mark:word t:word at:word
++  set count 1
++  set event 0
++  le 6 n else check
++  bytes.read mark text 0 u32be ?
++  eq mark 0x7b5c616e else check
++  bytes.load c text 4 ?
++  sub t c 48
++  lt t 10 else check
++  bytes.load c text 5 ?
++  eq c 125 else check
++  add an an 1
++check: eq missing 0 else done
++  le 2 n else done
++  bytes.load c text 1 ?
++  eq c 92 -> effect letter
++effect: eq an 1 -> done find
++letter: le 3 n else done
++  bytes.load t text 2 ?
++  eq t 58 else done
++  or t c 32
++  eq t 99 -> find font
++font: eq t 102 -> find s
++s: eq t 115 -> find y
++y: eq t 121 -> find o
++o: eq c 111 -> find p
++p: eq c 80 else done
++find: set at 2
++walk: lt at n -> get absent
++get: bytes.load c text at ?
++  add at at 1
++  eq c 125 -> skip walk
++absent: set missing 1
++  return ok
++skip: set count at
++  set event 1
++done: return ok
++end
++
++# Scan one source span. AVBPrint remains the original FFmpeg-owned destination.
++# Events are raw, skip, trimmed newline, end, style, <br>, font push/pop, warning.
++proc subtitle_html_token in text:bytes line:word alignment:word broken:word consumed?:word action?:word repeated?:word offset?:word length?:word detail?:word next_line?:word next_alignment?:word next_broken?:word ok = consumed action repeated offset length detail next_line next_alignment next_broken err =
++  locals n:word c:word count:word event:word prefix:word start:word width:word aux:word last:word an:word missing:word
++  bytes.len n text
++  lt 0 n ?
++  set count 1
++  set event 0
++  set prefix 0
++  set start 0
++  set width 1
++  set aux 0
++  set last line
++  set an alignment
++  set missing broken
++  bytes.load c text 0 ?
++  eq c 13 -> drop newline
++drop: set event 1
++  jump publish
++newline: eq c 10 -> line_break space
++line_break: select.eq event line 0 2 3
++  set last 1
++  jump publish
++space: eq c 32 -> spaces brace
++spaces: select.eq event line 0 0 1
++space_run: lt count n -> space_byte raw_end
++space_byte: bytes.load c text count ?
++  eq c 32 -> more_space raw_end
++more_space: add count count 1
++  jump space_run
++brace: set last 0
++  eq c 123 -> scan_brace tag
++scan_brace: call html_brace text n an missing count event ?
++  jump publish
++tag: eq c 60 -> scan_tag raw
++scan_tag: call html_tag text n count event prefix start width aux ?
++  jump publish
++raw: lt count n -> ordinary raw_end
++ordinary: bytes.load c text count ?
++  eq c 13 -> raw_end check_lf
++check_lf: eq c 10 -> raw_end check_space
++check_space: eq c 32 -> raw_end check_brace
++check_brace: eq c 123 -> raw_end check_tag
++check_tag: eq c 60 -> raw_end more_raw
++more_raw: add count count 1
++  jump raw
++raw_end: set width count
++publish: set consumed count
++  set action event
++  set repeated prefix
++  set offset start
++  set length width
++  set detail aux
++  set next_line last
++  set next_alignment an
++  set next_broken missing
++  return ok
++end
++
++# Match the order in which FFmpeg trims trailing newline escapes and spaces.
++proc subtitle_html_tail in text:bytes end?:word ok = end err =
++  locals n:word at:word c:word
++  bytes.len n text
++newline: le 2 n else spaces
++  sub at n 2
++  bytes.read c text at u16be ?
++  eq c 0x5c4e else spaces
++  set n at
++  jump newline
++spaces: eq n 0 -> done last
++last: sub at n 1
++  bytes.load c text at ?
++  eq c 32 -> trim done
++trim: set n at
++  jump spaces
++done: set end n
++  return ok
++end
++
++# Return the next font attribute and its bounded value. FFmpeg owns the shared
++# color-name table and the output buffer.
++proc subtitle_html_attr in text:bytes next?:word kind?:word offset?:word width?:word number?:word ok = next kind offset width number err =
++  locals n:word scan:word p:word size:word code:word value:word magic:word ch:word quoted:word start:word count:word t:word
++  bytes.len n text
++  lt 0 n ?
++  set p 0
++  set code 0
++  set start 0
++  set count 0
++  set value 0
++  set scan 0
++  bytes.read magic text 0 u32be else skip
++  or magic magic 0x20202020
++  eq magic 0x73697a65 -> size_eq face
++face: eq magic 0x66616365 -> face_eq color
++color: eq magic 0x636f6c6f else skip
++  bytes.read t text 4 u16be else skip
++  or t t 0x2000
++  eq t 0x723d else skip
++  set code 2
++  set p 6
++  jump quote
++size_eq: set code 1
++  jump eq_mark
++face_eq: set code 3
++eq_mark: bytes.load ch text 4 else value_bad
++  eq ch 61 else value_bad
++  set p 5
++quote: set quoted 0
++  lt p n else dispatch
++  bytes.load ch text p ?
++  eq ch 34 else dispatch
++  set quoted 1
++  add p p 1
++dispatch: set start p
++  set scan p
++  eq code 1 -> number_value color_value
++number_value: call subtitle_font_size text p value -> skip value_bad
++value_bad: set code 0
++  jump skip
++color_value: eq code 2 else face_value
++color_sharp: lt p n else last_sharp
++  bytes.load ch text p ?
++  eq ch 35 else last_sharp
++  add p p 1
++  jump color_sharp
++last_sharp: eq p start -> color_tail keep_sharp
++keep_sharp: sub start p 1
++color_tail: lt p n else color_done
++  bytes.load ch text p ?
++  eq ch 34 -> color_done color_space
++color_space: eq ch 32 -> color_done color_gt
++color_gt: eq ch 62 -> color_done color_inc
++color_inc: add p p 1
++  jump color_tail
++color_done: sub count p start
++  jump skip
++face_value: lt p n else face_done
++  bytes.load ch text p ?
++  select.eq size quoted 0 32 34
++  eq ch size -> face_done face_inc
++face_inc: add p p 1
++  jump face_value
++face_done: sub count p start
++  le count 127 -> face_end cap_face
++cap_face: set count 127
++face_end: set scan p
++skip: lt scan n else done
++  bytes.load ch text scan ?
++  add scan scan 1
++  eq ch 32 -> done skip
++done: set next scan
++  set kind code
++  set offset start
++  set width count
++  set number value
++  return ok
++end
++
++# Closing a nested font restores only fields that changed since it opened.
++proc subtitle_html_restore in face:bytes last:bytes size:word prior_size:word color:word prior_color:word action?:word ok = action err =
++  locals flags:word a:word b:word x:word y:word n:word m:word at:word
++  set flags 0
++  eq size 0 -> colors sz
++sz: eq prior_size 0 -> reset_size changed_size
++reset_size: set flags 1
++  jump colors
++changed_size: select.eq flags size prior_size 0 2
++colors: shr a color 24
++  eq a 0 -> faces last_color
++last_color: shr b prior_color 24
++  eq b 0 -> reset_color changed_color
++reset_color: or flags flags 4
++  jump faces
++changed_color: eq color prior_color -> faces color_value
++color_value: or flags flags 8
++faces: bytes.len n face
++  eq n 0 -> done last_face
++last_face: bytes.len m last
++  eq m 0 -> reset_face shape
++reset_face: or flags flags 16
++  jump done
++shape: eq n m else face_value
++  set at 0
++scan: eq at n -> done chars
++chars: bytes.load x face at ?
++  bytes.load y last at ?
++  eq x y else face_value
++  add at at 1
++  jump scan
++face_value: or flags flags 32
++done: set action flags
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/markup.vive
+@@ -0,0 +1,126 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# FFmpeg owns the fixed-capacity ASS tag stack. Close through the last
++# matching tag and leave it untouched if the tag isn't present.
++proc subtitle_tag_push in stack:mutbytes depth:word c:word next?:word ok = next err =
++  bytes.store stack depth c ?
++  add next depth 1
++  return ok
++end
++
++proc subtitle_tag_stop in stack:bytes depth:word c:word stop?:word ok = stop err =
++  locals n:word i:word v:word
++  bytes.len n stack
++  le depth n ?
++  eq c 0 -> empty find
++empty: set stop 0
++  return ok
++find: set i depth
++loop: eq i 0 -> missing pop
++pop: sub i i 1
++  bytes.load v stack i ?
++  eq v c -> found loop
++found: set stop i
++  return ok
++missing: set stop depth
++  return ok
++end
++
++proc subtitle_srt_position in x:word y:word x2:word y2:word play_x:word play_y:word align?:word px?:word py?:word ok = align px py err =
++  locals sx:word sy:word d:word n:word a:word v:word w:word rem:word
++  set v 0
++  set w 0
++  set a 0
++  or d x y
++  shr d d 63
++  eq d 0 else done
++  set sx x
++  set sy y
++  set a 1
++  or d x2 y2
++  shr d d 63
++  eq d 0 else scale
++  le x x2 else scale
++  le y y2 else scale
++  xor d x x2
++  xor n y y2
++  or d d n
++  eq d 0 -> scale center
++center: sub d x2 x
++  shr d d 1
++  add sx x d
++  sub d y2 y
++  shr d d 1
++  add sy y d
++  set a 5
++scale: mul sx sx play_x
++  mul sy sy play_y
++  divmod v rem sx 720 ?
++  divmod w rem sy 480 ?
++done: set align a
++  set px v
++  set py w
++  return ok
++end
++
++private proc sub_emphasis in b:word i:word u:word flags:word ok = err =
++  locals bit:word
++  select.eq flags b 0 0 8
++  select.eq bit i 0 0 16
++  or flags flags bit
++  select.eq bit u 0 0 32
++  or flags flags bit
++  return ok
++end
++
++private proc sub_rgb in abgr:word rgb:word ok = err =
++  locals r:word g:word b:word
++  and r abgr 255
++  shl r r 16
++  and g abgr 0xff00
++  shr b abgr 16
++  and b b 255
++  or rgb r g
++  or rgb rgb b
++  return ok
++end
++
++# ASS face/size/color/position and emphasis transitions are emitted in order.
++proc subtitle_srt_style in face:bytes hasface:word size:word color:word bold:word italic:word under:word align:word mask?:word rgb?:word ok = mask rgb err =
++  locals flags:word c:word n:word bit:word value:word
++  set flags 0
++  call sub_emphasis bold italic under flags ?
++  eq hasface 0 -> font_size named
++named: bytes.len n face
++  eq n 5 -> family other
++family: bytes.read c face 0 u32be ?
++  eq c 0x41726961 -> last other
++last: bytes.load c face 4 ?
++  eq c 108 -> font_size other
++other: or flags flags 1
++font_size: select.eq bit size 16 0 2
++  or flags flags bit
++  and c color 0xffffff
++  select.eq bit c 0xffffff 0 4
++  or flags flags bit
++  select.eq bit align 2 0 64
++  or flags flags bit
++  set value 0
++  call sub_rgb color value ?
++  set rgb value
++  set mask flags
++  return ok
++end
++
++proc subtitle_srt_color in color:word id:word action?:word rgb?:word ok = action rgb err =
++  locals op:word value:word
++  set value 0
++  call sub_rgb color value ?
++  set op 0
++  le id 1 else publish
++  select.eq op color 0xffffffff 1 2
++publish: set action op
++  set rgb value
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/srt_html.h
+@@ -0,0 +1,112 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <subtitle_text.h>
++
++typedef struct ViveSubtitleFont {
++    char face[128];
++    int size;
++    uint32_t color;
++} ViveSubtitleFont;
++
++static int ff_vive_font_open(void *log_ctx, AVBPrint *dst, ViveSubtitleFont *font,
++                             const uint8_t *s, size_t size)
++{
++    uint64_t used, action, off, len, number;
++    uint8_t rgba[4];
++    while (size) {
++        if (!vive_subtitle_html_attr(s, size, &used, &action, &off, &len, &number))
++            return AVERROR_INVALIDDATA;
++        switch (action) {
++        case 1:
++            font->size = (int)number;
++            av_bprintf(dst, "{\\fs%u}", (unsigned)font->size);
++            break;
++        case 2:
++            if (av_parse_color(rgba, (const char *)s + off, (int)len, log_ctx) >= 0) {
++                font->color = 0xff000000U | rgba[0] | rgba[1] << 8 | rgba[2] << 16;
++                av_bprintf(dst, "{\\c&H%"PRIX32"&}", font->color & 0xffffff);
++            }
++            break;
++        case 3:
++            memcpy(font->face, s + off, len);
++            font->face[len] = 0;
++            av_bprintf(dst, "{\\fn%s}", font->face);
++            break;
++        }
++        s += used;
++        size -= used;
++    }
++    return 0;
++}
++
++static int ff_vive_font_restore(AVBPrint *dst, const ViveSubtitleFont *now,
++                                const ViveSubtitleFont *last)
++{
++    uint64_t change;
++    if (!vive_subtitle_html_restore((const uint8_t *)now->face, strlen(now->face),
++                                    (const uint8_t *)last->face, strlen(last->face),
++                                    now->size, last->size, now->color, last->color, &change))
++        return AVERROR_INVALIDDATA;
++    if (change & 1) av_bprintf(dst, "{\\fs}");
++    if (change & 2) av_bprintf(dst, "{\\fs%d}", last->size);
++    if (change & 4) av_bprintf(dst, "{\\c}");
++    if (change & 8) av_bprintf(dst, "{\\c&H%"PRIX32"&}", last->color & 0xffffff);
++    if (change & 16) av_bprintf(dst, "{\\fn}");
++    if (change & 32) av_bprintf(dst, "{\\fn%s}", last->face);
++    return 0;
++}
++
++static int ff_vive_srt_html(void *log_ctx, AVBPrint *dst, const uint8_t *s, size_t size)
++{
++    ViveSubtitleFont stack[16] = { 0 };
++    unsigned depth = 0;
++    uint64_t line = 1, align = 0, broken = 0, end;
++    size = av_strnlen((const char *)s, size);
++    while (size) {
++        uint64_t used, action, repeated, off, len, detail;
++        int ret;
++        if (!vive_subtitle_html_token(s, size, line, align, broken,
++                                      &used, &action, &repeated, &off, &len, &detail,
++                                      &line, &align, &broken))
++            return AVERROR_INVALIDDATA;
++        if (repeated)
++            av_bprint_chars(dst, '<', repeated);
++        switch (action) {
++        case 0: av_bprint_append_data(dst, (const char *)s + off, len); break;
++        case 2:
++            if (av_bprint_is_complete(dst))
++                while (dst->len && dst->str[dst->len - 1] == ' ')
++                    dst->str[--dst->len] = 0;
++            av_bprintf(dst, "\\N");
++            break;
++        case 3: size = used; break;
++        case 4: av_bprintf(dst, "{\\%c%d}", (int)(detail & 255), !(detail >> 8)); break;
++        case 5: av_bprintf(dst, "\\N"); break;
++        case 6:
++            if (depth + 1 < FF_ARRAY_ELEMS(stack)) {
++                stack[depth + 1] = stack[depth];
++                ret = ff_vive_font_open(log_ctx, dst, &stack[++depth], s + off, len);
++                if (ret < 0)
++                    return ret;
++            }
++            break;
++        case 7:
++            if (depth) {
++                ret = ff_vive_font_restore(dst, &stack[depth], &stack[depth - 1]);
++                if (ret < 0)
++                    return ret;
++                depth--;
++            }
++            break;
++        case 8: av_log(log_ctx, AV_LOG_WARNING, "Unrecognized tag %.*s\n", (int)len, s + off); break;
++        }
++        size -= used;
++        s += used;
++    }
++    if (!av_bprint_is_complete(dst))
++        return AVERROR(ENOMEM);
++    if (!vive_subtitle_html_tail((const uint8_t *)dst->str, dst->len, &end))
++        return AVERROR_INVALIDDATA;
++    dst->len = end;
++    dst->str[dst->len] = 0;
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/subtitle_text.h
+@@ -0,0 +1,75 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SUBTITLE_TEXT_H
++#define VIVE_SUBTITLE_TEXT_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_subtitle_index(const uint8_t *, size_t, uint64_t *);
++bool vive_subtitle_srt_probe_time(const uint8_t *, size_t, uint64_t *);
++bool vive_subtitle_srt_event(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_subtitle_vtt_probe(const uint8_t *, size_t, uint64_t *);
++bool vive_subtitle_vtt_cue(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_subtitle_vtt_header(uint64_t);
++bool ff_vive_vtt_stream(uint64_t, uint64_t *);
++bool ff_vive_vtt_begin(uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_chunk(uint64_t, uint64_t *);
++bool ff_vive_vtt_cue(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_vtt_insert(uint64_t, uint64_t);
++bool ff_vive_vtt_stamp(uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_identifier(uint64_t, uint64_t);
++bool ff_vive_vtt_settings(uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_finalize(uint64_t);
++bool ff_vive_vtt_release(uint64_t);
++bool vive_subtitle_vtt_decode(uint64_t, const uint8_t *, size_t, uint64_t *);
++bool ff_vive_vtt_frame_begin(uint64_t);
++bool ff_vive_vtt_frame_capacity(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_vtt_frame_raw(uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_frame_literal(uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_frame_order(uint64_t, uint64_t *);
++bool ff_vive_vtt_frame_rect(uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_frame_release(uint64_t);
++bool ff_vive_vtt_frame_rectangles(uint64_t, uint64_t *);
++bool vive_subtitle_tag_push(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_subtitle_tag_stop(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_subtitle_srt_position(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_subtitle_vtt_time(uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_subtitle_srt_style(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_subtitle_srt_color(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_subtitle_vtt_encode_open(uint64_t);
++bool vive_subtitle_vtt_encode_close(uint64_t);
++bool vive_subtitle_vtt_encode_action(uint64_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_subtitle_vtt_encode_event(uint64_t, uint64_t, uint8_t *, size_t, uint64_t *, uint64_t *);
++bool ff_vive_vtte_begin_header(uint64_t p);
++bool ff_vive_vtte_end_header(uint64_t p);
++bool ff_vive_vtte_begin_output(uint64_t p);
++bool ff_vive_vtte_count(uint64_t p, uint64_t *count);
++bool ff_vive_vtte_rectangle(uint64_t p, uint64_t index, uint64_t *kind);
++bool ff_vive_vtte_split(uint64_t p, uint64_t *d, uint64_t *name);
++bool ff_vive_vtte_release_dialog(uint64_t p);
++bool ff_vive_vtte_size(uint64_t p, uint64_t *used, uint64_t *capacity);
++bool ff_vive_vtte_depth(uint64_t p, uint64_t *used);
++bool ff_vive_vtte_set_depth(uint64_t p, uint64_t used);
++bool ff_vive_vtte_lookup(uint64_t p, uint64_t name, uint64_t *bold, uint64_t *italic, uint64_t *underline);
++bool ff_vive_vtte_print(uint64_t p, uint64_t value, uint64_t width);
++bool ff_vive_vtte_log(uint64_t p, uint64_t which);
++bool ff_vive_vtte_overrides(uint64_t p, uint64_t dialog, uint64_t *result);
++bool vive_subtitle_html_token(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_subtitle_html_attr(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_subtitle_html_tail(const uint8_t *, size_t, uint64_t *);
++bool vive_subtitle_srt_line(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_subtitle_srt_finish(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_subtitle_srt_packet(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_subtitle_vtt_side(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_subtitle_vtt_write_header(uint64_t);
++bool vive_subtitle_vtt_write_packet(uint64_t);
++bool ff_vive_vtt_output_clock(uint64_t, uint64_t);
++bool ff_vive_vtt_output_literal(uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_output_id(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_vtt_output_settings(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_vtt_output_side(uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_vtt_output_stamp(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_vtt_output_time(uint64_t, uint64_t);
++bool ff_vive_vtt_output_payload(uint64_t);
++bool vive_subtitle_html_restore(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/time.vive
+@@ -0,0 +1,433 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/ascii.vive
++import ../subtitles/scan.vive
++
++# Match the original scanf conversion: decimal, optional sign and leading space.
++# Mode 0 reads a signed int, 1 an unsigned int into the original int field,
++# and 2 a signed long used to distinguish a numeric SubRip line from its text.
++private proc sub_number in text:bytes at:word mode:word value:word ok = err =
++  locals pos:word size:word c:word neg:word cap:word finish?:word amount?:word overflow?:word
++  set pos at
++  call ascii_skip_space text at pos ?
++  bytes.len size text
++  lt pos size ?
++  bytes.load c text pos ?
++  set neg 0
++  eq c 45 -> minus plus
++minus: set neg 1
++  jump skip
++plus: eq c 43 -> skip limit
++skip: add pos pos 1
++limit: select.eq cap neg 0 0x7fffffffffffffff 0x8000000000000000
++  eq mode 1 -> unsigned digits
++unsigned: set cap 0xffffffffffffffff
++digits: call ascii_uint text pos cap finish amount overflow ?
++  set at finish
++  set value amount
++  eq neg 0 -> width wrap
++wrap: eq mode 1 -> saturated negative
++saturated: eq overflow 0 -> negative width
++negative: sub value 0 value
++width: eq mode 2 -> done narrow
++narrow: sar value value 0 32
++done: return ok
++end
++
++private proc sub_space in text:bytes at:word ok = err =
++  locals next:word
++  set next at
++  call ascii_skip_space text at next ?
++  set at next
++  return ok
++end
++
++private proc sub_char in text:bytes at:word want:word ok = err =
++  locals c:word
++  bytes.load c text at ?
++  eq c want ?
++  add at at 1
++  return ok
++end
++
++# The unsigned WebVTT timestamp also permits the shorter MM:SS.fraction.
++# SubRip requires three fields; its fraction may begin with a comma or dot.
++private proc sub_time in text:bytes at:word web:word value:word ok = err =
++  locals first:word second:word third:word fraction:word c:word
++  set first 0
++  set second 0
++  set third 0
++  set fraction 0
++  call sub_number text at web first ?
++  call sub_char text at 58 ?
++  call sub_number text at web second ?
++  bytes.load c text at ?
++  eq c 58 -> full short
++full: add at at 1
++  call sub_number text at web third ?
++  mul value first 3600
++  mul first second 60
++  add value value first
++  add value value third
++  jump fraction_mark
++short: eq web 1 ?
++  mul value first 60
++  add value value second
++fraction_mark: bytes.load c text at ?
++  eq c 46 -> skip comma
++comma: eq web 0 ?
++  eq c 44 ?
++skip: add at at 1
++  call sub_number text at web fraction ?
++  mul value value 1000
++  add value value fraction
++  return ok
++end
++
++# A leading nonnegative number with a suffix may still be subtitle text.
++proc subtitle_index in text:bytes kind?:word ok = kind err =
++  locals at:word v:word size:word sign:word
++  set at 0
++  set v 0
++  call sub_number text at 2 v else absent
++  shr sign v 63
++  eq sign 0 else absent
++  bytes.len size text
++  select.eq kind at size 2 1
++  return ok
++absent: set kind 0
++  return ok
++end
++
++private proc sub_arrow in text:bytes at:word ok = err =
++  locals magic:word
++  bytes.read magic text at u24be ?
++  eq magic 0x2d2d3e ?
++  add at at 3
++  return ok
++end
++
++private proc sub_interval in text:bytes at:word start:word duration:word ok = err =
++  locals finish:word
++  set finish 0
++  call sub_time text at 0 start ?
++  call sub_space text at ?
++  call sub_arrow text at ?
++  call sub_time text at 0 finish ?
++  sub duration finish start
++  sar duration duration 0 32
++  return ok
++end
++
++private proc sub_coord in text:bytes at:word label:word value:word ok = err =
++  locals magic:word
++  bytes.read magic text at u24be ?
++  eq magic label ?
++  add at at 3
++  call sub_number text at 0 value ?
++  return ok
++end
++
++proc subtitle_srt_event in text:bytes pts?:word duration?:word x1?:word x2?:word y1?:word y2?:word ok = pts duration x1 x2 y1 y2 err =
++  locals at:word start:word length:word c:word v:word a:word b:word y:word z:word
++  set at 0
++  set start 0
++  set length 0
++  set v 0
++  call sub_interval text at start length ?
++  set a 0xffffffffffffffff
++  set b 0xffffffffffffffff
++  set y 0xffffffffffffffff
++  set z 0xffffffffffffffff
++  call sub_char text at 32 else done
++space: bytes.load c text at else done
++  eq c 32 -> next coordinate
++next: add at at 1
++  jump space
++coordinate: call sub_coord text at 0x58313a v else done
++  set a v
++  call sub_space text at ?
++  call sub_coord text at 0x58323a v else done
++  set b v
++  call sub_space text at ?
++  call sub_coord text at 0x59313a v else done
++  set y v
++  call sub_space text at ?
++  call sub_coord text at 0x59323a v else done
++  set z v
++done: set pts start
++  set duration length
++  set x1 a
++  set x2 b
++  set y1 y
++  set y2 z
++  return ok
++end
++
++proc subtitle_srt_probe_time in text:bytes score?:word ok = score err =
++  locals size:word at:word c:word left:word v:word duration:word
++  set at 0
++  bytes.load c text at else miss
++  eq c 45 -> minus digit
++minus: add at at 1
++  bytes.load c text at else miss
++digit: sub c c 48
++  lt c 10 else miss
++  bytes.len size text
++scan: sub left size at
++  le 5 left else miss
++  bytes.read v text at u32be ?
++  eq v 0x202d2d3e -> tail next
++tail: add left at 4
++  bytes.load c text left ?
++  eq c 32 -> test next
++next: add at at 1
++  jump scan
++test: set at 0
++  set duration 0
++  call sub_interval text at v duration else miss
++  set score 1
++  return ok
++miss: set score 0
++  return ok
++end
++
++private proc vtt_marker in text:bytes at:word ok = err =
++  locals v:word pos:word
++  bytes.read v text at u32be ?
++  eq v 0x57454256 ?
++  add pos at 4
++  bytes.read v text pos u16be ?
++  eq v 0x5454 ?
++  return ok
++end
++
++proc subtitle_vtt_probe in text:bytes yes?:word ok = yes err =
++  locals at:word n:word c:word
++  set at 0
++  bytes.read c text 0 u24be else miss
++  select.eq at c 0xefbbbf 3 0
++  call vtt_marker text at else miss
++  add at at 6
++  bytes.len n text
++  eq at n -> hit suffix
++suffix: bytes.load c text at ?
++  eq c 0 -> hit lf
++lf: eq c 10 -> hit cr
++cr: eq c 13 -> hit tab
++tab: eq c 9 -> hit space
++space: eq c 32 -> hit miss
++hit: set yes 1
++  return ok
++miss: set yes 0
++  return ok
++end
++
++# WebVTT skips these chunk prefixes even when a suffix follows the name.
++private proc vtt_noncue in text:bytes ok = err =
++  locals c:word
++  call vtt_marker text 0 -> done bom
++bom: bytes.read c text 0 u24be ?
++  eq c 0xefbbbf -> marker names
++marker: call vtt_marker text 3 ?
++  return ok
++names: bytes.read c text 0 u32be ?
++  eq c 0x4e4f5445 -> done style
++style: eq c 0x5354594c -> style_tail region
++style_tail: bytes.load c text 4 ?
++  eq c 69 ?
++  return ok
++region: eq c 0x52454749 ?
++  bytes.read c text 4 u16be ?
++  eq c 0x4f4e ?
++done: return ok
++end
++
++# Scans a line or token without consuming its delimiter.
++private proc vtt_end in text:bytes at:word spaces:word ok = err =
++  locals n:word c:word
++  bytes.len n text
++loop: lt at n -> read done
++read: bytes.load c text at ?
++  eq c 10 -> done cr
++cr: eq c 13 -> done white
++white: eq spaces 0 -> next tab
++tab: eq c 9 -> done space
++space: eq c 32 -> done next
++next: add at at 1
++  jump loop
++done: return ok
++end
++
++private proc vtt_next_line in text:bytes at:word ok = err =
++  locals c:word
++  bytes.load c text at else done
++  eq c 13 -> cr lf
++cr: add at at 1
++  bytes.load c text at else done
++lf: eq c 10 -> skip done
++skip: add at at 1
++done: return ok
++end
++
++private proc vtt_horizontal in text:bytes at:word ok = err =
++  locals c:word
++scan: bytes.load c text at else done
++  eq c 9 -> next space
++space: eq c 32 -> next done
++next: add at at 1
++  jump scan
++done: return ok
++end
++
++private proc vtt_find_arrow in text:bytes at:word end:word ok = err =
++  locals left:word marker:word
++scan: le at end ?
++  sub left end at
++  le 3 left ?
++  bytes.read marker text at u24be ?
++  eq marker 0x2d2d3e -> found next
++next: add at at 1
++  jump scan
++found: add at at 3
++  return ok
++end
++
++# read_ts tries HH:MM:SS.fraction before MM:SS.fraction. Both real scans
++# affect errno, including a failed first attempt followed by the short form.
++private proc vtt_clock_pass in text:bytes pos:word full:word maximum:word state:word result:word ok = err =
++  locals first:word second:word third:word fraction:word
++  set first 0
++  set second 0
++  set third 0
++  set fraction 0
++  call subtitle_scan_decimal text pos 0 maximum 1 state first ?
++  sar first first 0 32
++  call subtitle_scan_literal text pos 58 ?
++  call subtitle_scan_decimal text pos 0 maximum 1 state second ?
++  sar second second 0 32
++  eq full 0 -> minutes hours
++hours: call subtitle_scan_literal text pos 58 ?
++  call subtitle_scan_decimal text pos 0 maximum 1 state third ?
++  sar third third 0 32
++  mul result first 3600
++  mul second second 60
++  add result result second
++  add result result third
++  jump subsecond
++minutes: mul result first 60
++  add result result second
++subsecond: call subtitle_scan_literal text pos 46 ?
++  call subtitle_scan_decimal text pos 0 maximum 0 state fraction ?
++  sar fraction fraction 0 32
++  mul result result 1000
++  add result result fraction
++  return ok
++end
++
++private proc vtt_clock in text:bytes at:word maximum:word state:word result:word ok = err =
++  locals pos:word
++  set pos at
++  call vtt_clock_pass text pos 1 maximum state result -> done short
++short: set pos at
++  call vtt_clock_pass text pos 0 maximum state result ?
++done: return ok
++end
++
++# 0 ignores a header/comment, 1 publishes a cue, and 2 ends on malformed input.
++proc subtitle_vtt_cue in text:bytes maximum:word action?:word identifier?:word setting?:word settings_size?:word payload?:word pts?:word duration?:word effect?:word ok = action identifier setting settings_size payload pts duration effect err =
++  locals n:word at:word first_end:word id:word probe:word s:word size:word start:word stop:word choice:word state:word
++  set state 0
++  set at 0
++  set id 0
++  set s 0
++  set size 0
++  set start 0
++  set stop 0
++  call vtt_noncue text -> ignore header
++header: bytes.len n text
++  set first_end 0
++  call vtt_end text first_end 0 ?
++  set probe 0
++  call vtt_find_arrow text probe first_end -> timestamps with_id
++with_id: set id first_end
++  set at first_end
++  call vtt_next_line text at ?
++timestamps: set probe at
++  call vtt_clock text probe maximum state start else malformed
++  call vtt_find_arrow text at n else malformed
++  call vtt_horizontal text at ?
++  set probe at
++  call vtt_clock text probe maximum state stop else malformed
++  sub stop stop start
++  call vtt_end text at 1 ?
++  call vtt_horizontal text at ?
++  set s at
++  call vtt_end text at 0 ?
++  sub size at s
++  call vtt_next_line text at ?
++  set choice 1
++  jump publish
++ignore: set choice 0
++  jump publish
++malformed: set choice 2
++publish: set action choice
++  set identifier id
++  set setting s
++  set settings_size size
++  set payload at
++  set pts start
++  set duration stop
++  set effect state
++  return ok
++end
++
++# HTML font sizes use the same unsigned decimal conversion as WebVTT fields.
++proc subtitle_font_size in text:bytes at:word value:word ok = err =
++  locals cursor:word
++  set cursor at
++  call sub_number text cursor 1 value ?
++  return ok
++end
++
++# A numeric line may be an index or part of the cue. Keep one pending line
++# until the next text or timestamp resolves it.
++proc subtitle_srt_line in text:bytes active:word pending:word action?:word flush?:word ok = action flush err =
++  locals index?:word
++  eq active 0 -> ignore classify
++classify: call subtitle_index text index ?
++  select.eq action index 0 1 2
++  set flush pending
++  return ok
++ignore: set action 0
++  set flush 0
++  return ok
++end
++
++proc subtitle_srt_finish in cache:bytes payload:word eof:word append?:word ok = append err =
++  locals index?:word n:word
++  eq eof 0 else last
++  eq payload 0 else drop
++  bytes.len n cache
++  eq n 0 -> drop classify
++classify: call subtitle_index cache index ?
++  select.eq append index 2 0 1
++  return ok
++last: set append 1
++  return ok
++drop: set append 0
++  return ok
++end
++
++proc subtitle_srt_packet in text:bytes x:word length?:word position?:word ok = length position err =
++  locals n:word at:word c:word
++  bytes.len n text
++trim: eq n 0 -> done read
++read: sub at n 1
++  bytes.load c text at ?
++  eq c 10 else done
++  set n at
++  jump trim
++done: set length n
++  select.eq position x 0xffffffffffffffff 0 1
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/vtt_text.h
+@@ -0,0 +1,88 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <subtitle_text.h>
++#include "libavutil/intreadwrite.h"
++
++typedef struct {
++    FFASSDecoderContext *state;
++    AVSubtitle *sub;
++    const uint8_t *data;
++    AVBPrint buf;
++    int error;
++} VTTFrame;
++
++bool ff_vive_vtt_frame_begin(uint64_t job)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    av_bprint_init(&f->buf, 0, AV_BPRINT_SIZE_UNLIMITED);
++    return true;
++}
++
++bool ff_vive_vtt_frame_capacity(uint64_t job, uint64_t *used, uint64_t *size)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    *used = f->buf.len;
++    *size = f->buf.size;
++    return true;
++}
++
++bool ff_vive_vtt_frame_raw(uint64_t job, uint64_t at, uint64_t size)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    av_bprint_append_data(&f->buf, (const char *)f->data + at, size);
++    return true;
++}
++
++bool ff_vive_vtt_frame_literal(uint64_t job, uint64_t value, uint64_t size)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    uint8_t text[8];
++    AV_WB64(text, value);
++    av_bprint_append_data(&f->buf, (const char *)text + sizeof(text) - size, size);
++    return true;
++}
++
++bool ff_vive_vtt_frame_order(uint64_t job, uint64_t *used)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    *used = (uint32_t)f->state->readorder;
++    return true;
++}
++
++bool ff_vive_vtt_frame_rect(uint64_t job, uint64_t used, uint64_t next)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    f->state->readorder = (uint32_t)next;
++    f->error = ff_ass_add_rect(f->sub, f->buf.str, (int32_t)used, 0, NULL, NULL);
++    return f->error >= 0;
++}
++
++bool ff_vive_vtt_frame_release(uint64_t job)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    av_bprint_finalize(&f->buf, NULL);
++    return true;
++}
++
++bool ff_vive_vtt_frame_rectangles(uint64_t job, uint64_t *count)
++{
++    VTTFrame *f = (void *)(uintptr_t)job;
++    *count = f->sub->num_rects;
++    return true;
++}
++
++static int webvtt_decode_frame(AVCodecContext *avctx, AVSubtitle *sub,
++                               int *got_sub_ptr, const AVPacket *pkt)
++{
++    VTTFrame f;
++    size_t size = pkt->data && pkt->size > 0 ? pkt->size : 0;
++    uint64_t got;
++
++    f.state = avctx->priv_data;
++    f.sub = sub;
++    f.data = pkt->data;
++    f.error = AVERROR_INVALIDDATA;
++    if (!vive_subtitle_vtt_decode((uintptr_t)&f, pkt->data, size, &got))
++        return f.error;
++    *got_sub_ptr = got;
++    return pkt->size;
++}
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/vtt_time.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <subtitle_text.h>
++
++static int ff_vive_webvtt_time(AVIOContext *pb, int64_t time)
++{
++    uint8_t text[48];
++    uint64_t prefix, len;
++    if (!vive_subtitle_vtt_time(text, sizeof(text), time, &prefix, &len))
++        return AVERROR_INVALIDDATA;
++    if (prefix)
++        avio_write(pb, text, prefix);
++    avio_write(pb, text + prefix, len - prefix);
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/webvtt_decode.vive
+@@ -0,0 +1,172 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/byte_search.vive
++
++private foreign trusted nounwind proc begin c ff_vive_vtt_frame_begin in job:word ok = err =
++private foreign trusted nounwind proc capacity c ff_vive_vtt_frame_capacity in job:word used?:word size?:word ok = used size err =
++private foreign trusted nounwind proc raw c ff_vive_vtt_frame_raw in job:word at:word n:word ok = err =
++private foreign trusted nounwind proc literal c ff_vive_vtt_frame_literal in job:word value:word n:word ok = err =
++private foreign trusted nounwind proc order c ff_vive_vtt_frame_order in job:word used?:word ok = used err =
++private foreign trusted nounwind proc rect c ff_vive_vtt_frame_rect in job:word used:word next:word ok = err =
++private foreign trusted nounwind proc release c ff_vive_vtt_frame_release in job:word ok = err =
++private foreign trusted nounwind proc rectangles c ff_vive_vtt_frame_rectangles in job:word count?:word ok = count err =
++
++# The original appends ordinary bytes individually. Batch bytes that already fit,
++# then cross each real AVBPrint growth with the original one-byte request.
++private proc raw_text in job:word first:word end:word ok = err =
++  locals pos:word left:word used?:word size?:word n:word
++  set pos first
++loop: lt pos end else done
++  sub left end pos
++  call capacity job used size ?
++  lt used size -> room truncated
++room: sub n size used
++  eq n 1 -> grow filled
++grow: set n 1
++  jump write
++filled: sub n n 1
++  select.lt n left n left n
++  jump write
++truncated: set n left
++write: call raw job pos n ?
++  add pos pos n
++  drop used
++  drop size
++  jump loop
++done: return ok
++end
++
++# Return the replacement bytes and amount consumed, or leave an unknown '&' raw.
++private proc entity in src:bytes pos:word end:word next:word value:word width:word ok = err =
++  locals at:word left:word tag:word c:word
++  sub left end pos
++  le 4 left ?
++  bytes.read tag src pos u32be ?
++  add next pos 4
++  eq tag 0x2667743b -> greater less
++greater: set value 62
++  set width 1
++  return ok
++less: eq tag 0x266c743b -> lt more
++lt: set value 60
++  set width 1
++  return ok
++more: lt 4 left ?
++  bytes.load c src next ?
++  add next next 1
++  eq tag 0x266e6273 -> nbsp tail
++nbsp: eq c 112 ?
++  lt 5 left ?
++  bytes.load c src next ?
++  eq c 59 ?
++  add next next 1
++  set value 0x5c68
++  set width 2
++  return ok
++tail: eq c 59 ?
++  eq tag 0x266c726d -> lrm test_rtl
++lrm: set value 0xe2808e
++  set width 3
++  return ok
++test_rtl: eq tag 0x26726c6d -> rtl amp
++rtl: set value 0xe2808f
++  set width 3
++  return ok
++amp: eq tag 0x26616d70 ?
++  set value 38
++  set width 1
++  return ok
++end
++
++private proc style in job:word src:bytes first:word close:word ok = err =
++  locals pos:word c:word last:word value:word
++  add pos first 1
++  bytes.load c src pos ?
++  eq c 47 -> closing opening
++closing: add pos pos 1
++  lt pos close else done
++  bytes.load c src pos ?
++  set last 48
++  jump name
++opening: set last 49
++name: eq c 105 -> write bold
++bold: eq c 98 -> write underline
++underline: eq c 117 else done
++write: shl value c 16
++  or value value 0x7b5c00007d
++  shl last last 8
++  or value value last
++  call literal job value 5 ?
++done: return ok
++end
++
++private proc event_text in job:word src:bytes end:word ok = err =
++  locals pos:word at:word hit?:word next:word value:word width:word c:word
++  set pos 0
++loop: lt pos end else done
++  bytes.load c src pos ?
++  add at pos 1
++  eq c 60 -> tag brace
++tag: call byte_find src at 62 hit ?
++  lt hit end else done
++  call style job src pos hit ?
++  add pos hit 1
++  drop hit
++  jump loop
++brace: eq c 123 -> escape_brace slash
++escape_brace: set value 0x5c7b7b7d
++  set width 4
++  jump single
++slash: eq c 92 -> escape_slash amp
++escape_slash: set value 0x5ce281a0
++  set width 4
++  jump single
++amp: eq c 38 -> lookup cr
++lookup: set next at
++  set value 0
++  set width 0
++  call entity src pos end next value width -> emit raw_span
++cr: eq c 13 -> skip lf
++skip: set pos at
++  jump loop
++lf: eq c 10 -> newline raw_span
++newline: lt at end else raw_span
++  set value 0x5c4e
++  set width 2
++single: set next at
++emit: call literal job value width ?
++  set pos next
++  jump loop
++raw_span: lt at end else copy
++  bytes.load c src at ?
++  eq c 60 -> copy rbrace
++rbrace: eq c 123 -> copy rslash
++rslash: eq c 92 -> copy ramp
++ramp: eq c 38 -> copy rcr
++rcr: eq c 13 -> copy rlf
++rlf: eq c 10 -> copy advance
++advance: add at at 1
++  jump raw_span
++copy: call raw_text job pos at ?
++  set pos at
++  jump loop
++done: return ok
++end
++
++proc subtitle_vtt_decode in job:word src:bytes got?:word ok = got err =
++  locals n:word end?:word used?:word next:word count?:word
++  call begin job ?
++  bytes.len n src
++  eq n 0 -> complete parse
++parse: call byte_find src 0 0 end else failed
++  call event_text job src[0,end] end else failed
++  call order job used else failed
++  add next used 1
++  and next next 0xffffffff
++  call rect job used next else failed
++complete: call release job ?
++  call rectangles job count ?
++  select.eq got count 0 0 1
++  return ok
++failed: call release job ?
++  return err
++end
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/webvtt_demux.h
+@@ -0,0 +1,134 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <limits.h>
++#include <subtitle_scan_status.h>
++#include <subtitle_text.h>
++#include "libavutil/avstring.h"
++
++typedef struct {
++    AVFormatContext *format;
++    AVStream *stream;
++    AVBPrint cue;
++    AVPacket *packet;
++    int64_t position;
++    int error;
++} VTTReader;
++
++static int webvtt_probe(const AVProbeData *p)
++{
++    uint64_t yes;
++    return vive_subtitle_vtt_probe(p->buf, p->buf_size, &yes) && yes ? AVPROBE_SCORE_MAX : 0;
++}
++
++bool ff_vive_vtt_stream(uint64_t job, uint64_t *kind)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    WebVTTContext *ctx = r->format->priv_data;
++    r->stream = avformat_new_stream(r->format, NULL);
++    if (!r->stream) {
++        r->error = AVERROR(ENOMEM);
++        return false;
++    }
++    *kind = ctx->kind;
++    return true;
++}
++
++bool ff_vive_vtt_begin(uint64_t job, uint64_t scale, uint64_t kind)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    avpriv_set_pts_info(r->stream, 64, 1, scale);
++    r->stream->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
++    r->stream->codecpar->codec_id = AV_CODEC_ID_WEBVTT;
++    r->stream->disposition |= kind;
++    av_bprint_init(&r->cue, 0, AV_BPRINT_SIZE_UNLIMITED);
++    return true;
++}
++
++bool ff_vive_vtt_chunk(uint64_t job, uint64_t *extent)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    int err = ff_subtitles_read_chunk(r->format->pb, &r->cue);
++    if (err < 0) {
++        r->error = err;
++        return false;
++    }
++    *extent = r->cue.len;
++    return true;
++}
++
++bool ff_vive_vtt_cue(uint64_t job, uint64_t *action, uint64_t *identifier,
++                     uint64_t *at, uint64_t *size, uint64_t *payload,
++                     uint64_t *pts, uint64_t *duration)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    uint64_t effect;
++    r->position = avio_tell(r->format->pb);
++    if (!vive_subtitle_vtt_cue((const uint8_t *)r->cue.str, av_strnlen(r->cue.str, r->cue.len),
++                               ULONG_MAX, action, identifier, at, size, payload, pts, duration, &effect))
++        return false;
++    subtitle_scan_status(effect);
++    return true;
++}
++
++bool ff_vive_vtt_insert(uint64_t job, uint64_t payload)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    WebVTTContext *ctx = r->format->priv_data;
++    const uint8_t *p = (const uint8_t *)r->cue.str + payload;
++    r->packet = ff_subtitles_queue_insert(&ctx->q, p, strlen((const char *)p), 0);
++    if (!r->packet) {
++        r->error = AVERROR(ENOMEM);
++        return false;
++    }
++    return true;
++}
++
++bool ff_vive_vtt_stamp(uint64_t job, uint64_t pts, uint64_t duration)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    r->packet->pos = r->position;
++    r->packet->pts = pts;
++    r->packet->duration = duration;
++    return true;
++}
++
++static bool vtt_copy_side(VTTReader *r, enum AVPacketSideDataType kind, size_t at, size_t size)
++{
++    uint8_t *dst = av_packet_new_side_data(r->packet, kind, size);
++    if (!dst) {
++        r->error = AVERROR(ENOMEM);
++        return false;
++    }
++    memcpy(dst, r->cue.str + at, size);
++    return true;
++}
++
++bool ff_vive_vtt_identifier(uint64_t job, uint64_t size)
++{
++    return vtt_copy_side((void *)(uintptr_t)job, AV_PKT_DATA_WEBVTT_IDENTIFIER, 0, size);
++}
++
++bool ff_vive_vtt_settings(uint64_t job, uint64_t at, uint64_t size)
++{
++    return vtt_copy_side((void *)(uintptr_t)job, AV_PKT_DATA_WEBVTT_SETTINGS, at, size);
++}
++
++bool ff_vive_vtt_finalize(uint64_t job)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    WebVTTContext *ctx = r->format->priv_data;
++    ff_subtitles_queue_finalize(r->format, &ctx->q);
++    return true;
++}
++
++bool ff_vive_vtt_release(uint64_t job)
++{
++    VTTReader *r = (void *)(uintptr_t)job;
++    av_bprint_finalize(&r->cue, NULL);
++    return true;
++}
++
++static int webvtt_read_header(AVFormatContext *s)
++{
++    VTTReader r = { .format = s, .error = AVERROR_INVALIDDATA };
++    return vive_subtitle_vtt_header((uintptr_t)&r) ? 0 : r.error;
++}
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/webvtt_demux.vive
+@@ -0,0 +1,44 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc stream c ff_vive_vtt_stream in job:word kind?:word ok = kind err =
++private foreign trusted nounwind proc begin c ff_vive_vtt_begin in job:word scale:word kind:word ok = err =
++private foreign trusted nounwind proc chunk c ff_vive_vtt_chunk in job:word extent?:word ok = extent err =
++private foreign trusted nounwind proc cue c ff_vive_vtt_cue in job:word action?:word identifier?:word at?:word size?:word payload?:word pts?:word duration?:word ok = action identifier at size payload pts duration err =
++private foreign trusted nounwind proc insert c ff_vive_vtt_insert in job:word payload:word ok = err =
++private foreign trusted nounwind proc stamp c ff_vive_vtt_stamp in job:word pts:word duration:word ok = err =
++private foreign trusted nounwind proc identifier c ff_vive_vtt_identifier in job:word size:word ok = err =
++private foreign trusted nounwind proc settings c ff_vive_vtt_settings in job:word at:word size:word ok = err =
++private foreign trusted nounwind proc finalize c ff_vive_vtt_finalize in job:word ok = err =
++private foreign trusted nounwind proc release c ff_vive_vtt_release in job:word ok = err =
++
++proc subtitle_vtt_header in job:word ok = err =
++  locals kind:word extent:word action:word id:word at:word size:word payload:word pts:word duration:word
++  call stream job kind ?
++  call begin job 1000 kind ?
++poll: call chunk job extent else failed
++  eq extent 0 -> done parse
++parse: call cue job action id at size payload pts duration else failed
++  eq action 0 -> next check
++check: eq action 2 -> done publish
++publish: call insert job payload else failed
++  call stamp job pts duration else failed
++  eq id 0 -> has_settings attach_id
++attach_id: call identifier job id else failed
++has_settings: eq size 0 -> next attach_settings
++attach_settings: call settings job at size else failed
++next: drop extent
++  drop action
++  drop id
++  drop at
++  drop size
++  drop payload
++  drop pts
++  drop duration
++  jump poll
++done: call finalize job ?
++  call release job ?
++  return ok
++failed: call release job ?
++  return err
++end
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/webvtt_encode.h
+@@ -0,0 +1,204 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <subtitle_text.h>
++#include "libavutil/intreadwrite.h"
++
++typedef struct {
++    WebVTTContext *state;
++    const AVSubtitle *sub;
++    unsigned char *out;
++    int cap;
++    const char *ass;
++} VTTEncodeEvent;
++
++bool ff_vive_vtte_begin_header(uint64_t p)
++{
++    AVCodecContext *c = (void *)(uintptr_t)p;
++    WebVTTContext *s = c->priv_data;
++    s->avctx = c;
++    s->ass_ctx = ff_ass_split(c->subtitle_header);
++    return s->ass_ctx != NULL;
++}
++
++bool ff_vive_vtte_end_header(uint64_t p)
++{
++    AVCodecContext *c = (void *)(uintptr_t)p;
++    WebVTTContext *s = c->priv_data;
++    ff_ass_split_free(s->ass_ctx);
++    return true;
++}
++
++bool ff_vive_vtte_begin_output(uint64_t p)
++{
++    VTTEncodeEvent *f = (void *)(uintptr_t)p;
++    av_bprint_init_for_buffer(&f->state->buffer, f->out, f->cap);
++    return true;
++}
++
++bool ff_vive_vtte_count(uint64_t p, uint64_t *count)
++{
++    VTTEncodeEvent *f = (void *)(uintptr_t)p;
++    *count = f->sub->num_rects;
++    return true;
++}
++
++bool ff_vive_vtte_rectangle(uint64_t p, uint64_t index, uint64_t *kind)
++{
++    VTTEncodeEvent *f = (void *)(uintptr_t)p;
++    AVSubtitleRect *r = f->sub->rects[index];
++    f->ass = r->ass;
++    *kind = r->type;
++    return true;
++}
++
++bool ff_vive_vtte_split(uint64_t p, uint64_t *d, uint64_t *name)
++{
++    VTTEncodeEvent *f = (void *)(uintptr_t)p;
++    ASSDialog *dialog = ff_ass_split_dialog(f->state->ass_ctx, f->ass);
++    if (!dialog)
++        return false;
++    *d = (uintptr_t)dialog;
++    *name = (uintptr_t)dialog->style;
++    return true;
++}
++
++bool ff_vive_vtte_release_dialog(uint64_t p)
++{
++    ASSDialog *dialog = (void *)(uintptr_t)p;
++    ff_ass_free_dialog(&dialog);
++    return true;
++}
++
++bool ff_vive_vtte_size(uint64_t p, uint64_t *used, uint64_t *capacity)
++{
++    WebVTTContext *s = (void *)(uintptr_t)p;
++    *used = s->buffer.len;
++    *capacity = s->buffer.size;
++    return true;
++}
++
++bool ff_vive_vtte_depth(uint64_t p, uint64_t *used)
++{
++    WebVTTContext *s = (void *)(uintptr_t)p;
++    *used = s->stack_ptr;
++    return true;
++}
++
++bool ff_vive_vtte_set_depth(uint64_t p, uint64_t used)
++{
++    WebVTTContext *s = (void *)(uintptr_t)p;
++    s->stack_ptr = used;
++    return true;
++}
++
++bool ff_vive_vtte_lookup(uint64_t p, uint64_t name, uint64_t *bold,
++                         uint64_t *italic, uint64_t *underline)
++{
++    WebVTTContext *s = (void *)(uintptr_t)p;
++    ASSStyle *st = ff_ass_style_get(s->ass_ctx, (const char *)(uintptr_t)name);
++    *bold = st ? st->bold : 0;
++    *italic = st ? st->italic : 0;
++    *underline = st ? st->underline : 0;
++    return true;
++}
++
++bool ff_vive_vtte_print(uint64_t p, uint64_t value, uint64_t width)
++{
++    WebVTTContext *s = (void *)(uintptr_t)p;
++    uint8_t bytes[8];
++    AV_WB64(bytes, value);
++    av_bprintf(&s->buffer, "%.*s", (int)width, bytes + sizeof(bytes) - width);
++    return true;
++}
++
++bool ff_vive_vtte_log(uint64_t p, uint64_t which)
++{
++    WebVTTContext *s = (void *)(uintptr_t)p;
++    switch (which) {
++    case 0:
++        av_log(s->avctx, AV_LOG_ERROR, "tag stack overflow\n");
++        break;
++    case 1:
++        av_log(s->avctx, AV_LOG_ERROR, "Only SUBTITLE_ASS type supported.\n");
++        break;
++    case 2:
++        av_log(s->avctx, AV_LOG_ERROR, "Buffer too small for ASS event.\n");
++        break;
++    }
++    return true;
++}
++
++static void vtt_encode_text(void *opaque, const char *text, int count)
++{
++    WebVTTContext *s = opaque;
++    av_bprint_append_data(&s->buffer, text, count);
++}
++
++static void vtt_encode_action(WebVTTContext *s, unsigned action, char tag,
++                              int close, const char *style)
++{
++    vive_subtitle_vtt_encode_action((uintptr_t)s, (uint8_t *)s->stack,
++                                    sizeof(s->stack), action, tag, close,
++                                    (uintptr_t)style);
++}
++
++static void vtt_encode_newline(void *opaque, int forced)
++{
++    vtt_encode_action(opaque, 3, 0, 0, NULL);
++}
++
++static void vtt_encode_style(void *opaque, char tag, int close)
++{
++    vtt_encode_action(opaque, 0, tag, close, NULL);
++}
++
++static void vtt_encode_reset(void *opaque, const char *style)
++{
++    vtt_encode_action(opaque, 1, 0, 0, style);
++}
++
++static void vtt_encode_end(void *opaque)
++{
++    vtt_encode_action(opaque, 2, 0, 0, NULL);
++}
++
++static const ASSCodesCallbacks webvtt_callbacks = {
++    .text = vtt_encode_text,
++    .new_line = vtt_encode_newline,
++    .style = vtt_encode_style,
++    .cancel_overrides = vtt_encode_reset,
++    .end = vtt_encode_end,
++};
++
++bool ff_vive_vtte_overrides(uint64_t p, uint64_t dialog, uint64_t *result)
++{
++    ASSDialog *d = (void *)(uintptr_t)dialog;
++    *result = ff_ass_split_override_codes(&webvtt_callbacks, (void *)(uintptr_t)p, d->text);
++    return true;
++}
++
++static int webvtt_encode_frame(AVCodecContext *c, unsigned char *buf, int cap,
++                               const AVSubtitle *sub)
++{
++    WebVTTContext *s = c->priv_data;
++    VTTEncodeEvent f = { s, sub, buf, cap };
++    uint64_t status, length;
++    static const int errors[] = {
++        0, AVERROR(EINVAL), AVERROR(ENOMEM), AVERROR_BUFFER_TOO_SMALL,
++    };
++    if (!vive_subtitle_vtt_encode_event((uintptr_t)&f, (uintptr_t)s,
++                                        (uint8_t *)s->stack, sizeof(s->stack),
++                                        &status, &length))
++        return AVERROR_INVALIDDATA;
++    return status ? errors[status] : (int)length;
++}
++
++static av_cold int webvtt_encode_init(AVCodecContext *c)
++{
++    return vive_subtitle_vtt_encode_open((uintptr_t)c) ? 0 : AVERROR_INVALIDDATA;
++}
++
++static av_cold int webvtt_encode_close(AVCodecContext *c)
++{
++    vive_subtitle_vtt_encode_close((uintptr_t)c);
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/webvtt_encode.vive
+@@ -0,0 +1,147 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ./markup.vive
++
++private foreign trusted nounwind proc begin_header c ff_vive_vtte_begin_header in ctx:word ok = err =
++private foreign trusted nounwind proc end_header c ff_vive_vtte_end_header in ctx:word ok = err =
++private foreign trusted nounwind proc begin_output c ff_vive_vtte_begin_output in job:word ok = err =
++private foreign trusted nounwind proc count c ff_vive_vtte_count in job:word total?:word ok = total err =
++private foreign trusted nounwind proc rectangle c ff_vive_vtte_rectangle in job:word i:word kind?:word ok = kind err =
++private foreign trusted nounwind proc split c ff_vive_vtte_split in job:word dialog?:word name?:word ok = dialog name err =
++private foreign trusted nounwind proc overrides c ff_vive_vtte_overrides in ctx:word dialog:word result?:word ok = result err =
++private foreign trusted nounwind proc release_dialog c ff_vive_vtte_release_dialog in dialog:word ok = err =
++private foreign trusted nounwind proc size c ff_vive_vtte_size in ctx:word used?:word capacity?:word ok = used capacity err =
++private foreign trusted nounwind proc depth c ff_vive_vtte_depth in ctx:word used?:word ok = used err =
++private foreign trusted nounwind proc set_depth c ff_vive_vtte_set_depth in ctx:word used:word ok = err =
++private foreign trusted nounwind proc lookup c ff_vive_vtte_lookup in ctx:word name:word bold?:word italic?:word underline?:word ok = bold italic underline err =
++private foreign trusted nounwind proc print c ff_vive_vtte_print in ctx:word value:word width:word ok = err =
++private foreign trusted nounwind proc log c ff_vive_vtte_log in ctx:word which:word ok = err =
++
++private proc tag in ctx:word c:word closing:word ok = err =
++  locals v:word
++  shl v c 8
++  eq closing 0 -> open close
++open: or v v 0x3c003e
++  call print ctx v 3 ?
++  return ok
++close: or v v 0x3c2f003e
++  call print ctx v 4 ?
++  return ok
++end
++
++# Default ASS styling prints first and silently leaves a full stack alone.
++# Explicit overrides push first, report overflow through av_log and still print.
++private proc push in ctx:word stack:mutbytes c:word report:word ok = err =
++  locals before?:word after?:word
++  call depth ctx before ?
++  call subtitle_tag_push stack before c after -> pushed full
++pushed: call set_depth ctx after ?
++  return ok
++full: eq report 0 else complain
++  return ok
++complain: call log ctx 0 ?
++  return ok
++end
++
++private proc default_tag in ctx:word stack:mutbytes c:word ok = err =
++  call tag ctx c 0 ?
++  call push ctx stack c 0 ?
++  return ok
++end
++
++private proc apply in ctx:word stack:mutbytes style:word ok = err =
++  locals b?:word i?:word u?:word
++  call lookup ctx style b i u ?
++  eq b 0 -> italics bold
++bold: call default_tag ctx stack 98 ?
++italics: eq i 0 -> underline italic
++italic: call default_tag ctx stack 105 ?
++underline: eq u 0 -> done under
++under: call default_tag ctx stack 117 ?
++done: return ok
++end
++
++private proc close_tags in ctx:word stack:mutbytes c:word ok = err =
++  locals before?:word stop?:word n:word ch:word
++  call depth ctx before ?
++  call subtitle_tag_stop stack before c stop ?
++  set n before
++more: eq n stop -> done pop
++pop: sub n n 1
++  bytes.load ch stack n ?
++  call set_depth ctx n ?
++  call tag ctx ch 1 ?
++  jump more
++done: return ok
++end
++
++# These events are called by the shared ASS override parser, synchronously.
++proc subtitle_vtt_encode_action in ctx:word stack:mutbytes action:word c:word close:word style:word ok = err =
++  eq action 0 -> change cancel
++change: eq c 115 -> done supported
++supported: eq close 0 -> open closing
++open: call push ctx stack c 1 ?
++  call tag ctx c 0 ?
++  return ok
++closing: call close_tags ctx stack c ?
++  return ok
++cancel: eq action 1 -> reset end_cb
++reset: call close_tags ctx stack 0 ?
++  call apply ctx stack style ?
++  return ok
++end_cb: eq action 2 -> end_tags newline
++end_tags: call close_tags ctx stack 0 ?
++  return ok
++newline: call print ctx 10 1 ?
++done: return ok
++end
++
++# Open and close bind the ASS parser's owner to this AVCodec context.
++proc subtitle_vtt_encode_open in ctx:word ok = err =
++  call begin_header ctx ?
++  return ok
++end
++
++proc subtitle_vtt_encode_close in ctx:word ok = err =
++  call end_header ctx ?
++  return ok
++end
++
++# The caller owns every rectangle and the output storage; only the parsed dialog
++# is released here. The ASS override parser's return is deliberately ignored.
++proc subtitle_vtt_encode_event in job:word ctx:word stack:mutbytes status?:word length?:word ok = status length err =
++  locals at:word total?:word kind?:word dialog?:word name?:word result?:word used?:word cap?:word
++  call begin_output job ?
++  set at 0
++next: call count job total ?
++  lt at total -> read finish
++read: call rectangle job at kind ?
++  eq kind 3 -> parse invalid
++parse: call split job dialog name -> decoded nomem
++decoded: call apply ctx stack name ?
++  call overrides ctx dialog result ?
++  drop result
++  call release_dialog dialog ?
++  drop dialog
++  drop name
++  drop total
++  drop kind
++  add at at 1
++  jump next
++invalid: call log ctx 1 ?
++  set status 1
++  set length 0
++  return ok
++nomem: set status 2
++  set length 0
++  return ok
++finish: call size ctx used cap ?
++  eq used 0 -> complete space
++space: lt used cap -> complete truncated
++complete: set length used
++  set status 0
++  return ok
++truncated: call log ctx 2 ?
++  set status 3
++  set length 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/webvtt_mux.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <subtitle_text.h>
++#include <vtt_time.h>
++#include "libavutil/intreadwrite.h"
++
++typedef struct {
++    AVFormatContext *format;
++    AVIOContext *io;
++    AVPacket *packet;
++    const uint8_t *side;
++    int error;
++} VTTWriter;
++
++bool ff_vive_vtt_output_clock(uint64_t job, uint64_t scale)
++{
++    VTTWriter *w = (void *)(uintptr_t)job;
++    avpriv_set_pts_info(w->format->streams[0], 64, 1, scale);
++    return true;
++}
++
++bool ff_vive_vtt_output_literal(uint64_t job, uint64_t value, uint64_t size)
++{
++    VTTWriter *w = (void *)(uintptr_t)job;
++    uint8_t text[8];
++    AV_WB64(text, value);
++    avio_write(w->io, text + sizeof(text) - size, size);
++    return true;
++}
++
++static bool vtt_output_field(VTTWriter *w, enum AVPacketSideDataType type,
++                             uint64_t *span, uint64_t *emit)
++{
++    size_t n;
++    w->side = av_packet_get_side_data(w->packet, type, &n);
++    if (!vive_subtitle_vtt_side(w->side, w->side ? n : 0, n, w->side != NULL, span, emit)) {
++        w->error = AVERROR(EINVAL);
++        return false;
++    }
++    return true;
++}
++
++bool ff_vive_vtt_output_id(uint64_t job, uint64_t *span, uint64_t *emit)
++{
++    return vtt_output_field((void *)(uintptr_t)job, AV_PKT_DATA_WEBVTT_IDENTIFIER, span, emit);
++}
++
++bool ff_vive_vtt_output_settings(uint64_t job, uint64_t *span, uint64_t *emit)
++{
++    return vtt_output_field((void *)(uintptr_t)job, AV_PKT_DATA_WEBVTT_SETTINGS, span, emit);
++}
++
++bool ff_vive_vtt_output_side(uint64_t job, uint64_t span, uint64_t prefix, uint64_t suffix)
++{
++    VTTWriter *w = (void *)(uintptr_t)job;
++    char lead[2] = { prefix }, tail[2] = { suffix };
++    avio_printf(w->io, "%s%.*s%s", lead, (int)span, w->side, tail);
++    return true;
++}
++
++bool ff_vive_vtt_output_stamp(uint64_t job, uint64_t *pts, uint64_t *duration)
++{
++    VTTWriter *w = (void *)(uintptr_t)job;
++    *pts = w->packet->pts;
++    *duration = w->packet->duration;
++    return true;
++}
++
++bool ff_vive_vtt_output_time(uint64_t job, uint64_t value)
++{
++    VTTWriter *w = (void *)(uintptr_t)job;
++    w->error = ff_vive_webvtt_time(w->io, value);
++    return w->error >= 0;
++}
++
++bool ff_vive_vtt_output_payload(uint64_t job)
++{
++    VTTWriter *w = (void *)(uintptr_t)job;
++    avio_write(w->io, w->packet->data, w->packet->size);
++    return true;
++}
++
++static int webvtt_write_header(AVFormatContext *s)
++{
++    VTTWriter w = { .format = s, .io = s->pb, .error = AVERROR_INVALIDDATA };
++    return vive_subtitle_vtt_write_header((uintptr_t)&w) ? 0 : w.error;
++}
++
++static int webvtt_write_packet(AVFormatContext *s, AVPacket *pkt)
++{
++    VTTWriter w = { .format = s, .io = s->pb, .packet = pkt, .error = AVERROR_INVALIDDATA };
++    return vive_subtitle_vtt_write_packet((uintptr_t)&w) ? 0 : w.error;
++}
+--- /dev/null
++++ b/ports/ffmpeg/subtitle_text/webvtt_mux.vive
+@@ -0,0 +1,42 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc set_clock c ff_vive_vtt_output_clock in job:word ticks:word ok = err =
++private foreign trusted nounwind proc literal c ff_vive_vtt_output_literal in job:word value:word size:word ok = err =
++private foreign trusted nounwind proc id c ff_vive_vtt_output_id in job:word span?:word emit?:word ok = span emit err =
++private foreign trusted nounwind proc settings c ff_vive_vtt_output_settings in job:word span?:word emit?:word ok = span emit err =
++private foreign trusted nounwind proc side c ff_vive_vtt_output_side in job:word size:word prefix:word suffix:word ok = err =
++private foreign trusted nounwind proc stamp c ff_vive_vtt_output_stamp in job:word pts?:word duration?:word ok = pts duration err =
++private foreign trusted nounwind proc time c ff_vive_vtt_output_time in job:word value:word ok = err =
++private foreign trusted nounwind proc payload c ff_vive_vtt_output_payload in job:word ok = err =
++
++proc subtitle_vtt_write_header in job:word ok = err =
++  call set_clock job 1000 ?
++  call literal job 0x5745425654540a 7 ?
++  return ok
++end
++
++proc subtitle_vtt_write_packet in job:word ok = err =
++  locals span?:word emit?:word pts?:word duration?:word
++  call literal job 10 1 ?
++  call id job span emit ?
++  eq emit 0 -> start write_id
++write_id: call side job span 0 10 ?
++start: call stamp job pts duration ?
++  call time job pts ?
++  call literal job 0x202d2d3e20 5 ?
++  drop pts
++  drop duration
++  call stamp job pts duration ?
++  add pts pts duration
++  call time job pts ?
++  drop span
++  drop emit
++  call settings job span emit ?
++  eq emit 0 -> line write_settings
++write_settings: call side job span 32 0 ?
++line: call literal job 10 1 ?
++  call payload job ?
++  call literal job 10 1 ?
++  return ok
++end

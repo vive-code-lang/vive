@@ -1,0 +1,13 @@
+{
+  "revision": "f4d1929676d22b27d727049c34366571f934ab27",
+  "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "files": [
+    "core/std/structural_keys.vive",
+    "ports/ffmpeg/ass_codec/ass_codec.h",
+    "ports/ffmpeg/ass_codec/ass_codec_host.h",
+    "ports/ffmpeg/ass_codec/ass_codec_job.h",
+    "ports/ffmpeg/ass_codec/build.py",
+    "ports/ffmpeg/ass_codec/codec.vive"
+  ],
+  "patch": "ass-codec-ass-codec.patch"
+}
