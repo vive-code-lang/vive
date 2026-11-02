@@ -146,10 +146,13 @@
     "core/lake-manifest.json",
     "core/lakefile.toml",
     "core/lean-toolchain",
+    "core/runtime/allocation.h",
+    "core/runtime/values.h",
     "core/std/structural_keys.vive"
   ],
   "patches": [
     "7f8bbdb5.patch",
-    "6df60cc2.patch"
+    "6df60cc2.patch",
+    "918b011b-runtime.patch"
   ]
 }

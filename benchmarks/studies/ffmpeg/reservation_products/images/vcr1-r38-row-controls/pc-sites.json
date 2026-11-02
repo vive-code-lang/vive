@@ -1,0 +1,506 @@
+{
+  "release": {
+    "release-issued": [
+      {
+        "offset": 272,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 281,
+        "condition": "ja",
+        "previous": "cmp %r9,%r15",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 389,
+        "condition": "ja",
+        "previous": "cmp %r9,%r12",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 583,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 589,
+        "condition": "jb",
+        "previous": "sub $0x1,%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 609,
+        "condition": "ja",
+        "previous": "cmp %r9,%r13",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ],
+    "release-short": [
+      {
+        "offset": 272,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 286,
+        "condition": "ja",
+        "previous": "cmp %r14,%r9",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 414,
+        "condition": "ja",
+        "previous": "cmp %r14,%r13",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 637,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 643,
+        "condition": "jb",
+        "previous": "sub $0x1,%rbx",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 2
+      },
+      {
+        "offset": 667,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r13",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 2
+      }
+    ],
+    "release-packed": [
+      {
+        "offset": 251,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 260,
+        "condition": "ja",
+        "previous": "cmp %r13,%r11",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 381,
+        "condition": "ja",
+        "previous": "cmp %r13,%r14",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 592,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 598,
+        "condition": "jb",
+        "previous": "sub $0x1,%r11",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 620,
+        "condition": "ja",
+        "previous": "cmp %r13,%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ],
+    "core-parent-packed": [
+      {
+        "offset": 260,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 271,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r11",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 2
+      },
+      {
+        "offset": 385,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r14",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 595,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 601,
+        "condition": "jb",
+        "previous": "sub $0x1,%r11",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 2
+      },
+      {
+        "offset": 625,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ],
+    "core-selected-packed": [
+      {
+        "offset": 260,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 274,
+        "condition": "ja",
+        "previous": "cmp %rbp,%rbx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 4
+      },
+      {
+        "offset": 379,
+        "condition": "ja",
+        "previous": "cmp %rbp,%r14",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 575,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 581,
+        "condition": "jb",
+        "previous": "sub $0x1,%rbx",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 605,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ]
+  },
+  "git": {
+    "release-issued": [
+      {
+        "offset": 272,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 281,
+        "condition": "ja",
+        "previous": "cmp %r9,%r15",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 389,
+        "condition": "ja",
+        "previous": "cmp %r9,%r12",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 583,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 589,
+        "condition": "jb",
+        "previous": "sub $0x1,%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 609,
+        "condition": "ja",
+        "previous": "cmp %r9,%r13",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ],
+    "release-short": [
+      {
+        "offset": 272,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 286,
+        "condition": "ja",
+        "previous": "cmp %r14,%r9",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 414,
+        "condition": "ja",
+        "previous": "cmp %r14,%r13",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 637,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 643,
+        "condition": "jb",
+        "previous": "sub $0x1,%rbx",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 2
+      },
+      {
+        "offset": 667,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r13",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 2
+      }
+    ],
+    "release-packed": [
+      {
+        "offset": 251,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 260,
+        "condition": "ja",
+        "previous": "cmp %r13,%r11",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 381,
+        "condition": "ja",
+        "previous": "cmp %r13,%r14",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 592,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 598,
+        "condition": "jb",
+        "previous": "sub $0x1,%r11",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 620,
+        "condition": "ja",
+        "previous": "cmp %r13,%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ],
+    "core-parent-packed": [
+      {
+        "offset": 260,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 271,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r11",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 2
+      },
+      {
+        "offset": 385,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r14",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 595,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 601,
+        "condition": "jb",
+        "previous": "sub $0x1,%r11",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 2
+      },
+      {
+        "offset": 625,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ],
+    "core-selected-packed": [
+      {
+        "offset": 260,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rcx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 274,
+        "condition": "ja",
+        "previous": "cmp %rbp,%rbx",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 4
+      },
+      {
+        "offset": 379,
+        "condition": "ja",
+        "previous": "cmp %rbp,%r14",
+        "original_retirements": 304128,
+        "original_branches": 304128,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 575,
+        "condition": "ja",
+        "previous": "cmp %rsi,%rax",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 581,
+        "condition": "jb",
+        "previous": "sub $0x1,%rbx",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      },
+      {
+        "offset": 605,
+        "condition": "ja",
+        "previous": "cmp -0x10(%rsp),%r15",
+        "original_retirements": 202752,
+        "original_branches": 202752,
+        "original_simulated_misses": 0
+      }
+    ]
+  }
+}

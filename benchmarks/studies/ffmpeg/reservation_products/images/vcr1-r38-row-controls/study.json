@@ -1,0 +1,185 @@
+{
+  "id": "vcr1-r38-row-controls",
+  "title": "ATI VCR1 R38 whole-film source, compiler and per-instruction controls",
+  "scope": "Rebuild the released, short-carry and packed-carry registered rows, the two genuine Core issuers, the fixed original film command schedule, and the six hot row bounds branches in five complete passes.",
+  "upstream": "FFmpeg release 8.1.1 and Git n8.1.1",
+  "codec": "vcr1",
+  "compiler": "held-issuer",
+  "reference_source": "issued",
+  "sources": {
+    "issued": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "425de267edad803871e9efa53a262a99741b2a60",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/encoder_planes.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "issued.patch"
+    },
+    "short": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "f7a616734032a2662aaf004beed653e1a1160a39",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "../vcr1-four-row/released.patch"
+    },
+    "packed": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "bca65751d5a8ed037a58bff0109961b308adc4eb",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/encoder_planes.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/avclient.py",
+        "ports/ffmpeg/upstream/build.py",
+        "ports/ffmpeg/vcr1/build.py",
+        "ports/ffmpeg/vcr1/ffmpeg.patch",
+        "ports/ffmpeg/vcr1/vcr1.vive",
+        "ports/ffmpeg/vcr1/vcr1_adapter.h",
+        "ports/ffmpeg/vcr1/vcr1_vive.h"
+      ],
+      "patch": "packed.patch"
+    },
+    "held-issuer": {
+      "issuer": "6df60cc2"
+    },
+    "parent-issuer": {
+      "issuer": "5e77e205"
+    },
+    "selective-issuer": {
+      "issuer": "2d40e8d5"
+    }
+  },
+  "components": [
+    "libavcodec/vcr1"
+  ],
+  "ffmpeg_flags": [
+    "--enable-decoder=vcr1",
+    "--enable-encoder=rawvideo",
+    "--enable-demuxer=avi",
+    "--enable-muxer=rawvideo"
+  ],
+  "variants": {
+    "native": {},
+    "release-issued": {
+      "source": "issued",
+      "issuer": "held-issuer"
+    },
+    "release-short": {
+      "source": "short",
+      "issuer": "held-issuer"
+    },
+    "release-packed": {
+      "source": "packed",
+      "issuer": "held-issuer"
+    },
+    "core-parent-issued": {
+      "source": "issued",
+      "issuer": "parent-issuer"
+    },
+    "core-parent-packed": {
+      "source": "packed",
+      "issuer": "parent-issuer"
+    },
+    "core-selected-issued": {
+      "source": "issued",
+      "issuer": "selective-issuer"
+    },
+    "core-selected-packed": {
+      "source": "packed",
+      "issuer": "selective-issuer"
+    }
+  },
+  "arms": {
+    "release-native": "release-native/ffmpeg",
+    "release-release-issued": "release-release-issued/ffmpeg",
+    "release-release-short": "release-release-short/ffmpeg",
+    "release-release-packed": "release-release-packed/ffmpeg",
+    "release-core-parent-issued": "release-core-parent-issued/ffmpeg",
+    "release-core-parent-packed": "release-core-parent-packed/ffmpeg",
+    "release-core-selected-issued": "release-core-selected-issued/ffmpeg",
+    "release-core-selected-packed": "release-core-selected-packed/ffmpeg",
+    "git-native": "git-native/ffmpeg",
+    "git-release-issued": "git-release-issued/ffmpeg",
+    "git-release-short": "git-release-short/ffmpeg",
+    "git-release-packed": "git-release-packed/ffmpeg",
+    "git-core-parent-issued": "git-core-parent-issued/ffmpeg",
+    "git-core-parent-packed": "git-core-parent-packed/ffmpeg",
+    "git-core-selected-issued": "git-core-selected-issued/ffmpeg",
+    "git-core-selected-packed": "git-core-selected-packed/ffmpeg"
+  },
+  "cases": {
+    "movie": {
+      "sample": "vcr1/VCR1test.avi",
+      "width": 176,
+      "height": 144,
+      "format": "yuv410p",
+      "frames": 128,
+      "bytes": 3649536,
+      "passes": 12
+    }
+  },
+  "held_source": "issued",
+  "exports": [
+    "vcr1_shape",
+    "vcr1_packet",
+    "vcr1_chroma_row",
+    "vcr1_plane",
+    "vcr1_disjoint",
+    "vcr1_pairs",
+    "vcr1_row"
+  ]
+}

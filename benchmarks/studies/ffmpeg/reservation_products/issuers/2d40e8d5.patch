@@ -1,0 +1,346 @@
+diff --git a/core/Vive/Values/Native/PackedAdd.lean b/core/Vive/Values/Native/PackedAdd.lean
+new file mode 100644
+--- /dev/null
++++ b/core/Vive/Values/Native/PackedAdd.lean
+@@ -0,0 +1,25 @@
++import Vive.Values.Optimize.PackedByteAdd
++import Vive.Values.Native.Instructions
++
++namespace Vive.Values.Native
++open Instructions
++
++def Emitter.packedAdd (e : Emitter) (s : PackedAdd.Site e.proc pc) (scalar : Statement) : Statement :=
++  let typ := if s.width.lanes == 4 then "uint32_t" else "uint64_t"
++  let x := e.place s.left
++  let y := e.place s.right
++  let block := String.intercalate "\n" [
++    "{",
++    s!"  typedef uint8_t byte_lanes __attribute__((vector_size({s.width.lanes})));",
++    s!"  {typ} x = ({typ}){x}, y = ({typ}){y}, sum;",
++    "  byte_lanes a, b;",
++    "  (memcpy)(&a, &x, sizeof a); (memcpy)(&b, &y, sizeof b);",
++    "  a += b; (memcpy)(&sum, &a, sizeof sum);",
++    s!"  {e.place s.signs} = ({x} ^ {y}) & UINT64_C({s.width.high.toNat});",
++    s!"  {x} &= UINT64_C({s.width.low.toNat});",
++    s!"  {y} &= UINT64_C({s.width.low.toNat});",
++    s!"  {e.place s.dest} = (uint64_t)sum;"]
++  .target Target.clangX86Speed (Statement.text block ++ " " ++ go s.finish ++ "\n}") scalar
++
++end Vive.Values.Native
++
+diff --git a/core/Vive/Values/Native/WorkerRenderer.lean b/core/Vive/Values/Native/WorkerRenderer.lean
+--- a/core/Vive/Values/Native/WorkerRenderer.lean
++++ b/core/Vive/Values/Native/WorkerRenderer.lean
+@@ -4,6 +4,7 @@
+ import Vive.Values.Native.Instructions
+ import Vive.Values.Native.PeriodicLoops
+ import Vive.Values.Native.InvariantLoops
++import Vive.Values.Native.PackedAdd
+ import Vive.Values.Native.LinearByteFold
+ import Vive.Values.Native.WorkerPrototype
+ import Vive.Values.Native.Target
+@@ -417,6 +418,9 @@
+     let stmt := match ins with
+       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
+         (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
++      | _ => stmt
++    let stmt := match ins with
++      | .step (.bin .xor ..) .. => (PackedAdd.find? p e.proc i).elim stmt fun site => e.packedAdd site stmt
+       | _ => stmt
+     let stmt := (byteRuns.find? (·.latch == i)).elim stmt fun run => e.bytePredicateRun run stmt
+     let stmt := match packed with
+diff --git a/core/Vive/Values/Optimize/PackedByteAdd.lean b/core/Vive/Values/Optimize/PackedByteAdd.lean
+new file mode 100644
+--- /dev/null
++++ b/core/Vive/Values/Optimize/PackedByteAdd.lean
+@@ -0,0 +1,113 @@
++import Vive.Values.IR
++
++namespace Vive.Values.PackedAdd
++
++inductive Width where
++  | four
++  | eight
++
++def Width.lanes : Width → Nat | .four => 4 | .eight => 8
++
++def Width.low : Width → UInt64 | .four => 0x7f7f7f7f | .eight => 0x7f7f7f7f7f7f7f7f
++def Width.high : Width → UInt64 | .four => 0x80808080 | .eight => 0x8080808080808080
++
++inductive Operation where
++  | xor | band | add
++  deriving DecidableEq
++
++def Operation.bin : Operation → Bin | .xor => .xor | .band => .band | .add => .add
++
++structure Binary where
++  fn : Operation
++  dest : Nat
++  left : Arg
++  right : Arg
++  deriving DecidableEq
++
++def at? (p : CheckedProc) (pc : Nat) : Option (Binary × Nat) :=
++  match p.code[pc]? with
++  | some (.step (.bin .xor d a b) next _) => some (⟨.xor,d,a,b⟩,next)
++  | some (.step (.bin .band d a b) next _) => some (⟨.band,d,a,b⟩,next)
++  | some (.step (.bin .add d a b) next _) => some (⟨.add,d,a,b⟩,next)
++  | _ => none
++
++inductive Path (p : CheckedProc) : Nat → List Binary → Nat → Prop where
++  | nil : Path p pc [] pc
++  | cons : at? p pc = some (op,next) → Path p next rest finish → Path p pc (op::rest) finish
++
++private def follow (p : CheckedProc) (pc : Nat) : (ops : List Binary) →
++    Option {finish // Path p pc ops finish}
++  | [] => some ⟨pc,.nil⟩
++  | op :: rest => do
++    match h : at? p pc with
++    | some (src,next) =>
++      if same : src = op then
++        let ⟨finish,path⟩ ← follow p next rest
++        return ⟨finish,.cons (same ▸ h) path⟩
++      else none
++    | none => none
++
++structure Fields where
++  width : Width
++  signs : Nat
++  left : Nat
++  right : Nat
++  dest : Nat
++
++def Fields.ops (f : Fields) : List Binary :=
++  let x := Arg.reg f.left
++  let y := Arg.reg f.right
++  let s := Arg.reg f.signs
++  [⟨.xor,f.signs,x,y⟩,⟨.band,f.signs,s,.lit f.width.high⟩,
++   ⟨.band,f.left,x,.lit f.width.low⟩,⟨.band,f.right,y,.lit f.width.low⟩,
++   ⟨.add,f.dest,x,y⟩,⟨.xor,f.dest,.reg f.dest,s⟩]
++
++structure Site (p : CheckedProc) (pc : Nat) extends Fields where
++  finish : Nat
++  path : Path p pc toFields.ops finish
++  separate : signs ≠ left ∧ signs ≠ right ∧ left ≠ right ∧ dest ≠ signs
++
++private def storedAt (p : CheckedProc) (pc value : Nat) (w : Width) : Bool :=
++  match p.code[pc]? with
++  | some (.step (.byteStore _ _ (.reg src) layout) ..) =>
++    src == value && layout.bytes == w.lanes && !layout.bigEndian
++  | _ => false
++
++/-- A full-width store can consume the packed result in a vector register.
++    For a returned private word, inspect the actual at every call site. -/
++private def storedResult (program : Checked) (p : CheckedProc) (pc dest : Nat) (w : Width) : Bool := Id.run do
++  if storedAt p pc dest w then return true
++  unless p.decl.isPrivate && (p.code[pc]? matches some (.ret true)) do return false
++  let some formal := p.decl.args[dest]? | return false
++  unless !formal.live && p.decl.liveOnExit true formal do return false
++  let mut found := false
++  for caller in program.procs do
++    for instr in caller.code do
++      if let .step (.call target _ args _) yes _ := instr then
++        if target == p.decl.name then
++          let some actual := args[dest]? | return false
++          unless storedAt caller yes actual w do return false
++          found := true
++  return found
++
++/-- Follow the ordinary success edges. A jump into any interior instruction
++    still executes its original operation. The masked operands and sign
++    scratch are private words, so their assignments can be kept locally. -/
++def find? (program : Checked) (p : CheckedProc) (pc : Nat) : Option (Site p pc) := do
++  let some (⟨.xor,signs,.reg left,.reg right⟩,atHigh) := at? p pc | none
++  let some (⟨.band,_,_,.lit high⟩,atLeft) := at? p atHigh | none
++  let width ← if high == Width.four.high then some Width.four
++    else if high == Width.eight.high then some Width.eight else none
++  let (_,atRight) ← at? p atLeft
++  let (_,atSum) ← at? p atRight
++  let some (⟨.add,dest,_,_⟩,_) := at? p atSum | none
++  guard (p.decl.args.length ≤ min signs (min left right))
++  if distinct : signs ≠ left ∧ signs ≠ right ∧ left ≠ right ∧ dest ≠ signs then
++    let fields : Fields := ⟨width,signs,left,right,dest⟩
++    let ⟨finish,path⟩ ← follow p pc fields.ops
++    guard (storedResult program p finish dest width)
++    return ⟨fields,finish,path,distinct⟩
++  else none
++
++end Vive.Values.PackedAdd
++
+diff --git a/core/Vive/Values/PackedByteAddBounds.lean b/core/Vive/Values/PackedByteAddBounds.lean
+new file mode 100644
+--- /dev/null
++++ b/core/Vive/Values/PackedByteAddBounds.lean
+@@ -0,0 +1,161 @@
++import Vive.Values.Optimize.PackedByteAdd
++import Vive.Values.Reference.Machine
++import Init.Data.BitVec.Bitblast
++import Std.Tactic
++
++namespace Vive.Values.PackedAdd
++open BitVec
++
++private theorem mask_bits (w : Width) (i : Fin 64) :
++    w.low.toBitVec.getLsbD i = decide (i.val/8 < w.lanes ∧ i.val%8 < 7) ∧
++    w.high.toBitVec.getLsbD i = decide (i.val/8 < w.lanes ∧ i.val%8 = 7) := by
++  cases w <;> revert i <;> decide
++
++private theorem low_bit (w : Width) (k j : Nat) (bit : 8*k+j < 64) (localBit : j < 8) :
++    w.low.toBitVec.getLsbD (8*k+j) = decide (k < w.lanes ∧ j < 7) := by
++  have h := (mask_bits w ⟨8*k+j,bit⟩).1
++  change w.low.toBitVec.getLsbD (8*k+j) = decide ((8*k+j)/8 < w.lanes ∧ (8*k+j)%8 < 7) at h
++  simpa [show (8*k+j)/8 = k by omega,show (8*k+j)%8 = j by omega] using h
++
++private theorem high_bit (w : Width) (k j : Nat) (bit : 8*k+j < 64) (localBit : j < 8) :
++    w.high.toBitVec.getLsbD (8*k+j) = decide (k < w.lanes ∧ j = 7) := by
++  have h := (mask_bits w ⟨8*k+j,bit⟩).2
++  change w.high.toBitVec.getLsbD (8*k+j) = decide ((8*k+j)/8 < w.lanes ∧ (8*k+j)%8 = 7) at h
++  simpa [show (8*k+j)/8 = k by omega,show (8*k+j)%8 = j by omega] using h
++
++private theorem carry_start (w : Width) (x y : BitVec 64) (k : Nat) (bit : 8*k < 64) :
++    carry (8*k) (x &&& w.low.toBitVec) (y &&& w.low.toBitVec) false = false := by
++  cases k with
++  | zero => simp
++  | succ k =>
++    have boundary : w.low.toBitVec.getLsbD (8*k+7) = false := by
++      simpa using low_bit w k 7 (by omega) (by decide)
++    rw [show 8*(k+1) = (8*k+7)+1 by omega, carry_succ]
++    simp [boundary]
++
++private theorem lane_carry (w : Width) (x y : BitVec 64) (k j : Nat) (width : 8*k+7 < 64)
++    (localBit : j < 8) :
++    carry (8*k+j) (x &&& w.low.toBitVec) (y &&& w.low.toBitVec) false =
++      if k < w.lanes then carry j (x.extractLsb' (8*k) 8) (y.extractLsb' (8*k) 8) false else false := by
++  induction j with
++  | zero => simp [carry_start w x y k (by omega)]
++  | succ j ih =>
++    rw [← Nat.add_assoc, carry_succ, ih (by omega), carry_succ]
++    have mask := low_bit w k j (by omega) (by omega)
++    by_cases live : k < w.lanes <;>
++      simp [live,mask,show j < 7 by omega,show j < 8 by omega]
++
++def mix (w : Width) (x y : BitVec 64) :=
++  ((x &&& w.low.toBitVec) + (y &&& w.low.toBitVec)) ^^^ ((x ^^^ y) &&& w.high.toBitVec)
++
++/-- Every output bit is the corresponding bit of an independent wrapping byte sum.
++    Bits above the last lane are zero. -/
++theorem mixed_bit (w : Width) (x y : BitVec 64) (k j : Nat) (width : 8*k+7 < 64) (localBit : j < 8) :
++    (mix w x y).getLsbD (8*k+j) =
++      if k < w.lanes then ((x.extractLsb' (8*k) 8) + (y.extractLsb' (8*k) 8)).getLsbD j else false := by
++  have bit : 8*k+j < 64 := by omega
++  simp only [mix, getLsbD_xor, getLsbD_and, getLsbD_add bit, low_bit w k j bit localBit,
++    high_bit w k j bit localBit, lane_carry w x y k j width localBit, getLsbD_add localBit, getLsbD_extractLsb']
++  by_cases active : k < w.lanes
++  · by_cases last : j = 7
++    · simp [active,last,Bool.xor_assoc,Bool.xor_left_comm,Bool.xor_comm]
++    · simp [active,last,show j < 7 by omega, localBit]
++  · simp [active]
++open Reference Reference.Machine
++
++private def put (slots : Slots) (i : Nat) (v : UInt64) := slots.set! i (some (.word v))
++
++private def Binary.run (op : Binary) (slots : Slots) : Result Slots := do
++  let x ← readArg slots op.left
++  let y ← readArg slots op.right
++  return put slots op.dest (op.fn.bin.eval x y)
++
++private def sequence : List Binary → Slots → Result Slots
++  | [],slots => .ok slots
++  | op::rest,slots => do sequence rest (← op.run slots)
++
++private theorem at_source (source : at? p pc = some (op,next)) :
++    ∃ no, p.code[pc]? = some (.step (.bin op.fn.bin op.dest op.left op.right) next no) := by
++  unfold at? at source
++  split at source <;> try contradiction
++  all_goals cases source; exact ⟨_,by assumption⟩
++
++private theorem Path.execute (path : Path proc pc ops finish) (evaluated : sequence ops s = .ok t) :
++    exec prog policy (ops.length + fuel) ⟨proc,pc,s⟩ stack m =
++      exec prog policy fuel ⟨proc,finish,t⟩ stack m := by
++  induction path generalizing s t with
++  | nil => cases evaluated; simp
++  | @cons pc op next rest finish hit path ih =>
++    obtain ⟨no,src⟩ := at_source hit
++    cases left : readArg s op.left with
++    | error e => simp [sequence,Binary.run,left,bind,Except.bind] at evaluated
++    | ok x =>
++      cases right : readArg s op.right with
++      | error e => simp [sequence,Binary.run,left,right,bind,Except.bind] at evaluated
++      | ok y =>
++        let after := put s op.dest (op.fn.bin.eval x y)
++        have head : advance prog policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,next,after⟩ stack m) := by
++          simp [advance,src,runOp,left,right,after,put,bind,pure,Except.bind,Except.pure]
++        have tail : sequence rest after = .ok t := by
++          simpa [sequence,Binary.run,left,right,after,bind,pure,Except.bind,Except.pure] using evaluated
++        simpa [List.length_cons,Nat.succ_add,exec,head,bind,Except.bind] using ih tail
++
++@[simp] private theorem put_size (s : Slots) (i v) : (put s i v).size = s.size := by simp [put]
++
++private theorem read_put (s : Slots) (inside : d < s.size) (v : UInt64) (i : Nat) :
++    readArg (put s d v) (.reg i) = if i = d then .ok v else readArg s (.reg i) := by
++  by_cases same : i = d
++  · subst i
++    simp [put,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
++      bind,pure,Except.bind,Except.pure]
++  · simp [put,readArg,liveAt,Array.set!_eq_setIfInBounds,same,Ne.symm same]
++
++private theorem read_lit (s : Slots) (v : UInt64) : readArg s (.lit v) = .ok v := rfl
++
++@[simp] private theorem put_twice (s : Slots) (i x y) : put (put s i x) i y = put s i y := by
++  simp [put,Array.set!_eq_setIfInBounds,Array.setIfInBounds_setIfInBounds]
++
++def sumWord (w : Width) (x y : UInt64) :=
++  ((x &&& w.low) + (y &&& w.low)) ^^^ ((x ^^^ y) &&& w.high)
++
++private def Fields.after (f : Fields) (s : Slots) (x y result : UInt64) :=
++  let signed := put s f.signs ((x ^^^ y) &&& f.width.high)
++  let lowLeft := put signed f.left (x &&& f.width.low)
++  let lowRight := put lowLeft f.right (y &&& f.width.low)
++  put lowRight f.dest result
++
++/-- All 64 bits of a vector result are specified by independent wrapping byte
++    sums. The four-byte operation zeroes its high word. -/
++def Width.sums (w : Width) (x y result : UInt64) : Prop :=
++  ∀ k j, 8*k+7 < 64 → j < 8 → result.toBitVec.getLsbD (8*k+j) =
++    if k < w.lanes then ((x.toBitVec.extractLsb' (8*k) 8) + (y.toBitVec.extractLsb' (8*k) 8)).getLsbD j else false
++
++private theorem exact_sum (h : w.sums x y result) : result = sumWord w x y := by
++  apply UInt64.toBitVec_inj.mp
++  apply BitVec.eq_of_getLsbD_eq
++  intro i bit
++  have high : 8*(i/8)+7 < 64 := by omega
++  have localBit : i%8 < 8 := by omega
++  have left := h (i/8) (i%8) high localBit
++  have right := mixed_bit w x.toBitVec y.toBitVec (i/8) (i%8) high localBit
++  simpa [sumWord,mix,show 8*(i/8)+i%8 = i by omega,UInt64.toBitVec_add,UInt64.toBitVec_xor,UInt64.toBitVec_and] using left.trans right.symm
++
++/-- Starting at the matched XOR, all six machine steps have the same final
++    frame, continuation and memory as the fused result and its scratch writes. -/
++theorem Site.execute (site : Site proc pc) (xRead : readArg slots (.reg site.left) = .ok x)
++    (yRead : readArg slots (.reg site.right) = .ok y) (live : site.signs < slots.size ∧
++      site.left < slots.size ∧ site.right < slots.size ∧ site.dest < slots.size)
++    (bits : site.width.sums x y result) :
++    exec prog policy (6+fuel) ⟨proc,pc,slots⟩ stack m =
++      exec prog policy fuel ⟨proc,site.finish,site.toFields.after slots x y result⟩ stack m := by
++  have resultEq := exact_sum bits
++  subst result
++  obtain ⟨sx,sy,xy,ds⟩ := site.separate
++  obtain ⟨hs,hx,hy,hd⟩ := live
++  apply site.path.execute
++  simp [Fields.ops,sequence,Binary.run,Operation.bin,Bin.eval,Fields.after,sumWord,read_put,
++    hs,hx,hy,hd,sx,sy,xy,ds,Ne.symm sx,Ne.symm sy,Ne.symm xy,Ne.symm ds,xRead,yRead,
++    read_lit,bind,pure,Except.bind,Except.pure]
++
++end Vive.Values.PackedAdd
++
+diff --git a/core/Vive/Values/Proofs.lean b/core/Vive/Values/Proofs.lean
+--- a/core/Vive/Values/Proofs.lean
++++ b/core/Vive/Values/Proofs.lean
+@@ -40,6 +40,7 @@
+ import Vive.Values.PeriodicComparisonBounds
+ import Vive.Values.InvariantBranchBounds
+ import Vive.Values.AffineWindowBounds
++import Vive.Values.PackedByteAddBounds
+ 
+ import Vive.Values.FloatFamilyProof
+ import Vive.Values.Optimize.MaskedRotateProof
