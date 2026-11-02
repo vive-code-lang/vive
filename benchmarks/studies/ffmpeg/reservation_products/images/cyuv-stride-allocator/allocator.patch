@@ -1,0 +1,134 @@
+--- a/stock.c
++++ b/stock.c
+@@ -8,16 +8,10 @@
+ #include "libavcodec/avcodec.h"
+ #include "libavutil/imgutils.h"
+ typedef uint64_t W;
+-typedef struct Store {AVBufferRef *owner;int pitch;int shared;} Store;
++typedef struct Store {AVBufferRef *owner;int pitch;int shared;int ratio;} Store;
+ static W now(void) {struct timespec ts;clock_gettime(CLOCK_MONOTONIC_RAW,&ts);return (W)ts.tv_sec*1000000000ull+ts.tv_nsec;}
+ #ifdef OBSERVE
+ extern bool __real_vive_cyuv_plane(W,W,W,W,W,W,W,W,W*,W*);
+-static W pair_calls, equal_pitch;
+-extern bool __real_vive_cyuv_disjoint(W,W,W,W,W,W,W);
+-bool __wrap_vive_cyuv_disjoint(W a,W aw,W p,W b,W bw,W q,W n){
+-    pair_calls++;equal_pitch+=p==q;
+-    return __real_vive_cyuv_disjoint(a,aw,p,b,bw,q,n);
+-}
+ static W bound_calls,gap_calls;
+ bool __wrap_vive_cyuv_plane(W extent,W first,W pitch,W width,W rows,W base,W packet,W bytes,W*lo,W*step) {
+     bool ok=__real_vive_cyuv_plane(extent,first,pitch,width,rows,base,packet,bytes,lo,step);
+@@ -30,7 +24,7 @@
+     if(!s->shared)return avcodec_default_get_buffer2(c,f,flags);
+     f->buf[0]=av_buffer_ref(s->owner);if(!f->buf[0])return AVERROR(ENOMEM);
+     int planes=f->format==AV_PIX_FMT_YUV411P?3:1;
+-    for(int i=0;i<planes;i++){f->data[i]=s->owner->data+i*64;f->linesize[i]=s->pitch;}
++    for(int i=0;i<planes;i++){f->data[i]=s->owner->data+i*64;f->linesize[i]=s->pitch*(i==1?s->ratio:1);}
+     return 0;
+ }
+ static uint8_t* load(const char*path,size_t *size) {
+@@ -45,14 +39,15 @@
+     int w=atoi(argv[2]),h=atoi(argv[3]),shared=atoi(argv[4]),reps=atoi(argv[5]),proof=atoi(argv[6]);
+     size_t n,expected;uint8_t *encoded=load(argv[7],&n),*gold=load(argv[8],&expected);
+     if(!encoded || !gold || h<2)return 3;
+-    Store store={0};store.shared=shared;store.pitch=(n+3*64+AV_INPUT_BUFFER_PADDING_SIZE+63)&~63;
+-    size_t cap=(size_t)store.pitch*h+256;
++    Store store={0};store.shared=shared;store.pitch=256;store.ratio=atoi(getenv("VIVE_GRID_RATIO"));
++    size_t last=(size_t)(h-1)*store.pitch*store.ratio;
++    size_t cap=last+3*64+n+AV_INPUT_BUFFER_PADDING_SIZE;
+     if(shared && !(store.owner=av_buffer_allocz(cap)))return 4;
+     AVPacket *pkt=av_packet_alloc();AVFrame *frame=av_frame_alloc();AVCodecContext *c=avcodec_alloc_context3(decoder);
+     if(!pkt||!frame||!c)return 5;
+     if(shared){
+         pkt->buf=av_buffer_ref(store.owner);if(!pkt->buf)return 6;
+-        pkt->size=n;pkt->data=store.owner->data+(h-2)*(size_t)store.pitch+3*64;
++        pkt->size=n;pkt->data=store.owner->data+last+3*64;
+         memcpy(pkt->data,encoded,n+AV_INPUT_BUFFER_PADDING_SIZE);
+     }else {
+         if(av_new_packet(pkt,n)<0)return 6;
+@@ -75,7 +70,7 @@
+     if(strcmp(argv[9],"-")){FILE *out=fopen(argv[9],"wb");if(!out||fwrite(flat,1,expected,out)!=expected)return 10;fclose(out);}
+     printf("%" PRIu64 " %d %" PRIu64 " %zu",total,reps,verified,expected);
+ #ifdef OBSERVE
+-    printf(" %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64,bound_calls,gap_calls,pair_calls,equal_pitch);
++    printf(" %" PRIu64 " %" PRIu64,bound_calls,gap_calls);
+ #endif
+     printf("\n");
+     av_free(flat);av_free(encoded);av_free(gold);av_packet_free(&pkt);av_frame_free(&frame);avcodec_free_context(&c);av_buffer_unref(&store.owner);
+--- a/paired.c
++++ b/paired.c
+@@ -8,7 +8,7 @@
+ #include "libavcodec/avcodec.h"
+ #include "libavutil/imgutils.h"
+ typedef uint64_t W;
+-typedef struct Store {AVBufferRef *owner;int pitch;int shared;} Store;
++typedef struct Store {AVBufferRef *owner;int pitch;int shared;int ratio;} Store;
+ static W now(void) {struct timespec ts;clock_gettime(CLOCK_MONOTONIC_RAW,&ts);return (W)ts.tv_sec*1000000000ull+ts.tv_nsec;}
+ #ifdef OBSERVE
+ extern bool __real_vive_cyuv_plane(W,W,W,W,W,W,W,W,W*,W*);
+@@ -24,7 +24,7 @@
+     if(!s->shared)return avcodec_default_get_buffer2(c,f,flags);
+     f->buf[0]=av_buffer_ref(s->owner);if(!f->buf[0])return AVERROR(ENOMEM);
+     int planes=f->format==AV_PIX_FMT_YUV411P?3:1;
+-    for(int i=0;i<planes;i++){f->data[i]=s->owner->data+i*64;f->linesize[i]=s->pitch;}
++    for(int i=0;i<planes;i++){f->data[i]=s->owner->data+i*64;f->linesize[i]=s->pitch*(i==1?s->ratio:1);}
+     return 0;
+ }
+ static uint8_t* load(const char*path,size_t *size) {
+@@ -36,7 +36,16 @@
+ #include <dlfcn.h>
+ typedef bool (*Policy)(W,W,W,W,W,W,W);
+ static Policy current;
++#ifdef GRID_COUNTS
++static W pairs, unequal;
++#define VERIFY_ALL 1
++#else
++#define VERIFY_ALL 0
++#endif
+ bool vive_cyuv_disjoint(W a,W aw,W ap,W b,W bw,W bp,W n) {
++#ifdef GRID_COUNTS
++    pairs++; unequal+=(ap!=bp);
++#endif
+     return current(a,aw,ap,b,bw,bp,n);
+ }
+ static uint64_t rng_step(uint64_t *state) {
+@@ -48,14 +57,15 @@
+     int w=atoi(argv[2]),h=atoi(argv[3]),shared=atoi(argv[4]),reps=atoi(argv[5]),proof=atoi(argv[6]);
+     size_t n,expected;uint8_t *encoded=load(argv[7],&n),*gold=load(argv[8],&expected);
+     if(!encoded || !gold || h<2)return 3;
+-    Store store={0};store.shared=shared;store.pitch=(n+3*64+AV_INPUT_BUFFER_PADDING_SIZE+63)&~63;
+-    size_t cap=(size_t)store.pitch*h+256;
++    Store store={0};store.shared=shared;store.pitch=256;store.ratio=atoi(getenv("VIVE_GRID_RATIO"));
++    size_t last=(size_t)(h-1)*store.pitch*store.ratio;
++    size_t cap=last+3*64+n+AV_INPUT_BUFFER_PADDING_SIZE;
+     if(shared && !(store.owner=av_buffer_allocz(cap)))return 4;
+     AVPacket *pkt=av_packet_alloc();AVFrame *frame=av_frame_alloc();AVCodecContext *c=avcodec_alloc_context3(decoder);
+     if(!pkt||!frame||!c)return 5;
+     if(shared){
+         pkt->buf=av_buffer_ref(store.owner);if(!pkt->buf)return 6;
+-        pkt->size=n;pkt->data=store.owner->data+(h-2)*(size_t)store.pitch+3*64;
++        pkt->size=n;pkt->data=store.owner->data+last+3*64;
+         memcpy(pkt->data,encoded,n+AV_INPUT_BUFFER_PADDING_SIZE);
+     }else {
+         if(av_new_packet(pkt,n)<0)return 6;
+@@ -79,14 +89,19 @@
+         W begin=now();int send=avcodec_send_packet(c,pkt);int receive=send<0?send:avcodec_receive_frame(c,frame);
+         W elapsed=now()-begin;if(send<0||receive<0){fprintf(stderr,"receive %d %d\n",send,receive);return 8;}
+         if(i>=0)total+=elapsed;
+-        if(i<0||i==reps-1){
++        if(VERIFY_ALL||i<0||i==reps-1){
+             int got=av_image_copy_to_buffer(flat,expected,(const uint8_t* const*)frame->data,frame->linesize,frame->format,w,h,1);
+             if(got!=(int)expected || memcmp(flat,gold,expected) || memcmp(pkt->data,encoded,n)){fprintf(stderr,"mismatch %d %zu\n",got,expected);return 9;}
+             verified++;
+         }
+         av_frame_unref(frame);
+     }
++#ifdef GRID_COUNTS
++            printf("%d %d %" PRIu64 " %d %" PRIu64 " %zu %" PRIu64 " %" PRIu64 "\n",block,arm,total,reps,verified,expected,pairs,unequal);
++            pairs=unequal=0;
++#else
+             printf("%d %d %" PRIu64 " %d %" PRIu64 " %zu\n",block,arm,total,reps,verified,expected);
++#endif
+         }
+     }
+     for(int i=0;i<4;i++)dlclose(handles[i]);
