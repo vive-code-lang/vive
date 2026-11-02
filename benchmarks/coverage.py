@@ -90,8 +90,11 @@ def study(rows, name, extra):
     argv = list(command["argv"])
     if argv[0] == "python3":
         argv[0] = sys.executable
-        if Path(argv[1]).suffix == ".py":
-            argv[1:1] = ["-I", "-S", str(MODULE / "run_study.py")]
+        script = 1
+        while script < len(argv) and argv[script] in ("-I", "-S"):
+            script += 1
+        if script < len(argv) and Path(argv[script]).suffix == ".py":
+            argv[1:script] = ["-I", "-S", str(MODULE / "run_study.py")]
     result = subprocess.run([*argv, *extra], cwd=ROOT / Path(command["cwd"]))
     if result.returncode:
         raise SystemExit(result.returncode)

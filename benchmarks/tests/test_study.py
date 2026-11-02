@@ -1,3 +1,4 @@
+from functools import partial
 import os
 from pathlib import Path
 import subprocess
@@ -25,11 +26,21 @@ class StudyImports(unittest.TestCase):
             packages = Path(subprocess.check_output(
                 [python, "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True).strip())
             startup = root / "site-started"
-            (packages / "sitecustomize.py").write_text(f"from pathlib import Path\nPath({str(startup)!r}).touch()\n")
-            row = {"id": "fixture", "replay": {"cwd": ".", "argv": ["python3", str(receiver)]}}
+            (packages / "study_startup.pth").write_text(
+                f"import pathlib; pathlib.Path({str(startup)!r}).touch()\n")
+            subprocess.run([python, "-I", "-c", "pass"], check=True)
+            self.assertTrue(startup.exists())
+            startup.unlink()
+
+            child_env = {**os.environ, "PYTHONSAFEPATH": "1", "PYTHONPATH": str(ambient)}
+            child = partial(subprocess.run, env=child_env)
+            in_progress = {"id": "unrelated", "studies": ["pending-export"]}
             with patch("benchmarks.coverage.sys.executable", str(python)), \
-                 patch.dict(os.environ, {"PYTHONSAFEPATH": "1", "PYTHONPATH": str(ambient)}):
-                with patch("benchmarks.coverage.records", return_value=[row]):
-                    in_progress = {"id": "unrelated", "studies": ["pending-export"]}
-                    study([row, in_progress], "fixture", [])
-            self.assertFalse(startup.exists())
+                 patch("benchmarks.coverage.subprocess.run", child):
+                for flags in ([], ["-I"], ["-I", "-S"]):
+                    with self.subTest(flags=flags):
+                        argv = ["python3", *flags, str(receiver)]
+                        row = {"id": "fixture", "replay": {"cwd": ".", "argv": argv}}
+                        with patch("benchmarks.coverage.records", return_value=[row]):
+                            study([row, in_progress], "fixture", [])
+                        self.assertFalse(startup.exists())
