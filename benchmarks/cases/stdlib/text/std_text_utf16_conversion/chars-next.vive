@@ -1,5 +1,0 @@
-proc utf8_chars_next in text:ref<Utf8String> chars:Utf8Chars@text scalar?:Utf8Scalar ok = scalar err =
-  locals index:word
-  call utf8_char_indices_next text chars index scalar ?
-  return ok
-end

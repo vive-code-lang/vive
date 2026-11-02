@@ -1,6 +1,0 @@
-from runpy import run_path
-
-
-def write_source(root, directory):
-    builders = run_path(str(root / "benchmarks/cases/stdlib/slices/std_slice_common/source.py"))
-    return builders["mutation"](root, directory, "core/bench/slice-edit/measure.vive", "edit_words")

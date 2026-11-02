@@ -1,3 +1,0 @@
-# Head-set composition
-
-The storage merge represents each operand as three state images for an absent, superseded or live head. One iteration pairs the four real operand functions (identity, add, supersede, supersede-ahead) and selects each of their three composed images. The host retains full priorities and canonicalizes the resulting function. This suite calls the checked policy through its scalar C export with a live output word. The DefraDB adapter uses generated Rust, so the number measures the matched external call rather than the inlined Rust or a Regolith transaction. [Storage composition](../../../../../ports/defradb/head_set/upstream.patch) · [Rust binding](../../../../../ports/defradb/head_set/binding.rs)

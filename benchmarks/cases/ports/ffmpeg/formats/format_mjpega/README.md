@@ -1,3 +1,0 @@
-# Motion JPEG-A directory
-
-The registered QuickTime bitstream filter calls this planner to find the DQT, DHT, SOF and SOS offsets or recognize an existing APP1 directory. One case runs the public client's literal sample, existing-directory and short-marker cases. A second recreates every marker position and tag through SOS in the original 2,627-byte FATE baseline JPEG, including its consecutive fill bytes at offsets 570–572. Opaque non-marker bytes use a fixed filler. Allocation, APP1 output, packet ownership and the complete remux have separate historical timings. [Public packets](../../../../../../ports/ffmpeg/bsf/mjpegadump/check.py) · [Original filter and command measurements](../../../../../../ports/ffmpeg/bsf/mjpegadump/README.md)

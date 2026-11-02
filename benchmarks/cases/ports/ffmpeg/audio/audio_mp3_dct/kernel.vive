@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import dct32.vive
-
-proc portable_dct32 in band:bytes out:mutbytes written?:word ok = written err =
-  locals profile:word
-  set profile 0
-  call mp3_dct32_float band out profile written ?
-  return ok
-end

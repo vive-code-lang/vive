@@ -1,3 +1,0 @@
-The four inputs are the original registered AVExpr bitwise study's integer, fractional, wide and refused operands. The checked operation uses the original magnitude admission and host-long conversion. The C++ and Rust implementations preserve the result and the observable inexact flag. The registered study separately counts the complete `av_expr_eval` function, including all twelve expressions and rounding modes. [Registered receiver](../../../../../studies/ffmpeg/reservation_products/filters/expressions/)
-
-The measured private-conversion call cost is tracked in [issue #209](https://github.com/vive-code-lang/vive/issues/209).
