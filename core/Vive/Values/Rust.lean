@@ -450,7 +450,7 @@ private def liveUses (blocks : List Block) (live : Array Bool) : List Reference 
 
 /-- Check the source profile and order callees before their callers, before
     constant folding or dead-edge removal can hide a source operation or cycle. -/
-private def admission (graph : Checked) : Result (List (String × List String)) := do
+private def admission (graph : Checked) (entry : String) (entryTypes : List String) : Result (List (String × List String)) := do
   let mut pending := graph.procs
   let mut seen : Std.HashSet String := {}
   let mut order := #[]
@@ -461,7 +461,7 @@ private def admission (graph : Checked) : Result (List (String × List String)) 
     if ready.isEmpty then throw "borrowed Rust export needs acyclic procedure calls"
     for q in ready do
       if q.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
-      let types ← argumentTypes q.decl
+      let types ← if q.decl.name == entry then pure entryTypes else argumentTypes q.decl
       for ins in q.code do
         match ins with
         | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
@@ -581,10 +581,12 @@ private def emitUsing (program : Checked) (lower : String → Result Checked) (t
     (name : String) : Result String := do
   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
   let outputs ← root.decl.hostEntryResults
+  if root.decl.foreignSymbol.isSome then throw "borrowed Rust export cannot call a foreign procedure"
+  let entryTypes ← argumentTypes root.decl
   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
   let concrete ← if root.code.any (fun i => i matches .step (.call ..) ..) then lower name
                  else pure {program with procs := [root]}
-  let order ← admission concrete
+  let order ← admission concrete name entryTypes
   let optimized ← Optimizer.run concrete name
   let graph := optimized.graph
   let scannedTables := graph.procs.flatMap fun p =>
