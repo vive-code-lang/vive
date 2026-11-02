@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Raw video demuxing from FFmpeg 8.1.1 libavformat/rawvideodec.c.
+# Copyright (c) 2001 Fabrice Bellard
+# Extracted from 045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/rawvideo/rawvideo.vive
+
+# The caller lends its AVPacket and AVIOContext for one synchronous callback.
+# I/O failure carries the original FFmpeg error magnitude.
+private foreign trusted nounwind proc get_packet c vrv_get_packet in h:word size:word pos?:word why?:word ok = pos err = why
+private foreign trusted nounwind proc new_packet c vrv_new_packet in h:word size:word pos?:word why?:word ok = pos err = why
+private foreign trusted nounwind proc read_row c vrv_read_row in h:word off:word n:word got?:word why?:word ok = got err = why
+private foreign trusted nounwind proc skip c vrv_skip in h:word n:word ok = err =
+private foreign trusted nounwind proc zero c vrv_zero in h:word off:word n:word ok = err =
+
+private proc packet_clock in pos:word divisor:word signed:word pts?:word ok = pts err =
+  locals q:word rem:word magnitude:word
+  eq signed 0 -> unsigned sign
+sign:
+  lt pos 0x8000000000000000 -> unsigned negative
+negative:
+  sub magnitude 0 pos
+  divmod q rem magnitude divisor ?
+  sub pts 0 q
+  return ok
+unsigned:
+  divmod q rem pos divisor ?
+  set pts q
+  return ok
+end
+
+proc rawvideo_packet in h:word plan:bytes planes:word packet:word physical:word padded:word eof:word pts?:word status?:word corrupt?:word ok = pts status corrupt err =
+  locals pos:word i:word at:word row:word stride:word rows:word skip_bytes:word off:word j:word room:word got:word why:word stamp:word damaged:word result:word signed:word
+  set stamp 0
+  set damaged 0
+  eq padded 0 -> compact allocate
+compact:
+  call get_packet h packet pos result else failed
+  drop stamp
+  set signed 1
+  call packet_clock pos packet signed stamp ?
+  jump done
+allocate:
+  call new_packet h packet pos result else failed
+  drop stamp
+  set signed 0
+  call packet_clock pos physical signed stamp ?
+  set off 0
+  set i 0
+plane:
+  eq i planes -> tail geometry
+geometry:
+  mul at i 12
+  bytes.read row plan at u32le ?
+  add at at 4
+  bytes.read stride plan at u32le ?
+  add at at 4
+  bytes.read rows plan at u32le ?
+  le row stride ?
+  sub skip_bytes stride row
+  set j 0
+line:
+  eq j rows -> next read
+read:
+  le off packet ?
+  sub room packet off
+  le row room ?
+  call read_row h off row got why else io_error
+  eq got row -> advance short
+advance:
+  drop got
+  call skip h skip_bytes ?
+  add off off row
+  add j j 1
+  jump line
+next:
+  add i i 1
+  jump plane
+io_error:
+  eq why eof -> ended other
+ended:
+  eq off 0 -> other short
+other: set result why
+  jump failed
+short:
+  call zero h off room ?
+  set damaged 1
+  jump done
+tail:
+  le off packet ?
+  eq off packet -> done clear_tail
+clear_tail:
+  sub room packet off
+  call zero h off room ?
+done: set result 0
+failed:
+  set pts stamp
+  set status result
+  set corrupt damaged
+  return ok
+end

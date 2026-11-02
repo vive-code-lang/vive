@@ -1,0 +1,1122 @@
+[
+  {
+    "source": "ports/ffmpeg/vp8/ivf.vive",
+    "title": "Registered IVF packet fields and FFmpeg/AVIO replay",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/vp8/results/ivf-registered-linux.json",
+      "ports/ffmpeg/vp8/results/ivf-public-avio.txt",
+      "ports/ffmpeg/vp8/results/ivf-fate-linux.json",
+      "benchmarks/results/2026-11-02-unification/README.md"
+    ],
+    "cases": [
+      "ivf-packet"
+    ],
+    "scope": "The original registered and FATE runs recorded output, failure and seek behavior. The later four-arm suite measures the two-field header call."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/h264_annexb/wire.vive",
+    "title": "Registered H.264 MP4-to-Annex-B scan, cache, output sizing and remux",
+    "metrics": [
+      "runtime",
+      "authoring",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/h264_annexb/README.md",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/timing.tsv",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/results.json",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/optimized-timing.tsv",
+      "514ba02ae8a26533db4b238ef0db2151dc01db62:ports/ffmpeg/bsf/h264_annexb/optimized.json",
+      "ports/ffmpeg/bsf/h264_annexb/bench.py"
+    ],
+    "cases": [
+      "avc-annexb-plan"
+    ],
+    "scope": "First and optimized public filter and whole-command CPU cohorts used real packet lists. The fast case exercises the actual combined scanner, including cache update callbacks. A recorder substitutes for FFmpeg's cache allocation."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/hevc_annexb/wire.vive",
+    "title": "Registered HEVC Annex B insertion, growth and remux",
+    "metrics": [
+      "runtime",
+      "authoring",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/hevc_annexb/README.md",
+      "ports/ffmpeg/bsf/hevc_annexb/results.json",
+      "ports/ffmpeg/bsf/hevc_annexb/timing.tsv",
+      "ports/ffmpeg/bsf/hevc_annexb/check.py"
+    ],
+    "cases": [
+      "hevc-annexb-plan"
+    ],
+    "scope": "The original three-arm public filter and complete-command measurements replayed original media. The portable case uses the codec-specific two-pass planner, the registered client's NAL sequences and a grow-packet recorder. It checks placement and error propagation separately from copying and decode."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/vvc_annexb/wire.vive",
+    "title": "Registered VVC Annex B insertion, growth and remux",
+    "metrics": [
+      "runtime",
+      "authoring",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/vvc_annexb/README.md",
+      "ports/ffmpeg/bsf/vvc_annexb/results.json",
+      "ports/ffmpeg/bsf/vvc_annexb/timing.tsv",
+      "ports/ffmpeg/bsf/vvc_annexb/check.py"
+    ],
+    "cases": [
+      "vvc-annexb-plan"
+    ],
+    "scope": "The original three-arm public filter and complete-command measurements replayed original media. The portable case uses the codec-specific two-pass planner, the registered client's NAL sequences and a grow-packet recorder. It checks placement and error propagation separately from copying and decode."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/mpeg4_unpack/wire.vive",
+    "title": "MPEG-4 packed B-frame detection and saved VOP handling",
+    "metrics": [
+      "runtime",
+      "authoring",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/mpeg4_unpack/README.md",
+      "ports/ffmpeg/bsf/mpeg4_unpack/linux.json",
+      "ports/ffmpeg/bsf/mpeg4_unpack/timing.tsv",
+      "ports/ffmpeg/bsf/mpeg4_unpack/caller-local-linux.json",
+      "ports/ffmpeg/bsf/mpeg4_unpack/caller-local-timing.tsv",
+      "ports/ffmpeg/bsf/mpeg4_unpack/policy-linux.json"
+    ],
+    "cases": [
+      "mpeg4-packed-scan",
+      "mpeg4-packed-original-scan"
+    ],
+    "scope": "The archive, wide byte-search and corrected caller-local cohorts timed complete AVBSF processing and remux. The fast scans replay the public marker-window boundaries, then the exact candidate locations and branches for the 58-byte configuration and all 15 packets of the recorded FATE AVI. Packet splitting, buffering and timestamps belong to the registered filter."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/mjpegadump/wire.vive",
+    "title": "QuickTime MJPEG-A directory planning, public filter and whole remux",
+    "metrics": [
+      "runtime",
+      "authoring",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/mjpegadump/README.md",
+      "ports/ffmpeg/bsf/mjpegadump/linux.json",
+      "ports/ffmpeg/bsf/mjpegadump/timing.tsv",
+      "ports/ffmpeg/bsf/mjpegadump/policy-linux.json",
+      "ports/ffmpeg/bsf/mjpegadump/public-source-linux.json"
+    ],
+    "cases": [
+      "mjpeg-a-directory",
+      "mjpeg-a-original-scan"
+    ],
+    "scope": "The fast cases check all six directory fields on the public marker layouts and on the 2,627-byte FATE RGB JPEG with its actual 0xff offsets through SOS. Earlier cohorts also include FFmpeg allocation, APP1 directory emission, reference transfer and the complete remux command."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/mjpeg2jpeg/wire.vive",
+    "title": "AVI1 to JFIF per-packet versus cached Huffman prefix",
+    "metrics": [
+      "runtime",
+      "authoring",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/mjpeg2jpeg/README.md",
+      "ports/ffmpeg/bsf/mjpeg2jpeg/linux.json",
+      "ports/ffmpeg/bsf/mjpeg2jpeg/timing.tsv",
+      "ports/ffmpeg/bsf/mjpeg2jpeg/prefix-linux.json",
+      "ports/ffmpeg/bsf/mjpeg2jpeg/prefix-timing.tsv",
+      "ports/ffmpeg/bsf/mjpeg2jpeg/public-prefix-linux.json"
+    ],
+    "cases": [
+      "mjpeg-jfif-cached",
+      "mjpeg-jfif-build-header"
+    ],
+    "scope": "The initial and cached cohorts cover public AVBSF and complete FFmpeg. The fast cases separate constructing the 440-byte header from its four Huffman tables and copying the cached header plus a 2,627-byte JPEG packet tail. The registered path also opens filter contexts and allocates output packets."
+  },
+  {
+    "source": "ports/ffmpeg/h264_nal.vive",
+    "title": "H.264 and HEVC raw NAL extraction, borrowing and unescaping",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/h264_nal.md",
+      "ports/ffmpeg/h264_nal_results.json",
+      "ports/ffmpeg/h264_nal_check.py"
+    ],
+    "cases": [
+      "h264-nal-plan-short",
+      "h264-nal-plan-clean",
+      "h264-nal-plan-escaped",
+      "h264-rbsp-untracked",
+      "h264-rbsp-tracked",
+      "h264-rbsp-bits"
+    ],
+    "scope": "The original timer includes extraction plus RBSP bit length, with and without forced copying. The fast cases measure the planner on all three documented raw-byte shapes, removal of emulation-prevention bytes with and without recording skipped positions, and RBSP trailing-bit length."
+  },
+  {
+    "source": "ports/ffmpeg/mkv_mux/ebml.vive",
+    "title": "Matroska nearest-even binary64 field conversion",
+    "metrics": [
+      "runtime",
+      "compile-time",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/optimizer/bit-counts/README.md",
+      "core/bench/optimizer/bit-counts/ebml-prototype-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml-cells.tsv",
+      "core/bench/optimizer/bit-counts/compiler-cells.tsv",
+      "core/bench/optimizer/bit-counts/ebml/clock.c"
+    ],
+    "cases": [
+      "matroska-float-small",
+      "matroska-float-wide",
+      "matroska-float-ties",
+      "matroska-float-mixed"
+    ],
+    "scope": "The two timing cohorts compare the actual Matroska conversion to ordinary casts at three placements. The four fast rows replay the historical 256-value banks. The compiler cohort is separate."
+  },
+  {
+    "source": "ports/ffmpeg/mkv_mux/session.vive",
+    "title": "Indexed Matroska writer in complete MPEG-4/PCM recodes",
+    "metrics": [
+      "runtime",
+      "binary-size",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mkv_mux/bench/README.md",
+      "ports/ffmpeg/mkv_mux/bench/results/summary.json",
+      "ports/ffmpeg/mkv_mux/bench/results/rows.tsv",
+      "ports/ffmpeg/mkv_mux/bench/results/admission.json",
+      "ports/ffmpeg/mkv_mux/bench/run.py",
+      "ports/ffmpeg/mkv_mux/index.vive",
+      "ports/ffmpeg/mkv_mux/check_index.py"
+    ],
+    "cases": [
+      "matroska-cue-point"
+    ],
+    "scope": "The process-level study covers three input sizes, pipe/file sinks, stock FFmpeg and a matched C writer, with binary file/.text sizes. The fast case serializes three indexed CuePoints using the actual packet and cluster positions from the two-track fixture. Startup, decoding, encoding, writer I/O and the remaining mux work are covered by the full command."
+  },
+  {
+    "source": "ports/ffmpeg/aiff/container.vive",
+    "title": "AIFF mux and demux of 16 KiB, 1 MiB and 8 MiB stereo PCM",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/aiff/README.md",
+      "ports/ffmpeg/aiff/macos-timing.json",
+      "ports/ffmpeg/aiff/macos-qualification.json",
+      "ports/ffmpeg/aiff/bench.py"
+    ],
+    "cases": [
+      "aiff-packet-policy"
+    ],
+    "scope": "Fresh processes performed seekable output or demux to a null sink. The fast case replays each packet offset and short tail of the three measured PCM extents."
+  },
+  {
+    "source": "ports/ffmpeg/probe/aiff.vive",
+    "title": "Linux scalar-call source and whole-command probes for AIFF, WAVE and raw PCM",
+    "metrics": [
+      "runtime",
+      "binary-size",
+      "authoring",
+      "correctness"
+    ],
+    "evidence": [
+      "c902c0d70fdd487a55e1c665c3b99617efec927a:ports/ffmpeg/probe/scalar-linux.json",
+      "c902c0d70fdd487a55e1c665c3b99617efec927a:ports/ffmpeg/probe/bench.py",
+      "c902c0d70fdd487a55e1c665c3b99617efec927a:ports/ffmpeg/probe/README.md"
+    ],
+    "cases": [
+      "aiff-packet-policy",
+      "raw-probe-live-chunk",
+      "raw-pcm-packet-size"
+    ],
+    "scope": "Five procedure comparisons record source tokens, generated C and object text. The historical raw PCM ffprobe commands have their own stock/before/after CPU cohort. The fast case covers the measured AIFF packet procedure only."
+  },
+  {
+    "source": "ports/ffmpeg/packet_probe/demux.vive",
+    "title": "FFprobe packet-shell reuse across reads, errors and stream selection",
+    "metrics": [
+      "runtime",
+      "allocation",
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/packet_probe/README.md",
+      "ports/ffmpeg/packet_probe/benchmark.json",
+      "ports/ffmpeg/packet_probe/benchmark.py",
+      "ports/ffmpeg/packet_probe/results-3968d9f.json"
+    ],
+    "cases": [
+      "ffprobe-shell-all",
+      "ffprobe-shell-audio"
+    ],
+    "scope": "The fast cases run the actual checked show_packets loop over the registered 16-kHz PCM/25-fps video cadence. A shared scripted host allocates and frees the shell, supplies reads and observes output fields. The retained three-arm FLAC and Matroska process cohort measures real FFmpeg allocation, stream reads and JSON formatting."
+  },
+  {
+    "source": "ports/ffmpeg/wav_container.vive",
+    "title": "RF64 ds64 parser output admission at three pointer orders",
+    "metrics": [
+      "runtime",
+      "binary-size",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/optimizer/result-ranges/README.md",
+      "ports/ffmpeg/wave/wide_check.py",
+      "ports/ffmpeg/wave/wide_results.json",
+      "ports/ffmpeg/wave/wide_sanitized.json"
+    ],
+    "cases": [
+      "rf64-ds64-ascending",
+      "rf64-ds64-descending",
+      "rf64-ds64-scattered"
+    ],
+    "scope": "Direct matched Vive/C++/Rust RF64 timings used ascending, descending and scattered outputs. The fast case parses finite RF64/BW64 PCM headers under the strict and registered interpretations."
+  },
+  {
+    "source": "ports/ffmpeg/webp/riff.vive",
+    "title": "Lossless WebP RIFF chunk admission with metadata and alternate output orders",
+    "metrics": [
+      "runtime",
+      "binary-size",
+      "correctness"
+    ],
+    "evidence": [
+      "core/bench/optimizer/result-ranges/README.md",
+      "ports/ffmpeg/webp/check.py",
+      "ports/ffmpeg/webp/results-macos.json"
+    ],
+    "cases": [
+      "webp-riff-chunk-ascending",
+      "webp-riff-chunk-descending",
+      "webp-riff-chunk-scattered"
+    ],
+    "scope": "The historical parser cohort used original libwebp containers and six output layouts. The fast case uses the metadata fixture's actual RIFF chunk shapes and exercises three layouts. Image decoding is a separate workload."
+  },
+  {
+    "source": "ports/ffmpeg/gif_demux/probe.vive",
+    "title": "Contiguous GIF AVIO sub-block scanning",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/gif_demux/README.md",
+      "ports/ffmpeg/gif_demux/gif_demux_avio.h",
+      "1505726d3:ports/ffmpeg/gif_demux/probe.vive"
+    ],
+    "cases": [
+      "gif-subblock-window"
+    ],
+    "scope": "The published optimization identifies its measured source and base, but its tracked files contain no per-call times. The new row isolates boundary, split, terminator and long contiguous AVIO windows."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/packet.vive",
+    "title": "Registered chomp, dump_extra and IMX packet custody",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/acceptance/README.md",
+      "ports/ffmpeg/bsf/custody-results.json",
+      "ports/ffmpeg/bsf/results.json",
+      "ports/ffmpeg/bsf/imx_probe.c",
+      "76214966a:ports/ffmpeg/bsf/packet.vive"
+    ],
+    "cases": [],
+    "scope": "Stock/selected public packet contents, release counts and allocation errors are recorded. The chomp source change replaces its padding scan; these tracked records supply no wall-time series."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/adts.vive",
+    "title": "Registered ADTS, DTS/E-AC-3 core and MOV subtitle text filters",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/results/linux-x86_64/README.md",
+      "ports/ffmpeg/bsf/results/linux-x86_64/adts.json",
+      "ports/ffmpeg/bsf/results/linux-x86_64/core_audio.json",
+      "ports/ffmpeg/bsf/results/linux-x86_64/movsub.json",
+      "ports/ffmpeg/bsf/results/linux-x86_64/custody.json"
+    ],
+    "cases": [],
+    "scope": "The Linux comparison covers filter bytes, public state, retained packets and cleanup. These releases publish functional measurements."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/pcm_rechunk/policy.vive",
+    "title": "PCM rechunk allocation, split/append and timestamp policy",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/pcm_rechunk/README.md",
+      "ports/ffmpeg/bsf/pcm_rechunk/bench.py",
+      "ports/ffmpeg/bsf/pcm_rechunk/check.py"
+    ],
+    "cases": [],
+    "scope": "The published release explicitly records no performance measurement. The retained benchmark script is a runner, and the public 101-context comparison is functional evidence."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/vp9_raw_reorder/order.vive",
+    "title": "Registered raw VP9 packet reordering",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/bsf/vp9_raw_reorder/README.md",
+      "ports/ffmpeg/bsf/vp9_raw_reorder/wire.vive",
+      "ports/ffmpeg/bsf/vp9_raw_reorder/vp9_reorder_adapter.h"
+    ],
+    "cases": [],
+    "scope": "The tracked source and release describe packet ordering, buffer ownership and registered integration. A timing cohort is not retained in this package."
+  },
+  {
+    "source": "ports/ffmpeg/av1_obu/header.vive",
+    "title": "AV1 OBU header, payload, selection, raw demux and MP4/Matroska writing",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/av1_obu/README.md",
+      "ports/ffmpeg/av1_obu/filter.vive",
+      "ports/ffmpeg/av1_obu/sequence.vive",
+      "ports/ffmpeg/av1_obu/write.vive"
+    ],
+    "cases": [],
+    "scope": "Registered readers, bitstream filters and writers consume the checked fields. The tracked release describes source and integration rather than a runtime cohort."
+  },
+  {
+    "source": "ports/ffmpeg/amr_parser/parser.vive",
+    "title": "AMR registered format and parser conformance on public distributions",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/amr_parser/README.md",
+      "ports/ffmpeg/amr_parser/check.py",
+      "ports/ffmpeg/amr/README.md",
+      "ports/ffmpeg/amr/check.py",
+      "af82be0fa:ports/ffmpeg/amr_parser/parser.vive",
+      "02ec1af23:ports/ffmpeg/amr/format.vive"
+    ],
+    "cases": [],
+    "scope": "The tracked clients verify fragmented input, flushing, frame sizing and bitrate on both FFmpeg distributions. Separate parser-state and format-probe timing cohorts were recorded outside the public integration."
+  },
+  {
+    "source": "ports/ffmpeg/html_subtitles/convert.vive",
+    "title": "HTML-to-ASS conversion, font frames and subtitle input probes",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/html_subtitles/convert.vive",
+      "ports/ffmpeg/html_subtitles/font.vive",
+      "ports/ffmpeg/subtitle_clock/realtext.vive",
+      "ports/ffmpeg/subtitle_clock/subviewer.vive",
+      "ports/ffmpeg/subtitles/scan.vive",
+      "9d4de1881:ports/ffmpeg/html_subtitles/html_service.h",
+      "9bd432fa8:ports/ffmpeg/subtitle_clock/timestamp.vive"
+    ],
+    "cases": [],
+    "scope": "The release includes source for bulk font-frame copies, owned probe literals and RealText/SubViewer input. Its tracked code and integration patches provide no numeric timing series."
+  },
+  {
+    "source": "ports/ffmpeg/srt/mux.vive",
+    "title": "SubRip mux timestamps and callback reentry, and Scenarist caption I/O",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/srt/README.md",
+      "ports/ffmpeg/srt/tests/reentry.json",
+      "ports/ffmpeg/scc/README.md",
+      "ports/ffmpeg/scc/qualification.json"
+    ],
+    "cases": [],
+    "scope": "The releases record callback ordering, preserved outer packets, timestamp behavior and byte-for-byte caption output."
+  },
+  {
+    "source": "ports/ffmpeg/avi/riff.vive",
+    "title": "Interleaved AVI and OpenDML indexes and stream copy",
+    "metrics": [
+      "correctness",
+      "authoring"
+    ],
+    "evidence": [
+      "ports/ffmpeg/avi/README.md",
+      "ports/ffmpeg/avi/macos-qualification.json",
+      "ports/ffmpeg/avi/macos-public.json",
+      "ports/ffmpeg/avi/source-cost.json"
+    ],
+    "cases": [],
+    "scope": "Public commands, complete media and source cost are retained separately from elapsed time."
+  },
+  {
+    "source": "ports/ffmpeg/matroska/packet.vive",
+    "title": "Matroska demux, incremental pipe input, tracks, lacing, cues and seeking",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/matroska/README.md",
+      "ports/ffmpeg/matroska/results.json",
+      "ports/ffmpeg/matroska/stream-results.json",
+      "ports/ffmpeg/matroska/lacing-results.json",
+      "ports/ffmpeg/matroska/ffv1-aac-results.json",
+      "ports/ffmpeg/matroska/opus-results.json",
+      "ports/ffmpeg/matroska/padding-results.json",
+      "ports/ffmpeg/matroska/seek/results.json"
+    ],
+    "cases": [],
+    "scope": "These records verify decoded output, container fields, packet timestamps, lacing and seeks. They are distinct from the indexed Matroska writer process cohort."
+  },
+  {
+    "source": "ports/ffmpeg/mov/tables.vive",
+    "title": "MOV/MP4 sample tables, fragment traversal, AAC edits and registered sample sizes",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/mov/README.md",
+      "ports/ffmpeg/mov/linux-results.json",
+      "ports/ffmpeg/mov/compat-results.json",
+      "ports/ffmpeg/mov/aac-edit-linux.json",
+      "ports/ffmpeg/mov/registered/linux-results.json"
+    ],
+    "cases": [],
+    "scope": "The registered and standalone checks compare packet metadata, physical bytes, edits and seek outcomes."
+  },
+  {
+    "source": "ports/ffmpeg/ogg/registered.vive",
+    "title": "Registered Ogg Opus, Ogg FLAC, granules and lacing",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/ogg/README.md",
+      "ports/ffmpeg/ogg/registered-results.json",
+      "ports/ffmpeg/ogg/lacing-results.json",
+      "ports/ffmpeg/ogg/cli-results.json",
+      "ports/ffmpeg/ogg/registered-sanitized.json"
+    ],
+    "cases": [],
+    "scope": "Public API and CLI results cover packet and stream behavior. Build-time export batching is distinct from Ogg demux runtime."
+  },
+  {
+    "source": "ports/ffmpeg/gif_mux/packet.vive",
+    "title": "GIF output format, IRCAM header and APNG container parsing",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/gif_mux/README.md",
+      "ports/ffmpeg/ircam/README.md",
+      "ports/ffmpeg/apng/README.md",
+      "ports/ffmpeg/apng/results-macos.json",
+      "ports/ffmpeg/apng/cli-results-macos.json"
+    ],
+    "cases": [],
+    "scope": "These format releases cover on-wire fields, output bytes, command behavior and refusal. APNG pixel composition and decoding have separate code paths."
+  },
+  {
+    "source": "ports/ffmpeg/imagepipe/packet.vive",
+    "title": "Image-pipe packets, PNM framing and image2 descriptor cleanup",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/imagepipe/packet.vive",
+      "ports/ffmpeg/pnm/packets.md",
+      "ports/ffmpeg/pnm/packet_results.json",
+      "ports/ffmpeg/results/io/image2/README.md",
+      "ports/ffmpeg/results/io/image2/linux-hybrid.tsv",
+      "ports/ffmpeg/results/io/image2/macos-arm64.json"
+    ],
+    "cases": [],
+    "scope": "These fixtures compare parser and packet effects and count live descriptors across read failures. They do not report timing."
+  },
+  {
+    "source": "ports/ffmpeg/avutil/time/README.md",
+    "title": "FFmpeg rational arithmetic and timestamp rescaling in Matroska paths",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/avutil/time/results.json",
+      "ports/ffmpeg/avutil/time/clients.json",
+      "ports/ffmpeg/avutil/time/chains.json",
+      "ports/ffmpeg/avutil/time/linux/ordinary.json",
+      "ports/ffmpeg/avutil/rational/linux-public.json"
+    ],
+    "cases": [],
+    "scope": "Recorded properties cover rescaling values, operation chains and packet time bases. Media clock values are not elapsed-time measurements."
+  },
+  {
+    "source": "ports/ffmpeg/remux/README.md",
+    "title": "Matroska remux packet clocks, ownership and injected I/O failures",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/results/remux/baseline/README.md",
+      "ports/ffmpeg/results/remux/baseline/ordinary.json",
+      "ports/ffmpeg/results/remux/clock/README.md",
+      "ports/ffmpeg/results/remux/clock/arms.json",
+      "ports/ffmpeg/results/remux/clock/ordinary.json",
+      "ports/ffmpeg/results/remux/clock/sanitized.json"
+    ],
+    "cases": [],
+    "scope": "The clock results compare physical DTS/PTS and selected packets under the remux policy, separate from wall-time measurements."
+  },
+  {
+    "source": "ports/ffmpeg/probe/probe.vive",
+    "title": "Standalone probe metadata, section selection, chapters and packet output",
+    "metrics": [
+      "correctness"
+    ],
+    "evidence": [
+      "ports/ffmpeg/probe/README.md",
+      "ports/ffmpeg/probe/aiff-results.json",
+      "ports/ffmpeg/probe/codec-results.json",
+      "ports/ffmpeg/probe/hierarchy-results.json",
+      "ports/ffmpeg/probe/section-results.json",
+      "ports/ffmpeg/probe/writer-results.json"
+    ],
+    "cases": [],
+    "scope": "The general probe qualification compares metadata and exact output. The reusable-shell command cohort and the Linux scalar-call study have their own rows."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/daud_write.vive",
+    "title": "D-Cinema packet framing through complete FFmpeg stream copies",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "347b922e8e049be45be9338abdade19da74a0172:ports/ffmpeg/daud/format.vive",
+      "347b922e8e049be45be9338abdade19da74a0172:ports/ffmpeg/daud/README.md",
+      "347b922e8e049be45be9338abdade19da74a0172:ports/ffmpeg/daud/bench.py",
+      "347b922e8e049be45be9338abdade19da74a0172:ports/ffmpeg/daud/linux.json",
+      "347b922e8e049be45be9338abdade19da74a0172:ports/ffmpeg/daud/timing.tsv"
+    ],
+    "cases": [
+      "daud-packet-header"
+    ],
+    "scope": "The original 36-pair cohort repeated the first 36,000-byte THX D-Cinema packet 2 and 466 times. The portable case writes the same four-byte header. AVIO, packet custody, rechunking and the complete output command belong to the registered measurement."
+  },
+  {
+    "source": "ports/ffmpeg/pcm/format/packet.vive",
+    "title": "Registered raw PCM demux packet sizing and FFprobe process CPU/wall measurements",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "32f152fc7c81c6cca2376591eb35d2bacd4ca15e:ports/ffmpeg/pcm/format/README.md",
+      "32f152fc7c81c6cca2376591eb35d2bacd4ca15e:ports/ffmpeg/pcm/format/bench.py",
+      "32f152fc7c81c6cca2376591eb35d2bacd4ca15e:ports/ffmpeg/pcm/format/check.py",
+      "32f152fc7c81c6cca2376591eb35d2bacd4ca15e:ports/ffmpeg/pcm/format/raw-pcm-linux.json"
+    ],
+    "cases": [
+      "raw-pcm-packet-size"
+    ],
+    "scope": "The original FFprobe process read 64 KiB and 16 MiB of stereo s16le at 44.1 kHz and printed four and 1,024 packets. The microcase computes the 16,384-byte extent used by each read. It excludes process startup, AVIO and CSV formatting."
+  },
+  {
+    "source": "ports/ffmpeg/pcm/disc/framing/framing.vive",
+    "title": "Blu-ray and DVD PCM framing in complete disc codec processes",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "d3e4467fb78d360ecc3dfbed7d8f239513d2a714:ports/ffmpeg/pcm/disc/owned/bench.py",
+      "d3e4467fb78d360ecc3dfbed7d8f239513d2a714:ports/ffmpeg/pcm/disc/owned/media.py",
+      "d3e4467fb78d360ecc3dfbed7d8f239513d2a714:ports/ffmpeg/pcm/disc/framing/framing.vive",
+      "d3e4467fb78d360ecc3dfbed7d8f239513d2a714:ports/ffmpeg/pcm/disc/framing/results.json",
+      "7a18bb440f4348ccb6cf854a9ebd1253e7b445c0:ports/ffmpeg/pcm/disc/owned/linux-fb2d9180.json",
+      "eb58dbc34bc14b7023f888ac33fea2be28207c92:ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
+      "7a4ce3873d6b8873a9e1b3c15cf93ed7c9396396:ports/ffmpeg/pcm/disc/owned/linux-452ca12e.json"
+    ],
+    "cases": [
+      "bluray-pcm-header"
+    ],
+    "scope": "The registered owner cohort measures complete DVD and Blu-ray encode/decode processes and checks mux diagnostics. This fast case writes the Blu-ray header and physical length for its stereo/5.1 and 16-/24-bit encode configurations. Disc sample conversion belongs to the audio portfolio."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/rawvideo_packet.vive",
+    "title": "Rawvideo compact and padded YUV420P file-to-null stream copy",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/rawvideo/rawvideo.vive",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/rawvideo/bench.py",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/rawvideo/README.md",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/rawvideo/linux-benchmark.json",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/rawvideo/rawvideo_io.h"
+    ],
+    "cases": [
+      "rawvideo-tight-320",
+      "rawvideo-padded-320",
+      "rawvideo-tight-1920",
+      "rawvideo-padded-1920"
+    ],
+    "scope": "The fast case runs the actual checked packet reader over the four original YUV420P sizes and strides with common in-memory AVIO leaves and full-frame output checking. The registered benchmark reads a real file and writes null mux output without decoding."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/caf_index.vive",
+    "title": "CAF variable-packet ALAC indexing, seeking and remux",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/index.vive",
+      "b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/bench.py",
+      "b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/index_client.c",
+      "b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/README.md",
+      "b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/compressed_fate.json",
+      "b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/index_cost.json",
+      "b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/index_cost_replay.json"
+    ],
+    "cases": [
+      "caf-index-build-128",
+      "caf-index-build-16384",
+      "caf-index-seek-128",
+      "caf-index-seek-16384",
+      "caf-packet-length-write"
+    ],
+    "scope": "The portable cases reproduce both indexed fixture sizes, the exact 15:1 ratio of 19- to 183-byte ALAC packets, the registered seek LCG and the output length descriptor. The historical open, seek/read and remux timers also operate on AVFormatContext, packet and file storage."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/caf_chunks.vive",
+    "title": "CAF file and pipe traversal across free chunks and ALAC packets",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/README.md",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chunks.vive",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chunk_bench.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chunk_cost.json"
+    ],
+    "cases": [
+      "caf-free-chunks"
+    ],
+    "scope": "The source study timed open/close with 0, 64 and 4,096 free chunks and ALAC seeks. The fast row checks the actual seekable-header decisions on its 64-chunk sequence."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/caf_fixed.vive",
+    "title": "CAF fixed packet count, PCM and IMA4 trimming",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/README.md",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/fixed_table.vive",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/fixed_table_check.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/fixed_table_cost.json"
+    ],
+    "cases": [
+      "caf-fixed-packet-table"
+    ],
+    "scope": "The fast case reproduces the stereo PCM and IMA4 inferred late-table cases. The original opened those files plus QDM2 and Microsoft ADPCM."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/caf_frames.vive",
+    "title": "CAF compressed packet frame sizes in registered metadata writes",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/README.md",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/frames.vive",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/frame_bench.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/frame_check.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/frame_cost.json"
+    ],
+    "cases": [
+      "caf-codec-frame-size"
+    ],
+    "scope": "The portable row computes the five frame counts observed in the registered muxer study. FFmpeg metadata setup and output writing are present only in the registered operations."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/caf_cookie.vive",
+    "title": "CAF magic-cookie processing on ALAC, FLAC, Opus, AAC and QDM2 inputs",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/README.md",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/cookies.vive",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/cookie_bench.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/cookie_check.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/cookies.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/cookie_cost.json"
+    ],
+    "cases": [
+      "caf-alac-cookie"
+    ],
+    "scope": "The fast case uses the 24-byte original ALAC cookie and verifies all 36 output bytes. The retained original open cohort separately includes FLAC, Opus, AAC-LC, HE-AAC and QDM2."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/caf_info.vive",
+    "title": "CAF metadata open, truncation, buffered copying and borrowed mux writes",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/README.md",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info.vive",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info_bench.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info_check.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info_copy_cost.json"
+    ],
+    "cases": [
+      "caf-info-long-key",
+      "caf-info-long-value",
+      "caf-info-write-fields"
+    ],
+    "scope": "The registered study opens, copies dictionaries and writes metadata. The portable cases use the 40,000-byte key and 46,000-byte value and the actual 31/1,023-byte public truncation limits, then admit the borrowed dictionary strings."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/caf_channel.vive",
+    "title": "QuickTime channel layout parsing in CAF open and metadata mux",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/README.md",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chan_check.py",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chan_registry.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chan_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/mov/chan.vive"
+    ],
+    "cases": [
+      "caf-channel-layout"
+    ],
+    "scope": "The original nine-pair CAF cohorts include named, bitmap, explicit, real ALAC/QDM2 and wide masks. The fast row runs the actual channel-header planner on four registered layouts."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/ogg_flac_packet.vive",
+    "title": "Registered Ogg FLAC seek qualification and chained packet-drain clocks",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "6a1cae3be2b2d9d6efff120b3a6524f2d6dfc376:ports/ffmpeg/ogg/flac_registered/mapping.vive",
+      "6a1cae3be2b2d9d6efff120b3a6524f2d6dfc376:ports/ffmpeg/ogg/flac_registered/README.md",
+      "6a1cae3be2b2d9d6efff120b3a6524f2d6dfc376:ports/ffmpeg/ogg/flac_registered/benchmark.py",
+      "6a1cae3be2b2d9d6efff120b3a6524f2d6dfc376:ports/ffmpeg/ogg/flac_registered/linux.json"
+    ],
+    "cases": [
+      "ogg-flac-chained-packets"
+    ],
+    "scope": "The historical timer excludes open and close, and drains 237 stock-muxed or four official chained audio packets. The portable row classifies actual wire prefixes and lengths of the six post-header records in the official chain, including the new mapping and comment. Full page lacing, metadata parsing and AVPacket work remain in the retained runs."
+  },
+  {
+    "source": "ports/ffmpeg/amr/format.vive",
+    "title": "Narrow/wide raw AMR probe, repeated-byte scan and full FFprobe input",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "02ec1af23e9de726304d218088eceb2f6ef15925:ports/ffmpeg/amr/format.vive",
+      "02ec1af23e9de726304d218088eceb2f6ef15925:ports/ffmpeg/amr/check.py"
+    ],
+    "cases": [
+      "amr-nb-probe",
+      "amr-nb-repeated-probe",
+      "amr-wb-probe",
+      "amr-wb-repeated-probe",
+      "amr-magic-prefix"
+    ],
+    "scope": "The historical external/embedded profile compared ordinary and repeated-byte raw probes, the five-byte magic, and complete FFprobe reads of 116-frame files. The fast rows cover each checked probe, preserving TOCs, sizes and unequal-byte positions. The retained Git evidence contains the checked sources and registered corpus generator."
+  },
+  {
+    "source": "ports/ffmpeg/amr_parser/parser.vive",
+    "title": "AMR parser fragment state and external versus embedded stream timing",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "af82be0face86a1bc2c64897b4ad13039ccd408a:ports/ffmpeg/amr_parser/parser.vive",
+      "af82be0face86a1bc2c64897b4ad13039ccd408a:ports/ffmpeg/amr_parser/parser_client.c",
+      "af82be0face86a1bc2c64897b4ad13039ccd408a:ports/ffmpeg/amr_parser/check.py",
+      "af82be0face86a1bc2c64897b4ad13039ccd408a:ports/ffmpeg/amr_parser/README.md"
+    ],
+    "cases": [
+      "amr-parser-nb-61",
+      "amr-parser-wb-byte",
+      "amr-parser-wb-complete"
+    ],
+    "scope": "The original eight-profile complete-parser study includes parser allocation, fragment assembly and output accounting. The fast stream replay validates all seven checked state words through 61-byte narrowband, one-byte wideband and complete 1,024-byte chunks. The published integration records the source and public conformance client."
+  },
+  {
+    "source": "benchmarks/cases/mkv_laces/blocks.vive",
+    "title": "Registered Matroska block lacing across Xiph, fixed and EBML packets",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/matroska/blocks/timing.json",
+      "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/matroska/blocks/timing-samples.tsv"
+    ],
+    "cases": [
+      "mkv-block-laces-xiph",
+      "mkv-block-laces-fixed",
+      "mkv-block-laces-ebml",
+      "mkv-block-laces-max256"
+    ],
+    "scope": "The portable checked lacing pass runs actual wire blocks from the registered corpus. The original thread-CPU and wall-time pairs include FFmpeg demux, AVPacket delivery and full packet drains."
+  },
+  {
+    "source": "benchmarks/cases/mkv_fifo/queue.vive",
+    "title": "Registered Matroska packet delivery queue and public packet drains",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "99965a595a6314276ab6f36feb25e65d23e443c3:ports/ffmpeg/matroska/delivery/timing.json",
+      "99965a595a6314276ab6f36feb25e65d23e443c3:ports/ffmpeg/matroska/delivery/timing-samples.tsv"
+    ],
+    "cases": [
+      "mkv-packet-fifo"
+    ],
+    "scope": "The fast replay isolates FIFO policy over retained source units. The historical pairs measure the linked FFmpeg public packet-delivery path."
+  },
+  {
+    "source": "benchmarks/cases/mkv_frame/acquire.vive",
+    "title": "Matroska packet-frame sharing and adoption in registered workers",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/fifo-timing.json",
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/fifo-confirmation.json",
+      "4756f796abbe321450298ee69317993814044aa2:ports/ffmpeg/matroska/frames/frame-timing.json"
+    ],
+    "cases": [
+      "mkv-frame-share",
+      "mkv-frame-adopt"
+    ],
+    "scope": "The fast cases replay checked frame acquisition with the shared and adopted paths. The original FIFO and frameworker cohorts include allocation, delivery and complete FFmpeg packet handling."
+  },
+  {
+    "source": "ports/ffmpeg/avformat/packet/read.vive",
+    "title": "Registered PCM packet read custody in FFprobe",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "5bd5fa15245bd123119377889d669eff42956e7a:ports/ffmpeg/pcm/format/read.vive",
+      "5bd5fa15245bd123119377889d669eff42956e7a:ports/ffmpeg/pcm/format/read-linux.json",
+      "5bd5fa15245bd123119377889d669eff42956e7a:ports/ffmpeg/pcm/format/README.md"
+    ],
+    "cases": [
+      "pcm-packet-read-custody",
+      "raw-pcm-packet-size"
+    ],
+    "scope": "The public 64-KiB and 16-MiB process comparison includes the size decision and complete packet receive/publish path. The fast custody case drives the current shared checked handoff with a common in-memory provider and verifies complete, short and EOF status, stream index, corrupt mask, bytes and offset. The portable size case covers the called sizing policy."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/probe_raw_chunk.vive",
+    "title": "Live raw FFprobe throughput and resident memory versus buffered input",
+    "metrics": [
+      "runtime",
+      "memory",
+      "correctness"
+    ],
+    "evidence": [
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/raw.vive",
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/bench.py",
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/stream_check.py",
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/stream-linux.json",
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/README.md"
+    ],
+    "cases": [
+      "raw-probe-live-chunk"
+    ],
+    "scope": "The original 64-KiB and 16-MiB standalone FFprobe processes compare streaming input with whole-file buffering and collect wait4 peak RSS. The fast case checks the original packet positions and durations. RSS, live delivery, process startup and writer output require the registered process."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/pcm_rechunk/policy.vive",
+    "title": "Registered PCM rechunk split, append, aligned and fractional process costs",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/README.md",
+      "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/policy.vive",
+      "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/bench.py",
+      "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/linux.json",
+      "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/timing.tsv"
+    ],
+    "cases": [
+      "pcm-rechunk-aligned",
+      "pcm-rechunk-split",
+      "pcm-rechunk-append",
+      "pcm-rechunk-fractional"
+    ],
+    "scope": "The 1,600-process cohort used the actual THX D-Cinema packet or its decoded six-channel PCM, with 40 paired samples per cell. Fast cases replay the complete small stream and six raw packets of the larger stream, checking each custody action and byte count. FFmpeg allocations, copy work, fractional-clock calculation and mux/AVIO remain in the registered measurement."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/mov_audio_group.vive",
+    "title": "MOV PCM index grouping cached per physical chunk versus per emitted packet",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "d748bb918a3160c889ca48e79a68a44c3e780312:ports/ffmpeg/mov/registered/audio_group.vive",
+      "d748bb918a3160c889ca48e79a68a44c3e780312:ports/ffmpeg/mov/registered/audio_index_bench.py",
+      "d748bb918a3160c889ca48e79a68a44c3e780312:ports/ffmpeg/mov/registered/audio_index_bench.c",
+      "d748bb918a3160c889ca48e79a68a44c3e780312:ports/ffmpeg/mov/registered/audio_group_per_packet.patch",
+      "d748bb918a3160c889ca48e79a68a44c3e780312:ports/ffmpeg/mov/registered/audio-index-linux.json"
+    ],
+    "cases": [
+      "mov-pcm-index-cached",
+      "mov-pcm-index-per-packet"
+    ],
+    "scope": "Recreating the stock five-minute MOV yielded 55 physical chunks of 258,048 frames and a final chunk of 207,360. The two fast schedules make 56 or 14,063 checked calls and account for 57,600,000 bytes. The registered timer constructs actual AVIndexEntries, closes contexts and optionally reads every packet."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/mov_chan_select.vive",
+    "title": "Registered MOV channel atom selection and mux output",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "d4a14b34088966e115c05068e5e1ab9b23386ee1:ports/ffmpeg/mov/chan.vive",
+      "d4a14b34088966e115c05068e5e1ab9b23386ee1:ports/ffmpeg/caf/mov_chan_check.py",
+      "d4a14b34088966e115c05068e5e1ab9b23386ee1:ports/ffmpeg/caf/mov_chan.json",
+      "d4a14b34088966e115c05068e5e1ab9b23386ee1:ports/ffmpeg/caf/mov_chan_cost.json"
+    ],
+    "cases": [
+      "mov-channel-atom-select"
+    ],
+    "scope": "The registered study times seven MOV metadata writers, including original ALAC and QDM2. The fast case uses FFmpeg 8.1.1\u2019s actual 578-word registry and 12-word PCM preferences to select named, bitmap and explicitly ordered layouts. Atom serialization and I/O are covered only by the complete writer."
+  },
+  {
+    "source": "benchmarks/cases/format_shared/archive/ogg_vorbis_frame.vive",
+    "title": "Registered Ogg Vorbis packet drains with native or checked callbacks",
+    "metrics": [
+      "runtime",
+      "correctness"
+    ],
+    "evidence": [
+      "5d33ae92fef4ccc5f9cde4e18dff79cf7a8bb9e3:ports/ffmpeg/ogg/vorbis/modes.vive",
+      "5d33ae92fef4ccc5f9cde4e18dff79cf7a8bb9e3:ports/ffmpeg/ogg/vorbis/packet.vive",
+      "5d33ae92fef4ccc5f9cde4e18dff79cf7a8bb9e3:ports/ffmpeg/ogg/vorbis/benchmark.py",
+      "5d33ae92fef4ccc5f9cde4e18dff79cf7a8bb9e3:ports/ffmpeg/ogg/vorbis/README.md",
+      "5d33ae92fef4ccc5f9cde4e18dff79cf7a8bb9e3:ports/ffmpeg/ogg/vorbis/linux.json"
+    ],
+    "cases": [
+      "ogg-vorbis-frame-duration"
+    ],
+    "scope": "The 21-pair, 50-lap original stock/checked-lacing/checked-Vorbis process cohort drained 193 generated or 1,075 original audio packets. The fast case uses the first 64 original audio prefixes, actual two-mode setup and previous block sizes. Page granule adjustment, lacing and AVPacket delivery remain in the registered drain."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/packet.vive",
+    "title": "Registered chomp receive instructions on D-10 padded and ordinary packets",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "76214966ac4566c55145164aafaa5385279377aa:ports/ffmpeg/bsf/packet.vive",
+      "76214966ac4566c55145164aafaa5385279377aa:ports/ffmpeg/bsf/custody.vive"
+    ],
+    "cases": [
+      "bsf-chomp-d10",
+      "bsf-chomp-unpadded"
+    ],
+    "scope": "The historical instruction-count comparison covered the complete registered receive on a 150,000-byte D-10 packet with 28,809 trailing zeros and a 5,986-byte packet without zeros. The two fast rows check the exact suffix extent. The retained Git commit supplies the selected source; registered instruction totals are a separate measurement."
+  },
+  {
+    "source": "ports/ffmpeg/bsf/imx.vive",
+    "title": "IMX registered receive instruction counts and linker profiles",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/imx.vive",
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/imx_probe.c",
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/custody_check.py",
+      "c402682fc3718974962f70e4aded63b43577b5fe:ports/ffmpeg/bsf/ffmpeg.patch"
+    ],
+    "cases": [
+      "imx-klv-write"
+    ],
+    "scope": "The original registered experiment compared ordinary, ThinLTO and full-LTO instruction counts per receive. The portable writer uses four real public client boundary sizes and unaligned packet storage, verifies the complete BER header and copied payload, and excludes reference transfer and linker-specific dispatch."
+  },
+  {
+    "source": "ports/ffmpeg/subtitle_clock/subviewer.vive",
+    "title": "SubViewer registered reader instructions before and after owning literal tags",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "7d4a65f4d2b7b2a001e5feee7a9f45e295ba5b55:ports/ffmpeg/subtitle_clock/subviewer.vive",
+      "7d4a65f4d2b7b2a001e5feee7a9f45e295ba5b55:ports/ffmpeg/subtitle_clock/subviewer_input.h",
+      "7d4a65f4d2b7b2a001e5feee7a9f45e295ba5b55:ports/ffmpeg/subtitle_clock/subtitle_clock.h"
+    ],
+    "cases": [
+      "subviewer-original-lines",
+      "subviewer-line-classification"
+    ],
+    "scope": "The original Callgrind comparison covers 21 FATE and 24 styled reader calls. The fast original case replays twenty physical FATE lines and the final empty read. It preserves actual line lengths, active tag prefixes and all timestamp pairs. The styled case adds three controlled tag forms."
+  },
+  {
+    "source": "ports/ffmpeg/subtitle_clock/timestamp.vive",
+    "title": "SubViewer and RealText registered format probe instruction counts",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "9bd432fa87c6a49bf6a536c8bdf04c2561b94c87:ports/ffmpeg/subtitle_clock/timestamp.vive",
+      "9bd432fa87c6a49bf6a536c8bdf04c2561b94c87:ports/ffmpeg/subtitle_clock/realtext_input.h",
+      "9bd432fa87c6a49bf6a536c8bdf04c2561b94c87:ports/ffmpeg/subtitle_clock/subviewer_input.h"
+    ],
+    "cases": [
+      "subviewer-signature-probe",
+      "realtext-window-probe"
+    ],
+    "scope": "The two original linked FFmpeg distributions counted 5,004 probe calls per reader. The fast probes use the FATE file lengths and active signatures, plus the registered BOM, case, truncation and timestamp paths. The published Git evidence contains the checked policy and its callers."
+  }
+]

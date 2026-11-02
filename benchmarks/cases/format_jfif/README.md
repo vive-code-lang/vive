@@ -1,0 +1,3 @@
+# Cached Motion JPEG to JFIF output
+
+The historical baseline JPEG supplied 2,627 bytes and returned 3,065 after replacing SOI with the cached 440-byte JFIF and Huffman header. This case reproduces those lengths and the actual serialized standard tables. The opaque packet tail varies with the seed. The warm writer copies both spans and must retain the prefix if the tail cannot fit. Thread-once initialization, allocation and remux remain in the registered timing. [Source and earlier cohorts](../../../ports/ffmpeg/bsf/mjpeg2jpeg/README.md) · [Table source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/jpegtabs.h)

@@ -1,0 +1,3 @@
+# Rawvideo packet reads
+
+The registered file-to-null stream-copy comparison used tight and padded YUV420P at 320×180 and 1920×1080. This case builds the same three planes, byte patterns and 64/32/32 bytes of optional row padding. The checked demux packet procedure drives a shared in-memory AVIO provider in all arms, copies full output frames and retains timestamps and short-row effects. Each process compares every output byte before timing. The historical command also opens the input file, allocates AVPackets and dispatches the null muxer. [Retained reader](../format_shared/archive/rawvideo_packet.vive)

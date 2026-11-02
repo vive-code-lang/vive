@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from 7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/fixed_table.vive
+
+proc caf_pakt_fixed in count:word align:word frames:word data_size:word priming:word tail:word packets?:word bytes?:word duration?:word ok = packets bytes duration err =
+  locals n:word unused:word limit:word size:word total:word trim:word
+  lt 0 align ?
+  lt 0 frames ?
+  eq count 0 -> derive supplied
+derive:
+  le data_size 0x7fffffffffffffff ?
+  divmod n unused data_size align ?
+  jump extent
+supplied:
+  set n count
+extent:
+  divmod limit unused 0x7fffffffffffffff align ?
+  le n limit ?
+  mul size n align
+  divmod limit unused 0x7fffffffffffffff frames ?
+  le n limit ?
+  mul total n frames
+  add trim priming tail
+  le trim total ?
+  sub duration total trim
+  set packets n
+  set bytes size
+  return ok
+end

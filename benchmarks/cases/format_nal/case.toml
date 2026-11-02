@@ -1,0 +1,26 @@
+source = "ports/ffmpeg/h264_nal.vive"
+procedure = "h264_nal_plan"
+description = "Find the raw NAL extent and decoded RBSP length."
+evidence = "ports/ffmpeg/h264_nal_results.json"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "h264-nal-plan-short"
+shape = "short"
+unit = "NAL"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "h264-nal-plan-clean"
+shape = "clean"
+unit = "NAL"
+units_per_call = 1
+probe_calls = 256
+
+[[cases]]
+name = "h264-nal-plan-escaped"
+shape = "escaped"
+unit = "NAL"
+units_per_call = 1
+probe_calls = 256

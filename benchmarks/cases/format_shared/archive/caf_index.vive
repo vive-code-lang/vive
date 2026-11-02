@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from b04d63cd9a6250d268728191eaf4a50318548fde:ports/ffmpeg/caf/index.vive
+
+private proc caf_read_length in src:bytes cursor:word fixed:word value?:word next?:word ok = value next err =
+  locals pos:word n:word octet:word low:word count:word
+  set n fixed
+  set pos cursor
+  eq fixed 0 -> variable done
+variable:
+  set count 0
+read:
+  bytes.load octet src pos ?
+  add pos pos 1
+  shl n n 7
+  and low octet 127
+  add n n low
+  lt octet 128 -> done more
+more:
+  add count count 1
+  lt count 4 -> read done
+done:
+  set value n
+  set next pos
+  return ok
+end
+
+private proc caf_put_entry in dst:mutbytes at:word be:word pos:word ts:word ok = err =
+  locals ts_at:word
+  add ts_at at 8
+  eq be 0 -> little big
+little:
+  bytes.write dst at u64le pos ?
+  bytes.write dst ts_at u64le ts ?
+  return ok
+big:
+  bytes.write dst at u64be pos ?
+  bytes.write dst ts_at u64be ts ?
+  return ok
+end
+
+proc caf_index_build in src:bytes dst:mutbytes count:word stride:word be:word bytes:word frames:word priming:word remainder:word entries?:word total?:word duration?:word ok = entries total duration err =
+  locals i:word cursor:word n:word slot:word pos:word ts:word last_ts:word size?:word next?:word step?:word end?:word
+  set i 0
+  set cursor 0
+  set n 0
+  set pos 0
+  sub ts 0 priming
+  set last_ts 0
+loop:
+  lt i count -> entry done
+entry:
+  eq n 0 -> append same_time
+same_time:
+  eq last_ts ts -> overwrite append
+overwrite:
+  sub n n 1
+append:
+  mul slot n stride
+  call caf_put_entry dst slot be pos ts ?
+  add n n 1
+  set last_ts ts
+  call caf_read_length src cursor bytes size next ?
+  add pos pos size
+  set cursor next
+  drop size
+  drop next
+  call caf_read_length src cursor frames step end ?
+  add ts ts step
+  set cursor end
+  drop step
+  drop end
+  add i i 1
+  jump loop
+done:
+  sub ts ts remainder
+  le ts 0x7fffffffffffffff ?
+  set entries n
+  set total pos
+  set duration ts
+  return ok
+end
+
+private proc caf_index_word in src:bytes at:word be:word out?:word ok = out err =
+  locals value:word
+  eq be 0 -> little big
+little:
+  bytes.read value src at u64le ?
+  jump done
+big:
+  bytes.read value src at u64be ?
+done:
+  set out value
+  return ok
+end
+
+proc caf_index_seek in src:bytes stride:word be:word count:word target:word backward:word packet?:word ok = packet err =
+  locals lo:word hi:word mid:word step:word at:word value?:word biased:word wanted:word
+  set lo 0
+  set hi count
+  xor wanted target 0x8000000000000000
+  eq backward 0 -> search inclusive
+inclusive:
+  eq wanted 0xffffffffffffffff -> past_end advance
+advance:
+  add wanted wanted 1
+search:
+  lt lo hi -> probe choose
+probe:
+  add mid lo hi
+  shr mid mid 1
+  mul at mid stride
+  add at at 8
+  call caf_index_word src at be value ?
+  xor biased value 0x8000000000000000
+  drop value
+  add step mid 1
+  select.lt lo biased wanted step lo
+  select.lt hi biased wanted hi mid
+  jump search
+past_end:
+  set lo count
+choose:
+  eq backward 0 -> forward previous
+forward:
+  lt lo count ?
+  set mid lo
+  jump exact
+previous:
+  lt 0 lo ?
+  sub mid lo 1
+exact:
+  set packet mid
+  return ok
+end
+
+private proc caf_write_length in dst:mutbytes pos:word value:word next?:word ok = next err =
+  locals shift:word top:word low:word zeros:word rem:word
+  le value 0xffffffff ?
+  lt value 128 -> last multibyte
+multibyte:
+  clz zeros value
+  sub shift 63 zeros
+  divmod shift rem shift 7 ?
+  mul shift shift 7
+group:
+  shr top value shift
+  and low top 127
+  add low low 128
+  bytes.store dst pos low ?
+  add pos pos 1
+  sub shift shift 7
+  eq shift 0 -> last group
+last:
+  and low value 127
+  bytes.store dst pos low ?
+  add next pos 1
+  return ok
+end
+
+proc caf_pakt_append in dst:mutbytes fixed_bytes:word fixed_frames:word size:word duration:word used?:word ok = used err =
+  locals pos:word next?:word
+  set pos 0
+  eq fixed_bytes 0 -> bytes samples
+bytes:
+  call caf_write_length dst pos size next ?
+  set pos next
+  drop next
+samples:
+  eq fixed_frames 0 -> variable done
+variable:
+  call caf_write_length dst pos duration next ?
+  set pos next
+  drop next
+done:
+  set used pos
+  return ok
+end

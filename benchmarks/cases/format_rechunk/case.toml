@@ -1,0 +1,33 @@
+source = "ports/ffmpeg/bsf/pcm_rechunk/policy.vive"
+procedure = "rechunk_plan"
+description = "Select fetch, split, append or move on measured D-Cinema and S16 packet boundaries."
+evidence = "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/timing.tsv"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "pcm-rechunk-aligned"
+shape = "aligned"
+unit = "plan"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "pcm-rechunk-split"
+shape = "split"
+unit = "plan"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "pcm-rechunk-append"
+shape = "append"
+unit = "plan"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "pcm-rechunk-fractional"
+shape = "fractional"
+unit = "plan"
+units_per_call = 1
+probe_calls = 32768

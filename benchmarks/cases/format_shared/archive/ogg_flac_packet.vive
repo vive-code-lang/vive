@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from 6a1cae3be2b2d9d6efff120b3a6524f2d6dfc376:ports/ffmpeg/ogg/flac_registered/mapping.vive
+
+private proc ogg_flac_comment_span in size:word offset?:word length?:word ok = offset length err =
+  le 4 size -> prefix short
+prefix:
+  set offset 4
+  sub length size 4
+  return ok
+short:
+  set offset size
+  set length 0
+  return ok
+end
+
+proc ogg_flac_registered_packet in packet:bytes action?:word offset?:word length?:word ok = action offset length err =
+  locals n:word first:word magic:word tail:word kind:word at:word span:word
+  bytes.len n packet
+  eq n 0 -> data mapping
+mapping:
+  lt 5 n -> magic_bytes metadata
+magic_bytes:
+  bytes.read magic packet 0 u32be ?
+  eq magic 0x7f464c41 -> magic_tail metadata
+magic_tail:
+  bytes.load tail packet 4 ?
+  eq tail 67 -> skip metadata
+metadata:
+  bytes.load first packet 0 ?
+  and kind first 127
+  eq kind 4 -> comment data
+comment:
+  call ogg_flac_comment_span n at span ?
+  set action 2
+  set offset at
+  set length span
+  return ok
+skip:
+  set action 1
+  jump unchanged
+data:
+  set action 0
+unchanged:
+  set offset 0
+  set length 0
+  return ok
+end

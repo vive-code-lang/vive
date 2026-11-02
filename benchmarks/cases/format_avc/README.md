@@ -1,0 +1,3 @@
+# AVC packet planning
+
+The registered AVC filter combines sizing and parameter-set scanning. These cases use the public client's IDR, SEI, SPS, PPS and non-IDR NALs at all four length widths. Each arm calls the same native recorder for in-band cache updates, including a forced failure. Qualification compares the saved regions, first-set flags and total Annex B size. Archive calls, caller-local integration, FFmpeg allocation and full-file remux have separate historical timings. [Public fixture](../../../ports/ffmpeg/bsf/h264_annexb/check.py) · [Registered measurements](../../../ports/ffmpeg/bsf/h264_annexb/README.md)

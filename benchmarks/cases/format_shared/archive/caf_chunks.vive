@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from 7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chunks.vive
+
+proc caf_chunk_plan in src:bytes body:word found:word seekable:word tag_out?:word size?:word target?:word audio?:word ok = tag_out size target audio err =
+  locals tag:word n:word next:word payload:word cap:word pos:word
+  bytes.read tag src 0 u32be ?
+  bytes.read n src 4 u64be ?
+  set payload 0
+  set next 0xffffffffffffffff
+  eq tag 0x64617461 -> data other
+data:
+  le body 0x7ffffffffffffffb ?
+  add pos body 4
+  lt 0x7fffffffffffffff n -> open_data sized_data
+open_data:
+  set payload 0xffffffffffffffff
+  jump finish
+sized_data:
+  le 4 n ?
+  sub payload n 4
+  sub cap 0x7fffffffffffffff pos
+  le payload cap ?
+  jump limit
+other:
+  le n 0x7fffffffffffffff -> limit negative
+negative:
+  # Known bodies do their own length processing. An open-ended unknown/free
+  # chunk after audio terminates the container scan.
+  eq tag 0x6368616e -> finish cookie
+cookie:
+  eq tag 0x6b756b69 -> finish table
+table:
+  eq tag 0x70616b74 -> finish info
+info:
+  eq tag 0x696e666f -> finish unknown_end
+unknown_end:
+  lt 0 found ?
+  set tag 0xffffffffffffffff
+  jump finish
+limit:
+  eq seekable 0 -> finish positive
+positive:
+  eq n 0 -> finish bounded
+bounded:
+  sub cap 0x7fffffffffffffff n
+  le body cap ?
+  add next body n
+finish:
+  set tag_out tag
+  set size n
+  set target next
+  set audio payload
+  return ok
+end

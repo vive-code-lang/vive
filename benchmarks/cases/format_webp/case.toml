@@ -1,0 +1,26 @@
+source = "ports/ffmpeg/webp/riff.vive"
+procedure = "webp_chunk"
+description = "Read bounded RIFF WebP chunks with adjacent or scattered outputs."
+evidence = "core/bench/optimizer/result-ranges/README.md"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "webp-riff-chunk-ascending"
+shape = "ascending"
+unit = "header"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "webp-riff-chunk-descending"
+shape = "descending"
+unit = "header"
+units_per_call = 1
+probe_calls = 32768
+
+[[cases]]
+name = "webp-riff-chunk-scattered"
+shape = "scattered"
+unit = "header"
+units_per_call = 1
+probe_calls = 32768

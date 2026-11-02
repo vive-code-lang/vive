@@ -1,0 +1,12 @@
+source = "benchmarks/cases/format_shared/archive/mov_chan_select.vive"
+procedure = "qt_mov_select"
+description = "Choose named, bitmap or ordered-label MOV channel atoms from FFmpeg's native registry."
+evidence = "d4a14b34088966e115c05068e5e1ab9b23386ee1:ports/ffmpeg/caf/mov_chan_cost.json"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp","benchmarks/cases/format_mov_channel/qt_tables.hpp"]
+
+[[cases]]
+name = "mov-channel-atom-select"
+shape = "pcm"
+unit = "layout"
+units_per_call = 1
+probe_calls = 4096

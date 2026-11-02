@@ -1,0 +1,19 @@
+source = "ports/ffmpeg/subtitle_clock/subviewer.vive"
+procedure = "subviewer_line"
+description = "Classify registered SubViewer metadata, styles, subtitle text and clock lines."
+evidence = "7d4a65f4d2b7b2a001e5feee7a9f45e295ba5b55:ports/ffmpeg/subtitle_clock/subviewer.vive"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp","benchmarks/cases/format_shared/subviewer_clock.hpp","benchmarks/cases/format_shared/subviewer_clock.rs"]
+
+[[cases]]
+name = "subviewer-line-classification"
+shape = "styled"
+unit = "line"
+units_per_call = 1
+probe_calls = 8192
+
+[[cases]]
+name = "subviewer-original-lines"
+shape = "original"
+unit = "line"
+units_per_call = 1
+probe_calls = 8192

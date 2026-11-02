@@ -1,0 +1,12 @@
+source = "benchmarks/cases/format_shared/archive/ogg_flac_packet.vive"
+procedure = "ogg_flac_registered_packet"
+description = "Classify Ogg FLAC audio, chained mapping and comment packets."
+evidence = "6a1cae3be2b2d9d6efff120b3a6524f2d6dfc376:ports/ffmpeg/ogg/flac_registered/linux.json"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "ogg-flac-chained-packets"
+shape = "chained-meta"
+unit = "packet"
+units_per_call = 1
+probe_calls = 32768

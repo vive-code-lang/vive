@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from 7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/mov/chan.vive
+
+proc qt_chan_plan in src:bytes size:word existing:word strict:word mode?:word tag?:word bitmap?:word declared?:word descriptions?:word channels?:word skip?:word ok = mode tag bitmap declared descriptions channels skip err =
+  locals kind:word layout:word mask:word rows:word n:word chan:word room:word need:word ones:word bit:word bits:word
+  le 12 size ?
+  le size 0x7fffffffffffffff ?
+  bytes.read layout src 0 u32be ?
+  bytes.read mask src 4 u32be ?
+  bytes.read rows src 8 u32be ?
+  sub room size 12
+  mul need rows 20
+  set n 0
+  set chan existing
+  le need room -> select short
+short:
+  set kind 0
+  set room 0
+  jump result
+select:
+  eq layout 0 -> labels bitmap_tag
+labels:
+  lt 0 rows ?
+  le chan rows ?
+  eq chan rows -> use_labels cap
+cap:
+  eq strict 0 ?
+use_labels:
+  set kind 1
+  set n chan
+  mul need n 20
+  sub room room need
+  jump result
+bitmap_tag:
+  eq layout 0x10000 -> bitmap_test named
+bitmap_test:
+  lt mask 0x40000 -> population ignore
+population:
+  eq chan 0 -> apply_mask count_bits
+count_bits:
+  set bits mask
+  set ones 0
+pop:
+  eq bits 0 -> compare remove
+remove:
+  sub bit bits 1
+  and bits bits bit
+  add ones ones 1
+  jump pop
+compare:
+  eq chan ones -> apply_mask ignore
+apply_mask:
+  set kind 2
+  jump result
+named:
+  and bits layout 65535
+  lt 0 bits -> match ignore
+match:
+  eq chan 0 -> set_channels known
+known:
+  eq chan bits -> set_channels ignore
+set_channels:
+  set chan bits
+  set kind 3
+  jump result
+ignore:
+  set kind 4
+result:
+  set mode kind
+  set tag layout
+  set bitmap mask
+  set declared rows
+  set descriptions n
+  set channels chan
+  set skip room
+  return ok
+end

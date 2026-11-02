@@ -1,0 +1,3 @@
+# Indexed Matroska CuePoint
+
+The indexed writer builds one CuePoint in a 64-byte staging span per video keyframe. The case reconstructs the three observed cues from `audio_first_eof-file-vive.mkv`, with timestamps 0, 501 and 1,001, and compares every emitted byte to the captured elements. Input positions account for the writer's eight-byte reserved size fields. Chunk allocation, SeekHead patching, codec work and I/O remain in the whole-command study. [Index qualification](../../../ports/ffmpeg/mkv_mux/index-results.json) · [Parser used to inspect the file](../../../ports/ffmpeg/mkv_mux/check_index.py) · [Indexed command timings](../../../ports/ffmpeg/mkv_mux/bench/README.md)

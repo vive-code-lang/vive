@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/dauddec.c and daudenc.c, Copyright (c) 2005 Reimar Döffinger.
+# Extracted from 347b922e8e049be45be9338abdade19da74a0172:ports/ffmpeg/daud/format.vive
+
+proc daud_write in header:mutbytes size:word written?:word ok = written err =
+  locals length:word
+  and length size 0xffff
+  bytes.write header 0 u16be length ?
+  bytes.write header 2 u16be 0x8010 ?
+  set written 4
+  return ok
+end

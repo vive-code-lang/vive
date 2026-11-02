@@ -1,0 +1,3 @@
+# SubViewer line classification
+
+The original Callgrind study counted instructions across 21 FATE and 24 styled reader calls. The FATE case replays the actual twenty physical lines and final empty read, preserving line lengths, active bracket prefixes and all three timestamp pairs. It fills caption and metadata text that cannot affect the result. The styled case adds three tag shapes accepted by the registered parser. Each process checks all five exported fields. The original totals include the full linked reader. [Checked reader](../../../ports/ffmpeg/subtitle_clock/subviewer.vive) · [FATE source](https://fate-suite.ffmpeg.org/sub/SubViewer_capability_tester.sub)

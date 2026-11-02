@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from d748bb918a3160c889ca48e79a68a44c3e780312:ports/ffmpeg/mov/registered/audio_group.vive
+
+proc mov_audio_group in remaining:word per_frame:word frame_bytes:word sample_bytes:word count?:word duration?:word size?:word ok = count duration size err =
+  locals cap:word block:word n:word frames:word bytes:word rem:word
+  set cap 1024
+  le 160 per_frame -> framed smaller
+framed:
+  divmod n rem remaining per_frame ?
+  set count n
+  set duration per_frame
+  set size frame_bytes
+  return ok
+smaller:
+  le per_frame 1 -> linear blocks
+linear:
+  set block cap
+  jump grouping
+blocks:
+  divmod block rem cap per_frame ?
+  mul block block per_frame
+grouping:
+  add n remaining block
+  sub n n 1
+  and n n 0xffffffff
+  divmod n rem n block ?
+  select.lt frames remaining block remaining block
+  le per_frame 1 -> samples compressed
+samples:
+  mul bytes frames sample_bytes
+  jump done
+compressed:
+  divmod bytes rem frames per_frame ?
+  mul bytes bytes frame_bytes
+done:
+  and bytes bytes 0xffffffff
+  set count n
+  set duration frames
+  set size bytes
+  return ok
+end

@@ -1,0 +1,3 @@
+# MOV PCM sample groups
+
+The registered study opened a five-minute 48-kHz stereo s16 MOV and compared an uncached checked call per packet, a checked group per physical chunk, and stock. Its index contains 14,063 packets and 57,600,000 payload bytes. The original fixture recipe yields 55 physical chunks of 258,048 sample frames followed by one of 207,360. The two fast cases compute the checked geometry once per chunk or once per emitted packet and verify the full index extent. AVIndexEntry allocation and public FFmpeg reads remain in the original process. [Retained grouping procedure](../format_shared/archive/mov_audio_group.vive)

@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from 7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/frames.vive
+
+table caf_frame_tags u32
+  0x3343414d 0x3643414d 0x726d6173 0x6d736761 0x63626c69
+  0x706c6351 0x3100736d 0x31706d2e 0x32706d2e 0x332d6361
+end
+
+table caf_frame_counts u16
+  6 6 160 160 160 160 320 384 1152 1536
+end
+
+proc caf_other_frames in tag:word align:word channels:word current:word frames?:word ok = frames err =
+  locals i:word row:word block:word n:word rem:word
+  eq tag 0x33706d2e -> mp3 qdm2
+mp3:
+  eq current 576 -> short long
+short:
+  set frames 576
+  return ok
+long:
+  set frames 1152
+  return ok
+qdm2:
+  eq tag 0x324d4451 -> qdesign qdmc
+qdmc:
+  eq tag 0x434d4451 -> qdesign ms
+qdesign:
+  shl frames channels 11
+  return ok
+ms:
+  eq tag 0x0200736d -> ms_block constants
+ms_block:
+  lt 0 channels ?
+  mul block channels 7
+  le block align ?
+  sub n align block
+  shl n n 1
+  divmod n rem n channels ?
+  add frames n 2
+  return ok
+constants:
+  set i 0
+loop:
+  eq i 10 -> variable scan
+scan:
+  set row i
+  call caf_frame_tags row ?
+  eq row tag -> fixed next
+next:
+  add i i 1
+  jump loop
+fixed:
+  call caf_frame_counts i ?
+  set frames i
+  return ok
+variable:
+  set frames 0
+  return ok
+end

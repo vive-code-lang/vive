@@ -1,0 +1,5 @@
+# Packed MPEG-4 start codes
+
+The public filter's scanner finds the DivX marker, counts VOPs and locates the second VOP for a split. This case replays the registered client's packed VOP sequences and both sides of the 255-byte marker boundary. The original archive and caller-local timings include the full public filter and a separate remux command. [Fixture](../../../ports/ffmpeg/bsf/mpeg4_unpack/check.py) · [Original results](../../../ports/ffmpeg/bsf/mpeg4_unpack/README.md)
+
+The FATE case replays the 58-byte configuration and all 15 source packets of `packed_bframes.avi` (56,291 packet bytes). It retains every 0x01 candidate and each tested prefix, code and user-data marker outcome. The other bytes use a fixed fill. Setup verifies the marker, VOP count and second VOP offset for each scan. The full recorded filter also owns packet splitting, buffering and timestamps. [Recorded input counts](../../../ports/ffmpeg/bsf/mpeg4_unpack/linux.json) · [Source fixture](https://github.com/luke-cha/fate-suite/blob/2ce757f11e2c5fbf74ff470bb3db71212f2dc7fa/video/mpeg4/packed_bframes.avi)

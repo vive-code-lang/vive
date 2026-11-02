@@ -1,0 +1,12 @@
+source = "ports/ffmpeg/bsf/mjpeg2jpeg/wire.vive"
+procedure = "jfif_write"
+description = "Copy the cached 440-byte JFIF header and the original Motion JPEG packet tail."
+evidence = "ports/ffmpeg/bsf/mjpeg2jpeg/prefix-timing.tsv"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp","benchmarks/cases/format_jfif/prefix.hpp"]
+
+[[cases]]
+name = "mjpeg-jfif-cached"
+shape = "2627-byte-packet"
+unit = "packet"
+units_per_call = 1
+probe_calls = 8192

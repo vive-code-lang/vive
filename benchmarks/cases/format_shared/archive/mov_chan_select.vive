@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Extracted from d4a14b34088966e115c05068e5e1ab9b23386ee1:ports/ffmpeg/mov/chan.vive
+
+private proc qt_host32 in src:bytes at:word big:word value:word ok = err =
+  eq big 0 -> little high
+little:
+  bytes.read value src at u32le ?
+  return ok
+high:
+  bytes.read value src at u32be ?
+  return ok
+end
+
+proc qt_chan_lookup in registry:bytes tag:word big:word start?:word count?:word ok = start count err =
+  locals pos:word value:word n:word bytes:word
+  set pos 0
+  set value 0
+loop:
+  call qt_host32 registry pos big value ?
+  and n value 65535
+  eq n 0 -> absent match
+match:
+  add pos pos 4
+  eq value tag -> found next
+next:
+  shl bytes n 2
+  add pos pos bytes
+  jump loop
+found:
+  set start pos
+  set count n
+  return ok
+absent:
+  set start 0
+  set count 0
+  return ok
+end
+
+private proc qt_matches in registry:bytes ids:bytes candidate:word n:word big:word matched:word ok = err =
+  locals start:word count:word pos:word expected:word actual:word i:word
+  and count candidate 65535
+  eq count n -> find absent
+find:
+  drop count
+  call qt_chan_lookup registry candidate big start count ?
+  eq count n -> compare absent
+compare:
+  set i 0
+  set pos 0
+  set expected 0
+  set actual 0
+loop:
+  eq i n -> present read
+read:
+  call qt_host32 registry start big expected ?
+  call qt_host32 ids pos big actual ?
+  eq expected actual -> next absent
+next:
+  add pos pos 4
+  add start start 4
+  add i i 1
+  jump loop
+present:
+  set matched 1
+  return ok
+absent:
+  set matched 0
+  return ok
+end
+
+proc qt_mov_select in prefs:bytes registry:bytes ids:bytes channels:word order:word mask:word big:word tag?:word bitmap?:word mode?:word ok = tag bitmap mode err =
+  locals at:word size:word selected:word matched:word
+  bytes.len size prefs
+  set at 0
+  set selected 0
+  set matched 0
+loop:
+  lt at size -> read fallback
+read:
+  call qt_host32 prefs at big selected ?
+  eq selected 0 -> fallback compare
+compare:
+  call qt_matches registry ids selected channels big matched ?
+  eq matched 1 -> named next
+next:
+  add at at 4
+  jump loop
+named:
+  set tag selected
+  set bitmap 0
+  set mode 0
+  return ok
+fallback:
+  eq order 1 -> native other
+native:
+  lt mask 0x40000 -> mask_result labels
+mask_result:
+  set tag 0x10000
+  set bitmap mask
+  set mode 0
+  return ok
+other:
+  eq order 0 -> unsupported labels
+unsupported:
+  set tag 0
+  set bitmap 0
+  set mode 2
+  return ok
+labels:
+  set tag 0
+  set bitmap 0
+  set mode 1
+  return ok
+end

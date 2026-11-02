@@ -1,0 +1,12 @@
+source = "benchmarks/cases/format_shared/archive/caf_channel.vive"
+procedure = "qt_chan_plan"
+description = "Read named, bitmap and explicitly labelled CAF channel layouts."
+evidence = "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chan_cost.json"
+support = ["benchmarks/cases/format_shared/views.hpp","benchmarks/cases/format_shared/views.rs","benchmarks/cases/format_shared/corpus.hpp"]
+
+[[cases]]
+name = "caf-channel-layout"
+shape = "registered"
+unit = "header"
+units_per_call = 1
+probe_calls = 32768
