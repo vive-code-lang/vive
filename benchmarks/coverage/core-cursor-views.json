@@ -18,6 +18,10 @@
       "paired elapsed by linked text offset"
     ],
     "evidence": [
+      "e71f3165:core/bench/vector-cursor-slice/measure.py",
+      "ad0ad1caa:core/bench/vector-cursor-slice/results/ratios.tsv",
+      "78156aa95:core/bench/vector-cursor-slice/results/fd05-vive-rust.tsv",
+      "78156aa95:core/bench/vector-cursor-slice/results/fd05-vive-cpp.tsv",
       "e077e698:core/bench/vector-cursor-slice/README.md",
       "bc3508d44:core/bench/vector-cursor-slice/results/unread-extent.tsv",
       "benchmarks/studies/core/cursor_views/field-reader.patch",
@@ -31,7 +35,7 @@
       "vector-cursor-owner-drain",
       "vector-cursor-owner-partial"
     ],
-    "scope": "Uses both original link orders, words and heap owners, with the stock source, single cursor, retained field, Rust and Clang++. The recorded 36 inputs had 360 accepted five-arm groups out of 423 attempts and 2,475 children including pilots. The current-issuer control holds the compiler fixed across all three source forms, and the placement control relinks each old and current object at four offsets.",
+    "scope": "Uses both original link orders, words and heap owners, with the stock source, single cursor, retained field, Rust and Clang++. The recorded 36 inputs had 360 accepted five-arm groups out of 423 attempts and 2,475 children including pilots. The current-issuer control holds the compiler fixed across all three source forms, and the placement control relinks each old and current object at four offsets. The vive-rust and vive-rust-cpp historical profiles each run all 56 geometries from the preceding comparisons. Their original tapes contain 448 admitted pairs and 336 admitted triples.",
     "requires": [
       "Linux x86-64",
       "Lean 4.19.0",

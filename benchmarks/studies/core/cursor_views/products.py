@@ -45,7 +45,7 @@ def model(root):
 
 
 def issuer(args, role):
-    key = {'field': 'single', 'window': 'reviewed'}.get(role, role)
+    key = {'field': 'single', 'window': 'reviewed', 'fd05': 'stock'}.get(role, role)
     if args.state_issuer and role in ('stock', 'single', 'field'):
         key = args.state_issuer
     core = getattr(args, key + '_core') or prepare_core(args.repo, args.issuer_cache, PINS[key])
@@ -57,7 +57,7 @@ def issuer(args, role):
 
 
 def source_pin(role):
-    key = {'stock': 'stock_program', 'window': 'reviewed'}.get(role, 'single')
+    key = {'stock': 'stock_program', 'window': 'reviewed', 'first': 'first', 'fd05': 'stock'}.get(role, 'single')
     return PINS[key]
 
 
