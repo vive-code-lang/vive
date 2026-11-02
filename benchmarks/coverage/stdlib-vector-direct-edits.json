@@ -1,0 +1,37 @@
+[
+  {
+    "id": "stdlib-vector-direct-edits",
+    "source": "benchmarks/studies/stdlib/vector_direct_edits/original-m5.tsv",
+    "title": "Three-arm ordered and swap vector-edit lifecycles",
+    "metrics": [
+      "nanoseconds per complete vector lifecycle",
+      "paired direct/parent, direct/Rust and parent/Rust elapsed ratios",
+      "complete wrapped owner-payload digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/vector_direct_edits/original-m5.tsv",
+      "benchmarks/studies/stdlib/vector_direct_edits/schedule.json",
+      "benchmarks/studies/stdlib/vector_direct_edits/qualification.json",
+      "941042fba:core/bench/vector-shifts/ordered_edits.vive",
+      "941042fba:core/bench/vector-shifts/swap_edits.vive",
+      "941042fba:core/bench/vector-shifts/controls.rs",
+      "941042fba:core/bench/owned-vector/driver.c",
+      "benchmarks/studies/stdlib/vector_direct_edits/remove.vive",
+      "benchmarks/studies/stdlib/vector_direct_edits/workload.patch",
+      "benchmarks/studies/stdlib/vector_direct_edits/replay.py",
+      "benchmarks/studies/stdlib/vector_direct_edits/README.md"
+    ],
+    "cases": [
+      "vector-index-ordered",
+      "vector-index-swap"
+    ],
+    "scope": "The preceding checked backward-exchange and direct checked compaction algorithms and original Rust opt2 control allocate two owners per record, perform 64 ordered or swap edits, fold every payload and release all storage. Eight historical cells cross 4,096/65,536 records and front/dispersed edits. The bounded replay retains all eight cells and reduces only the repeats and blocks. Full mode uses the exact 576-child original schedule. The separately registered allocation counter, modern four-arm native cases and concurrent transpose companion have their own boundaries.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/vector_direct_edits/replay.py"
+      ]
+    }
+  }
+]

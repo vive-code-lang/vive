@@ -1,0 +1,2776 @@
+{
+  "study": "stdlib-vector-direct-edits",
+  "timing": "Monotonic nanoseconds inside each native process around full repeated allocation, edits, digest and destruction. Admission, process launch and report parsing are outside the child interval.",
+  "source_qualification": {
+    "programs": {
+      "ordered_edits/parent": {
+        "bytes": 10843,
+        "original_emitted_c_identical": true
+      },
+      "ordered_edits/direct": {
+        "bytes": 11458,
+        "original_emitted_c_identical": true
+      },
+      "swap_edits/parent": {
+        "bytes": 10840,
+        "original_emitted_c_identical": true
+      },
+      "swap_edits/direct": {
+        "bytes": 11455,
+        "original_emitted_c_identical": true
+      }
+    },
+    "original_unique_processes": 576,
+    "original_single_lifecycle_digests": 8,
+    "original_complete_digests": 576,
+    "paired_cells_reconciled": 24,
+    "paired_fields": [
+      "median",
+      "inclusive interquartile range",
+      "original rank interval [7,18]"
+    ],
+    "compiler": "941042fba85e33f7236c38ab817157e5b30e6892",
+    "original_compiler_and_runtime_files_compared": 197
+  },
+  "original_m5": {
+    "seed": 20261026,
+    "single_run_digests": 0,
+    "timed_children": 576,
+    "full_schedule": true,
+    "complete_digests_verified": 576,
+    "cells": [
+      {
+        "workload": "ordered_edits",
+        "records": 4096,
+        "mode": "front",
+        "repeats": 2048,
+        "median_ns_per_lifecycle": {
+          "direct": 291571.289,
+          "parent": 294422.852,
+          "rust": 273776.855
+        },
+        "paired_median": {
+          "direct/parent": 0.974411,
+          "direct/rust": 1.048114,
+          "parent/rust": 1.091057
+        }
+      },
+      {
+        "workload": "ordered_edits",
+        "records": 65536,
+        "mode": "front",
+        "repeats": 128,
+        "median_ns_per_lifecycle": {
+          "direct": 4810671.875,
+          "parent": 5024996.094,
+          "rust": 4858550.781
+        },
+        "paired_median": {
+          "direct/parent": 0.972707,
+          "direct/rust": 1.014477,
+          "parent/rust": 1.022311
+        }
+      },
+      {
+        "workload": "swap_edits",
+        "records": 65536,
+        "mode": "front",
+        "repeats": 128,
+        "median_ns_per_lifecycle": {
+          "direct": 1943777.344,
+          "parent": 1934199.219,
+          "rust": 2081542.969
+        },
+        "paired_median": {
+          "direct/parent": 0.998874,
+          "direct/rust": 0.937177,
+          "parent/rust": 0.946306
+        }
+      },
+      {
+        "workload": "swap_edits",
+        "records": 4096,
+        "mode": "dispersed",
+        "repeats": 2048,
+        "median_ns_per_lifecycle": {
+          "direct": 106432.617,
+          "parent": 108114.014,
+          "rust": 114323.242
+        },
+        "paired_median": {
+          "direct/parent": 0.980242,
+          "direct/rust": 0.933486,
+          "parent/rust": 0.95683
+        }
+      },
+      {
+        "workload": "ordered_edits",
+        "records": 65536,
+        "mode": "dispersed",
+        "repeats": 128,
+        "median_ns_per_lifecycle": {
+          "direct": 4617476.562,
+          "parent": 4810656.25,
+          "rust": 4830988.281
+        },
+        "paired_median": {
+          "direct/parent": 0.980242,
+          "direct/rust": 0.937038,
+          "parent/rust": 0.972571
+        }
+      },
+      {
+        "workload": "ordered_edits",
+        "records": 4096,
+        "mode": "dispersed",
+        "repeats": 2048,
+        "median_ns_per_lifecycle": {
+          "direct": 283610.352,
+          "parent": 275922.852,
+          "rust": 286170.41
+        },
+        "paired_median": {
+          "direct/parent": 1.023852,
+          "direct/rust": 1.052812,
+          "parent/rust": 1.031976
+        }
+      },
+      {
+        "workload": "swap_edits",
+        "records": 4096,
+        "mode": "front",
+        "repeats": 2048,
+        "median_ns_per_lifecycle": {
+          "direct": 114211.426,
+          "parent": 109678.711,
+          "rust": 120901.367
+        },
+        "paired_median": {
+          "direct/parent": 1.030254,
+          "direct/rust": 0.962045,
+          "parent/rust": 0.927546
+        }
+      },
+      {
+        "workload": "swap_edits",
+        "records": 65536,
+        "mode": "dispersed",
+        "repeats": 128,
+        "median_ns_per_lifecycle": {
+          "direct": 1808050.781,
+          "parent": 1814125.0,
+          "rust": 1980457.031
+        },
+        "paired_median": {
+          "direct/parent": 0.994084,
+          "direct/rust": 0.962823,
+          "parent/rust": 0.970813
+        }
+      }
+    ],
+    "measured_utc": [
+      "2026-10-26T21:50:28.659389+00:00",
+      "2026-10-26T21:54:54.949141+00:00"
+    ],
+    "total_run_wall_seconds": 266.289752,
+    "raw_observations": "original-m5.tsv",
+    "original_macho_text_bytes": {
+      "ordered_edits": {
+        "parent": 1000,
+        "direct": 932
+      },
+      "swap_edits": {
+        "parent": 788,
+        "direct": 784
+      }
+    }
+  },
+  "fresh_hosts": {
+    "m5": {
+      "cpu": "Apple M5 Max",
+      "products": "intact original three-arm Mach-O clients",
+      "runs": {
+        "bounded-20261102": {
+          "seed": 20261102,
+          "single_run_digests": 24,
+          "timed_children": 48,
+          "full_schedule": false,
+          "complete_digests_verified": 48,
+          "cells": [
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 317468.75,
+                "parent": 334156.25,
+                "rust": 313812.5
+              },
+              "paired_median": {
+                "direct/parent": 0.950061,
+                "direct/rust": 1.011769,
+                "parent/rust": 1.064971
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  5347000,
+                  5346000
+                ],
+                "direct": [
+                  5072000,
+                  5087000
+                ],
+                "rust": [
+                  4963000,
+                  5079000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 5232500.0,
+                "parent": 8000750.0,
+                "rust": 4984500.0
+              },
+              "paired_median": {
+                "direct/parent": 0.741159,
+                "direct/rust": 1.065601,
+                "parent/rust": 1.560822
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  10498000,
+                  21505000
+                ],
+                "direct": [
+                  10441000,
+                  10489000
+                ],
+                "rust": [
+                  8742000,
+                  11196000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 1820750.0,
+                "parent": 1830250.0,
+                "rust": 2015000.0
+              },
+              "paired_median": {
+                "direct/parent": 0.995231,
+                "direct/rust": 0.904824,
+                "parent/rust": 0.910966
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  3613000,
+                  3708000
+                ],
+                "direct": [
+                  3713000,
+                  3570000
+                ],
+                "rust": [
+                  4223000,
+                  3837000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 111437.5,
+                "parent": 105531.25,
+                "rust": 112625.0
+              },
+              "paired_median": {
+                "direct/parent": 1.05574,
+                "direct/rust": 0.990647,
+                "parent/rust": 0.937363
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  1681000,
+                  1696000
+                ],
+                "direct": [
+                  1689000,
+                  1877000
+                ],
+                "rust": [
+                  1833000,
+                  1771000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 4432500.0,
+                "parent": 4467750.0,
+                "rust": 4297750.0
+              },
+              "paired_median": {
+                "direct/parent": 0.992105,
+                "direct/rust": 1.031567,
+                "parent/rust": 1.039805
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  8958000,
+                  8913000
+                ],
+                "direct": [
+                  8905000,
+                  8825000
+                ],
+                "rust": [
+                  8740000,
+                  8451000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 318062.5,
+                "parent": 320656.25,
+                "rust": 307968.75
+              },
+              "paired_median": {
+                "direct/parent": 0.991937,
+                "direct/rust": 1.032774,
+                "parent/rust": 1.041198
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  5119000,
+                  5142000
+                ],
+                "direct": [
+                  5136000,
+                  5042000
+                ],
+                "rust": [
+                  4928000,
+                  4927000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 116843.75,
+                "parent": 117656.25,
+                "rust": 126750.0
+              },
+              "paired_median": {
+                "direct/parent": 0.992192,
+                "direct/rust": 0.91937,
+                "parent/rust": 0.92611
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  1699000,
+                  2066000
+                ],
+                "direct": [
+                  1670000,
+                  2069000
+                ],
+                "rust": [
+                  1946000,
+                  2110000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 1752250.0,
+                "parent": 1861500.0,
+                "rust": 1871750.0
+              },
+              "paired_median": {
+                "direct/parent": 0.941139,
+                "direct/rust": 0.936055,
+                "parent/rust": 0.994466
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  3787000,
+                  3659000
+                ],
+                "direct": [
+                  3602000,
+                  3407000
+                ],
+                "rust": [
+                  3761000,
+                  3726000
+                ]
+              }
+            }
+          ],
+          "measured_start_utc": "2026-11-02T13:20:19.745610+00:00",
+          "receiver_wall_ns": 1069542958
+        },
+        "bounded-7112026": {
+          "seed": 7112026,
+          "single_run_digests": 24,
+          "timed_children": 48,
+          "full_schedule": false,
+          "complete_digests_verified": 48,
+          "cells": [
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 271906.25,
+                "parent": 273406.25,
+                "rust": 252406.25
+              },
+              "paired_median": {
+                "direct/parent": 0.994777,
+                "direct/rust": 1.077117,
+                "parent/rust": 1.08325
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  4346000,
+                  4403000
+                ],
+                "direct": [
+                  4499000,
+                  4202000
+                ],
+                "rust": [
+                  4056000,
+                  4021000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 4793500.0,
+                "parent": 4912750.0,
+                "rust": 5331250.0
+              },
+              "paired_median": {
+                "direct/parent": 0.976307,
+                "direct/rust": 0.89917,
+                "parent/rust": 0.922167
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  9994000,
+                  9657000
+                ],
+                "direct": [
+                  9419000,
+                  9755000
+                ],
+                "rust": [
+                  10453000,
+                  10872000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 2111500.0,
+                "parent": 1960750.0,
+                "rust": 2152000.0
+              },
+              "paired_median": {
+                "direct/parent": 1.072764,
+                "direct/rust": 0.97684,
+                "parent/rust": 0.911727
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  4074000,
+                  3769000
+                ],
+                "direct": [
+                  4802000,
+                  3644000
+                ],
+                "rust": [
+                  4526000,
+                  4082000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 125031.25,
+                "parent": 108000.0,
+                "rust": 119500.0
+              },
+              "paired_median": {
+                "direct/parent": 1.155769,
+                "direct/rust": 1.046124,
+                "parent/rust": 0.903738
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  1764000,
+                  1692000
+                ],
+                "direct": [
+                  2202000,
+                  1799000
+                ],
+                "rust": [
+                  1915000,
+                  1909000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 4721000.0,
+                "parent": 5262000.0,
+                "rust": 5720000.0
+              },
+              "paired_median": {
+                "direct/parent": 0.897114,
+                "direct/rust": 0.825707,
+                "parent/rust": 0.920223
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  10626000,
+                  10422000
+                ],
+                "direct": [
+                  9613000,
+                  9271000
+                ],
+                "rust": [
+                  11284000,
+                  11596000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 290968.75,
+                "parent": 303062.5,
+                "rust": 271156.25
+              },
+              "paired_median": {
+                "direct/parent": 0.962002,
+                "direct/rust": 1.07972,
+                "parent/rust": 1.121897
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  4260000,
+                  5438000
+                ],
+                "direct": [
+                  4165000,
+                  5146000
+                ],
+                "rust": [
+                  3702000,
+                  4975000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 126718.75,
+                "parent": 126125.0,
+                "rust": 116343.75
+              },
+              "paired_median": {
+                "direct/parent": 1.017018,
+                "direct/rust": 1.095047,
+                "parent/rust": 1.097349
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  1781000,
+                  2255000
+                ],
+                "direct": [
+                  1998000,
+                  2057000
+                ],
+                "rust": [
+                  1985000,
+                  1738000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 1823250.0,
+                "parent": 1819750.0,
+                "rust": 2056750.0
+              },
+              "paired_median": {
+                "direct/parent": 1.002014,
+                "direct/rust": 0.890314,
+                "parent/rust": 0.887453
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  3625000,
+                  3654000
+                ],
+                "direct": [
+                  3715000,
+                  3578000
+                ],
+                "rust": [
+                  3879000,
+                  4348000
+                ]
+              }
+            }
+          ],
+          "measured_start_utc": "2026-11-02T13:20:21.011872+00:00",
+          "receiver_wall_ns": 780743209
+        },
+        "full-original-order": {
+          "seed": 20261026,
+          "single_run_digests": 24,
+          "timed_children": 576,
+          "full_schedule": true,
+          "complete_digests_verified": 576,
+          "cells": [
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 300596.436,
+                "parent": 296958.252,
+                "rust": 280435.059
+              },
+              "paired_median": {
+                "direct/parent": 0.970531,
+                "direct/rust": 1.053383,
+                "parent/rust": 1.074221
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  529270000,
+                  582261000,
+                  540742000,
+                  551356000,
+                  634541000,
+                  650965000,
+                  574065000,
+                  815686000,
+                  687525000,
+                  746699000,
+                  695897000,
+                  704112000,
+                  731991000,
+                  675418000,
+                  617234000,
+                  716538000,
+                  572472000,
+                  579138000,
+                  602247000,
+                  614094000,
+                  577265000,
+                  542286000,
+                  592759000,
+                  553618000
+                ],
+                "direct": [
+                  609532000,
+                  533986000,
+                  555048000,
+                  552446000,
+                  734135000,
+                  662428000,
+                  556687000,
+                  688905000,
+                  667816000,
+                  670664000,
+                  688486000,
+                  675019000,
+                  668812000,
+                  665316000,
+                  653509000,
+                  670644000,
+                  592037000,
+                  548954000,
+                  558161000,
+                  582355000,
+                  621711000,
+                  599713000,
+                  568606000,
+                  536116000
+                ],
+                "rust": [
+                  522551000,
+                  507086000,
+                  796970000,
+                  512611000,
+                  545546000,
+                  573972000,
+                  643826000,
+                  615628000,
+                  640172000,
+                  636474000,
+                  655637000,
+                  701504000,
+                  639182000,
+                  679500000,
+                  588035000,
+                  553158000,
+                  560942000,
+                  574690000,
+                  601844000,
+                  534139000,
+                  537254000,
+                  520447000,
+                  545533000,
+                  510096000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 4367863.281,
+                "parent": 4534285.156,
+                "rust": 4293136.719
+              },
+              "paired_median": {
+                "direct/parent": 0.970089,
+                "direct/rust": 1.002993,
+                "parent/rust": 1.044433
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  756178000,
+                  572716000,
+                  582959000,
+                  615996000,
+                  565937000,
+                  567770000,
+                  565527000,
+                  572447000,
+                  565566000,
+                  564078000,
+                  654303000,
+                  568451000,
+                  617223000,
+                  575702000,
+                  598931000,
+                  595845000,
+                  602035000,
+                  602284000,
+                  770234000,
+                  781849000,
+                  569417000,
+                  593891000,
+                  568342000,
+                  577818000
+                ],
+                "direct": [
+                  561178000,
+                  639943000,
+                  570309000,
+                  548138000,
+                  574056000,
+                  550018000,
+                  542089000,
+                  628550000,
+                  563303000,
+                  578767000,
+                  551421000,
+                  580003000,
+                  551341000,
+                  556995000,
+                  600970000,
+                  562567000,
+                  545575000,
+                  732403000,
+                  748240000,
+                  549564000,
+                  554614000,
+                  542477000,
+                  552565000,
+                  553325000
+                ],
+                "rust": [
+                  546897000,
+                  550363000,
+                  570088000,
+                  545749000,
+                  542067000,
+                  545288000,
+                  546821000,
+                  546109000,
+                  541299000,
+                  602430000,
+                  547641000,
+                  538337000,
+                  545356000,
+                  695531000,
+                  630938000,
+                  606644000,
+                  558341000,
+                  548680000,
+                  736608000,
+                  638381000,
+                  615817000,
+                  541606000,
+                  578480000,
+                  554679000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 1757554.688,
+                "parent": 1724093.75,
+                "rust": 1814550.781
+              },
+              "paired_median": {
+                "direct/parent": 1.027783,
+                "direct/rust": 0.962082,
+                "parent/rust": 0.945508
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  242142000,
+                  223104000,
+                  212032000,
+                  222116000,
+                  259085000,
+                  216270000,
+                  209781000,
+                  215622000,
+                  216263000,
+                  222337000,
+                  209807000,
+                  228952000,
+                  218569000,
+                  222246000,
+                  223251000,
+                  219252000,
+                  207532000,
+                  210188000,
+                  204715000,
+                  228954000,
+                  226170000,
+                  222583000,
+                  225942000,
+                  214060000
+                ],
+                "direct": [
+                  223895000,
+                  260618000,
+                  225358000,
+                  225685000,
+                  223385000,
+                  224828000,
+                  219348000,
+                  229155000,
+                  228178000,
+                  214952000,
+                  236928000,
+                  213706000,
+                  239434000,
+                  225106000,
+                  216241000,
+                  226847000,
+                  209222000,
+                  215204000,
+                  211205000,
+                  227886000,
+                  218170000,
+                  222284000,
+                  236102000,
+                  226162000
+                ],
+                "rust": [
+                  221246000,
+                  235375000,
+                  235181000,
+                  233645000,
+                  241738000,
+                  247092000,
+                  231284000,
+                  271566000,
+                  235671000,
+                  232225000,
+                  224681000,
+                  231793000,
+                  225564000,
+                  232300000,
+                  236708000,
+                  228056000,
+                  223317000,
+                  221413000,
+                  242119000,
+                  229544000,
+                  242857000,
+                  229841000,
+                  277271000,
+                  231304000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 105602.539,
+                "parent": 105450.928,
+                "rust": 111111.328
+              },
+              "paired_median": {
+                "direct/parent": 1.007724,
+                "direct/rust": 0.956194,
+                "parent/rust": 0.951446
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  217677000,
+                  212815000,
+                  215845000,
+                  207164000,
+                  214768000,
+                  205466000,
+                  211807000,
+                  279943000,
+                  221715000,
+                  205771000,
+                  210918000,
+                  216082000,
+                  213722000,
+                  221045000,
+                  217341000,
+                  231584000,
+                  231757000,
+                  211922000,
+                  220951000,
+                  217417000,
+                  216928000,
+                  210755000,
+                  224764000,
+                  209462000
+                ],
+                "direct": [
+                  216028000,
+                  215315000,
+                  217097000,
+                  207289000,
+                  213121000,
+                  211846000,
+                  278556000,
+                  283723000,
+                  216520000,
+                  205066000,
+                  207841000,
+                  215297000,
+                  215596000,
+                  230919000,
+                  211034000,
+                  233289000,
+                  220541000,
+                  230611000,
+                  262902000,
+                  212814000,
+                  218682000,
+                  240504000,
+                  254389000,
+                  213580000
+                ],
+                "rust": [
+                  235143000,
+                  219876000,
+                  227031000,
+                  221567000,
+                  225558000,
+                  241998000,
+                  274774000,
+                  249341000,
+                  237200000,
+                  220387000,
+                  226656000,
+                  225172000,
+                  228081000,
+                  223105000,
+                  225903000,
+                  240532000,
+                  254175000,
+                  237208000,
+                  228507000,
+                  219583000,
+                  225645000,
+                  217824000,
+                  228846000,
+                  237625000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 4632570.312,
+                "parent": 4731675.781,
+                "rust": 4673871.094
+              },
+              "paired_median": {
+                "direct/parent": 0.988156,
+                "direct/rust": 0.999943,
+                "parent/rust": 1.007825
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  579853000,
+                  568128000,
+                  555052000,
+                  594847000,
+                  559807000,
+                  608163000,
+                  573969000,
+                  547562000,
+                  545733000,
+                  605864000,
+                  605445000,
+                  604385000,
+                  601363000,
+                  568554000,
+                  675612000,
+                  621802000,
+                  653221000,
+                  613326000,
+                  634036000,
+                  616721000,
+                  624052000,
+                  631487000,
+                  674782000,
+                  638864000
+                ],
+                "direct": [
+                  644125000,
+                  560718000,
+                  551243000,
+                  658066000,
+                  558316000,
+                  555211000,
+                  587253000,
+                  559771000,
+                  547863000,
+                  594819000,
+                  583576000,
+                  582204000,
+                  575278000,
+                  563651000,
+                  621713000,
+                  612168000,
+                  606615000,
+                  606797000,
+                  595880000,
+                  654296000,
+                  591119000,
+                  649318000,
+                  636212000,
+                  642444000
+                ],
+                "rust": [
+                  598704000,
+                  560763000,
+                  543947000,
+                  627076000,
+                  551525000,
+                  535304000,
+                  609590000,
+                  629573000,
+                  555517000,
+                  538961000,
+                  566809000,
+                  576231000,
+                  641027000,
+                  563670000,
+                  649223000,
+                  641035000,
+                  591510000,
+                  634322000,
+                  597807000,
+                  612443000,
+                  638033000,
+                  667508000,
+                  596661000,
+                  660394000
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 242064.453,
+                "parent": 236086.182,
+                "rust": 226402.832
+              },
+              "paired_median": {
+                "direct/parent": 1.022377,
+                "direct/rust": 1.064126,
+                "parent/rust": 1.038561
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  530584000,
+                  529605000,
+                  521736000,
+                  491524000,
+                  577321000,
+                  496322000,
+                  501148000,
+                  483769000,
+                  469842000,
+                  476983000,
+                  476173000,
+                  468742000,
+                  472055000,
+                  475610000,
+                  471279000,
+                  481547000,
+                  478551000,
+                  474262000,
+                  492018000,
+                  520219000,
+                  480302000,
+                  491949000,
+                  484388000,
+                  483240000
+                ],
+                "direct": [
+                  549163000,
+                  538722000,
+                  533308000,
+                  675972000,
+                  651876000,
+                  503668000,
+                  505547000,
+                  500082000,
+                  499964000,
+                  488138000,
+                  487002000,
+                  483128000,
+                  482254000,
+                  485662000,
+                  477664000,
+                  484171000,
+                  532580000,
+                  484968000,
+                  491610000,
+                  499819000,
+                  492103000,
+                  486019000,
+                  497899000,
+                  493597000
+                ],
+                "rust": [
+                  513898000,
+                  504994000,
+                  538056000,
+                  514628000,
+                  520080000,
+                  507534000,
+                  464563000,
+                  461137000,
+                  464562000,
+                  460720000,
+                  465473000,
+                  456041000,
+                  448241000,
+                  448756000,
+                  454056000,
+                  458448000,
+                  455093000,
+                  462784000,
+                  474948000,
+                  457161000,
+                  465676000,
+                  461733000,
+                  455720000,
+                  465016000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 105518.311,
+                "parent": 104948.486,
+                "rust": 112060.791
+              },
+              "paired_median": {
+                "direct/parent": 1.000917,
+                "direct/rust": 0.947438,
+                "parent/rust": 0.937863
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  216991000,
+                  218586000,
+                  235467000,
+                  220326000,
+                  212212000,
+                  214746000,
+                  214918000,
+                  210409000,
+                  214198000,
+                  212430000,
+                  218888000,
+                  213294000,
+                  213638000,
+                  215803000,
+                  215502000,
+                  212708000,
+                  214829000,
+                  209687000,
+                  212962000,
+                  216990000,
+                  218803000,
+                  214956000,
+                  230399000,
+                  214951000
+                ],
+                "direct": [
+                  214044000,
+                  215667000,
+                  230521000,
+                  222289000,
+                  216565000,
+                  223744000,
+                  212516000,
+                  222994000,
+                  217158000,
+                  216536000,
+                  212422000,
+                  213177000,
+                  215030000,
+                  214534000,
+                  212943000,
+                  215538000,
+                  210133000,
+                  216569000,
+                  217810000,
+                  217507000,
+                  218216000,
+                  214099000,
+                  241917000,
+                  214401000
+                ],
+                "rust": [
+                  250138000,
+                  228919000,
+                  244361000,
+                  237668000,
+                  221004000,
+                  224336000,
+                  227313000,
+                  233963000,
+                  228119000,
+                  228788000,
+                  223554000,
+                  241022000,
+                  224942000,
+                  232035000,
+                  233002000,
+                  217251000,
+                  232760000,
+                  223845000,
+                  221368000,
+                  233563000,
+                  230082000,
+                  221980000,
+                  252281000,
+                  232798000
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 1671976.562,
+                "parent": 1663671.875,
+                "rust": 1760425.781
+              },
+              "paired_median": {
+                "direct/parent": 1.000387,
+                "direct/rust": 0.947125,
+                "parent/rust": 0.939162
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  211219000,
+                  204386000,
+                  213564000,
+                  212197000,
+                  217720000,
+                  211717000,
+                  207615000,
+                  207055000,
+                  216057000,
+                  213654000,
+                  210771000,
+                  210737000,
+                  215559000,
+                  211992000,
+                  215394000,
+                  212399000,
+                  211245000,
+                  230117000,
+                  214174000,
+                  213501000,
+                  213669000,
+                  231329000,
+                  212329000,
+                  213773000
+                ],
+                "direct": [
+                  210628000,
+                  229015000,
+                  215446000,
+                  213652000,
+                  233972000,
+                  217672000,
+                  212948000,
+                  228568000,
+                  215617000,
+                  218265000,
+                  215391000,
+                  212597000,
+                  212750000,
+                  211073000,
+                  214831000,
+                  211515000,
+                  210396000,
+                  210179000,
+                  207410000,
+                  212837000,
+                  216931000,
+                  219535000,
+                  211143000,
+                  214374000
+                ],
+                "rust": [
+                  218443000,
+                  223967000,
+                  228201000,
+                  228532000,
+                  224080000,
+                  224642000,
+                  228426000,
+                  223783000,
+                  220665000,
+                  225904000,
+                  232864000,
+                  228536000,
+                  224581000,
+                  230857000,
+                  220144000,
+                  228337000,
+                  227025000,
+                  228943000,
+                  233239000,
+                  224765000,
+                  222328000,
+                  220496000,
+                  230646000,
+                  224509000
+                ]
+              }
+            }
+          ],
+          "measured_start_utc": "2026-11-02T13:20:21.951782+00:00",
+          "receiver_wall_ns": 235007151375
+        }
+      }
+    },
+    "xeon": {
+      "cpu": "Intel Xeon Platinum 8573C",
+      "products": "fresh source-built three-arm ELF clients, taskset CPU94, sibling CPU95",
+      "runs": {
+        "bounded-20261102": {
+          "seed": 20261102,
+          "single_run_digests": 24,
+          "timed_children": 48,
+          "full_schedule": false,
+          "complete_digests_verified": 48,
+          "cells": [
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 436686.125,
+                "parent": 492711.281,
+                "rust": 410231.062
+              },
+              "paired_median": {
+                "direct/parent": 0.886412,
+                "direct/rust": 1.064493,
+                "parent/rust": 1.20105
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  7956807,
+                  7809954
+                ],
+                "direct": [
+                  6950463,
+                  7023493
+                ],
+                "rust": [
+                  6568755,
+                  6558639
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 9961855.5,
+                "parent": 11128243.25,
+                "rust": 9359833.5
+              },
+              "paired_median": {
+                "direct/parent": 0.898077,
+                "direct/rust": 1.064343,
+                "parent/rust": 1.188158
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  23653636,
+                  20859337
+                ],
+                "direct": [
+                  20153773,
+                  19693649
+                ],
+                "rust": [
+                  18966519,
+                  18472815
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 4480310.25,
+                "parent": 4636157.0,
+                "rust": 4915945.75
+              },
+              "paired_median": {
+                "direct/parent": 0.965952,
+                "direct/rust": 0.911739,
+                "parent/rust": 0.944237
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  9530284,
+                  9014344
+                ],
+                "direct": [
+                  9354017,
+                  8567224
+                ],
+                "rust": [
+                  10338011,
+                  9325772
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 196031.75,
+                "parent": 199166.031,
+                "rust": 212588.406
+              },
+              "paired_median": {
+                "direct/parent": 0.984685,
+                "direct/rust": 0.922128,
+                "parent/rust": 0.93678
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  3257879,
+                  3115434
+                ],
+                "direct": [
+                  3146464,
+                  3126552
+                ],
+                "rust": [
+                  3418644,
+                  3384185
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 8897183.0,
+                "parent": 9388813.25,
+                "rust": 7906177.75
+              },
+              "paired_median": {
+                "direct/parent": 0.947609,
+                "direct/rust": 1.125284,
+                "parent/rust": 1.187492
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  19037222,
+                  18518031
+                ],
+                "direct": [
+                  18078252,
+                  17510480
+                ],
+                "rust": [
+                  15985968,
+                  15638743
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 442073.125,
+                "parent": 453407.406,
+                "rust": 364423.375
+              },
+              "paired_median": {
+                "direct/parent": 0.975014,
+                "direct/rust": 1.213093,
+                "parent/rust": 1.244178
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  7250701,
+                  7258336
+                ],
+                "direct": [
+                  7241657,
+                  6904683
+                ],
+                "rust": [
+                  5827338,
+                  5834210
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 195659.938,
+                "parent": 200468.656,
+                "rust": 213164.969
+              },
+              "paired_median": {
+                "direct/parent": 0.976001,
+                "direct/rust": 0.917877,
+                "parent/rust": 0.940452
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  3193128,
+                  3221869
+                ],
+                "direct": [
+                  3108456,
+                  3152662
+                ],
+                "rust": [
+                  3388296,
+                  3432983
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 4404111.0,
+                "parent": 4386703.0,
+                "rust": 4661903.75
+              },
+              "paired_median": {
+                "direct/parent": 1.004269,
+                "direct/rust": 0.944863,
+                "parent/rust": 0.941172
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  8466535,
+                  9080277
+                ],
+                "direct": [
+                  8575541,
+                  9040903
+                ],
+                "rust": [
+                  9373829,
+                  9273786
+                ]
+              }
+            }
+          ],
+          "measured_start_utc": "2026-11-02T13:18:31.593677+00:00",
+          "receiver_wall_ns": 690426447,
+          "sibling_ticks": {
+            "busy_jiffies": 0,
+            "idle_jiffies": 93
+          }
+        },
+        "bounded-7112026": {
+          "seed": 7112026,
+          "single_run_digests": 24,
+          "timed_children": 48,
+          "full_schedule": false,
+          "complete_digests_verified": 48,
+          "cells": [
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 433119.906,
+                "parent": 489884.125,
+                "rust": 414890.938
+              },
+              "paired_median": {
+                "direct/parent": 0.884373,
+                "direct/rust": 1.043988,
+                "parent/rust": 1.180697
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  7723668,
+                  7952624
+                ],
+                "direct": [
+                  6960727,
+                  6899110
+                ],
+                "rust": [
+                  6604189,
+                  6672321
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 9605613.75,
+                "parent": 10633658.75,
+                "rust": 9291739.75
+              },
+              "paired_median": {
+                "direct/parent": 0.903497,
+                "direct/rust": 1.0338,
+                "parent/rust": 1.144505
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  20962189,
+                  21572446
+                ],
+                "direct": [
+                  19195741,
+                  19226714
+                ],
+                "rust": [
+                  18657800,
+                  18509159
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 4541951.0,
+                "parent": 4370956.75,
+                "rust": 4733043.0
+              },
+              "paired_median": {
+                "direct/parent": 1.039089,
+                "direct/rust": 0.959642,
+                "parent/rust": 0.923553
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  8827660,
+                  8656167
+                ],
+                "direct": [
+                  9200851,
+                  8966953
+                ],
+                "rust": [
+                  9599070,
+                  9333102
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 206003.031,
+                "parent": 200599.531,
+                "rust": 213217.5
+              },
+              "paired_median": {
+                "direct/parent": 1.026407,
+                "direct/rust": 0.965721,
+                "parent/rust": 0.940601
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  3110503,
+                  3308682
+                ],
+                "direct": [
+                  3139246,
+                  3452851
+                ],
+                "rust": [
+                  3365661,
+                  3457299
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 9087613.25,
+                "parent": 9125832.25,
+                "rust": 8100158.0
+              },
+              "paired_median": {
+                "direct/parent": 0.99573,
+                "direct/rust": 1.12163,
+                "parent/rust": 1.126886
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  18304400,
+                  18198929
+                ],
+                "direct": [
+                  18746468,
+                  17603985
+                ],
+                "rust": [
+                  16471957,
+                  15928675
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 435846.75,
+                "parent": 458567.312,
+                "rust": 357883.062
+              },
+              "paired_median": {
+                "direct/parent": 0.950635,
+                "direct/rust": 1.217935,
+                "parent/rust": 1.281287
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  7425584,
+                  7248570
+                ],
+                "direct": [
+                  6947312,
+                  6999784
+                ],
+                "rust": [
+                  5765246,
+                  5687012
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 16,
+              "median_ns_per_lifecycle": {
+                "direct": 200418.562,
+                "parent": 197166.938,
+                "rust": 211797.844
+              },
+              "paired_median": {
+                "direct/parent": 1.016472,
+                "direct/rust": 0.946271,
+                "parent/rust": 0.930919
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  3130191,
+                  3179151
+                ],
+                "direct": [
+                  3173855,
+                  3239539
+                ],
+                "rust": [
+                  3387922,
+                  3389609
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 2,
+              "median_ns_per_lifecycle": {
+                "direct": 4349826.25,
+                "parent": 4454921.0,
+                "rust": 4557952.5
+              },
+              "paired_median": {
+                "direct/parent": 0.977445,
+                "direct/rust": 0.954472,
+                "parent/rust": 0.978017
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  9181102,
+                  8638582
+                ],
+                "direct": [
+                  8661598,
+                  8737707
+                ],
+                "rust": [
+                  8986200,
+                  9245610
+                ]
+              }
+            }
+          ],
+          "measured_start_utc": "2026-11-02T13:18:32.500122+00:00",
+          "receiver_wall_ns": 683798133,
+          "sibling_ticks": {
+            "busy_jiffies": 0,
+            "idle_jiffies": 90
+          }
+        },
+        "full-original-order": {
+          "seed": 20261026,
+          "single_run_digests": 24,
+          "timed_children": 576,
+          "full_schedule": true,
+          "complete_digests_verified": 576,
+          "cells": [
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 424244.31,
+                "parent": 480489.231,
+                "rust": 405388.399
+              },
+              "paired_median": {
+                "direct/parent": 0.881444,
+                "direct/rust": 1.049482,
+                "parent/rust": 1.190449
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  984047080,
+                  984036810,
+                  962950735,
+                  982619286,
+                  981301325,
+                  971975967,
+                  982959063,
+                  982502666,
+                  992734956,
+                  972497998,
+                  1011438018,
+                  1002851689,
+                  993027223,
+                  971502874,
+                  985223312,
+                  972307410,
+                  1014308928,
+                  1035539928,
+                  978500386,
+                  966546997,
+                  987422344,
+                  1010340114,
+                  994981785,
+                  1032516140
+                ],
+                "direct": [
+                  861583020,
+                  869100992,
+                  856594321,
+                  878647472,
+                  855719881,
+                  860630548,
+                  865656875,
+                  866787881,
+                  863295668,
+                  872879689,
+                  868603702,
+                  868529395,
+                  871147683,
+                  892893154,
+                  862387234,
+                  864016605,
+                  860484546,
+                  907351056,
+                  877611779,
+                  883787045,
+                  883550799,
+                  870889677,
+                  878749129,
+                  895462743
+                ],
+                "rust": [
+                  810534305,
+                  816392317,
+                  836082125,
+                  815442622,
+                  837030543,
+                  829236719,
+                  832980114,
+                  826628939,
+                  819397098,
+                  831234164,
+                  827135980,
+                  831303202,
+                  835318069,
+                  834232404,
+                  816671967,
+                  825134162,
+                  832848996,
+                  865079799,
+                  822534095,
+                  854517944,
+                  828874796,
+                  864622879,
+                  827660004,
+                  849715749
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 8510967.984,
+                "parent": 9224238.996,
+                "rust": 8107857.129
+              },
+              "paired_median": {
+                "direct/parent": 0.921773,
+                "direct/rust": 1.05921,
+                "parent/rust": 1.142598
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  1236062129,
+                  1196138729,
+                  1209164004,
+                  1232899158,
+                  1185364489,
+                  1170789447,
+                  1181267944,
+                  1177736702,
+                  1166107735,
+                  1172939568,
+                  1175296895,
+                  1169860764,
+                  1174384170,
+                  1185910399,
+                  1172325471,
+                  1172855449,
+                  1220826793,
+                  1179880822,
+                  1184708439,
+                  1182730629,
+                  1183819750,
+                  1180137239,
+                  1214870088,
+                  1171699961
+                ],
+                "direct": [
+                  1140306672,
+                  1137602480,
+                  1176933465,
+                  1119845845,
+                  1083916482,
+                  1094932802,
+                  1087098383,
+                  1087405864,
+                  1072789804,
+                  1091516076,
+                  1089765048,
+                  1080472471,
+                  1103270306,
+                  1089253549,
+                  1124399617,
+                  1065158525,
+                  1089554255,
+                  1085042801,
+                  1073878982,
+                  1080952961,
+                  1091620918,
+                  1088404222,
+                  1112209170,
+                  1079637831
+                ],
+                "rust": [
+                  1058726237,
+                  1061711720,
+                  1056349887,
+                  1056064421,
+                  1029167547,
+                  1061051568,
+                  1047421899,
+                  1018862357,
+                  1044698370,
+                  1026084754,
+                  1035759959,
+                  1032951751,
+                  1028289911,
+                  1029517233,
+                  1022063004,
+                  1089888627,
+                  1016050881,
+                  1038864782,
+                  1039214699,
+                  1014848718,
+                  1039613103,
+                  1013295382,
+                  1048035486,
+                  1036746643
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "front",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 2980641.078,
+                "parent": 2980381.277,
+                "rust": 3161960.023
+              },
+              "paired_median": {
+                "direct/parent": 1.000501,
+                "direct/rust": 0.94248,
+                "parent/rust": 0.941926
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  379728386,
+                  381347610,
+                  385141994,
+                  380320564,
+                  380522204,
+                  385758620,
+                  394972792,
+                  389158556,
+                  380359996,
+                  379954568,
+                  383603016,
+                  380235209,
+                  380355741,
+                  381866793,
+                  398059124,
+                  388387778,
+                  380907953,
+                  381388469,
+                  382558787,
+                  389072267,
+                  380469156,
+                  381589138,
+                  380530084,
+                  383165174
+                ],
+                "direct": [
+                  381053509,
+                  380945170,
+                  380612761,
+                  380721679,
+                  382722238,
+                  381846807,
+                  407948411,
+                  403871637,
+                  379913163,
+                  380125905,
+                  380297248,
+                  381606077,
+                  384610101,
+                  381172703,
+                  380867963,
+                  382530152,
+                  382204039,
+                  381598274,
+                  379517738,
+                  383486853,
+                  381445842,
+                  382853963,
+                  379321841,
+                  392325229
+                ],
+                "rust": [
+                  403620843,
+                  403379017,
+                  407007025,
+                  404420670,
+                  404292983,
+                  409720856,
+                  416230463,
+                  431357075,
+                  407378953,
+                  403986351,
+                  402992379,
+                  408284117,
+                  405041096,
+                  405413941,
+                  402312029,
+                  402837591,
+                  407476528,
+                  405779726,
+                  403516714,
+                  409743864,
+                  403923561,
+                  403292051,
+                  402011658,
+                  406194739
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 185502.115,
+                "parent": 184826.982,
+                "rust": 200428.123
+              },
+              "paired_median": {
+                "direct/parent": 1.001382,
+                "direct/rust": 0.926836,
+                "parent/rust": 0.924598
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  377529571,
+                  378134315,
+                  377064418,
+                  407695175,
+                  377376115,
+                  377876543,
+                  378501173,
+                  378816299,
+                  385688557,
+                  396277744,
+                  382275476,
+                  385031761,
+                  376890597,
+                  378550146,
+                  376583909,
+                  378397487,
+                  381150615,
+                  377655580,
+                  378138451,
+                  376924411,
+                  380154667,
+                  381655250,
+                  378813193,
+                  379502407
+                ],
+                "direct": [
+                  377414331,
+                  378065695,
+                  376331532,
+                  393282692,
+                  382703730,
+                  380004335,
+                  377442947,
+                  377673351,
+                  388089112,
+                  380345865,
+                  384863771,
+                  383556205,
+                  378364143,
+                  378112696,
+                  382309096,
+                  380630165,
+                  386120060,
+                  379236392,
+                  377846560,
+                  381387213,
+                  381819404,
+                  379321024,
+                  379812328,
+                  379550321
+                ],
+                "rust": [
+                  406298442,
+                  410870012,
+                  411229412,
+                  454999220,
+                  406104337,
+                  407123614,
+                  409252581,
+                  414576535,
+                  416291080,
+                  409876980,
+                  410340897,
+                  407508295,
+                  420631731,
+                  411024319,
+                  407922957,
+                  409371882,
+                  421357963,
+                  415083650,
+                  408164716,
+                  410612693,
+                  408267945,
+                  411935896,
+                  413887361,
+                  408703256
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 7583275.43,
+                "parent": 7842850.73,
+                "rust": 6566350.215
+              },
+              "paired_median": {
+                "direct/parent": 0.971508,
+                "direct/rust": 1.154488,
+                "parent/rust": 1.190899
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  990508677,
+                  993741856,
+                  1011474803,
+                  1009180481,
+                  996979761,
+                  1044368646,
+                  1001544964,
+                  1021304072,
+                  1004589250,
+                  1766170167,
+                  1847899957,
+                  1557454119,
+                  995169445,
+                  1007684203,
+                  1007064675,
+                  994301345,
+                  1009861005,
+                  1003180537,
+                  997372960,
+                  995135478,
+                  994635197,
+                  999570585,
+                  995043826,
+                  1012110915
+                ],
+                "direct": [
+                  962859092,
+                  959895702,
+                  963886273,
+                  960470479,
+                  967997580,
+                  979460578,
+                  974729836,
+                  995970955,
+                  1015652650,
+                  1730137394,
+                  1695325491,
+                  956536623,
+                  962203618,
+                  971152470,
+                  980849463,
+                  969572818,
+                  983828182,
+                  978663184,
+                  973128464,
+                  964496390,
+                  970166040,
+                  973854057,
+                  964749837,
+                  962642347
+                ],
+                "rust": [
+                  841614685,
+                  834819945,
+                  835650001,
+                  838563532,
+                  837716193,
+                  839443400,
+                  865093630,
+                  841542255,
+                  843178289,
+                  1240945923,
+                  1459866273,
+                  1481026121,
+                  847146901,
+                  837992122,
+                  855342909,
+                  828474343,
+                  856832204,
+                  832268974,
+                  838114307,
+                  845928825,
+                  837583273,
+                  847111809,
+                  834881687,
+                  838038563
+                ]
+              }
+            },
+            {
+              "workload": "ordered_edits",
+              "records": 4096,
+              "mode": "dispersed",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 425591.883,
+                "parent": 445727.277,
+                "rust": 347741.075
+              },
+              "paired_median": {
+                "direct/parent": 0.951755,
+                "direct/rust": 1.221954,
+                "parent/rust": 1.284393
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  909647936,
+                  906475432,
+                  907444005,
+                  911241842,
+                  911084211,
+                  908754960,
+                  909592139,
+                  928679486,
+                  908641656,
+                  909184997,
+                  906351487,
+                  910211437,
+                  911475429,
+                  916523344,
+                  932061717,
+                  935103157,
+                  914223496,
+                  938171396,
+                  931352521,
+                  924843911,
+                  930249457,
+                  918720011,
+                  923420353,
+                  926709979
+                ],
+                "direct": [
+                  866044111,
+                  880970571,
+                  863382538,
+                  903751903,
+                  867896672,
+                  871950606,
+                  877185874,
+                  864716441,
+                  917454995,
+                  861069314,
+                  879655208,
+                  865965146,
+                  872459946,
+                  888111568,
+                  869351701,
+                  918087674,
+                  874146765,
+                  886256750,
+                  878349173,
+                  868512972,
+                  870694366,
+                  865322720,
+                  867087048,
+                  871273748
+                ],
+                "rust": [
+                  707089714,
+                  707262876,
+                  713062928,
+                  713076436,
+                  710498067,
+                  723318141,
+                  712567724,
+                  712050097,
+                  705812499,
+                  772989403,
+                  708662426,
+                  728929963,
+                  707474136,
+                  709264880,
+                  712398604,
+                  706546770,
+                  730111994,
+                  758776000,
+                  720616425,
+                  722354321,
+                  712297345,
+                  710392250,
+                  708668646,
+                  706473748
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 4096,
+              "mode": "front",
+              "repeats": 2048,
+              "median_ns_per_lifecycle": {
+                "direct": 188883.0,
+                "parent": 188598.021,
+                "rust": 202692.452
+              },
+              "paired_median": {
+                "direct/parent": 1.00123,
+                "direct/rust": 0.929679,
+                "parent/rust": 0.931074
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  382286868,
+                  396471283,
+                  385868350,
+                  384236513,
+                  384971989,
+                  400810718,
+                  386191243,
+                  381746078,
+                  378210505,
+                  386145118,
+                  390905346,
+                  382921891,
+                  384043294,
+                  379863186,
+                  413170944,
+                  386625932,
+                  388229492,
+                  387294244,
+                  426801153,
+                  385206695,
+                  389887786,
+                  386306249,
+                  410284065,
+                  403648779
+                ],
+                "direct": [
+                  381494946,
+                  383569890,
+                  391626822,
+                  382925197,
+                  381433919,
+                  385492575,
+                  395793054,
+                  385108865,
+                  382817956,
+                  380107563,
+                  383568351,
+                  385141117,
+                  385783743,
+                  387881024,
+                  403624648,
+                  383008670,
+                  393856781,
+                  390613020,
+                  422869727,
+                  389455460,
+                  399220729,
+                  390505517,
+                  405490378,
+                  390965233
+                ],
+                "rust": [
+                  411007361,
+                  422146882,
+                  411570192,
+                  411823310,
+                  413929666,
+                  414718169,
+                  409758492,
+                  503980742,
+                  414530862,
+                  410897581,
+                  422821498,
+                  411575203,
+                  414841171,
+                  413888970,
+                  428804589,
+                  424956089,
+                  424129056,
+                  418437125,
+                  455418660,
+                  413415224,
+                  415387112,
+                  422265455,
+                  434180217,
+                  419603004
+                ]
+              }
+            },
+            {
+              "workload": "swap_edits",
+              "records": 65536,
+              "mode": "dispersed",
+              "repeats": 128,
+              "median_ns_per_lifecycle": {
+                "direct": 3880683.055,
+                "parent": 4088988.715,
+                "rust": 3633583.145
+              },
+              "paired_median": {
+                "direct/parent": 1.005711,
+                "direct/rust": 0.94008,
+                "parent/rust": 0.940062
+              },
+              "elapsed_ns_by_matched_block": {
+                "parent": [
+                  388199715,
+                  382450833,
+                  384587496,
+                  404621747,
+                  397362683,
+                  386367478,
+                  384953195,
+                  418936861,
+                  398387241,
+                  395689076,
+                  394030458,
+                  580493537,
+                  638267034,
+                  578108015,
+                  611633126,
+                  574121454,
+                  619979163,
+                  622560646,
+                  627756096,
+                  637106161,
+                  475501234,
+                  576568839,
+                  571279877,
+                  658848220
+                ],
+                "direct": [
+                  391048608,
+                  387879004,
+                  408284711,
+                  413808691,
+                  393188798,
+                  386765154,
+                  395271350,
+                  418966372,
+                  397493408,
+                  389945145,
+                  402020050,
+                  663394686,
+                  586962153,
+                  690689185,
+                  609490658,
+                  656697153,
+                  588403863,
+                  640479348,
+                  641225415,
+                  626236406,
+                  605995160,
+                  528289219,
+                  465165643,
+                  661538153
+                ],
+                "rust": [
+                  416201105,
+                  412376928,
+                  417029532,
+                  425057005,
+                  415562172,
+                  416483445,
+                  432398779,
+                  433389140,
+                  425046348,
+                  415872219,
+                  416427936,
+                  609281926,
+                  658316123,
+                  706216312,
+                  634588477,
+                  626492914,
+                  642933380,
+                  668264789,
+                  700133296,
+                  675727945,
+                  670702979,
+                  431010999,
+                  496808145,
+                  709030100
+                ]
+              }
+            }
+          ],
+          "measured_start_utc": "2026-11-02T13:18:33.401558+00:00",
+          "receiver_wall_ns": 402028841808,
+          "sibling_ticks": {
+            "busy_jiffies": 3427,
+            "idle_jiffies": 36775
+          }
+        }
+      }
+    }
+  }
+}
