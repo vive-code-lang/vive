@@ -1,0 +1,62 @@
+[
+  {
+    "id": "stdlib-text-ascii-source-clock",
+    "source": "benchmarks/studies/stdlib/text/history/profiles.json.gz",
+    "title": "Prepared exclusive ASCII case change and borrowed-to-owned case conversion",
+    "metrics": [
+      "prepared-operation wall nanoseconds",
+      "thread CPU nanoseconds",
+      "complete output byte digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/text/source_clocks/original.json.xz",
+      "benchmarks/studies/stdlib/text/source_clocks/inputs/ascii_driver.c"
+    ],
+    "cases": [
+      "std-text-ascii-case-lower-uppercase-65536",
+      "std-text-ascii-case-upper-unicode-65536"
+    ],
+    "scope": "Four original 65,536-unit inputs in both linked placements. The initial caller constructs the input before the marked operation, folds every returned byte and releases its owner afterwards. --history regrades all original child observations. --comparison matched uses the corresponding two frozen prepared Core units plus Clang++ and Rust.",
+    "requires": [
+      "Linux x86-64-v3, Clang/Clang++ 18, Rust 1.88.0 and Lean 4.19.0; the frozen comparison uses the matching native suite prepare output"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/text/source_clocks/run.py",
+        "ascii"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-text-utf16-source-clock",
+    "source": "benchmarks/studies/stdlib/text/history/profiles.json.gz",
+    "title": "Prepared strict and lossy UTF-16 decoding across the original room-first library change",
+    "metrics": [
+      "prepared-operation wall nanoseconds",
+      "thread CPU nanoseconds",
+      "complete output byte digest"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/text/source_clocks/original.json.xz",
+      "benchmarks/studies/stdlib/text/source_clocks/inputs/utf16_driver.c"
+    ],
+    "cases": [
+      "std-text-utf16-conversion-strict-bmp-65536",
+      "std-text-utf16-conversion-lossy-unpaired-tail-65536"
+    ],
+    "scope": "Four original 65,536-unit inputs in both linked placements. The initial caller constructs the input before the marked operation, folds every returned byte and releases its owner afterwards. --history regrades all original child observations. --comparison matched uses the corresponding two frozen prepared Core units plus Clang++ and Rust.",
+    "requires": [
+      "Linux x86-64-v3, Clang/Clang++ 18, Rust 1.88.0 and Lean 4.19.0; the frozen comparison uses the matching native suite prepare output"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/text/source_clocks/run.py",
+        "utf16"
+      ]
+    }
+  }
+]
