@@ -26,5 +26,32 @@
         "port-colorspectrum"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-testsrc-graph",
+    "source": "work/2026-10-29/ffmpeg-testsrc-f89-moving-chart-n8",
+    "title": "FFmpeg registered moving test chart",
+    "metrics": [
+      "resident_wall_ns",
+      "resident_cpu_ns",
+      "whole_process_guest_Ir",
+      "fill_function_guest_Ir"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/testsrc-graph/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/testsrc-graph/driver.py",
+      "4b47ff64f9cb1ef1fd82356eafae8da8bc6475f4:ports/ffmpeg/avfilter/testsrc/moving_testsrc.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-graphs-linux.json"
+    ],
+    "cases": [],
+    "scope": "The resident RGB24 graph warms three frames, then times output pulls. Original 128/24-frame geometries and the separate two-frame whole or selected-function Callgrind commands remain selectable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-testsrc-graph"
+      ]
+    }
   }
 ]
