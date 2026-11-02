@@ -59,16 +59,16 @@ def vp6_tape(study, products, directory, name):
     return tape
 
 
-def packet_decodes(study, products, work, films):
+def packet_decodes(study, products, work, films, client='registered', prefix=''):
     jobs = []
     for name, frames in films:
-        label = name + '-' + str(frames)
+        label = prefix + name + '-' + str(frames)
         if not requested(products, label):
             continue
         tape = vp6_tape(study, products, work, name)
         command, qualification = {}, {}
         for arm in study.manifest['arms']:
-            exe = program(study,products,arm,'registered')
+            exe = program(study,products,arm,client)
             args = [tape, '0', '0', str(frames), '-1']
             qualification[arm] = [exe, 'decode', *args]
             command[arm] = [exe, 'bench', *args, '2']

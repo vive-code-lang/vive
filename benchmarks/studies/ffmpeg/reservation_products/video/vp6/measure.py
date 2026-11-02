@@ -101,31 +101,42 @@ def clock(programs, tape, frames, directory, metadata, seed, rounds):
     return {'seed': seed, 'repeats': repeats, 'calibration': calibration, 'groups': groups}
 
 
-def functions(path):
+def functions(path, program=None):
     """Aggregate uncompressed Callgrind Ir and call edges for named decoder functions."""
+    symbols = {}
+    if program is not None:
+        for row in subprocess.check_output(['nm', '-n', program], text=True).splitlines():
+            parts = row.split()
+            if len(parts) == 3 and parts[1] in ('t', 'T') and re.search(r'vp(?:5|6)|vpx_rac|^ff_huff_build_tree$', parts[2]):
+                symbols[int(parts[0], 16)] = parts[2]
+    def resolve(name):
+        if re.fullmatch(r'0x[0-9a-fA-F]+', name):
+            return symbols.get(int(name, 16), name)
+        return name
     values = {}
     name = callee = None
     pending = None
     total = None
-    for line in path.read_text().splitlines():
+    lines = gzip.decompress(path.read_bytes()).decode().splitlines() if path.suffix == '.gz' else path.read_text().splitlines()
+    for line in lines:
         if line.startswith('summary:'):
             total = int(line.split()[1])
         elif line.startswith('fn='):
-            name = line[3:]
+            name = resolve(line[3:])
             callee = pending = None
         elif line.startswith('cfn='):
-            callee = line[4:]
+            callee = resolve(line[4:])
         elif line.startswith('calls='):
             pending = int(line[6:].split()[0])
         elif re.match(r'^[-+*0-9]', line):
             cost = int(line.split()[1])
             if pending is not None:
-                if re.search(r'vp(?:5|6)|vpx_rac', callee or ''):
+                if re.search(r'vp(?:5|6)|vpx_rac|^ff_huff_build_tree$', callee or ''):
                     row = values.setdefault(callee, [0, 0, 0])
                     row[0] += pending
                     row[1] += cost
                 pending = None
-            elif re.search(r'vp(?:5|6)|vpx_rac', name or ''):
+            elif re.search(r'vp(?:5|6)|vpx_rac|^ff_huff_build_tree$', name or ''):
                 values.setdefault(name, [0, 0, 0])[2] += cost
     if not total or not values:
         raise ValueError('Callgrind did not record the VP6 decode')
@@ -146,7 +157,7 @@ def profile(programs, tape, frames, directory, reference, profiles):
         held_records(lines, frames)
         if not filecmp.cmp(reference, output, shallow=False):
             raise ValueError('Instrumentation changed the decoded pixels')
-        rows[arm] = functions(data)
+        rows[arm] = functions(data, program)
         if profiles:
             profiles.mkdir(parents=True, exist_ok=True)
             (profiles/(arm+'.callgrind.gz')).write_bytes(gzip.compress(data.read_bytes(), mtime=0))

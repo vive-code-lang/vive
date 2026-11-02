@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Four alternating bytes of each source row occupy separate 16-bit lanes.
+# Across VP6's 136 weight rows the middle taps sum to at most 160 and the
+# outer taps are nonpositive. Complementing their samples and adding the
+# bias keeps each sum in one unsigned lane without a carry into its neighbor.
+private proc filter_lanes in a:word b:word c:word d:word left:word middle0:word middle1:word right:word bias:word result?:word ok = result err =
+  locals mask:word high:word total:word sample:word other:word adjusted:word positive:word clipped:word
+  set mask 0x00ff00ff00ff00ff
+  and sample a mask
+  xor sample sample mask
+  mul total sample left
+  and sample b mask
+  mul other sample middle0
+  add total total other
+  and sample c mask
+  mul other sample middle1
+  add total total other
+  and sample d mask
+  xor sample sample mask
+  mul other sample right
+  add total total other
+  add total total bias
+
+  # Remove the 8192 bias in each lane. The high guard bit prevents a borrow
+  # into the next lane. Below 8192 the result clips to 0, at 40960 to 255.
+  set high 0x8000800080008000
+  or adjusted total high
+  sub adjusted adjusted 0x2000200020002000
+  and positive adjusted high
+  and clipped total high
+  and other positive clipped
+  or positive positive clipped
+  shr positive positive 15
+  mul positive positive 255
+  shr clipped other 15
+  mul clipped clipped 255
+  shr result adjusted 7
+  and result result mask
+  and result result positive
+  or result result clipped
+  return ok
+end
+
+proc vp6_filter_hv4 in src:bytes dst:mutbytes first:word output:word stride:word delta:word w0:word w1:word w2:word w3:word ok = err =
+  locals left:word right:word bias:word row:word at:word a:word b:word c:word d:word even?:word odd?:word packed:word
+  sub left 0 w0
+  sub right 0 w3
+  add bias left right
+  mul bias bias 255
+  sub bias 8256 bias
+  mul bias bias 0x0001000100010001
+  set row 0
+next_row:
+  set at first
+  bytes.read a src at u64le ?
+  add at at delta
+  bytes.read b src at u64le ?
+  add at at delta
+  bytes.read c src at u64le ?
+  add at at delta
+  bytes.read d src at u64le ?
+  call filter_lanes a b c d left w1 w2 right bias even ?
+  shr a a 8
+  shr b b 8
+  shr c c 8
+  shr d d 8
+  call filter_lanes a b c d left w1 w2 right bias odd ?
+  shl packed odd 8
+  or packed packed even
+  bytes.write dst output u64le packed ?
+  drop even
+  drop odd
+  add first first stride
+  add output output stride
+  add row row 1
+  lt row 8 -> next_row done
+done:
+  return ok
+end
+
+private proc filter_pixels in a:word b:word c:word d:word left:word w1:word w2:word right:word bias:word packed?:word ok = packed err =
+  locals even?:word odd?:word
+  call filter_lanes a b c d left w1 w2 right bias even ?
+  shr a a 8
+  shr b b 8
+  shr c c 8
+  shr d d 8
+  call filter_lanes a b c d left w1 w2 right bias odd ?
+  shl packed odd 8
+  or packed packed even
+  return ok
+end
+
+# FFmpeg supplies the 88-byte intermediate. All eleven horizontal rows clip
+# into it before the vertical pass writes eight rows back to the picture.
+proc vp6_filter_diag4 in src:bytes dst:mutbytes scratch:mutbytes first:word output:word stride:word h0:word h1:word h2:word h3:word v0:word v1:word v2:word v3:word ok = err =
+  locals left:word right:word bias:word at:word row:word a:word b:word c:word d:word filtered?:word
+  sub left 0 h0
+  sub right 0 h3
+  add bias left right
+  mul bias bias 255
+  sub bias 8256 bias
+  mul bias bias 0x0001000100010001
+  set row 0
+horizontal:
+  set at first
+  bytes.read a src at u64le ?
+  add at at 1
+  bytes.read b src at u64le ?
+  add at at 1
+  bytes.read c src at u64le ?
+  add at at 1
+  bytes.read d src at u64le ?
+  call filter_pixels a b c d left h1 h2 right bias filtered ?
+  bytes.write scratch row u64le filtered ?
+  drop filtered
+  add first first stride
+  add row row 8
+  lt row 88 -> horizontal vertical_weights
+vertical_weights:
+  sub left 0 v0
+  sub right 0 v3
+  add bias left right
+  mul bias bias 255
+  sub bias 8256 bias
+  mul bias bias 0x0001000100010001
+  set row 0
+vertical:
+  set at row
+  bytes.read a scratch at u64le ?
+  add at at 8
+  bytes.read b scratch at u64le ?
+  add at at 8
+  bytes.read c scratch at u64le ?
+  add at at 8
+  bytes.read d scratch at u64le ?
+  call filter_pixels a b c d left v1 v2 right bias filtered ?
+  bytes.write dst output u64le filtered ?
+  drop filtered
+  add output output stride
+  add row row 8
+  lt row 64 -> vertical done
+done:
+  return ok
+end

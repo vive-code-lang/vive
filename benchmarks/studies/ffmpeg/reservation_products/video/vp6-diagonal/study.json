@@ -1,0 +1,110 @@
+{
+  "id": "vp6-diagonal",
+  "title": "Registered VP6 diagonal four-tap filtering under native and scalar CPU dispatch",
+  "scope": "FFmpeg decodes resident original packets and resolves the VP6DSP diagonal callback with normal CPU flags or forced scalar dispatch. The previous provider leaves that callback in FFmpeg C. The selected provider calls the checked 11-row horizontal and eight-row vertical procedure. Every decoded active pixel and every captured output block is qualified independently.",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "previous": "previous/ffmpeg",
+    "before": "before/ffmpeg",
+    "after": "after/ffmpeg",
+    "external": "external/ffmpeg"
+  },
+  "sources": {
+    "port": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "981a9b4175c3ac904640b250287da82d34f3d243",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/vp6/build.py",
+        "ports/ffmpeg/vp6/ffmpeg.patch",
+        "ports/ffmpeg/vp6/header.vive",
+        "ports/ffmpeg/vp6/models/build.py",
+        "ports/ffmpeg/vp6/models/ffmpeg.patch",
+        "ports/ffmpeg/vp6/models/filter.vive",
+        "ports/ffmpeg/vp6/models/four_tap.vive",
+        "ports/ffmpeg/vp6/models/huff_coefficients.vive",
+        "ports/ffmpeg/vp6/models/huffman.vive",
+        "ports/ffmpeg/vp6/models/models.vive",
+        "ports/ffmpeg/vp6/models/range_coefficients.vive",
+        "ports/ffmpeg/vp6/models/tables.vive",
+        "ports/ffmpeg/vp6/models/vive_vp6_models.h",
+        "ports/ffmpeg/vp6/models/vp6_coeff_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_dsp_roots.h",
+        "ports/ffmpeg/vp6/models/vp6_huffman_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_model_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_models_roots.h",
+        "ports/ffmpeg/vp6/models/vp6_range_callbacks.h",
+        "ports/ffmpeg/vp6/vive_vp6_header.h",
+        "ports/ffmpeg/vp6/vp6_header_host.h",
+        "ports/ffmpeg/vp6/vp6_header_roots.h"
+      ],
+      "directory": "source"
+    },
+    "previous": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "60f60fa0338fd5413d8fdfe89f60fa219f29a527",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py",
+        "ports/ffmpeg/vp6/build.py",
+        "ports/ffmpeg/vp6/ffmpeg.patch",
+        "ports/ffmpeg/vp6/header.vive",
+        "ports/ffmpeg/vp6/models/build.py",
+        "ports/ffmpeg/vp6/models/ffmpeg.patch",
+        "ports/ffmpeg/vp6/models/filter.vive",
+        "ports/ffmpeg/vp6/models/four_tap.vive",
+        "ports/ffmpeg/vp6/models/huff_coefficients.vive",
+        "ports/ffmpeg/vp6/models/huffman.vive",
+        "ports/ffmpeg/vp6/models/models.vive",
+        "ports/ffmpeg/vp6/models/range_coefficients.vive",
+        "ports/ffmpeg/vp6/models/tables.vive",
+        "ports/ffmpeg/vp6/models/vive_vp6_models.h",
+        "ports/ffmpeg/vp6/models/vp6_coeff_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_huffman_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_model_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_models_roots.h",
+        "ports/ffmpeg/vp6/models/vp6_range_callbacks.h",
+        "ports/ffmpeg/vp6/vive_vp6_header.h",
+        "ports/ffmpeg/vp6/vp6_header_host.h",
+        "ports/ffmpeg/vp6/vp6_header_roots.h"
+      ],
+      "directory": "../vp6/source"
+    }
+  },
+  "packages": {
+    "vp6_header": "CONFIG_LIBVIVE_VP6HEADER",
+    "vp6_models": "CONFIG_LIBVIVE_VP6MODELS"
+  },
+  "codec_objects": [
+    "vp6",
+    "vp6dsp"
+  ],
+  "clients": {
+    "registered": "../vp6/registered.c",
+    "scalar": "scalar.c",
+    "dsp": "dsp.c",
+    "archive_clock": "original_clock.c",
+    "archive_profile": "original_decoder.c"
+  },
+  "expanded_upstream": true,
+  "inputs": {},
+  "arm_sources": {
+    "previous": "previous"
+  },
+  "arm_issuers": {
+    "previous": "after",
+    "external": "after"
+  },
+  "external_arms": [
+    "external"
+  ]
+}
