@@ -1,0 +1,178 @@
+{
+  "id": "frame-metadata",
+  "title": "Registered FFmpeg frame metadata",
+  "scope": "Registered frame metadata graph pulls, including a three-byte prefix of a 65,539-byte field and a 4,096-byte prefix of a 4,097-byte field. The counted C scan, bounded scan and four-word checked comparison use the original interventions.",
+  "default_jobs": [
+    "git-prefix-3-of-65539"
+  ],
+  "arms": {
+    "git-stock": "git/stock/bench",
+    "git-stock-proof": "git/stock/proof",
+    "git-stock-cli": "git/stock/ffmpeg",
+    "git-native": "git/native/bench",
+    "git-native-proof": "git/native/proof",
+    "git-native-cli": "git/native/ffmpeg",
+    "git-selected": "git/selected/bench",
+    "git-selected-proof": "git/selected/proof",
+    "git-selected-cli": "git/selected/ffmpeg",
+    "official-stock": "official/stock/bench",
+    "official-stock-proof": "official/stock/proof",
+    "official-stock-cli": "official/stock/ffmpeg",
+    "official-native": "official/native/bench",
+    "official-native-proof": "official/native/proof",
+    "official-native-cli": "official/native/ffmpeg",
+    "official-selected": "official/selected/bench",
+    "official-selected-proof": "official/selected/proof",
+    "official-selected-cli": "official/selected/ffmpeg",
+    "git-bounded": "git/bounded/bench",
+    "git-bounded-proof": "git/bounded/proof",
+    "git-bounded-cli": "git/bounded/ffmpeg",
+    "git-wide": "git/wide/bench",
+    "git-wide-proof": "git/wide/proof",
+    "git-wide-cli": "git/wide/ffmpeg",
+    "official-bounded": "official/bounded/bench",
+    "official-bounded-proof": "official/bounded/proof",
+    "official-bounded-cli": "official/bounded/ffmpeg",
+    "official-wide": "official/wide/bench",
+    "official-wide-proof": "official/wide/proof",
+    "official-wide-cli": "official/wide/ffmpeg"
+  },
+  "sources": {
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "5baadaecbb92b28327a7ef1258d309d76e8d0949",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/ascii_prefix.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/strided_range.vive",
+        "core/std/work_partition.vive",
+        "ports/ffmpeg/avfilter/flow/framesync.h",
+        "ports/ffmpeg/avfilter/flow/framesync_frame.vive",
+        "ports/ffmpeg/avfilter/flow/input_rows.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/plane_samples.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avfilter/flow/video_frame.vive",
+        "ports/ffmpeg/avfilter/flow/video_rows.h",
+        "ports/ffmpeg/avfilter/frame_metadata/build.py",
+        "ports/ffmpeg/avfilter/frame_metadata/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/frame_metadata/frame_metadata.vive",
+        "ports/ffmpeg/avfilter/frame_metadata/frame_metadata_adapter.h",
+        "ports/ffmpeg/avfilter/frame_metadata/native.patch",
+        "ports/ffmpeg/avfilter/frame_metadata/vive_frame_metadata.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_planes.h",
+        "ports/ffmpeg/avfilter/planes/vive_filter_view.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/blackframe-final-shared-02.patch",
+        "../sources/projects/blackframe-final-shared-03.patch",
+        "../sources/projects/blackframe-final-shared-04.patch",
+        "../sources/projects/fade-curve-shared-07.patch",
+        "../sources/projects/metadata.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "8ea18a74"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/frame_metadata",
+    "module": "avfilter.frame_metadata.build",
+    "members": [
+      "libavfilter/f_metadata"
+    ],
+    "actors": {
+      "stock": {
+        "source": "selected",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_FRAME_METADATA": 0
+        }
+      },
+      "native": {
+        "source": "selected",
+        "provider": false,
+        "patches": [
+          "native.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_FRAME_METADATA": 0
+        }
+      },
+      "selected": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_FRAME_METADATA": 1
+        }
+      },
+      "bounded": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_FRAME_METADATA": 1
+        },
+        "project_patches": [],
+        "member_patches": [
+          "bounded-prefix.patch"
+        ]
+      },
+      "wide": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "native.patch",
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_FRAME_METADATA": 1
+        },
+        "project_patches": [
+          "wide-prefix.patch"
+        ],
+        "member_patches": [
+          "bounded-prefix.patch"
+        ]
+      }
+    },
+    "clients": {
+      "bench": {
+        "file": "bench.c"
+      },
+      "proof": {
+        "file": "bench.c",
+        "flags": [
+          "-DVIVE_FILTER_PROOF"
+        ]
+      },
+      "ffmpeg": {}
+    }
+  }
+}

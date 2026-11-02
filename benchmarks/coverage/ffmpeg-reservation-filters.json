@@ -105,5 +105,31 @@
         "port-blackframe"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-frame-metadata",
+    "source": "work/2026-10-30/metaframes-f89-ffmpeg-frame-metadata",
+    "title": "Registered FFmpeg frame metadata",
+    "metrics": [
+      "registered_pull_ns",
+      "full_forwarded_frame_and_metadata",
+      "prefix_length",
+      "metadata_field_length"
+    ],
+    "evidence": [
+      "5baadaecbb92b28327a7ef1258d309d76e8d0949:ports/ffmpeg/avfilter/frame_metadata/frame_metadata.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/frame-metadata/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Registered frame metadata graph pulls, including a three-byte prefix of a 65,539-byte field and a 4,096-byte prefix of a 4,097-byte field. The counted C scan, bounded scan and four-word checked comparison use the original interventions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-frame-metadata"
+      ]
+    }
   }
 ]

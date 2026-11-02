@@ -1,0 +1,21 @@
+--- a/libavfilter/f_metadata.c
++++ b/libavfilter/f_metadata.c
+@@ -129,8 +129,16 @@
+ static int compare_text(MetadataContext *s, const char *actual, const char *wanted)
+ {
+     uint64_t match;
+-    return vive_frame_metadata_text((const uint8_t *)actual, strlen(actual),
+-                                    (const uint8_t *)wanted, strlen(wanted), s->function, &match) && match;
++    size_t pattern = strlen(wanted);
++    size_t length;
++    if (s->function == METADATAF_STARTS_WITH) {
++        const char *end = memchr(actual, 0, pattern);
++        length = end ? (size_t)(end - actual) : pattern;
++    } else {
++        length = strlen(actual);
++    }
++    return vive_frame_metadata_text((const uint8_t *)actual, length,
++                                    (const uint8_t *)wanted, pattern, s->function, &match) && match;
+ }
+ #else
+ static int same_str(MetadataContext *s, const char *value1, const char *value2)
