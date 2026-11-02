@@ -1,0 +1,32 @@
+[
+  {
+    "id": "stdlib-natural-order-source-marks",
+    "source": "benchmarks/studies/stdlib/natural_order_marks/README.md",
+    "title": "Declared and explicit ordering of boxed records",
+    "metrics": [
+      "instructions",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/natural_order_marks/history.json.gz",
+      "benchmarks/studies/stdlib/natural_order_marks/source/revisions.json.gz",
+      "benchmarks/studies/stdlib/natural_order_marks/run.py",
+      "benchmarks/studies/stdlib/natural_order_marks/qualification-linux.json",
+      "benchmarks/studies/stdlib/natural_order_marks/measurements-linux.json.gz"
+    ],
+    "scope": "Three original 51-frame panels run stable sort, unstable sort and rank selection against the declared order, explicit checked policy and Rust. Shipping explicit policies, Clang++ and Rust have their own 51-frame panel. The original declared module has separate admission outcomes.",
+    "requires": [
+      "Linux x86-64, Valgrind, Clang 18, Rust 1.88 and the selected Lean Core issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/stdlib/natural_order_marks/run.py"
+      ]
+    }
+  }
+]

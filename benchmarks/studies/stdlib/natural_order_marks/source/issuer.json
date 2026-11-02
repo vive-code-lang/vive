@@ -1,0 +1,15 @@
+{
+  "revision": "c5241db4e34d417871332c9bb1d181f5cae01ecc",
+  "base": "7bfd941148cb323709ad4f44897a82eed78a09ce",
+  "paths": [
+    "core/Vive",
+    "core/Vive.lean",
+    "core/NativeMain.lean",
+    "core/FrontendMain.lean",
+    "core/HostOwnMain.lean",
+    "core/lakefile.toml",
+    "core/lake-manifest.json",
+    "core/lean-toolchain",
+    "core/runtime"
+  ]
+}
