@@ -1,5 +1,34 @@
 [
   {
+    "id": "ffmpeg-port-gif-images",
+    "source": "ports/ffmpeg/gif_images/canvas.vive",
+    "title": "Registered GIF image codec and checked LZW controls",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "complete_output_bytes",
+      "operation_ns"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/gif/images/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/images/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/images/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/gif/images/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Time the stock codec, the checked dictionary codec and the registered checked GIF image implementation with the original retained frames and complete FFmpeg programs.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-gif-images"
+      ]
+    }
+  },
+  {
     "id": "ffmpeg-port-gif-alpha",
     "source": "ports/ffmpeg/gif_images/packet.vive",
     "title": "Standalone GIF encoder alpha and packet history",

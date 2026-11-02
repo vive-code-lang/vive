@@ -1,0 +1,117 @@
+{
+  "id": "gif-images",
+  "title": "Registered GIF image codec and checked LZW controls",
+  "scope": "Time the stock codec, the checked dictionary codec and the registered checked GIF image implementation with the original retained frames and complete FFmpeg programs.",
+  "upstream": "FFmpeg n8.1.1",
+  "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "arms": {
+    "stock": "stock/ffmpeg",
+    "lzw": "lzw/ffmpeg",
+    "checked": "checked/ffmpeg"
+  },
+  "default_jobs": [
+    "composited-held3",
+    "m4nb-file"
+  ],
+  "sources": {
+    "lzw": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "5991bed0dd1455f5100df4baa2b21417a23a1487",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/lzw/build.py",
+        "ports/ffmpeg/lzw/decode.vive",
+        "ports/ffmpeg/lzw/encode.vive",
+        "ports/ffmpeg/lzw/ffmpeg.patch",
+        "ports/ffmpeg/lzw/vive_lzw.h",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/lzw-first.patch",
+        "../sources/lzw.patch"
+      ],
+      "port": "lzw"
+    },
+    "image": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "2d4f8e5b9f73ec26f642f407a98cb2332dc8c05b",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/ambient_f32.h",
+        "core/runtime/ambient_f64.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/runtime/zip.h",
+        "core/std/byte_copy.vive",
+        "core/std/byte_difference.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/byte_search.vive",
+        "core/std/strided_copy.vive",
+        "core/std/strided_disjoint.vive",
+        "core/std/strided_range.vive",
+        "ports/ffmpeg/avutil/decoder_planes.h",
+        "ports/ffmpeg/avutil/decoder_planes.vive",
+        "ports/ffmpeg/avutil/encoder_planes.h",
+        "ports/ffmpeg/avutil/encoder_planes.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/gif_images/build.py",
+        "ports/ffmpeg/gif_images/canvas.vive",
+        "ports/ffmpeg/gif_images/crop.vive",
+        "ports/ffmpeg/gif_images/decode.inc",
+        "ports/ffmpeg/gif_images/encode.inc",
+        "ports/ffmpeg/gif_images/ffmpeg.patch",
+        "ports/ffmpeg/gif_images/packet.vive",
+        "ports/ffmpeg/gif_images/palette.vive",
+        "ports/ffmpeg/gif_images/parse.vive",
+        "ports/ffmpeg/gif_images/vive_gif_images.h",
+        "ports/ffmpeg/gif_wire/fields.vive",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patches": [
+        "../../sources/r50-provider-inputs.patch",
+        "../sources/image.patch"
+      ],
+      "port": "gif_images"
+    },
+    "compiler": {
+      "issuer": "29176212"
+    }
+  },
+  "products": {
+    "stock": {},
+    "lzw": {
+      "providers": [
+        "lzw"
+      ]
+    },
+    "checked": {
+      "providers": [
+        "lzw",
+        "image"
+      ]
+    }
+  },
+  "client": "../lifecycle/bench.c",
+  "compiler": "compiler"
+}
