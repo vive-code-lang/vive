@@ -126,5 +126,41 @@
         "port-dsd"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-g722",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/study.json",
+    "title": "G.722 predictor, QMF and trellis codec costs on FATE packets and ITU speech",
+    "metrics": [
+      "registered_codec_instructions",
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "complete_output_bytes",
+      "matched_pre_post_ratio",
+      "historical_clang_o3_ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/results/samples.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/original_trellis.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/results/archived-trellis-replay.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/ISSUER_COMPARISON.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/issuer_pair.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/results/issuer-pair.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g722/results/issuer-pair-samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Count marked registered decoder and encoder send/receive for the original width, dispatch, history and trellis shapes. Clock one or four warmed speech frames through the actual encoder and compare every coded byte.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-g722"
+      ]
+    }
   }
 ]

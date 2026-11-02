@@ -1,0 +1,298 @@
+--- a/ports/ffmpeg/g722/encoder.vive
++++ b/ports/ffmpeg/g722/encoder.vive
+@@ -9,23 +9,24 @@
+ end
+ 
+ # The complemented magnitude is -difference-1 for a negative difference.
+-private proc g722_difference in band:bytes value:word big:word magnitude?:word negative?:word scale?:word ok = magnitude negative scale err =
+-  locals predictor?:word factor?:word sign:word
+-  call read_i16_order band 0 big predictor ?
+-  call read_i16_order band 54 big factor ?
+-  sub value value predictor
+-  call adpcm_clip_signed value 0xffffffffffff8000 32767 ?
+-  sar sign value 63 64
+-  xor magnitude value sign
++private proc g722_difference in band:bytes at:word value:word big:word magnitude?:word negative?:word scale?:word ok = magnitude negative scale err =
++  locals predictor?:word factor?:word sign:word scale_at:word difference:word
++  call read_i16_order band at big predictor ?
++  add scale_at at 54
++  call read_i16_order band scale_at big factor ?
++  sub difference value predictor
++  call adpcm_clip_signed difference 0xffffffffffff8000 32767 ?
++  sar sign difference 63 64
++  xor magnitude difference sign
+   shr negative sign 63
+   move factor scale
+   drop predictor
+   return ok
+ end
+ 
+-proc g722_encode_low in band:bytes value:word big:word code?:word ok = code err =
++proc g722_encode_low_at in band:bytes at:word value:word big:word code?:word ok = code err =
+   locals limit?:word neg?:word scale?:word i:word boundary:word base:word
+-  call g722_difference band value big limit neg scale ?
++  call g722_difference band at value big limit neg scale ?
+   add limit limit 1
+   shl limit limit 10
+   mul boundary scale 370
+@@ -49,9 +50,14 @@
+   return ok
+ end
+ 
++proc g722_encode_low in band:bytes value:word big:word code?:word ok = code err =
++  call g722_encode_low_at band 0 value big code ?
++  return ok
++end
++
+ proc g722_encode_high in band:bytes value:word big:word code?:word ok = code err =
+   locals magnitude?:word neg?:word scale?:word threshold:word base:word
+-  call g722_difference band value big magnitude neg scale ?
++  call g722_difference band 0 value big magnitude neg scale ?
+   mul threshold scale 141
+   sar threshold threshold 8 64
+   select.eq base neg 0 2 0
+--- a/ports/ffmpeg/g722/g722_exports.h
++++ b/ports/ffmpeg/g722/g722_exports.h
+@@ -41,7 +41,7 @@
+ bool vive_g722_analysis_pair(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                              uint64_t *, uint64_t *, uint64_t *);
+ bool vive_g722_search_seed(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+-bool vive_g722_search_step(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++bool vive_g722_search_step(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool vive_g722_search_trace(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+                             const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+--- a/ports/ffmpeg/g722/g722_search.h
++++ b/ports/ffmpeg/g722/g722_search.h
+@@ -44,9 +44,8 @@
+                          uint64_t sample,uint64_t used,uint64_t *after)
+ {
+     G722Beam b = g722_beam((void *)(uintptr_t)raw,band);
+-    struct G722Band temporary;
+     return vive_g722_search_step(b.nodes,b.node_bytes,b.heap,b.heap_bytes,b.paths,b.path_bytes,
+-                                 (uint8_t *)&temporary,sizeof(temporary),frontier,tick,
++                                 frontier,tick,
+                                  HAVE_BIGENDIAN,band,sample,used,after);
+ }
+ bool ff_vive_g722_trace(uint64_t raw,uint64_t frontier,uint64_t completed,uint64_t last,
+--- a/ports/ffmpeg/g722/search.vive
++++ b/ports/ffmpeg/g722/search.vive
+@@ -1,21 +1,16 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # One beam per subband. The two heaps alternate over two banks of TrellisNode.
+-# Indices plus one in the heap replace native pointers; zero marks a free slot.
++# Heap entries store one plus the index within their bank. Zero is a free slot.
+ import encoder.vive
++import ../../../core/std/byte_io.vive
++
++map g722_copy_words u64le u64le word_identity
+ 
+ private proc copy_band in source:bytes source_at:word dest:mutbytes dest_at:word ok = err =
+-  locals count:word value:word src:word dst:word
+-  set src source_at
+-  set dst dest_at
+-  set count 7
+-again:
+-  bytes.read value source src u64le ?
+-  bytes.write dest dst u64le value ?
+-  add src src 8
+-  add dst dst 8
+-  sub count count 1
+-  eq count 0 -> done again
+-done: return ok
++  locals copied?:word
++  call g722_copy_words source[source_at,56] dest[dest_at,56] copied ?
++  drop copied
++  return ok
+ end
+ 
+ private proc clear_heap in heap:mutbytes first:word count:word ok = err =
+@@ -33,11 +28,10 @@
+ end
+ 
+ proc g722_search_seed in band:bytes nodes:mutbytes heap:mutbytes frontier:word big:word ok = err =
+-  locals size:word at:word entry:word
++  locals size:word at:word
+   shl size frontier 1
+   call clear_heap heap 0 size ?
+-  add entry frontier 1
+-  bytes.write heap 0 u32le entry ?
++  bytes.write heap 0 u32le 1 ?
+   shl at frontier 6
+   call copy_band band 0 nodes at ?
+   add at at 56
+@@ -101,12 +95,8 @@
+ 
+ # Admit a candidate to the next heap, appending a path for each new node
+ # and reusing the existing leaf path on replacement. Tied costs keep their order.
+-private proc consider in nodes:mutbytes heap:mutbytes paths:mutbytes scratch:mutbytes big:word frontier:word target_bank:word heap_base:word band:word parent:word code:word value:word heap_pos:word path_count:word ok = err =
+-  locals at:word old:word factor?:word predictor?:word error:word inverse:word delta:word score?:word ssd:word pos:word node:word wire:word index:word label?:word earlier?:word edge?:word path:word
+-  shl old parent 6
+-  add at old 54
+-  call read_i16_order nodes at big factor ?
+-  call read_i16_order nodes old big predictor ?
++private proc consider in parents:bytes nodes:mutbytes heap:mutbytes paths:mutbytes big:word frontier:word heap_base:word band:word old:word factor:word predictor:word score:word code:word value:word heap_pos:word path_count:word ok = err =
++  locals at:word error:word inverse:word delta:word ssd:word pos:word node:word wire:word index:word label?:word earlier?:word edge?:word path:word
+   set inverse code
+   eq band 0 -> low high
+ low: call g722_low_quantizer6 inverse ?
+@@ -120,7 +110,6 @@
+   call adpcm_clip_signed error 0xffffffffffffc000 16383 ?
+   sub error value error
+   mul error error error
+-  call score_at nodes parent big score ?
+   add ssd score error
+   and ssd ssd 0xffffffff
+   lt ssd score -> done choose
+@@ -129,7 +118,7 @@
+ empty:
+   set pos heap_pos
+   add heap_pos heap_pos 1
+-  add node target_bank pos
++  set node pos
+   set path path_count
+   add path_count path_count 1
+   jump record
+@@ -153,34 +142,29 @@
+   call read_u32_order nodes at big label ?
+   move label path
+ record:
+-  call copy_band nodes old scratch 0 ?
++  shl wire node 6
++  call copy_band parents old nodes wire ?
+   eq band 0 -> update_low update_high
+ update_low:
+   shr index code 2
+-  call g722_low_predictor scratch big index ?
++  call g722_low_predictor nodes[wire,56] big index ?
+   jump store
+ update_high:
+-  call g722_high_predictor scratch big delta code ?
++  call g722_high_predictor nodes[wire,56] big delta code ?
+ store:
+-  shl wire node 6
+-  call copy_band scratch 0 nodes wire ?
+   add at wire 56
+   call write_u32_order nodes at big ssd ?
+   add at at 4
+   call write_u32_order nodes at big path ?
+   add at old 60
+-  call read_u32_order nodes at big label ?
++  call read_u32_order parents at big label ?
+   shl at path 3
+   call write_u32_order paths at big code ?
+   add at at 4
+   call write_u32_order paths at big label ?
+   drop label
+   call lift heap nodes big heap_base pos node ssd ?
+-done:
+-  drop score
+-  drop factor
+-  drop predictor
+-  return ok
++done: return ok
+ end
+ 
+ private proc renormalize in nodes:mutbytes heap:bytes base:word frontier:word big:word ok = err =
+@@ -215,11 +199,10 @@
+   return ok
+ end
+ 
+-proc g722_search_step in nodes:mutbytes heap:mutbytes paths:mutbytes scratch:mutbytes frontier:word tick:word big:word band:word value:word path_count:word after?:word ok = after err =
+-  locals current:word next:word heap_pos:word j:word previous?:word parent:word at:word guess?:word first:word last:word step:word half:word quant_input:word
+-  and current tick 1
+-  mul current current frontier
+-  sub next frontier current
++# The heap stores an index within its bank. Parent records are immutable
++# while candidates are written into the disjoint next bank.
++private proc search_banks in parents:bytes nodes:mutbytes heap:mutbytes paths:mutbytes frontier:word current:word next:word big:word band:word value:word path_count:word after?:word ok = after err =
++  locals heap_pos:word j:word previous?:word parent:word at:word old:word factor?:word predictor?:word score?:word guess?:word first:word last:word step:word half:word
+   call clear_heap heap next frontier ?
+   set heap_pos 0
+   set j 0
+@@ -233,12 +216,14 @@
+ select:
+   sub parent previous 1
+   drop previous
++  shl old parent 6
++  add at old 54
++  call read_i16_order parents at big factor ?
++  call read_i16_order parents old big predictor ?
++  call score_at parents parent big score ?
+   eq band 0 -> low high
+ low:
+-  shl at parent 6
+-  call copy_band nodes at scratch 0 ?
+-  set quant_input value
+-  call g722_encode_low scratch quant_input big guess ?
++  call g722_encode_low_at parents old value big guess ?
+   shr half frontier 1
+   lt j half -> range singleton
+ range:
+@@ -263,16 +248,32 @@
+   eq at 0 -> positive advance
+ positive:
+   le first last else following
+-  call consider nodes heap paths scratch big frontier current next band parent first value heap_pos path_count ?
++  call consider parents nodes heap paths big frontier next band old factor predictor score first value heap_pos path_count ?
+ advance:
+   add first first step
+   jump candidate
+ following:
++  drop factor
++  drop predictor
++  drop score
+   add j j 1
+   jump again
+ normalize:
+   call renormalize nodes heap next frontier big ?
+   set after path_count
++  return ok
++end
++
++proc g722_search_step in nodes:mutbytes heap:mutbytes paths:mutbytes frontier:word tick:word big:word band:word value:word path_count:word after?:word ok = after err =
++  locals span:word parity:word
++  shl span frontier 6
++  and parity tick 1
++  eq parity 0 -> upper lower
++upper:
++  call search_banks nodes[span,span] nodes[0,span] heap paths frontier 0 frontier big band value path_count after ?
++  return ok
++lower:
++  call search_banks nodes[0,span] nodes[span,span] heap paths frontier frontier 0 big band value path_count after ?
+   return ok
+ end
+ 
+@@ -290,11 +291,14 @@
+ # Follow both path streams even at the first final index, whose code belongs
+ # outside the packet. The next path pair supplies its last valid byte.
+ proc g722_search_trace in dst:mutbytes low_heap:bytes high_heap:bytes low_nodes:bytes high_nodes:bytes low_path:bytes high_path:bytes frontier:word completed:word last_index:word first_index:word count:word big:word ok = err =
+-  locals base:word low?:word high?:word at:word il?:word ih?:word prev?:word octet:word
++  locals base:word span:word bank:word low?:word high?:word at:word il?:word ih?:word prev?:word octet:word
+   and base completed 1
+   mul base base frontier
+-  call best_path low_heap low_nodes base big low ?
+-  call best_path high_heap high_nodes base big high ?
++  shl span frontier 6
++  sub bank frontier base
++  shl bank bank 6
++  call best_path low_heap low_nodes[bank,span] base big low ?
++  call best_path high_heap high_nodes[bank,span] base big high ?
+ again:
+   lt last_index first_index -> done next
+ next:
+@@ -339,11 +343,13 @@
+ end
+ 
+ proc g722_search_finish in heap:bytes nodes:bytes band:mutbytes frontier:word completed:word ok = err =
+-  locals base:word index?:word at:word
++  locals base:word bank:word index?:word at:word
+   and base completed 1
+   mul base base frontier
+   call heap_entry heap base 0 index ?
+   sub at index 1
++  sub bank frontier base
++  add at bank at
+   shl at at 6
+   call copy_band nodes at band 0 ?
+   drop index

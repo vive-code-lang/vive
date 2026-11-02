@@ -1,0 +1,420 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "source_provider": "complete",
+  "historical_provider_revision": "fa6d32297041b76ecc0990a76f68c6b802182bbb",
+  "historical_issuer": "9b503186",
+  "before_revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "source_edits": {
+    "before-unification": {},
+    "after-unification": {
+      "obsolete_storage_imports": 7
+    }
+  },
+  "cohort_cpu_affinity": {
+    "a": 90,
+    "b": 92
+  },
+  "cohort_seconds": {
+    "a": 13.431999999999999,
+    "b": 13.277000000000001
+  },
+  "prepared_source_issuance_and_link_seconds": 38.348,
+  "qualified_jobs": 6,
+  "qualified_arm_outputs_across_cohorts": 60,
+  "timed_observations": 320,
+  "jobs": {
+    "official-encode-320-4-d1-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 640,
+        "complete": 640,
+        "before-unification": 640,
+        "after-unification": 640,
+        "historical-o3": 640
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 256977,
+            "complete": 438304,
+            "before-unification": 503136,
+            "after-unification": 503510,
+            "historical-o3": 439707
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.705616,
+            "before-unification": 1.957903,
+            "after-unification": 1.959358,
+            "historical-o3": 1.711075
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.707038,
+            "before-unification": 1.959297,
+            "after-unification": 1.96353,
+            "historical-o3": 1.709346
+          },
+          "paired_post_over_pre": 0.999512
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 262543,
+            "complete": 444861,
+            "before-unification": 507014,
+            "after-unification": 503966,
+            "historical-o3": 446312
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.694431,
+            "before-unification": 1.931166,
+            "after-unification": 1.919556,
+            "historical-o3": 1.699958
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.704505,
+            "before-unification": 1.931438,
+            "after-unification": 1.921978,
+            "historical-o3": 1.694717
+          },
+          "paired_post_over_pre": 0.996445
+        }
+      }
+    },
+    "official-encode-320-4-d5-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 640,
+        "complete": 640,
+        "before-unification": 640,
+        "after-unification": 640,
+        "historical-o3": 640
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 3538689,
+            "complete": 5533306,
+            "before-unification": 6299322,
+            "after-unification": 6304011,
+            "historical-o3": 5560803
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.56366,
+            "before-unification": 1.780129,
+            "after-unification": 1.781454,
+            "historical-o3": 1.57143
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.56366,
+            "before-unification": 1.78635,
+            "after-unification": 1.782011,
+            "historical-o3": 1.578426
+          },
+          "paired_post_over_pre": 0.996409
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 3554672,
+            "complete": 5540343,
+            "before-unification": 6359911,
+            "after-unification": 6317626,
+            "historical-o3": 5630336
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.558609,
+            "before-unification": 1.78917,
+            "after-unification": 1.777274,
+            "historical-o3": 1.583926
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.557568,
+            "before-unification": 1.78917,
+            "after-unification": 1.778143,
+            "historical-o3": 1.585273
+          },
+          "paired_post_over_pre": 0.993416
+        }
+      }
+    },
+    "git-encode-320-4-d1-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 640,
+        "complete": 640,
+        "before-unification": 640,
+        "after-unification": 640,
+        "historical-o3": 640
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 257676,
+            "complete": 440349,
+            "before-unification": 504083,
+            "after-unification": 506663,
+            "historical-o3": 438676
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.708925,
+            "before-unification": 1.956267,
+            "after-unification": 1.966279,
+            "historical-o3": 1.702433
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.707425,
+            "before-unification": 1.961871,
+            "after-unification": 1.964784,
+            "historical-o3": 1.704887
+          },
+          "paired_post_over_pre": 0.996069
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 256675,
+            "complete": 444596,
+            "before-unification": 508798,
+            "after-unification": 509534,
+            "historical-o3": 444734
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.732136,
+            "before-unification": 1.982266,
+            "after-unification": 1.985133,
+            "historical-o3": 1.732674
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.730139,
+            "before-unification": 1.982035,
+            "after-unification": 1.980117,
+            "historical-o3": 1.732267
+          },
+          "paired_post_over_pre": 0.998703
+        }
+      }
+    },
+    "git-encode-320-4-d5-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 640,
+        "complete": 640,
+        "before-unification": 640,
+        "after-unification": 640,
+        "historical-o3": 640
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 3550335,
+            "complete": 5559725,
+            "before-unification": 6290777,
+            "after-unification": 6328007,
+            "historical-o3": 5557230
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.565972,
+            "before-unification": 1.771883,
+            "after-unification": 1.782369,
+            "historical-o3": 1.565269
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.559883,
+            "before-unification": 1.769566,
+            "after-unification": 1.780556,
+            "historical-o3": 1.565269
+          },
+          "paired_post_over_pre": 1.006241
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 3536723,
+            "complete": 5534452,
+            "before-unification": 6310268,
+            "after-unification": 6318860,
+            "historical-o3": 5567884
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 1.564853,
+            "before-unification": 1.784213,
+            "after-unification": 1.786643,
+            "historical-o3": 1.574306
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 1.564128,
+            "before-unification": 1.777284,
+            "after-unification": 1.785927,
+            "historical-o3": 1.570233
+          },
+          "paired_post_over_pre": 1.006801
+        }
+      }
+    },
+    "official-encode-320-4-d1-dsp1-issuers": {
+      "metric": "guest_instructions",
+      "reference": "native",
+      "units": 4,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 640,
+        "complete": 640,
+        "before-unification": 640,
+        "after-unification": 640,
+        "historical-o3": 640
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 2,
+          "median": {
+            "native": 1696727.0,
+            "complete": 4039017.0,
+            "before-unification": 4267401.0,
+            "after-unification": 4267401.0,
+            "historical-o3": 4061319.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_post_over_pre": 1.0
+        },
+        "b": {
+          "rounds": 2,
+          "median": {
+            "native": 1696727.0,
+            "complete": 4039017.0,
+            "before-unification": 4267401.0,
+            "after-unification": 4267401.0,
+            "historical-o3": 4061319.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_post_over_pre": 1.0
+        }
+      }
+    },
+    "git-encode-320-4-d1-dsp1-issuers": {
+      "metric": "guest_instructions",
+      "reference": "native",
+      "units": 4,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 640,
+        "complete": 640,
+        "before-unification": 640,
+        "after-unification": 640,
+        "historical-o3": 640
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 2,
+          "median": {
+            "native": 1696727.0,
+            "complete": 4039017.0,
+            "before-unification": 4267401.0,
+            "after-unification": 4267401.0,
+            "historical-o3": 4061319.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_post_over_pre": 1.0
+        },
+        "b": {
+          "rounds": 2,
+          "median": {
+            "native": 1696727.0,
+            "complete": 4039017.0,
+            "before-unification": 4267401.0,
+            "after-unification": 4267401.0,
+            "historical-o3": 4061319.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "complete": 2.380475,
+            "before-unification": 2.515078,
+            "after-unification": 2.515078,
+            "historical-o3": 2.39362
+          },
+          "paired_post_over_pre": 1.0
+        }
+      }
+    }
+  }
+}

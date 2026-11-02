@@ -1,0 +1,1460 @@
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,40 +39,20 @@
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+-
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+ 
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,410 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -78,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/search.vive
++++ /dev/null
+@@ -1,61 +0,0 @@
+-# Skip elements with order less than limit (1 for lower, 2 for upper).
+-# Indices are relative to this sorted span, including when it is a subspan.
+-# At each probe, pos + size is within the span. Advancing pos by half
+-# while shrinking size by half preserves that bound on both outcomes.
+-private proc search_bound in data:span key:word limit:word pos?:word ok data key limit pos err data key limit
+-  locals size:word half:word mid:word value:word order:word
+-  set pos 0
+-  span.len size data
+-  eq size 0 -> done narrow
+-narrow:
+-  lt 1 size -> probe last
+-probe:
+-  shr half size 1
+-  add mid pos half
+-  span.load value data mid else broken
+-  value.cmp order value key
+-  select.lt pos order limit mid pos
+-  sub size size half
+-  jump narrow
+-last:
+-  span.load value data pos else broken
+-  value.cmp order value key
+-  add mid pos 1
+-  select.lt pos order limit mid pos
+-done:
+-  return ok
+-broken:
+-  fault
+-end
+-
+-proc lower_bound in data:span key:word pos?:word ok data key pos err data key
+-  locals limit:word
+-  set limit 1
+-  call search_bound data key limit pos else broken
+-  return ok
+-broken:
+-  fault
+-end
+-
+-proc upper_bound in data:span key:word pos?:word ok data key pos err data key
+-  locals limit:word
+-  set limit 2
+-  call search_bound data key limit pos else broken
+-  return ok
+-broken:
+-  fault
+-end
+-
+-# Success returns the first equal index. A miss returns the insertion index.
+-proc binary_search in data:span key:word pos?:word ok data key pos err data key pos
+-  locals value:word
+-  call lower_bound data key pos else broken
+-  span.load value data pos else missing
+-  eq value key -> found missing
+-found:
+-  return ok
+-missing:
+-  return err
+-broken:
+-  fault
+-end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/math.vive
+@@ -0,0 +1,68 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++table adpcm_adapt u16
++  230 230 230 230 307 409 512 614 768 614 512 409 307 230 230 230
++end
++
++# Microsoft adaptation and filter coefficients from FFmpeg n8.1.1
++# libavcodec/adpcm_data.c, with the coefficients already divided by four.
++table ms_first u8
++  64 128 0 48 60 115 98
++end
++table ms_second u8
++  0 192 0 16 0 204 198
++end
++
++proc adpcm_clip_signed in value:word lower:word upper:word ok = err =
++  locals key:word low:word high:word
++  xor key value 0x8000000000000000
++  xor low lower 0x8000000000000000
++  xor high upper 0x8000000000000000
++  select.lt value key low lower value
++  select.lt value high key upper value
++  return ok
++end
++
++proc adpcm_store_pcm in dst:mutbytes at:word sample:word big:word ok = err =
++  locals value:word
++  and value sample 0xffff
++  eq big 0 -> little network
++little: bytes.write dst at u16le value ?
++  return ok
++network: bytes.write dst at u16be value ?
++  return ok
++end
++
++# Mono stores consecutive nibbles of each byte in one channel. Stereo stores
++# the high nibble in the left channel and the low nibble in the right.
++proc adpcm_nibble in src:bytes base:word ordinal:word paired:word channel:word nibble?:word ok = nibble err =
++  locals at:word bit:word shift:word value:word
++  eq paired 0 -> mono stereo
++mono: shr at ordinal 1
++  and bit ordinal 1
++  jump fetch
++stereo: set at ordinal
++  set bit channel
++fetch: add at at base
++  bytes.read value src at u8 ?
++  select.eq shift bit 0 4 0
++  shr nibble value shift
++  and nibble nibble 15
++  return ok
++end
++
++proc adpcm_store_pair in dst:mutbytes offset:word left:word right:word big:word ok = err =
++  locals lo:word hi:word value:word
++  and lo left 0xffff
++  and hi right 0xffff
++  eq big 0 -> little network
++little: shl hi hi 16
++  or value hi lo
++  bytes.write dst offset u32le value ?
++  return ok
++network: shl lo lo 16
++  or value lo hi
++  bytes.write dst offset u32be value ?
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/g722/build.py
+@@ -0,0 +1,24 @@
++"""Build the registered G.722 low- and high-band predictor operations."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports
++
++HERE = Path(__file__).resolve().parent
++
++def library(out, native, cc, runtime):
++    out.mkdir(parents=True, exist_ok=True)
++    header = "g722_exports.h"
++    copyfile(HERE / header, out / header)
++    for name in ("g722_decoder.h", "g722_qmf.h"):
++        copyfile(HERE / name, out / name)
++    predictor = HERE / "predictor.vive"
++    decoder = HERE / "decoder.vive"
++    frames = HERE / "frames.vive"
++    groups = (
++        (HERE / "qmf.vive", ("g722_qmf_portable",), ()),
++        (predictor, ("g722_low_predictor", "g722_high_predictor"), ()),
++        (decoder, ("g722_decode_samples",), (str(HERE / "filter.vive"),)),
++        (frames, ("g722_decoder_open", "g722_receive"), (str(frames),)),
++    )
++    return archive_exports(out, native, runtime, cc, header, "libvive_g722.a", groups)
+--- /dev/null
++++ b/ports/ffmpeg/g722/decoder.vive
+@@ -0,0 +1,93 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/g722dec.c. QMF uses the target's original dispatched DSP.
++import predictor.vive
++
++import filter.vive
++
++private proc low_value in index:word width:word quant?:word ok = quant err =
++  locals value:word
++  set value index
++  eq width 8 -> six shorter
++shorter: eq width 7 -> five four
++six:  call g722_low_quantizer6 value ?
++  jump signed
++five: call g722_low_quantizer5 value ?
++  jump signed
++four: call g722_low_quantizer4 value ?
++signed:
++  sext quant value 16
++  return ok
++end
++
++private proc reconstructed in band:bytes quant:word big:word difference?:word sample?:word ok = difference sample err =
++  locals scale?:word predictor?:word d:word s:word
++  call read_i16_order band 54 big scale ?
++  call read_i16_order band 0 big predictor ?
++  mul d scale quant
++  sar d d 10 64
++  add s predictor d
++  call adpcm_clip_signed s 0xffffffffffffc000 16383 ?
++  set difference d
++  set sample s
++  return ok
++end
++
++proc g722_decode_samples in src:bytes low:mutbytes high:mutbytes history:mutbytes output:mutbytes job:word width:word big:word pos:word after?:word ok = after err =
++  locals input_size:word out_size:word capacity:word need:word at:word dest:word octet:word hi:word lo:word skip:word shift:word quant?:word dh?:word dl?:word rl?:word rh?:word left:word right:word next?:word even?:word odd?:word tmp:word
++  le 6 width ?
++  le width 8 ?
++  bytes.len input_size src
++  bytes.len out_size output
++  shr out_size out_size 2
++  le input_size out_size ?
++  bytes.len capacity history
++  shr capacity capacity 1
++  le 24 capacity ?
++  le 22 pos ?
++  add need pos 2
++  le need capacity ?
++  sub skip 8 width
++  sub shift width 6
++  set at 0
++  set dest 0
++loop:
++  lt at input_size else done
++  bytes.load octet src at ?
++  shr hi octet 6
++  and lo octet 63
++  shr lo lo skip
++  call low_value lo width quant ?
++  call reconstructed low quant big dl rl ?
++  drop dl
++  drop quant
++  shr tmp lo shift
++  call g722_low_predictor low big tmp ?
++  set tmp hi
++  call g722_high_quantizer tmp ?
++  sext tmp tmp 16
++  call reconstructed high tmp big dh rh ?
++  call g722_high_predictor high big dh hi ?
++  drop dh
++  add left rl rh
++  sub right rl rh
++  drop rl
++  drop rh
++  call g722_filter_pair history job big pos left right even odd next ?
++  set pos next
++  drop next
++  sar even even 11 64
++  call adpcm_clip_signed even 0xffffffffffff8000 32767 ?
++  call write_i16_order output dest even big ?
++  drop even
++  add dest dest 2
++  sar odd odd 11 64
++  call adpcm_clip_signed odd 0xffffffffffff8000 32767 ?
++  call write_i16_order output dest odd big ?
++  drop odd
++  add dest dest 2
++  add at at 1
++  jump loop
++done:
++  set after pos
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g722/filter.vive
+@@ -0,0 +1,46 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# QMF's history is shared by the G.722 analysis and synthesis filters.
++import ../../../core/std/byte_io.vive
++
++private foreign trusted nounwind proc synthesis_qmf c ff_vive_g722_qmf in job:word first:word even?:word odd?:word ok = even odd err =
++
++# QMF reads a 24-sample window. Once the history is full, copy its last
++# 22 samples to the start before writing the next sub-band pair.
++private proc retain_history in history:mutbytes pos:word big:word ok = err =
++  locals start:word src:word dst:word value?:word
++  sub start pos 22
++  shl src start 1
++  set dst 0
++copy:
++  call read_i16_order history src big value ?
++  call write_i16_order history dst value big ?
++  drop value
++  add src src 2
++  add dst dst 2
++  lt dst 44 -> copy done
++done: return ok
++end
++
++proc g722_filter_pair in history:mutbytes dsp:word big:word pos:word left:word right:word even?:word odd?:word next?:word ok = even odd next err =
++  locals at:word capacity:word new_pos:word first:word a?:word b?:word
++  bytes.len capacity history
++  shr capacity capacity 1
++  le 22 pos ?
++  add new_pos pos 2
++  le new_pos capacity ?
++  shl at pos 1
++  call write_i16_order history at left big ?
++  add at at 2
++  call write_i16_order history at right big ?
++  sub first new_pos 24
++  call synthesis_qmf dsp first a b ?
++  lt new_pos capacity -> complete compact
++compact:
++  call retain_history history new_pos big ?
++  set new_pos 22
++complete:
++  move a even
++  move b odd
++  set next new_pos
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g722/frames.vive
+@@ -0,0 +1,72 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource G722Frame job:word
++private foreign trusted nounwind proc setup c ff_vive_g722_setup in job:word rate:word channels:word format:word position:word low:word high:word ok = err =
++private foreign trusted nounwind proc reserve c ff_vive_g722_reserve in job:word samples:word result?:word ok = result err =
++private foreign trusted nounwind proc decode c ff_vive_g722_write in job:word width:word ok = err =
++private foreign trusted nounwind proc discard c ff_vive_g722_discard in job:word ok = err =
++private foreign trusted nounwind proc handover c ff_vive_g722_publish in job:word ok = err =
++
++proc g722_decoder_open in job:word rate:word s16:word ok = err =
++  locals actual:word channels:word pos:word low:word high:word
++  select.eq actual rate 0 16000 rate
++  set channels 1
++  set pos 22
++  set low 8
++  set high 2
++  call setup job actual channels s16 pos low high ?
++  return ok
++end
++
++private proc fill in owned:G722Frame width:word ok = err =
++  locals job:word
++  unpack owned job
++  call decode job width else failed
++  pack owned job
++  return ok
++failed:
++  pack owned job
++  return err
++end
++
++private proc publish in owned:G722Frame ok - err -
++  locals job:word
++  unpack owned job
++  call handover job -> done done
++done: return ok
++end
++
++private proc drop_frame in owned:G722Frame ok - err -
++  locals job:word
++  unpack owned job
++  call discard job -> done done
++done: return ok
++end
++
++proc g722_receive in src:bytes job:word size:word width:word invalid:word status?:word ok = status err =
++  locals available:word samples:word rc?:word owned:G722Frame handle:word
++  bytes.len available src
++  le size available else bad
++  le size 268435391 else bad
++  le 6 width else bad
++  le width 8 else bad
++  shl samples size 1
++  call reserve job samples rc else bad
++  eq rc 0 else allocation_failure
++  set handle job
++  pack owned handle
++  call fill owned width else release
++  call publish owned -> published published
++published:
++  set status size
++  return ok
++release:
++  call drop_frame owned -> bad bad
++bad:
++  set status invalid
++  return ok
++allocation_failure:
++  move rc status
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g722/g722_decoder.h
+@@ -0,0 +1,92 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <g722_exports.h>
++
++typedef struct G722Transfer {
++    AVCodecContext *ctx;
++    AVFrame *frame;
++    const uint8_t *input;
++    size_t size;
++    int *got;
++} G722Transfer;
++
++static size_t g722_capacity(const AVBufferRef *owner, const uint8_t *start)
++{
++    uintptr_t delta = (uintptr_t)start - (uintptr_t)owner->data;
++    return start && delta <= owner->size ? owner->size - delta : 0;
++}
++
++bool ff_vive_g722_setup(uint64_t raw, uint64_t rate, uint64_t channels,
++                        uint64_t format, uint64_t position, uint64_t low, uint64_t high)
++{
++    AVCodecContext *ctx = (void *)(uintptr_t)raw;
++    G722Context *c = ctx->priv_data;
++    av_channel_layout_uninit(&ctx->ch_layout);
++    av_channel_layout_default(&ctx->ch_layout, channels);
++    ctx->sample_fmt = format;
++    ctx->sample_rate = rate;
++    c->band[0].scale_factor = low;
++    c->band[1].scale_factor = high;
++    c->prev_samples_pos = position;
++    ff_g722dsp_init(&c->dsp);
++    return true;
++}
++
++bool ff_vive_g722_reserve(uint64_t raw, uint64_t samples, uint64_t *status)
++{
++    G722Transfer *job = (void *)(uintptr_t)raw;
++    job->frame->nb_samples = samples;
++    *status = ff_get_buffer(job->ctx, job->frame, 0);
++    return true;
++}
++
++bool ff_vive_g722_write(uint64_t raw, uint64_t width)
++{
++    G722Transfer *job = (void *)(uintptr_t)raw;
++    G722Context *c = job->ctx->priv_data;
++    uint8_t *out = job->frame->data[0];
++    const AVBufferRef *owner = av_frame_get_plane_buffer(job->frame, 0);
++    const size_t capacity = owner ? g722_capacity(owner, out) : 0;
++    uint64_t after;
++    if (!vive_g722_decode_samples(job->input, job->size,
++                                  (uint8_t *)&c->band[0], sizeof(c->band[0]),
++                                  (uint8_t *)&c->band[1], sizeof(c->band[1]),
++                                  (uint8_t *)c->prev_samples, sizeof(c->prev_samples),
++                                  out, capacity, (uintptr_t)c, width, HAVE_BIGENDIAN,
++                                  c->prev_samples_pos, &after))
++        return false;
++    c->prev_samples_pos = after;
++    return true;
++}
++
++bool ff_vive_g722_discard(uint64_t raw)
++{
++    G722Transfer *job = (void *)(uintptr_t)raw;
++    av_frame_unref(job->frame);
++    return true;
++}
++
++bool ff_vive_g722_publish(uint64_t raw)
++{
++    G722Transfer *job = (void *)(uintptr_t)raw;
++    *job->got = 1;
++    return true;
++}
++
++static av_cold int g722_decode_init(AVCodecContext *ctx)
++{
++    return vive_g722_decoder_open((uintptr_t)ctx, ctx->sample_rate, AV_SAMPLE_FMT_S16) ?
++           0 : AVERROR_EXTERNAL;
++}
++
++static int g722_decode_frame(AVCodecContext *ctx, AVFrame *frame, int *got, AVPacket *pkt)
++{
++    G722Context *c = ctx->priv_data;
++    size_t size = pkt->size > 0 ? pkt->size : 0;
++    size_t available = pkt->buf ? g722_capacity(pkt->buf, pkt->data) :
++                       (pkt->data ? size : 0);
++    G722Transfer job = { ctx, frame, pkt->data, size, got };
++    uint64_t status;
++    return vive_g722_receive(pkt->data, FFMIN(size, available), (uintptr_t)&job,
++                             pkt->size, c->bits_per_codeword, AVERROR_INVALIDDATA,
++                             &status) ? (int)status : AVERROR_EXTERNAL;
++}
+--- /dev/null
++++ b/ports/ffmpeg/g722/g722_exports.h
+@@ -0,0 +1,21 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_G722_EXPORTS_H
++#define VIVE_G722_EXPORTS_H
++#include <stdbool.h>
++#include <stdint.h>
++#include <stddef.h>
++bool vive_g722_low_predictor(uint8_t *, size_t, uint64_t, uint64_t);
++bool vive_g722_high_predictor(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
++bool vive_g722_qmf_portable(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_g722_setup(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_g722_reserve(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_g722_write(uint64_t, uint64_t);
++bool ff_vive_g722_qmf(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_g722_discard(uint64_t);
++bool ff_vive_g722_publish(uint64_t);
++bool vive_g722_decoder_open(uint64_t, uint64_t, uint64_t);
++bool vive_g722_receive(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_g722_decode_samples(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
++                              uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
++                              uint64_t, uint64_t, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/g722/g722_qmf.h
+@@ -0,0 +1,10 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++bool ff_vive_g722_qmf(uint64_t raw, uint64_t first, uint64_t *even, uint64_t *odd)
++{
++    G722Context *c = (void *)(uintptr_t)raw;
++    int values[2];
++    c->dsp.apply_qmf(c->prev_samples + first, values);
++    *even = values[0];
++    *odd = values[1];
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/g722/predictor.vive
+@@ -0,0 +1,170 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 libavcodec/g722.c. The original codec keeps a lower and upper
++# band with the same adaptive predictor. Fields keep the native G722Band order.
++import tables.vive
++import ../adpcm/math.vive
++import ../../../core/std/byte_io.vive
++
++private proc read_difference in band:bytes at:word big:word value?:word ok = value err =
++  call read_u32_order band at big value ?
++  sext value value 32
++  return ok
++end
++
++# Save each old delay before writing the prior tap's value. Fixed offsets
++# match the six signed coefficients and their 32-bit delayed differences.
++private proc update_zero_tap in band:mutbytes big:word diff:word coeff_at:word diff_at:word previous:word sum:word ok = err =
++  locals old?:word coeff?:word term:word sign:word amount:word
++  call read_difference band diff_at big old ?
++  call read_i16_order band coeff_at big coeff ?
++  mul coeff coeff 255
++  sar coeff coeff 8 64
++  xor sign old diff
++  shr sign sign 63
++  select.eq amount sign 0 128 0xffffffffffffff80
++  select.eq amount diff 0 0 amount
++  add coeff coeff amount
++  sext coeff coeff 16
++  call write_i16_order band coeff_at coeff big ?
++  and term previous 0xffffffff
++  call write_u32_order band diff_at big term ?
++  mul term previous coeff
++  sext term term 32
++  sar term term 15 64
++  add sum sum term
++  set previous old
++  drop old
++  drop coeff
++  return ok
++end
++
++private proc update_zeros in band:mutbytes big:word diff:word total?:word ok = total err =
++  locals previous:word sum:word stored:word
++  shl previous diff 1
++  set sum 0
++  call update_zero_tap band big diff 40 16 previous sum ?
++  call update_zero_tap band big diff 42 20 previous sum ?
++  call update_zero_tap band big diff 44 24 previous sum ?
++  call update_zero_tap band big diff 46 28 previous sum ?
++  call update_zero_tap band big diff 48 32 previous sum ?
++  call update_zero_tap band big diff 50 36 previous sum ?
++  and stored sum 0xffffffff
++  call write_u32_order band 4 big stored ?
++  sext total sum 32
++  return ok
++end
++
++private proc update_band in band:mutbytes big:word diff:word ok = err =
++  locals zero?:word history0:word history1:word part:word sg0:word sg1:word p0?:word p1?:word old?:word predictor?:word total?:word t:word limit:word lo:word
++  call read_difference band 4 big zero ?
++  add part zero diff
++  shr part part 63
++  bytes.load history0 band 8 ?
++  bytes.load history1 band 9 ?
++  select.eq sg0 part history0 0xffffffffffffffff 1
++  select.eq sg1 part history1 1 0xffffffffffffffff
++  bytes.store band 9 history0 ?
++  bytes.store band 8 part ?
++  call read_i16_order band 12 big p0 ?
++  call read_i16_order band 14 big p1 ?
++  set t p0
++  call adpcm_clip_signed t 0xffffffffffffe001 8191 ?
++  mul t t sg0
++  sar t t 5 64
++  mul p1 p1 127
++  sar p1 p1 7 64
++  add p1 p1 t
++  shl t sg1 7
++  add p1 p1 t
++  call adpcm_clip_signed p1 0xffffffffffffd000 12288 ?
++  call write_i16_order band 14 p1 big ?
++  sub limit 15360 p1
++  sub lo 0 limit
++  mul p0 p0 255
++  sar p0 p0 8 64
++  mul t sg0 192
++  sub p0 p0 t
++  call adpcm_clip_signed p0 lo limit ?
++  call write_i16_order band 12 p0 big ?
++  call update_zeros band big diff total ?
++  call read_i16_order band 0 big predictor ?
++  add predictor predictor diff
++  shl predictor predictor 1
++  call adpcm_clip_signed predictor 0xffffffffffff8000 32767 ?
++  call read_i16_order band 10 big old ?
++  mul t p0 predictor
++  sar t t 15 64
++  add total total t
++  mul t p1 old
++  sar t t 15 64
++  add total total t
++  call adpcm_clip_signed total 0xffffffffffff8000 32767 ?
++  call write_i16_order band 0 total big ?
++  call write_i16_order band 10 predictor big ?
++  drop total
++  drop predictor
++  drop p0
++  drop p1
++  drop zero
++  drop old
++  return ok
++end
++
++# Both quantizers use the same inverse-log table, with different origins and caps.
++private proc update_scale in band:mutbytes big:word step:word maximum:word origin:word ok = err =
++  locals log?:word at:word scale:word shift:word
++  call read_i16_order band 52 big log ?
++  mul log log 127
++  sar log log 7 64
++  add log log step
++  call adpcm_clip_signed log 0 maximum ?
++  call write_i16_order band 52 log big ?
++  sub log log origin
++  sar at log 6 64
++  and at at 31
++  set scale at
++  call g722_inverse_log scale ?
++  sar shift log 11 64
++  shr at shift 63
++  eq at 0 -> left right
++right:
++  sub shift 0 shift
++  shr scale scale shift
++  jump save
++left:
++  shl scale scale shift
++save:
++  call write_i16_order band 54 scale big ?
++  drop log
++  return ok
++end
++
++proc g722_low_predictor in band:mutbytes big:word index:word ok = err =
++  locals size:word value:word scale?:word step:word
++  bytes.len size band
++  le 56 size ?
++  set value index
++  call g722_low_quantizer4 value ?
++  sext value value 16
++  call read_i16_order band 54 big scale ?
++  mul value value scale
++  sar value value 10 64
++  call update_band band big value ?
++  set step index
++  call g722_low_step step ?
++  sext step step 16
++  call update_scale band big step 18432 16384 ?
++  drop scale
++  return ok
++end
++
++proc g722_high_predictor in band:mutbytes big:word difference:word index:word ok = err =
++  locals size:word low:word step:word
++  bytes.len size band
++  le 56 size ?
++  and low index 1
++  select.eq step low 0 798 0xffffffffffffff2a
++  call update_band band big difference ?
++  call update_scale band big step 22528 20480 ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g722/qmf.vive
+@@ -0,0 +1,42 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# ITU-T G.722 Table 11. The two dot products take alternating histories
++# and use this 12-tap impulse response in opposite directions.
++import ../../../core/std/byte_io.vive
++
++table g722_qmf_weight u16
++  3 0xfff5 12 32 0xff2e 951 3876 0xfcdb 362 0xff64 53 0xfff5
++end
++
++proc g722_qmf_portable in history:bytes big:word odd?:word even?:word ok = odd even err =
++  locals bytes:word tap:word reverse:word at:word fwd:word back:word sample?:word dot0:word dot1:word
++  bytes.len bytes history
++  le 48 bytes ?
++  set tap 0
++  set at 0
++  set dot0 0
++  set dot1 0
++loop:
++  set fwd tap
++  sub reverse 11 tap
++  set back reverse
++  call g722_qmf_weight fwd ?
++  call g722_qmf_weight back ?
++  sext fwd fwd 16
++  sext back back 16
++  call read_i16_order history at big sample ?
++  mul sample sample fwd
++  add dot1 dot1 sample
++  drop sample
++  add at at 2
++  call read_i16_order history at big sample ?
++  mul sample sample back
++  add dot0 dot0 sample
++  drop sample
++  add at at 2
++  add tap tap 1
++  lt tap 12 -> loop done
++done:
++  set odd dot0
++  set even dot1
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g722/registered.patch
+@@ -0,0 +1,119 @@
++--- a/configure
+++++ b/configure
++@@ -367,2 +367,3 @@
++   --enable-omx             enable OpenMAX IL code [no]
+++  --enable-libvive-g722    use checked G.722 adaptive predictors and decoder [no]
++   --enable-omx-rpi         enable OpenMAX IL code for Raspberry Pi [no]
++@@ -2151,2 +2152,3 @@
++ 
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_g722"
++ HWACCEL_LIBRARY_NONFREE_LIST="
++@@ -7201,2 +7203,4 @@
++ 
+++enabled libvive_g722 && { require libvive_g722 g722_exports.h vive_g722_low_predictor -lvive_g722;
+++                          avcodec_extralibs="$avcodec_extralibs libvive_g722_extralibs"; }
++ enabled zlib_gzip && enabled gzip || disable resource_compression
++--- a/libavcodec/g722.c
+++++ b/libavcodec/g722.c
++@@ -40,4 +40,20 @@
++ #include "g722.h"
++ 
+++#if CONFIG_LIBVIVE_G722
+++#include "libavutil/avassert.h"
+++#include <g722_exports.h>
+++#include <g722_qmf.h>
+++_Static_assert(sizeof(struct G722Band) == 56 &&
+++               offsetof(struct G722Band, s_predictor) == 0 &&
+++               offsetof(struct G722Band, s_zero) == 4 &&
+++               offsetof(struct G722Band, part_reconst_mem) == 8 &&
+++               offsetof(struct G722Band, prev_qtzd_reconst) == 10 &&
+++               offsetof(struct G722Band, pole_mem) == 12 &&
+++               offsetof(struct G722Band, diff_mem) == 16 &&
+++               offsetof(struct G722Band, zero_mem) == 40 &&
+++               offsetof(struct G722Band, log_factor) == 52 &&
+++               offsetof(struct G722Band, scale_factor) == 54,
+++               "unexpected G.722 predictor storage");
+++#else
++ static const int8_t sign_lookup[2] = { -1, 1 };
++ 
++@@ -49,5 +65,7 @@
++ };
++ static const int16_t high_log_factor_step[2] = { 798, -214 };
+++#endif
++ const int16_t ff_g722_high_inv_quant[4] = { -926, -202, 926, 202 };
+++#if !CONFIG_LIBVIVE_G722
++ /**
++  * low_log_factor_step[index] == wl[rl42[index]]
++@@ -57,4 +75,5 @@
++     3042, 1198,  538, 334, 172,  58, -30, -60
++ };
+++#endif
++ const int16_t ff_g722_low_inv_quant4[16] = {
++        0, -2557, -1612, -1121,  -786,  -530,  -323,  -150,
++@@ -72,4 +91,18 @@
++ };
++ 
+++#if CONFIG_LIBVIVE_G722
+++void ff_g722_update_low_predictor(struct G722Band *band, const int ilow)
+++{
+++    av_assert0(vive_g722_low_predictor((uint8_t *)band, sizeof(*band),
+++                                       HAVE_BIGENDIAN, ilow));
+++}
+++
+++void ff_g722_update_high_predictor(struct G722Band *band, const int dhigh,
+++                                   const int ihigh)
+++{
+++    av_assert0(vive_g722_high_predictor((uint8_t *)band, sizeof(*band),
+++                                        HAVE_BIGENDIAN, dhigh, ihigh));
+++}
+++#else
++ static inline void s_zero(int cur_diff, struct G722Band *band)
++ {
++@@ -162,2 +195,3 @@
++     band->scale_factor = linear_scale_factor(band->log_factor - (10 << 11));
++ }
+++#endif
++--- a/libavcodec/g722dec.c
+++++ b/libavcodec/g722dec.c
++@@ -57,4 +57,7 @@
++ };
++ 
+++#if CONFIG_LIBVIVE_G722
+++#include <g722_decoder.h>
+++#else
++ static av_cold int g722_decode_init(AVCodecContext * avctx)
++ {
++@@ -142,4 +145,6 @@
++ }
++ 
+++#endif
+++
++ const FFCodec ff_adpcm_g722_decoder = {
++     .p.name         = "g722",
++--- a/libavcodec/g722dsp.c
+++++ b/libavcodec/g722dsp.c
++@@ -27,4 +27,17 @@
++  */
++ 
+++#if CONFIG_LIBVIVE_G722
+++#include "libavutil/avassert.h"
+++#include <g722_exports.h>
+++
+++static void g722_apply_qmf(const int16_t *history, int xout[2])
+++{
+++    uint64_t odd, even;
+++    av_assert0(vive_g722_qmf_portable((const uint8_t *)history, 24 * sizeof(*history),
+++                                      HAVE_BIGENDIAN, &odd, &even));
+++    xout[0] = (int)odd;
+++    xout[1] = (int)even;
+++}
+++#else
++ static void g722_apply_qmf(const int16_t *prev_samples, int xout[2])
++ {
++@@ -66,4 +79,6 @@
++ }
++ 
+++#endif
+++
++ av_cold void ff_g722dsp_init(G722DSPContext *c)
++ {
+--- /dev/null
++++ b/ports/ffmpeg/g722/tables.vive
+@@ -0,0 +1,42 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# Quantizers and logarithmic step sizes from FFmpeg 8.1.1 libavcodec/g722.c.
++import storage
++
++table g722_inverse_log u16
++  2048 2093 2139 2186 2233 2282 2332 2383
++  2435 2489 2543 2599 2656 2714 2774 2834
++  2896 2960 3025 3091 3158 3228 3298 3371
++  3444 3520 3597 3676 3756 3838 3922 4008
++end
++
++table g722_low_step u16
++  0xffc4 3042 1198 538 334 172 58 0xffe2
++  3042 1198 538 334 172 58 0xffe2 0xffc4
++end
++
++table g722_low_quantizer4 u16
++  0 0xf603 0xf9b4 0xfb9f 0xfcee 0xfdee 0xfebd 0xff6a
++  2557 1612 1121 786 530 323 150 0
++end
++
++table g722_high_quantizer u16
++  0xfc62 0xff36 926 202
++end
++
++table g722_low_quantizer5 u16
++  0xffdd 0xffdd 0xf499 0xf76d 0xf91b 0xfa4e 0xfb3d 0xfc01
++  0xfca6 0xfd36 0xfdb5 0xfe27 0xfe8e 0xfeec 0xff42 0xff92
++  2919 2195 1765 1458 1219 1023 858 714
++  587 473 370 276 190 110 35 0xffdd
++end
++
++table g722_low_quantizer6 u16
++  0xffef 0xffef 0xffef 0xffef 0xf3e3 0xf54e 0xf6b8 0xf7d8
++  0xf8af 0xf967 0xfa01 0xfa89 0xfb01 0xfb6e 0xfbd0 0xfc2a
++  0xfc7d 0xfcca 0xfd12 0xfd56 0xfd96 0xfdd2 0xfe0b 0xfe41
++  0xfe74 0xfea5 0xfed4 0xff02 0xff2d 0xff56 0xff7e 0xffa5
++  3101 2738 2376 2088 1873 1689 1535 1399
++  1279 1170 1072 982 899 822 750 682
++  618 558 501 447 396 347 300 254
++  211 170 130 91 54 17 0xffca 0xffef
++end
