@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import residual.vive
+
+# Four adjacent 4x4 transforms share the CABAC cursor, scan, and quantizers.
+# Each block's decoded count selects the coded-block context of its neighbors.
+proc h264_cabac_quad in src:bytes tables:bytes states:mutbytes rc:mutbytes scan:bytes factors:bytes blocks:mutbytes order:mutbytes nnz:mutbytes max:word cbf_base:word sig_base:word last_base:word abs_base:word first:word wide:word big:word hold:word used?:word ok = used err =
+  locals i:word span:word at:word cell:word left:word top:word col:word row:word ctx:word zero:word count?:word
+  set i 0
+  set zero 0
+  le wide 1 ?
+  shl span 32 wide
+next:
+  eq i 4 -> done block
+block:
+  and col i 1
+  and row i 2
+  shl row row 2
+  add cell first row
+  add cell cell col
+  sub at cell 1
+  bytes.load left nnz at ?
+  sub at cell 8
+  bytes.load top nnz at ?
+  select.lt left 0 left 1 0
+  select.lt top 0 top 2 0
+  add ctx cbf_base left
+  add ctx ctx top
+  mul at i span
+  call h264_cabac_residual src tables states rc scan[0,0] scan[0,0] scan factors blocks[at,span] order max sig_base last_base abs_base zero wide big hold ctx count ?
+  bytes.store nnz cell count ?
+  drop count
+  add i i 1
+  jump next
+done:
+  set used i
+  return ok
+end

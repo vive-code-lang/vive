@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../video_cabac_common/lists.vive
+
+# FFmpeg's registered callers provide a fixed-capacity plan for every selected
+# slot, including both possible parities when preparing a field list.
+proc cabac_ref_plan in refs:bytes plan:mutbytes current:word picture:word long:word family:word past?:word count?:word ok = past count err =
+  locals n:word cap:word need:word each:word slots:word remainder:word
+  eq family 0 -> order default
+order: call h264_ref_order refs plan current past count ?
+  return ok
+default: eq family 1 ?
+  lt 0 picture ?
+  le picture 3 ?
+  le long 1 ?
+  bytes.len n refs
+  divmod slots remainder n 5 ?
+  eq remainder 0 ?
+  le slots 32 ?
+  select.eq each picture 3 10 20
+  mul need each slots
+  bytes.len cap plan
+  le need cap ?
+  call h264_ref_default refs plan picture long count ?
+  set past 0
+  return ok
+end

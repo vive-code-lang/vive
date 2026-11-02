@@ -1,0 +1,32 @@
+source = "benchmarks/cases/video_intra_edges/program.vive"
+procedure = "intra_edge_block"
+description = "H.264 filtered 8×8 vertical/horizontal prediction and directional lossless 4×4/8×8 residual addition."
+evidence = "ports/ffmpeg/upstream/h264_pred_filtered_f89.json; ports/ffmpeg/upstream/h264_pred_lossless_f89.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+
+[[cases]]
+name = "h264-intra8-filtered"
+shape = "filter"
+unit = "pixel"
+units_per_call = 64
+probe_calls = 1024
+[[cases]]
+name = "h264-intra4-lossless"
+shape = "add4"
+unit = "pixel"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "h264-intra8-lossless"
+shape = "add8"
+unit = "pixel"
+units_per_call = 64
+probe_calls = 1024
+[[cases]]
+name = "h264-intra8-filtered-lossless"
+shape = "filter-add"
+unit = "pixel"
+units_per_call = 64
+probe_calls = 1024

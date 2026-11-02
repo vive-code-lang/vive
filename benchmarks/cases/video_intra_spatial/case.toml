@@ -1,0 +1,26 @@
+source = "benchmarks/cases/video_intra_spatial/program.vive"
+procedure = "intra_spatial"
+description = "H.264 directional luma 4×4 and planar chroma 4:2:0/4:2:2, using original portable FFmpeg callbacks as the pixel oracle."
+evidence = "ports/ffmpeg/upstream/h264_pred_f89.json; ports/ffmpeg/upstream/h264_pred_chroma_f89.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+"h264-intra.bin" = "benchmarks/cases/video_common/h264-intra.bin"
+[[cases]]
+name = "h264-intra4-directions"
+shape = "directions"
+unit = "pixel"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "h264-intra-chroma420"
+shape = "420"
+unit = "pixel"
+units_per_call = 64
+probe_calls = 1024
+[[cases]]
+name = "h264-intra-chroma422"
+shape = "422"
+unit = "pixel"
+units_per_call = 128
+probe_calls = 1024

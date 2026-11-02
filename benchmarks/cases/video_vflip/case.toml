@@ -1,0 +1,20 @@
+source = "benchmarks/cases/video_vflip/plane.vive"
+procedure = "vflip_bayer"
+description = "Bayer RGGB16 pair reversal at the original 352 and 1920 pixel widths."
+evidence = "64e5a9889:ports/ffmpeg/vflip/linux-x86_64.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+
+[[cases]]
+name = "vflip-bayer-352"
+shape = "352"
+unit = "byte"
+units_per_call = 5632
+probe_calls = 128
+[[cases]]
+name = "vflip-bayer-1920"
+shape = "1920"
+unit = "byte"
+units_per_call = 30720
+probe_calls = 128

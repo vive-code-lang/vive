@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../ports/ffmpeg/vp8/reconstruct.vive
+
+proc vp8_transform_block in image:mutbytes coeff:mutbytes walsh:word dc:word reverse:word written?:word ok = written err =
+  locals n:word pos:word stride:word
+  le walsh 1 ?
+  le dc 1 ?
+  le reverse 1 ?
+  bytes.len n coeff
+  le 32 n ?
+  bytes.len n image
+  eq walsh 1 -> scatter add
+scatter: le 512 n ?
+  call vp8_scatter_dc image coeff dc written ?
+  return ok
+add: le 104 n ?
+  select.eq pos reverse 0 4 100
+  select.eq stride reverse 0 32 0xffffffffffffffe0
+  call vp8_residual_add image coeff pos stride dc written ?
+  return ok
+end

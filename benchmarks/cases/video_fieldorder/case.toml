@@ -1,0 +1,38 @@
+source = "benchmarks/cases/video_fieldorder/program.vive"
+procedure = "fieldorder_slice"
+description = "Gray8 field-order changes over eight full-width lines of the two original rawvideo geometries."
+evidence = "90adf58c2:ports/ffmpeg/fieldorder/linux-x86_64.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+"batches.hpp" = "benchmarks/cases/video_common/batches.hpp"
+[[cases]]
+name = "fieldorder-up352"
+shape = "up352"
+unit = "byte"
+units_per_call = 2816
+probe_calls = 128
+[[cases]]
+name = "fieldorder-down352"
+shape = "down352"
+unit = "byte"
+units_per_call = 2816
+probe_calls = 128
+[[cases]]
+name = "fieldorder-up1920"
+shape = "up1920"
+unit = "byte"
+units_per_call = 15360
+probe_calls = 128
+[[cases]]
+name = "fieldorder-down1920"
+shape = "down1920"
+unit = "byte"
+units_per_call = 15360
+probe_calls = 128
+[[cases]]
+name = "fieldorder-copy352"
+shape = "copy352"
+unit = "byte"
+units_per_call = 2816
+probe_calls = 128

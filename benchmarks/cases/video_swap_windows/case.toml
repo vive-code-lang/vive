@@ -1,0 +1,28 @@
+source = "core/bench/byte-windows/split-at.vive"
+procedure = "swap_adjacent"
+description = "Original adjacent byte-window swap with the public ABI admission on both controls."
+evidence = "ports/ffmpeg/avutil/backptr/results/summary.json"
+cpp_standard = "c++20"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+"split.cpp" = "core/bench/byte-windows/split.cpp"
+"split.rs" = "core/bench/byte-windows/split.rs"
+[[cases]]
+name = "backptr-swap-8"
+shape = "8"
+unit = "exchanged byte pair"
+units_per_call = 8
+probe_calls = 1024
+[[cases]]
+name = "backptr-swap-64"
+shape = "64"
+unit = "exchanged byte pair"
+units_per_call = 64
+probe_calls = 1024
+[[cases]]
+name = "backptr-swap-2048"
+shape = "2048"
+unit = "exchanged byte pair"
+units_per_call = 2048
+probe_calls = 1024

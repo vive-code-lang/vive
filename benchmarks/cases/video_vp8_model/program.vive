@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../video_vp8_common/token_header.vive
+proc vp8_token_model in src:bytes cfg:mutbytes state:word key:word next?:word ok = next err =
+  locals cap:word range:word
+  bytes.len cap cfg
+  le 1184 cap ?
+  le key 1 ?
+  shr range state 8
+  and range range 255
+  lt 0 range ?
+  call vp8_token_header src cfg state key ?
+  set next state
+  return ok
+end

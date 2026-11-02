@@ -1,0 +1,26 @@
+source = "benchmarks/cases/video_vp8_modes/program.vive"
+procedure = "vp8_intra_modes"
+description = "Original key/inter VP8 sixteen-block intra-prediction mode decode."
+evidence = "64e5a9889:ports/ffmpeg/vp8/results/decoder-native-modes-perf-linux.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+"range.hpp" = "benchmarks/cases/video_vp8_common/range.hpp"
+"range.rs" = "benchmarks/cases/video_vp8_common/range.rs"
+"replay.hpp" = "benchmarks/cases/video_vp8_common/entropy_replay.hpp"
+"mode-table.inc" = "benchmarks/cases/video_vp8_common/mode-table.inc"
+"tables.bin" = "benchmarks/cases/video_vp8_common/tables.bin"
+"entropy.bin" = "benchmarks/cases/video_vp8_common/entropy.bin"
+"batches.hpp" = "benchmarks/cases/video_common/batches.hpp"
+[[cases]]
+name = "vp8-modes-key"
+shape = "key"
+unit = "4x4 mode"
+units_per_call = 16
+probe_calls = 1024
+[[cases]]
+name = "vp8-modes-inter"
+shape = "inter"
+unit = "4x4 mode"
+units_per_call = 16
+probe_calls = 1024

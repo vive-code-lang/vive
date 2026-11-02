@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Order one side of the current POC. Comparing sign-biased u32 values gives
+# signed order including streams with negative picture order counts.
+private proc h264_order_side in pocs:bytes order:mutbytes n:word limit:word descending:word used:word ok = err =
+  locals bound:word best:word picked:word i:word at:word value:word
+  set bound limit
+outer:
+  set picked 0
+  select.eq best descending 1 0 0xffffffff
+  set i 0
+scan:
+  eq i n -> found read
+read:
+  shl at i 2
+  bytes.read value pocs at u32le ?
+  xor value value 0x80000000
+  eq descending 1 -> past future
+past:
+  le value bound -> past_best advance
+past_best:
+  le best value -> choose advance
+future:
+  lt bound value -> future_best advance
+future_best:
+  lt value best -> choose advance
+choose:
+  set best value
+  set picked i
+advance:
+  add i i 1
+  jump scan
+found:
+  eq descending 1 -> past_limit future_limit
+past_limit:
+  eq best 0 -> done record
+future_limit:
+  eq best 0xffffffff -> done record
+record:
+  bytes.store order used picked ?
+  add used used 1
+  sub bound best descending
+  jump outer
+done:
+  return ok
+end
+
+# List 0 takes past pictures (descending), then future pictures (ascending).
+# List 1 starts at the returned boundary and wraps once.
+proc h264_ref_order in pocs:bytes order:mutbytes current:word past?:word total?:word ok = past total err =
+  locals extent:word n:word odd:word dir:word bound:word written:word boundary:word
+  bytes.len extent pocs
+  and odd extent 3
+  eq odd 0 ?
+  shr n extent 2
+  le n 32 ?
+  bytes.len extent order
+  le n extent ?
+  and bound current 0xffffffff
+  xor bound bound 0x80000000
+  set dir 1
+  set written 0
+  call h264_order_side pocs order n bound dir written ?
+  set boundary written
+  xor dir dir 1
+  call h264_order_side pocs order n bound dir written ?
+  set past boundary
+  set total written
+  return ok
+end
+
+private proc h264_list_next in refs:bytes slot:word count:word parity:word ok = err =
+  locals at:word flags:word
+scan:
+  eq slot count -> done read
+read:
+  mul at slot 5
+  bytes.load flags refs at ?
+  and flags flags parity
+  eq flags 0 -> advance done
+advance:
+  add slot slot 1
+  jump scan
+done:
+  return ok
+end
+
+# Each descriptor is a reference mask followed by its little-endian frame
+# number. The result identifies a source slot, parity, base ID and final ID.
+private proc h264_list_emit in refs:bytes order:mutbytes slot:word used:word parity:word add_id:word long:word ok = err =
+  locals at:word base:word id:word
+  eq long 1 -> long_id short_id
+long_id:
+  set base slot
+  jump identity
+short_id:
+  mul at slot 5
+  add at at 1
+  bytes.read base refs at u32le ?
+identity:
+  set id base
+  eq parity 3 -> store field_id
+field_id:
+  shl id id 1
+  add id id add_id
+store:
+  mul at used 10
+  bytes.store order at slot ?
+  add at at 1
+  bytes.store order at parity ?
+  add at at 1
+  bytes.write order at u32le base ?
+  add at at 4
+  bytes.write order at u32le id ?
+  add used used 1
+  return ok
+end
+
+proc h264_ref_default in refs:bytes order:mutbytes picture:word long:word used?:word ok = used err =
+  locals bytes:word count:word remain:word primary:word other:word opposite:word one:word zero:word written:word
+  bytes.len bytes refs
+  divmod count remain bytes 5 ?
+  eq remain 0 ?
+  le count 32 ?
+  set one 1
+  set zero 0
+  set primary 0
+  set other 0
+  set written 0
+  xor opposite picture 3
+next:
+  call h264_list_next refs primary count picture ?
+  call h264_list_next refs other count opposite ?
+  eq primary count -> other_test write_primary
+write_primary:
+  call h264_list_emit refs order primary written picture one long ?
+  add primary primary 1
+other_test:
+  eq other count -> finished write_other
+write_other:
+  call h264_list_emit refs order other written opposite zero long ?
+  add other other 1
+finished:
+  lt primary count -> next last_test
+last_test:
+  lt other count -> next done
+done:
+  set used written
+  return ok
+end

@@ -1,0 +1,32 @@
+source = "ports/ffmpeg/transpose/transpose.vive"
+procedure = "transpose_slice"
+description = "An 8- or 17-column slice from the historical FFmpeg transpose frames, including partial tiles and signed strides"
+evidence = "ports/ffmpeg/transpose/BENCHMARK.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+
+[[cases]]
+name = "transpose-u8-edge"
+shape = "u8-edge"
+unit = "pixel"
+units_per_call = 3111
+probe_calls = 128
+[[cases]]
+name = "transpose-rgb24-edge"
+shape = "rgb24-edge"
+unit = "pixel"
+units_per_call = 3111
+probe_calls = 128
+[[cases]]
+name = "transpose-rgba-tile"
+shape = "rgba-tile"
+unit = "pixel"
+units_per_call = 5760
+probe_calls = 128
+[[cases]]
+name = "transpose-rgb48-tile"
+shape = "rgb48-tile"
+unit = "pixel"
+units_per_call = 1464
+probe_calls = 128

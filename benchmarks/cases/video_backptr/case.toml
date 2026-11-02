@@ -1,0 +1,50 @@
+source = "ports/ffmpeg/avutil/backptr/backptr.vive"
+procedure = "av_backptr"
+description = "FFmpeg resident LZ backpointer expansion at measured short-period and growing-prefix shapes"
+evidence = "ports/ffmpeg/avutil/backptr/README.md"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+
+[[cases]]
+name = "backptr-1-128"
+shape = "1x128"
+unit = "output byte"
+units_per_call = 128
+probe_calls = 4096
+[[cases]]
+name = "backptr-2-128"
+shape = "2x128"
+unit = "output byte"
+units_per_call = 128
+probe_calls = 4096
+[[cases]]
+name = "backptr-3-128"
+shape = "3x128"
+unit = "output byte"
+units_per_call = 128
+probe_calls = 4096
+[[cases]]
+name = "backptr-4-128"
+shape = "4x128"
+unit = "output byte"
+units_per_call = 128
+probe_calls = 4096
+[[cases]]
+name = "backptr-17-128"
+shape = "17x128"
+unit = "output byte"
+units_per_call = 128
+probe_calls = 4096
+[[cases]]
+name = "backptr-17-4096"
+shape = "17x4096"
+unit = "output byte"
+units_per_call = 4096
+probe_calls = 4096
+[[cases]]
+name = "backptr-64-4096"
+shape = "64x4096"
+unit = "output byte"
+units_per_call = 4096
+probe_calls = 4096

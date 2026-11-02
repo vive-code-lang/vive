@@ -1,0 +1,14 @@
+source = "ports/ffmpeg/mjpeg/jpegls_golomb/golomb.vive"
+procedure = "jls_regular_decode"
+description = "JPEG-LS regular signed-error decode across the measured Golomb context regimes."
+evidence = "ports/ffmpeg/mjpeg/jpegls_golomb/timing.tsv"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+"mapping.hpp" = "benchmarks/cases/video_common/jls_mapping.hpp"
+[[cases]]
+name = "jls-regular-decode"
+shape = "regular"
+unit = "regular error"
+units_per_call = 1
+probe_calls = 2048

@@ -1,0 +1,20 @@
+source = "benchmarks/cases/video_jls_parameters/program.vive"
+procedure = "jls_scan_parameters"
+description = "Reset and initialize all eleven scalar JPEG-LS scan parameters against the original FFmpeg JLSState."
+evidence = "ports/ffmpeg/mjpeg/jpegls_state/timing.tsv"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+"parameters.tsv" = "benchmarks/cases/video_jls_parameters/parameters.tsv"
+[[cases]]
+name = "jls-parameters-defaults"
+shape = "defaults"
+unit = "scan parameter set"
+units_per_call = 1
+probe_calls = 1024
+[[cases]]
+name = "jls-parameters-overrides"
+shape = "overrides"
+unit = "scan parameter set"
+units_per_call = 1
+probe_calls = 1024

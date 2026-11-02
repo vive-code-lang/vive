@@ -1,0 +1,26 @@
+source = "benchmarks/cases/video_cabac_refs/program.vive"
+procedure = "cabac_ref_plan"
+description = "Archived H.264 B-picture POC ordering and default frame/field reference plans."
+evidence = "90b5795e4:ports/ffmpeg/h264_cabac/reference-throughput/run.json"
+[files]
+"ranges.hpp" = "benchmarks/cases/video_common/ranges.hpp"
+"ranges.rs" = "benchmarks/cases/video_common/ranges.rs"
+"references.bin" = "benchmarks/cases/video_cabac_common/references.bin"
+[[cases]]
+name = "h264-refs-poc"
+shape = "order"
+unit = "reference list"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "h264-refs-frame"
+shape = "frame"
+unit = "reference list"
+units_per_call = 1
+probe_calls = 2048
+[[cases]]
+name = "h264-refs-field"
+shape = "field"
+unit = "reference list"
+units_per_call = 1
+probe_calls = 2048

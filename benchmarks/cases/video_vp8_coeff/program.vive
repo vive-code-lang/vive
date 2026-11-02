@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../video_vp8_common/registered_coeffs.vive
+proc vp8_tokens in src:bytes probs:bytes block:mutbytes high:word count:word code:word first:word context:word dc:word ac:word range?:word progress?:word ok = range progress err =
+  locals n:word rem:word
+  lt 0 high ?
+  le high 255 ?
+  le count 15 ?
+  le code 0xffffffff ?
+  bytes.len n src
+  and rem n 1
+  eq rem 0 ?
+  bytes.len n probs
+  le 528 n ?
+  bytes.len n block
+  le 32 n ?
+  le first 1 ?
+  le context 2 ?
+  le dc 65535 ?
+  le ac 65535 ?
+  call vp8_decode_coefficients src probs block high count code first context dc ac 0 range progress ?
+  return ok
+end

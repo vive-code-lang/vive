@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../video_vp8_common/registered_modes.vive
+proc vp8_intra_modes in src:bytes block:mutbytes top:mutbytes left:mutbytes high:word count:word code:word key:word range?:word progress?:word ok = range progress err =
+  locals n:word rem:word
+  lt 0 high ?
+  le high 255 ?
+  le count 15 ?
+  le code 0xffffffff ?
+  bytes.len n src
+  and rem n 1
+  eq rem 0 ?
+  bytes.len n block
+  le 16 n ?
+  bytes.len n top
+  le 4 n ?
+  bytes.len n left
+  le 4 n ?
+  le key 1 ?
+  call vp8_native_intra4 src block top left high count code key range progress ?
+  return ok
+end

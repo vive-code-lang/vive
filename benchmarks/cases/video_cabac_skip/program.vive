@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../video_cabac_common/bins.vive
+
+proc cabac_skip in src:bytes tables:bytes states:mutbytes low:word range:word pos:word index:word result?:word ok = result err =
+  locals n:word
+  bytes.len n src
+  le 4 n ?
+  le pos n ?
+  bytes.len n tables
+  le 1280 n ?
+  bytes.len n states
+  le 1024 n ?
+  lt index 1024 ?
+  le low 0xffffffff ?
+  call h264_cabac_skip_end src tables states low range pos index 0 result ?
+  return ok
+end
