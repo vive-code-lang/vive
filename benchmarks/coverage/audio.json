@@ -244,7 +244,9 @@
       "nativeC"
     ],
     "studies": [
-      "ffmpeg-command-flac"
+      "ffmpeg-command-flac",
+      "ffmpeg-flac-planner-avcodec",
+      "ffmpeg-flac-planner-original-blocks"
     ]
   },
   {

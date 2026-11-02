@@ -1,0 +1,86 @@
+{
+  "source": {
+    "stock": "FFmpeg 239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "original": "c9dd996663799e97a09eec5ce938ba0c182aa668",
+    "left_only": "original plus af1636529:ports/ffmpeg/results/flac-encode/left-bound.patch",
+    "stereo_intervals": "af16365297bd40a10cc24cfee380168a0bf027d6"
+  },
+  "staged_role_files": {
+    "left_only": 12,
+    "original": 12,
+    "stereo_intervals": 204
+  },
+  "recorded_observations_regraded": 256,
+  "cold_linux_generated_c_against_retained_m5": {
+    "original": {
+      "bytes": 46374,
+      "identical": true
+    },
+    "left_only": {
+      "bytes": 46955,
+      "identical": true
+    },
+    "stereo_intervals": {
+      "bytes": 48330,
+      "identical": true
+    }
+  },
+  "linux_registered_stacks": {
+    "left_only": [
+      "vive_flac_encode_frame",
+      "flac_encode_frame",
+      "ff_encode_encode_cb",
+      "encode_receive_packet_internal",
+      "avcodec_send_frame",
+      "main"
+    ],
+    "original": [
+      "vive_flac_encode_frame",
+      "flac_encode_frame",
+      "ff_encode_encode_cb",
+      "encode_receive_packet_internal",
+      "avcodec_send_frame",
+      "main"
+    ],
+    "stereo_intervals": [
+      "vive_flac_encode_frame",
+      "flac_encode_frame",
+      "ff_encode_encode_cb",
+      "encode_receive_packet_internal",
+      "avcodec_send_frame",
+      "main"
+    ],
+    "stock": [
+      "flac_encode_frame",
+      "ff_encode_encode_cb",
+      "encode_receive_packet_internal",
+      "avcodec_send_frame",
+      "main"
+    ]
+  },
+  "linux_cpu": "Intel Xeon Platinum 8573C",
+  "linux_kernel": "6.2.0-1019-azure",
+  "linux_cpu_number": 92,
+  "linux_sibling_number": 93,
+  "linux_sibling_busy_jiffies": [
+    0,
+    0
+  ],
+  "linux_quick_command_seconds": 0.993,
+  "original_m5_complete_ffmpeg_images": {
+    "source": "f32bd666d:ports/ffmpeg/results/flac-encode/upstream.json",
+    "executable_bytes": {
+      "stock": 1784840,
+      "vive": 1784920
+    },
+    "observation": "stat of the retained stock and checked complete Mach-O FFmpeg programs"
+  },
+  "complete_checked_streams_per_run": 12,
+  "complete_stock_streams_per_run": 4,
+  "capacity_comparison": {
+    "seed": 51807,
+    "pcm_blocks": 450,
+    "capacity_comparisons": 4677,
+    "untouched_refusals": 2882
+  }
+}

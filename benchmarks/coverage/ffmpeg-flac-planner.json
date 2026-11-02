@@ -1,0 +1,65 @@
+[
+  {
+    "id": "ffmpeg-flac-planner-avcodec",
+    "source": "af1636529:ports/ffmpeg/upstream/flac_encode_compare.py, registered clients",
+    "title": "FLAC registered encoder planner intervals",
+    "metrics": [
+      "warmed_avcodec_nanoseconds",
+      "darwin_process_cycles",
+      "encoded_packet_payload_bytes",
+      "paired_median",
+      "paired_p25",
+      "paired_p75"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/flac_planner/products.py",
+      "benchmarks/studies/ffmpeg/flac_planner/observe.py",
+      "af1636529:ports/ffmpeg/upstream/flac_encode_compare.py",
+      "af1636529:ports/ffmpeg/upstream/flac_encode_api.c",
+      "af1636529:ports/ffmpeg/results/flac-encode/planner.json",
+      "af1636529:ports/ffmpeg/results/flac-encode/left-bound.patch",
+      "c9dd99666:ports/ffmpeg/flac_encode.vive"
+    ],
+    "cases": [],
+    "scope": "Four registered PCM16 encoder clients process eight seeded texture frames at each mono/stereo and 256/4096-sample shape. The quick receiver runs two shuffled groups per shape. The original receiver runs sixteen. Independent full-stream decode and untouched capacity-refusal checks precede timing.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/flac_planner/observe.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-flac-planner-original-blocks",
+    "source": "af1636529:ports/ffmpeg/results/flac-encode/planner.json, recorded child intervals",
+    "title": "FLAC original four-role planner observations",
+    "metrics": [
+      "recorded_warmed_avcodec_nanoseconds",
+      "recorded_darwin_process_cycles",
+      "recorded_encoded_packet_payload_bytes",
+      "paired_median",
+      "paired_p25",
+      "paired_p75"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/flac_planner/products.py",
+      "benchmarks/studies/ffmpeg/flac_planner/observe.py",
+      "af1636529:ports/ffmpeg/upstream/flac_encode_compare.py",
+      "af1636529:ports/ffmpeg/upstream/flac_encode_api.c",
+      "af1636529:ports/ffmpeg/results/flac-encode/planner.json",
+      "af1636529:ports/ffmpeg/results/flac-encode/left-bound.patch",
+      "c9dd99666:ports/ffmpeg/flac_encode.vive"
+    ],
+    "cases": [],
+    "scope": "Recomputes the saved M5 report from 64 complete four-role groups and all 256 in-child intervals at the original sample count.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/flac_planner/observe.py",
+        "--recorded"
+      ]
+    }
+  }
+]
