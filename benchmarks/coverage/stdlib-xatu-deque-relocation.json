@@ -1,0 +1,39 @@
+[
+  {
+    "id": "stdlib-xatu-deque-relocation",
+    "source": "affe2628167e4c2b5fbd711057b8f799f30bc305:core/bench/deque-gap/RESULTS.md",
+    "title": "Clang storage outlining for wrapped deque growth and sparse reservation",
+    "metrics": [
+      "complete lifecycle wall and thread ns",
+      "historical group admission and sibling activity",
+      "linked entry and clock offsets",
+      "marked guest instructions",
+      "physical allocations, releases, resizes and 16-byte requests"
+    ],
+    "evidence": [
+      "affe2628167e4c2b5fbd711057b8f799f30bc305:core/bench/deque-gap/results/clang-storage-relocation.tsv",
+      "affe2628167e4c2b5fbd711057b8f799f30bc305:core/bench/deque-gap/reserve_loop.vive",
+      "benchmarks/studies/stdlib/deque_relocation/original.json",
+      "benchmarks/studies/stdlib/deque_relocation/emitted.json.gz",
+      "benchmarks/studies/stdlib/deque_relocation/README.md",
+      "benchmarks/studies/stdlib/deque_relocation/qualification-linux.json",
+      "benchmarks/studies/stdlib/deque_relocation/results-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Runs the wrapped word and owning-pair clients in both original ELF placements and measures the public sparse reserve loop independently. The historical trio uses all six program orders. The selected comparison adds both supplied Core issuers and Rust.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_relocation/run.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/deque_relocation/run.py"
+      ]
+    }
+  }
+]

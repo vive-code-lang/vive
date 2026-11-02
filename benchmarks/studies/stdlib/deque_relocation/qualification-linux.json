@@ -1,0 +1,1806 @@
+{
+  "machine": "Intel Xeon Platinum 8573C, Ubuntu Clang 18.1.3, Rust 1.88.0, glibc 2.39, CPU 56 with sibling 57",
+  "original_emission": {
+    "source_host": "codex-f89-cpu-0",
+    "compiler_pins": {
+      "base": "ee7c677ec20824d5b365b1afe42a7f342002359d",
+      "broad": "60ff081f0bd717791a06f022feb001669b711c2c",
+      "selected": "ad17a9362f2f5eafdc3f068468904a2ec9c7c051"
+    },
+    "issued_c_bytes": 62282,
+    "units": 9,
+    "archived_issuer_bundle_bytes": 37023623
+  },
+  "original_regrade": {
+    "digest_and_admission_checks": 87,
+    "pilots": 12,
+    "measured": 75,
+    "accepted_processes": 72,
+    "admitted_groups": 24,
+    "attempted_groups": 25,
+    "paired": {
+      "wrap_words/clock-first": {
+        "balanced_blocks": 6,
+        "median_ns": {
+          "base": 428433.9525862069,
+          "trial": 265275.0905172414,
+          "cpp": 278587.7543103448
+        },
+        "paired_trial_over": {
+          "base": 0.618940030036656,
+          "cpp": 0.9429571815021839
+        }
+      },
+      "wrap_words/kernel-first": {
+        "balanced_blocks": 6,
+        "median_ns": {
+          "base": 432817.188034188,
+          "trial": 265815.62393162394,
+          "cpp": 279339.4615384615
+        },
+        "paired_trial_over": {
+          "base": 0.6147128239163825,
+          "cpp": 0.9508576458898725
+        }
+      },
+      "wrap_owners/clock-first": {
+        "balanced_blocks": 6,
+        "median_ns": {
+          "base": 2571462.4333333336,
+          "trial": 2265506.466666667,
+          "cpp": 2627918.3
+        },
+        "paired_trial_over": {
+          "base": 0.8810434583644546,
+          "cpp": 0.860106587467558
+        }
+      },
+      "wrap_owners/kernel-first": {
+        "balanced_blocks": 6,
+        "median_ns": {
+          "base": 2585106.466666667,
+          "trial": 2273757.333333333,
+          "cpp": 2667294.2333333334
+        },
+        "paired_trial_over": {
+          "base": 0.878469901487241,
+          "cpp": 0.8645059072964167
+        }
+      }
+    }
+  },
+  "cohorts": [
+    {
+      "label": "bounded-a",
+      "entries": 4096,
+      "elapsed_seconds": 11.893,
+      "functional_histories": 280,
+      "fresh_positions": 35,
+      "pilots": 28,
+      "attempted_groups": 56,
+      "accepted_groups": 56,
+      "measured_processes": 200,
+      "accepted_processes": 200,
+      "positive_sibling_samples": 0,
+      "guest_regions": 28,
+      "allocation_lifetimes": 14
+    },
+    {
+      "label": "bounded-b",
+      "entries": 4096,
+      "elapsed_seconds": 5.741,
+      "functional_histories": 280,
+      "fresh_positions": 35,
+      "pilots": 28,
+      "attempted_groups": 58,
+      "accepted_groups": 56,
+      "measured_processes": 206,
+      "accepted_processes": 200,
+      "positive_sibling_samples": 0,
+      "guest_regions": 0,
+      "allocation_lifetimes": 0
+    },
+    {
+      "label": "original-a",
+      "entries": 65536,
+      "elapsed_seconds": 17.643,
+      "functional_histories": 280,
+      "fresh_positions": 35,
+      "pilots": 28,
+      "attempted_groups": 56,
+      "accepted_groups": 56,
+      "measured_processes": 200,
+      "accepted_processes": 200,
+      "positive_sibling_samples": 0,
+      "guest_regions": 28,
+      "allocation_lifetimes": 14
+    },
+    {
+      "label": "original-b",
+      "entries": 65536,
+      "elapsed_seconds": 10.674,
+      "functional_histories": 280,
+      "fresh_positions": 35,
+      "pilots": 28,
+      "attempted_groups": 56,
+      "accepted_groups": 56,
+      "measured_processes": 200,
+      "accepted_processes": 200,
+      "positive_sibling_samples": 0,
+      "guest_regions": 0,
+      "allocation_lifetimes": 0
+    }
+  ],
+  "clock": [
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 109312.648,
+        "broad": 107674.781,
+        "base": 121687.055
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.98452,
+        "base": 0.88795
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 109609.617,
+        "broad": 106491.586,
+        "base": 121040.203
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.97218,
+        "base": 0.87552
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 13088.521,
+        "broad": 12967.751,
+        "base": 20172.003
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.99124,
+        "base": 0.64338
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 12595.874,
+        "broad": 13158.395,
+        "base": 20177.258
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 1.06271,
+        "base": 0.64975
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 107968.141,
+        "before": 108981.773,
+        "after": 108534.367,
+        "cpp": 109764.258
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 1.0035,
+        "before": 0.99809,
+        "cpp": 0.98589
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 108092.734,
+        "before": 106773.109,
+        "after": 105786.172,
+        "cpp": 109881.039
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 0.97964,
+        "before": 0.99087,
+        "cpp": 0.96839
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 8446.12,
+        "before": 13080.935,
+        "after": 12976.677,
+        "cpp": 11610.077
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 1.54283,
+        "before": 0.99252,
+        "cpp": 1.11437
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 7916.993,
+        "before": 13052.579,
+        "after": 12953.095,
+        "cpp": 13156.263
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 1.62542,
+        "before": 0.9754,
+        "cpp": 0.98596
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 110205.711,
+        "broad": 107174.328,
+        "base": 121066.812
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.97103,
+        "base": 0.88563
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 108386.625,
+        "broad": 106462.852,
+        "base": 121582.727
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.97646,
+        "base": 0.87327
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 12368.395,
+        "broad": 13263.586,
+        "base": 20648.156
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 1.08571,
+        "base": 0.63342
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 12435.246,
+        "broad": 13044.285,
+        "base": 20184.026
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 1.04867,
+        "base": 0.64623
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 109356.789,
+        "after": 108131.891,
+        "cpp": 110858.156,
+        "rust": 108142.617
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 0.99015,
+        "cpp": 0.97756,
+        "rust": 0.99651
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 106847.266,
+        "after": 106935.992,
+        "cpp": 108767.234,
+        "rust": 108913.055
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 1.00306,
+        "cpp": 0.98027,
+        "rust": 0.98113
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 12952.299,
+        "after": 13018.895,
+        "cpp": 11105.176,
+        "rust": 8375.728
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 1.00259,
+        "cpp": 1.16435,
+        "rust": 1.54995
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "bounded",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 13129.592,
+        "after": 13472.766,
+        "cpp": 12887.259,
+        "rust": 7926.781
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 1.00752,
+        "cpp": 1.04328,
+        "rust": 1.71445
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 2116147.9,
+        "broad": 1807699.5,
+        "base": 2035590.733
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.85403,
+        "base": 0.88816
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 2117110.167,
+        "broad": 1778911.4,
+        "base": 2033582.767
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.84185,
+        "base": 0.87418
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 230962.431,
+        "broad": 218396.5,
+        "base": 334135.828
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.94629,
+        "base": 0.65315
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 242763.603,
+        "broad": 216401.051,
+        "base": 333559.244
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.88465,
+        "base": 0.64743
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 1803338.1,
+        "before": 1795935.2,
+        "after": 1795584.9,
+        "cpp": 2122175.633
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 0.99914,
+        "before": 0.99939,
+        "cpp": 0.84674
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 1820283.667,
+        "before": 1773835.433,
+        "after": 1779982.133,
+        "cpp": 2125483.8
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 0.97812,
+        "before": 1.00388,
+        "cpp": 0.83689
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 149381.491,
+        "before": 217237.987,
+        "after": 217089.388,
+        "cpp": 230272.022
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 1.44944,
+        "before": 0.99228,
+        "cpp": 0.93973
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "a",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "rust": 143833.607,
+        "before": 221185.859,
+        "after": 216791.825,
+        "cpp": 242827.637
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "rust": 1.50603,
+        "before": 0.98212,
+        "cpp": 0.89262
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 2279368.533,
+        "broad": 2057463.367,
+        "base": 2208823.867
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.85776,
+        "base": 0.88808
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 2368827.4,
+        "broad": 1967524.3,
+        "base": 2257839.633
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.8382,
+        "base": 0.87312
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 230007.672,
+        "broad": 211831.746,
+        "base": 333387.578
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.91076,
+        "base": 0.63585
+      }
+    },
+    {
+      "cohort": "historical",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 6,
+      "median_ns_per_lifetime": {
+        "cpp": 245770.051,
+        "broad": 219775.692,
+        "base": 333553.068
+      },
+      "paired_subject": "broad",
+      "paired_vs": {
+        "cpp": 0.89836,
+        "base": 0.65745
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 1799578.533,
+        "after": 1800454.3,
+        "cpp": 2134944.233,
+        "rust": 1795140.967
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 0.9994,
+        "cpp": 0.84301,
+        "rust": 1.00122
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 1779179.767,
+        "after": 1776283.967,
+        "cpp": 2134062.067,
+        "rust": 1812550.5
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 1.00191,
+        "cpp": 0.83324,
+        "rust": 0.98101
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 216032.591,
+        "after": 211423.039,
+        "cpp": 229507.612,
+        "rust": 149720.073
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 0.99682,
+        "cpp": 0.92091,
+        "rust": 1.40285
+      }
+    },
+    {
+      "cohort": "selected",
+      "profile": "original",
+      "seed": "b",
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "groups": 8,
+      "median_ns_per_lifetime": {
+        "before": 214207.312,
+        "after": 220208.111,
+        "cpp": 243023.628,
+        "rust": 143233.09
+      },
+      "paired_subject": "after",
+      "paired_vs": {
+        "before": 1.01558,
+        "cpp": 0.90759,
+        "rust": 1.53348
+      }
+    }
+  ],
+  "resources": {
+    "bounded": {
+      "guest": [
+        {
+          "role": "base",
+          "kind": "wrap_words",
+          "n": 4096,
+          "mode": 2,
+          "ir": 448054,
+          "digest": 737893597538322432
+        },
+        {
+          "role": "base",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "mode": 2,
+          "ir": 1874114,
+          "digest": 16285958098628317274
+        },
+        {
+          "role": "base",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 0,
+          "ir": 109027,
+          "digest": 14261124400738335417
+        },
+        {
+          "role": "base",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 1,
+          "ir": 118995,
+          "digest": 5584128143045628598
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_words",
+          "n": 4096,
+          "mode": 2,
+          "ir": 290357,
+          "digest": 737893597538322432
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "mode": 2,
+          "ir": 1736911,
+          "digest": 16285958098628317274
+        },
+        {
+          "role": "broad",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 0,
+          "ir": 157928,
+          "digest": 14261124400738335417
+        },
+        {
+          "role": "broad",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 1,
+          "ir": 194351,
+          "digest": 5584128143045628598
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_words",
+          "n": 4096,
+          "mode": 2,
+          "ir": 290357,
+          "digest": 737893597538322432
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "mode": 2,
+          "ir": 1736911,
+          "digest": 16285958098628317274
+        },
+        {
+          "role": "selected",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 0,
+          "ir": 109027,
+          "digest": 14261124400738335417
+        },
+        {
+          "role": "selected",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 1,
+          "ir": 118995,
+          "digest": 5584128143045628598
+        },
+        {
+          "role": "before",
+          "kind": "wrap_words",
+          "n": 4096,
+          "mode": 2,
+          "ir": 290357,
+          "digest": 737893597538322432
+        },
+        {
+          "role": "before",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "mode": 2,
+          "ir": 1736911,
+          "digest": 16285958098628317274
+        },
+        {
+          "role": "before",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 0,
+          "ir": 109027,
+          "digest": 14261124400738335417
+        },
+        {
+          "role": "before",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 1,
+          "ir": 118995,
+          "digest": 5584128143045628598
+        },
+        {
+          "role": "after",
+          "kind": "wrap_words",
+          "n": 4096,
+          "mode": 2,
+          "ir": 290357,
+          "digest": 737893597538322432
+        },
+        {
+          "role": "after",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "mode": 2,
+          "ir": 1736911,
+          "digest": 16285958098628317274
+        },
+        {
+          "role": "after",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 0,
+          "ir": 109027,
+          "digest": 14261124400738335417
+        },
+        {
+          "role": "after",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 1,
+          "ir": 118995,
+          "digest": 5584128143045628598
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_words",
+          "n": 4096,
+          "mode": 2,
+          "ir": 204136,
+          "digest": 737893597538322432
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "mode": 2,
+          "ir": 1972091,
+          "digest": 16285958098628317274
+        },
+        {
+          "role": "cpp",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 0,
+          "ir": 129840,
+          "digest": 14261124400738335417
+        },
+        {
+          "role": "cpp",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 1,
+          "ir": 135511,
+          "digest": 5584128143045628598
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_words",
+          "n": 4096,
+          "mode": 2,
+          "ir": 204646,
+          "digest": 737893597538322432
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "mode": 2,
+          "ir": 1694720,
+          "digest": 16285958098628317274
+        },
+        {
+          "role": "rust",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 0,
+          "ir": 127539,
+          "digest": 14261124400738335417
+        },
+        {
+          "role": "rust",
+          "kind": "reserve_loop",
+          "n": 4096,
+          "mode": 1,
+          "ir": 133108,
+          "digest": 5584128143045628598
+        }
+      ],
+      "allocation": [
+        {
+          "role": "base",
+          "kind": "wrap_words",
+          "n": 4096,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "base",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "malloc": 4098,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 4098,
+          "resizes": 1,
+          "requests_of_16_bytes": 4097
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_words",
+          "n": 4096,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "malloc": 4098,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 4098,
+          "resizes": 1,
+          "requests_of_16_bytes": 4097
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_words",
+          "n": 4096,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "malloc": 4098,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 4098,
+          "resizes": 1,
+          "requests_of_16_bytes": 4097
+        },
+        {
+          "role": "before",
+          "kind": "wrap_words",
+          "n": 4096,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "before",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "malloc": 4098,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 4098,
+          "resizes": 1,
+          "requests_of_16_bytes": 4097
+        },
+        {
+          "role": "after",
+          "kind": "wrap_words",
+          "n": 4096,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "after",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "malloc": 4098,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 4098,
+          "resizes": 1,
+          "requests_of_16_bytes": 4097
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_words",
+          "n": 4096,
+          "malloc": 102,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 102,
+          "resizes": 0,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "malloc": 4397,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 4397,
+          "resizes": 0,
+          "requests_of_16_bytes": 4097
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_words",
+          "n": 4096,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_owners",
+          "n": 4096,
+          "malloc": 4098,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 4098,
+          "resizes": 1,
+          "requests_of_16_bytes": 4097
+        }
+      ],
+      "issuer_products": [
+        {
+          "kind": "wrap_words",
+          "layout": "clock-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "wrap_words",
+          "layout": "kernel-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "wrap_owners",
+          "layout": "clock-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "wrap_owners",
+          "layout": "kernel-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "reserve_loop",
+          "layout": "clock-first",
+          "elf_equal": true
+        }
+      ]
+    },
+    "original": {
+      "guest": [
+        {
+          "role": "base",
+          "kind": "wrap_words",
+          "n": 65536,
+          "mode": 2,
+          "ir": 7250998,
+          "digest": 7566248133318443008
+        },
+        {
+          "role": "base",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "mode": 2,
+          "ir": 28945827,
+          "digest": 11625394288471375962
+        },
+        {
+          "role": "base",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 0,
+          "ir": 1714147,
+          "digest": 14204277086543120953
+        },
+        {
+          "role": "base",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 1,
+          "ir": 2127213,
+          "digest": 6255082286412407446
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_words",
+          "n": 65536,
+          "mode": 2,
+          "ir": 4727861,
+          "digest": 7566248133318443008
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "mode": 2,
+          "ir": 26750384,
+          "digest": 11625394288471375962
+        },
+        {
+          "role": "broad",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 0,
+          "ir": 2496488,
+          "digest": 14204277086543120953
+        },
+        {
+          "role": "broad",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 1,
+          "ir": 3307769,
+          "digest": 6255082286412407446
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_words",
+          "n": 65536,
+          "mode": 2,
+          "ir": 4727861,
+          "digest": 7566248133318443008
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "mode": 2,
+          "ir": 26750384,
+          "digest": 11625394288471375962
+        },
+        {
+          "role": "selected",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 0,
+          "ir": 1714147,
+          "digest": 14204277086543120953
+        },
+        {
+          "role": "selected",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 1,
+          "ir": 2127213,
+          "digest": 6255082286412407446
+        },
+        {
+          "role": "before",
+          "kind": "wrap_words",
+          "n": 65536,
+          "mode": 2,
+          "ir": 4727861,
+          "digest": 7566248133318443008
+        },
+        {
+          "role": "before",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "mode": 2,
+          "ir": 26750384,
+          "digest": 11625394288471375962
+        },
+        {
+          "role": "before",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 0,
+          "ir": 1714147,
+          "digest": 14204277086543120953
+        },
+        {
+          "role": "before",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 1,
+          "ir": 2127213,
+          "digest": 6255082286412407446
+        },
+        {
+          "role": "after",
+          "kind": "wrap_words",
+          "n": 65536,
+          "mode": 2,
+          "ir": 4727861,
+          "digest": 7566248133318443008
+        },
+        {
+          "role": "after",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "mode": 2,
+          "ir": 26750384,
+          "digest": 11625394288471375962
+        },
+        {
+          "role": "after",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 0,
+          "ir": 1714147,
+          "digest": 14204277086543120953
+        },
+        {
+          "role": "after",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 1,
+          "ir": 2127213,
+          "digest": 6255082286412407446
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_words",
+          "n": 65536,
+          "mode": 2,
+          "ir": 3255283,
+          "digest": 7566248133318443008
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "mode": 2,
+          "ir": 31569328,
+          "digest": 11625394288471375962
+        },
+        {
+          "role": "cpp",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 0,
+          "ir": 2070960,
+          "digest": 14204277086543120953
+        },
+        {
+          "role": "cpp",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 1,
+          "ir": 2243450,
+          "digest": 6255082286412407446
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_words",
+          "n": 65536,
+          "mode": 2,
+          "ir": 3238273,
+          "digest": 7566248133318443008
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "mode": 2,
+          "ir": 26022666,
+          "digest": 11625394288471375962
+        },
+        {
+          "role": "rust",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 0,
+          "ir": 2007219,
+          "digest": 14204277086543120953
+        },
+        {
+          "role": "rust",
+          "kind": "reserve_loop",
+          "n": 65536,
+          "mode": 1,
+          "ir": 2177574,
+          "digest": 6255082286412407446
+        }
+      ],
+      "allocation": [
+        {
+          "role": "base",
+          "kind": "wrap_words",
+          "n": 65536,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "base",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "malloc": 65538,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 65538,
+          "resizes": 1,
+          "requests_of_16_bytes": 65537
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_words",
+          "n": 65536,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "broad",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "malloc": 65538,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 65538,
+          "resizes": 1,
+          "requests_of_16_bytes": 65537
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_words",
+          "n": 65536,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "selected",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "malloc": 65538,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 65538,
+          "resizes": 1,
+          "requests_of_16_bytes": 65537
+        },
+        {
+          "role": "before",
+          "kind": "wrap_words",
+          "n": 65536,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "before",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "malloc": 65538,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 65538,
+          "resizes": 1,
+          "requests_of_16_bytes": 65537
+        },
+        {
+          "role": "after",
+          "kind": "wrap_words",
+          "n": 65536,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "after",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "malloc": 65538,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 65538,
+          "resizes": 1,
+          "requests_of_16_bytes": 65537
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_words",
+          "n": 65536,
+          "malloc": 1546,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1546,
+          "resizes": 0,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "cpp",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "malloc": 70230,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 70230,
+          "resizes": 0,
+          "requests_of_16_bytes": 65537
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_words",
+          "n": 65536,
+          "malloc": 1,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 1,
+          "resizes": 1,
+          "requests_of_16_bytes": 0
+        },
+        {
+          "role": "rust",
+          "kind": "wrap_owners",
+          "n": 65536,
+          "malloc": 65538,
+          "calloc": 0,
+          "realloc_null": 0,
+          "frees": 65538,
+          "resizes": 1,
+          "requests_of_16_bytes": 65537
+        }
+      ],
+      "issuer_products": [
+        {
+          "kind": "wrap_words",
+          "layout": "clock-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "wrap_words",
+          "layout": "kernel-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "wrap_owners",
+          "layout": "clock-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "wrap_owners",
+          "layout": "kernel-first",
+          "elf_equal": true
+        },
+        {
+          "kind": "reserve_loop",
+          "layout": "clock-first",
+          "elf_equal": true
+        }
+      ]
+    }
+  },
+  "original_counter_comparisons": [
+    {
+      "role": "base",
+      "kind": "wrap_words",
+      "mode": 2,
+      "archived": 7255328,
+      "fresh": 7250998,
+      "delta": -4330
+    },
+    {
+      "role": "base",
+      "kind": "wrap_owners",
+      "mode": 2,
+      "archived": 28950157,
+      "fresh": 28945827,
+      "delta": -4330
+    },
+    {
+      "role": "base",
+      "kind": "reserve_loop",
+      "mode": 0,
+      "archived": 1715528,
+      "fresh": 1714147,
+      "delta": -1381
+    },
+    {
+      "role": "base",
+      "kind": "reserve_loop",
+      "mode": 1,
+      "archived": 2130688,
+      "fresh": 2127213,
+      "delta": -3475
+    },
+    {
+      "role": "broad",
+      "kind": "wrap_words",
+      "mode": 2,
+      "archived": 4732191,
+      "fresh": 4727861,
+      "delta": -4330
+    },
+    {
+      "role": "broad",
+      "kind": "wrap_owners",
+      "mode": 2,
+      "archived": 26754714,
+      "fresh": 26750384,
+      "delta": -4330
+    },
+    {
+      "role": "broad",
+      "kind": "reserve_loop",
+      "mode": 0,
+      "archived": 2497869,
+      "fresh": 2496488,
+      "delta": -1381
+    },
+    {
+      "role": "broad",
+      "kind": "reserve_loop",
+      "mode": 1,
+      "archived": 3311244,
+      "fresh": 3307769,
+      "delta": -3475
+    },
+    {
+      "role": "selected",
+      "kind": "reserve_loop",
+      "mode": 0,
+      "archived": 1715528,
+      "fresh": 1714147,
+      "delta": -1381
+    },
+    {
+      "role": "selected",
+      "kind": "reserve_loop",
+      "mode": 1,
+      "archived": 2130688,
+      "fresh": 2127213,
+      "delta": -3475
+    },
+    {
+      "role": "cpp",
+      "kind": "wrap_words",
+      "mode": 2,
+      "archived": 3258405,
+      "fresh": 3255283,
+      "delta": -3122
+    },
+    {
+      "role": "cpp",
+      "kind": "wrap_owners",
+      "mode": 2,
+      "archived": 31572450,
+      "fresh": 31569328,
+      "delta": -3122
+    }
+  ],
+  "original_wrapped_product_pairs": [
+    {
+      "kind": "wrap_words",
+      "layout": "clock-first",
+      "original_broad_and_final_elf_equal": true
+    },
+    {
+      "kind": "wrap_words",
+      "layout": "kernel-first",
+      "original_broad_and_final_elf_equal": true
+    },
+    {
+      "kind": "wrap_owners",
+      "layout": "clock-first",
+      "original_broad_and_final_elf_equal": true
+    },
+    {
+      "kind": "wrap_owners",
+      "layout": "kernel-first",
+      "original_broad_and_final_elf_equal": true
+    }
+  ],
+  "original_sparse_base_and_final_elf_equal": true,
+  "limitations": [
+    "The original 87-row TSV has 12 pilot and 75 full process records. The fresh selected cohort adds Rust and the supplied pre/post issuers independently.",
+    "The historical native instruction table reports inclusive calls. The public sparse-gaps source is distinct from the initial exploratory four observations.",
+    "ELF addresses are link-time virtual offsets within each fresh executable. Runtime ASLR load addresses are outside this receiver.",
+    "Unsetting LD_BIND_NOW reduces the absolute differences to 27\u2013228 guest instructions across all 12 source-sized archived counters. Historical-to-trial count differences reproduce exactly within each corresponding wrapped or sparse implementation. The original raw profile attribution is unavailable for the residual."
+  ],
+  "binding_control": [
+    {
+      "kind": "wrap_words",
+      "role": "base",
+      "mode": 2,
+      "archived": 7255328,
+      "eager": 7250998,
+      "lazy": 7255100,
+      "lazy_delta": -228
+    },
+    {
+      "kind": "wrap_owners",
+      "role": "base",
+      "mode": 2,
+      "archived": 28950157,
+      "eager": 28945827,
+      "lazy": 28949929,
+      "lazy_delta": -228
+    },
+    {
+      "kind": "reserve_loop",
+      "role": "base",
+      "mode": 0,
+      "archived": 1715528,
+      "eager": 1714147,
+      "lazy": 1715497,
+      "lazy_delta": -31
+    },
+    {
+      "kind": "reserve_loop",
+      "role": "base",
+      "mode": 1,
+      "archived": 2130688,
+      "eager": 2127213,
+      "lazy": 2130610,
+      "lazy_delta": -78
+    },
+    {
+      "kind": "wrap_words",
+      "role": "broad",
+      "mode": 2,
+      "archived": 4732191,
+      "eager": 4727861,
+      "lazy": 4731963,
+      "lazy_delta": -228
+    },
+    {
+      "kind": "wrap_owners",
+      "role": "broad",
+      "mode": 2,
+      "archived": 26754714,
+      "eager": 26750384,
+      "lazy": 26754486,
+      "lazy_delta": -228
+    },
+    {
+      "kind": "reserve_loop",
+      "role": "broad",
+      "mode": 0,
+      "archived": 2497869,
+      "eager": 2496488,
+      "lazy": 2497838,
+      "lazy_delta": -31
+    },
+    {
+      "kind": "reserve_loop",
+      "role": "broad",
+      "mode": 1,
+      "archived": 3311244,
+      "eager": 3307769,
+      "lazy": 3311166,
+      "lazy_delta": -78
+    },
+    {
+      "kind": "reserve_loop",
+      "role": "selected",
+      "mode": 0,
+      "archived": 1715528,
+      "eager": 1714147,
+      "lazy": 1715497,
+      "lazy_delta": -31
+    },
+    {
+      "kind": "reserve_loop",
+      "role": "selected",
+      "mode": 1,
+      "archived": 2130688,
+      "eager": 2127213,
+      "lazy": 2130610,
+      "lazy_delta": -78
+    },
+    {
+      "kind": "wrap_words",
+      "role": "cpp",
+      "mode": 2,
+      "archived": 3258405,
+      "eager": 3255283,
+      "lazy": 3258378,
+      "lazy_delta": -27
+    },
+    {
+      "kind": "wrap_owners",
+      "role": "cpp",
+      "mode": 2,
+      "archived": 31572450,
+      "eager": 31569328,
+      "lazy": 31572423,
+      "lazy_delta": -27
+    }
+  ],
+  "issue": "https://github.com/vive-code-lang/vive/issues/102"
+}
