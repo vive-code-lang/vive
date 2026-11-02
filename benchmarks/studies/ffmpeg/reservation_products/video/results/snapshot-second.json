@@ -1,0 +1,8 @@
+{
+  "families": 5,
+  "cohorts": 10,
+  "jobs": 128,
+  "observations": 3872,
+  "admitted_groups": 1024,
+  "rejected_groups": 1
+}
