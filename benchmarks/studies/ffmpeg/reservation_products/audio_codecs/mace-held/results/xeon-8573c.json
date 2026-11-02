@@ -1,0 +1,305 @@
+{
+  "receiver": "mace-held",
+  "measured": "2026-11-02",
+  "platform": "Intel Xeon Platinum 8573C, Linux x86_64, Clang 18",
+  "cpu": 79,
+  "ffmpeg": [
+    "8.1.1 official release",
+    "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  ],
+  "runs": {
+    "default": {
+      "cpu": 79,
+      "elapsed_seconds": 2.443,
+      "warmups": 0,
+      "jobs": [
+        {
+          "name": "official-mac3-mono",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 1,
+          "qualified_bytes": {
+            "native": 1172524,
+            "signed": 1172524,
+            "byte": 1172524,
+            "single": 1172524,
+            "reflect": 1172524
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 29087019
+            },
+            "signed": {
+              "guest_instructions": 34305983
+            },
+            "byte": {
+              "guest_instructions": 42683401
+            },
+            "single": {
+              "guest_instructions": 31894440
+            },
+            "reflect": {
+              "guest_instructions": 30931187
+            }
+          }
+        }
+      ]
+    },
+    "full": {
+      "cpu": 79,
+      "elapsed_seconds": 36.622,
+      "warmups": 0,
+      "jobs": [
+        {
+          "name": "official-mac3-mono",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 1172524,
+            "signed": 1172524,
+            "byte": 1172524,
+            "single": 1172524,
+            "reflect": 1172524
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 29087019
+            },
+            "signed": {
+              "guest_instructions": 34305983
+            },
+            "byte": {
+              "guest_instructions": 42683401
+            },
+            "single": {
+              "guest_instructions": 31894440
+            },
+            "reflect": {
+              "guest_instructions": 30931187
+            }
+          }
+        },
+        {
+          "name": "official-mac3-stereo",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 2331160,
+            "signed": 2331160,
+            "byte": 2331160,
+            "single": 2331160,
+            "reflect": 2331160
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 56295849
+            },
+            "signed": {
+              "guest_instructions": 66724495
+            },
+            "byte": {
+              "guest_instructions": 83479595
+            },
+            "single": {
+              "guest_instructions": 61901374
+            },
+            "reflect": {
+              "guest_instructions": 59974868
+            }
+          }
+        },
+        {
+          "name": "official-mac6-mono",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 1172524,
+            "signed": 1172524,
+            "byte": 1172524,
+            "single": 1172524,
+            "reflect": 1172524
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 25431834
+            },
+            "signed": {
+              "guest_instructions": 28279562
+            },
+            "byte": {
+              "guest_instructions": 27636428
+            },
+            "single": {
+              "guest_instructions": 28077622
+            },
+            "reflect": {
+              "guest_instructions": 26938193
+            }
+          }
+        },
+        {
+          "name": "official-mac6-stereo",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 2331160,
+            "signed": 2331160,
+            "byte": 2331160,
+            "single": 2331160,
+            "reflect": 2331160
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 48990790
+            },
+            "signed": {
+              "guest_instructions": 54667832
+            },
+            "byte": {
+              "guest_instructions": 53380938
+            },
+            "single": {
+              "guest_instructions": 54264757
+            },
+            "reflect": {
+              "guest_instructions": 51985565
+            }
+          }
+        },
+        {
+          "name": "git-mac3-mono",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 1172524,
+            "signed": 1172524,
+            "byte": 1172524,
+            "single": 1172524,
+            "reflect": 1172524
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 29087019
+            },
+            "signed": {
+              "guest_instructions": 34305983
+            },
+            "byte": {
+              "guest_instructions": 42683401
+            },
+            "single": {
+              "guest_instructions": 31894440
+            },
+            "reflect": {
+              "guest_instructions": 30931187
+            }
+          }
+        },
+        {
+          "name": "git-mac3-stereo",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 2331160,
+            "signed": 2331160,
+            "byte": 2331160,
+            "single": 2331160,
+            "reflect": 2331160
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 56295849
+            },
+            "signed": {
+              "guest_instructions": 66724495
+            },
+            "byte": {
+              "guest_instructions": 83479595
+            },
+            "single": {
+              "guest_instructions": 61901374
+            },
+            "reflect": {
+              "guest_instructions": 59974868
+            }
+          }
+        },
+        {
+          "name": "git-mac6-mono",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 1172524,
+            "signed": 1172524,
+            "byte": 1172524,
+            "single": 1172524,
+            "reflect": 1172524
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 25431834
+            },
+            "signed": {
+              "guest_instructions": 28279562
+            },
+            "byte": {
+              "guest_instructions": 27636428
+            },
+            "single": {
+              "guest_instructions": 28077622
+            },
+            "reflect": {
+              "guest_instructions": 26938193
+            }
+          }
+        },
+        {
+          "name": "git-mac6-stereo",
+          "units": 577,
+          "unit": "decoded frame",
+          "reference": "native",
+          "rounds": 2,
+          "qualified_bytes": {
+            "native": 2331160,
+            "signed": 2331160,
+            "byte": 2331160,
+            "single": 2331160,
+            "reflect": 2331160
+          },
+          "arms": {
+            "native": {
+              "guest_instructions": 48990790
+            },
+            "signed": {
+              "guest_instructions": 54667832
+            },
+            "byte": {
+              "guest_instructions": 53380938
+            },
+            "single": {
+              "guest_instructions": 54264757
+            },
+            "reflect": {
+              "guest_instructions": 51985565
+            }
+          }
+        }
+      ]
+    }
+  }
+}

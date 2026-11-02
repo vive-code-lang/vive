@@ -1,0 +1,28 @@
+[
+  {
+    "id": "ffmpeg-port-mace-held",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/mace-held/study.json",
+    "title": "MACE3/MACE6 held-frame AVCodec instruction cost",
+    "metrics": [
+      "guest_instructions",
+      "decoded_pcm_and_retained_frame_bytes",
+      "decoded_frames",
+      "samples_per_channel"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/mace-held/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/mace-held/historical-ir.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/mace-held/results/xeon-8573c.json"
+    ],
+    "cases": [],
+    "scope": "Count guest instructions only around each public AVCodec send/receive call, decoding complete original mono and stereo FATE QuickTime movies and retaining a cloned AVFrame. The five historical providers are native C, the shared signed word implementation, the first byte specialization, the single MACE3 call site and the reflected signed index. FFmpeg process startup, input demux and witness I/O sit outside the marked region.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-mace-held"
+      ]
+    }
+  }
+]

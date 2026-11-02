@@ -1,0 +1,184 @@
+{
+  "id": "mace-held",
+  "title": "MACE3/MACE6 held-frame AVCodec instruction cost",
+  "scope": "Count guest instructions only around each public AVCodec send/receive call, decoding complete original mono and stereo FATE QuickTime movies and retaining a cloned AVFrame. The five historical providers are native C, the shared signed word implementation, the first byte specialization, the single MACE3 call site and the reflected signed index. FFmpeg process startup, input demux and witness I/O sit outside the marked region.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "sources": {
+    "signed": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "6370c00742ddbff6cf9b8d631a70ef400e2ca5fb",
+      "directory": "signed",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/mace/build.py",
+        "ports/ffmpeg/mace/decode.vive",
+        "ports/ffmpeg/mace/ffmpeg.patch",
+        "ports/ffmpeg/mace/mace.h",
+        "ports/ffmpeg/mace/mace_adapter.h",
+        "ports/ffmpeg/upstream/build.py"
+      ]
+    },
+    "byte": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "438cacadcc5d9f05c60d4833ffd5e1474a03ee4e",
+      "directory": "byte",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/mace/build.py",
+        "ports/ffmpeg/mace/decode.vive",
+        "ports/ffmpeg/mace/ffmpeg.patch",
+        "ports/ffmpeg/mace/mace.h",
+        "ports/ffmpeg/mace/mace_adapter.h",
+        "ports/ffmpeg/upstream/build.py"
+      ]
+    },
+    "single": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "e419a346ba80325567e6348125510bf4ea930b57",
+      "directory": "single",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/mace/build.py",
+        "ports/ffmpeg/mace/decode.vive",
+        "ports/ffmpeg/mace/ffmpeg.patch",
+        "ports/ffmpeg/mace/mace.h",
+        "ports/ffmpeg/mace/mace_adapter.h",
+        "ports/ffmpeg/upstream/build.py"
+      ]
+    },
+    "reflect": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "b230ceea79cc70918445f762bcef644ad10950fa",
+      "directory": "reflect",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/mace/build.py",
+        "ports/ffmpeg/mace/decode.vive",
+        "ports/ffmpeg/mace/ffmpeg.patch",
+        "ports/ffmpeg/mace/mace.h",
+        "ports/ffmpeg/mace/mace_adapter.h",
+        "ports/ffmpeg/upstream/build.py"
+      ]
+    },
+    "compiler": {
+      "issuer": "6370c007"
+    }
+  },
+  "configure": {
+    "stock": [
+      "--disable-everything",
+      "--disable-autodetect",
+      "--disable-network",
+      "--disable-doc",
+      "--disable-debug",
+      "--disable-ffplay",
+      "--enable-ffprobe",
+      "--enable-ffmpeg",
+      "--enable-protocol=file,pipe",
+      "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le",
+      "--enable-filter=scale,format,anull,null",
+      "--enable-demuxer=mov",
+      "--enable-decoder=mace3,mace6,pcm_s16le",
+      "--enable-muxer=pcm_s16le,framemd5",
+      "--enable-filter=aresample,aformat"
+    ]
+  },
+  "ffmpeg_patches": {},
+  "arms": {
+    "official-native": "official/native/held",
+    "official-signed": "official/signed/held",
+    "official-byte": "official/byte/held",
+    "official-single": "official/single/held",
+    "official-reflect": "official/reflect/held",
+    "git-native": "git/native/held",
+    "git-signed": "git/signed/held",
+    "git-byte": "git/byte/held",
+    "git-single": "git/single/held",
+    "git-reflect": "git/reflect/held"
+  },
+  "fixtures": [
+    {
+      "case": "mac3-mono",
+      "file": "surge-1-8-MAC3.mov",
+      "channels": 1,
+      "mode": 3,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-1-8-MAC3.mov",
+      "bytes": 194233,
+      "sha256": "08572e5c2ad094ee2c3fb0473c971617d5f61f78c75047e5e64ccd3b74e46eac",
+      "held_sha256": "b42821d7fe4db01f9d070bfc7adce9e65a76c3a67f52354aff869fe1e507d11f"
+    },
+    {
+      "case": "mac3-stereo",
+      "file": "surge-2-8-MAC3.mov",
+      "channels": 2,
+      "mode": 3,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-2-8-MAC3.mov",
+      "bytes": 386999,
+      "sha256": "add63c0b102f9160734c5a0a46c5055a91fa662eec8946725ad7c87fa93dd13a",
+      "held_sha256": "47f0fa3af7fb18e37d7bb587e9d09313192db6a8a77e056033a05865c463d7b9"
+    },
+    {
+      "case": "mac6-mono",
+      "file": "surge-1-8-MAC6.mov",
+      "channels": 1,
+      "mode": 6,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-1-8-MAC6.mov",
+      "bytes": 97850,
+      "sha256": "c4c61708d6fb7c8b4812ed4499d48669dd2d6aafd0fcaab009e8badb48f24281",
+      "held_sha256": "2e37b78fd01b20a054da474ba3693544b605a252497aae1a579663b31cc731fe"
+    },
+    {
+      "case": "mac6-stereo",
+      "file": "surge-2-8-MAC6.mov",
+      "channels": 2,
+      "mode": 6,
+      "url": "https://fate-suite.ffmpeg.org/qt-surge-suite/surge-2-8-MAC6.mov",
+      "bytes": 194233,
+      "sha256": "a66e4d3c772ce336f08ce542d52fe4c7664bcba0e0e2d0575d13278c536c56e2",
+      "held_sha256": "35bb60ff79459de8b2a31f5803c1392a8937c4abf89d4edc16d9272d2f4a7b89"
+    }
+  ],
+  "default_jobs": [
+    "official-mac3-mono"
+  ],
+  "providers": [
+    "signed",
+    "byte",
+    "single",
+    "reflect"
+  ],
+  "compiler": "compiler"
+}

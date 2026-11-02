@@ -1,0 +1,29 @@
+{
+  "family": "mace-held",
+  "jobs": 8,
+  "all_qualification_sizes_match": true,
+  "complete_outputs_checked_by_normal_jobs": 40,
+  "retained_counter_cells_exactly_reproduced": 40,
+  "provider_objects": {
+    "byte/libvive_mace.a": {
+      "archive_members": 3,
+      "differing_text": []
+    },
+    "reflect/libvive_mace.a": {
+      "archive_members": 3,
+      "differing_text": []
+    },
+    "signed/libvive_mace.a": {
+      "archive_members": 3,
+      "differing_text": []
+    },
+    "single/libvive_mace.a": {
+      "archive_members": 3,
+      "differing_text": []
+    }
+  },
+  "normal_cli_one_round_seconds": 19.542,
+  "cold_source_seconds": 316.01,
+  "compiler_inputs": "The historical nativeC was built from its staged source, and the original port builders issued every checked provider. FFmpeg and the provider objects were compiled on the execution host.",
+  "scope": "One full public CLI round verifies the source-built products against the original inputs and independent witnesses. The prior paired measurement table supplies the reported performance ratios."
+}

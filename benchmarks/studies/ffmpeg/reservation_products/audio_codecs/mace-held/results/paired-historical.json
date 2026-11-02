@@ -1,0 +1,322 @@
+[
+  {
+    "job": "official-mac3-mono",
+    "arm": "native",
+    "guest_ir": 29087019,
+    "historical_ir": 29086805,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "official-mac3-mono",
+    "arm": "signed",
+    "guest_ir": 34305983,
+    "historical_ir": 34305769,
+    "delta_to_original": 214,
+    "delta_to_native": 5218964
+  },
+  {
+    "job": "official-mac3-mono",
+    "arm": "byte",
+    "guest_ir": 42683401,
+    "historical_ir": 42683187,
+    "delta_to_original": 214,
+    "delta_to_native": 13596382
+  },
+  {
+    "job": "official-mac3-mono",
+    "arm": "single",
+    "guest_ir": 31894440,
+    "historical_ir": 31894226,
+    "delta_to_original": 214,
+    "delta_to_native": 2807421
+  },
+  {
+    "job": "official-mac3-mono",
+    "arm": "reflect",
+    "guest_ir": 30931187,
+    "historical_ir": 30930973,
+    "delta_to_original": 214,
+    "delta_to_native": 1844168
+  },
+  {
+    "job": "official-mac3-stereo",
+    "arm": "native",
+    "guest_ir": 56295849,
+    "historical_ir": 56295635,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "official-mac3-stereo",
+    "arm": "signed",
+    "guest_ir": 66724495,
+    "historical_ir": 66724281,
+    "delta_to_original": 214,
+    "delta_to_native": 10428646
+  },
+  {
+    "job": "official-mac3-stereo",
+    "arm": "byte",
+    "guest_ir": 83479595,
+    "historical_ir": 83479381,
+    "delta_to_original": 214,
+    "delta_to_native": 27183746
+  },
+  {
+    "job": "official-mac3-stereo",
+    "arm": "single",
+    "guest_ir": 61901374,
+    "historical_ir": 61901160,
+    "delta_to_original": 214,
+    "delta_to_native": 5605525
+  },
+  {
+    "job": "official-mac3-stereo",
+    "arm": "reflect",
+    "guest_ir": 59974868,
+    "historical_ir": 59974654,
+    "delta_to_original": 214,
+    "delta_to_native": 3679019
+  },
+  {
+    "job": "official-mac6-mono",
+    "arm": "native",
+    "guest_ir": 25431834,
+    "historical_ir": 25431620,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "official-mac6-mono",
+    "arm": "signed",
+    "guest_ir": 28279562,
+    "historical_ir": 28279348,
+    "delta_to_original": 214,
+    "delta_to_native": 2847728
+  },
+  {
+    "job": "official-mac6-mono",
+    "arm": "byte",
+    "guest_ir": 27636428,
+    "historical_ir": 27636214,
+    "delta_to_original": 214,
+    "delta_to_native": 2204594
+  },
+  {
+    "job": "official-mac6-mono",
+    "arm": "single",
+    "guest_ir": 28077622,
+    "historical_ir": 28077408,
+    "delta_to_original": 214,
+    "delta_to_native": 2645788
+  },
+  {
+    "job": "official-mac6-mono",
+    "arm": "reflect",
+    "guest_ir": 26938193,
+    "historical_ir": 26937979,
+    "delta_to_original": 214,
+    "delta_to_native": 1506359
+  },
+  {
+    "job": "official-mac6-stereo",
+    "arm": "native",
+    "guest_ir": 48990790,
+    "historical_ir": 48990576,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "official-mac6-stereo",
+    "arm": "signed",
+    "guest_ir": 54667832,
+    "historical_ir": 54667618,
+    "delta_to_original": 214,
+    "delta_to_native": 5677042
+  },
+  {
+    "job": "official-mac6-stereo",
+    "arm": "byte",
+    "guest_ir": 53380938,
+    "historical_ir": 53380724,
+    "delta_to_original": 214,
+    "delta_to_native": 4390148
+  },
+  {
+    "job": "official-mac6-stereo",
+    "arm": "single",
+    "guest_ir": 54264757,
+    "historical_ir": 54264543,
+    "delta_to_original": 214,
+    "delta_to_native": 5273967
+  },
+  {
+    "job": "official-mac6-stereo",
+    "arm": "reflect",
+    "guest_ir": 51985565,
+    "historical_ir": 51985351,
+    "delta_to_original": 214,
+    "delta_to_native": 2994775
+  },
+  {
+    "job": "git-mac3-mono",
+    "arm": "native",
+    "guest_ir": 29087019,
+    "historical_ir": 29086805,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "git-mac3-mono",
+    "arm": "signed",
+    "guest_ir": 34305983,
+    "historical_ir": 34305769,
+    "delta_to_original": 214,
+    "delta_to_native": 5218964
+  },
+  {
+    "job": "git-mac3-mono",
+    "arm": "byte",
+    "guest_ir": 42683401,
+    "historical_ir": 42683187,
+    "delta_to_original": 214,
+    "delta_to_native": 13596382
+  },
+  {
+    "job": "git-mac3-mono",
+    "arm": "single",
+    "guest_ir": 31894440,
+    "historical_ir": 31894226,
+    "delta_to_original": 214,
+    "delta_to_native": 2807421
+  },
+  {
+    "job": "git-mac3-mono",
+    "arm": "reflect",
+    "guest_ir": 30931187,
+    "historical_ir": 30930973,
+    "delta_to_original": 214,
+    "delta_to_native": 1844168
+  },
+  {
+    "job": "git-mac3-stereo",
+    "arm": "native",
+    "guest_ir": 56295849,
+    "historical_ir": 56295635,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "git-mac3-stereo",
+    "arm": "signed",
+    "guest_ir": 66724495,
+    "historical_ir": 66724281,
+    "delta_to_original": 214,
+    "delta_to_native": 10428646
+  },
+  {
+    "job": "git-mac3-stereo",
+    "arm": "byte",
+    "guest_ir": 83479595,
+    "historical_ir": 83479381,
+    "delta_to_original": 214,
+    "delta_to_native": 27183746
+  },
+  {
+    "job": "git-mac3-stereo",
+    "arm": "single",
+    "guest_ir": 61901374,
+    "historical_ir": 61901160,
+    "delta_to_original": 214,
+    "delta_to_native": 5605525
+  },
+  {
+    "job": "git-mac3-stereo",
+    "arm": "reflect",
+    "guest_ir": 59974868,
+    "historical_ir": 59974654,
+    "delta_to_original": 214,
+    "delta_to_native": 3679019
+  },
+  {
+    "job": "git-mac6-mono",
+    "arm": "native",
+    "guest_ir": 25431834,
+    "historical_ir": 25431620,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "git-mac6-mono",
+    "arm": "signed",
+    "guest_ir": 28279562,
+    "historical_ir": 28279348,
+    "delta_to_original": 214,
+    "delta_to_native": 2847728
+  },
+  {
+    "job": "git-mac6-mono",
+    "arm": "byte",
+    "guest_ir": 27636428,
+    "historical_ir": 27636214,
+    "delta_to_original": 214,
+    "delta_to_native": 2204594
+  },
+  {
+    "job": "git-mac6-mono",
+    "arm": "single",
+    "guest_ir": 28077622,
+    "historical_ir": 28077408,
+    "delta_to_original": 214,
+    "delta_to_native": 2645788
+  },
+  {
+    "job": "git-mac6-mono",
+    "arm": "reflect",
+    "guest_ir": 26938193,
+    "historical_ir": 26937979,
+    "delta_to_original": 214,
+    "delta_to_native": 1506359
+  },
+  {
+    "job": "git-mac6-stereo",
+    "arm": "native",
+    "guest_ir": 48990790,
+    "historical_ir": 48990576,
+    "delta_to_original": 214,
+    "delta_to_native": 0
+  },
+  {
+    "job": "git-mac6-stereo",
+    "arm": "signed",
+    "guest_ir": 54667832,
+    "historical_ir": 54667618,
+    "delta_to_original": 214,
+    "delta_to_native": 5677042
+  },
+  {
+    "job": "git-mac6-stereo",
+    "arm": "byte",
+    "guest_ir": 53380938,
+    "historical_ir": 53380724,
+    "delta_to_original": 214,
+    "delta_to_native": 4390148
+  },
+  {
+    "job": "git-mac6-stereo",
+    "arm": "single",
+    "guest_ir": 54264757,
+    "historical_ir": 54264543,
+    "delta_to_original": 214,
+    "delta_to_native": 5273967
+  },
+  {
+    "job": "git-mac6-stereo",
+    "arm": "reflect",
+    "guest_ir": 51985565,
+    "historical_ir": 51985351,
+    "delta_to_original": 214,
+    "delta_to_native": 2994775
+  }
+]
