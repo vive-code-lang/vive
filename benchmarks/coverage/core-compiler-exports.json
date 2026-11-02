@@ -200,6 +200,40 @@
     }
   },
   {
+    "id": "core-reference-memory-exports",
+    "source": "1cf238635:core/Vive/Values/Reference/Primitive.lean",
+    "title": "Whole compiler instruction cost around the reference-memory extraction",
+    "metrics": [
+      "fresh nativeC wall ns",
+      "child user/system CPU ns",
+      "generated C and object file bytes",
+      "paired byte-identical C/object counts",
+      "whole compiler Callgrind Ir"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/dev_loop/history/reference-memory.patch",
+      "1cf238635:core/bench/resource/fault-stack/stack.vive",
+      "1cf238635:ports/ffmpeg/encode/driver.vive"
+    ],
+    "cases": [],
+    "scope": "The original five normal nativeC exports cover recursive faults, escaping foreign resources, DefraDB typed session, MPEG-4 encoding and G.711. Profile complete compiler processes and compile their emitted C. The reference calls and compiled disposer use core-reference-memory-execution.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "Git history",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/compiler_exports/replay.py",
+        "reference-memory"
+      ]
+    }
+  },
+  {
     "id": "core-foreign-parameter-exports",
     "source": "49819a41a:ports/defradb/bootstrap_typed_client/session.vive",
     "title": "Intact compiler instruction cost for the foreign parameter module",

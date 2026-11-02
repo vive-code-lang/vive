@@ -1,0 +1,35 @@
+[
+  {
+    "id": "core-reference-memory-execution",
+    "source": "1cf238635:core/bench/resource/fault-stack/timing/ReleaseBench.lean",
+    "title": "Reference entry and disposer costs after extracting reference memory",
+    "metrics": [
+      "three reference command Callgrind Ir counts",
+      "compiled disposer guest instructions",
+      "marked release elapsed ns",
+      "per-shape release digest",
+      "compiler text bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/resources/reference_memory.py",
+      "benchmarks/studies/core/dev_loop/history/reference-memory.patch",
+      "1cf238635:core/bench/resource/fault-stack/returns.vive"
+    ],
+    "cases": [],
+    "scope": "Execute the original word-returning reference procedure while denying allocations 0, 1 and 3, then compile the actual Lean disposer and measure record 8, buffer/compact/indexed 256 and buffer 4,096 separately. Whole-process guest instructions and the in-process release clock use separate calls. --full preserves the original per-shape repetitions and --samples 24 reproduces 120 interleaved pairs for a two-issuer comparison.",
+    "requires": [
+      "Linux",
+      "Lean 4.19.0",
+      "built nativeC",
+      "Clang",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/resources/reference_memory.py"
+      ]
+    }
+  }
+]
