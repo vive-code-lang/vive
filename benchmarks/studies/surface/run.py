@@ -33,7 +33,9 @@ def main():
     parser.add_argument('study', choices=studies)
     parser.add_argument('--protocol', choices=PROTOCOLS)
     parser.add_argument('--tokenizer-env', type=Path, default=os.environ.get('VIVE_BENCH_TOKEN_ENV'))
-    parser.add_argument('--rounds', type=int, default=3, help='timing samples per treatment')
+    parser.add_argument('--rounds', type=int, help='timing samples per treatment')
+    if sys.argv[1:2] == ['provider-edits']:
+        parser.add_argument('--full', action='store_true', help='run both original edit fixtures and three rounds')
     parser.add_argument('--core-tools', type=Path, default=os.environ.get('VIVE_CORE_TOOLS', ROOT/'core/.lake/build/bin'))
     parser.add_argument('--lake', default=os.environ.get('LAKE'))
     parser.add_argument('--clang', default=os.environ.get('CC', shutil.which('clang-18') or 'clang'))
@@ -42,6 +44,8 @@ def main():
     parser.add_argument('--artifacts', type=Path, help='keep inputs, outputs and diagnostics in a new directory')
     args = parser.parse_args()
     select_environment(args.tokenizer_env)
+    if args.rounds is None:
+        args.rounds = 1 if args.study == 'provider-edits' and not args.full else 3
     if args.rounds < 1:
         parser.error('--rounds must be positive')
     args.core_tools = args.core_tools.resolve()

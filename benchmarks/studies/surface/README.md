@@ -12,6 +12,10 @@ python3 benchmarks/studies/surface/run.py protocol --protocol operation-context
 
 Build the normal tools with `lake build vive declarations nativeC` in `core/` before running a provider or artifact study. The token studies use the two encodings in `surface/authoring/requirements.txt`. Install those requirements in the Python environment running the suite. The first tokenizer lookup fills tiktoken's normal encoding cache. Agent receipt replay uses only the Python standard library.
 
+The `surface-provider-edits` default runs one ticket edit through all three original capture and recheck treatments. Use `--full` for the ticket and physical-file edits over three alternating rounds, or `--rounds N` to choose the repetition count. The report separates Lake preparation for the interpreted and compiled provider from the fresh editor processes, and retains the complete edited clients. The first run prepares Core in the checkout selected by `VIVE_BENCH_CHECKOUT`.
+
+On the Xeon, the prepared default took 4.756 s for three edit transactions and 12 capture queries. The full schedule took 25.923 s for 18 transactions and 72 queries. Both original edited clients matched byte for byte. An empty Core cache added 63.875 s to prepare interpreted declarations and 85.179 s to build the compiled provider. [Complete setup, transaction and output measurements](../../results/2026-11-02-history/evidence/surface/provider-edit-defaults.json.gz).
+
 | Workload | Study IDs (each starts with `surface-`) | Measurement |
 | --- | --- | --- |
 | Frontend and imports | `frontend`, `module-edits`, `inference` | Parser, checker and lowering time, fresh graph loads, changed revisions and public interfaces |

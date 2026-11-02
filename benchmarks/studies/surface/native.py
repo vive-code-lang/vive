@@ -179,8 +179,19 @@ def provider_edits(root, directory, args):
     """Replay the original fresh-process edit transaction, including rechecks."""
     corpus = root/'surface/authoring/provider-edits'
     tasks = json.loads((corpus/'tasks.json').read_text())
+    if not args.full:
+        tasks = {'ticket': tasks['ticket']}
     rows = []
+    edited_clients = {}
     os.environ['LAKE'] = shutil.which(args.lake) or args.lake
+    core = root/'core'
+    prepared = {
+        'interpreted': (core/'.lake/build/lib/lean/Vive/Core/Declarations.olean').is_file(),
+        'compiled': (core/'.lake/build/bin/declarations').is_file(),
+    }
+    setup = Stages()
+    for engine, target in (('interpreted', 'Vive.Core.Declarations'), ('compiled', 'declarations')):
+        setup.run(f'prepare-{engine}-provider', [args.lake, '-d', core, 'build', target])
     for fixture, task in tasks.items():
         for sample in range(args.rounds):
             treatments = [('checked','interpreted'), ('sources','interpreted'), ('sources','compiled')]
@@ -200,7 +211,9 @@ def provider_edits(root, directory, args):
                     captures=record['captures'], editor_wall_ns=record['editor_wall_ns'],
                     editor_cpu_seconds=record['editor_cpu_seconds'], stages=stages.rows))
             assert len(set(outputs)) == 1, fixture
-    return dict(scope='Original ticket and physical-file editor transactions with dependency validation. Paired source rechecks and compiled capture engine perform the same edit. No filesystem I/O throughput measurement.', samples=rows)
+            edited_clients[fixture] = outputs[0].decode()
+    return dict(scope='Fresh-process provider edits with dependency validation. Lake preparation precedes the measured transactions. Each treatment checks the same complete edited client.',
+                prepared_at_start=prepared, setup=setup.rows, edited_clients=edited_clients, samples=rows)
 
 
 def terminal_sharing(root, directory, args):
