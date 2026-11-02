@@ -1,0 +1,230 @@
+[
+  {
+    "family": "AIFF and WAV call inputs",
+    "procedure": "aiff_packet",
+    "original_path": "ports/ffmpeg/aiff/container.vive",
+    "forms": {
+      "explicit": {
+        "path": "benchmarks/studies/research/scalar_inputs/explicit.vive",
+        "original_tokens": {
+          "o200k_base": 156,
+          "cl100k_base": 156
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 148,
+          "cl100k_base": 148
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "5d523711ceceac61f9732f57bf255a801e1946a9",
+      "compact_patch": "core/bench/scalar-inputs/ffmpeg.patch"
+    }
+  },
+  {
+    "family": "AIFF and WAV call inputs",
+    "procedure": "probe_aiff_packet",
+    "original_path": "ports/ffmpeg/probe/aiff.vive",
+    "forms": {
+      "explicit": {
+        "path": "benchmarks/studies/research/scalar_inputs/explicit.vive",
+        "original_tokens": {
+          "o200k_base": 181,
+          "cl100k_base": 181
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 173,
+          "cl100k_base": 173
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "5d523711ceceac61f9732f57bf255a801e1946a9",
+      "compact_patch": "core/bench/scalar-inputs/ffmpeg.patch"
+    }
+  },
+  {
+    "family": "AIFF and WAV call inputs",
+    "procedure": "probe_wave_stream",
+    "original_path": "ports/ffmpeg/probe/probe.vive",
+    "forms": {
+      "explicit": {
+        "path": "benchmarks/studies/research/scalar_inputs/explicit.vive",
+        "original_tokens": {
+          "o200k_base": 248,
+          "cl100k_base": 248
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 240,
+          "cl100k_base": 240
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "5d523711ceceac61f9732f57bf255a801e1946a9",
+      "compact_patch": "core/bench/scalar-inputs/ffmpeg.patch"
+    }
+  },
+  {
+    "family": "Public FFprobe call inputs",
+    "procedure": "probe_mkv_clock",
+    "original_path": "ports/ffmpeg/probe/probe.vive",
+    "forms": {
+      "explicit": {
+        "revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "path": "ports/ffmpeg/probe/probe.vive",
+        "original_tokens": {
+          "o200k_base": 354,
+          "cl100k_base": 352
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 346,
+          "cl100k_base": 344
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "cc1ef91f70808446c7725f2015cb5a3cb8906d27",
+      "compact_patch": "core/bench/scalar-inputs/public-ffmpeg.patch"
+    }
+  },
+  {
+    "family": "Public FFprobe call inputs",
+    "procedure": "probe_video_rate",
+    "original_path": "ports/ffmpeg/probe/probe.vive",
+    "forms": {
+      "explicit": {
+        "revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "path": "ports/ffmpeg/probe/probe.vive",
+        "original_tokens": {
+          "o200k_base": 127,
+          "cl100k_base": 131
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 111,
+          "cl100k_base": 115
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "cc1ef91f70808446c7725f2015cb5a3cb8906d27",
+      "compact_patch": "core/bench/scalar-inputs/public-ffmpeg.patch"
+    }
+  },
+  {
+    "family": "Public FFprobe call inputs",
+    "procedure": "probe_rescale",
+    "original_path": "ports/ffmpeg/probe/probe.vive",
+    "forms": {
+      "explicit": {
+        "revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+        "path": "ports/ffmpeg/probe/probe.vive",
+        "original_tokens": {
+          "o200k_base": 83,
+          "cl100k_base": 81
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 75,
+          "cl100k_base": 73
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "cc1ef91f70808446c7725f2015cb5a3cb8906d27",
+      "compact_patch": "core/bench/scalar-inputs/public-ffmpeg.patch"
+    }
+  },
+  {
+    "family": "Read-only byte-parser inputs",
+    "procedure": "aspect_expr",
+    "original_path": "ports/ffmpeg/aspect/aspect.vive",
+    "forms": {
+      "explicit": {
+        "path": "benchmarks/studies/research/scalar_inputs/explicit.vive",
+        "original_tokens": {
+          "o200k_base": 327,
+          "cl100k_base": 323
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 319,
+          "cl100k_base": 315
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "8e34f3b9d53bf9e34a6b82cd67a1dbef849b3d19",
+      "compact_revision": "ac8722ea54c97f689c52a40aaa09a20e65266a94"
+    }
+  },
+  {
+    "family": "Read-only byte-parser inputs",
+    "procedure": "channelmap_number",
+    "original_path": "ports/ffmpeg/avfilter/channelmap/channelmap.vive",
+    "forms": {
+      "explicit": {
+        "path": "benchmarks/studies/research/scalar_inputs/explicit.vive",
+        "original_tokens": {
+          "o200k_base": 219,
+          "cl100k_base": 219
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 211,
+          "cl100k_base": 211
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "8e34f3b9d53bf9e34a6b82cd67a1dbef849b3d19",
+      "compact_revision": "ac8722ea54c97f689c52a40aaa09a20e65266a94"
+    }
+  },
+  {
+    "family": "Read-only byte-parser inputs",
+    "procedure": "mkv_decimal",
+    "original_path": "ports/ffmpeg/mkv_mux/duration.vive",
+    "forms": {
+      "explicit": {
+        "path": "benchmarks/studies/research/scalar_inputs/explicit.vive",
+        "original_tokens": {
+          "o200k_base": 85,
+          "cl100k_base": 85
+        }
+      },
+      "compact": {
+        "path": "benchmarks/studies/research/scalar_inputs/compact.vive",
+        "original_tokens": {
+          "o200k_base": 77,
+          "cl100k_base": 77
+        }
+      }
+    },
+    "original_forms": {
+      "explicit_revision": "8e34f3b9d53bf9e34a6b82cd67a1dbef849b3d19",
+      "compact_revision": "ac8722ea54c97f689c52a40aaa09a20e65266a94"
+    }
+  }
+]

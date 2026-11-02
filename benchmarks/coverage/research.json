@@ -303,7 +303,35 @@
     "requires": [
       "built Core nativeC",
       "clang"
+    ],
+    "studies": [
+      "core-scalar-input-tokens"
     ]
+  },
+  {
+    "id": "core-scalar-input-tokens",
+    "source": "core/bench/scalar-inputs/README.md",
+    "title": "Source tokens for explicit and compact scalar call inputs",
+    "metrics": [
+      "complete procedure source bytes",
+      "o200k_base tokens",
+      "cl100k_base tokens"
+    ],
+    "evidence": [
+      "core/bench/scalar-inputs/results/author.json",
+      "core/bench/scalar-inputs/results/public-main.json",
+      "benchmarks/studies/research/scalar_inputs/forms.json"
+    ],
+    "cases": [],
+    "scope": "Recounts the nine historical FFmpeg procedure pairs, including their declarations and terminating newline. Each encoding reproduces the original observation for both source forms.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/research/run.py",
+        "scalar-input-tokens"
+      ]
+    }
   },
   {
     "id": "core-word-or-form",

@@ -1,0 +1,218 @@
+# Historical Vive source excerpts. See forms.json for their original revisions.
+
+proc aiff_packet in extent:word offset:word align:word bytes?:word pts?:word duration?:word ok = bytes pts duration err =
+  locals tail:word left:word sample:word count:word single:word unit:word request?:word whole?:word
+  lt offset extent ?
+  divmod sample tail offset align ?
+  eq tail 0 ?
+  sub left extent offset
+  divmod count tail left align ?
+  eq tail 0 ?
+  set single 0
+  set unit 1
+  call aiff_packet_request left align single request ?
+  call aiff_packet_finish request request align unit whole duration ?
+  set bytes request
+  set pts sample
+  return ok
+end
+
+proc probe_aiff_packet in extent:word used:word align:word length?:word pts?:word duration?:word ok = length pts duration err =
+  locals left:word single:word unit:word request?:word whole?:word frames?:word rem:word sample:word
+  lt used extent ?
+  sub left extent used
+  set single 0
+  set unit 1
+  call aiff_packet_request left align single request ?
+  call aiff_packet_finish request request align unit whole frames ?
+  eq whole 0 -> fractional aligned
+aligned:
+  divmod sample rem used align ?
+  eq rem 0 ?
+  jump done
+fractional:
+  set sample 0x8000000000000000
+done:
+  set pts sample
+  set length request
+  set duration frames
+  return ok
+end
+
+proc probe_wave_stream in tag:word channels:word rate:word align:word big:word codec?:word bits?:word batch?:word ok = codec bits batch err =
+  locals width:word tail:word canonical:word depth:word
+  lt 0 rate ?
+  lt 0 channels ?
+  lt 0 align ?
+  divmod width tail align channels ?
+  eq tail 0 ?
+  eq tag 1 -> pcm companded
+pcm:
+  le 1 width ?
+  le width 4 ?
+  set canonical width
+  mul depth width 8
+  eq big 0 -> target endian
+endian:
+  eq width 1 -> target signed
+signed:
+  add canonical width 5
+  jump target
+companded:
+  eq width 1 ?
+  eq tag 6 -> alaw mulaw
+alaw:
+  set canonical 5
+  jump compressed
+mulaw:
+  eq tag 7 ?
+  set canonical 6
+compressed:
+  set depth 8
+target:
+  call pcm_packet_size align depth rate channels 0 batch ?
+  set codec canonical
+  set bits depth
+  return ok
+end
+
+proc probe_mkv_clock in video:word picture:word reorder:word anchors:word pts:word previous:word dt:word size:word rate:word channels:word scale:word dts?:word duration?:word reference?:word ok = dts duration reference err =
+  locals clock:word span:word last:word divisor:word samples:word rem:word max:word scaled:word
+  set clock pts
+  set span dt
+  set last previous
+  eq video 1 -> video_clock audio_clock
+audio_clock:
+  eq dt 0 -> audio_duration done
+audio_duration:
+  mul divisor channels 2
+  divmod samples rem size divisor ?
+  eq rem 0 ?
+  divmod max rem 0xffffffffffffffff rate ?
+  le scale max ?
+  mul divisor scale rate
+  set max 1000000000
+  call av_rescale_rnd samples max divisor 0 scaled ?
+  le scaled 0x7fffffffffffffff ?
+  set span scaled
+  jump done
+video_clock:
+  eq reorder 0 -> done reordered
+reordered:
+  lt anchors 2 -> relative anchored
+relative:
+  set clock 0
+  jump done
+anchored:
+  eq picture 2 -> done anchor
+anchor:
+  eq pts 0x8000000000000000 -> done dated
+dated:
+  set last pts
+  eq previous 0x8000000000000000 -> first earlier
+first:
+  sub clock pts span
+  jump done
+earlier:
+  set clock previous
+done:
+  set dts clock
+  set duration span
+  set reference last
+  return ok
+end
+
+proc probe_video_rate in nanos:word num?:word den?:word ok = num den err =
+  locals exact?:word
+  eq nanos 0 -> missing period
+period:
+  lt 60000000000000 nanos -> zero reduce
+reduce:
+  call av_reduce 1000000000 nanos 30000 num den exact ?
+  return ok
+missing:
+  set num 0
+  set den 0
+  return ok
+zero:
+  set num 0
+  set den 1
+  return ok
+end
+
+proc probe_rescale in value:word factor:word divisor:word out?:word ok = out err =
+  locals scaled:word
+  le value 0x7fffffffffffffff ?
+  call av_rescale_rnd value factor divisor 5 scaled ?
+  le scaled 0x7fffffffffffffff ?
+  set out scaled
+  return ok
+end
+
+proc aspect_expr in src:bytes w:word h:word sn:word sd:word cw:word ch:word max:word n?:word d?:word ok = n d err =
+  locals size:word pos?:word next?:word left?:word right?:word op:word mag:word result:word x:f64 y:f64 z:f64
+  bytes.len size src
+  call aspect_atom src 0 w h sn sd cw ch pos left ?
+  eq pos size -> atom operation
+atom: set result left
+  jump finite
+operation: bytes.load op src pos ?
+  add pos pos 1
+  call aspect_atom src pos w h sn sd cw ch next right ?
+  eq next size ?
+  fp.from_bits x left
+  fp.from_bits y right
+  eq op 43 -> add test_minus
+test_minus: eq op 45 -> subtract test_multiply
+test_multiply: eq op 42 -> multiply divide
+add: fp.add z x y
+  jump encode
+subtract: fp.sub z x y
+  jump encode
+multiply: fp.mul z x y
+  jump encode
+divide: eq op 47 ?
+  and mag right 0x7fffffffffffffff
+  lt 0 mag ?
+  fp.div z x y
+encode: fp.bits result z
+finite: and mag result 0x7fffffffffffffff
+  lt mag 0x7ff0000000000000 ?
+  call av_d2q result max n d ?
+  return ok
+end
+
+proc channelmap_number in token:bytes max_long:word index?:word ok = index err =
+  locals size:word at:word c:word negative:word limit:word next?:word n?:word overflow?:word
+  bytes.len size token
+  set at 0
+  call ascii_skip_space token 0 at ?
+  lt at size ?
+  bytes.read c token at u8 ?
+  set negative 0
+  set limit max_long
+  eq c 45 -> minus plus
+minus: set negative 1
+  add limit max_long 1
+  jump signed
+plus: eq c 43 -> signed digits
+signed: add at at 1
+digits: call ascii_uint token at limit next n overflow ?
+  drop overflow
+  eq next size ?
+  eq negative 0 -> narrow negate
+negate: sub n 0 n
+narrow: and n n 0xffffffff
+  lt n 0x80000000 ?
+  set index n
+  return ok
+end
+
+private proc mkv_decimal in text:bytes start:word finish?:word value?:word ok = finish value err =
+  locals next?:word magnitude?:word overflow?:word
+  call ascii_uint text start 0x8000000000000000 next magnitude overflow ?
+  eq overflow 0 ?
+  set finish next
+  set value magnitude
+  return ok
+end

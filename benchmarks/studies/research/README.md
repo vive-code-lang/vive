@@ -14,12 +14,15 @@ Run a study from the repository root with `./benchmarks/bench study ID`. Each pr
 | `core-reference-calls` | `reference-calls` | Reference host entry reuse and nested call transfer |
 | `core-reference-disposer` | `reference-dispose` | Reference resource disposer cost |
 | `core-scalar-input-compile` | `scalar-input-compile` | Native compiler cost for immediate and repeated by-value arguments |
+| `core-scalar-input-tokens` | `scalar-input-tokens` | Two BPE encodings over nine pairs of complete FFmpeg port procedures |
 | `core-word-or-form` | `word-or-form` | Channelmap source tokens and compiled mask sizes |
 | `core-fork-protocol-size` | `fork-protocol-size` | Selected worker join and full-table section sizes |
 | `core-private-proc-compile` | `private-proc-compile` | Check and export 32/128-procedure call trees and the FFmpeg transcode driver |
 | `core-backptr-export` | `backptr-export` | Fresh backpointer and adjacent-swap exports, a behavior-preserving cursor edit, six source forms, and adjacent/overlapping-window diagnostics. |
 | `core-pcm-layout-exports` | `pcm-layout-exports` | 21 fresh PCM exports from the explicit and named producers, with C/object bytes, source tokens and the inline/shared bit-reversal study. |
 | `bend-proof-erasure` | `bend-erasure` | Pinned Bend proof erasure and linked executable size |
+
+The scalar-input source study counts each procedure from its declaration through the newline after `end`. In the public FFprobe example, passing constants directly to `probe_video_rate` reduced its count from 127 to 111 with `o200k_base` and from 131 to 115 with `cl100k_base`. Three original forms are available in public Git history. The module retains the other fifteen as text fixtures with their original revisions, paths and patch references. [Source manifest](scalar_inputs/forms.json)
 
 Use `--artifacts /tmp/vive-research` to retain generated sources, binaries, or individual SMT queries alongside `report.json`. `--check-only` uses 32 rows, two layouts and one timing sample for a smoke run. The checked arithmetic and layout-fold ELF comparisons use x86-64 Linux, the target of the historical no-std Rust trap instruction. The bare Wasm comparison runs wherever the installed Clang can target Wasm and Node can execute it. Rust Wasm requires its separately installed `wasm32-unknown-unknown` standard library.
 

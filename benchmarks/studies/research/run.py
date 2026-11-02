@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from benchmarks.studies.research import arithmetic, backptr_export, bend, forms, layout, paired, pcm_exports, private_names, reference, schedule
 from benchmarks.measure import host
+from benchmarks.studies.research import scalar_inputs
 
 STUDIES = {
     "native-arithmetic": arithmetic.native,
@@ -27,6 +28,7 @@ STUDIES = {
     "reference-calls": reference.calls,
     "reference-dispose": reference.disposer,
     "scalar-input-compile": reference.scalar_inputs,
+    "scalar-input-tokens": scalar_inputs.run,
     "word-or-form": forms.word_or,
     "fork-protocol-size": forms.fork_protocol,
     "private-proc-compile": private_names.run,
