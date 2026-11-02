@@ -129,11 +129,10 @@ def python_sources(repo, revision, initial):
     return selected
 
 
-def stage(repo, cache):
+def stage_media(repo, cache):
     source = cache / "sources"
-    release = json.loads(data(repo, REVIEW, RELEASE))
     libraries = json.loads(data(repo, REVIEW, LIBRARIES))
-    issued = {name: issuer(repo, pin, source / name) for name, pin in (("app-issuer", CORE), ("callback-issuer", CALLBACK_CORE))}
+    callback_issuer = issuer(repo, CALLBACK_CORE, source / "callback-issuer")
     checked = {row["path"] for key in ("compared_modules_and_patches", "compared_support_inputs") for row in libraries[key]}
     checked.update(("ports/ffmpeg/reference.py", "ports/ffmpeg/upstream/build.py", "core/std/md5.vive",
                     "ports/ffmpeg/main.c", "ports/ffmpeg/flac_output.c", "ports/ffmpeg/wav_stream.c"))
@@ -146,6 +145,16 @@ def stage(repo, cache):
     extract(repo, CALLBACKS, checked, source / "callbacks")
     fixes = {"ports/ffmpeg/upstream/media_build.py", "ports/ffmpeg/upstream/img2dec-local-close.patch"}
     extract(repo, IMAGE2, fixes, source / "callbacks")
+    (source / "historical-config.json").write_bytes(data(repo, REVIEW, PROVENANCE))
+    return {"compiler_sources": {"callback-issuer": callback_issuer}, "callback_sources": sorted(checked),
+            "fix_sources": sorted(fixes)}
+
+
+def stage(repo, cache):
+    source = cache / "sources"
+    release = json.loads(data(repo, REVIEW, RELEASE))
+    media = stage_media(repo, cache)
+    issued = {"app-issuer": issuer(repo, CORE, source / "app-issuer"), **media["compiler_sources"]}
     apps = {name: application(repo, pin, set(release["source_files_equal_to_git"]), source / name)
             for name, pin in ROLES.items()}
     grader = python_sources(repo, ROLES["duration"], ["ports/ffmpeg/recode/" + name for name in
@@ -153,9 +162,7 @@ def stage(repo, cache):
     extract(repo, ROLES["duration"], grader, source / "grader")
     provenance = {"grader_sources": sorted(grader), "review": REVIEW, "application_issuer": CORE, "callback_issuer": CALLBACK_CORE,
                   "callback_source": CALLBACKS, "image2_fix": IMAGE2, "ffmpeg": UPSTREAM,
-                  "revisions": ROLES, "compiler_sources": issued, "callback_sources": sorted(checked),
-                  "fix_sources": sorted(fixes), "application_sources": apps}
-    (source / "historical-config.json").write_bytes(data(repo, REVIEW, PROVENANCE))
+                  "revisions": ROLES, **media, "compiler_sources": issued, "application_sources": apps}
     (source / "original-table.md").write_bytes(data(repo, REVIEW, "ports/ffmpeg/recode/av/README.md"))
     (source / "sources.json").write_text(json.dumps(provenance, indent=2) + "\n")
     return source

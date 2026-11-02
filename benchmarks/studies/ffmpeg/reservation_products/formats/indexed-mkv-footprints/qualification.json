@@ -1,0 +1,326 @@
+{
+  "historical_source": "304904961c76760c7c79b438c233695dea2b5970",
+  "application_issuer": "e293808d60be2a2c77e47db545dfdb3cb32e5681",
+  "runtime_source": "304904961c76760c7c79b438c233695dea2b5970",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "original_and_reissued_extents": {
+    "stock": {
+      "retained_bytes": 26648840,
+      "source_built_bytes": 26648840,
+      "whole_file_equal": false,
+      "retained_text_bytes": 19647381,
+      "source_built_text_bytes": 19647381,
+      "text_bytes_equal": false,
+      "text_bytes_different": 83325,
+      "changed_section_contents": [
+        ".data",
+        ".data.rel.ro",
+        ".eh_frame",
+        ".eh_frame_hdr",
+        ".got",
+        ".note.gnu.build-id",
+        ".rela.dyn",
+        ".rodata",
+        ".text"
+      ]
+    },
+    "control": {
+      "retained_bytes": 21262752,
+      "source_built_bytes": 21262752,
+      "whole_file_equal": false,
+      "retained_text_bytes": 14852186,
+      "source_built_text_bytes": 14852186,
+      "text_bytes_equal": false,
+      "text_bytes_different": 65426,
+      "changed_section_contents": [
+        ".data",
+        ".data.rel.ro",
+        ".eh_frame",
+        ".eh_frame_hdr",
+        ".got",
+        ".note.gnu.build-id",
+        ".rela.dyn",
+        ".rodata",
+        ".symtab",
+        ".text"
+      ]
+    },
+    "vive": {
+      "retained_bytes": 21310896,
+      "source_built_bytes": 21310896,
+      "whole_file_equal": false,
+      "retained_text_bytes": 14893386,
+      "source_built_text_bytes": 14893386,
+      "text_bytes_equal": false,
+      "text_bytes_different": 65264,
+      "changed_section_contents": [
+        ".data",
+        ".data.rel.ro",
+        ".eh_frame",
+        ".eh_frame_hdr",
+        ".got",
+        ".note.gnu.build-id",
+        ".rela.dyn",
+        ".rodata",
+        ".symtab",
+        ".text"
+      ]
+    }
+  },
+  "normal_source_build_outputs": {
+    "indexed-pipe/stock": {
+      "container_bytes": 50366,
+      "packets": 14,
+      "duration_ticks": 375.0,
+      "elementary_stream_bytes": {
+        "video": 13619,
+        "audio": 36000
+      },
+      "decoded_stream_bytes": [
+        20736,
+        36000
+      ]
+    },
+    "indexed-pipe/control": {
+      "container_bytes": 50366,
+      "packets": 14,
+      "duration_ticks": 375.0,
+      "elementary_stream_bytes": {
+        "video": 13619,
+        "audio": 36000
+      },
+      "decoded_stream_bytes": [
+        20736,
+        36000
+      ]
+    },
+    "indexed-pipe/checked": {
+      "container_bytes": 50171,
+      "packets": 14,
+      "duration_ticks": 375.0,
+      "elementary_stream_bytes": {
+        "video": 13619,
+        "audio": 36000
+      },
+      "decoded_stream_bytes": [
+        20736,
+        36000
+      ]
+    },
+    "indexed-file/stock": {
+      "container_bytes": 50505,
+      "packets": 14,
+      "duration_ticks": 375.0,
+      "elementary_stream_bytes": {
+        "video": 13619,
+        "audio": 36000
+      },
+      "decoded_stream_bytes": [
+        20736,
+        36000
+      ]
+    },
+    "indexed-file/control": {
+      "container_bytes": 50505,
+      "packets": 14,
+      "duration_ticks": 375.0,
+      "elementary_stream_bytes": {
+        "video": 13619,
+        "audio": 36000
+      },
+      "decoded_stream_bytes": [
+        20736,
+        36000
+      ]
+    },
+    "indexed-file/checked": {
+      "container_bytes": 50439,
+      "packets": 14,
+      "duration_ticks": 375.0,
+      "elementary_stream_bytes": {
+        "video": 13619,
+        "audio": 36000
+      },
+      "decoded_stream_bytes": [
+        20736,
+        36000
+      ],
+      "index": {
+        "seek_entries": 4,
+        "clusters": 1,
+        "resolved_cues": [
+          [
+            0,
+            615,
+            3
+          ],
+          [
+            125,
+            615,
+            1629
+          ]
+        ],
+        "successful_keyframe_seeks": 2
+      }
+    }
+  },
+  "original_wire_comparisons": {
+    "indexed-file/stock": {
+      "historical_bytes": 50505,
+      "source_built_size_equal": true,
+      "retained_actor_size_equal": true,
+      "source_built_full_wire_equal": false,
+      "retained_actor_full_wire_equal": false,
+      "source_built_packets_decoded_info_equal": true,
+      "retained_actor_packets_decoded_info_equal": true,
+      "source_built_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 16
+      },
+      "retained_actor_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 16
+      }
+    },
+    "indexed-file/control": {
+      "historical_bytes": 50505,
+      "source_built_size_equal": true,
+      "retained_actor_size_equal": true,
+      "source_built_full_wire_equal": false,
+      "retained_actor_full_wire_equal": false,
+      "source_built_packets_decoded_info_equal": true,
+      "retained_actor_packets_decoded_info_equal": true,
+      "source_built_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 16
+      },
+      "retained_actor_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 16
+      }
+    },
+    "indexed-file/checked": {
+      "historical_bytes": 50439,
+      "source_built_size_equal": true,
+      "retained_actor_size_equal": true,
+      "source_built_full_wire_equal": false,
+      "retained_actor_full_wire_equal": false,
+      "source_built_packets_decoded_info_equal": true,
+      "retained_actor_packets_decoded_info_equal": true,
+      "source_built_changed_bytes_by_element": {
+        "SegmentUID": 16
+      },
+      "retained_actor_changed_bytes_by_element": {
+        "SegmentUID": 16
+      },
+      "original_index": {
+        "seek_entries": 4,
+        "clusters": 1,
+        "resolved_cues": [
+          [
+            0,
+            615,
+            3
+          ],
+          [
+            125,
+            615,
+            1629
+          ]
+        ],
+        "successful_keyframe_seeks": 2
+      }
+    },
+    "indexed-pipe/stock": {
+      "historical_bytes": 50366,
+      "source_built_size_equal": true,
+      "retained_actor_size_equal": true,
+      "source_built_full_wire_equal": false,
+      "retained_actor_full_wire_equal": false,
+      "source_built_packets_decoded_info_equal": true,
+      "retained_actor_packets_decoded_info_equal": true,
+      "source_built_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 8
+      },
+      "retained_actor_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 8
+      }
+    },
+    "indexed-pipe/control": {
+      "historical_bytes": 50366,
+      "source_built_size_equal": true,
+      "retained_actor_size_equal": true,
+      "source_built_full_wire_equal": false,
+      "retained_actor_full_wire_equal": false,
+      "source_built_packets_decoded_info_equal": true,
+      "retained_actor_packets_decoded_info_equal": true,
+      "source_built_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 8
+      },
+      "retained_actor_changed_bytes_by_element": {
+        "CRC-32": 12,
+        "SegmentUID": 16,
+        "TrackUID": 16,
+        "TagTrackUID": 8
+      }
+    },
+    "indexed-pipe/checked": {
+      "historical_bytes": 50171,
+      "source_built_size_equal": true,
+      "retained_actor_size_equal": true,
+      "source_built_full_wire_equal": false,
+      "retained_actor_full_wire_equal": false,
+      "source_built_packets_decoded_info_equal": true,
+      "retained_actor_packets_decoded_info_equal": true,
+      "source_built_changed_bytes_by_element": {
+        "SegmentUID": 16
+      },
+      "retained_actor_changed_bytes_by_element": {
+        "SegmentUID": 16
+      }
+    }
+  },
+  "commands": {
+    "original_commands": 158,
+    "fresh_commands": 158,
+    "argv_equal_after_path_normalization": 158,
+    "different_command_rows": []
+  },
+  "historical_clock_regrade": {
+    "recorded_children": 450,
+    "measured": 432,
+    "warmups": 18,
+    "equal_original_clock_cells": 6
+  },
+  "inputs": {
+    "original_short_container_bytes": 48969,
+    "explicit_application_roots": 51,
+    "application_and_runtime_inputs": 96,
+    "grader_inputs": 24,
+    "application_issuer_inputs": 118,
+    "sdk_callback_issuer_inputs": 114,
+    "sdk_callback_inputs": 99
+  },
+  "source_host_archives": [
+    "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-indexed-mkv-full-footprints-original",
+    "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/ffmpeg-indexed-mkv-full-footprints-linux"
+  ]
+}

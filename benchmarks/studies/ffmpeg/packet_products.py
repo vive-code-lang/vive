@@ -125,10 +125,12 @@ def indexed(products, work):
         duration = module(products, 'indexed-mkv', 'recode/av/duration.py')
         av = module(products, 'indexed-mkv', 'results/recode/av/bench.py')
         cues = module(products, 'indexed-mkv', 'mkv_mux/check_index.py')
-    fixtures = work/'fixtures'
-    fixtures.mkdir()
-    (fixtures/'short.mkv').write_bytes((HERE/'fixtures/recode-short.mkv').read_bytes())
-    source, _, _ = av.make_input(stock, fixtures, work, 'short', None)
+    source = products.inputs.get('indexed-mkv')
+    if source is None:
+        fixtures = work/'fixtures'
+        fixtures.mkdir()
+        (fixtures/'short.mkv').write_bytes((HERE/'fixtures/recode-short.mkv').read_bytes())
+        source, _, _ = av.make_input(stock, fixtures, work, 'short', None)
     jobs = []
     for sink in ('pipe','file'):
         name = 'indexed-' + sink

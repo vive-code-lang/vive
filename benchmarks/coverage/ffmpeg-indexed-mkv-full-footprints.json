@@ -1,0 +1,33 @@
+[
+  {
+    "id": "ffmpeg-indexed-mkv-full-footprints",
+    "source": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9:ports/ffmpeg/mkv_mux/bench/results/summary.json",
+    "title": "Three complete Linux indexed Matroska writer images",
+    "metrics": [
+      "linked ELF file bytes",
+      "linked .text bytes",
+      "complete packet and decoded stream equality"
+    ],
+    "cases": [],
+    "scope": "Rebuild the indexed writer and matched C writer against the original full twelve-callback SDK, measure both complete executables and the stock CLI, and grade the nine-picture short recode through file and stdout.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "sh",
+        "-c",
+        "python3 ports/ffmpeg/mkv_mux/bench/summarize.py \"$WORK\" --output \"$WORK/index-summary.json\""
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/formats/indexed-mkv-footprints/run.py"
+      ]
+    },
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/formats/indexed-mkv-footprints/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/indexed-mkv-footprints/qualification.json"
+    ]
+  }
+]
