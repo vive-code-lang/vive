@@ -1184,7 +1184,9 @@
     "metrics": [
       "compile-time",
       "memory",
-      "binary-size"
+      "binary-size",
+      "wait4 user CPU ms",
+      "wait4 system CPU ms"
     ],
     "evidence": [
       "core/bench/optimizer/scratch-reach/RESULTS.md",
@@ -1193,7 +1195,7 @@
       "core/bench/optimizer/scratch-reach/check.py"
     ],
     "cases": [],
-    "scope": "Generate small branch/return fanout, mixed live/dead chains and bank cascades with the original late-reach producer. Retained figures cover larger graphs and allocation/profile breakdowns.",
+    "scope": "Generate small branch/return fanout, mixed live/dead chains and bank cascades with the original late-reach producer. Retained figures cover larger graphs and allocation/profile breakdowns. Each timed nativeC child records separate user and system CPU components with wait4.",
     "replay": {
       "cwd": ".",
       "argv": [
@@ -2317,7 +2319,10 @@
         "ports/defradb/unique_index/compare.vive",
         "byte_compare"
       ]
-    }
+    },
+    "studies": [
+      "optimizer-downstream-c-compilers"
+    ]
   },
   {
     "source": "benchmarks/studies/core/optimizer/history/layout-maps/README.md",
@@ -2350,7 +2355,11 @@
         "ports/ffmpeg/wav_container.vive",
         "wav_swap_pcm"
       ]
-    }
+    },
+    "studies": [
+      "optimizer-downstream-c-compilers",
+      "optimizer-wave-layouts"
+    ]
   },
   {
     "source": "benchmarks/studies/core/optimizer/history/source-flow/README.md",
@@ -2415,6 +2424,99 @@
         "python3",
         "benchmarks/studies/core/optimizer/probe.py",
         "multi"
+      ]
+    },
+    "studies": [
+      "optimizer-export-schedules"
+    ]
+  },
+  {
+    "id": "optimizer-export-schedules",
+    "source": "core/bench/multi-export/m5-schedules.tsv",
+    "title": "Serial and concurrent entry emission with one, two or four source workers",
+    "metrics": [
+      "whole export-stage wall_ns",
+      "identical C units",
+      "source groups"
+    ],
+    "evidence": [
+      "core/bench/multi-export/README.md",
+      "core/bench/multi-export/ffmpeg.tsv",
+      "core/bench/multi-export/m5-schedules.tsv",
+      "core/bench/multi-export/schedules.py",
+      "benchmarks/studies/core/optimizer/export_schedules.py"
+    ],
+    "cases": [],
+    "scope": "The fixed historical Core and two real batch emitters replay all six scheduling choices. Four original source/grant groups include G.711, WAVE streaming, QOI and the foreign transcode driver. Full mode selects the original 20 groups and 44 exports. Every C unit is compared with an independent single-export compiler outside the timed interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/optimizer/export_schedules.py"
+      ]
+    }
+  },
+  {
+    "id": "optimizer-downstream-c-compilers",
+    "source": "benchmarks/studies/core/optimizer/history/byte-order/compiler-cells.tsv",
+    "title": "Fresh Clang and GCC compilation of the historical comparator and WAVE swap",
+    "metrics": [
+      "nativeC child wall_ms",
+      "downstream C compiler child wall_ms",
+      "wait4 user CPU ms",
+      "wait4 system CPU ms",
+      "object text bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/optimizer/history/byte-order/compiler-cells.tsv",
+      "benchmarks/studies/core/optimizer/history/layout-maps/compiler-cells.tsv",
+      "5146bb330:ports/defradb/unique_index/compare.vive",
+      "5146bb330:ports/ffmpeg/wav_container.vive",
+      "benchmarks/studies/core/optimizer/downstream.py",
+      "benchmarks/studies/core/optimizer/probe.py",
+      "benchmarks/studies/core/optimizer/history/layout-maps/clock.c"
+    ],
+    "cases": [
+      "opt-byte-order-twins",
+      "opt-pcm24-swap"
+    ],
+    "scope": "The two changed kernels come from a public snapshot whose complete six-module source graph matches the original d05223aa7 capture. Fresh nativeC export, Clang 18 and GCC 13 child clocks stay separate. Each produced C object runs ordered, equal and proper-prefix comparisons, or a complete and refused 24-bit WAVE swap. The historical tables retain the other six compiler-cost controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/optimizer/probe.py",
+        "downstream"
+      ]
+    }
+  },
+  {
+    "id": "optimizer-wave-layouts",
+    "source": "benchmarks/studies/core/optimizer/history/layout-maps/native-cells.tsv",
+    "title": "WAVE 8/16/24/32-bit layout maps at short and wide lengths",
+    "metrics": [
+      "ns per checked ABI call",
+      "object text bytes",
+      "full-history output digest",
+      "entry address mod 64"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/optimizer/history/layout-maps/native-cells.tsv",
+      "benchmarks/studies/core/optimizer/history/layout-maps/clock.c",
+      "benchmarks/studies/core/optimizer/wave_maps.py",
+      "benchmarks/cases/core/optimizer/opt_pcm/baseline.cpp",
+      "benchmarks/cases/core/optimizer/opt_pcm/baseline.rs",
+      "benchmarks/studies/core/optimizer/wave_plan.lean"
+    ],
+    "cases": [
+      "opt-pcm24-swap"
+    ],
+    "scope": "All ten original WAVE shapes are selectable. Short spans contain 1\u201316 samples and wide spans 1,024\u20131,039 samples at 8, 16, 24 and 32 bits, alongside refused and mixed histories. Clang C++, Rust and both selected Vive issuers share the original clock and a 64-byte-aligned public entry. An installed GNU C compiler adds ordinary and loop-vectorization-disabled Vive controls.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/optimizer/wave_maps.py"
       ]
     }
   }

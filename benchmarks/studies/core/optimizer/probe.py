@@ -17,6 +17,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
+from benchmarks.studies.core.optimizer import downstream
 from benchmarks.studies.core.optimizer.instructions import guest_instructions
 
 OPT = ROOT / "core/bench/optimizer"
@@ -36,6 +37,7 @@ def collect(command, directory, target, measure, expected=0):
     if not measure:
         return {}
     return {"wall_ms": elapsed / 1e6, "cpu_ms": 1000 * (usage.ru_utime + usage.ru_stime),
+            "user_ms": 1000 * usage.ru_utime, "system_ms": 1000 * usage.ru_stime,
             "peak_rss_bytes": usage.ru_maxrss * (1 if platform.system() == "Darwin" else 1024)}
 
 
@@ -236,8 +238,9 @@ def run_study(args, core, work):
                     "stable-128-mode0": digest("stable", 128, 0),
                     "stable-128-mode1": digest("stable", 128, 1)}
     samples = []
-    for label, argv in requests(args, work):
-        argv = frozen_arguments(core, work, label, argv, storage_directive and args.mode not in ("scaling", "reach"), conventions)
+    jobs = downstream.inputs(ROOT, work, storage_directive) if args.mode == "downstream" else requests(args, work)
+    for label, argv in jobs:
+        argv = frozen_arguments(core, work, label, argv, storage_directive and args.mode not in ("scaling", "reach", "downstream"), conventions)
         unit = work / (label + (".json" if expected else ".c"))
         phases = [collect([binary, *argv], core, unit, not args.check)
                   for _ in range(1 if args.check else args.repeats)]
@@ -255,6 +258,11 @@ def run_study(args, core, work):
             continue
         units = sorted((work / "batch").glob("*.c")) if label == "batch" else [unit]
         emitted = sum(x.stat().st_size for x in units)
+        if args.mode == "downstream":
+            samples.append({"input": label, "compiler_samples": phases, "emitted_c_bytes": emitted,
+                            "downstream": downstream.compile_samples(args, core, unit, argv[2], collect, text_bytes),
+                            **guest_ir})
+            continue
         target = 0
         for x in units:
             obj = x.with_suffix(".o")
@@ -280,6 +288,8 @@ def run_study(args, core, work):
     record = {"study": args.mode, "compiler": binary.name, "revision": subprocess.check_output(
         ["git", "-C", core, "rev-parse", "HEAD"], text=True).strip(), "target": platform.machine(),
         "cc": subprocess.check_output([cc, "--version"], text=True).splitlines()[0], "results": samples}
+    if args.mode == "downstream":
+        record["application_source_revision"] = downstream.SOURCE
     if args.mode == "placement":
         record["host_controls"] = placement_controls(work, core, cc)
     return record
@@ -291,12 +301,14 @@ def main():
                         help="Core checkout with a built compiler and matching runtime")
     parser.add_argument("--before-core", type=Path, help="run the same study with a second built Core compiler")
     parser.add_argument("--cc", default=os.getenv("CC") or "clang")
+    parser.add_argument("--downstream-cc", action="append", help="C compiler for the downstream study; defaults to Clang 18 and GCC 13")
+    parser.add_argument("--downstream-cflag", action="append", default=[], help="additional C flag for a matched compiler diagnostic")
     parser.add_argument("--repeats",type=int,default=3)
-    parser.add_argument("--check",action="store_true",help="generate and compile once without collecting time")
+    parser.add_argument("--check", "--check-only", action="store_true",help="generate and compile once without collecting time")
     parser.add_argument("--compiler-ir", action="store_true", help="count compiler-process guest instructions in a separate Valgrind run")
     parser.add_argument("--out",type=Path,help="retain emitted C, target objects and the JSON record")
     modes = ("source", "scaling", "reach", "callers", "planning", "forms", "measured", "reference", "headers",
-             "predicate", "endian", "placement", "multi", "shapes")
+             "predicate", "endian", "placement", "multi", "shapes", "downstream")
     parser.add_argument("mode", choices=modes)
     parser.add_argument("source", nargs="?", help="Vive path relative to the suite checkout for source mode")
     parser.add_argument("procedure", nargs="?", help="exported procedure, or omit for the whole main program")

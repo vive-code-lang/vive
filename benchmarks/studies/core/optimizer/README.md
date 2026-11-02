@@ -39,3 +39,56 @@ Valgrind 3.22 on the Xeon cannot decode every instruction in an AVX-512 host-nat
 `reserved_map.py` runs the original 32-key reserved word-map lifetime. Each call allocates, fills, permutes hits, updates, erases and disposes. It compares the full digest with a separately indexed array and uses the original standard C++/Rust containers and eight-lane Rust implementation. With `--out`, the tool writes a compatible build record for `instructions.py map-reserved-32 --built DIR`. Pass `--before-core /path/to/old/core` to include its checked frame. If the host cannot load a prelinked frame generator, `--lake /path/to/lake` runs that checkout's `FrameEntry.lean` against its built libraries. `--check` verifies complete results for the DSL and map without timing them.
 
 The [registry](../../../coverage/optimizer.json) describes which metrics each historical study actually measured. [Archived studies](history/README.md) retain byte-order, packed-layout and source-flow records that a fresh checkout can inspect.
+
+## Compiler process costs
+
+`optimizer-downstream-c-compilers` separates fresh Vive export time from the subsequent Clang 18 and GCC 13 processes. It compiles the exact DefraDB byte comparator and RIFX PCM swap used in the eight-input byte-order and layout-map cohorts. Public revision `5146bb330` contains the same six source modules as the historical `d05223aa7` application capture. Each generated object must execute ordered, equal and proper-prefix comparisons or a successful and refused 24-bit swap. The two historical tables retain the six additional compiler-cost controls.
+
+```sh
+./benchmarks/bench study optimizer-downstream-c-compilers --core "$AFTER/core" \
+  --before-core "$BEFORE/core" --repeats 3 --out /tmp/vive-downstream
+./benchmarks/bench study optimizer-late-scratch-reachability-across-joins-and-backedges \
+  --core "$AFTER/core" --before-core "$BEFORE/core" --out /tmp/vive-scratch
+```
+
+`profile.json` records elapsed time, wait4 user and system CPU components, their sum, and peak RSS for each timed child. The downstream rows also retain the C compiler version and flags, object and text sizes, and execution witnesses. Use `--check-only` to qualify the emitted objects without timing them. Supply `--downstream-cc` repeatedly to select additional installed C compilers.
+
+## Independent export schedules
+
+`optimizer-export-schedules` compares serial and concurrent entry emission inside one checked source with one, two and four source workers. Setup reconstructs the original fixed `9791ff06` compiler and the two batch frontends, then retains each resulting executable for reuse. The independent single-export compiler supplies expected C bytes. The timer starts before launching source workers and stops after writing all C files.
+
+```sh
+export VIVE_BENCH_SCHEDULE_CACHE=/tmp/vive-export-schedule-tools
+./benchmarks/bench study optimizer-export-schedules --prepare --lake /path/to/lean-4.19.0/bin/lake
+./benchmarks/bench study optimizer-export-schedules --check-only
+./benchmarks/bench study optimizer-export-schedules --blocks 3 --out /tmp/vive-export-schedule-run
+./benchmarks/bench study optimizer-export-schedules --full --out /tmp/vive-export-schedule-full
+```
+
+The default uses four original source groups. The foreign transcode driver retains its declaring-module grant. `--full` selects the original 44 exports and 20 groups. Every block runs all six schedules, and output comparison occurs after each measured interval. The original 24-block position-balanced M5 run and its host-contention notes are in [the historical study](../../../../core/bench/multi-export/README.md).
+
+To isolate GCC loop vectorization in the WAVE compiler cost, run the same downstream study twice with `--downstream-cc gcc-13` and add `--downstream-cflag=-fno-tree-loop-vectorize` to the second command. Compare the independent C compiler clocks and object text in the two output directories. The original WAVE clock exercises all four bit depths on short and wide inputs. For example, this command checks and times wide 24-bit samples in the selected object.
+
+```sh
+gcc-13 -O3 -march=x86-64-v3 -Dvive_entry=vive_wav_swap_pcm \
+  benchmarks/studies/core/optimizer/history/layout-maps/clock.c \
+  /tmp/vive-downstream/after/rifx_swap-gcc-13.o -o /tmp/vive-rifx-clock
+/tmp/vive-rifx-clock 6 8192
+```
+
+Modes 0–3 use 1–16 samples at 8, 16, 24 and 32 bits. Modes 4–7 use 1,024–1,039 samples at those depths. Modes 8 and 9 cover refused and mixed calls. The retained clock returns elapsed nanoseconds and a digest of the observed outputs. [Original WAVE timing study](history/layout-maps/README.md)
+
+## WAVE word and packed-field maps
+
+`optimizer-wave-layouts` runs the retained WAVE clock, Clang C++ and Rust controls, and each selected Core issuer. On hosts with GNU C it adds GCC's default and loop-vectorization-disabled objects. All public entries are aligned to 64 bytes. Each shape must return the same observed output digest for every arm. The ordinary run uses two blocks of 2,048 calls. The full run uses 8,192 calls and rotates every arm through every position.
+
+```sh
+./benchmarks/bench study optimizer-wave-layouts --core "$AFTER/core" --before-core "$BEFORE/core" \
+  --prepare-only --out /tmp/vive-wave-layouts
+./benchmarks/bench study optimizer-wave-layouts --built /tmp/vive-wave-layouts \
+  --shape wide-16 --shape wide-32 --out /tmp/vive-wave-word
+./benchmarks/bench study optimizer-wave-layouts --built /tmp/vive-wave-layouts --full \
+  --out /tmp/vive-wave-all
+```
+
+Select any of `short-8`, `short-16`, `short-24`, `short-32`, `wide-8`, `wide-16`, `wide-24`, `wide-32`, `refused` or `mixed`. Wide calls process 1,024–1,039 samples and short calls process 1–16. To inspect why a fitted worker was selected, run `lake env lean --run /path/to/benchmarks/studies/core/optimizer/wave_plan.lean /tmp/vive-wave-layouts/after/application/ports/ffmpeg/wav_container.vive` from the post-unification Core checkout. The diagnostic reports the loaded, constant-folded and final optimizer decisions, alongside the checked instructions changed by folding.
