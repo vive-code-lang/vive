@@ -2172,5 +2172,55 @@
         "fixed-address"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-jpegls-golomb-artifacts",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+    "title": "JPEG-LS Golomb generated C and external/caller-local object text",
+    "metrics": [
+      "code-size",
+      "correctness"
+    ],
+    "evidence": [
+      "aee1cbbf4:ports/ffmpeg/mjpeg/jpegls_golomb/linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/original_artifacts.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/jpegls-golomb-artifacts.json.gz"
+    ],
+    "cases": [],
+    "scope": "All 18 original C and object-text extents across ordinary external, ordinary local and sanitized local exports, reissued with the original and named public compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+        "golomb"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-jpegls-elf-artifacts",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+    "title": "JPEG-LS registered FFmpeg and FFprobe executable sizes",
+    "metrics": [
+      "code-size",
+      "correctness"
+    ],
+    "evidence": [
+      "9afe47673:ports/ffmpeg/mjpeg/jpegls_sample/public-linux.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/original_artifacts.py",
+      "benchmarks/studies/ffmpeg/reservation_products/video/results/jpegls-elf-artifacts.json.gz"
+    ],
+    "cases": [],
+    "scope": "Actual FFmpeg and FFprobe ELF lengths for five profiles, with complete registered frames, probe metadata and the independent CharLS color decoder.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py",
+        "elf"
+      ]
+    }
   }
 ]
