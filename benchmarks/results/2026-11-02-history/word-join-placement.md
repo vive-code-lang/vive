@@ -24,7 +24,7 @@ The unadjusted historical clock recorded 6,536 children and admitted 288 pairs. 
 
 ## Short-row cost
 
-The frozen post/Rust medians were 1.133× and 1.214× in clock-first, and 1.192× and 1.177× in clock-padded. Each seed used 336 admitted pairs over all cases and baselines, a 35 ms child CPU target and a 10 ms quiet-sibling interval. The full original replay uses a 75 ms quiet-sibling interval. A separate 48-pair short-row replay used the byte-identical dedicated products, the original 175 ms target and process nice value 19. [Paired cohorts](evidence/stdlib/word-join-placement.json.gz)
+The frozen post/Rust medians were 1.133× and 1.214× in clock-first, and 1.192× and 1.177× in clock-padded. Each seed used 336 admitted pairs over all cases and baselines, a 35 ms child CPU target and a 10 ms quiet-sibling interval. The full original replay uses a 75 ms quiet-sibling interval. A separate 48-pair short-row replay used the byte-identical dedicated products, the original 175 ms target and process nice value 19. [Paired cohorts](evidence/stdlib/word-join-placement.json.gz) · [Issue #235](https://github.com/vive-code-lang/vive/issues/235)
 
 With eager symbol binding and the original `join_work` marker, Vive ran 356,721 guest instructions and Rust ran 283,812. Both made 8,191 libc copies costing 143,347 instructions. The worker itself accounted for 213,026 Vive instructions and 140,107 Rust instructions. The C++ vector insert control used 655,808 instructions. [Marked profiles](evidence/stdlib/word-join-placement.json.gz)
 
