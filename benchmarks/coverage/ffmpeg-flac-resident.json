@@ -1,0 +1,36 @@
+[
+  {
+    "id": "flac-resident-encoder",
+    "source": "benchmarks/studies/ffmpeg/flac-resident/run.py",
+    "title": "Warmed registered FLAC encoding and captured-plane LPC analysis",
+    "metrics": [
+      "registered_ns_per_frame",
+      "lpc_ns_per_captured_plane",
+      "paired_elapsed_ratio",
+      "encoded_bytes",
+      "coefficient_words",
+      "provider_calls"
+    ],
+    "evidence": [
+      "b177683127b68b85cc93517272ce52da33c86791:ports/ffmpeg/results/flac-encode/lpc-timings.json",
+      "e81f0ca438910c94890b8eb70de60e222030225e:ports/ffmpeg/results/flac-encode/lpc-paired-timings.json",
+      "e81f0ca438910c94890b8eb70de60e222030225e:ports/ffmpeg/upstream/flac_lpc_bench.py",
+      "e81f0ca438910c94890b8eb70de60e222030225e:ports/ffmpeg/upstream/flac_lpc_stage_bench.c",
+      "benchmarks/studies/ffmpeg/flac-resident/results/xeon-8573c.json"
+    ],
+    "cases": [
+      "flac-lpc-welch-256",
+      "flac-lpc-correlation-256",
+      "flac-lpc-welch-4096",
+      "flac-lpc-correlation-4096"
+    ],
+    "scope": "Eight deterministic PCM16 texture frames enter one live FFmpeg 8.1.1 FLAC encoder at 44.1 kHz for mono/stereo and 256/4096 samples. After an eight-frame warm pass, the original AVCodec client times send_frame/receive_packet. Stock flacenc captures the decorrelated, wasted-bit-reduced PCM planes immediately before ff_lpc_calc_coefs. The original stage client times analysis and coefficient accumulation on those identical planes after a warm pass. Both original three-provider comparisons and a frozen-provider pre/post-unification pair have independent complete packet, PCM and coefficient checks. Clang C++ and Rust run the separate Welch/correlation native controls. The archived phase exploration and its full-input quantizer qualification have their own evidence in the linked original reports.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/flac-resident/run.py"
+      ]
+    }
+  }
+]

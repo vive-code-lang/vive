@@ -1,0 +1,2164 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "receiver": "e81f0ca438910c94890b8eb70de60e222030225e",
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "pinned_cpu": 79,
+  "host": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "method": "One whole eight-frame warm pass and fixed measured passes per resident process. All six arm orders occur equally. Each elapsed timer is inside its native client. Capture, I/O, setup, flush and independent validation are outside the timers.",
+  "providers": {
+    "after": {
+      "provider": "after",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "provider_source": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "receiver": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "integer_core": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "ieee_core": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "integer_imports": "dbd7e7a4803f6a6e3d68212258af8d7007c37399",
+      "source_form": "shared procedure graph with issuer-specific import wrapper",
+      "stage_arm": 2,
+      "shared_registration": "paired",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "checked_flags": {
+        "integer": "-std=c11 -O3 -fPIC",
+        "ieee": "-fno-fast-math -frounding-math -ffp-contract=off",
+        "welch_avx2": "-mavx2 -mfma"
+      },
+      "clients_seconds": 1.073
+    },
+    "before": {
+      "provider": "before",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "provider_source": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "receiver": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "integer_core": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "ieee_core": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "integer_imports": "dbd7e7a4803f6a6e3d68212258af8d7007c37399",
+      "source_form": "shared procedure graph with issuer-specific import wrapper",
+      "stage_arm": 2,
+      "shared_registration": "paired",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "checked_flags": {
+        "integer": "-std=c11 -O3 -fPIC",
+        "ieee": "-fno-fast-math -frounding-math -ffp-contract=off",
+        "welch_avx2": "-mavx2 -mfma"
+      },
+      "clients_seconds": 1.065
+    },
+    "lpc": {
+      "provider": "lpc",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "provider_source": "24ad939377b948edd4ed6fbdbd30b19df1ebbf31",
+      "receiver": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "integer_core": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+      "ieee_core": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+      "integer_imports": "dbd7e7a4803f6a6e3d68212258af8d7007c37399",
+      "source_form": "historical source",
+      "stage_arm": 2,
+      "shared_registration": "lpc",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "checked_flags": {
+        "integer": "-std=c11 -O3 -fPIC",
+        "ieee": "-fno-fast-math -frounding-math -ffp-contract=off"
+      },
+      "clients_seconds": 1.056
+    },
+    "order": {
+      "provider": "order",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "provider_source": "dbd7e7a4803f6a6e3d68212258af8d7007c37399",
+      "receiver": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "integer_core": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+      "ieee_core": null,
+      "integer_imports": "dbd7e7a4803f6a6e3d68212258af8d7007c37399",
+      "source_form": "historical source",
+      "stage_arm": 1,
+      "shared_registration": "order",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "checked_flags": {
+        "integer": "-std=c11 -O3 -fPIC"
+      },
+      "clients_seconds": 1.058
+    },
+    "paired": {
+      "provider": "paired",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "provider_source": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "receiver": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "integer_core": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+      "ieee_core": "f48c20ca7404696cc14e44456789ba74cd2b1ce2",
+      "integer_imports": "dbd7e7a4803f6a6e3d68212258af8d7007c37399",
+      "source_form": "historical source",
+      "stage_arm": 2,
+      "shared_registration": "paired",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "checked_flags": {
+        "integer": "-std=c11 -O3 -fPIC",
+        "ieee": "-fno-fast-math -frounding-math -ffp-contract=off",
+        "welch_avx2": "-mavx2 -mfma"
+      },
+      "clients_seconds": 1.066
+    },
+    "stock": {
+      "provider": "stock",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "provider_source": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "receiver": "e81f0ca438910c94890b8eb70de60e222030225e",
+      "integer_core": null,
+      "ieee_core": null,
+      "integer_imports": null,
+      "source_form": "historical source",
+      "stage_arm": 0,
+      "shared_registration": "stock",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "checked_flags": {},
+      "clients_seconds": 1.533
+    }
+  },
+  "qualification": [
+    {
+      "channels": 1,
+      "frame_samples": 256,
+      "sample_rate_hz": 44100,
+      "pcm_bytes": 4096,
+      "pcm_sha256": "888d7c2f70a598a57724d95c63e81ff95bc56fdba17bacfe506016fd16f30adc",
+      "captured_planes": 8,
+      "captured_bytes": 8320,
+      "captured_sha256": "25dd6183ea2bfc553da4640b193f5456ac89b719de92b984e9795498b80c4b56",
+      "warm_plus_measured_frames": 16,
+      "encoded_bytes": 6800,
+      "encoded_sha256": "a93e9355339dd33670e00fd8c116a8b79894a581bde4545f2408b5a3102d23e9",
+      "coefficient_words": 26,
+      "coefficient_sha256": "3270da2be73737d622b657d2bbf30617d6a5cf7e9d946d16f40a9f5b6f497655",
+      "complete_packet_and_coefficient_equality": true,
+      "decoded_complete_pcm": true,
+      "providers": {
+        "stock": {
+          "provider_calls_in_warm_and_measured_pass": null,
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "order": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 0,
+            "autocorrelation": 0
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "lpc": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 16,
+            "avx2_window": 0,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "paired": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 16,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "before": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 16,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "after": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 16,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        }
+      }
+    },
+    {
+      "channels": 1,
+      "frame_samples": 4096,
+      "sample_rate_hz": 44100,
+      "pcm_bytes": 65536,
+      "pcm_sha256": "b3d5b43a14f4089a0f4448513509c503eb55f569f60432565f7f417bb5b1bd3c",
+      "captured_planes": 8,
+      "captured_bytes": 131200,
+      "captured_sha256": "56a9cd0aa7c1e6e1dbda8ddec47ac9d9da369829176e4c3b539656ee0a33de68",
+      "warm_plus_measured_frames": 16,
+      "encoded_bytes": 104750,
+      "encoded_sha256": "a567b8aeb4b3e412cb1537c30e47d8a9362f8bc169535ed865ba31bc4e543f2a",
+      "coefficient_words": 24,
+      "coefficient_sha256": "8a1b9de1e2b7f9682bd7066bd73b327643a27a87c9369aa801f3b2077b40520d",
+      "complete_packet_and_coefficient_equality": true,
+      "decoded_complete_pcm": true,
+      "providers": {
+        "stock": {
+          "provider_calls_in_warm_and_measured_pass": null,
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "order": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 0,
+            "autocorrelation": 0
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "lpc": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 16,
+            "avx2_window": 0,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "paired": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 16,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "before": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 16,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        },
+        "after": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 16,
+            "scalar_window": 0,
+            "avx2_window": 16,
+            "autocorrelation": 16
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 8
+        }
+      }
+    },
+    {
+      "channels": 2,
+      "frame_samples": 256,
+      "sample_rate_hz": 44100,
+      "pcm_bytes": 8192,
+      "pcm_sha256": "448adb902ffca51af3368f61f367d171b0ea4c799bb15dfbefbe767f4cc1a4d8",
+      "captured_planes": 16,
+      "captured_bytes": 16640,
+      "captured_sha256": "d215382ff4caf043a4bb282f1eca0b5fb655a6f9f99fe0b2604ab079b08b68b2",
+      "warm_plus_measured_frames": 16,
+      "encoded_bytes": 12496,
+      "encoded_sha256": "a2ab6d77548e33c5acf4fdaa8339db9707a67560343bb197941eae9df3a2a9e9",
+      "coefficient_words": 106,
+      "coefficient_sha256": "7f10765ae963c4c9a0a5833cd6f593ff4d308e9b924edfa436cedd9b03bcfe73",
+      "complete_packet_and_coefficient_equality": true,
+      "decoded_complete_pcm": true,
+      "providers": {
+        "stock": {
+          "provider_calls_in_warm_and_measured_pass": null,
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "order": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 0,
+            "autocorrelation": 0
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "lpc": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 32,
+            "avx2_window": 0,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "paired": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 32,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "before": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 32,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "after": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 32,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        }
+      }
+    },
+    {
+      "channels": 2,
+      "frame_samples": 4096,
+      "sample_rate_hz": 44100,
+      "pcm_bytes": 131072,
+      "pcm_sha256": "bbfb1962027ca5309f3fcc296f6e5b18ac26e1b320e16b663f77e2d856313952",
+      "captured_planes": 16,
+      "captured_bytes": 262400,
+      "captured_sha256": "7c80aab167eccf1148a80d7c001eb225f72fdfb58b5a62bcde3a283b90678fa5",
+      "warm_plus_measured_frames": 16,
+      "encoded_bytes": 190136,
+      "encoded_sha256": "b31e65f8b39e826db9d8bddaaa4874a638610a4e0e293ffc0e34bb790206613f",
+      "coefficient_words": 104,
+      "coefficient_sha256": "d7508a7151c277a4dc90f2c82e8dea4eb589e7005b25a4aa2a6ea71b9e45b737",
+      "complete_packet_and_coefficient_equality": true,
+      "decoded_complete_pcm": true,
+      "providers": {
+        "stock": {
+          "provider_calls_in_warm_and_measured_pass": null,
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "order": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 0,
+            "autocorrelation": 0
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "lpc": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 32,
+            "avx2_window": 0,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "paired": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 32,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "before": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 32,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        },
+        "after": {
+          "provider_calls_in_warm_and_measured_pass": {
+            "order": 32,
+            "scalar_window": 0,
+            "avx2_window": 32,
+            "autocorrelation": 32
+          },
+          "measured_packets": 8,
+          "measured_lpc_calls": 16
+        }
+      }
+    }
+  ],
+  "original_issuer_objects": {
+    "byte_identical_integer_objects_across_three_historical_products": [
+      "flac_pack16_be.o",
+      "flac_pack24_be.o",
+      "flac_pack24_le.o",
+      "flac_pack32_be.o",
+      "flac_profile_fixed_plan.o",
+      "flac_profile_footer.o",
+      "flac_profile_header.o",
+      "flac_profile_lpc.o",
+      "flac_profile_order.o",
+      "flac_profile_rice.o",
+      "flac_profile_stereo.o",
+      "flac_profile_subframe.o",
+      "flac_profile_wasted.o"
+    ],
+    "frozen_unification_objects": {
+      "flac_lpc_admitted.o": {
+        "before_text_bytes": 48,
+        "after_text_bytes": 48,
+        "equal_text": true
+      },
+      "flac_lpc_autocorr.o": {
+        "before_text_bytes": 1167,
+        "after_text_bytes": 1167,
+        "equal_text": true
+      },
+      "flac_lpc_quantize.o": {
+        "before_text_bytes": 1818,
+        "after_text_bytes": 1818,
+        "equal_text": true
+      },
+      "flac_lpc_solve.o": {
+        "before_text_bytes": 1068,
+        "after_text_bytes": 1068,
+        "equal_text": true
+      },
+      "flac_lpc_window.o": {
+        "before_text_bytes": 6267,
+        "after_text_bytes": 6267,
+        "equal_text": true
+      },
+      "flac_lpc_window_avx2.o": {
+        "before_text_bytes": 5111,
+        "after_text_bytes": 5111,
+        "equal_text": true
+      },
+      "flac_pack16_be.o": {
+        "before_text_bytes": 557,
+        "after_text_bytes": 285,
+        "equal_text": false
+      },
+      "flac_pack24_be.o": {
+        "before_text_bytes": 356,
+        "after_text_bytes": 356,
+        "equal_text": true
+      },
+      "flac_pack24_le.o": {
+        "before_text_bytes": 343,
+        "after_text_bytes": 343,
+        "equal_text": true
+      },
+      "flac_pack32_be.o": {
+        "before_text_bytes": 565,
+        "after_text_bytes": 293,
+        "equal_text": false
+      },
+      "flac_profile_fixed_plan.o": {
+        "before_text_bytes": 3904,
+        "after_text_bytes": 3904,
+        "equal_text": true
+      },
+      "flac_profile_footer.o": {
+        "before_text_bytes": 839,
+        "after_text_bytes": 839,
+        "equal_text": true
+      },
+      "flac_profile_header.o": {
+        "before_text_bytes": 1506,
+        "after_text_bytes": 1506,
+        "equal_text": true
+      },
+      "flac_profile_lpc.o": {
+        "before_text_bytes": 1164,
+        "after_text_bytes": 1164,
+        "equal_text": true
+      },
+      "flac_profile_order.o": {
+        "before_text_bytes": 265,
+        "after_text_bytes": 265,
+        "equal_text": true
+      },
+      "flac_profile_rice.o": {
+        "before_text_bytes": 2176,
+        "after_text_bytes": 2176,
+        "equal_text": true
+      },
+      "flac_profile_stereo.o": {
+        "before_text_bytes": 2051,
+        "after_text_bytes": 2051,
+        "equal_text": true
+      },
+      "flac_profile_subframe.o": {
+        "before_text_bytes": 5189,
+        "after_text_bytes": 5189,
+        "equal_text": true
+      },
+      "flac_profile_wasted.o": {
+        "before_text_bytes": 968,
+        "after_text_bytes": 968,
+        "equal_text": true
+      }
+    }
+  },
+  "integer_imports": {
+    "integer_roots": [
+      "flac_profile_order",
+      "flac_profile_stereo",
+      "flac_profile_wasted",
+      "flac_profile_fixed_plan",
+      "flac_profile_rice",
+      "flac_profile_header",
+      "flac_profile_subframe",
+      "flac_profile_footer",
+      "flac_profile_lpc",
+      "pcm_pack24_ll",
+      "pcm_pack24_bl",
+      "pcm_16_bl",
+      "pcm_32_bl"
+    ],
+    "reachable_procedures": [
+      "bits",
+      "bits_output_fits",
+      "bits_write",
+      "bits_write_unary",
+      "enc_extra",
+      "enc_number",
+      "enc_number_size",
+      "flac_crc16",
+      "flac_crc16_slice",
+      "flac_crc8",
+      "flac_crc8_entry",
+      "flac_profile_fixed",
+      "flac_profile_fixed_plan",
+      "flac_profile_footer",
+      "flac_profile_header",
+      "flac_profile_lpc",
+      "flac_profile_order",
+      "flac_profile_rice",
+      "flac_profile_stereo",
+      "flac_profile_subframe",
+      "flac_profile_wasted",
+      "flac_remainder",
+      "folded",
+      "original",
+      "pack24",
+      "partition_limit",
+      "pcm_16_bl",
+      "pcm_32_bl",
+      "pcm_pack24_bl",
+      "pcm_pack24_ll",
+      "profile_put32",
+      "profile_sample",
+      "rice_level",
+      "rice_param",
+      "rice_tree",
+      "stereo_choice",
+      "stereo_cost",
+      "sum_abs"
+    ],
+    "reachable_count": 38,
+    "changed_std_procedures_outside_reachable_graph": {
+      "lpc": [
+        "bits_unary_continue"
+      ],
+      "paired": [
+        "bits_unary_continue"
+      ]
+    },
+    "all_reachable_bodies_match": true
+  },
+  "timing_runs": [
+    {
+      "rounds": 12,
+      "seed": 20261027,
+      "passes": "original per-case counts divided by 64, rounded up",
+      "matched_groups": 288,
+      "timed_processes": 864,
+      "timing_loop_seconds": 5.997,
+      "wall_seconds": 6.414,
+      "summary": [
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 304,
+          "calls_per_trial": 2432,
+          "samples_per_trial": 622592,
+          "median_ns_per_call": {
+            "stock": 429.63,
+            "order": 422.2,
+            "lpc": 3063.41
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.960727,
+              0.975415,
+              1.003672
+            ],
+            "lpc_over_stock": [
+              7.058446,
+              7.090037,
+              7.207039
+            ],
+            "lpc_over_order": [
+              7.058544,
+              7.294923,
+              7.432811
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 25,
+          "calls_per_trial": 200,
+          "samples_per_trial": 819200,
+          "median_ns_per_call": {
+            "stock": 5928.89,
+            "order": 5484.24,
+            "lpc": 45320.96
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.899039,
+              0.921461,
+              0.967445
+            ],
+            "lpc_over_stock": [
+              7.36681,
+              7.664763,
+              8.015164
+            ],
+            "lpc_over_order": [
+              8.075514,
+              8.219874,
+              8.348819
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 139,
+          "calls_per_trial": 2224,
+          "samples_per_trial": 569344,
+          "median_ns_per_call": {
+            "stock": 474.66,
+            "order": 461.6,
+            "lpc": 3137.28
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.954225,
+              0.977512,
+              0.994089
+            ],
+            "lpc_over_stock": [
+              6.511092,
+              6.612824,
+              6.782565
+            ],
+            "lpc_over_order": [
+              6.703453,
+              6.795202,
+              6.885771
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 13,
+          "calls_per_trial": 208,
+          "samples_per_trial": 851968,
+          "median_ns_per_call": {
+            "stock": 5653.25,
+            "order": 5682.75,
+            "lpc": 45358.86
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.97689,
+              1.012201,
+              1.045413
+            ],
+            "lpc_over_stock": [
+              7.790977,
+              8.012966,
+              8.232447
+            ],
+            "lpc_over_order": [
+              7.618387,
+              7.981905,
+              8.179932
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 30,
+          "calls_per_trial": 240,
+          "samples_per_trial": 61440,
+          "median_ns_per_call": {
+            "stock": 4380.81,
+            "order": 11927.1,
+            "lpc": 14255.01
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.687235,
+              2.723839,
+              2.757339
+            ],
+            "lpc_over_stock": [
+              3.238084,
+              3.266887,
+              3.308654
+            ],
+            "lpc_over_order": [
+              1.183023,
+              1.208584,
+              1.212169
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 4,
+          "calls_per_trial": 32,
+          "samples_per_trial": 131072,
+          "median_ns_per_call": {
+            "stock": 39892.92,
+            "order": 107352.3,
+            "lpc": 134907.72
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.61134,
+              2.670532,
+              2.716266
+            ],
+            "lpc_over_stock": [
+              3.269808,
+              3.35496,
+              3.428677
+            ],
+            "lpc_over_order": [
+              1.251116,
+              1.258738,
+              1.268875
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 17,
+          "calls_per_trial": 136,
+          "samples_per_trial": 34816,
+          "median_ns_per_call": {
+            "stock": 8231.24,
+            "order": 22331.82,
+            "lpc": 27695.76
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.665328,
+              2.732736,
+              2.755623
+            ],
+            "lpc_over_stock": [
+              3.310645,
+              3.378923,
+              3.427877
+            ],
+            "lpc_over_order": [
+              1.234736,
+              1.24006,
+              1.245667
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 2,
+          "calls_per_trial": 16,
+          "samples_per_trial": 65536,
+          "median_ns_per_call": {
+            "stock": 94867.44,
+            "order": 254385.34,
+            "lpc": 322970.0
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.665606,
+              2.683361,
+              2.689185
+            ],
+            "lpc_over_stock": [
+              3.376358,
+              3.407846,
+              3.41993
+            ],
+            "lpc_over_order": [
+              1.265957,
+              1.271657,
+              1.277233
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 304,
+          "calls_per_trial": 2432,
+          "samples_per_trial": 622592,
+          "median_ns_per_call": {
+            "stock": 431.44,
+            "lpc": 3069.26,
+            "paired": 1404.32
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              7.051341,
+              7.132486,
+              7.184812
+            ],
+            "paired_over_stock": [
+              3.230418,
+              3.298725,
+              3.357099
+            ],
+            "paired_over_lpc": [
+              0.455858,
+              0.457297,
+              0.471293
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 25,
+          "calls_per_trial": 200,
+          "samples_per_trial": 819200,
+          "median_ns_per_call": {
+            "stock": 5715.16,
+            "lpc": 45368.01,
+            "paired": 19510.87
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              7.772667,
+              7.934048,
+              8.311499
+            ],
+            "paired_over_stock": [
+              3.314881,
+              3.42615,
+              3.610787
+            ],
+            "paired_over_lpc": [
+              0.427648,
+              0.430755,
+              0.445109
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 139,
+          "calls_per_trial": 2224,
+          "samples_per_trial": 569344,
+          "median_ns_per_call": {
+            "stock": 473.8,
+            "lpc": 3139.15,
+            "paired": 1484.88
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              6.593605,
+              6.652063,
+              6.772896
+            ],
+            "paired_over_stock": [
+              3.10202,
+              3.17987,
+              3.236366
+            ],
+            "paired_over_lpc": [
+              0.461349,
+              0.473974,
+              0.483567
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 13,
+          "calls_per_trial": 208,
+          "samples_per_trial": 851968,
+          "median_ns_per_call": {
+            "stock": 6019.54,
+            "lpc": 45438.77,
+            "paired": 19449.33
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              7.374101,
+              7.530231,
+              7.822078
+            ],
+            "paired_over_stock": [
+              3.176094,
+              3.300673,
+              3.353679
+            ],
+            "paired_over_lpc": [
+              0.427788,
+              0.428476,
+              0.434547
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 30,
+          "calls_per_trial": 240,
+          "samples_per_trial": 61440,
+          "median_ns_per_call": {
+            "stock": 4398.6,
+            "lpc": 14334.98,
+            "paired": 12889.25
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.182301,
+              3.251696,
+              3.317051
+            ],
+            "paired_over_stock": [
+              2.90667,
+              2.929365,
+              2.977729
+            ],
+            "paired_over_lpc": [
+              0.896654,
+              0.900126,
+              0.910207
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 4,
+          "calls_per_trial": 32,
+          "samples_per_trial": 131072,
+          "median_ns_per_call": {
+            "stock": 40066.41,
+            "lpc": 135605.3,
+            "paired": 114970.31
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.313819,
+              3.396755,
+              3.433968
+            ],
+            "paired_over_stock": [
+              2.826272,
+              2.866349,
+              2.90388
+            ],
+            "paired_over_lpc": [
+              0.838808,
+              0.850254,
+              0.854171
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 17,
+          "calls_per_trial": 136,
+          "samples_per_trial": 34816,
+          "median_ns_per_call": {
+            "stock": 8143.17,
+            "lpc": 27704.13,
+            "paired": 24662.09
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.305646,
+              3.387589,
+              3.422764
+            ],
+            "paired_over_stock": [
+              2.900867,
+              3.025328,
+              3.099859
+            ],
+            "paired_over_lpc": [
+              0.877109,
+              0.89068,
+              0.897928
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 2,
+          "calls_per_trial": 16,
+          "samples_per_trial": 65536,
+          "median_ns_per_call": {
+            "stock": 94521.56,
+            "lpc": 323312.44,
+            "paired": 276636.31
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.384889,
+              3.408579,
+              3.440796
+            ],
+            "paired_over_stock": [
+              2.903038,
+              2.930993,
+              2.937901
+            ],
+            "paired_over_lpc": [
+              0.853031,
+              0.85628,
+              0.858904
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 304,
+          "calls_per_trial": 2432,
+          "samples_per_trial": 622592,
+          "median_ns_per_call": {
+            "stock": 430.78,
+            "before": 1371.04,
+            "after": 1354.29
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              3.115404,
+              3.170917,
+              3.219489
+            ],
+            "after_over_stock": [
+              3.119237,
+              3.163051,
+              3.23056
+            ],
+            "after_over_before": [
+              0.975671,
+              0.994393,
+              1.03664
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 25,
+          "calls_per_trial": 200,
+          "samples_per_trial": 819200,
+          "median_ns_per_call": {
+            "stock": 5726.2,
+            "before": 18618.87,
+            "after": 18789.81
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              3.09242,
+              3.23098,
+              3.427974
+            ],
+            "after_over_stock": [
+              3.132522,
+              3.295393,
+              3.408033
+            ],
+            "after_over_before": [
+              1.002614,
+              1.016047,
+              1.023796
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 139,
+          "calls_per_trial": 2224,
+          "samples_per_trial": 569344,
+          "median_ns_per_call": {
+            "stock": 474.56,
+            "before": 1403.32,
+            "after": 1409.27
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.933523,
+              2.95037,
+              2.970475
+            ],
+            "after_over_stock": [
+              2.901723,
+              2.92449,
+              2.956867
+            ],
+            "after_over_before": [
+              0.986236,
+              0.998109,
+              1.011621
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 13,
+          "calls_per_trial": 208,
+          "samples_per_trial": 851968,
+          "median_ns_per_call": {
+            "stock": 5944.31,
+            "before": 18765.2,
+            "after": 18467.62
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              3.045496,
+              3.135138,
+              3.309372
+            ],
+            "after_over_stock": [
+              3.049144,
+              3.233483,
+              3.30804
+            ],
+            "after_over_before": [
+              0.980101,
+              0.987397,
+              0.997655
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 30,
+          "calls_per_trial": 240,
+          "samples_per_trial": 61440,
+          "median_ns_per_call": {
+            "stock": 4404.98,
+            "before": 12129.99,
+            "after": 12140.05
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.695026,
+              2.747675,
+              2.789763
+            ],
+            "after_over_stock": [
+              2.735296,
+              2.762429,
+              2.818357
+            ],
+            "after_over_before": [
+              0.993534,
+              1.005315,
+              1.022202
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 4,
+          "calls_per_trial": 32,
+          "samples_per_trial": 131072,
+          "median_ns_per_call": {
+            "stock": 39676.98,
+            "before": 114492.02,
+            "after": 114761.09
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.851002,
+              2.873598,
+              2.897817
+            ],
+            "after_over_stock": [
+              2.85273,
+              2.878027,
+              2.895211
+            ],
+            "after_over_before": [
+              0.989161,
+              0.999569,
+              1.007993
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 17,
+          "calls_per_trial": 136,
+          "samples_per_trial": 34816,
+          "median_ns_per_call": {
+            "stock": 8282.26,
+            "before": 23322.85,
+            "after": 23712.55
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.697991,
+              2.820121,
+              2.915529
+            ],
+            "after_over_stock": [
+              2.743325,
+              2.870734,
+              2.966891
+            ],
+            "after_over_before": [
+              1.005155,
+              1.016973,
+              1.028755
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 2,
+          "calls_per_trial": 16,
+          "samples_per_trial": 65536,
+          "median_ns_per_call": {
+            "stock": 94689.34,
+            "before": 279057.22,
+            "after": 279645.75
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.939301,
+              2.95009,
+              2.967038
+            ],
+            "after_over_stock": [
+              2.939627,
+              2.959699,
+              2.974711
+            ],
+            "after_over_before": [
+              0.995981,
+              1.001671,
+              1.005497
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rounds": 12,
+      "seed": 20261102,
+      "passes": "original per-case counts divided by 64, rounded up",
+      "matched_groups": 288,
+      "timed_processes": 864,
+      "timing_loop_seconds": 6.049,
+      "wall_seconds": 6.459,
+      "summary": [
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 304,
+          "calls_per_trial": 2432,
+          "samples_per_trial": 622592,
+          "median_ns_per_call": {
+            "stock": 435.17,
+            "order": 423.7,
+            "lpc": 3060.82
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.952583,
+              0.970998,
+              0.981291
+            ],
+            "lpc_over_stock": [
+              6.947107,
+              7.077279,
+              7.137104
+            ],
+            "lpc_over_order": [
+              7.130081,
+              7.216269,
+              7.326847
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 25,
+          "calls_per_trial": 200,
+          "samples_per_trial": 819200,
+          "median_ns_per_call": {
+            "stock": 5654.14,
+            "order": 5656.82,
+            "lpc": 45527.22
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.957359,
+              1.008461,
+              1.04643
+            ],
+            "lpc_over_stock": [
+              7.852806,
+              8.020441,
+              8.207778
+            ],
+            "lpc_over_order": [
+              7.632214,
+              8.009004,
+              8.321992
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 139,
+          "calls_per_trial": 2224,
+          "samples_per_trial": 569344,
+          "median_ns_per_call": {
+            "stock": 471.63,
+            "order": 464.71,
+            "lpc": 3130.72
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.956853,
+              0.990833,
+              1.00488
+            ],
+            "lpc_over_stock": [
+              6.384524,
+              6.65261,
+              6.753415
+            ],
+            "lpc_over_order": [
+              6.585358,
+              6.7297,
+              6.860847
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 13,
+          "calls_per_trial": 208,
+          "samples_per_trial": 851968,
+          "median_ns_per_call": {
+            "stock": 5847.02,
+            "order": 5686.96,
+            "lpc": 45327.8
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              0.913316,
+              0.972681,
+              1.005943
+            ],
+            "lpc_over_stock": [
+              7.475378,
+              7.747167,
+              8.098859
+            ],
+            "lpc_over_order": [
+              7.751829,
+              7.967611,
+              8.228601
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 30,
+          "calls_per_trial": 240,
+          "samples_per_trial": 61440,
+          "median_ns_per_call": {
+            "stock": 4405.94,
+            "order": 11884.19,
+            "lpc": 14217.67
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.683426,
+              2.725272,
+              2.741659
+            ],
+            "lpc_over_stock": [
+              3.197621,
+              3.242148,
+              3.260633
+            ],
+            "lpc_over_order": [
+              1.186031,
+              1.195586,
+              1.200685
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 4,
+          "calls_per_trial": 32,
+          "samples_per_trial": 131072,
+          "median_ns_per_call": {
+            "stock": 40436.55,
+            "order": 106706.23,
+            "lpc": 134673.28
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.581449,
+              2.641674,
+              2.673512
+            ],
+            "lpc_over_stock": [
+              3.286401,
+              3.318011,
+              3.376845
+            ],
+            "lpc_over_order": [
+              1.259112,
+              1.266364,
+              1.277032
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 17,
+          "calls_per_trial": 136,
+          "samples_per_trial": 34816,
+          "median_ns_per_call": {
+            "stock": 8122.42,
+            "order": 22421.37,
+            "lpc": 27701.77
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.692443,
+              2.7483,
+              2.785956
+            ],
+            "lpc_over_stock": [
+              3.319239,
+              3.433182,
+              3.468154
+            ],
+            "lpc_over_order": [
+              1.230107,
+              1.236904,
+              1.247703
+            ]
+          }
+        },
+        {
+          "study": "analysis",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 2,
+          "calls_per_trial": 16,
+          "samples_per_trial": 65536,
+          "median_ns_per_call": {
+            "stock": 94938.44,
+            "order": 254227.06,
+            "lpc": 324398.91
+          },
+          "paired_q25_median_q75": {
+            "order_over_stock": [
+              2.667849,
+              2.678795,
+              2.687713
+            ],
+            "lpc_over_stock": [
+              3.375433,
+              3.409951,
+              3.433257
+            ],
+            "lpc_over_order": [
+              1.262563,
+              1.275421,
+              1.282024
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 304,
+          "calls_per_trial": 2432,
+          "samples_per_trial": 622592,
+          "median_ns_per_call": {
+            "stock": 433.82,
+            "lpc": 3062.77,
+            "paired": 1409.14
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              6.910054,
+              7.08209,
+              7.143363
+            ],
+            "paired_over_stock": [
+              3.185675,
+              3.261826,
+              3.295282
+            ],
+            "paired_over_lpc": [
+              0.458413,
+              0.460755,
+              0.461706
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 25,
+          "calls_per_trial": 200,
+          "samples_per_trial": 819200,
+          "median_ns_per_call": {
+            "stock": 5718.75,
+            "lpc": 45443.06,
+            "paired": 19502.6
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              7.591408,
+              7.950629,
+              8.329063
+            ],
+            "paired_over_stock": [
+              3.249549,
+              3.403871,
+              3.569644
+            ],
+            "paired_over_lpc": [
+              0.426934,
+              0.428666,
+              0.430968
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 139,
+          "calls_per_trial": 2224,
+          "samples_per_trial": 569344,
+          "median_ns_per_call": {
+            "stock": 477.37,
+            "lpc": 3141.75,
+            "paired": 1455.06
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              6.504871,
+              6.580673,
+              6.674122
+            ],
+            "paired_over_stock": [
+              3.019859,
+              3.047794,
+              3.096961
+            ],
+            "paired_over_lpc": [
+              0.45936,
+              0.463418,
+              0.465337
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 13,
+          "calls_per_trial": 208,
+          "samples_per_trial": 851968,
+          "median_ns_per_call": {
+            "stock": 5813.51,
+            "lpc": 45319.67,
+            "paired": 19631.56
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              7.278338,
+              7.798082,
+              8.183345
+            ],
+            "paired_over_stock": [
+              3.137279,
+              3.413412,
+              3.545931
+            ],
+            "paired_over_lpc": [
+              0.43093,
+              0.433315,
+              0.438564
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 30,
+          "calls_per_trial": 240,
+          "samples_per_trial": 61440,
+          "median_ns_per_call": {
+            "stock": 4430.1,
+            "lpc": 14336.44,
+            "paired": 13106.94
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.167875,
+              3.246311,
+              3.305137
+            ],
+            "paired_over_stock": [
+              2.891198,
+              2.964021,
+              2.9891
+            ],
+            "paired_over_lpc": [
+              0.901409,
+              0.912659,
+              0.921646
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 4,
+          "calls_per_trial": 32,
+          "samples_per_trial": 131072,
+          "median_ns_per_call": {
+            "stock": 40295.61,
+            "lpc": 133422.06,
+            "paired": 115040.47
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.291673,
+              3.319837,
+              3.337794
+            ],
+            "paired_over_stock": [
+              2.813147,
+              2.850236,
+              2.888589
+            ],
+            "paired_over_lpc": [
+              0.854437,
+              0.859729,
+              0.867304
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 17,
+          "calls_per_trial": 136,
+          "samples_per_trial": 34816,
+          "median_ns_per_call": {
+            "stock": 8014.32,
+            "lpc": 27800.11,
+            "paired": 24619.81
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.371095,
+              3.443528,
+              3.474736
+            ],
+            "paired_over_stock": [
+              2.993457,
+              3.0364,
+              3.057368
+            ],
+            "paired_over_lpc": [
+              0.877612,
+              0.884566,
+              0.902807
+            ]
+          }
+        },
+        {
+          "study": "paired",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 2,
+          "calls_per_trial": 16,
+          "samples_per_trial": 65536,
+          "median_ns_per_call": {
+            "stock": 95878.72,
+            "lpc": 322882.16,
+            "paired": 276579.06
+          },
+          "paired_q25_median_q75": {
+            "lpc_over_stock": [
+              3.332025,
+              3.390966,
+              3.433693
+            ],
+            "paired_over_stock": [
+              2.867171,
+              2.903548,
+              2.925137
+            ],
+            "paired_over_lpc": [
+              0.849659,
+              0.854813,
+              0.859401
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 304,
+          "calls_per_trial": 2432,
+          "samples_per_trial": 622592,
+          "median_ns_per_call": {
+            "stock": 435.23,
+            "before": 1363.95,
+            "after": 1367.24
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              3.061077,
+              3.13293,
+              3.199413
+            ],
+            "after_over_stock": [
+              3.082945,
+              3.169571,
+              3.248793
+            ],
+            "after_over_before": [
+              0.991015,
+              1.001227,
+              1.015084
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 25,
+          "calls_per_trial": 200,
+          "samples_per_trial": 819200,
+          "median_ns_per_call": {
+            "stock": 5781.93,
+            "before": 18703.03,
+            "after": 18653.34
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              3.150485,
+              3.272755,
+              3.435311
+            ],
+            "after_over_stock": [
+              3.114685,
+              3.265672,
+              3.410731
+            ],
+            "after_over_before": [
+              0.977535,
+              0.99603,
+              1.010185
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 139,
+          "calls_per_trial": 2224,
+          "samples_per_trial": 569344,
+          "median_ns_per_call": {
+            "stock": 478.35,
+            "before": 1409.38,
+            "after": 1384.97
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.868239,
+              2.939893,
+              3.005198
+            ],
+            "after_over_stock": [
+              2.847083,
+              2.903838,
+              2.967385
+            ],
+            "after_over_before": [
+              0.974542,
+              0.983523,
+              0.997378
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "lpc",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 13,
+          "calls_per_trial": 208,
+          "samples_per_trial": 851968,
+          "median_ns_per_call": {
+            "stock": 5679.93,
+            "before": 18817.38,
+            "after": 18485.17
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              3.10465,
+              3.302866,
+              3.415201
+            ],
+            "after_over_stock": [
+              3.130764,
+              3.261793,
+              3.359913
+            ],
+            "after_over_before": [
+              0.970466,
+              0.987313,
+              1.001943
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 256,
+          "passes": 30,
+          "calls_per_trial": 240,
+          "samples_per_trial": 61440,
+          "median_ns_per_call": {
+            "stock": 4456.29,
+            "before": 12284.29,
+            "after": 12110.97
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.663089,
+              2.694706,
+              2.840043
+            ],
+            "after_over_stock": [
+              2.624075,
+              2.742544,
+              2.77032
+            ],
+            "after_over_before": [
+              0.965987,
+              0.988061,
+              0.998287
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 1,
+          "frame_samples": 4096,
+          "passes": 4,
+          "calls_per_trial": 32,
+          "samples_per_trial": 131072,
+          "median_ns_per_call": {
+            "stock": 39781.08,
+            "before": 114172.27,
+            "after": 113606.86
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.836404,
+              2.875664,
+              2.894139
+            ],
+            "after_over_stock": [
+              2.821912,
+              2.86814,
+              2.893348
+            ],
+            "after_over_before": [
+              0.996507,
+              0.998429,
+              1.002192
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 256,
+          "passes": 17,
+          "calls_per_trial": 136,
+          "samples_per_trial": 34816,
+          "median_ns_per_call": {
+            "stock": 8178.54,
+            "before": 23349.06,
+            "after": 23729.39
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.821433,
+              2.873358,
+              2.916809
+            ],
+            "after_over_stock": [
+              2.848561,
+              2.92877,
+              2.991554
+            ],
+            "after_over_before": [
+              1.00509,
+              1.016905,
+              1.02798
+            ]
+          }
+        },
+        {
+          "study": "unification",
+          "scope": "registered",
+          "channels": 2,
+          "frame_samples": 4096,
+          "passes": 2,
+          "calls_per_trial": 16,
+          "samples_per_trial": 65536,
+          "median_ns_per_call": {
+            "stock": 94981.59,
+            "before": 279603.78,
+            "after": 280327.44
+          },
+          "paired_q25_median_q75": {
+            "before_over_stock": [
+              2.929228,
+              2.953497,
+              2.958635
+            ],
+            "after_over_stock": [
+              2.939702,
+              2.95386,
+              2.967832
+            ],
+            "after_over_before": [
+              0.996271,
+              1.002207,
+              1.00738
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "preparation": {
+    "products": 6,
+    "ffmpeg_configurations": 4,
+    "elapsed_seconds": 35.4509,
+    "setup": "Empty product and recovered source directories. Pinned FFmpeg source archive and four previously built matching nativeC binaries were available. Four concurrent FFmpeg builds with 14 jobs each.",
+    "cached_default_seconds": [
+      3.435,
+      3.434,
+      3.413
+    ],
+    "cached_default_matched_groups": 144,
+    "cached_default_processes": 432
+  },
+  "original_count_check": {
+    "rounds": 6,
+    "seed": 20261027,
+    "passes": "original per-case counts",
+    "matched_groups": 6,
+    "timed_processes": 18,
+    "timing_loop_seconds": 5.258,
+    "wall_seconds": 5.361,
+    "summary": [
+      {
+        "study": "paired",
+        "scope": "lpc",
+        "channels": 2,
+        "frame_samples": 4096,
+        "passes": 770,
+        "calls_per_trial": 12320,
+        "samples_per_trial": 50462720,
+        "median_ns_per_call": {
+          "stock": 5522.82,
+          "lpc": 45112.91,
+          "paired": 19549.11
+        },
+        "paired_q25_median_q75": {
+          "lpc_over_stock": [
+            8.137035,
+            8.157134,
+            8.194133
+          ],
+          "paired_over_stock": [
+            3.528106,
+            3.539062,
+            3.549741
+          ],
+          "paired_over_lpc": [
+            0.433333,
+            0.434266,
+            0.434555
+          ]
+        }
+      }
+    ]
+  },
+  "groups": "xeon-8573c-groups.jsonl.gz"
+}

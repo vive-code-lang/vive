@@ -1,0 +1,858 @@
+diff --git a/core/std/bit_reader.vive b/core/std/bit_reader.vive
+index eae41538ae58db958d1230cd9fa5547b1adfa87e..824a3b2705516ed7f27a464a9002c3a49b95cd8c 100644
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -79,50 +79,73 @@ end
+ # the terminating one; ready=0 commits all available zeros and permits another
+ # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
+ proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok src pos maximum zeros ready err src pos maximum zeros
+-  locals cur:word count:word n:word at:word used:word span:word mask:word octet:word bit:word room:word
++  locals at:word n:word stop:word last:word room:word limit:word octet:word used:word mask:word word:word leading:word bit:word delta:word
+   le zeros maximum else failed
+-  set cur pos
+-  set count zeros
+   bytes.len n src
+-next:
+-  shr at cur 3
+-  lt at n -> byte short
+-byte:
++  shr at pos 3
++  lt at n else short
++  lt pos 0xffffffffffffffff else failed
++
++  # last is the final bit where a one can be consumed without wrapping.
++  sub room maximum zeros
++  sub limit 0xfffffffffffffffe pos
++  le room limit -> quota position
++quota:
++  add last pos room
++  jump physical
++position:
++  set last 0xfffffffffffffffe
++physical:
++  shr stop last 3
++  add stop stop 1
++  le stop n -> head clipped
++clipped:
++  set stop n
++head:
+   bytes.load octet src at else failed
+-  and used cur 7
++  and used pos 7
+   shr mask 255 used
+   and octet octet mask
+-  eq octet 0 -> zero_byte search
+-zero_byte:
+-  sub span 8 used
+-  sub room maximum count
+-  le span room else failed
+-  sub room 0xffffffffffffffff cur
+-  le span room else failed
+-  add count count span
+-  add cur cur span
+-  jump next
+-search:
+-  shr mask 128 used
+-bit_test:
+-  and bit octet mask
+-  eq bit 0 -> zero found
+-zero:
+-  lt count maximum else failed
+-  lt cur 0xffffffffffffffff else failed
+-  add count count 1
+-  add cur cur 1
+-  shr mask mask 1
+-  jump bit_test
++  eq octet 0 -> next_byte in_octet
++next_byte:
++  add at at 1
++scan:
++  sub delta stop at
++  le 8 delta -> block tail
++block:
++  bytes.read word src at u64be else failed
++  eq word 0 -> next_block in_word
++next_block:
++  add at at 8
++  jump scan
++tail:
++  eq at stop -> exhausted tail_byte
++tail_byte:
++  bytes.load octet src at else failed
++  eq octet 0 -> next_byte in_octet
++in_octet:
++  clz leading octet
++  sub leading leading 56
++  jump found
++in_word:
++  clz leading word
+ found:
+-  lt cur 0xffffffffffffffff else failed
+-  add pos cur 1
+-  set zeros count
++  shl bit at 3
++  add bit bit leading
++  le bit last else failed
++  sub delta bit pos
++  add zeros zeros delta
++  add pos bit 1
+   set ready 1
+   return ok
++exhausted:
++  le n 0x1fffffffffffffff else failed
++  shl bit n 3
++  sub delta bit pos
++  le delta room else failed
++  set pos bit
++  add zeros zeros delta
+ short:
+-  set pos cur
+-  set zeros count
+   set ready 0
+   return ok
+ failed:
+diff --git a/ports/ffmpeg/flac_lpc.vive b/ports/ffmpeg/flac_lpc.vive
+new file mode 100644
+index 0000000000000000000000000000000000000000..64482cffc24b700eec26c7ca8db08b8ee7e37d1b
+--- /dev/null
++++ b/ports/ffmpeg/flac_lpc.vive
+@@ -0,0 +1,455 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg's FLAC LPC analysis, Copyright (c) 2006 Justin Ruggles.
++# x86 Welch window, Copyright (c) Lynne. SSE2 correlation, Copyright (c) 2007 Loren Merritt.
++import storage
++
++# Floating scratch is private to these procedures and always little-endian.
++private proc lpc_load in data:bytes index:word out?:f64 ok = out err =
++  locals at:word bits:word
++  shl at index 3
++  bytes.read bits data at u64le ?
++  fp.from_bits out bits
++  return ok
++end
++
++private proc lpc_store in data:mutbytes index:word value:f64 ok = err =
++  locals at:word bits:word
++  fp.bits bits value
++  shl at index 3
++  bytes.write data at u64le bits ?
++  return ok
++end
++
++private proc lpc_signed in value:word out?:f64 ok = out err =
++  locals mag:word
++  lt value 0x8000000000000000 -> positive negative
++negative: sub mag 0 value
++  fp.of_word out mag
++  fp.neg out out
++  return ok
++positive: fp.of_word out value
++  return ok
++end
++
++# The caller supplies (max_order + 1) correlations and a max_order-square
++# matrix. Each row holds the predicted coefficients for one possible order.
++proc flac_lpc_solve in autoc:bytes matrix:mutbytes refs:mutbytes maximum:word count?:word ok = count err =
++  locals i:word j:word at:word k:word other:word row:word previous:word pos:word bits:word half:word zero:word
++  locals error:f64 r:f64 a:f64 b:f64 x:f64 one:f64 product:f64
++  set zero 0
++  fp.from_bits one 0x3ff0000000000000
++  call lpc_load autoc zero error ?
++  set row 0
++  set previous 0
++  set i 0
++order:
++  add at i 1
++  call lpc_load autoc at r ?
++  fp.neg r r
++  set j 0
++correlation:
++  lt j i -> term normalize
++term:
++  add at previous j
++  call lpc_load matrix at a ?
++  sub k i j
++  call lpc_load autoc k b ?
++  fp.mul product a b
++  fp.sub r r product
++  drop a
++  drop b
++  add j j 1
++  jump correlation
++normalize:
++  fp.bits bits error
++  and bits bits 0x7fffffffffffffff
++  eq bits 0 -> update divide
++divide: fp.div r r error
++update:
++  fp.mul product r r
++  fp.sub product one product
++  fp.mul error error product
++  add at row i
++  call lpc_store matrix at r ?
++  fp.bits bits r
++  and bits bits 0x7fffffffffffffff
++  shl at i 3
++  bytes.write refs at u64le bits ?
++  add half i 1
++  shr half half 1
++  set j 0
++pairs: lt j half -> reflect next
++reflect:
++  sub other i 1
++  sub other other j
++  add pos previous j
++  call lpc_load matrix pos a ?
++  add pos previous other
++  call lpc_load matrix pos b ?
++  fp.mul product r b
++  fp.add x a product
++  add pos row j
++  call lpc_store matrix pos x ?
++  fp.mul product r a
++  fp.add x b product
++  add pos row other
++  call lpc_store matrix pos x ?
++  drop a
++  drop b
++  add j j 1
++  jump pairs
++next:
++  drop r
++  set previous row
++  add row row maximum
++  add i i 1
++  lt i maximum -> order done
++done: set count maximum
++  return ok
++end
++
++# lrintf narrows its input to binary32, then rounds to the nearest even long.
++# Adding 2^23 in binary32 rounds a magnitude below 2^23 to an integer and
++# raises FE_INEXACT for a fractional input. FFmpeg narrows the long to int.
++private proc lpc_round in value:f64 limit:word out?:word ok = out err =
++  locals narrow:f32 base:f32 rounded:f32 bits:word exp:word mag:word sign:word shift:word left:word
++  fp.convert narrow value
++  fp.bits bits narrow
++  shr sign bits 31
++  shr exp bits 23
++  and exp exp 255
++  lt exp 150 -> fractional integral
++fractional:
++  and mag bits 0x7fffffff
++  fp.from_bits narrow mag ?
++  fp.from_bits base 0x4b000000 ?
++  fp.add rounded narrow base
++  fp.bits left rounded
++  sub left left 0x4b000000
++  jump signed
++integral:
++  le 190 exp -> outside magnitude
++magnitude:
++  and mag bits 0x7fffff
++  add mag mag 0x800000
++  sub shift exp 150
++  shl left mag shift
++signed: eq sign 0 -> narrow negate
++negate: sub left 0 left
++narrow: sext left left 32
++  lt left 0x8000000000000000 -> positive negative
++negative: sub left 0 left
++  select.lt left left limit left limit
++  sub out 0 left
++  return ok
++positive: select.lt out left limit left limit
++  return ok
++outside:
++  # -2^63 itself is representable and narrows to zero. For all other
++  # out-of-range values x86 lrintf raises FE_INVALID and returns LONG_MIN.
++  eq bits 0xdf000000 -> minimum invalid
++invalid:
++  and mag bits 0x80000000
++  fp.from_bits narrow mag ?
++  fp.div rounded narrow narrow
++  fp.bits left rounded
++  shr left left 23
++  and left left 255
++  xor out left 255
++  return ok
++minimum: set out 0
++  return ok
++end
++
++# Scale the selected row, feeding each coefficient's rounding error forward.
++proc flac_lpc_quantize in matrix:bytes coefs:mutbytes maximum:word order:word precision:word be:word out?:word ok = out err =
++  locals row:word i:word at:word cmax:word raw:word qmax:word sh:word factor:word bmax:word qbits:word v:word rescale:word
++  locals m:f64 scale:f64 qp:f64 x:f64 value:f64 error:f64 limit:f64 q:f64
++  sub row order 1
++  mul row row maximum
++  set i 0
++  set cmax 0
++max_coef:
++  add at row i
++  call lpc_load matrix at x ?
++  fp.bits raw x
++  drop x
++  and raw raw 0x7fffffffffffffff
++  lt 0x7ff0000000000000 raw -> take next_max
++# FFMAX(a,b) chooses b for an unordered comparison.
++next_max: lt 0x7ff0000000000000 cmax -> take finite_max
++finite_max:
++  select.lt cmax cmax raw raw cmax
++  jump advance_max
++take: set cmax raw
++advance_max:
++  add i i 1
++  lt i order -> max_coef shifts
++shifts:
++  sub at precision 1
++  shl qmax 1 at
++  sub qmax qmax 1
++  fp.of_word qp qmax
++  fp.bits qbits qp
++  fp.from_bits m cmax
++  set sh 15
++try_shift:
++  shl factor 1 sh
++  fp.of_word scale factor
++  fp.mul limit m scale
++  fp.bits bmax limit
++  eq sh 15 -> tiny fits
++tiny: lt bmax 0x3ff0000000000000 -> zeros fits
++fits: lt 0x7ff0000000000000 bmax -> unchanged ordered
++ordered: le bmax qbits -> unchanged smaller
++smaller: eq sh 0 -> downscale decrement
++decrement: sub sh sh 1
++  jump try_shift
++downscale:
++  fp.div limit qp m
++  set rescale 1
++  jump start
++unchanged: set rescale 0
++start:
++  set i 0
++  fp.from_bits error 0
++coef:
++  add at row i
++  call lpc_load matrix at x ?
++  eq rescale 0 -> product scaled
++scaled: fp.mul x x limit
++product:
++  fp.mul value x scale
++  fp.sub error error value
++  call lpc_round error qmax v ?
++  call lpc_signed v q ?
++  fp.sub error error q
++  drop q
++  drop x
++  and v v 0xffffffff
++  shl at i 2
++  eq be 0 -> little big
++little: bytes.write coefs at u32le v ?
++  jump next
++big: bytes.write coefs at u32be v ?
++next:
++  drop v
++  add i i 1
++  lt i order -> coef done
++done: set out sh
++  return ok
++zeros:
++  set i 0
++clear:
++  shl at i 2
++  bytes.write coefs at u32le 0 ?
++  add i i 1
++  lt i order -> clear cleared
++cleared: set out 0
++  return ok
++end
++
++private proc window_sample in samples:bytes dst:mutbytes i:word weight:f64 be:word ok = err =
++  locals at:word bits:word x:f64
++  shl at i 2
++  eq be 0 -> little big
++little: bytes.read bits samples at u32le ?
++  jump signed
++big: bytes.read bits samples at u32be ?
++signed: sext bits bits 32
++  call lpc_signed bits x ?
++  fp.mul x x weight
++  call lpc_store dst i x ?
++  return ok
++end
++
++private proc window_pair in samples:bytes dst:mutbytes l:word r:word t:f64 fused:word be:word ok = err =
++  locals one:f64 weight:f64 neg:f64
++  fp.from_bits one 0x3ff0000000000000
++  eq fused 0 -> split together
++split: fp.mul weight t t
++  fp.sub weight one weight
++  jump store
++together: fp.neg neg t
++  fp.fma weight neg t one
++store:
++  call window_sample samples dst l weight be ?
++  call window_sample samples dst r weight be ?
++  return ok
++end
++
++# Match the portable scalar expression's operation order on each half.
++private proc window_scalar in samples:bytes dst:mutbytes n:word half:word odd:word c:f64 be:word ok = err =
++  locals i:word l:word r:word separate:word fi:f64 t:f64 base:f64 one:f64
++  fp.from_bits one 0x3ff0000000000000
++  fp.of_word fi half
++  fp.sub base c fi
++  set separate 0
++  set i 0
++next: lt i half -> sample done
++sample:
++  fp.of_word fi i
++  eq odd 0 -> even uneven
++even: fp.add t base fi
++  sub l half i
++  sub l l 1
++  add r half i
++  jump write
++uneven: fp.sub t c fi
++  fp.sub t t one
++  set l i
++  sub r n i
++  sub r r 1
++write: call window_pair samples dst l r t separate be ?
++  add i i 1
++  jump next
++done: return ok
++end
++
++# SSE2 and AVX2 advance two or four lanes at a time. The scalar tail of
++# an even block revisits the last vector pair using its own rounded index.
++# AVX2 computes 1 - t*t with a single fused negative multiply-add.
++private proc window_x86 in samples:bytes dst:mutbytes n:word half:word odd:word c:f64 lanes:word be:word ok = err =
++  locals lane:word groups:word rem:word width:word start:word gid:word l:word r:word j:word pos:word fused:word bound:word part:word
++  locals halfv:f64 advance:f64 idx:f64 one:f64 t:f64 tail:f64
++  fp.of_word halfv half
++  fp.of_word advance lanes
++  fp.from_bits one 0x3ff0000000000000
++  select.eq fused lanes 4 1 0
++  shl width lanes 1
++  shl bound width 1
++  lt n bound -> short groups_full
++short: set groups 0
++  jump begin
++groups_full: divmod groups rem n width ?
++begin: set part 0
++  set lane 0
++lanes_loop:
++  eq odd 0 -> even uneven
++even: sub pos lanes lane
++  sub pos pos 1
++  fp.of_word idx pos
++  fp.add t c idx
++  fp.sub t t halfv
++  jump vector_start
++uneven: add pos lane 1
++  fp.of_word idx pos
++  fp.sub t c idx
++vector_start: set gid 0
++vector: lt gid groups -> pair tail_state
++pair:
++  mul start gid lanes
++  eq odd 0 -> even_pair odd_pair
++even_pair:
++  sub l half start
++  sub l l lanes
++  add l l lane
++  add r half start
++  add r r pos
++  call window_pair samples dst l r t fused be ?
++  fp.add t t advance
++  jump again
++odd_pair:
++  add l start lane
++  sub r n l
++  sub r r 1
++  call window_pair samples dst l r t fused be ?
++  fp.sub t t advance
++again: add gid gid 1
++  jump vector
++tail_state:
++  eq lane 0 -> keep next_lane
++keep:
++  fp.bits part t
++next_lane:
++  add lane lane 1
++  lt lane lanes -> lanes_loop suffix
++suffix:
++  fp.from_bits tail part
++  mul start groups lanes
++  eq odd 0 -> even_suffix odd_suffix
++odd_suffix:
++  set l start
++odd_next: lt l half -> odd_write done
++odd_write:
++  sub r n l
++  sub r r 1
++  call window_pair samples dst l r tail fused be ?
++  fp.sub tail tail one
++  add l l 1
++  jump odd_next
++even_suffix:
++  fp.sub tail tail advance
++  fp.add tail tail one
++  fp.sub tail tail one
++  sub l half start
++  add r half start
++  sub r r 1
++  set j 0
++  sub bound half start
++  add bound bound 1
++even_next:
++  call window_pair samples dst l r tail fused be ?
++  fp.add tail tail one
++  sub l l 1
++  add r r 1
++  add j j 1
++  lt j bound -> even_next done
++done: return ok
++end
++
++proc flac_lpc_window in samples:bytes dst:mutbytes n:word lanes:word be:word out?:word ok = out err =
++  locals half:word odd:word denom:word den:f64 c:f64 zero:f64 two:f64
++  shr half n 1
++  and odd n 1
++  fp.from_bits zero 0
++  eq n 1 -> center general
++general:
++  sub denom n 1
++  fp.of_word den denom
++  fp.from_bits two 0x4000000000000000
++  fp.div c two den
++  eq lanes 0 -> scalar x86
++scalar: call window_scalar samples dst n half odd c be ?
++  jump tail
++x86: call window_x86 samples dst n half odd c lanes be ?
++tail: eq odd 0 -> done center
++center: call lpc_store dst half zero ?
++done: set out n
++  return ok
++end
++
++# FFmpeg's x86 autocorrelation accumulates even and odd samples in separate
++# lanes. Portable C sums in increasing sample order. Out-of-window products
++# are zero in FFmpeg's padded LPC window.
++proc flac_lpc_autocorr in window:bytes dst:mutbytes n:word maximum:word split:word out?:word ok = out err =
++  locals lag:word i:word j:word parity:word
++  locals a:f64 b:f64 product:f64 first:f64 second:f64
++  set lag 0
++autoc:
++  fp.from_bits first 0x3ff0000000000000
++  fp.from_bits second 0
++  set i lag
++sample: lt i n -> term store
++term:
++  sub j i lag
++  call lpc_load window i a ?
++  call lpc_load window j b ?
++  fp.mul product a b
++  drop a
++  drop b
++  and parity i split
++  eq parity 0 -> left right
++left: fp.add first first product
++  jump next
++right: fp.add second second product
++next: add i i 1
++  jump sample
++store:
++  fp.add product first second
++  call lpc_store dst lag product ?
++  add lag lag 1
++  le lag maximum -> autoc done
++done: set out lag
++  return ok
++end
+diff --git a/ports/ffmpeg/upstream/flac_encode.patch b/ports/ffmpeg/upstream/flac_encode.patch
+index a5727c1e77c72cc1cf86087fb066018a93500cef..6321e6dca61e67c406bfc0fc5cf5ccc4905c18ad 100644
+--- a/ports/ffmpeg/upstream/flac_encode.patch
++++ b/ports/ffmpeg/upstream/flac_encode.patch
+@@ -134,16 +134,21 @@
+          opt_order = 0;
+          bits[0]   = UINT32_MAX;
+          for (i = min_order; i <= max_order; i++) {
+-@@ -1048,6 +1111,18 @@
++@@ -1048,6 +1111,23 @@
+          for (i = 0; i < n; i++)
+              smp[i] = smp_33bps[i] >> 1;
+  
+ +#if CONFIG_LIBVIVE_FLAC_ENCODE
+ +    if (s->use_vive) {
+-+        opt_order = ff_lpc_calc_coefs_with_order(&s->lpc_ctx, smp, n, min_order, max_order,
+-+                                                s->options.lpc_coeff_precision, coefs, shift, s->options.lpc_type,
+-+                                                s->options.lpc_passes, omethod, MIN_LPC_SHIFT, MAX_LPC_SHIFT, 0,
+-+                                                vive_flac_order);
+++#if ARCH_X86_64
+++        if (vive_flac_lpc_admitted())
+++            opt_order = vive_flac_analyze(s, smp, n, min_order, max_order, coefs, shift);
+++        else
+++#endif
+++            opt_order = ff_lpc_calc_coefs_with_order(&s->lpc_ctx, smp, n, min_order, max_order,
+++                                                     s->options.lpc_coeff_precision, coefs, shift, s->options.lpc_type,
+++                                                     s->options.lpc_passes, omethod, MIN_LPC_SHIFT, MAX_LPC_SHIFT, 0,
+++                                                     vive_flac_order);
+ +        if (opt_order < 0) {
+ +            s->vive_error = opt_order;
+ +            DEFAULT_TO_VERBATIM();
+@@ -153,7 +158,7 @@
+      opt_order = ff_lpc_calc_coefs(&s->lpc_ctx, smp, n, min_order, max_order,
+                                    s->options.lpc_coeff_precision, coefs, shift, s->options.lpc_type,
+                                    s->options.lpc_passes, omethod,
+-@@ -1233,6 +1308,25 @@
++@@ -1233,6 +1313,25 @@
+      for (ch = 0; ch < s->channels; ch++) {
+          FlacSubframe *sub = &s->frame.subframes[ch];
+  
+@@ -179,7 +184,7 @@
+          if (sub->obits > 32) {
+              int64_t v = 0;
+              for (i = 0; i < s->frame.blocksize; i++) {
+-@@ -1354,6 +1448,23 @@
++@@ -1354,6 +1453,23 @@
+          return;
+      }
+  
+@@ -203,7 +208,7 @@
+      if (s->options.ch_mode < 0) {
+          int max_rice_param = (1 << frame->subframes[0].rc.coding_mode) - 2;
+          frame->ch_mode = estimate_stereo_mode(left, right, n, max_rice_param, s->avctx->bits_per_raw_sample);
+-@@ -1563,6 +1674,10 @@
++@@ -1563,6 +1679,10 @@
+  
+  static int write_frame(FlacEncodeContext *s, AVPacket *avpkt)
+  {
+@@ -214,7 +219,7 @@
+      init_put_bits(&s->pb, avpkt->data, avpkt->size);
+      write_frame_header(s);
+      write_subframes(s);
+-@@ -1576,6 +1691,14 @@
++@@ -1576,6 +1696,14 @@
+      const uint8_t *buf;
+      int buf_size = s->frame.blocksize * s->channels *
+                     ((s->avctx->bits_per_raw_sample + 7) / 8);
+@@ -229,7 +234,7 @@
+  
+      if (s->avctx->bits_per_raw_sample > 16 || HAVE_BIGENDIAN) {
+          av_fast_malloc(&s->md5_buffer, &s->md5_buffer_size, buf_size);
+-@@ -1655,6 +1778,15 @@
++@@ -1655,6 +1783,15 @@
+  
+      init_frame(s, frame->nb_samples);
+  
+@@ -245,7 +250,7 @@
+      copy_samples(s, frame->data[0]);
+  
+      channel_decorrelation(s);
+-@@ -1674,10 +1806,24 @@
++@@ -1674,10 +1811,24 @@
+          }
+      }
+  
+@@ -286,6 +291,16 @@
+  
+  int ff_lpc_calc_ref_coefs(LPCContext *s,
+                            const int32_t *samples, int order, double *ref);
++@@ -109,6 +116,9 @@
++                 enum FFLPCType lpc_type);
++ void ff_lpc_init_riscv(LPCContext *s);
++ void ff_lpc_init_x86(LPCContext *s);
+++#if CONFIG_LIBVIVE_FLAC_ENCODE && ARCH_X86_64
+++void ff_lpc_x86_vive_layout(const LPCContext *s, int *window_lanes, int *paired);
+++#endif
++ 
++ /**
++  * Uninitialize LPCContext.
+ --- a/libavcodec/lpc.c
+ +++ b/libavcodec/lpc.c
+ @@ -241,6 +241,19 @@
+@@ -319,3 +334,28 @@
+          i = opt_order-1;
+          quantize_lpc_coefs(lpc[i], i+1, precision, coefs[i], &shift[i],
+                             min_shift, max_shift, zero_shift);
++--- a/libavcodec/x86/lpc_init.c
+++++ b/libavcodec/x86/lpc_init.c
++@@ -118,3 +118,22 @@
++     if (EXTERNAL_AVX2(cpu_flags))
++         c->lpc_apply_welch_window = ff_lpc_apply_welch_window_avx2;
++ }
+++
+++#if CONFIG_LIBVIVE_FLAC_ENCODE && ARCH_X86_64
+++void ff_lpc_x86_vive_layout(const LPCContext *c, int *window_lanes, int *paired)
+++{
+++    *window_lanes = 0;
+++    *paired = 0;
+++#if HAVE_SSE2_EXTERNAL
+++    if (c->lpc_apply_welch_window == ff_lpc_apply_welch_window_sse2)
+++        *window_lanes = 2;
+++#endif
+++#if HAVE_AVX2_EXTERNAL
+++    if (c->lpc_apply_welch_window == ff_lpc_apply_welch_window_avx2)
+++        *window_lanes = 4;
+++#endif
+++#if HAVE_SSE2_INLINE
+++    *paired = c->lpc_compute_autocorr == lpc_compute_autocorr_sse2;
+++#endif
+++}
+++#endif
+diff --git a/ports/ffmpeg/upstream/flac_encode_adapter.h b/ports/ffmpeg/upstream/flac_encode_adapter.h
+index 99265f20cf490ffff6410a6d1e5ff573e9425db2..22a1d91215e252c64ce7d061c2e42a6bceb2a70c 100644
+--- a/ports/ffmpeg/upstream/flac_encode_adapter.h
++++ b/ports/ffmpeg/upstream/flac_encode_adapter.h
+@@ -27,6 +27,38 @@ static int vive_flac_order(double *ref, int minimum, int maximum)
+     return order;
+ }
+ 
++#if ARCH_X86_64
++static int vive_flac_analyze(FlacEncodeContext *s, const int32_t *samples, int n,
++                             int minimum, int maximum, int32_t coefs[][MAX_LPC_ORDER], int *shift)
++{
++    uint8_t autoc[(MAX_LPC_ORDER + 1) * 8], matrix[MAX_LPC_ORDER * MAX_LPC_ORDER * 8], refs[MAX_LPC_ORDER * 8];
++    LPCContext *ctx = &s->lpc_ctx;
++    int lanes, split, ret;
++    uint8_t *window;
++    uint64_t count, order, chosen_shift;
++    if (n != ctx->blocksize) {
++        ff_lpc_end(ctx);
++        if ((ret = ff_lpc_init(ctx, n, maximum, s->options.lpc_type)) < 0)
++            return ret;
++    }
++    window = (uint8_t *)ctx->windowed_samples;
++    ff_lpc_x86_vive_layout(ctx, &lanes, &split);
++    if (!vive_flac_lpc_window((const uint8_t *)samples, (size_t)n * sizeof(*samples), window, (size_t)n * 8,
++                              n, lanes, HAVE_BIGENDIAN, &count) || count != n ||
++        !vive_flac_lpc_autocorr(window, (size_t)n * 8, autoc, sizeof(autoc), n, maximum, split, &count) ||
++        count != maximum + 1 ||
++        !vive_flac_lpc_solve(autoc, sizeof(autoc), matrix, sizeof(matrix), refs, sizeof(refs), maximum, &count) ||
++        count != maximum || !vive_flac_profile_order(refs, maximum * 8, minimum, maximum, 0, &order) ||
++        order < minimum || order > maximum ||
++        !vive_flac_lpc_quantize(matrix, sizeof(matrix), (uint8_t *)coefs[order - 1], order * sizeof(**coefs),
++                                maximum, order, s->options.lpc_coeff_precision, HAVE_BIGENDIAN, &chosen_shift) ||
++        chosen_shift > MAX_LPC_SHIFT)
++        return AVERROR_EXTERNAL;
++    shift[order-1] = chosen_shift;
++    return order;
++}
++#endif
++
+ static int vive_flac_check_input(FlacEncodeContext *s, const AVFrame *frame)
+ {
+     size_t bytes = (size_t)frame->nb_samples * s->channels * av_get_bytes_per_sample(frame->format);
+diff --git a/ports/ffmpeg/upstream/flac_encode_build.py b/ports/ffmpeg/upstream/flac_encode_build.py
+index d7375a1ac19e5c2fd76a6fe00c21513b1ed30da9..75ca94f17a371d113df63102e6e5a655ef808798 100644
+--- a/ports/ffmpeg/upstream/flac_encode_build.py
++++ b/ports/ffmpeg/upstream/flac_encode_build.py
+@@ -13,13 +13,16 @@ from flac_build import CODECS, FORMATS
+ 
+ OUT = CACHE / "flac-wide-encoder-callback"
+ PROFILE = ("flac_profile_order", "flac_profile_stereo", "flac_profile_wasted", "flac_profile_lpc", "flac_profile_fixed_plan", "flac_profile_rice", "flac_profile_header", "flac_profile_subframe", "flac_profile_footer")
++LPC = tuple("flac_lpc_" + name for name in ("window", "autocorr", "solve", "quantize"))
++IEEE_FLAGS = ["-fno-fast-math", "-frounding-math", "-ffp-contract=off"]
+ EXPORTS = [(name, ("flac_encode.vive" if name.endswith(("header", "footer")) else "flac_profile.vive"), name)
+             for name in PROFILE]
++EXPORTS += [(name, "flac_lpc.vive", name) for name in LPC]
+ EXPORTS += [(f"flac_pack{name}", "pcm/linear.vive", f"pcm_{op}") for name, op in
+             (("24_le", "pack24_ll"), ("24_be", "pack24_bl"), ("16_be", "16_bl"), ("32_be", "32_bl"))]
+ 
+ 
+-def library(link, native, cc, vive_root, external):
++def library(link, native, cc, vive_root, external, ieee_native=None):
+     include = link / "include"
+     include.mkdir(parents=True, exist_ok=True)
+     for header in ("flac_encode_vive.h", "flac_encode_adapter.h"):
+@@ -28,19 +31,27 @@ def library(link, native, cc, vive_root, external):
+     if external:
+         shutil.copyfile(external, archive)
+         return
+-    objects = []
++    ieee = ieee_native or native
++    ieee_runtime = ieee.resolve().parents[3] / "runtime"
++    admission = link / "flac_lpc_admitted.o"
++    subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *IEEE_FLAGS, "-I", ieee_runtime, "-c",
++                    HERE / "flac_lpc_admitted.c", "-o", admission], check=True)
++    objects = [admission]
+     for name, module, entry in EXPORTS:
+         source, obj = link / (name + ".c"), link / (name + ".o")
++        compiler = ieee if name in LPC else native
++        runtime = ieee_runtime if name in LPC else vive_root / "core/runtime"
++        flags = IEEE_FLAGS if name in LPC else []
+         with source.open("w") as out:
+-            subprocess.run([native, "export", vive_root / "ports/ffmpeg" / module, entry, "vive_" + name],
++            subprocess.run([compiler, "export", vive_root / "ports/ffmpeg" / module, entry, "vive_" + name],
+                            stdout=out, check=True, cwd=vive_root / "core")
+-        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", vive_root / "core/runtime",
++        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", runtime,
+                         "-include", include / "flac_encode_vive.h", "-c", source, "-o", obj], check=True)
+         objects.append(obj)
+     subprocess.run(["ar", "rcs", archive, *objects], check=True)
+ 
+ 
+-def build(out, archive, mode, native, cc, jobs, vive_root, external):
++def build(out, archive, mode, native, cc, jobs, vive_root, external, ieee_native=None):
+     out.mkdir(parents=True, exist_ok=True)
+     src, target = out / ("src-" + mode), out / mode
+     if src.is_symlink() or target.is_symlink():
+@@ -55,7 +66,7 @@ def build(out, archive, mode, native, cc, jobs, vive_root, external):
+              "--enable-filter=aformat,aresample,anull"]
+     if mode == "vive":
+         link = out / "link"
+-        library(link, native, cc, vive_root, external)
++        library(link, native, cc, vive_root, external, ieee_native)
+         patch = HERE / "flac_encode.patch"
+         if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src,
+                           env=env, capture_output=True).returncode:
+@@ -74,6 +85,7 @@ if __name__ == "__main__":
+     p.add_argument("--mode", choices=("stock", "vive", "both"), default="both")
+     p.add_argument("--out", type=Path, default=OUT)
+     p.add_argument("--native-c", type=Path, default=REPO / "core/.lake/build/bin/nativeC")
++    p.add_argument("--ieee-native", type=Path, help="typed IEEE compiler with its matching runtime")
+     p.add_argument("--vive-root", type=Path, default=REPO)
+     p.add_argument("--library", type=Path, help="link a separately supplied archive instead of generating one")
+     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+@@ -81,4 +93,5 @@ if __name__ == "__main__":
+     args = p.parse_args()
+     for mode in (("stock", "vive") if args.mode == "both" else (args.mode,)):
+         print(build(args.out.resolve(), args.archive.resolve(), mode, args.native_c.resolve(),
+-                    args.cc, args.j, args.vive_root.resolve(), args.library))
++                    args.cc, args.j, args.vive_root.resolve(), args.library,
++                    args.ieee_native.resolve() if args.ieee_native else None))
+diff --git a/ports/ffmpeg/upstream/flac_encode_vive.h b/ports/ffmpeg/upstream/flac_encode_vive.h
+index 6444d11b8d886bcc12666366758cbe4a0cd4170d..25433381997e268bfcafc65206f28fcef2dcaf5e 100644
+--- a/ports/ffmpeg/upstream/flac_encode_vive.h
++++ b/ports/ffmpeg/upstream/flac_encode_vive.h
+@@ -34,6 +34,13 @@ bool vive_flac_profile_subframe(uint8_t *, size_t, const uint8_t *, size_t, cons
+                                 uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ bool vive_flac_profile_footer(uint8_t *, size_t, uint64_t, uint64_t *);
+ 
++bool vive_flac_lpc_admitted(void);
++bool vive_flac_lpc_window(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_flac_lpc_autocorr(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_flac_lpc_solve(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_flac_lpc_quantize(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
++                            uint64_t, uint64_t *);
++
+ typedef bool ViveFlacPcmMap(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+ ViveFlacPcmMap vive_flac_pack24_le, vive_flac_pack24_be, vive_flac_pack16_be, vive_flac_pack32_be;
+ #endif
+diff --git a/ports/ffmpeg/upstream/flac_lpc_admitted.c b/ports/ffmpeg/upstream/flac_lpc_admitted.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a81829e5a5a2509afd7fddaae15d6fb5336211d
+--- /dev/null
++++ b/ports/ffmpeg/upstream/flac_lpc_admitted.c
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include "ieee.h"
++#include "flac_encode_vive.h"
++
++bool vive_flac_lpc_admitted(void)
++{
++    return vv_ieee_admitted();
++}
