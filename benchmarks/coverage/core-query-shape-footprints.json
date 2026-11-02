@@ -1,0 +1,14 @@
+[
+  {
+    "id": "core-query-shape-footprints",
+    "components": ["core"],
+    "source": "dd378c18479fd52708b38e85c52cf74d66d299f0:core/bench/kernels/shapes.tsv",
+    "title": "Original query dispatch target symbols, relocations and stripped ELF products",
+    "metrics": ["artifact size", "target symbol bytes", "relocation section bytes", "dispatch table bytes"],
+    "evidence": ["core/bench/kernels/shapes.py", "core/bench/kernels/shapes.tsv", "benchmarks/studies/core/query_shape_footprints/results/linux.json.gz"],
+    "cases": [],
+    "scope": "The original specialized kernelC, Clang++ and Rust generators issue both query families for 1, 8 and 32 nominal layouts. The original linked accountant measures callable target symbols, the dispatch table, executable text, relocations and each stripped ELF under both ICF modes.",
+    "requires": ["Linux x86-64", "Lean 4.19.0 lake", "Clang/Clang++ 18", "Rust 1.95.0 and its LLD", "GNU nm, size and strip"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/core/query_shape_footprints/replay.py"]}
+  }
+]
