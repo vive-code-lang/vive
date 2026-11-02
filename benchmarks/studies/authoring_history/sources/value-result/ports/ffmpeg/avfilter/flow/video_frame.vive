@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import link_frames.vive
+
+private foreign trusted nounwind proc pixels c ff_vive_video_pixels in link:word src:word dst:word code?:word ok = err = code
+
+proc video_frame in link:word outlink:word input:word writable:word status?:word ok link outlink writable status err link outlink writable
+  locals original:LinkFrame output:LinkFrame raw:word dst:word held:ref<LinkFrame> field:ref<word>
+  set raw input
+  call link_adopt_frame input original ?
+  eq writable 0 -> allocate inplace
+inplace: call pixels link raw raw status -> send_original drop_original
+send_original: call link_send_frame outlink original status ?
+  return ok
+allocate: call link_video_buffer outlink output status -> allocated drop_original
+allocated: call link_copy_properties output original status -> copied drop_both
+copied: ref.local held output
+  ref.field field held address
+  ref.word dst field
+  drop field
+  drop held
+  call pixels link raw dst status -> applied drop_both
+applied: call link_drop_frame original -> send_output send_output
+send_output: call link_send_frame outlink output status ?
+  return ok
+drop_both: call link_drop_frame output -> drop_original drop_original
+drop_original: call link_drop_frame original -> failed failed
+failed: return ok
+end

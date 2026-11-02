@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../bsf/padded_bits.vive
+import ../../../core/std/bit_reader.vive
+import ../../../core/std/bit_writer.vive
+
+# ASC parsing uses FFmpeg's zero-padded model. Raw access units use the
+# strict BSF packet view. Both paths copy the same element syntax.
+private proc pce_read in data:bytes pos:word width:word padded:word value?:word ok = value err =
+  eq padded 0 -> strict extend
+strict: call bits_read data pos width value ?
+  return ok
+extend: call bsf_read_padded data pos width value ?
+  return ok
+end
+
+# The three mixdown fields of an AAC program configuration element each
+# start with a presence bit. Their optional values have widths 4, 4 and 3.
+private proc pce_mix in packet:bytes pos:word width:word padded:word ok = err =
+  locals one:word flag:word
+  set one 1
+  call pce_read packet pos one padded flag ?
+  eq flag 0 -> done present
+present: add pos pos width
+done: return ok
+end
+
+private proc pce_copy in packet:bytes pos:word dst:mutbytes out:word width:word padded:word ok = err =
+  locals value:word
+  call pce_read packet pos width padded value ?
+  call bits_write dst out width value ?
+  return ok
+end
+
+# Copy the PCE without its 3-bit syntax-element ID. The original and the
+# AudioSpecificConfig align independently before the byte-counted comment.
+proc aac_copy_pce in packet:bytes body:word dst:mutbytes out:word padded:word consumed?:word side?:word ok = consumed side err =
+  locals pos:word width:word counts:word k:word five:word four:word endpos:word left:word padding:word comment:word zero:word
+  add pos body 10
+  set width 21
+  call pce_read packet pos width padded counts ?
+  shr five counts 17
+  shr k counts 13
+  and k k 15
+  add five five k
+  shr k counts 9
+  and k k 15
+  add five five k
+  and k counts 15
+  add five five k
+  shr four counts 7
+  and four four 3
+  shr k counts 4
+  and k k 7
+  add four four k
+  set width 4
+  call pce_mix packet pos width padded ?
+  call pce_mix packet pos width padded ?
+  set width 3
+  call pce_mix packet pos width padded ?
+  mul five five 5
+  mul four four 4
+  add endpos pos five
+  add endpos endpos four
+  set pos body
+body_bits:
+  sub left endpos pos
+  eq left 0 -> align field
+field:
+  select.lt width left 32 left 32
+  call pce_copy packet pos dst out width padded ?
+  jump body_bits
+align:
+  add pos pos 7
+  and pos pos 0xfffffffffffffff8
+  sub padding 0 out
+  and padding padding 7
+  set zero 0
+  call bits_write dst out padding zero ?
+  set width 8
+  call pce_read packet pos width padded comment ?
+  call bits_write dst out width comment ?
+comments:
+  eq comment 0 -> done octet
+octet:
+  call pce_copy packet pos dst out width padded ?
+  sub comment comment 1
+  jump comments
+done:
+  shr consumed pos 3
+  shr side out 3
+  return ok
+end
+

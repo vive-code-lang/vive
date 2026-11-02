@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../config_bits.vive
+
+# Search only while the logical bit window has more than 15 bits left.
+# Return precisely the cursor at which native AAC resumes, even if the
+# 11-bit PS marker was read and did not match.
+private proc m4a_sync in data:bytes pos:word limit:word cap:word base_rate:word ext:word index:word rate:word sbr:word ps:word written:word ok = err =
+  locals peek:word width:word mark:word left:word next_ext:word next_index:word next_rate:word next_sbr:word next_ps:word
+scan:
+  lt pos limit else done
+  sub left limit pos
+  lt 15 left else done
+  set peek pos
+  set width 11
+  call m4a_read data peek cap width mark ?
+  eq mark 0x2b7 -> object next
+next:
+  add pos pos 1
+  drop peek
+  drop width
+  drop mark
+  drop left
+  jump scan
+object:
+  set pos peek
+  call m4a_object data pos cap next_ext ?
+  set ext next_ext
+  eq ext 5 -> presence ps_marker
+presence:
+  set width 1
+  call m4a_read data pos cap width next_sbr ?
+  set sbr next_sbr
+  eq sbr 1 -> frequency ps_marker
+frequency:
+  call m4a_rate data pos cap next_index next_rate ?
+  set index next_index
+  set rate next_rate
+  add written written 64
+  select.eq sbr rate base_rate 0xffffffff 1
+ps_marker:
+  lt pos limit else done
+  sub left limit pos
+  lt 11 left else done
+  set width 11
+  drop mark
+  call m4a_read data pos cap width mark ?
+  eq mark 0x548 else done
+  set width 1
+  call m4a_read data pos cap width next_ps ?
+  set ps next_ps
+done: return ok
+end
+
+# Output fields use the MPEG4AudioConfig declaration order. 'written' records
+# which fields FFmpeg changes, including on an early return. The caller can
+# preserve the other fields without reading their original contents.
+proc m4a_config in data:bytes channel_table:bytes start:word limit:word cap:word sync:word fields:mutbytes cursor?:word specific?:word reason?:word written?:word ok = cursor specific reason written err =
+  locals pos:word saved:word why:word mask:word object:word index:word rate:word chan:word channels:word sbr:word ps:word ext:word ext_index:word ext_rate:word ext_chan:word width:word found:word als_rate:word als_channels:word updated:word table_size:word
+  set pos start
+  set saved start
+  set why 0
+  # The first four fields survive an invalid channel code.
+  set mask 0x00f
+  set channels 0
+  set sbr 0xffffffff
+  set ps 0xffffffff
+  set ext 0
+  set ext_index 0
+  set ext_rate 0
+  set ext_chan 0
+  call m4a_object data pos cap object ?
+  call m4a_rate data pos cap index rate ?
+  set width 4
+  call m4a_read data pos cap width chan ?
+  bytes.len table_size channel_table
+  lt chan table_size -> admitted bad_channels
+bad_channels: set why 2
+  jump done
+admitted:
+  drop channels
+  bytes.load channels channel_table chan ?
+  # Base fields, SBR/PS defaults, extension object/rate and channel count.
+  set mask 0x6bf
+  call m4a_sbr data pos cap object found ?
+  eq found 0 -> specific_start explicit_sbr
+explicit_sbr:
+  select.eq ps object 29 1 ps
+  set ext 5
+  set sbr 1
+  drop ext_index
+  drop ext_rate
+  call m4a_rate data pos cap ext_index ext_rate ?
+  add mask mask 64
+  drop object
+  call m4a_object data pos cap object ?
+  eq object 22 -> ext_channels specific_start
+ext_channels:
+  drop ext_chan
+  call m4a_read data pos cap width ext_chan ?
+  add mask mask 256
+specific_start:
+  set saved pos
+  eq object 36 -> als check_sync
+als:
+  drop saved
+  drop why
+  call m4a_als data pos limit cap saved why als_rate als_channels updated ?
+  eq updated 0 -> als_status als_sample_rate
+als_sample_rate:
+  set rate als_rate
+  eq updated 2 -> als_layout als_status
+als_layout:
+  set chan 0
+  set channels als_channels
+als_status:
+  eq why 0 else done
+check_sync:
+  eq ext 5 -> profile sync_enabled
+sync_enabled:
+  eq sync 0 -> profile scan
+scan:
+  call m4a_sync data pos limit cap rate ext ext_index ext_rate sbr ps mask ?
+profile:
+  eq sbr 0 -> no_ps implicit_ps
+implicit_ps:
+  eq ps 0xffffffff -> implicit_type channel_limit
+implicit_type:
+  eq object 2 else no_ps
+channel_limit:
+  lt channels 2 -> done no_ps
+no_ps: set ps 0
+done:
+  bytes.write fields 0 u32le object ?
+  bytes.write fields 4 u32le index ?
+  bytes.write fields 8 u32le rate ?
+  bytes.write fields 12 u32le chan ?
+  bytes.write fields 16 u32le sbr ?
+  bytes.write fields 20 u32le ext ?
+  bytes.write fields 24 u32le ext_index ?
+  bytes.write fields 28 u32le ext_rate ?
+  bytes.write fields 32 u32le ext_chan ?
+  bytes.write fields 36 u32le channels ?
+  bytes.write fields 40 u32le ps ?
+  set cursor pos
+  sub specific saved start
+  set reason why
+  set written mask
+  return ok
+end

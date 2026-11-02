@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/byte_ranges.vive
+
+# The native link grants one planar channel from each input for this batch.
+proc metric_plane_bytes in samples:word width:word size?:word ok = size err =
+  call byte_extent samples width 0x7fffffff size ?
+  return ok
+end
+
+private foreign trusted nounwind proc difference c ff_vive_metric_difference in left:word right:word width:word diff?:word ok = diff err =
+private foreign trusted nounwind proc add_product c ff_vive_metric_add_product in sum:word a:word b:word width:word result?:word ok = result err =
+
+private proc sample in data:bytes offset:word width:word big:word value?:word ok = value err =
+  eq width 4 -> f32 f64
+f32: call read_u32_order data offset big value ?
+  return ok
+f64: call read_u64_order data offset big value ?
+  return ok
+end
+
+# SDR accumulates signal and error energy, SI-SDR both energies and their
+# cross product, and PSNR only error energy. Accumulate one frame before
+# adding to stream state, retaining the native float or double product.
+proc metric_reduce in left:bytes right:bytes width:word big:word mode:word energy?:word reference?:word cross?:word ok = energy reference cross err =
+  locals n:word m:word tail:word mask:word at:word u:word v:word uv:word a?:word b?:word d?:word sum?:word
+  eq width 4 -> span double
+double: eq width 8 ?
+span: bytes.len n left
+  bytes.len m right
+  eq n m ?
+  sub mask width 1
+  and tail n mask
+  eq tail 0 ?
+  le mode 2 ?
+  set at 0
+  set u 0
+  set v 0
+  set uv 0
+next: lt at n else done
+  call sample left at width big a ?
+  call sample right at width big b ?
+  eq mode 2 -> error signal
+signal: call add_product u a a width sum ?
+  set u sum
+  drop sum
+  eq mode 1 -> reference_energy error
+reference_energy: call add_product v b b width sum ?
+  set v sum
+  drop sum
+  call add_product uv a b width sum ?
+  jump record
+error: call difference a b width d ?
+  call add_product uv d d width sum ?
+  drop d
+record: set uv sum
+  drop sum
+  drop a
+  drop b
+  add at at width
+  jump next
+done: set energy u
+  set reference v
+  set cross uv
+  return ok
+end

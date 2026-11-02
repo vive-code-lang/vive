@@ -1,0 +1,327 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private proc u8_gain in sample:word gain:word ok = err =
+  sub sample sample 128
+  mul sample sample gain
+  add sample sample 128
+  sar sample sample 8 64
+  add sample sample 128
+  select.lt sample sample 0x8000000000000000 sample 0
+  select.le sample sample 255 sample 255
+  return ok
+end
+
+private map u8_plane inplace u8 u8_gain with word
+
+proc volume_u8 in plane:mutbytes gain:word count?:word ok = count err =
+  le gain 0x7fffffff ?
+  call u8_plane plane gain count ?
+  return ok
+end
+
+private proc s32_output in sample:word ok = err =
+  and sample sample 0xffffffff
+  return ok
+end
+
+# The SSSE3 Atom callback scales magnitudes and saturates at +/-INT_MAX.
+private proc s32_atom_gain in sample:word gain:word ok = err =
+  locals sign:word
+  sext sample sample 32
+  shr sign sample 63
+  lt sample 0x8000000000000000 -> magnitude neg
+neg: sub sample 0 sample
+magnitude:
+  mul sample sample gain
+  add sample sample 128
+  shr sample sample 8
+  select.le sample sample 0x7fffffff sample 0x7fffffff
+  eq sign 0 -> done atom_neg
+atom_neg: sub sample 0 sample
+done: call s32_output sample ?
+  return ok
+end
+
+private map s32_atom_plane inplace u32le s32_atom_gain with word
+
+# SSE2/AVX nearest-even uses a bias of 127 plus the low bit of the floor.
+# The scalar callback rounds half up with a bias of 128.
+private proc s32_product in sample:word gain:word half_up:word ok = err =
+  locals parity:word
+  sext sample sample 32
+  mul sample sample gain
+  shr parity sample 8
+  and parity parity 1
+  select.eq parity half_up 1 1 parity
+  add sample sample 127
+  add sample sample parity
+  sar sample sample 8 64
+  return ok
+end
+
+# Flipping the high bit orders the signed result for unsigned comparisons.
+# The clipped low 32 bits are the output in either representation.
+private proc s32_clip in sample:word ok = err =
+  xor sample sample 0x8000000000000000
+  select.lt sample sample 0x7fffffff80000000 0x7fffffff80000000 sample
+  select.lt sample 0x800000007fffffff sample 0x800000007fffffff sample
+  return ok
+end
+
+private proc s32_regular_lane in plane:mutbytes off:word gain:word half_up:word ok = err =
+  locals sample:word
+  bytes.read sample plane off u32le ?
+  call s32_product sample gain half_up ?
+  le gain 256 -> output clip
+clip:
+  call s32_clip sample ?
+output:
+  call s32_output sample ?
+  bytes.write plane off u32le sample ?
+  return ok
+end
+
+# Stage independent lanes in a checked 32-byte window. Reading before writing
+# leaves the products independent for the host compiler's packed lowering.
+private proc s32_regular_group in plane:mutbytes gain:word half_up:word ok = err =
+  locals a:word b:word c:word d:word e:word f:word g:word h:word
+  bytes.read a plane 0 u32le ?
+  bytes.read b plane 4 u32le ?
+  bytes.read c plane 8 u32le ?
+  bytes.read d plane 12 u32le ?
+  bytes.read e plane 16 u32le ?
+  bytes.read f plane 20 u32le ?
+  bytes.read g plane 24 u32le ?
+  bytes.read h plane 28 u32le ?
+  call s32_product a gain half_up ?
+  call s32_product b gain half_up ?
+  call s32_product c gain half_up ?
+  call s32_product d gain half_up ?
+  call s32_product e gain half_up ?
+  call s32_product f gain half_up ?
+  call s32_product g gain half_up ?
+  call s32_product h gain half_up ?
+  le gain 256 -> output clip
+clip:
+  call s32_clip a ?
+  call s32_clip b ?
+  call s32_clip c ?
+  call s32_clip d ?
+  call s32_clip e ?
+  call s32_clip f ?
+  call s32_clip g ?
+  call s32_clip h ?
+output:
+  call s32_output a ?
+  call s32_output b ?
+  call s32_output c ?
+  call s32_output d ?
+  call s32_output e ?
+  call s32_output f ?
+  call s32_output g ?
+  call s32_output h ?
+  bytes.write plane 0 u32le a ?
+  bytes.write plane 4 u32le b ?
+  bytes.write plane 8 u32le c ?
+  bytes.write plane 12 u32le d ?
+  bytes.write plane 16 u32le e ?
+  bytes.write plane 20 u32le f ?
+  bytes.write plane 24 u32le g ?
+  bytes.write plane 28 u32le h ?
+  return ok
+end
+
+private proc s32_regular_plane in plane:mutbytes gain:word half_up:word count?:word ok = count err =
+  locals pos:word n:word stop:word odd:word
+  bytes.len n plane
+  and odd n 3
+  eq odd 0 ?
+  and stop n 0xffffffffffffffe0
+  set pos 0
+blocks:
+  eq pos stop -> tail group
+group:
+  call s32_regular_group plane[pos,32] gain half_up ?
+  add pos pos 32
+  jump blocks
+tail:
+  eq pos n -> done lane
+lane:
+  call s32_regular_lane plane pos gain half_up ?
+  add pos pos 4
+  jump tail
+done:
+  set count n
+  return ok
+end
+
+proc volume_s32 in plane:mutbytes gain:word mode:word count?:word ok = count err =
+  locals half_up:word
+  le gain 0x7fffffff ?
+  le mode 2 ?
+  eq mode 2 -> atom regular
+regular:
+  select.eq half_up mode 0 1 0
+  call s32_regular_plane plane gain half_up count ?
+  return ok
+atom:
+  call s32_atom_plane plane gain count ?
+  return ok
+end
+
+private proc f32_gain in sample:word gain:word ok = err =
+  locals x:f32 y:f32
+  fp.from_bits x sample ?
+  fp.from_bits y gain ?
+  fp.mul x x y
+  fp.bits sample x
+  return ok
+end
+
+private proc f64_gain in sample:word gain:word ok = err =
+  locals x:f64 y:f64
+  fp.from_bits x sample
+  fp.from_bits y gain
+  fp.mul x x y
+  fp.bits sample x
+  return ok
+end
+
+private proc f32_scale_lane in plane:mutbytes off:word gain:word ok = err =
+  locals sample:word
+  bytes.read sample plane off u32le ?
+  call f32_gain sample gain ?
+  bytes.write plane off u32le sample ?
+  return ok
+end
+
+private proc f32_scale_group in plane:mutbytes gain:word ok = err =
+  locals a:word b:word c:word d:word e:word f:word g:word h:word
+  bytes.read a plane 0 u32le ?
+  bytes.read b plane 4 u32le ?
+  bytes.read c plane 8 u32le ?
+  bytes.read d plane 12 u32le ?
+  bytes.read e plane 16 u32le ?
+  bytes.read f plane 20 u32le ?
+  bytes.read g plane 24 u32le ?
+  bytes.read h plane 28 u32le ?
+  call f32_gain a gain ?
+  call f32_gain b gain ?
+  call f32_gain c gain ?
+  call f32_gain d gain ?
+  call f32_gain e gain ?
+  call f32_gain f gain ?
+  call f32_gain g gain ?
+  call f32_gain h gain ?
+  bytes.write plane 0 u32le a ?
+  bytes.write plane 4 u32le b ?
+  bytes.write plane 8 u32le c ?
+  bytes.write plane 12 u32le d ?
+  bytes.write plane 16 u32le e ?
+  bytes.write plane 20 u32le f ?
+  bytes.write plane 24 u32le g ?
+  bytes.write plane 28 u32le h ?
+  return ok
+end
+
+private proc f32_scale_plane in plane:mutbytes gain:word count?:word ok = count err =
+  locals pos:word n:word stop:word odd:word
+  bytes.len n plane
+  and odd n 3
+  eq odd 0 ?
+  and stop n 0xffffffffffffffe0
+  set pos 0
+blocks:
+  eq pos stop -> tail group
+group:
+  call f32_scale_group plane[pos,32] gain ?
+  add pos pos 32
+  jump blocks
+tail:
+  eq pos n -> done lane
+lane:
+  call f32_scale_lane plane pos gain ?
+  add pos pos 4
+  jump tail
+done:
+  set count n
+  return ok
+end
+
+private map f64_plane inplace u64le f64_gain with word
+
+# A nonfinite input stays on FFmpeg's original DSP. Inspect the complete
+# plane before any in-place writes so an unsupported call leaves it intact.
+# After clearing signs, adding one exponent unit sets each sign bit exactly
+# when that lane has an all-ones exponent. No addition crosses the 32-bit lane.
+private proc f32_pair_flags in bits:word bad:word ok = err =
+  locals common:word
+  and bits bits 0x7fffffff7fffffff
+  add bits bits 0x0080000000800000
+  and common bad bits
+  xor bad bad bits
+  xor bad bad common
+  return ok
+end
+
+private proc f32_check_group in plane:bytes bad:word ok = err =
+  locals a:word b:word c:word d:word
+  bytes.read a plane 0 u64le ?
+  bytes.read b plane 8 u64le ?
+  bytes.read c plane 16 u64le ?
+  bytes.read d plane 24 u64le ?
+  call f32_pair_flags a bad ?
+  call f32_pair_flags b bad ?
+  call f32_pair_flags c bad ?
+  call f32_pair_flags d bad ?
+  return ok
+end
+
+proc volume_f32 in plane:mutbytes gain:word count?:word ok = count err =
+  locals pos:word n:word stop:word bits:word exp:word bad:word
+  and exp gain 0x7f800000
+  lt exp 0x7f800000 ?
+  bytes.len n plane
+  and bits n 3
+  eq bits 0 ?
+  and stop n 0xffffffffffffffe0
+  set pos 0
+  set bad 0
+blocks:
+  eq pos stop -> tail group
+group:
+  call f32_check_group plane[pos,32] bad ?
+  add pos pos 32
+  jump blocks
+tail:
+  eq pos n -> checked last
+last:
+  bytes.read bits plane pos u32le ?
+  call f32_pair_flags bits bad ?
+  add pos pos 4
+  jump tail
+checked:
+  and bad bad 0x8000000080000000
+  eq bad 0 ?
+  call f32_scale_plane plane gain count ?
+  return ok
+end
+
+proc volume_f64 in plane:mutbytes gain:word count?:word ok = count err =
+  locals i:word n:word bits:word exp:word
+  and exp gain 0x7ff0000000000000
+  lt exp 0x7ff0000000000000 ?
+  bytes.len n plane
+  and bits n 7
+  eq bits 0 ?
+  set i 0
+scan: lt i n else scale
+  bytes.read bits plane i u64le ?
+  and exp bits 0x7ff0000000000000
+  lt exp 0x7ff0000000000000 ?
+  add i i 8
+  jump scan
+scale: call f64_plane plane gain count ?
+  return ok
+end

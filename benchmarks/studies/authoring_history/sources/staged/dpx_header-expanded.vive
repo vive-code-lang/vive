@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg dpx.c and dpxenc.c. The image element and source fields are
+# independent of the optional film and television metadata.
+import ../../../core/std/byte_io.vive
+import ../../../core/std/byte_ranges.vive
+
+proc dpx_header in src:bytes endian?:word offset?:word version?:word encryption?:word width?:word height?:word descriptor?:word transfer?:word color?:word depth?:word packing?:word encoding?:word aspect_n?:word aspect_d?:word ok = endian offset version encryption width height descriptor transfer color depth packing encoding aspect_n aspect_d err =
+  locals magic:word n:word staged_endian:word staged_offset:word staged_version:word staged_encryption:word staged_width:word staged_height:word staged_descriptor:word staged_transfer:word staged_color:word staged_depth:word staged_packing:word staged_encoding:word staged_aspect_n:word staged_aspect_d:word
+  bytes.len n src
+  bytes.read magic src 0 u32be ?
+  eq magic 0x53445058 -> network other
+other: eq magic 0x58504453 ?
+  set staged_endian 0
+  jump fields
+network: set staged_endian 1
+fields: call read_u32_order src 4 staged_endian staged_offset ?
+  lt staged_offset n ?
+  bytes.read staged_version src 8 u32le ?
+  call read_u32_order src 660 staged_endian staged_encryption ?
+  call read_u32_order src 772 staged_endian staged_width ?
+  call read_u32_order src 776 staged_endian staged_height ?
+  bytes.load staged_descriptor src 800 ?
+  bytes.load staged_transfer src 801 ?
+  bytes.load staged_color src 802 ?
+  bytes.load staged_depth src 803 ?
+  call read_u16_order src 804 staged_endian staged_packing ?
+  call read_u16_order src 806 staged_endian staged_encoding ?
+  call read_u32_order src 1628 staged_endian staged_aspect_n ?
+  lt n 1636 -> trailing full_aspect
+trailing: eq n 1635 ?
+  eq staged_endian 0 -> short_le short_be
+short_le: bytes.read staged_aspect_d src 1632 u24le ?
+  jump publish
+short_be: bytes.read staged_aspect_d src 1632 u24be ?
+  shl staged_aspect_d staged_aspect_d 8
+  jump publish
+full_aspect: call read_u32_order src 1632 staged_endian staged_aspect_d ?
+publish:
+  move staged_endian endian
+  move staged_offset offset
+  move staged_version version
+  move staged_encryption encryption
+  move staged_width width
+  move staged_height height
+  move staged_descriptor descriptor
+  move staged_transfer transfer
+  move staged_color color
+  move staged_depth depth
+  move staged_packing packing
+  move staged_encoding encoding
+  move staged_aspect_n aspect_n
+  move staged_aspect_d aspect_d
+  return ok
+end
+
+proc dpx_write_header in dst:mutbytes creator:bytes big:word size:word width:word height:word descriptor:word transfer:word color:word depth:word aspect_n:word aspect_d:word ok = err =
+  locals n:word packing:word
+  call byte_fill dst 0 1664 0 ?
+  call write_u32_order dst 0 big 0x53445058 ?
+  call write_u32_order dst 4 big 1664 ?
+  bytes.write dst 8 u32be 0x56312e30 ?
+  call write_u32_order dst 16 big size ?
+  call write_u32_order dst 20 big 1 ?
+  call write_u32_order dst 24 big 1664 ?
+  bytes.len n creator
+  le n 100 ?
+  call byte_copy_into creator dst[160,n] ?
+  call write_u32_order dst 660 big 0xffffffff ?
+  call write_u16_order dst 770 big 1 ?
+  call write_u32_order dst 772 big width ?
+  call write_u32_order dst 776 big height ?
+  bytes.store dst 800 descriptor ?
+  bytes.store dst 801 transfer ?
+  bytes.store dst 802 color ?
+  bytes.store dst 803 depth ?
+  eq depth 10 -> packed maybe_twelve
+maybe_twelve: eq depth 12 -> packed image
+packed: call write_u16_order dst 804 big 1 ?
+image: call write_u32_order dst 808 big 1664 ?
+  call write_u32_order dst 1628 big aspect_n ?
+  call write_u32_order dst 1632 big aspect_d ?
+  return ok
+end

@@ -1,0 +1,118 @@
+import storage
+
+# Netpbm whitespace: space and the five ASCII controls TAB through CR.
+private proc pnm_space in byte:word space:word ok = err =
+  eq byte 32 -> yes control
+control:
+  le 9 byte -> upper no
+upper:
+  le byte 13 -> yes no
+yes:
+  set space 1
+  return ok
+no:
+  set space 0
+  return ok
+end
+
+# The CR or LF ending a comment supplies one separator, including at raster start.
+private proc pnm_comment in src:bytes at:word n:word next:word ok = err =
+  locals byte:word
+  set next at
+scan:
+  add next next 1
+  lt next n -> inspect done
+inspect:
+  bytes.load byte src next ?
+  eq byte 13 -> terminator lf
+lf:
+  eq byte 10 -> terminator scan
+terminator:
+  add next next 1
+done:
+  return ok
+end
+
+# Return [start, stop). Consume at most the *one* separator after this token.
+# After the last header field, a space, newline or '#' may be an image sample.
+proc pnm_token in src:bytes at:word start:word stop:word next:word ok = err =
+  locals n:word byte:word space:word
+  bytes.len n src
+  set start at
+  set space 0
+skip:
+  lt start n ?
+  bytes.load byte src start ?
+  eq byte 35 -> comment classify
+classify:
+  call pnm_space byte space ?
+  eq space 1 -> advance begin
+advance:
+  add start start 1
+  jump skip
+comment:
+  call pnm_comment src start n next ?
+  set start next
+  jump skip
+begin:
+  set stop start
+scan:
+  add stop stop 1
+  lt stop n -> inspect eof
+inspect:
+  bytes.load byte src stop ?
+  eq byte 35 -> trailing classifyEnd
+trailing:
+  call pnm_comment src stop n next ?
+  return ok
+classifyEnd:
+  call pnm_space byte space ?
+  eq space 1 -> delimiter scan
+delimiter:
+  add next stop 1
+  return ok
+eof:
+  set next stop
+  return ok
+end
+
+# Write the decimal digits back to front and leave at immediately after them.
+proc pnm_put_uint in dst:mutbytes at:word value:word ok = err =
+  locals n:word digit:word pos:word cursor:word
+  set n value
+  set pos at
+count:
+  add at at 1
+  divmod n digit n 10 ?
+  eq n 0 -> write count
+write:
+  set cursor at
+  set n value
+digit:
+  divmod n digit n 10 ?
+  add digit digit 48
+  sub cursor cursor 1
+  bytes.store dst cursor digit ?
+  lt pos cursor -> digit done
+done:
+  return ok
+end
+
+proc pnm_uint in src:bytes start:word stop:word value:word ok = err =
+  locals pos:word digit:word
+  lt start stop ?
+  set pos start
+  set value 0
+digit:
+  bytes.load digit src pos ?
+  le 48 digit ?
+  le digit 57 ?
+  sub digit digit 48
+  mul value value 10
+  add value value digit
+  le value 2147483647 ?
+  add pos pos 1
+  lt pos stop -> digit done
+done:
+  return ok
+end

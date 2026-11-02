@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../core/std/bit_reader.vive
+
+# FFmpeg supplies zero-filled padding after each input buffer. Extend any
+# partially present bit field in registers, using only the declared bytes.
+proc bsf_read_padded in packet:bytes pos:word width:word value?:word ok = value err =
+  locals limit:word available:word real:word gap:word raw:word cur:word
+  bytes.len limit packet
+  shl limit limit 3
+  lt pos limit -> available_bits zero
+available_bits:
+  sub available limit pos
+  select.lt real available width available width
+  set cur pos
+  call bits_read packet cur real raw ?
+  sub gap width real
+  shl value raw gap
+  jump advance
+zero: set value 0
+advance: add pos pos width
+  return ok
+end

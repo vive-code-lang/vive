@@ -1,0 +1,66 @@
+{
+  "source": "8801f111112d591d31a8382130384572bd6f082c",
+  "issuer": "b728584090b75bf14b57a75e95706a3f4c767c56",
+  "profiles": {
+    "official": {
+      "stock": {
+        "ffmpeg_bytes": 3349912,
+        "ffprobe_bytes": 3140848,
+        "mace_archive_member_bytes": 6824,
+        "mace_imports": []
+      },
+      "vive": {
+        "ffmpeg_bytes": 3349912,
+        "ffprobe_bytes": 3144944,
+        "mace_archive_member_bytes": 3128,
+        "mace_imports": [
+          "vive_mace_channels",
+          "vive_mace_packet",
+          "vive_mace_plane"
+        ]
+      }
+    },
+    "git": {
+      "stock": {
+        "ffmpeg_bytes": 3349912,
+        "ffprobe_bytes": 3140848,
+        "mace_archive_member_bytes": 6824,
+        "mace_imports": []
+      },
+      "vive": {
+        "ffmpeg_bytes": 3349912,
+        "ffprobe_bytes": 3140848,
+        "mace_archive_member_bytes": 8320,
+        "mace_imports": []
+      }
+    },
+    "combined": {
+      "stock": {
+        "ffmpeg_bytes": 7515760,
+        "ffprobe_bytes": 7318976,
+        "mace_archive_member_bytes": 6824,
+        "mace_imports": []
+      },
+      "vive": {
+        "ffmpeg_bytes": 7917256,
+        "ffprobe_bytes": 7720472,
+        "mace_archive_member_bytes": 3128,
+        "mace_imports": [
+          "vive_mace_channels",
+          "vive_mace_packet",
+          "vive_mace_plane"
+        ]
+      }
+    }
+  },
+  "combined_registry": {
+    "decoders": 54,
+    "encoders": 42,
+    "demuxers": 37,
+    "muxers": 36,
+    "filters": 25,
+    "bsfs": 10
+  },
+  "record": "79a79d79d9d1b58a3ae5dfbf9366500594d8071d",
+  "implementation": "235db8a1812c91676c6383222311fe6bc170236e"
+}

@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../aac/asc.vive
+import ../aac/header.vive
+import ../aac/pce.vive
+import ../bsf/padded_bits.vive
+import ../../../core/std/bit_writer.vive
+
+proc latm_config in config:bytes old_type:word reason?:word detail?:word object?:word channels?:word offset?:word ok = reason detail object channels offset err =
+  locals n:word why:word value:word kind:word rate:word chan:word pos:word tail:word
+  set kind 0
+  set chan 0
+  set pos 0
+  set value 0
+  set why 4
+  bytes.len n config
+  le n 1024 else done
+  drop kind
+  drop chan
+  drop pos
+  drop value
+  drop why
+  call aac_specific_config config why value kind rate chan pos ?
+  eq why 0 else done
+  eq old_type 36 -> align supported
+align:
+  and tail pos 7
+  eq tail 0 -> supported unaligned
+unaligned:
+  set why 5
+  jump done
+supported:
+  le kind 5 -> done als
+als:
+  eq kind 36 -> als_channels unsupported
+als_channels:
+  set chan 0
+  jump done
+unsupported:
+  set value kind
+  set why 6
+done:
+  set reason why
+  set detail value
+  set object kind
+  set channels chan
+  set offset pos
+  return ok
+end
+
+# An unconfigured AAC stream may already contain one full LOAS packet.
+# Otherwise its first access unit must carry replacement codec extradata.
+proc latm_input in packet:bytes passthrough:word configured:word action?:word ok = action err =
+  locals n:word h:word prefix:word length:word
+  eq passthrough 1 -> raw known
+known:
+  eq configured 1 -> frame peek
+peek:
+  bytes.len n packet
+  le n 2 -> setup header
+header:
+  bytes.read h packet 0 u24be ?
+  shr prefix h 12
+  eq prefix 0x56e else setup
+  and length h 0x1fff
+  add length length 3
+  eq length n -> raw setup
+raw: set action 0
+  return ok
+setup: set action 1
+  return ok
+frame: set action 2
+  return ok
+end
+
+proc latm_filter in packet:bytes aac:word needed?:word ok = needed err =
+  locals n:word prefix:word
+  eq aac 0 -> none size
+size:
+  bytes.len n packet
+  le n 2 -> none header
+header:
+  bytes.read prefix packet 0 u16be ?
+  call aac_adts_sync prefix needed ?
+  return ok
+none: set needed 0
+  return ok
+end
+
+private proc latm_copy_bits in src:bytes at:word left:word dst:mutbytes pos:word ok = err =
+  locals width:word value:word
+next:
+  eq left 0 -> done part
+part:
+  select.lt width left 32 left 32
+  call bsf_read_padded src at width value ?
+  call bits_write dst pos width value ?
+  sub left left width
+  drop value
+  jump next
+done: return ok
+end
+
+private proc latm_mux_config in asc:bytes dst:mutbytes pos:word object:word chan:word offset:word counter:word ok = err =
+  locals width:word value:word start:word n:word padded:word used:word side:word
+  eq counter 0 -> setup previous
+previous:
+  set width 1
+  set value 1
+  call bits_write dst pos width value ?
+  return ok
+setup:
+  # useSameStreamMux=0, audioMuxVersion=0, same framing, one program/layer.
+  set width 16
+  set value 0x2000
+  call bits_write dst pos width value ?
+  eq object 36 -> als ga
+als:
+  bytes.len n asc
+  shl n n 3
+  sub n n offset
+  set start offset
+  call latm_copy_bits asc start n dst pos ?
+  jump footer
+ga:
+  set start 0
+  add n offset 3
+  call latm_copy_bits asc start n dst pos ?
+  eq chan 0 -> pce footer
+pce:
+  add start offset 3
+  set padded 1
+  call aac_copy_pce asc start dst pos padded used side ?
+  shl pos side 3
+footer:
+  # frameLengthType=0, latmBufferFullness=255, no other data or CRC.
+  set width 13
+  set value 0x3fc
+  call bits_write dst pos width value ?
+  return ok
+end
+
+# Keep the counted AAC access unit in its physical order at the new bit
+# offset. Only a byte-aligned data-stream element needs one flag cleared.
+private proc latm_payload in packet:bytes dst:mutbytes pos:word ok = err =
+  locals n:word left:word at:word width:word value:word tag:word
+  bytes.len n packet
+  set width 8
+  set left n
+length:
+  lt left 255 -> remainder extension
+extension:
+  set value 255
+  call bits_write dst pos width value ?
+  sub left left 255
+  jump length
+remainder:
+  call bits_write dst pos width left ?
+  eq n 0 -> done first
+first:
+  bytes.load value packet 0 ?
+  and tag value 0xe1
+  eq tag 0x81 -> dse copy
+dse:
+  and value value 0xfe
+copy:
+  call bits_write dst pos width value ?
+  set at 8
+  sub left n 1
+  shl left left 3
+  call latm_copy_bits packet at left dst pos ?
+done: return ok
+end
+
+proc latm_frame in packet:bytes asc:bytes header:mutbytes dst:mutbytes object:word channels:word offset:word counter:word interval:word reason?:word length?:word next?:word ok = reason length next err =
+  locals n:word pos:word padding:word zero:word ignored:word full:word number:word why:word len:word
+  set why 1
+  set len 0
+  set number counter
+  bytes.len n packet
+  le n 0x1fff else done
+  set pos 0
+  call latm_mux_config asc dst pos object channels offset counter ?
+  add number number 1
+  divmod ignored number number interval ?
+  call latm_payload packet dst pos ?
+  sub padding 0 pos
+  and padding padding 7
+  set zero 0
+  call bits_write dst pos padding zero ?
+  shr len pos 3
+  le len 0x1fff else done
+  add full len 0x56e000
+  bytes.write header 0 u24be full ?
+  set why 0
+done:
+  set reason why
+  set length len
+  set next number
+  return ok
+end

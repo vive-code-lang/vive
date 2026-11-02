@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import link_frames.vive
+
+private foreign trusted nounwind proc render c ff_vive_framesync_render in event:word dst:word code?:word ok = err = code
+private foreign trusted nounwind proc event_time c ff_vive_framesync_pts in event:word pts?:word ok = pts err =
+
+# FFFrameSync borrows the inputs for the duration of the event. Rendering
+# borrows the destination too, so it remains ours on both returns.
+private proc render_frame in event:word out:LinkFrame status?:word ok event out err event out status
+  locals held:ref<LinkFrame> field:ref<word> dst:word
+  ref.local held out
+  ref.field field held address
+  ref.word dst field
+  drop field
+  drop held
+  call render event dst status else failed
+  return ok
+failed: return err
+end
+
+proc framesync_frame in event:word outlink:word first:word disabled:word status?:word ok event outlink first disabled status err event outlink first disabled
+  locals out:LinkFrame pts?:word
+  call event_time event pts ?
+  eq disabled 0 -> allocate clone
+clone: call link_clone_borrowed first out status -> send failed
+allocate: call link_video_buffer outlink out status -> props failed
+props: call link_copy_borrowed_properties out first status -> rows drop_out
+rows: call render_frame event out status -> send drop_out
+send: call link_send_frame_at outlink out pts status ?
+  return ok
+drop_out: call link_drop_frame out -> failed failed
+failed: return ok
+end

@@ -1,0 +1,94 @@
+{
+  "sources": {
+    "original": "a7ac357a4c8c574fb0ee5cd58102a8f1104ba4d8",
+    "corrected": "2bb541b1498d4ce4c9d4613ff04ebef52c544753"
+  },
+  "issuer": "e216a76f8f15e6d92c15d1946a3ca28f174631e1",
+  "cc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "flags": [
+    "-std=c11",
+    "-O3",
+    "-fPIC",
+    "-fno-fast-math",
+    "-frounding-math",
+    "-ffp-contract=off"
+  ],
+  "source_sizing": {
+    "a7ac357a4c8c574fb0ee5cd58102a8f1104ba4d8": {
+      "bytes": 3564,
+      "physical_lines": 132,
+      "nonblank_noncomment_lines": 116
+    },
+    "2bb541b1498d4ce4c9d4613ff04ebef52c544753": {
+      "bytes": 8735,
+      "physical_lines": 327,
+      "nonblank_noncomment_lines": 293
+    }
+  },
+  "objects": [
+    {
+      "arm": "original",
+      "function": "vive_volume_s32",
+      "symbol_bytes": 909,
+      "full_symbol_opcode_counts": {
+        "mulss": 0,
+        "mulps": 0,
+        "pmuludq": 0,
+        "imul": 3,
+        "psra": 0,
+        "psrl": 0,
+        "call": 0,
+        "movdqu": 0,
+        "movups": 0
+      }
+    },
+    {
+      "arm": "original",
+      "function": "vive_volume_f32",
+      "symbol_bytes": 478,
+      "full_symbol_opcode_counts": {
+        "mulss": 1,
+        "mulps": 0,
+        "pmuludq": 0,
+        "imul": 0,
+        "psra": 0,
+        "psrl": 0,
+        "call": 1,
+        "movdqu": 0,
+        "movups": 0
+      }
+    },
+    {
+      "arm": "corrected",
+      "function": "vive_volume_s32",
+      "symbol_bytes": 2422,
+      "full_symbol_opcode_counts": {
+        "mulss": 0,
+        "mulps": 0,
+        "pmuludq": 6,
+        "imul": 24,
+        "psra": 0,
+        "psrl": 0,
+        "call": 0,
+        "movdqu": 1,
+        "movups": 1
+      }
+    },
+    {
+      "arm": "corrected",
+      "function": "vive_volume_f32",
+      "symbol_bytes": 729,
+      "full_symbol_opcode_counts": {
+        "mulss": 1,
+        "mulps": 2,
+        "pmuludq": 0,
+        "imul": 0,
+        "psra": 0,
+        "psrl": 0,
+        "call": 1,
+        "movdqu": 4,
+        "movups": 2
+      }
+    }
+  ]
+}

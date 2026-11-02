@@ -1,0 +1,58 @@
+{
+  "whole_compiler_Ir": {
+    "dpx": {
+      "stock": 24826413,
+      "same-source": 24822777,
+      "staged": 25111925
+    },
+    "dnxhd": {
+      "stock": 17212492,
+      "same-source": 17232618,
+      "staged": 18011628
+    }
+  },
+  "programs": {
+    "original": {
+      "dpx_header": {
+        ".c": 8268,
+        ".o": 1760,
+        ".h": 606
+      },
+      "dpx_write_header": {
+        ".c": 12967,
+        ".o": 2680
+      },
+      "dnxhd_decode_rows": {
+        ".c": 5063,
+        ".o": 1496,
+        ".h": 543
+      },
+      "dnxhd_row_offset": {
+        ".c": 1432,
+        ".o": 1136,
+        ".h": 335
+      }
+    },
+    "proposed": {
+      "dpx_header": {
+        ".c": 8268,
+        ".o": 1760,
+        ".h": 606
+      },
+      "dpx_write_header": {
+        ".c": 12967,
+        ".o": 2680
+      },
+      "dnxhd_decode_rows": {
+        ".c": 5131,
+        ".o": 1496,
+        ".h": 543
+      },
+      "dnxhd_row_offset": {
+        ".c": 1432,
+        ".o": 1136,
+        ".h": 335
+      }
+    }
+  }
+}

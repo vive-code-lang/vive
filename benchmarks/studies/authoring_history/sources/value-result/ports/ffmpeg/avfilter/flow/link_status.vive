@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# One-input, one-output scheduling from FFmpeg libavfilter/filters.h.
+
+private foreign trusted nounwind proc output_closed c ff_vive_link_output_closed in output:word status?:word ok = status err =
+private foreign trusted nounwind proc close_input c ff_vive_link_close_input in input:word status:word ok = err =
+private foreign trusted nounwind proc acknowledge c ff_vive_link_acknowledge in input:word status?:word pts?:word ok = status pts err =
+private foreign trusted nounwind proc close_output c ff_vive_link_close_output in output:word status:word pts:word ok = err =
+private foreign trusted nounwind proc wants_frame c ff_vive_link_wants_frame in output:word ok = err =
+private foreign trusted nounwind proc request_frame c ff_vive_link_request_frame in input:word ok = err =
+
+# Succeed when downstream closed and all queued input frames have been released.
+proc link_forward_cancel in input:word output:word ok = err =
+  locals status?:word
+  call output_closed output status ?
+  call close_input input status ?
+  return ok
+end
+
+# Succeed after forwarding the upstream terminal status and its timestamp.
+proc link_forward_status in input:word output:word ok = err =
+  locals status?:word pts?:word
+  call acknowledge input status pts ?
+  call close_output output status pts ?
+  return ok
+end
+
+proc link_demand in input:word output:word pending:word code?:word ok = code err =
+  call wants_frame output -> request idle
+request: call request_frame input ?
+  set code 0
+  return ok
+idle: set code pending
+  return ok
+end
+
+proc link_idle in input:word output:word pending:word code?:word ok = code err =
+  call link_forward_status input output -> closed demand
+closed: set code 0
+  return ok
+demand: call link_demand input output pending code ?
+  return ok
+end
+
+# Some filters transform the terminal timestamp before closing their output.
+proc link_take_status in input:word status?:word pts?:word ok = status pts err =
+  call acknowledge input status pts ?
+  return ok
+end
+
+proc link_set_status in output:word status:word pts:word ok = err =
+  call close_output output status pts ?
+  return ok
+end

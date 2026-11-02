@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+# DNxHR stores a four-byte-aligned data offset before its format marker.
+proc dnxhd_hr_prefix in prefix:word ok = err =
+  locals marker:word offset:word low:word
+  and marker prefix 0xffff0000ffff
+  eq marker 0x0300 ?
+  shr offset prefix 16
+  le 0x0280 offset ?
+  le offset 0x2170 ?
+  and low offset 3
+  eq low 0 ?
+  return ok
+end
+
+proc dnxhd_prefix in prefix:word ok = err =
+  eq prefix 0x000002800100 -> matched classic444
+classic444:
+  eq prefix 0x000002800200 -> matched hr
+hr:
+  call dnxhd_hr_prefix prefix ?
+matched:
+  return ok
+end
+
+proc dnxhd_header_prefix in input:bytes prefix?:word ok = prefix err =
+  locals high:word low:word value:word
+  bytes.read high input 0 u32be ?
+  bytes.read low input Vc3Prefix.tag ?
+  shl high high 16
+  shl low low 8
+  or value high low
+  call dnxhd_prefix value ?
+  set prefix value
+  return ok
+end
+
+proc dnxhd_probe in input:bytes ok = err =
+  locals prefix?:word size:word height:word width:word cid:word index:word
+  bytes.len size input
+  le Vc3Prefix.extent size ?
+  call dnxhd_header_prefix input prefix ?
+  bytes.read height input Vc3Prefix.height ?
+  lt 0 height ?
+  bytes.read width input Vc3Prefix.width ?
+  lt 0 width ?
+  bytes.read cid input Vc3Prefix.cid ?
+  sub index cid 1235
+  le index 25 -> identified hr
+hr:
+  sub index cid 1270
+  le index 4 ?
+identified:
+  return ok
+end

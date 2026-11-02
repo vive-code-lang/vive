@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+resource STMHistory token:word
+
+private foreign trusted nounwind proc chunk c ff_stm_history_chunk in frame:word ended?:word tag?:word length?:word ok = ended tag length err =
+private foreign trusted nounwind proc layout c ff_stm_history_layout in frame:word bytes:word extent?:word fits?:word present?:word ok = extent fits present err =
+private foreign trusted nounwind proc allocate c ff_stm_history_allocate in frame:word bytes:word token?:word ok = token err =
+private foreign trusted nounwind proc raw c ff_stm_history_raw in token:word ok = err =
+private foreign trusted nounwind proc swapped c ff_stm_history_swapped in token:word ok = err =
+private foreign trusted nounwind proc octet c ff_stm_history_octet in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc release c ff_stm_history_release in token:word ok = err =
+private foreign trusted nounwind proc skip c ff_stm_history_skip in frame:word count:word ok = err =
+private foreign trusted nounwind proc tell c ff_stm_history_tell in frame:word position?:word ok = position err =
+private foreign trusted nounwind proc present c ff_stm_history_present in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc publish c ff_stm_history_publish in frame:word position:word ok = err =
+private foreign trusted nounwind proc duplicate c ff_stm_history_duplicate in frame:word ok = err =
+private foreign trusted nounwind proc unknown c ff_stm_history_unknown in frame:word tag:word ok = err =
+private foreign trusted nounwind proc version c ff_stm_history_version in frame:word major:word minor:word ok = err =
+
+# The native expression multiplies the 32-bit block count by the live
+# channel field and wraps to uint32_t before comparing the chunk payload.
+proc nintendo_history_size in blocks:word channels:word bytes:word extent?:word fits?:word ok = extent fits err =
+  mul extent blocks channels
+  mul extent extent 4
+  and extent extent 0xffffffff
+  select.lt fits bytes extent 0 1
+  return ok
+end
+
+# Big-endian BFSTM SEEK tables store little-endian 16-bit histories. Each
+# original byte read may rebind the format's AVIO before the next byte.
+proc nintendo_history_swap in frame:word dst:mutbytes ok = err =
+  locals at:word next:word bytes:word value?:word
+  bytes.len bytes dst
+  set at 0
+loop: lt at bytes -> pair done
+pair: add next at 1
+  call octet frame value ?
+  bytes.write dst next u8 value ?
+  drop value
+  call octet frame value ?
+  bytes.write dst at u8 value ?
+  drop value
+  add at at 2
+  jump loop
+done: return ok
+end
+
+private proc fill in held:STMHistory frame:word swab:word result?:word ok frame swab result err frame swab
+  locals id:word status:word
+  eq swab 0 -> direct reverse
+direct: call raw frame -> good bad
+reverse: call swapped frame -> good bad
+good: set status 1
+  jump finish
+bad: set status 0
+finish: unpack held id
+  call release id ?
+  set result status
+  return ok
+end
+
+# The context publishes its zeroed table before entering AVIO. The local
+# owner keeps that same allocation alive through the final write.
+proc nintendo_history_chunks in frame:word start:word coded:word swab:word modern:word major:word minor:word invalid:word eof:word nomem:word result?:word ok = result err =
+  locals stopped?:word tag?:word length?:word kind:word bytes:word needed?:word fits?:word stored?:word extent:word have:word token?:word held?:STMHistory filled?:word position?:word b:word first:word second:word value?:word code:word
+loop: call chunk frame stopped tag length ?
+  set code stopped
+  set kind tag
+  set bytes length
+  drop stopped
+  drop tag
+  drop length
+  eq code 0 -> header at_end
+header: lt bytes 8 -> malformed classify
+classify: sub bytes bytes 8
+  eq kind 0x4b454553 -> history adpc
+adpc: eq kind 0x43504441 -> history other
+other: eq kind 0x41544144 -> data ignored
+ignored: call unknown frame kind ?
+advance: call skip frame bytes ?
+  jump loop
+history: eq coded 0 -> advance measure
+measure: call layout frame bytes needed fits stored ?
+  set extent needed
+  set code fits
+  set have stored
+  drop needed
+  drop fits
+  drop stored
+  eq code 0 -> malformed already
+already: eq have 0 -> obtain again
+again: call duplicate frame ?
+  jump advance
+obtain: call allocate frame extent token ?
+  eq token 0 -> refused obtained
+refused: drop token
+  set result nomem
+  return ok
+obtained: pack held token
+  call fill held frame swab filled ?
+  set have filled
+  drop filled
+  eq have 0 -> malformed remainder
+remainder: sub bytes bytes extent
+  jump advance
+data: call tell frame position ?
+  set b position
+  drop position
+  xor first start 0x8000000000000000
+  xor second b 0x8000000000000000
+  lt first second -> malformed check_table
+check_table: eq coded 0 -> jump_to_data need_history
+need_history: call present frame value ?
+  set have value
+  drop value
+  eq have 0 -> malformed jump_to_data
+jump_to_data: call tell frame position ?
+  sub b start position
+  drop position
+  call skip frame b ?
+  eq modern 0 -> save modern_data
+modern_data: eq coded 0 -> save padding
+padding: call skip frame 24 ?
+save: call tell frame position ?
+  call publish frame position ?
+  drop position
+  eq modern 0 -> old_version done
+old_version: eq major 1 -> old_minor report_version
+old_minor: eq minor 0 -> done report_version
+report_version: call version frame major minor ?
+done: set result 0
+  return ok
+at_end: set result eof
+  return ok
+malformed: set result invalid
+  return ok
+end

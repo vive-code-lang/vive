@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../core/std/signed_arithmetic.vive
+
+private foreign trusted nounwind proc word32 c ff_stm_geom_word32 in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc store c ff_stm_geom_store in frame:word field:word value:word ok = err =
+private foreign trusted nounwind proc load c ff_stm_geom_load in frame:word field:word value?:word ok = value err =
+private foreign trusted nounwind proc live_channels c ff_stm_geom_channels in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc too_many c ff_stm_geom_warn in frame:word blocks:word ok = err =
+private foreign trusted nounwind proc tell c ff_stm_geom_tell in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc skip c ff_stm_geom_skip in frame:word distance:word ok = err =
+private foreign trusted nounwind proc offset c ff_stm_geom_offset in frame:word channel:word ok = err =
+private foreign trusted nounwind proc sort c ff_stm_geom_sort in frame:word channels:word ok = err =
+private foreign trusted nounwind proc sorted_offset c ff_stm_geom_sorted_offset in frame:word channel:word value?:word ok = value err =
+private foreign trusted nounwind proc table c ff_stm_geom_table in frame:word channel:word count?:word ok = count err =
+
+# The registered reader holds 256 coefficient rows. An AVIO callback can
+# change or replace the live parameters after the original u8 header read.
+private proc bounded_channels in n:word ok = err =
+  lt 0 n ?
+  le n 256 ?
+  return ok
+end
+
+private proc channels in frame:word value?:word ok = value err =
+  locals n?:word
+  call live_channels frame n ?
+  call bounded_channels n ?
+  set value n
+  return ok
+end
+
+# AVIO provides a uint32 width. This same numerical routine is independently
+# callable without FFmpeg, including from its ordinary library configure probe.
+proc nintendo_geometry_extent in count:word width:word fits?:word ok = fits err =
+  locals bytes:word
+  call bounded_channels count -> valid invalid
+valid: le width 0xffffffff -> multiply invalid
+multiply: mul bytes count width
+  select.le fits bytes 0xffffffff 1 0
+  return ok
+invalid: set fits 0
+  return ok
+end
+
+private proc read_field in frame:word field:word value?:word ok = value err =
+  locals n?:word slot:word
+  set slot field
+  call word32 frame n ?
+  call store frame slot n ?
+  set value n
+  return ok
+end
+
+private proc size_fits in frame:word width:word ok = err =
+  locals n?:word fits?:word
+  call live_channels frame n ?
+  call nintendo_geometry_extent n width fits ?
+  eq fits 1 ?
+  return ok
+end
+
+proc nintendo_block_geometry in frame:word invalid:word result?:word ok = result err =
+  locals value?:word used?:word
+  call store frame 0 0 ?
+  call read_field frame 1 value ?
+  le value 65535 -> width excess
+excess: call too_many frame value ?
+  jump malformed
+width: drop value
+  call read_field frame 2 value ?
+  call size_fits frame value -> samples malformed
+samples: drop value
+  call read_field frame 3 value ?
+  drop value
+  call read_field frame 4 value ?
+  drop value
+  call read_field frame 5 value ?
+  drop value
+  call read_field frame 6 value ?
+  call size_fits frame value -> last malformed
+last: call load frame 4 used ?
+  le used value -> valid malformed
+valid: set result 0
+  return ok
+malformed: set result invalid
+  return ok
+end
+
+private proc seek_to in frame:word absolute:word ok = err =
+  locals at?:word distance:word
+  call tell frame at ?
+  sub distance absolute at
+  call skip frame distance ?
+  return ok
+end
+
+# Native AVIO and qsort keep their real ordering. The count is reacquired at
+# every use after I/O; both the offsets and coefficient indices are bounded.
+proc nintendo_coefficients in frame:word modern:word pos:word first:word length:word invalid:word result?:word ok = result err =
+  locals at:word delta?:word n?:word end:word width:word ch:word off?:word count?:word
+  add at pos first
+  call seek_to frame at ?
+  call word32 frame delta ?
+  eq modern 0 -> wii_offset newer_offset
+wii_offset: add end delta 16
+  jump check_offset
+newer_offset: call channels frame n -> add_channels malformed
+add_channels: mul width n 8
+  add end first delta
+  add end end width
+  sub end end 8
+  drop n
+check_offset: le end length -> family malformed
+family: eq modern 0 -> wii_table before_data
+wii_table: call channels frame n -> wii_seek malformed
+wii_seek: add width n 1
+  mul width width 8
+  add at pos end
+  sub at at width
+  call seek_to frame at ?
+  drop n
+  set ch 0
+wii_loop: call channels frame n -> wii_bound malformed
+wii_bound: lt ch n -> wii_entry sort_offsets
+wii_entry: drop n
+  call skip frame 4 ?
+  call offset frame ch ?
+  add ch ch 1
+  jump wii_loop
+sort_offsets: call sort frame n ?
+  drop n
+before_data: add at pos end
+  call seek_to frame at ?
+  set ch 0
+coefficients: call channels frame n -> row_limit malformed
+row_limit: lt ch n -> row valid
+row: drop n
+  eq modern 0 -> wii_row read_row
+wii_row: call sorted_offset frame ch off ?
+  add at pos 16
+  add at at off
+  drop off
+  call seek_to frame at ?
+read_row: call table frame ch count ?
+  eq count 32 -> advance malformed
+advance: drop count
+  eq modern 0 -> next skip_padding
+skip_padding: call skip frame 14 ?
+next: add ch ch 1
+  jump coefficients
+valid: set result 0
+  return ok
+malformed: set result invalid
+  return ok
+end
+
+# Read Wii's data offset before the block table. At the end of HEAD/INFO,
+# an AVIO callback may have replaced the reader with one before the tag.
+proc nintendo_header_geometry in frame:word coded:word modern:word pos:word first:word length:word invalid:word result?:word ok = result err =
+  locals value?:word status?:word used:word endpos:word
+  eq modern 0 -> wii block
+wii: call read_field frame 7 value ?
+  drop value
+block: call nintendo_block_geometry frame invalid status ?
+  eq status 0 -> have_block refuse
+have_block: drop status
+  eq coded 0 -> tail coeffs
+coeffs: call nintendo_coefficients frame modern pos first length invalid status ?
+  eq status 0 -> have_coeffs refuse
+have_coeffs: drop status
+tail: call tell frame value ?
+  sub used value pos
+  drop value
+  call i64_lt length used -> outside advance
+advance: add endpos pos length
+  call seek_to frame endpos ?
+  set result 0
+  return ok
+refuse: set result status
+  return ok
+outside: set result invalid
+  return ok
+end

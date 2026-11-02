@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# AV1CodecConfigurationRecord. The fourth byte is present even though these
+# sequence parameters do not use its initial-presentation-delay fields.
+proc av1_config_record in src:bytes profile?:word level?:word tier?:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word ok = profile level tier depth mono chroma_x chroma_y position err =
+  locals size:word syntax:word flags:word version:word high:word twelve:word
+  bytes.len size src
+  le 4 size ?
+  bytes.load version src 0 ?
+  eq version 0x81 ?
+  bytes.load syntax src 1 ?
+  bytes.load flags src 2 ?
+  shr profile syntax 5
+  and level syntax 31
+  shr tier flags 7
+  shr high flags 6
+  and high high 1
+  shr twelve flags 5
+  and twelve twelve 1
+  add depth high twelve
+  shl depth depth 1
+  add depth depth 8
+  shr mono flags 4
+  and mono mono 1
+  shr chroma_x flags 3
+  and chroma_x chroma_x 1
+  shr chroma_y flags 2
+  and chroma_y chroma_y 1
+  and position flags 3
+  return ok
+end

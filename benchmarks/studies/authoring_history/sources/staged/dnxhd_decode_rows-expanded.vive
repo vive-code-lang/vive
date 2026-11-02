@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/dnxhddec.c, Copyright (c) 2007 SmartJog S.A. and Baptiste Coudurier,
+# 2011 MirriAd Ltd, 2015 Christophe Gisquet.
+import header.vive
+
+# Validate the on-wire scan table before the decoder dispatches any row.
+# The first bad row and its offset are returned for FFmpeg's diagnostic.
+proc dnxhd_decode_rows in src:bytes prefix:word width:word height:word interlaced:word capacity:word columns?:word rows?:word picture_height?:word data_at?:word reason?:word bad_row?:word bad_offset?:word ok = columns rows picture_height data_at reason bad_row bad_offset err =
+  locals n:word mbh:word fields:word room:word i:word at:word value:word staged_columns:word staged_rows:word staged_picture_height:word staged_data_at:word staged_reason:word staged_bad_row:word staged_bad_offset:word
+  bytes.len n src
+  bytes.read staged_rows src Vc3Picture.rows ?
+  set staged_picture_height height
+  add mbh height 15
+  shr mbh mbh 4
+  eq mbh staged_rows -> field_height layout
+field_height:
+  shl staged_picture_height staged_picture_height interlaced
+layout:
+  set staged_bad_row 0
+  set staged_bad_offset 0
+  call dnxhd_data_offset staged_rows staged_data_at ?
+  le staged_rows 68 -> check_height tall
+tall:
+  call dnxhd_hr_prefix prefix -> check_height classic_height
+classic_height:
+  # A classic header refuses before establishing a new payload offset.
+  set staged_data_at 0
+  jump bad_height
+check_height:
+  shl fields staged_rows interlaced
+  add mbh staged_picture_height 15
+  shr mbh mbh 4
+  le fields mbh -> check_size bad_height
+check_size:
+  le staged_data_at n -> check_capacity short
+check_capacity:
+  le staged_rows capacity -> directory too_many
+directory:
+  sub room n staged_data_at
+  set i 0
+  set at Vc3Picture.extent
+loop:
+  lt i staged_rows -> row done
+row:
+  bytes.read value src at u32be ?
+  le value room -> advance bad_entry
+advance:
+  add at at 4
+  add i i 1
+  jump loop
+done:
+  set staged_reason 0
+  jump publish
+bad_height:
+  set staged_reason 1
+  jump publish
+short:
+  set staged_reason 2
+  jump publish
+too_many:
+  set staged_reason 3
+  jump publish
+bad_entry:
+  set staged_bad_row i
+  set staged_bad_offset value
+  set staged_reason 4
+publish:
+  add staged_columns width 15
+  shr staged_columns staged_columns 4
+  move staged_columns columns
+  move staged_rows rows
+  move staged_picture_height picture_height
+  move staged_data_at data_at
+  move staged_reason reason
+  move staged_bad_row bad_row
+  move staged_bad_offset bad_offset
+  return ok
+end
+
+# A row worker borrows the already validated header for its single offset.
+proc dnxhd_row_offset in header:bytes row:word offset?:word ok = offset err =
+  locals at:word
+  le row 0xffff ?
+  shl at row 2
+  add at at Vc3Picture.extent
+  bytes.read offset header at u32be ?
+  return ok
+end

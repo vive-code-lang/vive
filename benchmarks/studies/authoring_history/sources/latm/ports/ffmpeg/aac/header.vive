@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Packet readers need only the twelve sync bits. File format probing also
+# checks the two layer bits, so random data is less likely to be identified.
+proc aac_adts_sync in prefix:word matched?:word ok = matched err =
+  locals bits:word
+  shr bits prefix 4
+  select.eq matched bits 0xfff 1 0
+  return ok
+end
+
+proc aac_adts_field_length in field:word length?:word ok = length err =
+  locals shifted:word
+  shr shifted field 5
+  and length shifted 0x1fff
+  return ok
+end
+
+proc aac_adts_length in data:bytes start:word length?:word ok = length err =
+  locals at:word field:word
+  add at start 3
+  bytes.read field data at u24be ?
+  call aac_adts_field_length field length ?
+  return ok
+end

@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../../../core/std/signed_arithmetic.vive
+
+private foreign trusted nounwind proc octet c ff_stm_dir_octet in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc word16 c ff_stm_dir_word16 in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc word32 c ff_stm_dir_word32 in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc tag c ff_stm_dir_tag in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc tell c ff_stm_dir_tell in frame:word value?:word ok = value err =
+private foreign trusted nounwind proc skip c ff_stm_dir_skip in frame:word bytes:word ok = err =
+private foreign trusted nounwind proc little c ff_stm_dir_little in frame:word ok = err =
+private foreign trusted nounwind proc bad_bom c ff_stm_dir_bad_bom in frame:word value:word ok = err =
+
+proc nintendo_directory_bom in bom:word order?:word ok = order err =
+  eq bom 0xfffe -> little_endian other
+little_endian: set order 2
+  return ok
+other: select.eq order bom 0xfeff 1 0
+  return ok
+end
+
+# Keep HEAD for the RSTM format and resolve the INFO/DATA directory of FSTM/CSTM.
+# Each primitive reacquires the live AVIO, including the two skips in SEEK/REGN.
+proc nintendo_directory in frame:word modern:word bom:word order:word invalid:word position?:word start?:word major?:word minor?:word result?:word ok = position start major minor result err =
+  locals value?:word hdr:word count:word i:word flag:word info:word data:word where:word hi:word lo:word marker:word bytes:word a:word
+  set data 0
+  set hi 0
+  set lo 0
+  set where 0
+  eq order 2 -> little_endian big_endian
+big_endian: eq order 0 -> wrong_order family
+wrong_order: call bad_bom frame bom ?
+  jump malformed
+little_endian: call little frame ?
+family: eq modern 0 -> rstm directory
+rstm: call octet frame value ?
+  set hi value
+  drop value
+  call octet frame value ?
+  set lo value
+  drop value
+  call skip frame 4 ?
+  call word16 frame value ?
+  set hdr value
+  drop value
+  lt hdr 14 -> malformed head
+head: sub bytes hdr 14
+  call skip frame bytes ?
+  set marker 0x44414548
+  jump check_magic
+directory: call word16 frame value ?
+  set hdr value
+  drop value
+  call skip frame 4 ?
+  call skip frame 4 ?
+  call word16 frame value ?
+  set count value
+  drop value
+  call skip frame 2 ?
+  set info 0
+  set i 0
+scan: call tell frame value ?
+  set a value
+  drop value
+  call i64_lt a hdr -> have_data scan_done
+have_data: eq data 0 -> limit have_info
+have_info: eq info 0 -> limit scan_done
+limit: lt i count -> entry scan_done
+entry: call word16 frame value ?
+  set flag value
+  drop value
+  call skip frame 2 ?
+  eq flag 0x4000 -> info_entry check_seek
+check_seek: eq flag 0x4001 -> offsets_only check_data
+check_data: eq flag 0x4002 -> data_entry check_region
+check_region: eq flag 0x4003 -> offsets_only next
+info_entry: call word32 frame value ?
+  set info value
+  drop value
+  call word32 frame value ?
+  drop value
+  jump next
+data_entry: call word32 frame value ?
+  add data value 8
+  and data data 0xffffffff
+  drop value
+  call skip frame 4 ?
+  jump next
+offsets_only: call skip frame 4 ?
+  call skip frame 4 ?
+next: add i i 1
+  jump scan
+scan_done: eq info 0 -> malformed require_data
+require_data: eq data 0 -> malformed seek_info
+seek_info: call tell frame value ?
+  sub bytes info value
+  drop value
+  call skip frame bytes ?
+  set marker 0x4f464e49
+check_magic: call tell frame value ?
+  set where value
+  drop value
+  call tag frame value ?
+  set a value
+  drop value
+  eq a marker -> found malformed
+found: set result 0
+  jump finish
+malformed: set result invalid
+finish: set position where
+  set start data
+  set major hi
+  set minor lo
+  return ok
+end

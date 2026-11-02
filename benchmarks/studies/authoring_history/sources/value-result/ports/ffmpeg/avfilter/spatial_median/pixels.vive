@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/rank_histogram.vive
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/ambient_f32.vive
+import columns.vive
+
+proc spatial_rank in rx:word ry:word percentile:word rank?:word ok = rank err =
+  locals w:word h:word span:word ratio:f32
+  shl w rx 1
+  shl h ry 1
+  add w w 1
+  add h h 1
+  mul span w h
+  sub span span 1
+  fp.from_bits ratio percentile ?
+  call ambient_f32_unit_scale span ratio rank ?
+  return ok
+end
+
+private proc at_tap in center:word tap:word radius:word last:word at?:word ok = at err =
+  locals sum:word
+  add sum center tap
+  sub at sum radius
+  select.lt at sum radius 0 at
+  select.lt at last at last at
+  return ok
+end
+
+private proc sample_at in src:bytes off:word step:word big:word value?:word ok = value err =
+  eq step 1 -> byte wide
+byte: bytes.read value src off u8 ?
+  return ok
+wide: call read_u16_order src off big value ?
+  return ok
+end
+
+private proc seed in hist:RankHistogram src:bytes top:word xstride:word ystride:word step:word big:word rx:word ry:word first_x:word first_y:word last_x:word last_y:word ok = err =
+  locals tx:word ty:word nx:word ny:word x?:word y?:word value?:word base:word off:word
+  shl nx rx 1
+  shl ny ry 1
+  set ty 0
+rows: le ty ny else done
+  call at_tap first_y ty ry last_y y ?
+  mul base y ystride
+  add base base top
+  set tx 0
+columns: le tx nx else next_row
+  call at_tap first_x tx rx last_x x ?
+  mul off x xstride
+  add off off base
+  call sample_at src off step big value ?
+  call rank_histogram_add hist value 1 ?
+  drop value
+  drop x
+  add tx tx 1
+  jump columns
+next_row: drop y
+  add ty ty 1
+  jump rows
+done: return ok
+end
+
+# Each move exchanges parallel strips. The caller chooses which image axis
+# advances and which axis the strip follows.
+private proc sweep in hist:RankHistogram src:bytes top:word advance:word along:word step:word big:word center:word radius:word last:word remove:word insert:word ok = err =
+  locals tap:word end:word pos?:word old_base:word new_base:word off:word a:word b:word old?:word new?:word
+  shl end radius 1
+  mul old_base advance remove
+  add old_base old_base top
+  mul new_base advance insert
+  add new_base new_base top
+  set tap 0
+next: le tap end else done
+  call at_tap center tap radius last pos ?
+  mul off along pos
+  add a old_base off
+  add b new_base off
+  call sample_at src a step big old ?
+  call sample_at src b step big new ?
+  eq old new -> advance replace
+replace: call rank_histogram_replace hist old new ?
+advance: drop pos
+  drop old
+  drop new
+  add tap tap 1
+  jump next
+done: return ok
+end
+
+private proc scan in hist:RankHistogram src:bytes dst:mutbytes source0:word sx:word sy:word dest0:word dx:word dy:word step:word big:word width:word height:word first_x:word stop_x:word first_y:word stop_y:word rx:word ry:word rank:word ok = err =
+  locals x:word y:word last_x:word last_y:word right:word off:word col:word value?:word remove:word insert:word next:word
+  sub last_x width 1
+  sub last_y height 1
+  call seed hist src source0 sx sy step big rx ry first_x first_y last_x last_y ?
+  set x first_x
+  set y first_y
+  set right 1
+pixel: call rank_histogram_select hist rank value ?
+  sub off y first_y
+  mul off dy off
+  add off off dest0
+  sub col x first_x
+  mul col col dx
+  add off off col
+  eq step 1 -> byte wide
+byte: bytes.write dst off u8 value ?
+  jump move
+wide: call write_u16_order dst off big value ?
+move: drop value
+  eq right 1 -> east west
+east: add next x 1
+  lt next stop_x else down
+  sub remove x rx
+  select.lt remove x rx 0 remove
+  add insert next rx
+  select.lt insert last_x insert last_x insert
+  jump slide
+west: lt first_x x else down
+  add remove x rx
+  select.lt remove last_x remove last_x remove
+  sub next x 1
+  sub insert next rx
+  select.lt insert next rx 0 insert
+slide: call sweep hist src source0 sx sy step big y ry last_y remove insert ?
+  set x next
+  jump pixel
+down: add next y 1
+  lt next stop_y else done
+  sub remove y ry
+  select.lt remove y ry 0 remove
+  add insert next ry
+  select.lt insert last_y insert last_y insert
+  call sweep hist src source0 sy sx step big x rx last_x remove insert ?
+  set y next
+  xor right right 1
+  jump pixel
+done: return ok
+end
+
+proc spatial_rows in src:bytes dst:mutbytes source0:word spitch:word dest0:word dpitch:word width:word height:word first:word stop:word rx:word ry:word depth:word big:word rank:word active:word invalid:word nomem:word code?:word ok = code err =
+  locals hist:RankHistogram levels:word half:word step:word size:word y:word a:word b:word
+  lt first stop else success
+  select.le step depth 8 1 2
+  eq active 0 -> copy allocate
+copy: mul size width step
+  set y first
+copy_row: lt y stop else success
+  mul a y spitch
+  add a a source0
+  sub b y first
+  mul b b dpitch
+  add b b dest0
+  call byte_copy_into src[a,size] dst[b,size] else invalid_frame
+  add y y 1
+  jump copy_row
+allocate: eq depth 8 -> byte_window ordinary
+byte_window: le 8 rx else ordinary
+  le 8 ry else ordinary
+  call spatial_columns8 src dst source0 spitch dest0 dpitch width height first stop rx ry rank invalid nomem code ?
+  return ok
+ordinary: shl levels 1 depth
+  add half depth 1
+  shr half half 1
+  call rank_histogram_init hist levels half else no_memory
+  eq step 1 -> byte_axis wide
+byte_axis: lt rx ry -> tall wide
+wide: call scan hist src dst source0 step spitch dest0 step dpitch step big width height 0 width first stop rx ry rank else invalid_owned
+  jump release
+tall: call scan hist src dst source0 spitch step dest0 dpitch step step big height width first stop 0 width ry rx rank else invalid_owned
+release: drop hist
+success: set code 0
+  return ok
+invalid_owned: drop hist
+invalid_frame: set code invalid
+  return ok
+no_memory: set code nomem
+  return ok
+end

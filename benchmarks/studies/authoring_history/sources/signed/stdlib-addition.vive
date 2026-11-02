@@ -1,0 +1,9 @@
+
+# Compare signed machine words without consuming either input.
+proc i64_lt in left:word right:word ok = err =
+  locals a:word b:word
+  xor a left 0x8000000000000000
+  xor b right 0x8000000000000000
+  lt a b ?
+  return ok
+end

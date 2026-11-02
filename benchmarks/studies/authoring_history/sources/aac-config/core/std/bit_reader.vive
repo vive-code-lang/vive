@@ -1,0 +1,178 @@
+import storage
+
+# Read from the high bit of each byte first. Commit the cursor only after the
+# whole field fits. A zero-width field is valid at the end of the input.
+proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+  le width 64 else failed
+  sub room 0xffffffffffffffff width
+  le pos room else failed
+  set cur pos
+  set acc 0
+  set left width
+  eq left 0 -> empty next
+empty:
+  bytes.len n src
+  shr at pos 3
+  lt at n -> done boundary
+boundary:
+  eq at n else failed
+  and bit pos 7
+  eq bit 0 -> done failed
+next:
+  shr at cur 3
+  bytes.load octet src at else failed
+  and bit cur 7
+  sub take 8 bit
+  le take left -> whole tail
+tail:
+  sub shift take left
+  shr octet octet shift
+  set take left
+whole:
+  shl mask 1 take
+  sub mask mask 1
+  and octet octet mask
+  shl acc acc take
+  add acc acc octet
+  add cur cur take
+  sub left left take
+  eq left 0 -> done next
+done:
+  set pos cur
+  set value acc
+  return ok
+failed:
+  return err
+end
+
+# Read one field within a logical substream. The containing byte may also hold
+# padding or another field. Refusal preserves the bit cursor, including when
+# the supplied physical view ends before the logical limit.
+proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word ok = value err =
+  locals room:word
+  le pos limit ?
+  sub room limit pos
+  le width room ?
+  call bits_read src pos width value ?
+  return ok
+end
+
+# A signed field is sign-extended to a word. Zero bits produce zero.
+proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+  locals raw:word bit:word sign:word
+  call bits_read src pos width raw else failed
+  eq width 0 -> done extend
+extend:
+  sub bit width 1
+  shl sign 1 bit
+  xor raw raw sign
+  sub raw raw sign
+done:
+  set value raw
+  return ok
+failed:
+  return err
+end
+
+# Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
+# the terminating one; ready=0 commits all available zeros and permits another
+# call after more bytes arrive. Exceeding maximum leaves both inputs intact.
+proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok src pos maximum zeros ready err src pos maximum zeros
+  locals at:word n:word stop:word last:word room:word limit:word octet:word used:word mask:word word:word leading:word bit:word delta:word
+  le zeros maximum else failed
+  bytes.len n src
+  shr at pos 3
+  lt at n else short
+  lt pos 0xffffffffffffffff else failed
+
+  # last is the final bit where a one can be consumed without wrapping.
+  sub room maximum zeros
+  sub limit 0xfffffffffffffffe pos
+  le room limit -> quota position
+quota:
+  add last pos room
+  jump physical
+position:
+  set last 0xfffffffffffffffe
+physical:
+  shr stop last 3
+  add stop stop 1
+  le stop n -> head clipped
+clipped:
+  set stop n
+head:
+  bytes.load octet src at else failed
+  and used pos 7
+  shr mask 255 used
+  and octet octet mask
+  eq octet 0 -> next_byte in_octet
+next_byte:
+  add at at 1
+scan:
+  sub delta stop at
+  le 8 delta -> block tail
+block:
+  bytes.read word src at u64be else failed
+  eq word 0 -> next_block in_word
+next_block:
+  add at at 8
+  jump scan
+tail:
+  eq at stop -> exhausted tail_byte
+tail_byte:
+  bytes.load octet src at else failed
+  eq octet 0 -> next_byte in_octet
+in_octet:
+  clz leading octet
+  sub leading leading 56
+  jump found
+in_word:
+  clz leading word
+found:
+  shl bit at 3
+  add bit bit leading
+  le bit last else failed
+  sub delta bit pos
+  add zeros zeros delta
+  add pos bit 1
+  set ready 1
+  return ok
+exhausted:
+  le n 0x1fffffffffffffff else failed
+  shl bit n 3
+  sub delta bit pos
+  le delta room else failed
+  set pos bit
+  add zeros zeros delta
+short:
+  set ready 0
+  return ok
+failed:
+  return err
+end
+
+# The complete-input reader leaves its cursor intact when the prefix is
+# unterminated or longer than maximum.
+proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok src pos maximum value err src pos maximum
+  locals cur:word zeros:word ready:word
+  set cur pos
+  set zeros 0
+  call bits_unary_continue src cur maximum zeros ready else failed
+  eq ready 1 else failed
+  set pos cur
+  set value zeros
+  return ok
+failed:
+  return err
+end
+
+proc bits_unary in src:bytes pos:word value?:word ok src pos value err src pos
+  locals maximum:word
+  set maximum 0xffffffffffffffff
+  call bits_unary_bounded src pos maximum value -> done failed
+done:
+  return ok
+failed:
+  return err
+end

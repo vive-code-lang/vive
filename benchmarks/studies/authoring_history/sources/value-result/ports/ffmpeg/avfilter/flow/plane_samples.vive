@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+
+# FFmpeg planar integer components occupy one byte or one native-order halfword.
+proc plane_read_component in row:bytes offset:word step:word big:word value?:word ok = value err =
+  eq step 1 -> byte wide
+byte: bytes.read value row offset u8 ?
+  return ok
+wide: call read_u16_order row offset big value ?
+  return ok
+end
+
+proc plane_write_component in row:mutbytes offset:word step:word big:word value:word ok = err =
+  eq step 1 -> byte wide
+byte: bytes.write row offset u8 value ?
+  return ok
+wide: call write_u16_order row offset big value ?
+  return ok
+end

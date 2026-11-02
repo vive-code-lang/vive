@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+private proc u8_gain in sample:word gain:word ok = err =
+  sub sample sample 128
+  mul sample sample gain
+  add sample sample 128
+  sar sample sample 8 64
+  add sample sample 128
+  select.lt sample sample 0x8000000000000000 sample 0
+  select.le sample sample 255 sample 255
+  return ok
+end
+
+private map u8_plane inplace u8 u8_gain with word
+
+proc volume_u8 in plane:mutbytes gain:word count?:word ok = count err =
+  le gain 0x7fffffff ?
+  call u8_plane plane gain count ?
+  return ok
+end
+
+# The scalar filter rounds up at a half, SSE2/AVX round to even, and the
+# SSSE3 Atom implementation scales magnitudes and saturates at +/-INT_MAX.
+private proc s32_gain in sample:word config:word ok = err =
+  locals gain:word mode:word rem:word odd:word sign:word
+  and gain config 0xffffffff
+  shr mode config 32
+  sext sample sample 32
+  eq mode 2 -> atom product
+atom: shr sign sample 63
+  lt sample 0x8000000000000000 -> magnitude neg
+neg: sub sample 0 sample
+magnitude:
+  mul sample sample gain
+  add sample sample 128
+  shr sample sample 8
+  select.le sample sample 0x7fffffff sample 0x7fffffff
+  eq sign 0 -> done atom_neg
+atom_neg: sub sample 0 sample
+  jump done
+product:
+  mul sample sample gain
+  eq mode 0 -> scalar nearest
+scalar: add sample sample 128
+  sar sample sample 8 64
+  jump clip
+nearest: and rem sample 255
+  sar sample sample 8 64
+  lt rem 128 -> clip high
+high: eq rem 128 -> tie increment
+tie: and odd sample 1
+  eq odd 0 -> clip increment
+increment: add sample sample 1
+clip: lt sample 0x8000000000000000 -> upper lower
+upper: select.le sample sample 0x7fffffff sample 0x7fffffff
+  jump done
+lower: select.lt sample sample 0xffffffff80000000 0xffffffff80000000 sample
+done: and sample sample 0xffffffff
+  return ok
+end
+
+private map s32_plane inplace u32le s32_gain with word
+
+proc volume_s32 in plane:mutbytes gain:word mode:word count?:word ok = count err =
+  locals config:word
+  le gain 0x7fffffff ?
+  le mode 2 ?
+  shl config mode 32
+  add config config gain
+  call s32_plane plane config count ?
+  return ok
+end
+
+private proc f32_gain in sample:word gain:word ok = err =
+  locals x:f32 y:f32
+  fp.from_bits x sample ?
+  fp.from_bits y gain ?
+  fp.mul x x y
+  fp.bits sample x
+  return ok
+end
+
+private proc f64_gain in sample:word gain:word ok = err =
+  locals x:f64 y:f64
+  fp.from_bits x sample
+  fp.from_bits y gain
+  fp.mul x x y
+  fp.bits sample x
+  return ok
+end
+
+private map f32_plane inplace u32le f32_gain with word
+private map f64_plane inplace u64le f64_gain with word
+
+# A nonfinite input stays on FFmpeg's original DSP. Inspect the complete
+# plane before any in-place writes so an unsupported call leaves it intact.
+proc volume_f32 in plane:mutbytes gain:word count?:word ok = count err =
+  locals i:word n:word bits:word exp:word
+  and exp gain 0x7f800000
+  lt exp 0x7f800000 ?
+  bytes.len n plane
+  and bits n 3
+  eq bits 0 ?
+  set i 0
+scan: lt i n else scale
+  bytes.read bits plane i u32le ?
+  and exp bits 0x7f800000
+  lt exp 0x7f800000 ?
+  add i i 4
+  jump scan
+scale: call f32_plane plane gain count ?
+  return ok
+end
+
+proc volume_f64 in plane:mutbytes gain:word count?:word ok = count err =
+  locals i:word n:word bits:word exp:word
+  and exp gain 0x7ff0000000000000
+  lt exp 0x7ff0000000000000 ?
+  bytes.len n plane
+  and bits n 7
+  eq bits 0 ?
+  set i 0
+scan: lt i n else scale
+  bytes.read bits plane i u64le ?
+  and exp bits 0x7ff0000000000000
+  lt exp 0x7ff0000000000000 ?
+  add i i 8
+  jump scan
+scale: call f64_plane plane gain count ?
+  return ok
+end

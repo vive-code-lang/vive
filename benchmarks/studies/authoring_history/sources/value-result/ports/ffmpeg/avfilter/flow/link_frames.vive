@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A successful take transfers one FFmpeg frame to the caller. An empty queue
+# or a negative error leaves the frame slot vacant.
+import storage
+
+resource LinkFrame read address:word
+
+private foreign trusted nounwind proc take c ff_vive_link_take in input:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc take_samples c ff_vive_link_take_samples in input:word n:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc audio_buffer c ff_vive_link_audio_buffer in output:word n:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc video_buffer c ff_vive_link_video_buffer in output:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc clone_frame c ff_vive_link_clone in source:word address?:word code?:word ok = address err = code
+private foreign trusted nounwind proc copy_props c ff_vive_link_copy_properties in dst:word src:word code?:word ok = err = code
+private foreign trusted nounwind proc send c ff_vive_link_send in output:word address:word code?:word ok = code err =
+private foreign trusted nounwind proc send_at c ff_vive_link_send_at in output:word address:word pts:word code?:word ok = code err =
+private foreign trusted nounwind proc release c ff_vive_link_release in address:word ok = err =
+
+# filter_frame receives ownership of an existing AVFrame from FFmpeg.
+proc link_adopt_frame in address:word frame?:LinkFrame ok frame err -
+  pack frame address
+  return ok
+end
+
+# The caller keeps the input alive during the copy. Only the destination
+# carries a frame ownership obligation.
+proc link_copy_borrowed_properties in dst:LinkFrame address:word code?:word ok dst address err dst address code
+  locals held:ref<LinkFrame> field:ref<word> out:word
+  ref.local held dst
+  ref.field field held address
+  ref.word out field
+  drop field
+  drop held
+  call copy_props out address code else refused
+  return ok
+refused: return err
+end
+
+proc link_copy_properties in dst:LinkFrame src:LinkFrame code?:word ok dst src err dst src code
+  locals held:ref<LinkFrame> field:ref<word> in_addr:word
+  ref.local held src
+  ref.field field held address
+  ref.word in_addr field
+  drop field
+  drop held
+  call link_copy_borrowed_properties dst in_addr code else refused
+  return ok
+refused: return err
+end
+
+proc link_clone_borrowed in address:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call clone_frame address raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_video_buffer in output:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call video_buffer output raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_take_frame in input:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call take input raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_take_samples in input:word n:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call take_samples input n raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_audio_buffer in output:word n:word frame?:LinkFrame code?:word ok = frame err = code
+  locals raw?:word
+  call audio_buffer output n raw code else refused
+  pack frame raw
+  return ok
+refused: return err
+end
+
+proc link_send_frame in output:word frame:LinkFrame code?:word ok output code err output
+  locals raw:word
+  unpack frame raw
+  call send output raw code ?
+  return ok
+end
+
+proc link_send_frame_at in output:word frame:LinkFrame pts:word code?:word ok output pts code err output pts
+  locals raw:word
+  unpack frame raw
+  call send_at output raw pts code ?
+  return ok
+end
+
+proc link_drop_frame in frame:LinkFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call release raw ?
+  return ok
+end
+
+private foreign trusted nounwind proc take_stored c ff_vive_link_take_stored in slot:word address?:word ok = address err =
+private foreign trusted nounwind proc store_frame c ff_vive_link_store in slot:word address:word ok = err =
+
+# A filter's state slot is vacant while the caller owns its previous frame.
+# Both take outcomes issue one vacancy, consumed by a store or by leaving it empty.
+resource VacantLinkFrame address:word
+
+proc link_take_stored_frame in slot:word vacant?:VacantLinkFrame frame?:LinkFrame ok = vacant frame err = vacant
+  locals address?:word token:word
+  set token slot
+  call take_stored slot address else empty
+  pack vacant token
+  pack frame address
+  return ok
+empty: pack vacant token
+  return err
+end
+
+proc link_store_frame in vacant:VacantLinkFrame frame:LinkFrame ok - err -
+  locals slot:word address:word
+  unpack vacant slot
+  unpack frame address
+  call store_frame slot address ?
+  return ok
+end
+
+proc link_leave_frame_slot_empty in vacant:VacantLinkFrame ok - err -
+  locals slot:word
+  unpack vacant slot
+  return ok
+end
+
+proc link_frame_address in held:ref<LinkFrame> address?:word ok held address err held address
+  locals field:ref<word>
+  ref.field field held address
+  ref.word address field
+  drop field
+  return ok
+end
+
+proc link_clear_stored_frame in slot:word ok = err =
+  locals frame:LinkFrame vacant:VacantLinkFrame
+  call link_take_stored_frame slot vacant frame -> held empty
+held: call link_drop_frame frame -> empty empty
+empty: call link_leave_frame_slot_empty vacant ?
+  return ok
+end

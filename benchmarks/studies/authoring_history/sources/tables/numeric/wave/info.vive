@@ -1,0 +1,389 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/owned_vector.vive
+import ../../../core/std/packed_bytes.vive
+import ../probe/wave.vive
+
+# Find successive RIFF INFO lists. Data length comes from the admitted WAVE
+# reader and also resolves RF64's sentinel. An incomplete trailing ancillary
+# chunk cannot invalidate audio already admitted by the demuxer.
+proc wav_info_next in src:bytes pos:word dataAt:word dataBytes:word start?:word end?:word next?:word ok = start end next err =
+  locals n:word magic:word id:word p:word at:word size:word room:word tail:word pad:word
+  bytes.len n src
+  bytes.read magic src 0 u32be ?
+scan:
+  le pos n ?
+  sub room n pos
+  lt room 8 -> done header
+header:
+  bytes.read id src pos u32be ?
+  add at pos 4
+  add p pos 8
+  eq p dataAt -> audio order
+audio: set size dataBytes
+  jump extent
+order: eq magic 0x52494658 -> be le_size
+be: bytes.read size src at u32be ?
+  jump extent
+le_size: bytes.read size src at u32le ?
+extent:
+  sub room n p
+  lt room size -> done body
+body:
+  add tail p size
+  and pad size 1
+  add pos tail pad
+  lt n pos -> done check
+check:
+  eq id 0x4c495354 -> list scan
+list:
+  lt size 4 -> scan kind
+kind:
+  bytes.read id src p u32be ?
+  eq id 0x494e464f -> found scan
+found:
+  add start p 4
+  set end tail
+  set next pos
+  return ok
+done:
+  set start 0
+  set end 0
+  set next n
+  return ok
+end
+
+# Add the serialized LIST to the RIFF or ds64 file size. Data and fact
+# describe PCM only; their sizes are unchanged by ancillary metadata.
+proc wav_info_header in header:mutbytes extra:word written?:word ok = written err =
+  locals id:word size:word sum:word
+  le extra 0xffffffff ?
+  bytes.read id header 0 u32be ?
+  eq id 0x52463634 -> rf64 riff
+riff:
+  eq id 0x52494646 ?
+  bytes.read size header 4 u32le ?
+  eq size 0xffffffff -> done sized
+sized:
+  add sum size extra
+  select.lt sum sum 0xffffffff sum 0xffffffff
+  bytes.write header 4 u32le sum ?
+  jump done
+rf64:
+  bytes.read size header 20 u64le ?
+  eq size 0 -> done wide
+wide:
+  add sum size extra
+  le size sum ?
+  bytes.write header 20 u64le sum ?
+done: set written extra
+  return ok
+end
+
+private proc wav_info_list in dst:mutbytes start?:word ok = start err =
+  locals n:word length:word
+  bytes.len n dst
+  le 12 n ?
+  sub length n 8
+  le length 0xffffffff ?
+  bytes.write dst 0 u32be 0x4c495354 ?
+  bytes.write dst 4 u32le length ?
+  bytes.write dst 8 u32be 0x494e464f ?
+  set start 12
+  return ok
+end
+
+# Values are owned by the demux dictionary until the final LIST is written.
+# Replacing a key moves the last entry into its slot and appends the new one.
+# This order matters when both RIFF spellings of the track tag are present.
+private record WaveInfoEntry raw:word mux:word text:PackedBytes
+
+private table wav_info_keys u32
+  0x4941524c 0x49415254 0x49415331 0x49415332 0x49415333 0x49415334 # IARL IART IAS1 IAS2 IAS3 IAS4
+  0x49415335 0x49415336 0x49415337 0x49415338 0x49415339 0x49434d53 # IAS5 IAS6 IAS7 IAS8 IAS9 ICMS
+  0x49434d54 0x49434f50 0x49435244 0x49435250 0x4944494d 0x49445049 # ICMT ICOP ICRD ICRP IDIM IDPI
+  0x49454e47 0x49474e52 0x494b4559 0x494c4754 0x494c4e47 0x494d4544 # IENG IGNR IKEY ILGT ILNG IMED
+  0x494e414d 0x49504c54 0x49505244 0x49505254 0x4953424a 0x49534654 # INAM IPLT IPRD IPRT ISBJ ISFT
+  0x49534850 0x49534d50 0x49535243 0x49535246 0x49544348 # ISHP ISMP ISRC ISRF ITCH
+end
+
+private table wav_info_converted u32
+  0x49415254 0x49434d54 0x49434f50 0x49435244 0x49474e52 0x494c4e47 # IART ICMT ICOP ICRD IGNR ILNG
+  0x494e414d 0x49505244 0x49505254 0x49534654 0x49534d50 0x49544348 # INAM IPRD IPRT ISFT ISMP ITCH
+end
+
+# FFmpeg looks up input dictionary keys case-insensitively. Only its generic
+# metadata conversion table canonicalizes spelling for the case-sensitive muxer.
+private proc wav_info_codes in id:word raw?:word mux?:word ok = raw mux err =
+  locals n:word byte:word original:word i:word key:word
+  set original id
+  set raw 0
+  set n 4
+fold:
+  shr byte id 24
+  and byte byte 255
+  shl id id 8
+  lt byte 97 -> keep lower
+lower:
+  lt 122 byte -> keep uppercase
+uppercase:
+  sub byte byte 32
+keep:
+  shl raw raw 8
+  add raw raw byte
+  sub n n 1
+  eq n 0 -> mapped fold
+mapped:
+  # A generic date and both native track spellings are four bytes long.
+  eq raw 0x44415445 -> date track
+date:
+  set mux 0x49435244
+  return ok
+track:
+  eq raw 0x4954524b -> canonical ordinary
+canonical:
+  set mux 0x49505254
+  return ok
+ordinary:
+  set i 0
+scan:
+  set key i
+  call wav_info_converted key else unchanged
+  eq key raw -> standard next
+next:
+  add i i 1
+  jump scan
+standard:
+  set mux raw
+  return ok
+unchanged:
+  set mux original
+  return ok
+end
+
+# Return the first matching physical entry. Missing is an ordinary lookup exit.
+private proc wav_info_find in entries:ref<Vector<WaveInfoEntry>> key:word byMux:word index?:word ok = index err =
+  locals item:ref<WaveInfoEntry> field:ref<word> code:word
+  set index 0
+scan:
+  call vector_get<WaveInfoEntry> entries index item else absent
+  eq byMux 0 -> raw mux
+raw:
+  ref.field field item raw
+  jump test
+mux:
+  ref.field field item mux
+test:
+  ref.word code field
+  drop field
+  drop item
+  eq code key -> found next
+next:
+  add index index 1
+  jump scan
+found:
+  return ok
+absent:
+  drop index
+  return err
+end
+
+private proc wav_info_put in entries:Vector<WaveInfoEntry> src:bytes id:word at:word len:word ok = err =
+  locals raw:word mux:word zero:word index:word view:ref<Vector<WaveInfoEntry>> item:WaveInfoEntry text:PackedBytes
+  call wav_info_codes id raw mux ?
+  set zero 0
+  ref.local view entries
+  call wav_info_find view raw zero index -> present missing
+present:
+  drop view
+  call vector_swap_remove<WaveInfoEntry> entries index item ?
+  drop item
+  jump append
+missing:
+  drop view
+append:
+  call packed_from src at len text ?
+  pack item raw mux text
+  call vector_push<WaveInfoEntry> entries item else refused
+  return ok
+refused:
+  drop item
+  return err
+end
+
+# Input consists of physical INFO payloads, each preceded by its captured
+# length. Each subchunk is admitted against the end of its own LIST.
+private proc wav_info_read in entries:Vector<WaveInfoEntry> src:bytes ok = err =
+  locals n:word pos:word end:word size:word at:word len:word next:word id:word declared:word byte:word physical:word
+  bytes.len n src
+  set pos 0
+list:
+  eq pos n -> finish length
+length:
+  bytes.read size src pos u64le ?
+  add pos pos 8
+  sub end n pos
+  le size end ?
+  add end pos size
+item:
+  eq pos end -> list field
+field:
+  call probe_wave_tag src pos end next at len ?
+  bytes.read id src pos u32be ?
+  add pos pos 4
+  bytes.read declared src pos u32le ?
+  set pos next
+  drop next
+  eq id 0 -> advance padding
+padding:
+  # riffdec reads the physical pad into its NUL-terminated dictionary value.
+  eq len declared else store
+  and byte len 1
+  eq byte 0 -> store pad
+pad:
+  sub physical pos 1
+  bytes.load byte src physical ?
+  eq byte 0 -> store include
+include:
+  add len len 1
+store:
+  call wav_info_put entries src id at len ?
+advance:
+  drop at
+  drop len
+  jump item
+finish:
+  return ok
+end
+
+# Write the common subchunk header and terminator. The caller fills the value
+# before the NUL. Empty recognized entries retain the LIST but emit no subchunk.
+private proc wav_info_field in dst:mutbytes pos:word key:word n:word at?:word next?:word ok = at next err =
+  locals start:word after:word length:word pad:word tail:word end:word cap:word
+  le n 0xfffffffe ?
+  add length n 1
+  and pad length 1
+  add start pos 8
+  le pos start ?
+  add tail start n
+  le start tail ?
+  add end tail 1
+  add after end pad
+  le tail after ?
+  bytes.len cap dst
+  le after cap ?
+  bytes.write dst pos u32be key ?
+  add pos pos 4
+  bytes.write dst pos u32le length ?
+  bytes.store dst tail 0 ?
+  eq pad 0 -> done padded
+padded:
+  bytes.store dst end 0 ?
+done:
+  set at start
+  set next after
+  return ok
+end
+
+private proc wav_info_write_value in dst:mutbytes pos:word key:word item:ref<WaveInfoEntry> ok = err =
+  locals value:ref<PackedBytes> n:word at:word next:word i:word byte:word
+  ref.field value item text
+  call packed_len value n else release
+  eq n 0 -> done field
+field:
+  call wav_info_field dst pos key n at next else release
+  set i 0
+copy:
+  eq i n -> appended one
+one:
+  call packed_get value i byte else release
+  bytes.store dst at byte else release
+  drop byte
+  add at at 1
+  add i i 1
+  jump copy
+appended:
+  set pos next
+done:
+  drop value
+  return ok
+release:
+  drop value
+  return err
+end
+
+private proc wav_info_identity in dst:mutbytes pos:word key:word ok = err =
+  locals n:word at:word next:word
+  set n 13
+  call wav_info_field dst pos key n at next ?
+  # The pinned muxer ID is "Lavf62.12.101".
+  bytes.write dst at u64be 0x4c61766636322e31 ?
+  add at at 8
+  bytes.write dst at u32be 0x322e3130 ?
+  add at at 4
+  bytes.store dst at 0x31 ?
+  set pos next
+  return ok
+end
+
+private proc wav_info_render in entries:ref<Vector<WaveInfoEntry>> dst:mutbytes exact:word pipe:word prefix:word written?:word ok = written err =
+  locals pos:word i:word key:word mux:word index:word found:word start:word item:ref<WaveInfoEntry>
+  set pos 12
+  set i 0
+  set mux 1
+  set found 0
+keys:
+  set key i
+  call wav_info_keys key else finish
+  add i i 1
+  eq key 0x49534654 -> identity lookup
+identity:
+  eq exact 0 else keys
+  call wav_info_identity dst pos key ?
+  set found 1
+  jump keys
+lookup:
+  call wav_info_find entries key mux index else keys
+  call vector_get<WaveInfoEntry> entries index item ?
+  drop index
+  call wav_info_write_value dst pos key item else release
+  drop item
+  set found 1
+  jump keys
+finish:
+  eq found 0 -> empty list
+list:
+  call wav_info_list dst[0,pos] start ?
+  eq pipe 0 -> sized buffered
+buffered:
+  # ff_end_tag can backpatch a pipe until its first 32 KiB AVIO buffer flushes.
+  add start prefix pos
+  lt start 32768 -> sized flushed
+flushed:
+  bytes.write dst 4 u32le 0xffffffff ?
+sized:
+  set written pos
+  return ok
+empty:
+  set written 0
+  return ok
+release:
+  drop item
+  return err
+end
+
+proc wav_info_encode in src:bytes dst:mutbytes exact:word pipe:word prefix:word written?:word ok = written err =
+  locals entries:Vector<WaveInfoEntry> view:ref<Vector<WaveInfoEntry>> reserve:word
+  set reserve 4
+  call vector_init<WaveInfoEntry> entries reserve ?
+  call wav_info_read entries src else failed
+  ref.local view entries
+  call wav_info_render view dst exact pipe prefix written else release
+  drop view
+  drop entries
+  return ok
+release:
+  drop view
+failed:
+  drop entries
+  return err
+end

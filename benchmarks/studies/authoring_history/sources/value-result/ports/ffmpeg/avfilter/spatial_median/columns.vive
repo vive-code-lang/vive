@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/column_rank.vive
+
+private proc initial_columns in grid:ColumnRank src:bytes top:word pitch:word width:word last:word first:word radius:word ok = err =
+  locals pos:word end:word y:word sum:word row:word x:word at:word key:word one:word
+  shl end radius 1
+  set pos 0
+  set one 1
+rows: le pos end else done
+  add sum first pos
+  sub y sum radius
+  select.lt y sum radius 0 y
+  select.lt y last y last y
+  mul row y pitch
+  add row row top
+  set x 0
+columns: lt x width else next
+  add at row x
+  bytes.read key src at u8 ?
+  call column_rank_add grid x key one ?
+  add x x 1
+  jump columns
+next: add pos pos 1
+  jump rows
+done: return ok
+end
+
+private proc advance_columns in grid:ColumnRank src:bytes top:word pitch:word width:word old_y:word new_y:word ok = err =
+  locals x:word old_row:word new_row:word at:word old:word new:word
+  mul old_row old_y pitch
+  add old_row old_row top
+  mul new_row new_y pitch
+  add new_row new_row top
+  set x 0
+next: lt x width else done
+  add at old_row x
+  bytes.read old src at u8 ?
+  add at new_row x
+  bytes.read new src at u8 ?
+  eq old new -> unchanged change
+change: call column_rank_replace grid x old new ?
+unchanged: add x x 1
+  jump next
+done: return ok
+end
+
+private proc run_columns in grid:ColumnRank src:bytes dst:mutbytes top:word pitch:word dest:word out_pitch:word width:word height:word first:word stop:word rx:word ry:word rank:word ok = err =
+  locals last:word y:word row:word x:word at:word result?:word next:word old_y:word new_y:word
+  sub last height 1
+  call initial_columns grid src top pitch width last first ry ?
+  set y first
+rows: sub row y first
+  mul row row out_pitch
+  add row row dest
+  set x 0
+columns: lt x width else down
+  call column_rank_select grid x rx rank result ?
+  add at row x
+  bytes.write dst at u8 result ?
+  drop result
+  add x x 1
+  jump columns
+down: add next y 1
+  lt next stop else done
+  sub old_y y ry
+  select.lt old_y y ry 0 old_y
+  add new_y next ry
+  select.lt new_y last new_y last new_y
+  call advance_columns grid src top pitch width old_y new_y ?
+  set y next
+  jump rows
+done: return ok
+end
+
+proc spatial_columns8 in src:bytes dst:mutbytes top:word pitch:word dest:word out_pitch:word width:word height:word first:word stop:word rx:word ry:word rank:word invalid:word nomem:word code?:word ok = code err =
+  locals grid:ColumnRank capacity:word
+  shl capacity ry 1
+  add capacity capacity 1
+  call column_rank_init grid width 256 4 capacity else no_memory
+  call run_columns grid src dst top pitch dest out_pitch width height first stop rx ry rank else invalid_owned
+  drop grid
+  set code 0
+  return ok
+invalid_owned: drop grid
+  set code invalid
+  return ok
+no_memory: set code nomem
+  return ok
+end

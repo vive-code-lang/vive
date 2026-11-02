@@ -1,0 +1,82 @@
+{
+  "old": "2ccaa21a1a925b3f728716615d0cbc99a6ab3f39",
+  "new": "c1f0f7ac72ef8fad4db05d05aa14c0d385f76413",
+  "symbols": {
+    "vive_direct_pointer": 995,
+    "vive_direct_value": 194
+  },
+  "regular": {
+    "silence_extent/external": {
+      "c_bytes": 1199,
+      "object_bytes": 1048,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "silence_extent/embedded": {
+      "c_bytes": 1414,
+      "object_bytes": 1264,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "silence_transition/external": {
+      "c_bytes": 1411,
+      "object_bytes": 1072,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "silence_transition/embedded": {
+      "c_bytes": 1522,
+      "object_bytes": 1288,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "av1_obu_header/external": {
+      "c_bytes": 5429,
+      "object_bytes": 2280,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "av1_obu_header/embedded": {
+      "c_bytes": 5615,
+      "object_bytes": 2528,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "metric_reduce/external": {
+      "c_bytes": 8528,
+      "object_bytes": 2480,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "metric_reduce/embedded": {
+      "c_bytes": 9348,
+      "object_bytes": 2728,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "metric_reduce-inline-private/external": {
+      "c_bytes": 8564,
+      "object_bytes": 2160,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "metric_reduce-inline-private/embedded": {
+      "c_bytes": 9387,
+      "object_bytes": 2376,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "spatial_rank/external": {
+      "c_bytes": 3247,
+      "object_bytes": 1040,
+      "c_exact": true,
+      "object_exact": true
+    },
+    "spatial_rank/embedded": {
+      "c_bytes": 3941,
+      "object_bytes": 1256,
+      "c_exact": true,
+      "object_exact": true
+    }
+  }
+}

@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../bsf/padded_bits.vive
+import rates.vive
+
+# The native reader can see the containing byte and the documented input
+# padding. Its checked configuration caps only the advancing bit position.
+proc m4a_read in data:bytes pos:word cap:word width:word value?:word ok = value err =
+  call bsf_read_padded data pos width value ?
+  select.lt pos pos cap pos cap
+  return ok
+end
+
+proc m4a_object in data:bytes pos:word cap:word object?:word ok = object err =
+  locals width:word tag:word
+  set width 5
+  call m4a_read data pos cap width tag ?
+  eq tag 31 -> escape done
+escape:
+  drop tag
+  set width 6
+  call m4a_read data pos cap width tag ?
+  add tag tag 32
+done: set object tag
+  return ok
+end
+
+proc m4a_rate in data:bytes pos:word cap:word index?:word hz?:word ok = index hz err =
+  locals width:word code:word rate:word
+  set width 4
+  call m4a_read data pos cap width code ?
+  lt code 13 -> table reserved
+table:
+  set rate code
+  call aac_sample_rate rate ?
+  jump done
+reserved:
+  eq code 15 -> explicit zero
+explicit:
+  set width 24
+  call m4a_read data pos cap width rate ?
+  jump done
+zero: set rate 0
+done:
+  set index code
+  set hz rate
+  return ok
+end
+
+# A draft MP3-on-MP4 form uses the same primary object type as parametric
+# stereo. Peek without moving the shared reader.
+proc m4a_sbr in data:bytes pos:word cap:word object:word found?:word ok = found err =
+  locals peek:word width:word bits:word high:word
+  eq object 5 -> yes ps
+ps:
+  eq object 29 else no
+  set peek pos
+  set width 9
+  call m4a_read data peek cap width bits ?
+  shr high bits 6
+  and high high 3
+  eq high 0 -> yes suffix
+suffix:
+  and bits bits 63
+  eq bits 0 -> no yes
+yes: set found 1
+  return ok
+no: set found 0
+  return ok
+end
+
+# ALS specifies a second sample rate and channel count in its lossless
+# header. Advance the same cursor on partial failures after the tag or rate.
+proc m4a_als in data:bytes pos:word limit:word cap:word offset?:word reason?:word hz?:word channels?:word update?:word ok = offset reason hz channels update err =
+  locals peek:word width:word tag:word needed:word mark:word why:word rate:word count:word changed:word
+  set changed 0
+  set why 1
+  set rate 0
+  set count 0
+  add pos pos 5
+  select.lt pos pos cap pos cap
+  set peek pos
+  set width 24
+  call m4a_read data peek cap width tag ?
+  eq tag 0x414c53 -> header prefix
+prefix:
+  add pos pos 24
+  select.lt pos pos cap pos cap
+header:
+  set mark pos
+  add needed pos 112
+  le needed limit else done
+  set width 32
+  drop tag
+  call m4a_read data pos cap width tag ?
+  eq tag 0x414c5300 else done
+  drop rate
+  call m4a_read data pos cap width rate ?
+  set changed 1
+  eq rate 0 -> invalid positive
+positive:
+  lt rate 0x80000000 else invalid
+  add pos pos 32
+  set width 16
+  drop count
+  call m4a_read data pos cap width count ?
+  add count count 1
+  set changed 2
+  set why 0
+  jump done
+invalid: set why 3
+done:
+  set offset mark
+  set reason why
+  set hz rate
+  set channels count
+  set update changed
+  return ok
+end

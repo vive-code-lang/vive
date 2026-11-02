@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+import ../bsf/padded_bits.vive
+
+private proc asc_object in config:bytes pos:word object?:word ok = object err =
+  locals width:word tag:word
+  set width 5
+  call bsf_read_padded config pos width tag ?
+  eq tag 31 -> escape done
+escape:
+  drop tag
+  set width 6
+  call bsf_read_padded config pos width tag ?
+  add tag tag 32
+done: set object tag
+  return ok
+end
+
+private proc asc_rate in config:bytes pos:word selected?:word ok = selected err =
+  locals width:word index:word
+  set width 4
+  call bsf_read_padded config pos width index ?
+  eq index 15 -> explicit done
+explicit: add pos pos 24
+done: set selected index
+  return ok
+end
+
+# Trailing sync extensions only alter the decoder's SBR/PS metadata. The
+# ADTS header needs the original rate, base object, channels and GA offset.
+proc aac_specific_config in config:bytes reason?:word detail?:word aot?:word freq?:word channels?:word offset?:word ok = reason detail aot freq channels offset err =
+  locals size:word limit:word pos:word object:word chan:word width:word peek:word bits:word type:word marker:word tag:word needed:word rate:word why:word value:word index:word ext:word saved:word
+  set object 0
+  set chan 0
+  set pos 0
+  set index 0
+  set saved 0
+  set why 1
+  set value 0
+  bytes.len size config
+  eq size 0 -> done bounded
+bounded: lt size 268435392 -> header done
+header:
+  drop object
+  drop index
+  drop chan
+  shl limit size 3
+  call asc_object config pos object ?
+  call asc_rate config pos index ?
+  set width 4
+  call bsf_read_padded config pos width chan ?
+  eq chan 15 -> invalid_channels extensions
+invalid_channels:
+  set why 2
+  set value chan
+  jump done
+extensions:
+  eq object 5 -> sbr ps
+ps: eq object 29 -> mp3 als
+mp3:
+  # An older MP3onMP4 syntax reuses the PS object type.
+  set peek pos
+  set width 9
+  call bsf_read_padded config peek width bits ?
+  shr type bits 6
+  and type type 3
+  eq type 0 -> sbr suffix
+suffix:
+  and bits bits 63
+  eq bits 0 -> plain sbr
+plain: set saved pos
+  jump accept
+sbr:
+  drop object
+  call asc_rate config pos ext ?
+  call asc_object config pos object ?
+  eq object 22 -> ext_channels als
+ext_channels: add pos pos 4
+als: set saved pos
+  eq object 36 -> align accept
+align:
+  add pos pos 5
+  set peek pos
+  set width 24
+  call bsf_read_padded config peek width marker ?
+  eq marker 0x414c53 -> als_header prefix
+prefix: add pos pos 24
+als_header:
+  set saved pos
+  add needed pos 112
+  le needed limit -> als_tag done
+als_tag:
+  set width 32
+  call bsf_read_padded config pos width tag ?
+  eq tag 0x414c5300 -> sample_rate done
+sample_rate:
+  call bsf_read_padded config pos width rate ?
+  eq rate 0 -> invalid_rate positive
+positive: lt rate 0x80000000 -> accept invalid_rate
+invalid_rate:
+  set why 3
+  set value rate
+  jump done
+accept: set why 0
+done:
+  set reason why
+  set detail value
+  set aot object
+  set freq index
+  set channels chan
+  set offset saved
+  return ok
+end

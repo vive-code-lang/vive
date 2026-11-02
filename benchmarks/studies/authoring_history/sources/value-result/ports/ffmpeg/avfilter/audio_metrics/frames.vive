@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../flow/link_frames.vive
+
+private foreign trusted nounwind proc accumulate c ff_vive_metric_accumulate in ctx:word first:word second:word code?:word ok = err = code
+
+# Only the first input is delivered. Both inputs are released on refused
+# comparison; the second is also released before transferring the first.
+proc metric_pair in ctx:word left:word right:word output:word count:word code?:word ok = code err =
+  locals first:LinkFrame second:LinkFrame a:ref<LinkFrame> b:ref<LinkFrame> u?:word v?:word
+  call link_take_samples left count first code else done
+  call link_take_samples right count second code else drop_first
+  ref.local a first
+  ref.local b second
+  call link_frame_address a u -> address address
+address: call link_frame_address b v -> measure measure
+measure: call accumulate ctx u v code else refused
+  drop b
+  drop a
+  call link_drop_frame second -> send send
+send: call link_send_frame output first code ?
+done: return ok
+refused: drop b
+  drop a
+  call link_drop_frame second -> drop_first drop_first
+drop_first: call link_drop_frame first -> done done
+end
