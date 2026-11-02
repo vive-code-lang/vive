@@ -1,8 +1,15 @@
-# Vive native microbenchmarks
+# Vive performance benchmarks
 
 Run one procedure or a short recorded call sequence against its Clang C++ and Rust controls. Each case owns its input history, independent expected outputs, refusal checks and unit of work. The [case directories](cases/) link the procedure to its caller and to the original development evidence.
 
+Use `coverage` to find the benchmark behind an earlier performance result. The registry distinguishes native call timing from compiler, allocation, instruction, artifact, authoring and application studies. Each record gives the original source, the observation boundary and its runnable cases or study. The [history inventory](HISTORY.md) describes how the repository and retained development branches were searched.
+
     ./benchmarks/bench list
+    ./benchmarks/bench coverage --area stdlib --details
+    ./benchmarks/bench list 'hash-clear-*'
+    ./benchmarks/bench run --area stdlib --representative --quick
+    ./benchmarks/bench study
+    ./benchmarks/bench study runtime-set-heap --help
     ./benchmarks/bench run compact-mixed --out .research-cache/microbench/compact
     ./benchmarks/bench diagnose compact-mixed --out .research-cache/microbench/compact
 
@@ -28,13 +35,15 @@ For another CPU, `prepare` saves generated C, runtime sources, controls, driver 
     ./benchmarks/bench run png-paeth --built /tmp/vive-run --out /tmp/vive-repeat --seed 71 --blocks 24
     ./benchmarks/bench report /tmp/vive-repeat/results.json
 
-`--cpu` pins native samples on Linux. On macOS the scheduler selects the CPU. Use a quiet machine for measurements. `check` accepts the same case selection and build options as `run` and executes correctness preflights without timed samples.
+`--cpu` pins native samples on Linux. On macOS the scheduler selects the CPU. Use a quiet machine for measurements. `check` executes the complete correctness preflight and compares the checksum of one actual call across arms. It saves the witnesses and failures in `verification.json`. Use `--quick` for eight paired blocks with a one-millisecond target, and `--representative` for the first input shape of each selected kernel. Omitting the latter runs every selected shape. Quoted case patterns and repeated `--area` arguments work across list, prepare, check and run.
 
 ## What the timer measures
 
 The same C++ host resolves each implementation's native ABI. Corpus generation, library loading, warmup and independent checks run outside the clock. The timed loop consumes observable results. The compaction ABI includes its private allocation, copy and release. The DefraDB policy cases start with the borrowed frames already prepared. Each case README names the larger execution stages excluded from its timing.
 
-A calibration run selects one batch size for all arms. Each block uses the same input seed and batch size for every implementation. Shuffled cyclic orders balance each arm's position across complete cycles. The report gives median nanoseconds per declared unit and the median of the **within-block** after/before, after/C++ and after/Rust time ratios. A ratio above one means the after arm took longer. The interval is a conservative two-sided 95% order-statistic interval for the median paired ratio. Fewer than six blocks yield no finite interval. Raw samples, order, seed, checksums, call counts, toolchains, CPU and Git revisions are in `results.json`.
+Calibration grows the common batch until the fastest arm reaches the target, the slowest arm reaches its wall-time budget, or the case reaches its repetition cap. This keeps prepared-table and mutable-owner measurements practical when fixture construction dominates the marked operation. Each arm runs in its own resident driver for the case. Only one arm executes at a time. Use `--isolated` to start a fresh driver for each observation.
+
+Each block uses the same input seed and batch size for every implementation. Shuffled cyclic orders balance each arm's position across complete cycles. The report gives median nanoseconds per declared unit and the median of the **within-block** after/before, after/C++ and after/Rust time ratios. A ratio above one means the after arm took longer. The interval is a conservative two-sided 95% order-statistic interval for the median paired ratio. Fewer than six blocks yield no finite interval. Completed cases are checkpointed in `samples/`. Raw samples, order, seed, checksums, calibration, call counts, toolchains, CPU and Git revisions are in `results.json`. The `report` command also reads gzipped result files.
 
 `diagnose` saves disassembly for each arm and unified diffs of the generated C and assembly. The build directory retains the C, objects, compiler commands and native driver. Replay a failing input using the driver command printed by the runner. Pass zero calls to exercise only the correctness checks. Comparing the disassembly and repeating a cohort with a new seed helps separate compiler changes, baseline differences and timing noise.
 
@@ -47,7 +56,11 @@ The result records the runner revision as well as the source revision used to pr
 
 ## Module boundaries
 
-`catalog.py` loads case definitions, `build.py` prepares sources and builds native libraries, and `measure.py` pairs observations and calculates the report. `native/` contains the shared host ABI loader and clock. A case directory supplies a `case.toml`, a native workload and the C++ and Rust controls. A manifest can point to existing controls in the repository. Its `support` files are copied beside the controls. C sources are compiled and linked with the controls. The workload implements `bench::exercise`, validates complete results and relevant refusals, then passes the timed operation to `bench::measure`.
+`catalog.py` loads case definitions, `build.py` prepares sources and builds native libraries, and `measure.py` pairs observations and calculates the report. `coverage.py` connects the historical records in `coverage/` to the native cases and bounded studies. `native/` contains the shared host ABI loader and clock.
+
+A case directory supplies a `case.toml`, a native workload and the C++ and Rust controls. The manifest can select existing controls and symbols, the C++ dialect, Rust configurations, fixture files and trusted Core providers. A case-local `source_builder` can instantiate an original typed or generated source with `write_source(root, work)` and optionally materialize its recorded assets with `write_fixtures(root, work, prepared)`. Both compiler revisions receive the same instantiated source. Provider C objects link against their respective Vive runtimes. Control support objects link into the C++ and Rust arms.
+
+The workload implements `bench::exercise`, validates complete results and relevant refusals, then times the declared operation. Cases that isolate an inner operation use the original marker boundary and may set `max_calls` per shape. A history record can name native `cases`, a bounded `replay` command, and the original full `command`. The scope explains what is measured live and which observations are read from archived evidence.
 
     make test-bench-unit
     ./benchmarks/bench check

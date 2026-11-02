@@ -1,5 +1,5 @@
 """Prepare portable generated C, then compile all arms with the target's native tools."""
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 from pathlib import Path
@@ -7,6 +7,7 @@ import platform
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from .catalog import MODULE, ROOT, case_rows
@@ -41,26 +42,41 @@ def lake_for(core, requested):
     raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
 
 
-def prepare(out, kernels, cases, after, before, lake):
+def freeze_kernel(kernel, dest, source_dir):
+    dest.mkdir(parents=True, exist_ok=True)
+    source_dir.mkdir()
+    (source_dir / "repo").symlink_to(ROOT, target_is_directory=True)
+    files = {"baseline.cpp": kernel.cpp, "baseline.rs": kernel.rust,
+             "workload.cpp": kernel.directory / "workload.cpp",
+             **{p.name: p for p in kernel.support}, **{p.name: p for p in kernel.providers},
+             **kernel.files}
+    for name, source in files.items():
+        path = dest / name
+        if Path(name).is_absolute() or ".." in Path(name).parts:
+            raise ValueError(f"{kernel.key}: fixture destination must stay inside its kernel: {name}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, path)
+    entry = source_dir / "repo" / kernel.source
+    if kernel.source_builder:
+        # Historical generators sometimes import sibling modules with identical names.
+        # Run each generator in its own interpreter, and keep its input common to all arms.
+        command([sys.executable, "-I", MODULE / "source_builder.py",
+                 kernel.source_builder, ROOT, source_dir, dest])
+        entry = Path((source_dir / ".entry").read_text())
+    shutil.copyfile(entry, dest / "program.vive")
+    return entry
+
+
+def prepare(out, kernels, cases, after, before, lake, jobs=4):
     out.mkdir(parents=True, exist_ok=True)
     keys = list(dict.fromkeys(c.kernel for c in cases))
-    meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {}}
+    meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {},
+            "stream_samples": True}
     # Controls and transitive Core imports may live outside the case directory.
     meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"]))
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
-    for key in keys:
-        k = kernels[key]
-        dst = out / "kernels" / key
-        dst.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(k.cpp, dst / "baseline.cpp")
-        shutil.copyfile(k.rust, dst / "baseline.rs")
-        shutil.copyfile(k.directory / "workload.cpp", dst / "workload.cpp")
-        shutil.copyfile(ROOT / k.source, dst / "program.vive")
-        for source in k.support:
-            shutil.copyfile(source, dst / source.name)
-        meta["kernels"][key] = {"source": k.source, "procedure": k.procedure, "description": k.description,
-                                "evidence": k.evidence, "support": [p.name for p in k.support]}
     checkouts = {"before": before, "after": after} if before else {"after": after}
+    compilers = {}
     for arm, checkout in checkouts.items():
         core = checkout.resolve() / "core"
         executable = lake_for(core, lake)
@@ -72,25 +88,52 @@ def prepare(out, kernels, cases, after, before, lake):
         # The released standard library records which source spelling this compiler accepts.
         directive = "import storage" in (core / "std/bit_reader_le.vive").read_text().splitlines()
         meta["compilers"][arm] = {"revision": revision(checkout), "storage_directive": directive,
+                                  "core_tree": command(["git", "-C", checkout, "rev-parse", "HEAD:core"]).strip(),
                                   "core_dirty": bool(command(["git", "-C", checkout, "status", "--porcelain", "--", "core"]))}
+        compilers[arm] = (compiler, directive)
         runtime = out / "runtime" / arm
         runtime.mkdir(parents=True, exist_ok=True)
         for source in (core / "runtime").iterdir():
             if source.suffix in {".h", ".c"}:
                 shutil.copyfile(source, runtime / source.name)
-        with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
-            directory = Path(temp)
-            (directory / "repo").symlink_to(ROOT, target_is_directory=True)
-            for key in keys:
-                k = kernels[key]
-                entry = ROOT / k.source
+    with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
+        def emit(key):
+            k = kernels[key]
+            directory, dest = Path(temp).resolve() / key, out / "kernels" / key
+            entry = freeze_kernel(k, dest, directory)
+            trusted = [arg for p in k.trusted_modules for arg in ("--trust-foreign-module", ROOT / p)]
+            for arm, (compiler, directive) in compilers.items():
+                unit = entry
                 if directive and k.legacy_storage:
-                    entry = directory / "entry.vive"
-                    entry.write_text(f"import storage\nimport repo/{k.source}\n")
-                code = command([compiler, "export", entry, k.procedure, "vive_bench_" + key])
-                (out / "kernels" / key / (arm + ".c")).write_text(code)
+                    unit = directory / (arm + "-entry.vive")
+                    unit.write_text(f"import storage\nimport {os.path.relpath(entry, directory)}\n")
+                code = command([compiler, "export", unit, k.procedure, "vive_bench_" + key, *trusted])
+                (dest / (arm + ".c")).write_text(code)
+            return key, {"source": k.source, "procedure": k.procedure, "description": k.description,
+                         "evidence": k.evidence, "support": [p.name for p in k.support],
+                         "providers": [p.name for p in k.providers], "runtime_sources": list(k.runtime_sources),
+                         "symbols": k.symbols, "cpp_standard": k.cpp_standard, "rust_cfg": list(k.rust_cfg)}
+        meta["kernels"] = parallel_kernels(emit, keys, jobs, out)
     (out / "manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
+
+
+def parallel_kernels(operation, keys, jobs, out):
+    products, failures = {}, {}
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {pool.submit(operation, key): key for key in keys}
+        for future in as_completed(futures):
+            key = futures[future]
+            try:
+                _, products[key] = future.result()
+            except (OSError, RuntimeError, ValueError) as error:
+                failures[key] = str(error)
+    if failures:
+        path = out / "failures.json"
+        path.write_text(json.dumps(failures, indent=2) + "\n")
+        first = next(iter(failures.values()))
+        raise RuntimeError(f"{len(failures)} kernels failed. All errors: {path}\n{first}")
+    return {key: products[key] for key in keys}
 
 
 def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
@@ -115,13 +158,15 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
     arms = [*meta["compilers"], "cpp", "rust"]
     def build_kernel(key):
         inputs, folder = prepared / "kernels" / key, out / key
+        spec = meta["kernels"][key]
         folder.mkdir(parents=True, exist_ok=True)
         log = []
         driver = folder / "driver"
-        command([cxx, "-std=c++17", "-O3", arch, "-I", prepared / "driver", prepared / "driver/driver.cpp",
+        standard = "-std=" + spec.get("cpp_standard", "c++17")
+        command([cxx, standard, "-O3", arch, "-I", prepared / "driver", prepared / "driver/driver.cpp",
                  inputs / "workload.cpp", *([] if darwin else ["-ldl"]), "-o", driver], log=log)
         support = []
-        for filename in meta["kernels"][key]["support"]:
+        for filename in spec["support"]:
             if Path(filename).suffix != ".c":
                 continue
             obj = folder / (Path(filename).stem + ".o")
@@ -133,21 +178,30 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
         for arm in arms:
             obj, lib = folder / (arm + ".o"), folder / (arm + suffix)
             if arm == "rust":
-                command([rustc, *rust_flags, "--crate-name", "bench_" + key, inputs / "baseline.rs",
+                cfg = [arg for feature in spec.get("rust_cfg", []) for arg in ("--cfg", feature)]
+                command([rustc, *rust_flags, *cfg, "--crate-name", "bench_" + key, inputs / "baseline.rs",
                          "--emit", f"obj={obj},link={lib}", *(f"-Clink-arg={o}" for o in support),
                          "-Clink-arg=-pthread"], log=log)
             elif arm == "cpp":
-                command([cxx, *flags, "-std=c++17", "-c", inputs / "baseline.cpp", "-o", obj], log=log)
+                command([cxx, *flags, standard, "-c", inputs / "baseline.cpp", "-o", obj], log=log)
                 command([cxx, libflag, "-pthread", obj, *support, "-o", lib], log=log)
             else:
-                command([cc, *flags, "-std=c11", "-I", prepared / "runtime" / arm,
+                runtime = prepared / "runtime" / arm
+                sources = [*(runtime / p for p in spec.get("runtime_sources", [])),
+                           *(inputs / p for p in spec.get("providers", []))]
+                providers = []
+                for source in sources:
+                    provider = folder / (arm + "-" + source.stem + ".o")
+                    command([cc, *flags, "-std=c11", "-I", runtime, "-I", inputs, "-c", source, "-o", provider], log=log)
+                    providers.append(provider)
+                command([cc, *flags, "-std=c11", "-I", runtime,
                          "-c", inputs / (arm + ".c"), "-o", obj], log=log)
-                command([cc, libflag, "-pthread", obj, runtime_objects[arm], "-o", lib], log=log)
-            symbol = (arm + "_" + key) if arm in ("cpp", "rust") else ("vive_bench_" + key)
+                command([cc, libflag, "-pthread", obj, *providers, runtime_objects[arm], "-o", lib], log=log)
+            symbol = spec.get("symbols", {}).get(arm, arm + "_" + key) if arm in ("cpp", "rust") else "vive_bench_" + key
             outputs[arm] = {"library": str(lib), "object": str(obj), "symbol": symbol}
         (folder / "commands.json").write_text(json.dumps(log, indent=2) + "\n")
-        return key, {"driver": str(driver), "arms": outputs}
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        products = dict(pool.map(build_kernel, keys))
+        return key, {"driver": str(driver), "inputs": str(inputs), "arms": outputs,
+                     "stream_samples": meta.get("stream_samples", False)}
+    products = parallel_kernels(build_kernel, keys, jobs, out)
     (out / "runtime-commands.json").write_text(json.dumps(setup_commands, indent=2) + "\n")
     return products, {"versions": versions, "c_flags": flags, "rust_flags": rust_flags}

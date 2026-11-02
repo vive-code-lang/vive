@@ -1,9 +1,13 @@
 """Paired native samples. Compilation, corpus construction and checking are outside the clock."""
+from contextlib import contextmanager, ExitStack
 import math
 import os
 import platform
 import random
 import statistics
+import subprocess
+import tempfile
+import time
 
 from .build import command
 
@@ -45,9 +49,39 @@ def orders(arms, blocks, rng):
 
 def invoke(product, arm, case, calls, seed):
     binding = product["arms"][arm]
-    output = command([product["driver"], case.shape, binding["library"], binding["symbol"], calls, seed])
+    output = command([product["driver"], case.shape, binding["library"], binding["symbol"], calls, seed],
+                     cwd=product.get("inputs"))
     ns, checksum = map(int, output.split())
     return ns, checksum
+
+
+@contextmanager
+def sample_drivers(product, case, stream):
+    if not stream:
+        yield lambda arm, calls, seed: invoke(product, arm, case, calls, seed)
+        return
+    with ExitStack() as stack:
+        workers = {}
+        for arm, binding in product["arms"].items():
+            errors = stack.enter_context(tempfile.TemporaryFile(mode="w+t"))
+            proc = stack.enter_context(subprocess.Popen(
+                [product["driver"], case.shape, binding["library"], binding["symbol"], "--stream"],
+                cwd=product.get("inputs"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=errors, text=True, bufsize=1))
+            stack.callback(proc.stdin.close)
+            workers[arm] = (proc, errors)
+
+        def run(arm, calls, seed):
+            proc, errors = workers[arm]
+            proc.stdin.write(f"{calls} {seed}\n")
+            proc.stdin.flush()
+            output = proc.stdout.readline()
+            if not output:
+                errors.seek(0)
+                raise RuntimeError(f"{case.name} / {arm}, calls {calls}, seed {seed}\n{errors.read()}")
+            return tuple(map(int, output.split()))
+
+        yield run
 
 
 def host(cpu):
@@ -66,28 +100,61 @@ def host(cpu):
             "affinity": sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None}
 
 
-def check(cases, products, seed):
-    for case in cases:
-        product = products[case.kernel]
+def check_case(case, product, seed):
+    with sample_drivers(product, case, product.get("stream_samples", False)) as run:
+        witnesses = {}
         for arm in product["arms"]:
-            invoke(product, arm, case, 0, seed)
-        print(f"{case.name}: checked {', '.join(product['arms'])}", flush=True)
-
-
-def sample(case, product, blocks, sample_ms, seed):
-    arms = list(product["arms"])
-    pilot = {arm: invoke(product, arm, case, case.probe_calls, seed)[0] for arm in arms}
-    calls = max(1, round(case.probe_calls * sample_ms * 1_000_000 / min(pilot.values())))
-    rng, rows = random.Random(seed), []
-    for order in orders(arms, blocks, rng):
-        block_seed = rng.getrandbits(63)
-        times, witnesses = {}, {}
-        for arm in order:
-            times[arm], witnesses[arm] = invoke(product, arm, case, calls, block_seed)
+            run(arm, 0, seed)
+            _, witnesses[arm] = run(arm, 1, seed)
         if len(set(witnesses.values())) != 1:
-            raise ValueError(f"{case.name}, seed {block_seed}: output checksums differ: {witnesses}")
-        rows.append({"seed": block_seed, "order": order, "ns": times, "checksum": witnesses["after"]})
+            raise ValueError(f"{case.name}, seed {seed}: one-call checksums differ: {witnesses}")
+        return witnesses["after"]
+
+
+def calibrate(case, arms, run, sample_ms, seed):
+    probe = min(case.probe_calls, case.max_calls or case.probe_calls)
+    wall_budget_ms = max(25.0, 8 * sample_ms)
+    while True:
+        pilot, wall = {}, {}
+        for arm in arms:
+            start = time.perf_counter_ns()
+            pilot[arm], _ = run(arm, probe, seed)
+            wall[arm] = time.perf_counter_ns() - start
+        if min(pilot.values()) <= 0:
+            raise ValueError(f"{case.name}: increase probe_calls to measure a positive interval: {pilot}")
+        target = max(1, round(probe * sample_ms * 1_000_000 / min(pilot.values())))
+        if case.max_calls is not None:
+            target = min(target, case.max_calls)
+        # Grow in steps so fixed preflight cost amortizes without multiplying an expensive
+        # per-call fixture by the ratio of setup time to a short marked interval.
+        if max(wall.values()) >= wall_budget_ms * 1_000_000:
+            target = min(target, max(1, int(probe * wall_budget_ms * 1_000_000 / max(wall.values()))))
+            break
+        if target <= probe:
+            break
+        probe = min(probe * 8, target)
+    return target, {"calls": probe, "ns": pilot, "wall_ns": wall, "wall_budget_ms": wall_budget_ms}
+
+
+def sample(case, product, blocks, sample_ms, seed, isolated=False):
+    arms = list(product["arms"])
+    rng, rows = random.Random(seed), []
+    stream = product.get("stream_samples", False) and not isolated
+    with sample_drivers(product, case, stream) as run:
+        for arm in arms:
+            run(arm, 0, seed)
+        calls, pilot = calibrate(case, arms, run, sample_ms, seed)
+        for order in orders(arms, blocks, rng):
+            block_seed = rng.getrandbits(63)
+            times, witnesses = {}, {}
+            for arm in order:
+                times[arm], witnesses[arm] = run(arm, calls, block_seed)
+            if len(set(witnesses.values())) != 1:
+                raise ValueError(f"{case.name}, seed {block_seed}: output checksums differ: {witnesses}")
+            rows.append({"seed": block_seed, "order": order, "ns": times, "checksum": witnesses["after"]})
     return {"calls_per_sample": calls, "units_per_call": case.units_per_call, "unit": case.unit,
+            "driver_lifetime": "per-arm-per-case" if stream else "per-sample",
+            "pilot": pilot,
             "samples": rows, **summarize(rows, arms, calls, case.units_per_call)}
 
 

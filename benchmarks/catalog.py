@@ -1,4 +1,5 @@
 from dataclasses import asdict, dataclass
+from fnmatch import fnmatchcase
 from pathlib import Path
 import tomllib
 
@@ -14,6 +15,7 @@ class Case:
     unit: str
     units_per_call: int
     probe_calls: int
+    max_calls: int | None = None
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,14 @@ class Kernel:
     directory: Path
     description: str
     evidence: str
+    files: dict[str, Path]
+    source_builder: Path | None
+    symbols: dict[str, str]
+    cpp_standard: str
+    rust_cfg: tuple[str, ...]
+    trusted_modules: tuple[str, ...]
+    runtime_sources: tuple[str, ...]
+    providers: tuple[Path, ...]
 
 
 def load_catalog():
@@ -37,10 +47,20 @@ def load_catalog():
         folder, key = manifest.parent, manifest.parent.name
         def source(language, default):
             return ROOT / data[language] if language in data else folder / default
-        kernels[key] = Kernel(key, data["source"], data["procedure"], data.get("legacy_storage", True),
-                              source("cpp", "baseline.cpp"), source("rust", "baseline.rs"),
-                              tuple(ROOT / p for p in data.get("support", [])), folder,
-                              data["description"], data["evidence"])
+        kernels[key] = Kernel(
+            key=key, source=data["source"], procedure=data["procedure"],
+            legacy_storage=data.get("legacy_storage", True),
+            cpp=source("cpp", "baseline.cpp"), rust=source("rust", "baseline.rs"),
+            support=tuple(ROOT / p for p in data.get("support", [])), directory=folder,
+            description=data["description"], evidence=data["evidence"],
+            files={dest: ROOT / path for dest, path in data.get("files", {}).items()},
+            source_builder=folder / data["source_builder"] if "source_builder" in data else None,
+            symbols={arm: data.get(arm + "_symbol", arm + "_" + key) for arm in ("cpp", "rust")},
+            cpp_standard=data.get("cpp_standard", "c++17"), rust_cfg=tuple(data.get("rust_cfg", [])),
+            trusted_modules=tuple(data.get("trusted_modules", [])),
+            runtime_sources=tuple(data.get("runtime_sources", [])),
+            providers=tuple(ROOT / p for p in data.get("providers", [])),
+        )
         for row in data["cases"]:
             case = Case(kernel=key, **row)
             if case.name in cases:
@@ -49,11 +69,19 @@ def load_catalog():
     return kernels, cases
 
 
-def selected(cases, names):
-    missing = set(names) - cases.keys()
-    if missing:
-        raise ValueError("unknown benchmark: " + ", ".join(sorted(missing)))
-    return [cases[n] for n in dict.fromkeys(names or cases)]
+def selected(cases, names, representative=False):
+    matches = {}
+    for pattern in names or ["*"]:
+        group = {name: case for name, case in cases.items() if fnmatchcase(name, pattern)}
+        if not group:
+            raise ValueError(f"no cases match {pattern!r}")
+        matches.update(group)
+    if representative:
+        kernels = {}
+        for case in matches.values():
+            kernels.setdefault(case.kernel, case)
+        return list(kernels.values())
+    return list(matches.values())
 
 
 def case_rows(cases):

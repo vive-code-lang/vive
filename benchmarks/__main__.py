@@ -1,6 +1,7 @@
 import argparse
 from datetime import datetime, timezone
 import difflib
+import gzip
 import json
 import os
 import platform
@@ -11,15 +12,21 @@ import sys
 
 from .build import command, compile_native, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
-from .measure import check, host, render, sample
+from .coverage import describe, in_areas, records, study
+from .measure import check_case, host, render, sample
 
 
 def read(path):
+    if path.suffix == ".gz":
+        with gzip.open(path, "rt") as stream:
+            return json.load(stream)
     return json.loads(path.read_text())
 
 
 def write(path, data):
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(data, indent=2) + "\n")
+    temporary.replace(path)
 
 
 def diagnose(directory, name, objdump):
@@ -57,14 +64,28 @@ def diagnose(directory, name, objdump):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="./benchmarks/bench", description="Vive native microbenchmarks")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("list", help="show case names and the workload each models")
+    listing = sub.add_parser("list", help="show native cases and their workloads")
+    listing.add_argument("cases", nargs="*", help="case names or quoted shell patterns")
+    listing.add_argument("--area", action="append", default=[])
+    listing.add_argument("--representative", action="store_true", help="select the first shape of each kernel")
+    history = sub.add_parser("coverage", help="map historical measurements to native cases and studies")
+    history.add_argument("--area", action="append", default=[])
+    history.add_argument("--details", action="store_true", help="show individual studies and timing boundaries")
+    history.add_argument("--json", action="store_true")
+    experiments = sub.add_parser("study", help="list or run a bounded compiler, resource or application study")
+    experiments.add_argument("--area", action="append", default=[])
+    experiments.add_argument("name", nargs="?")
+    experiments.add_argument("extra", nargs=argparse.REMAINDER, help="arguments forwarded to the selected study")
     for action in ("prepare", "check", "run"):
         p = sub.add_parser(action)
         p.add_argument("cases", nargs="*")
+        p.add_argument("--area", action="append", default=[], help="historical family, e.g. stdlib, ffmpeg or optimizer")
+        p.add_argument("--representative", action="store_true", help="select the first shape of each kernel")
         p.add_argument("--out", type=Path, help="artifact directory (default: timestamped research cache)")
         p.add_argument("--after", type=Path, default=ROOT, help="post-unification compiler checkout")
         p.add_argument("--before", type=Path, help="comparison compiler checkout")
         p.add_argument("--lake", help="Lake executable (default: PATH or the pinned repository toolchain cache)")
+        p.add_argument("--jobs", type=int, default=4, help="parallel exports and native builds")
         if action != "prepare":
             sources = p.add_mutually_exclusive_group()
             sources.add_argument("--prepared", type=Path, help="compile a portable prepared directory")
@@ -72,14 +93,15 @@ def main(argv=None):
             p.add_argument("--cc", default=os.environ.get("CC") or ("/usr/bin/clang" if platform.system() == "Darwin" else "clang"))
             p.add_argument("--cxx", default=os.environ.get("CXX") or ("/usr/bin/clang++" if platform.system() == "Darwin" else "clang++"))
             p.add_argument("--rustc", default="rustc")
-            p.add_argument("--jobs", type=int, default=4)
             p.add_argument("--cpu", type=int, help="pin measurement to a Linux logical CPU")
             p.add_argument("--seed", type=int, default=20261102)
         if action == "run":
             p.add_argument("--variant", nargs=2, action="append", default=[], metavar=("LABEL", "LIBRARY"),
                            help="pair a diagnostic library with the same exported ABI in a --built kernel")
-            p.add_argument("--blocks", type=int, default=16)
-            p.add_argument("--sample-ms", type=float, default=3.0, help="target duration for the fastest arm")
+            p.add_argument("--quick", action="store_true", help="screen with eight paired blocks and a 1 ms target")
+            p.add_argument("--isolated", action="store_true", help="start a fresh driver for every observation")
+            p.add_argument("--blocks", type=int)
+            p.add_argument("--sample-ms", type=float, help="target duration for the fastest arm")
     p = sub.add_parser("report")
     p.add_argument("result", type=Path)
     p = sub.add_parser("diagnose")
@@ -87,6 +109,15 @@ def main(argv=None):
     p.add_argument("--out", type=Path, required=True, help="run directory containing build.json")
     p.add_argument("--objdump", default=shutil.which("llvm-objdump") or "objdump")
     args = parser.parse_args(argv)
+    if args.action in {"coverage", "study"}:
+        rows = records(args.area)
+        if args.action == "study":
+            study(rows, args.name, args.extra)
+        elif args.json:
+            print(json.dumps(rows, indent=2))
+        else:
+            describe(rows, args.details)
+        return
     if args.action == "report":
         render(read(args.result))
         return
@@ -94,8 +125,9 @@ def main(argv=None):
         diagnose(args.out.resolve(), args.case, args.objdump)
         return
     kernels, catalog = load_catalog()
+    catalog = in_areas(catalog, args.area)
     if args.action == "list":
-        for c in catalog.values():
+        for c in selected(catalog, args.cases, args.representative):
             print(f"{c.name:<20} {c.units_per_call} {c.unit}/call  {kernels[c.kernel].description}")
         return
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
@@ -110,16 +142,17 @@ def main(argv=None):
         prepared = prepared.resolve()
         meta = read(prepared / "manifest.json")
     else:
-        cases = selected(catalog, args.cases)
+        cases = selected(catalog, args.cases, args.representative)
         if not cases:
             raise ValueError("no benchmark cases found")
         prepared = out if args.action == "prepare" else out / "prepared"
-        meta = prepare(prepared, kernels, cases, args.after, args.before, args.lake)
+        meta = prepare(prepared, kernels, cases, args.after, args.before, args.lake, args.jobs)
     if args.action == "prepare":
         print(f"Portable inputs: {prepared}")
         return
     available = build["cases"] if built else meta["cases"]
-    cases = selected({c["name"]: Case(**c) for c in available}, args.cases)
+    cases = selected(in_areas({c["name"]: Case(**c) for c in available}, args.area), args.cases,
+                     args.representative)
     if not built:
         products, flags = compile_native(prepared, out / "native", meta, cases, args.cc, args.cxx, args.rustc, args.jobs)
         build = {"manifest": meta, "cases": case_rows(cases), "prepared": str(prepared),
@@ -136,17 +169,47 @@ def main(argv=None):
     build["cases"] = case_rows(cases)
     write(out / "build.json", build)
     machine = host(args.cpu)
-    check(cases, build["products"], args.seed)
+    if args.action == "check":
+        passed, failures = {}, {}
+        for case in cases:
+            product = build["products"][case.kernel]
+            try:
+                passed[case.name] = check_case(case, product, args.seed)
+                print(f"{case.name}: checked {', '.join(product['arms'])}", flush=True)
+            except (OSError, RuntimeError, ValueError) as error:
+                failures[case.name] = str(error)
+                print(f"{case.name}: {error}", file=sys.stderr, flush=True)
+        write(out / "verification.json", {"seed": args.seed, "checksums": passed, "failures": failures})
+        if failures:
+            raise RuntimeError(f"{len(failures)} cases failed. See {out / 'verification.json'}")
     if args.action == "run":
+        if args.blocks is None:
+            args.blocks = 8 if args.quick else 16
+        if args.sample_ms is None:
+            args.sample_ms = 1.0 if args.quick else 3.0
         if args.blocks < 1 or args.sample_ms <= 0:
             parser.error("--blocks and --sample-ms must be positive")
         report = {"suite_revision": meta["suite_revision"], "workload_dirty": meta["workload_dirty"],
                   "runner_revision": revision(ROOT),
                   "compilers": meta["compilers"], "toolchains": build["toolchains"], "host": machine,
                   "seed": args.seed, "blocks": args.blocks, "sample_ms": args.sample_ms, "results": {}}
+        samples = out / "samples"
+        samples.mkdir(exist_ok=True)
+        failures = {}
         for c in cases:
-            report["results"][c.name] = sample(c, build["products"][c.kernel], args.blocks, args.sample_ms, args.seed)
-            write(out / "results.json", report)
+            try:
+                observation = sample(c, build["products"][c.kernel], args.blocks, args.sample_ms, args.seed, args.isolated)
+            except (OSError, RuntimeError, ValueError, ZeroDivisionError) as error:
+                failures[c.name] = str(error)
+                print(f"{c.name}: {error}", file=sys.stderr, flush=True)
+                continue
+            report["results"][c.name] = observation
+            write(samples / (c.name + ".json"), observation)
+            print(f"{c.name}: {args.blocks} paired blocks", flush=True)
+        report["failures"] = failures
+        write(out / "results.json", report)
+        if failures:
+            raise RuntimeError(f"{len(failures)} cases failed. See {out / 'results.json'}")
         render(report)
     print(f"Artifacts: {out}")
 
