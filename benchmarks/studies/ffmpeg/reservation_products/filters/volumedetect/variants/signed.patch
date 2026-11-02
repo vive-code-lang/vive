@@ -1,0 +1,13 @@
+--- volumedetect.vive
++++ volumedetect.vive
+@@ -13,8 +13,8 @@
+   eq odd 0 ?
+   set at 0
+ loop: lt at length else done
+-  call read_u16_order samples at big bits ?
+-  xor index bits 32768
++  call read_i16_order samples at big bits ?
++  add index bits 32768
+   shl slot index 3
+   eq big 0 -> little network
+ little: bytes.read count bins slot u64le ?

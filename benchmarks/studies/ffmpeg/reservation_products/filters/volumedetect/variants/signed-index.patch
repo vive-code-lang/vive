@@ -1,0 +1,35 @@
+--- volumedetect.vive
++++ volumedetect.vive
+@@ -5,16 +5,18 @@
+ 
+ # Each signed PCM sample selects one of 65536 bins, in native byte order.
+ proc volume_count in samples:bytes bins:mutbytes big:word ok = err =
+-  locals length:word capacity:word odd:word at:word bits?:word index:word slot:word count:word
++  locals length:word capacity:word odd:word n:word i:word at:word bits?:word index:word slot:word count:word
+   bytes.len length samples
+   bytes.len capacity bins
+   le 524288 capacity ?
+   and odd length 1
+   eq odd 0 ?
+-  set at 0
+-loop: lt at length else done
+-  call read_u16_order samples at big bits ?
+-  xor index bits 32768
++  shr n length 1
++  set i 0
++loop: lt i n else done
++  shl at i 1
++  call read_i16_order samples at big bits ?
++  add index bits 32768
+   shl slot index 3
+   eq big 0 -> little network
+ little: bytes.read count bins slot u64le ?
+@@ -25,7 +27,7 @@
+   add count count 1
+   bytes.write bins slot u64be count ?
+ next: drop bits
+-  add at at 2
++  add i i 1
+   jump loop
+ done: return ok
+ end

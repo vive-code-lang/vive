@@ -1,0 +1,72 @@
+{
+  "id": "volumedetect",
+  "title": "Registered FFmpeg volume histogram",
+  "scope": "Registered AVFilter source-to-sink pulls and marked guest instructions; every client independently verifies all 65,537 histogram words and every forwarded PCM byte.",
+  "default_jobs": [
+    "git-confirm-s16-2-0-2048"
+  ],
+  "arms": {
+    "git-stock": "git/stock/bench",
+    "git-prior": "git/prior/bench",
+    "git-signed": "git/signed/bench",
+    "git-index": "git/index/bench",
+    "git-last": "git/last/bench",
+    "git-signed-index": "git/signed-index/bench",
+    "git-signed-last": "git/signed-last/bench",
+    "git-selected": "git/selected/bench",
+    "git-pair-mask": "git/pair-mask/bench",
+    "official-stock": "official/stock/bench",
+    "official-prior": "official/prior/bench",
+    "official-signed": "official/signed/bench",
+    "official-index": "official/index/bench",
+    "official-last": "official/last/bench",
+    "official-signed-index": "official/signed-index/bench",
+    "official-signed-last": "official/signed-last/bench",
+    "official-selected": "official/selected/bench",
+    "official-pair-mask": "official/pair-mask/bench"
+  },
+  "sources": {
+    "support": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "2ccaa21a1a925b3f728716615d0cbc99a6ab3f39",
+      "files": [
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avfilter/adelay/native.patch",
+        "ports/ffmpeg/avutil/local_exports.h"
+      ],
+      "patch": "../sources/audio-support.patch"
+    },
+    "prior": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "7ab51f2592a6739cbcbe1e525748ad59e3b0d211",
+      "files": [
+        "core/std/byte_io.vive",
+        "core/std/rounded_division.vive",
+        "ports/ffmpeg/avfilter/volumedetect/build.py",
+        "ports/ffmpeg/avfilter/volumedetect/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/volumedetect/native.patch",
+        "ports/ffmpeg/avfilter/volumedetect/vive_volumedetect.h",
+        "ports/ffmpeg/avfilter/volumedetect/volumedetect.vive",
+        "ports/ffmpeg/avfilter/volumedetect/volumedetect_adapter.h"
+      ],
+      "patch": "../sources/volume-prior.patch"
+    },
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "5a7fe9f36fbd6b750f85e63e4f6c1ab584b73817",
+      "files": [
+        "ports/ffmpeg/avfilter/volumedetect/volumedetect.vive"
+      ],
+      "patch": "../sources/volume-selected.patch"
+    },
+    "issuer": {
+      "issuer": "2ccaa21a"
+    }
+  },
+  "compiler": "issuer"
+}

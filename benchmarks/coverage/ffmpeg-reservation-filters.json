@@ -53,5 +53,32 @@
         "port-silencedetect"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-volumedetect",
+    "source": "work/2026-10-30/volumecost-f89-ffmpeg-volumedetect-cost",
+    "title": "Registered FFmpeg volume histogram",
+    "metrics": [
+      "registered_graph_ns",
+      "guest_instructions",
+      "guest_instructions_per_scalar",
+      "complete_histogram_and_forwarded_pcm"
+    ],
+    "evidence": [
+      "5a7fe9f36fbd6b750f85e63e4f6c1ab584b73817:ports/ffmpeg/avfilter/volumedetect/volumedetect.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/volumedetect/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/volumedetect/bench.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Registered AVFilter source-to-sink pulls and marked guest instructions; every client independently verifies all 65,537 histogram words and every forwarded PCM byte.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-volumedetect"
+      ]
+    }
   }
 ]
