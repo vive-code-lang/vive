@@ -873,11 +873,13 @@
     "evidence": [
       "core/bench/owned-octets/README.md",
       "954e6dd4385406fb07db3731112440daedaed152:core/bench/owned-octets/measure.vive",
-      "954e6dd4385406fb07db3731112440daedaed152:core/bench/utf8-mutate/measure.vive",
       "a669c13cd3f194e639160a49062ad2ca8da028de:core/bench/utf8-mutate/measure.vive",
       "core/bench/hash-storage/region/measure.py",
       "benchmarks/studies/stdlib/vectors/append_string.cpp",
-      "benchmarks/studies/stdlib/vectors/README.md"
+      "benchmarks/studies/stdlib/vectors/README.md",
+      "258b54e5582e51937dae4a675499870df4ccbc9f:core/bench/utf8-mutate/measure.vive",
+      "258b54e5582e51937dae4a675499870df4ccbc9f:core/std/byte_vector.vive",
+      "benchmarks/studies/stdlib/vectors/packed-append.patch"
     ],
     "cases": [
       "stdlib-octets-append-aligned-reserved",
@@ -886,7 +888,7 @@
       "stdlib-octets-append-shifted-grow",
       "stdlib-octets-append-all-offsets"
     ],
-    "scope": "The four 64 KiB aligned/shifted and reserved/growing inputs compare original packed and contiguous Vive receivers with the actual Clang++ std::string append operation. Clock-first and kernel-first links reverse the measured symbol addresses for every arm. The Clang++ control uses GNU libstdc++ to preserve the original public capacities. Every arm checks the full output and poison suffix, immutable input and invalid-range refusal. The historical Clang++ 18.1.3 binaries and earlier 73d7c7866 packed timing product remain archival. The fresh packed arm uses the public packed Utf8String from the contemporaneous OctetText comparison revision.",
+    "scope": "The four 64 KiB aligned/shifted and reserved/growing inputs compare original packed and contiguous Vive receivers with the actual Clang++ std::string append operation. Clock-first and kernel-first links reverse the measured symbol addresses for every arm. The Clang++ control uses GNU libstdc++ to preserve the original public capacities. Every arm checks the full output and poison suffix, immutable input and invalid-range refusal. The packed arm reconstructs original timing revision 73d7c7866 with its original one-file Git diff and public parent 258b54e55. The Clang++ library operation is rebuilt with recorded compiler and GNU library versions.",
     "replay": {
       "cwd": ".",
       "argv": [

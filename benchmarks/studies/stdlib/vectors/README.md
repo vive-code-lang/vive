@@ -8,7 +8,7 @@
 | Shifted, reserved | 65,534 | 65,537 | 65,539 |
 | Shifted, growing | 65,534 | 65,537 | 65,537 |
 
-Each checked arm loads its original source modules from Git. The prototype and the contemporaneous packed public string use `954e6dd43`. The public contiguous string uses `a669c13c`. The earlier packed timing revision `73d7c7866` and the original Clang++ 18.1.3 executables were unavailable. The fresh comparison rebuilds the library operation and records the compiler and GNU library versions.
+Each checked arm loads its original source modules from Git. The prototype uses `954e6dd43` and the public contiguous string uses `a669c13c`. The original packed timing revision `73d7c7866` changed one file. The runner applies that original Git diff to its public parent `258b54e55`, recovering the independent source spans used for the shifted copy. The fresh Clang++ control uses the real GNU string operation and records the compiler and library versions. The original Clang++ 18.1.3 executable remains a historical product. [Recovered packed append change](packed-append.patch)
 
 The runner links driver, clock and kernel in both orders. It reads the final symbol addresses and checks that the clock and kernel reverse order for every arm. Eight counterbalanced blocks compare the same four owners in each layout. The JSON separates marked nanoseconds per append from whole-process wall and CPU time. [Clock-first and kernel-first protocol](../../../../core/bench/hash-storage/region/measure.py)
 

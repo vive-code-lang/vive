@@ -1,0 +1,74 @@
+diff --git a/core/std/byte_vector.vive b/core/std/byte_vector.vive
+index 7164a2c98..cef583c8b 100644
+--- a/core/std/byte_vector.vive
++++ b/core/std/byte_vector.vive
+@@ -410,49 +410,53 @@ held:
+   return err
+ end
+ 
+-# Preserve the previous source word between steps. Each new word finishes
+-# the preceding eight-byte window.
+-private proc next_shifted in src:slice<word> val index:word val shift:word val right:word carry:word item?:word ok = item err =
+-  locals cell:ref<word> next:word part:word
++# The same index in the two input slices selects neighboring words.
++private proc shifted_word in src:slice<word> following:slice<word> val index:word val shift:word val right:word item?:word ok = item err =
++  locals cell:ref<word> high:word low:word
+   slice.get cell src index ?
+-  ref.word next cell
++  ref.word high cell
+   drop cell
+-  shl item carry shift
+-  shr part next right
+-  or item item part
+-  set carry next
++  slice.get cell following index ?
++  ref.word low cell
++  drop cell
++  shl item high shift
++  shr low low right
++  or item item low
+   return ok
+ end
+ 
+ private proc copy_shifted in data:buffer<word> src:ref<buffer<word>> val to:word val from:word val words:word val offset:word ok = err =
+-  locals shift:word right:word live:word existing:word count:word view:slice<word> carry:word index:word write:word item:word
++  locals shift:word right:word live:word existing:word count:word view:slice<word> following:slice<word> index:word write:word item:word
+   buffer.len live data
+   sub existing live to
+   select.lt existing existing words existing words
+   add count words 1
+   slice.open view src from count ?
+-  call read_word src from carry else held
++  slice.open following view 1 words else held
+   shl shift offset 3
+   sub right 64 shift
+   set index 0
+   set write to
+ replace:
+   lt index existing else append
+-  add index index 1
+-  call next_shifted view index shift right carry item else held
+-  buffer.exchange data write item else held
++  call shifted_word view following index shift right item else held_pair
++  buffer.exchange data write item else held_pair
+   drop item
++  add index index 1
+   add write write 1
+   jump replace
+ append:
+   lt index words else done
++  call shifted_word view following index shift right item else held_pair
++  buffer.put data item else held_pair
+   add index index 1
+-  call next_shifted view index shift right carry item else held
+-  buffer.put data item else held
+   jump append
+ done:
++  drop following
+   drop view
+   return ok
++held_pair:
++  drop following
+ held:
+   drop view
+   return err

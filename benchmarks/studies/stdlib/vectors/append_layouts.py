@@ -18,8 +18,11 @@ ROOT = Path(subprocess.check_output(["git", "-C", HERE, "rev-parse", "--show-top
 TEXT = Path("core/bench/utf8-mutate/measure.vive")
 PROTOTYPE = "954e6dd4385406fb07db3731112440daedaed152"
 PUBLIC = "a669c13cd3f194e639160a49062ad2ca8da028de"
+PACKED = "73d7c7866cda17c6a4c84af748979d60a3bb2de3"
+PACKED_PARENT = "258b54e5582e51937dae4a675499870df4ccbc9f"
+PACKED_MODULE = Path("core/std/byte_vector.vive")
 SUBJECTS = {
-    "packed": (PROTOTYPE, TEXT),
+    "packed": (PACKED, TEXT),
     "OctetText": (PROTOTYPE, Path("core/bench/owned-octets/measure.vive")),
     "Utf8String-octets": (PUBLIC, TEXT),
 }
@@ -64,6 +67,19 @@ def child_cpu_ns():
     return round(1e9*(usage.ru_utime+usage.ru_stime))
 
 
+def packed_source(freeze, directory):
+    source = freeze(ROOT, PACKED_PARENT, TEXT, directory)
+    module = directory / PACKED_MODULE
+    # Apply the single original Git change to its exact public parent before
+    # selecting the storage spelling understood by the requested issuer.
+    module.write_text(run(["git", "-C", ROOT, "show", f"{PACKED_PARENT}:{PACKED_MODULE}"]).stdout)
+    run(["git", "apply", HERE / "packed-append.patch"], cwd=directory,
+        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(directory.parent)})
+    module.write_text("".join(line for line in module.read_text().splitlines(keepends=True)
+                              if line.strip() != "import storage"))
+    return source
+
+
 def build_programs(build, freeze, gnu_cxx):
     version = run([build.cxx, "--version"]).stdout.splitlines()[0]
     if "clang" not in version.lower():
@@ -75,7 +91,7 @@ def build_programs(build, freeze, gnu_cxx):
     caller = build.object(HERE / "append_driver.c", build.out / "driver.o")
     bodies = {}
     for arm, (revision, entry) in SUBJECTS.items():
-        source = freeze(ROOT, revision, entry, build.out / arm)
+        source = packed_source(freeze, build.out / arm) if arm == "packed" else freeze(ROOT, revision, entry, build.out / arm)
         bodies[arm] = build.export(source, "measure_mutation", "vive_mutation")
     bodies["clang-string"] = build.object(HERE / "append_string.cpp", build.out / "string.o", cxx_flags, cpp=True)
     programs, offsets = {}, {}
@@ -163,6 +179,7 @@ def main():
                                              "benchmarks/coverage/vectors.json"]).stdout),
                       issuer=run(["git", "-C", build.core, "rev-parse", "HEAD"]).stdout.strip(),
                       subjects={arm:f"{revision}:{entry}" for arm,(revision,entry) in SUBJECTS.items()},
+                      packed_parent=PACKED_PARENT, packed_patch=str((HERE / "packed-append.patch").relative_to(ROOT)),
                       clang=clang, libstdcxx=stdlib, cpu=args.cpu,
                       target="x86-64-v3" if args.x86_64_v3 else "toolchain default",
                       kernel_minus_clock_bytes=offsets, rows=rows)
