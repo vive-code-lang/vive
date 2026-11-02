@@ -1,0 +1,19 @@
+[
+  {
+    "id": "ffmpeg-scc-lifetime",
+    "source": "79a79d79d:ports/ffmpeg/scc/qualification.json",
+    "title": "Registered Scenarist caption reader and writer lifetimes",
+    "metrics": ["Valgrind Callgrind Ir per complete AVFormat job", "caption packet count", "caption payload bytes", "SCC output bytes"],
+    "evidence": [
+      "79a79d79d:ports/ffmpeg/scc/qualification.json",
+      "ports/ffmpeg/scc/build.py",
+      "ports/ffmpeg/scc/check.py",
+      "benchmarks/studies/ffmpeg/scc/prepare.py",
+      "benchmarks/studies/ffmpeg/scc/lifetime.c",
+      "benchmarks/studies/ffmpeg/scc/replay.py"
+    ],
+    "cases": [],
+    "scope": "The upstream witch.scc input exercises all 120 original caption packets through the registered AVFormat reader and writer. The release and pinned Git SDKs each provide two stock builds, checked Core issuers and an original native reader or writer substituted into its matched checked SDK. The full replay repeats four complete jobs per count and also exercises the original FATE, transport, refusal and subtitle-header fixtures.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/ffmpeg/scc/replay.py"]}
+  }
+]
