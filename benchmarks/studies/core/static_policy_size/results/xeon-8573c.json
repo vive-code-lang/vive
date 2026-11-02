@@ -1,0 +1,163 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C",
+  "tools": [
+    "Clang/Clang++ 18.1.3",
+    "GCC/G++ 13.3.0",
+    "GNU binutils 2.42",
+    "Rust 1.88.0"
+  ],
+  "issuers": {
+    "historical": "8cb65a788aa7578ab5f64380bd519999200d35c7",
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "profiles": {
+    "bounded": {
+      "nominal_fallbacks": [
+        8
+      ],
+      "wall_seconds_with_cached_issuers": 3.681966695934534,
+      "distinct_original_rows": 16,
+      "exact_original_rows": 16,
+      "fresh_artifact_rows": 36,
+      "fresh_native_calls": 1320,
+      "fresh_reference_calls": 264,
+      "fresh_reference_refusals": 54,
+      "retained_original_matches": {
+        ".c": {
+          "pairs": 2,
+          "byte_identical": 2
+        },
+        ".o": {
+          "pairs": 16,
+          "byte_identical": 16
+        },
+        ".so": {
+          "pairs": 14,
+          "byte_identical": 14
+        }
+      },
+      "shipping_matches": {
+        ".c": {
+          "pairs": 2,
+          "byte_identical": 0
+        },
+        ".o": {
+          "pairs": 8,
+          "byte_identical": 8
+        },
+        ".so": {
+          "pairs": 8,
+          "byte_identical": 8
+        }
+      },
+      "issuer_outcomes": {
+        "historical": {
+          "native_calls": 352,
+          "references": 88,
+          "refused_references": 18,
+          "generic_shared_stripped_images_equal": 4,
+          "generic_shared_linked_text_equal": 4,
+          "ordinary_clang_cpp_stripped_images_equal": 2,
+          "gcc_cpp_chain_object_text_equal": 0
+        },
+        "before": {
+          "native_calls": 352,
+          "references": 88,
+          "refused_references": 18,
+          "generic_shared_stripped_images_equal": 4,
+          "generic_shared_linked_text_equal": 4,
+          "ordinary_clang_cpp_stripped_images_equal": 2,
+          "gcc_cpp_chain_object_text_equal": 0
+        },
+        "after": {
+          "native_calls": 352,
+          "references": 88,
+          "refused_references": 18,
+          "generic_shared_stripped_images_equal": 4,
+          "generic_shared_linked_text_equal": 4,
+          "ordinary_clang_cpp_stripped_images_equal": 2,
+          "gcc_cpp_chain_object_text_equal": 0
+        }
+      }
+    },
+    "original": {
+      "nominal_fallbacks": [
+        1,
+        8,
+        32
+      ],
+      "wall_seconds_with_cached_issuers": 12.810011874884367,
+      "distinct_original_rows": 48,
+      "exact_original_rows": 48,
+      "fresh_artifact_rows": 108,
+      "fresh_native_calls": 6000,
+      "fresh_reference_calls": 1200,
+      "fresh_reference_refusals": 162,
+      "retained_original_matches": {
+        ".c": {
+          "pairs": 6,
+          "byte_identical": 6
+        },
+        ".o": {
+          "pairs": 48,
+          "byte_identical": 48
+        },
+        ".so": {
+          "pairs": 42,
+          "byte_identical": 42
+        }
+      },
+      "shipping_matches": {
+        ".c": {
+          "pairs": 6,
+          "byte_identical": 0
+        },
+        ".o": {
+          "pairs": 24,
+          "byte_identical": 24
+        },
+        ".so": {
+          "pairs": 24,
+          "byte_identical": 24
+        }
+      },
+      "issuer_outcomes": {
+        "historical": {
+          "native_calls": 1600,
+          "references": 400,
+          "refused_references": 54,
+          "generic_shared_stripped_images_equal": 12,
+          "generic_shared_linked_text_equal": 12,
+          "ordinary_clang_cpp_stripped_images_equal": 6,
+          "gcc_cpp_chain_object_text_equal": 0
+        },
+        "before": {
+          "native_calls": 1600,
+          "references": 400,
+          "refused_references": 54,
+          "generic_shared_stripped_images_equal": 12,
+          "generic_shared_linked_text_equal": 12,
+          "ordinary_clang_cpp_stripped_images_equal": 6,
+          "gcc_cpp_chain_object_text_equal": 0
+        },
+        "after": {
+          "native_calls": 1600,
+          "references": 400,
+          "refused_references": 54,
+          "generic_shared_stripped_images_equal": 12,
+          "generic_shared_linked_text_equal": 12,
+          "ordinary_clang_cpp_stripped_images_equal": 6,
+          "gcc_cpp_chain_object_text_equal": 0
+        }
+      }
+    }
+  },
+  "receiver": "./benchmarks/bench study core-static-policy-size",
+  "original_tables": [
+    "measurements.tsv",
+    "external.tsv",
+    "chain.tsv"
+  ],
+  "measurement_file": "measurements.json.gz"
+}

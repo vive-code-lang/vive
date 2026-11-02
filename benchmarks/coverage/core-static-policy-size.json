@@ -1,0 +1,33 @@
+[
+  {
+    "id": "core-static-policy-size",
+    "source": "benchmarks/studies/core/static_policy_size/README.md",
+    "title": "Native artifact sizes for generic and shared nominal policy dispatch",
+    "metrics": [
+      "emitted_c_bytes",
+      "object_text_bytes",
+      "object_code_and_data_bytes",
+      "object_file_bytes",
+      "stripped_library_bytes",
+      "linked_image_equality",
+      "object_text_equality",
+      "correctness"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/static_policy_size/original/measurements.tsv",
+      "benchmarks/studies/core/static_policy_size/original/external.tsv",
+      "benchmarks/studies/core/static_policy_size/original/chain.tsv",
+      "benchmarks/studies/core/static_policy_size/results/xeon-8573c.json",
+      "benchmarks/studies/core/static_policy_size/results/measurements.json.gz"
+    ],
+    "cases": [],
+    "scope": "Original 1/8/32 nominal fallbacks, 24 Vive, 18 C++/Rust and six G++ chain artifact rows. The bounded input has eight fallbacks. The original, before and after issuers produce independent objects, sections and stripped libraries on Linux.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/static_policy_size/replay.py"
+      ]
+    }
+  }
+]

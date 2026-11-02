@@ -1,0 +1,7 @@
+nominal	gcc_level	text	code_and_data	object_text_equals_vive
+1	-O3	56	56	False
+1	-Os	49	49	False
+8	-O3	265	304	False
+8	-Os	213	249	False
+32	-O3	833	968	False
+32	-Os	717	849	False
