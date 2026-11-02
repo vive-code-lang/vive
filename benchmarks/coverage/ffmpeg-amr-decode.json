@@ -1,0 +1,85 @@
+[
+  {
+    "id": "ffmpeg-amr-decode",
+    "source": "ports/ffmpeg/amr_bits",
+    "title": "Warmed registered AMR-NB and AMR-WB decoding of independently encoded speech",
+    "metrics": [
+      "operation_ns",
+      "packet_preload_ns",
+      "warmup_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "decoded_frames",
+      "pcm_bytes"
+    ],
+    "evidence": [
+      "4f64adc25:ports/ffmpeg/amr_bits/reorder.vive",
+      "df1b61551:ports/ffmpeg/amr_bits/pitch.vive",
+      "0a879267e:ports/ffmpeg/amr_bits/narrowband_pitch.vive",
+      "c07a45d9b:ports/ffmpeg/amr_bits/narrowband_pulses.vive",
+      "46d301a5b:ports/ffmpeg/amr_bits/acelp_pulses.vive",
+      "2bfcd2140:ports/ffmpeg/amr_bits/narrowband_pulses.vive",
+      "fad99fae9:ports/ffmpeg/amr_bits/narrowband_gains.vive",
+      "ports/ffmpeg/amr_bits/check.py",
+      "benchmarks/studies/ffmpeg/amr_decode/client.c",
+      "benchmarks/studies/ffmpeg/amr_decode/history.json",
+      "benchmarks/studies/ffmpeg/amr_decode/qualification.json"
+    ],
+    "cases": [
+      "amr-pitch-nb",
+      "amr-pitch-wb"
+    ],
+    "scope": "Two timed 72-frame passes per band after one warm decode. The checked products call Vive from the original registered FFmpeg decoders. Packet preload, warmup, inner AVCodec time and whole process cost have separate boundaries. Qualification compares complete f32le PCM and checks the timed first sample of every frame. The 17 fixed speech modes, two mode-changing streams and the original 276-frame multi-arm cohorts can be selected explicitly.",
+    "requires": [
+      "prepared FFmpeg 8.1.1 stock, external and embedded AMR products",
+      "benchmarks/studies/ffmpeg/amr_decode/prepare.py"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "amr-decode"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-amr-command",
+    "source": "ports/ffmpeg/amr_bits/build.py",
+    "title": "Registered FFmpeg AMR format, parser, decoder and PCM output",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "decoded_frames",
+      "pcm_bytes"
+    ],
+    "evidence": [
+      "fad7f1488:ports/ffmpeg/amr/format.vive",
+      "fa151b9e1:ports/ffmpeg/amr_parser/parser.vive",
+      "4f64adc25:ports/ffmpeg/amr_bits/reorder.vive",
+      "ports/ffmpeg/amr_bits/check.py",
+      "benchmarks/studies/ffmpeg/amr_decode.py",
+      "benchmarks/studies/ffmpeg/amr_decode/history.json",
+      "benchmarks/studies/ffmpeg/amr_decode/qualification.json"
+    ],
+    "cases": [
+      "amr-pitch-nb",
+      "amr-pitch-wb"
+    ],
+    "scope": "A complete FFmpeg process reads an independently encoded 72-frame mode-changing stream and delivers signed 16-bit PCM to the null sink. A separate capture compares both registered integration modes byte for byte with stock. The optional full replay preserves the original 276- and 3,312-frame process cohorts. Format scoring, parser callback timing and the resident AVCodec clock have separate fixtures.",
+    "requires": [
+      "prepared FFmpeg 8.1.1 stock, external and embedded AMR programs",
+      "benchmarks/studies/ffmpeg/amr_decode/prepare.py"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "amr-command"
+      ]
+    }
+  }
+]

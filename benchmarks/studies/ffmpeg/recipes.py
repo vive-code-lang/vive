@@ -170,3 +170,6 @@ RECIPES.update({'aiff':aiff,'ffprobe':probe})
 
 from registered import probe_scalar
 RECIPES['ffprobe-scalar']=probe_scalar
+
+from amr_decode import RECIPES as AMR_PRODUCTS
+RECIPES.update(AMR_PRODUCTS)

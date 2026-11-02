@@ -1,0 +1,634 @@
+{
+  "date": "2026-11-02",
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C, Ubuntu Clang 18.1.3",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "public_products": {
+    "core_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+    "provider_source": "9bf0e4a77aed2a25c21b74a03fc98a890ea24763",
+    "cpu": 90,
+    "build": {
+      "total_seconds": 25.917,
+      "source_preparation_seconds": 3.404,
+      "parallel_make_jobs": 36,
+      "seconds_by_arm": {
+        "stock": 21.588,
+        "external": 22.513,
+        "embedded": 22.511
+      }
+    },
+    "individual_streams": 19,
+    "fixture_frames": 276,
+    "quick_frames": 72,
+    "qualified_pcm_streams_against_archived_stock": 114,
+    "qualified_pcm_bytes_against_archived_stock": 6013440,
+    "quick": {
+      "amr-decode": [
+        {
+          "stream": "nb-mixed",
+          "timed_frames_per_call": 144,
+          "complete_qualification_bytes": 46080,
+          "rounds_per_arm": 2,
+          "arms": {
+            "stock": {
+              "median_process_wall_ns": 5265606,
+              "median_child_cpu_ns": 2303000,
+              "median_peak_rss_bytes": 25165824,
+              "inner_ns_per_frame": 6147.7,
+              "paired_inner_ratio": 1.0,
+              "median_packet_preload_ns": 204473,
+              "median_warmup_ns": 479872
+            },
+            "external": {
+              "median_process_wall_ns": 2198870,
+              "median_child_cpu_ns": 2104500,
+              "median_peak_rss_bytes": 25165824,
+              "inner_ns_per_frame": 6250.0,
+              "paired_inner_ratio": 1.01746,
+              "median_packet_preload_ns": 195963,
+              "median_warmup_ns": 461561
+            },
+            "embedded": {
+              "median_process_wall_ns": 2198434,
+              "median_child_cpu_ns": 2105000,
+              "median_peak_rss_bytes": 25165824,
+              "inner_ns_per_frame": 6211.4,
+              "paired_inner_ratio": 1.01115,
+              "median_packet_preload_ns": 198897,
+              "median_warmup_ns": 475595
+            }
+          }
+        },
+        {
+          "stream": "wb-mixed",
+          "timed_frames_per_call": 144,
+          "complete_qualification_bytes": 92160,
+          "rounds_per_arm": 2,
+          "arms": {
+            "stock": {
+              "median_process_wall_ns": 3672854,
+              "median_child_cpu_ns": 3580000,
+              "median_peak_rss_bytes": 25165824,
+              "inner_ns_per_frame": 13153.4,
+              "paired_inner_ratio": 1.0,
+              "median_packet_preload_ns": 200866,
+              "median_warmup_ns": 940482
+            },
+            "external": {
+              "median_process_wall_ns": 3998642,
+              "median_child_cpu_ns": 3701000,
+              "median_peak_rss_bytes": 25165824,
+              "inner_ns_per_frame": 12858.7,
+              "paired_inner_ratio": 0.97847,
+              "median_packet_preload_ns": 210247,
+              "median_warmup_ns": 1003062
+            },
+            "embedded": {
+              "median_process_wall_ns": 3997607,
+              "median_child_cpu_ns": 3728500,
+              "median_peak_rss_bytes": 25165824,
+              "inner_ns_per_frame": 13100.3,
+              "paired_inner_ratio": 0.99767,
+              "median_packet_preload_ns": 200876,
+              "median_warmup_ns": 966785
+            }
+          }
+        }
+      ],
+      "amr-command": [
+        {
+          "stream": "nb-mixed",
+          "timed_frames_per_call": 72,
+          "complete_qualification_bytes": 23040,
+          "rounds_per_arm": 2,
+          "arms": {
+            "stock": {
+              "median_process_wall_ns": 2377812,
+              "median_child_cpu_ns": 2269500,
+              "median_peak_rss_bytes": 24379392,
+              "paired_process_ratio": 1.0
+            },
+            "external": {
+              "median_process_wall_ns": 2504948,
+              "median_child_cpu_ns": 2328500,
+              "median_peak_rss_bytes": 24379392,
+              "paired_process_ratio": 1.05349
+            },
+            "embedded": {
+              "median_process_wall_ns": 2384856,
+              "median_child_cpu_ns": 2274000,
+              "median_peak_rss_bytes": 24379392,
+              "paired_process_ratio": 1.00296
+            }
+          }
+        },
+        {
+          "stream": "wb-mixed",
+          "timed_frames_per_call": 72,
+          "complete_qualification_bytes": 46080,
+          "rounds_per_arm": 2,
+          "arms": {
+            "stock": {
+              "median_process_wall_ns": 2998570,
+              "median_child_cpu_ns": 2881500,
+              "median_peak_rss_bytes": 24379392,
+              "paired_process_ratio": 1.0
+            },
+            "external": {
+              "median_process_wall_ns": 3060952,
+              "median_child_cpu_ns": 2946500,
+              "median_peak_rss_bytes": 24379392,
+              "paired_process_ratio": 1.02004
+            },
+            "embedded": {
+              "median_process_wall_ns": 3102040,
+              "median_child_cpu_ns": 2984000,
+              "median_peak_rss_bytes": 24379392,
+              "paired_process_ratio": 1.0338
+            }
+          }
+        }
+      ]
+    },
+    "interpretation": "Two rounds per arm qualify the default workload and its clocks. These are descriptive measurements without a new confidence interval."
+  },
+  "original_products": {
+    "total_timed_processes": 1810,
+    "stages": {
+      "fields": {
+        "cpu": 92,
+        "timed_processes": 216,
+        "comparisons": "paired warmed decoder elapsed",
+        "cases": [
+          {
+            "input": "nb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "external": 1.00954,
+              "embedded": 1.02524
+            }
+          },
+          {
+            "input": "nb-7",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "external": 1.02371,
+              "embedded": 1.02536
+            }
+          },
+          {
+            "input": "nb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "external": 1.00786,
+              "embedded": 1.0203
+            }
+          },
+          {
+            "input": "wb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 353280,
+            "paired_ratios": {
+              "external": 0.9945,
+              "embedded": 0.9987
+            }
+          },
+          {
+            "input": "wb-8",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 353280,
+            "paired_ratios": {
+              "external": 1.006,
+              "embedded": 1.01129
+            }
+          },
+          {
+            "input": "wb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 353280,
+            "paired_ratios": {
+              "external": 0.99988,
+              "embedded": 1.00302
+            }
+          }
+        ]
+      },
+      "wb-pitch": {
+        "cpu": 92,
+        "timed_processes": 200,
+        "comparisons": "paired warmed decoder elapsed",
+        "cases": [
+          {
+            "input": "wb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 353280,
+            "paired_ratios": {
+              "previous-external": 1.00424,
+              "external": 0.99969,
+              "previous-embedded": 1.00306,
+              "embedded": 0.99959
+            }
+          },
+          {
+            "input": "wb-1",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 353280,
+            "paired_ratios": {
+              "previous-external": 1.00322,
+              "external": 0.99905,
+              "previous-embedded": 1.00199,
+              "embedded": 0.99999
+            }
+          },
+          {
+            "input": "wb-8",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 353280,
+            "paired_ratios": {
+              "previous-external": 1.00945,
+              "external": 1.00608,
+              "previous-embedded": 1.00775,
+              "embedded": 1.0053
+            }
+          },
+          {
+            "input": "wb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 353280,
+            "paired_ratios": {
+              "previous-external": 1.00453,
+              "external": 1.00373,
+              "previous-embedded": 1.00409,
+              "embedded": 1.00221
+            }
+          }
+        ]
+      },
+      "nb-pitch": {
+        "cpu": 92,
+        "timed_processes": 200,
+        "comparisons": "paired warmed decoder elapsed",
+        "cases": [
+          {
+            "input": "nb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.00874,
+              "external": 1.01289,
+              "previous-embedded": 1.008,
+              "embedded": 1.00171
+            }
+          },
+          {
+            "input": "nb-5",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01211,
+              "external": 1.01547,
+              "previous-embedded": 1.00471,
+              "embedded": 1.00537
+            }
+          },
+          {
+            "input": "nb-7",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01388,
+              "external": 1.01518,
+              "previous-embedded": 1.00069,
+              "embedded": 0.99869
+            }
+          },
+          {
+            "input": "nb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.00811,
+              "external": 1.01234,
+              "previous-embedded": 1.00275,
+              "embedded": 1.00042
+            }
+          }
+        ]
+      },
+      "low-pulses": {
+        "cpu": 92,
+        "timed_processes": 400,
+        "comparisons": "paired warmed decoder elapsed",
+        "cases": [
+          {
+            "input": "nb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01379,
+              "external": 1.01433,
+              "previous-embedded": 0.999,
+              "embedded": 1.00163
+            }
+          },
+          {
+            "input": "nb-1",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01543,
+              "external": 1.0171,
+              "previous-embedded": 1.00337,
+              "embedded": 1.00386
+            }
+          },
+          {
+            "input": "nb-2",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01782,
+              "external": 1.01284,
+              "previous-embedded": 1.00244,
+              "embedded": 1.00384
+            }
+          },
+          {
+            "input": "nb-3",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01458,
+              "external": 1.01621,
+              "previous-embedded": 1.0023,
+              "embedded": 1.00244
+            }
+          },
+          {
+            "input": "nb-4",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.014,
+              "external": 1.01886,
+              "previous-embedded": 1.00457,
+              "embedded": 1.00563
+            }
+          },
+          {
+            "input": "nb-5",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01532,
+              "external": 1.01439,
+              "previous-embedded": 1.00117,
+              "embedded": 1.00291
+            }
+          },
+          {
+            "input": "nb-7",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01484,
+              "external": 1.01696,
+              "previous-embedded": 1.00254,
+              "embedded": 1.00539
+            }
+          },
+          {
+            "input": "nb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01246,
+              "external": 1.01293,
+              "previous-embedded": 1.0022,
+              "embedded": 1.00335
+            }
+          }
+        ]
+      },
+      "five-track": {
+        "cpu": 92,
+        "timed_processes": 200,
+        "comparisons": "paired warmed decoder elapsed",
+        "cases": [
+          {
+            "input": "nb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01519,
+              "external": 1.00531,
+              "previous-embedded": 1.00452,
+              "embedded": 1.00655
+            }
+          },
+          {
+            "input": "nb-6",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01558,
+              "external": 1.00398,
+              "previous-embedded": 1.00212,
+              "embedded": 1.00893
+            }
+          },
+          {
+            "input": "nb-7",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01291,
+              "external": 0.99678,
+              "previous-embedded": 1.00445,
+              "embedded": 0.9947
+            }
+          },
+          {
+            "input": "nb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.0098,
+              "external": 1.00607,
+              "previous-embedded": 1.00298,
+              "embedded": 1.00158
+            }
+          }
+        ]
+      },
+      "eight-pulse": {
+        "cpu": 92,
+        "timed_processes": 200,
+        "comparisons": "paired warmed decoder elapsed",
+        "cases": [
+          {
+            "input": "nb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.00629,
+              "external": 1.01181,
+              "previous-embedded": 1.00789,
+              "embedded": 1.01083
+            }
+          },
+          {
+            "input": "nb-6",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.00692,
+              "external": 1.01303,
+              "previous-embedded": 1.00691,
+              "embedded": 1.00224
+            }
+          },
+          {
+            "input": "nb-7",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 0.99745,
+              "external": 1.00158,
+              "previous-embedded": 0.99357,
+              "embedded": 0.99474
+            }
+          },
+          {
+            "input": "nb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.00971,
+              "external": 1.01422,
+              "previous-embedded": 1.00652,
+              "embedded": 1.01334
+            }
+          }
+        ]
+      },
+      "gains": {
+        "cpu": 90,
+        "timed_processes": 250,
+        "comparisons": "paired warmed decoder elapsed",
+        "cases": [
+          {
+            "input": "nb-0",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01068,
+              "external": 1.0043,
+              "previous-embedded": 1.01019,
+              "embedded": 1.00268
+            }
+          },
+          {
+            "input": "nb-1",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01611,
+              "external": 1.01068,
+              "previous-embedded": 1.01187,
+              "embedded": 1.00803
+            }
+          },
+          {
+            "input": "nb-3",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.02534,
+              "external": 1.03405,
+              "previous-embedded": 1.02652,
+              "embedded": 1.02886
+            }
+          },
+          {
+            "input": "nb-5",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01521,
+              "external": 1.00121,
+              "previous-embedded": 1.01575,
+              "embedded": 0.99367
+            }
+          },
+          {
+            "input": "nb-mixed",
+            "frames_per_timed_call": 1656,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "previous-external": 1.01113,
+              "external": 1.00664,
+              "previous-embedded": 1.00946,
+              "embedded": 1.00531
+            }
+          }
+        ]
+      },
+      "whole_cli": {
+        "cpu": 92,
+        "timed_processes": 144,
+        "comparisons": "paired whole process elapsed",
+        "cases": [
+          {
+            "input": "nb-1x",
+            "frames_per_timed_call": 276,
+            "complete_pcm_bytes_per_arm": 88320,
+            "paired_ratios": {
+              "external": 0.99119,
+              "embedded": 0.99133
+            }
+          },
+          {
+            "input": "nb-12x",
+            "frames_per_timed_call": 3312,
+            "complete_pcm_bytes_per_arm": 1059840,
+            "paired_ratios": {
+              "external": 0.99886,
+              "embedded": 0.99665
+            }
+          },
+          {
+            "input": "wb-1x",
+            "frames_per_timed_call": 276,
+            "complete_pcm_bytes_per_arm": 176640,
+            "paired_ratios": {
+              "external": 0.99722,
+              "embedded": 0.99386
+            }
+          },
+          {
+            "input": "wb-12x",
+            "frames_per_timed_call": 3312,
+            "complete_pcm_bytes_per_arm": 2119680,
+            "paired_ratios": {
+              "external": 1.00326,
+              "embedded": 1.00098
+            }
+          }
+        ]
+      }
+    },
+    "interpretation": "Fresh executions of the archived public AVCodec timing programs and the combined FFmpeg command programs. The original historical observations remain separately in history.json. Wall time and resident AVCodec time are separate metrics.",
+    "gain_qualification": "The five original public 9fd6/fad99 timing executables were checked with separately rebuilt public FFmpeg programs from those revisions and their 8cb65a788 issuer. All complete PCM streams also matched the archived upstream output.",
+    "gain_pcm_comparison": {
+      "streams": 25,
+      "bytes": 4416000,
+      "issuer": "8cb65a788aa7578ab5f64380bd519999200d35c7",
+      "previous": "9fd6fc95f070f72f298028e613a63e3a1ef3232c",
+      "candidate": "fad99fae93a13b087d52e39fec3f3b6e43fc07fe"
+    },
+    "previous_pcm_for_five_track_and_eight_pulse": "The archived FFmpeg of the immediately preceding public pulse stage supplies the previous PCM qualification. Timed previous-role AVCodec clients are the original binaries."
+  }
+}
