@@ -3674,5 +3674,32 @@
       "entry_count": 1,
       "logical_path": "work/2026-11-02/jeff-niu-vive-sync-vive-historical-performance/payloads/stdlib-scoped-sort-clocks"
     }
-  ]
+  ],
+  "issue_routes": {
+    "219": {
+      "url": "https://github.com/vive-code-lang/vive/issues/219",
+      "initial": [
+        "asc-65k",
+        "desc-65k"
+      ],
+      "orientation": [
+        "presorted-65k"
+      ],
+      "evidence": "The checked direction specialization, complete owner tapes and 64 paired clocks."
+    },
+    "220": {
+      "url": "https://github.com/vive-code-lang/vive/issues/220",
+      "initial": [
+        "97-keys-65k",
+        "permuted-65k",
+        "interior-permuted",
+        "permuted-4k"
+      ],
+      "orientation": [
+        "97-keys-65k",
+        "permuted-65k"
+      ],
+      "evidence": "Repeated standing cost against Rust with negligible instruction changes from direction specialization."
+    }
+  }
 }
