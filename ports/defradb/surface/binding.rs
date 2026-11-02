@@ -1,8 +1,6 @@
 #[cfg(not(target_pointer_width = "64"))]
 compile_error!("requires 64-bit target");
 
-pub trait Host {}
-
 unsafe extern "C" {
     fn vive_array_compatible(
         expected: u64,
@@ -15,7 +13,7 @@ unsafe extern "C" {
 }
 
 #[inline]
-pub fn evaluate<'call, H: Host>(
+pub fn evaluate(
     expected: u64,
     nullable_elements: u64,
     actual: u64,
@@ -23,7 +21,6 @@ pub fn evaluate<'call, H: Host>(
     empty: u64,
 ) -> (bool, bool) {
     let mut output = 0;
-    // The direct Values export writes output only on success.
     let status = unsafe {
         vive_array_compatible(expected, nullable_elements, actual, wrapped, empty, &mut output)
     };
