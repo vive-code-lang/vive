@@ -232,7 +232,7 @@ def fetch_dependencies(args,work):
     env=cargo_environment(args,work/"target",args.rustc)
     run(args.cargo,"fetch","--locked","--target",TRIPLE,cwd=source,env=env)
     component,_=component_sources(work,INPUT/"component")
-    run(args.cargo,"fetch","--locked","--manifest-path",component/"Cargo.toml",env=env)
+    run(args.cargo,"fetch","--locked","--manifest-path",component/"Cargo.toml",cwd=component,env=env)
 
 
 def component_product(args,work,native_sources):
