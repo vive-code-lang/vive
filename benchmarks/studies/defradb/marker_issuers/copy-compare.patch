@@ -1,0 +1,2665 @@
+diff --git a/core/Vive/Values/CopyMemory.lean b/core/Vive/Values/CopyMemory.lean
+index 10bdda198af0e70b75973a7c67c5a1e578ec4e5b..669a5ae4a72fd897d42db43c87a4220d51533782 100644
+--- a/core/Vive/Values/CopyMemory.lean
++++ b/core/Vive/Values/CopyMemory.lean
+@@ -28,19 +28,68 @@ private theorem write_outside (b : ByteArray) (start n i : Nat) (f : Nat → UIn
+     rw [writeBytes,set_other _ (by simpa [write_size] using valid) (by omega)]
+     exact ih (by omega)
+ 
+-private theorem write_congr (b : ByteArray) {f g : Nat → UInt8}
++/-- Read a committed byte, or the original byte outside the written range. -/
++theorem write_byte (b : ByteArray) (start n i : Nat) (f : Nat → UInt8) (valid : i < b.size) :
++    (writeBytes b start f n)[i]! = if start ≤ i ∧ i < start+n then f (i-start) else b[i]! := by
++  have set_self (a : ByteArray) (k : Nat) (x : UInt8) (h : k < a.size) : (a.set! k x)[k]! = x := by
++    rw [getElem!_pos _ _ (by simpa [set_size] using h)]
++    cases a with | mk xs =>
++      change (xs.set! k x)[k]'_ = x
++      simpa [Array.set!_eq_setIfInBounds] using
++        (Array.getElem_setIfInBounds_self (xs := xs) (a := x) (i := k) (by simpa using h))
++  induction n with
++  | zero => simp [writeBytes,show ¬(start ≤ i ∧ i < start) by omega]
++  | succ n ih =>
++    by_cases last : i = start+n
++    · subst i
++      rw [writeBytes,set_self _ _ _ (by simpa [write_size] using valid)]
++      simp [show start+n-start = n by omega]
++    · rw [writeBytes,set_other _ (by simpa [write_size] using valid) last,ih]
++      have same : (start ≤ i ∧ i < start+(n+1)) ↔ (start ≤ i ∧ i < start+n) := by omega
++      simp [same]
++
++theorem write_congr (b : ByteArray) {f g : Nat → UInt8}
+     (same : ∀ j < n, f j = g j) : writeBytes b start f n = writeBytes b start g n := by
+   induction n with
+   | zero => rfl
+   | succ n ih => rw [writeBytes,writeBytes,ih (fun j h => same j (by omega)),same n (by omega)]
+ 
+-private theorem write_append (b : ByteArray) (f : Nat → UInt8) :
++theorem write_append (b : ByteArray) (f : Nat → UInt8) :
+     writeBytes (writeBytes b start f n) (start+n) (fun j => f (n+j)) k =
+       writeBytes b start f (n+k) := by
+   induction k with
+   | zero => rfl
+   | succ k ih => simp [writeBytes,ih,Nat.add_assoc]
+ 
++/-- The first and last fixed-width stores cover the whole range. Any byte
++    written twice receives the same value from the original source. -/
++theorem write_ends (b : ByteArray) (f : Nat → UInt8) (fits : w ≤ n) (covers : n ≤ w+w) :
++    writeBytes (writeBytes b start f w) (start+(n-w)) (fun k => f (n-w+k)) w =
++      writeBytes b start f n := by
++  let lhs := writeBytes (writeBytes b start f w) (start+(n-w)) (fun k => f (n-w+k)) w
++  let rhs := writeBytes b start f n
++  have sizes : lhs.size = rhs.size := by simp [lhs,rhs,write_size]
++  have bytes (i : Nat) (hi : i < lhs.size) : lhs[i]! = rhs[i]! := by
++    have valid : i < b.size := by simpa [lhs,write_size] using hi
++    have headValid : i < (writeBytes b start f w).size := by simpa [write_size] using valid
++    dsimp only [lhs,rhs]
++    rw [write_byte (writeBytes b start f w) (start+(n-w)) w i (fun k => f (n-w+k)) headValid,
++      write_byte b start w i f valid,write_byte b start n i f valid]
++    by_cases tail : start+(n-w) ≤ i ∧ i < start+(n-w)+w
++    · rw [if_pos tail,if_pos (show start ≤ i ∧ i < start+n by omega)]
++      congr 1
++      omega
++    · rw [if_neg tail]
++      have same : (start ≤ i ∧ i < start+w) ↔ (start ≤ i ∧ i < start+n) := by omega
++      simp [same]
++  have data : lhs.data = rhs.data := by
++    apply Array.ext sizes
++    intro i left right
++    have eq := bytes i left
++    rw [getElem!_pos lhs i left,getElem!_pos rhs i right] at eq
++    exact eq
++  exact congrArg ByteArray.mk data
++
+ /-- The reference host region contains the declared view. -/
+ structure Backed (m : Memory) (v : ByteView) : Prop where
+   region : v.region < m.regions.size
+@@ -49,7 +98,7 @@ structure Backed (m : Memory) (v : ByteView) : Prop where
+ def Separated (a b : ByteView) :=
+   a.region ≠ b.region ∨ a.start + a.length ≤ b.start ∨ b.start + b.length ≤ a.start
+ 
+-private theorem region_same (regions : Array ByteArray) (valid : j < regions.size) (b : ByteArray) :
++theorem region_same (regions : Array ByteArray) (valid : j < regions.size) (b : ByteArray) :
+     (regions.set! j b)[j]! = b := by
+   rw [Array.set!_eq_setIfInBounds,getElem!_pos _ _ (by simpa using valid)]
+   apply Array.getElem_setIfInBounds_self
+@@ -59,7 +108,8 @@ private theorem region_other (regions : Array ByteArray) (valid : i < regions.si
+   rw [Array.set!_eq_setIfInBounds,getElem!_pos _ _ (by simpa using valid),getElem!_pos regions i valid]
+   exact Array.getElem_setIfInBounds_ne valid diff.symm
+ 
+-private theorem source_byte (sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
++/-- A committed prefix cannot modify a byte in the disjoint source window. -/
++theorem source_byte (sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
+     (written : pos+n ≤ dst.length) (read : j < src.length) :
+     (copyField src dst m pos n).regions[src.region]![src.start+j]! =
+       m.regions[src.region]![src.start+j]! := by
+@@ -102,6 +152,27 @@ theorem copy_append (sv : Backed m src) (dv : Backed m dst) (sep : Separated src
+   rw [target,tail]
+   simp [current,copyField,first,base,original,Array.set!_eq_setIfInBounds]
+ 
++/-- Two disjoint-source copies at the ends preserve the memory of a full copy,
++    including when their destination subranges overlap. -/
++theorem copy_ends (sv : Backed m src) (dv : Backed m dst) (sep : Separated src dst)
++    (inSrc : pos+n ≤ src.length) (inDst : pos+n ≤ dst.length) (fits : w ≤ n) (covers : n ≤ w+w) :
++    copyField src dst (copyField src dst m pos w) (pos+(n-w)) w = copyField src dst m pos n := by
++  let current := copyField src dst m pos w
++  let base := m.regions[dst.region]!
++  let f := fun k => m.regions[src.region]![src.start+pos+k]!
++  have target : current.regions[dst.region]! = writeBytes base (dst.start+pos) f w :=
++    region_same _ dv.region _
++  have copied (k : Nat) (hk : k < w) :
++      current.regions[src.region]![src.start+(pos+(n-w))+k]! = f (n-w+k) := by
++    simpa [current,f,Nat.add_assoc] using
++      source_byte (pos := pos) (n := w) (j := pos+(n-w)+k) sv dv sep (by omega) (by omega)
++  have tail := write_congr (writeBytes base (dst.start+pos) f w) copied (start := dst.start+(pos+(n-w)))
++  rw [← Nat.add_assoc,write_ends base f fits covers] at tail
++  change {current with regions := current.regions.set! dst.region (writeBytes current.regions[dst.region]!
++    (dst.start+(pos+(n-w))) (fun k => current.regions[src.region]![src.start+(pos+(n-w))+k]!) w)} = _
++  rw [target,← Nat.add_assoc,tail]
++  simp [current,copyField,base,f,Array.set!_eq_setIfInBounds]
++
+ theorem Backed.after_copy {v : ByteView} (h : Backed m v) (dv : Backed m dst) :
+     Backed (copyField src dst m pos n) v := by
+   constructor
+diff --git a/core/Vive/Values/EqualFieldBounds.lean b/core/Vive/Values/EqualFieldBounds.lean
+index 08ea84196857fb63c7c9def6ddf4d053b55ddaea..c74616089e4f5e8d68e48bd08930dc342eb28ab3 100644
+--- a/core/Vive/Values/EqualFieldBounds.lean
++++ b/core/Vive/Values/EqualFieldBounds.lean
+@@ -123,7 +123,7 @@ def Header.steps : Header p head body index bound → Nat
+   | .one .. => 1
+   | .two .. => 2
+ 
+-private theorem Guard.next (g : Guard proc pc index cap body)
++theorem Guard.next (g : Guard proc pc index cap body)
+     (cursor : readArg s (.reg index) = .ok i) (limit : readArg s cap = .ok top) (below : i < top) :
+     advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,body,s⟩ stack m) := by
+   cases g with
+@@ -530,7 +530,7 @@ theorem Plan.unequal_span (plan : Plan proc head) (first n : Nat) (caps : Arg 
+     congrArg (fun pc => (⟨proc,pc,s⟩ : Frame)) plan.header
+   simpa only [initial,single,ite_self] using ((walk ((l.header.steps+2)+(steps+fuel)) stack).2.2.trans (reads.trans taken))
+ 
+-private theorem Guard.at_limit (g : Guard proc pc index cap body)
++theorem Guard.at_limit (g : Guard proc pc index cap body)
+     (cursor : readArg s (.reg index) = .ok i) (limit : readArg s cap = .ok i) :
+     advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,g.stop,s⟩ stack m) := by
+   cases g with
+diff --git a/core/Vive/Values/FieldCompareBounds.lean b/core/Vive/Values/FieldCompareBounds.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..7dada86f1605220a54a0238f21bbd3a7a8ac66d7
+--- /dev/null
++++ b/core/Vive/Values/FieldCompareBounds.lean
+@@ -0,0 +1,184 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Optimize.FieldCompare
++import Vive.Values.FieldSlice
++import Vive.Values.EqualFieldBounds
++
++namespace Vive.Values.FieldCompare
++open Reference
++
++/-- Unsigned byte order, visiting addresses in source order. -/
++def lex : List UInt8 → List UInt8 → Ordering
++  | [], [] => .eq
++  | [], _ :: _ => .lt
++  | _ :: _, [] => .gt
++  | x :: xs, y :: ys => if x < y then .lt else if y < x then .gt else lex xs ys
++
++private def followedBy : Ordering → Ordering → Ordering
++  | .eq, rest => rest
++  | first, _ => first
++
++theorem lex_equal (xs ys : List UInt8) : lex xs ys = .eq ↔ xs = ys := by
++  induction xs generalizing ys with
++  | nil => cases ys <;> simp [lex]
++  | cons x xs ih =>
++    cases ys with
++    | nil => simp [lex]
++    | cons y ys =>
++      by_cases xy : x < y
++      · have ne : x ≠ y := fun h => by subst y; exact (Nat.lt_irrefl _ (UInt8.lt_iff_toNat_lt.mp xy))
++        simp [lex,xy,ne]
++      · by_cases yx : y < x
++        · have ne : x ≠ y := fun h => by subst y; exact (Nat.lt_irrefl _ (UInt8.lt_iff_toNat_lt.mp yx))
++          simp [lex,xy,yx,ne]
++        · have same : x = y := UInt8.toNat_inj.mp (by
++            have a := mt UInt8.lt_iff_toNat_lt.mpr xy
++            have b := mt UInt8.lt_iff_toNat_lt.mpr yx
++            omega)
++          simp [lex,xy,yx,same,ih]
++
++/-- A complete equal prefix contributes no sign to a later comparison. -/
++theorem lex_append (h : a.length = b.length) :
++    lex (a ++ x) (b ++ y) = followedBy (lex a b) (lex x y) := by
++  induction a generalizing b with
++  | nil => cases b <;> simp_all [lex,followedBy]
++  | cons u us ih =>
++    cases b with
++    | nil => simp at h
++    | cons v vs =>
++      have sizes : us.length = vs.length := by simpa using h
++      by_cases uv : u < v <;> by_cases vu : v < u <;> simp [lex,uv,vu,followedBy,ih sizes]
++
++/-- The native short comparison reads prefix + overlap, followed by overlap +
++    suffix. A mismatch in the first load decides immediately. On equality the
++    repeated bytes agree, so the second load has the order of the suffix. -/
++theorem overlapping (h : a.length = b.length) (overlap : u.length = v.length) :
++    lex ((a ++ u) ++ x) ((b ++ v) ++ y) =
++      followedBy (lex (a ++ u) (b ++ v)) (lex (u ++ x) (v ++ y)) := by
++  have len : (a++u).length = (b++v).length := by simp [h,overlap]
++  rw [lex_append len,lex_append overlap]
++  cases sign : lex (a++u) (b++v) with
++  | lt | gt => rfl
++  | eq =>
++    have same := (lex_equal ..).mp sign
++    have tail := congrArg (List.drop a.length) same
++    have uv : u = v := by
++      calc
++        u = (a ++ u).drop a.length := by rw [List.drop_left]
++        _ = (b ++ v).drop a.length := tail
++        _ = v := by rw [h,List.drop_left]
++    rw [(lex_equal ..).mpr uv]
++    rfl
++
++private def natOrder (a b : Nat) := if a < b then Ordering.lt else if b < a then Ordering.gt else Ordering.eq
++
++private theorem digit_lt {a b r x y : Nat} (digit : a < b) (tail : x < r) :
++    x + r*a < y + r*b := by
++  have higher := Nat.mul_le_mul_left r (Nat.succ_le_of_lt digit)
++  rw [Nat.mul_succ] at higher
++  omega
++
++/-- Equal-width big-endian fields compare in exactly the order of their bytes. -/
++theorem packed_order (h : xs.length = ys.length) :
++    lex xs ys = natOrder (FieldSlice.packLE xs.reverse) (FieldSlice.packLE ys.reverse) := by
++  induction xs generalizing ys with
++  | nil => cases ys <;> simp_all [lex,natOrder]
++  | cons x xs ih =>
++    cases ys with
++    | nil => simp at h
++    | cons y ys =>
++      have sizes : xs.length = ys.length := by simpa using h
++      have left : FieldSlice.packLE xs.reverse < 256^xs.length := by simpa using FieldSlice.pack_lt xs.reverse
++      have right : FieldSlice.packLE ys.reverse < 256^xs.length := by simpa [sizes] using FieldSlice.pack_lt ys.reverse
++      simp only [List.reverse_cons,FieldSlice.pack_append,List.length_reverse,FieldSlice.packLE,Nat.mul_zero,Nat.add_zero,← sizes]
++      by_cases xy : x < y
++      · have cmp := digit_lt (y := FieldSlice.packLE ys.reverse) (UInt8.lt_iff_toNat_lt.mp xy) left
++        simp [lex,xy,natOrder,cmp]
++      · by_cases yx : y < x
++        · have cmp := digit_lt (y := FieldSlice.packLE xs.reverse) (UInt8.lt_iff_toNat_lt.mp yx) right
++          simp [lex,xy,yx,natOrder,cmp,Nat.not_lt_of_ge (Nat.le_of_lt cmp)]
++        · have same : x.toNat = y.toNat := by
++            have a := mt UInt8.lt_iff_toNat_lt.mpr xy
++            have b := mt UInt8.lt_iff_toNat_lt.mpr yx
++            omega
++          simp [lex,xy,yx,ih sizes,natOrder,same]
++
++def addressBytes (v : ByteView) (m : Memory) (i n : Nat) : List UInt8 :=
++  List.ofFn fun k : Fin n => m.regions[v.region]![v.start+i+k.val]!
++
++private theorem big_octets (big : layout.bigEndian = true) :
++    FieldSlice.regionOctets v m i layout = (addressBytes v m i layout.bytes).reverse := by
++  apply List.ext_getElem
++  · simp [FieldSlice.regionOctets,addressBytes]
++  · intro k h₁ h₂
++    simp [FieldSlice.regionOctets,addressBytes,big,List.getElem_reverse]
++
++/-- The order law applies to the actual words read by the checked machine. -/
++theorem read_order (big : layout.bigEndian = true) :
++    lex (addressBytes a m i layout.bytes) (addressBytes b m j layout.bytes) =
++      natOrder (a.wordAt m i layout).toNat (b.wordAt m j layout).toNat := by
++  rw [packed_order (by simp [addressBytes]),← big_octets big,← big_octets big,
++      FieldSlice.pack_wordAt,FieldSlice.pack_wordAt]
++
++/-- Equal fields agree byte-for-byte in either endian layout. -/
++theorem read_equal :
++    a.wordAt m i layout = b.wordAt m j layout ↔
++      addressBytes a m i layout.bytes = addressBytes b m j layout.bytes := by
++  constructor
++  · intro same
++    apply List.ext_getElem
++    · simp [addressBytes]
++    · intro k ha hb
++      have inside : k < layout.bytes := by simpa [addressBytes] using ha
++      have left := CopyBytes.lane_roundtrip a m i k layout inside
++      have right := CopyBytes.lane_roundtrip b m j k layout inside
++      simpa [addressBytes] using left.symm.trans ((congrArg (fun w : UInt64 =>
++        (w >>> (layout.shiftAt k).toUInt64).toUInt8) same).trans right)
++  · intro same
++    have octets : FieldSlice.regionOctets a m i layout = FieldSlice.regionOctets b m j layout := by
++      by_cases big : layout.bigEndian = true
++      · rw [big_octets big,big_octets big,same]
++      · simpa [FieldSlice.regionOctets,addressBytes,big] using same
++    apply UInt64.toNat_inj.mp
++    rw [← FieldSlice.pack_wordAt,← FieldSlice.pack_wordAt,octets]
++
++private theorem address_split (v : ByteView) (first n k : Nat) :
++    addressBytes v m first (n+k) = addressBytes v m first n ++ addressBytes v m (first+n) k := by
++  apply List.ext_getElem
++  · simp [addressBytes]
++  · intro i ha hb
++    by_cases early : i < n
++    · rw [List.getElem_append_left (by simpa [addressBytes] using early)]
++      simp [addressBytes]
++    · rw [List.getElem_append_right (by simpa [addressBytes] using Nat.le_of_not_gt early)]
++      simp only [addressBytes,List.length_ofFn,List.getElem_ofFn]
++      congr 1
++      omega
++
++/-- The scalar word scan compares fields in order, stopping at the first
++    unequal word. The actual field words are taken from the reference memory. -/
++def groupOrder (a b : ByteView) (m : Memory) (layout : ByteLayout) (i j : Nat) : Nat → Ordering
++  | 0 => .eq
++  | count+1 => followedBy (natOrder (a.wordAt m i layout).toNat (b.wordAt m j layout).toNat)
++      (groupOrder a b m layout (i+layout.bytes) (j+layout.bytes) count)
++
++theorem group_order (big : layout.bigEndian = true) :
++    groupOrder a b m layout i j count =
++      lex (addressBytes a m i (count*layout.bytes)) (addressBytes b m j (count*layout.bytes)) := by
++  induction count generalizing i j with
++  | zero =>
++    rw [Nat.zero_mul]
++    have empty (v : ByteView) (pos : Nat) : addressBytes v m pos 0 = [] := List.ofFn_zero
++    rw [empty,empty]
++    rfl
++  | succ k ih =>
++    rw [groupOrder,Nat.succ_mul,Nat.add_comm (k*layout.bytes) layout.bytes,
++        address_split a,address_split b,lex_append (by simp [addressBytes]),read_order big,ih]
++
++/-- The matching byte tail can be included in the same lexicographic span. -/
++theorem group_tail (big : layout.bigEndian = true) (n : Nat) :
++    followedBy (groupOrder a b m layout i j count)
++      (lex (addressBytes a m (i+count*layout.bytes) n) (addressBytes b m (j+count*layout.bytes) n)) =
++    lex (addressBytes a m i (count*layout.bytes+n)) (addressBytes b m j (count*layout.bytes+n)) := by
++  rw [group_order big,address_split a,address_split b,lex_append (by simp [addressBytes])]
++
++end Vive.Values.FieldCompare
+diff --git a/core/Vive/Values/FieldCompareExecution.lean b/core/Vive/Values/FieldCompareExecution.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..15a9aeb0019eb37f1ff36b916eb9fdbec42d8154
+--- /dev/null
++++ b/core/Vive/Values/FieldCompareExecution.lean
+@@ -0,0 +1,223 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.FieldCompareBounds
++import Vive.Values.WideCopyBounds
++
++namespace Vive.Values.FieldCompare
++open Reference Reference.Machine
++
++/-- Resolve the actual mismatch branch, including a comparison after a shared
++    unequal edge. No slot or memory changes in these additional instructions. -/
++theorem Routes.transfer (r : Routes p a b exits lo hi) (left : readArg s (.reg a) = .ok u)
++    (right : readArg s (.reg b) = .ok v) (diff : u ≠ v) : ∃ added, added ≤ 1 ∧ ∀ fuel,
++    exec program policy (added+fuel) ⟨p,if u<v then exits.less else exits.greater,s⟩ stack m =
++    exec program policy fuel ⟨p,if u<v then lo else hi,s⟩ stack m := by
++  cases r with
++  | direct => exact ⟨0,by decide,by simp⟩
++  | lessFirst same hit =>
++    refine ⟨1,by decide,?_⟩
++    intro fuel
++    rw [← same]
++    simp [Nat.add_comm 1 fuel,exec,advance,hit,runOp,left,right,Cmp.eval,bind,pure,Except.bind,Except.pure]
++  | greaterFirst same hit =>
++    refine ⟨1,by decide,?_⟩
++    intro fuel
++    rw [← same]
++    by_cases lt : u<v
++    · have other : ¬ v<u := fun h => Nat.lt_asymm (UInt64.lt_iff_toNat_lt.mp lt) (UInt64.lt_iff_toNat_lt.mp h)
++      simp [Nat.add_comm 1 fuel,exec,advance,hit,runOp,left,right,Cmp.eval,lt,other,bind,pure,Except.bind,Except.pure]
++    · have other : v<u := by
++        have ne : u.toNat ≠ v.toNat := fun h => diff (UInt64.toNat_inj.mp h)
++        have notLt := mt UInt64.lt_iff_toNat_lt.mpr lt
++        exact UInt64.lt_iff_toNat_lt.mpr (by omega)
++      simp [Nat.add_comm 1 fuel,exec,advance,hit,runOp,left,right,Cmp.eval,lt,other,bind,pure,Except.bind,Except.pure]
++
++private abbrev put (s : Slots) (i : Nat) (v : UInt64) := s.set! i (some (.word v))
++
++/-- Execute either original ordering test and its matched equal-word backedge. -/
++private theorem compared (test : EqualFields.Test p pc a b inc) (route : Routes p a b test.exits lo hi)
++    (bump : WordUpdate.At p inc cursor width latch no) (back : p.code[latch]? = some (.jump head))
++    (left : readArg s (.reg a) = .ok x) (right : readArg s (.reg b) = .ok y)
++    (index : readArg s (.reg cursor) = .ok i) :
++    if x=y then ∃ n, 3 ≤ n ∧ n ≤ 4 ∧
++      exec program policy (n+fuel) ⟨p,pc,s⟩ stack m =
++        exec program policy fuel ⟨p,head,put s cursor (i+width)⟩ stack m
++    else ∃ n, 1 ≤ n ∧ n ≤ 3 ∧
++      exec program policy (n+fuel) ⟨p,pc,s⟩ stack m =
++        exec program policy fuel ⟨p,if x<y then lo else hi,s⟩ stack m := by
++  by_cases equal : x=y
++  · rw [if_pos equal]
++    have add := WideCopy.bump (program := program) (policy := policy) (stack := stack) (m := m) bump index
++    have steps : test.steps = 1 ∨ test.steps = 2 := by cases test <;> simp [EqualFields.Test.steps]
++    have jump : advance program policy ⟨p,latch,put s cursor (i+width)⟩ stack m =
++        .ok (.next ⟨p,head,put s cursor (i+width)⟩ stack m) := by
++      simp [advance,back,bind,pure,Except.bind,Except.pure]
++    refine ⟨test.steps+2,by omega,by omega,?_⟩
++    rw [Nat.add_assoc,test.exec_equal left (equal ▸ right),Nat.add_comm 2 fuel]
++    simp only [exec,add,jump,bind,Except.bind]
++  · rw [if_neg equal]
++    obtain ⟨extra,small,routeStep⟩ := route.transfer (program := program) (policy := policy) (m := m)
++      (stack := stack) left right equal
++    obtain ⟨n,positive,atMost,compareStep⟩ := test.exec_order (program := program) (policy := policy)
++      (m := m) (stack := stack) (fuel := extra+fuel) left right equal
++    exact ⟨n+extra,by omega,by omega,by rw [Nat.add_assoc,compareStep,routeStep]⟩
++
++def Loop.loaded (l : Loop p head) (s : Slots) (room a b : UInt64) :=
++  put (put (put s l.room room) l.a a) l.b b
++
++/-- A direct mismatch exit can skip all working words because their slots are
++    local. The checked terminal certificates also preserve caller writeback. -/
++theorem Loop.loaded_formals (l : Loop p head) {room a b : UInt64} :
++    EqualFields.SameFormals p.decl.args.length (l.loaded s room a b) s := by
++  refine ⟨by simp [Loop.loaded,put,Array.set!_eq_setIfInBounds],?_⟩
++  intro k hk
++  have roomLocal := l.locals l.room (by simp)
++  have aLocal := l.locals l.a (by simp)
++  have bLocal := l.locals l.b (by simp)
++  simp [Loop.loaded,put,Array.set!_eq_setIfInBounds,
++    show l.room ≠ k by omega,show l.a ≠ k by omega,show l.b ≠ k by omega]
++
++/-- Execute an entire complete checked field. Equal words advance the cursor
++    and return to the header. Unequal words take the literal exit with its exact
++    original loaded state. The continuation and reference memory are arbitrary. -/
++theorem Loop.field (l : Loop p head) {left right : ByteView} (cursor : readArg s (.reg l.cursor) = .ok i)
++    (bound : readArg s l.limit = .ok stop) (ls : readByteView s l.left = .ok left)
++    (rs : readByteView s l.right = .ok right) (roomSlot : l.room < s.size)
++    (aSlot : l.a < s.size) (bSlot : l.b < s.size)
++    (entered : l.layout.bytes ≤ (stop-i).toNat) (leftFits : i.toNat+l.layout.bytes ≤ left.length)
++    (rightFits : i.toNat+l.layout.bytes ≤ right.length) :
++    let x := left.wordAt m i.toNat l.layout
++    let y := right.wordAt m i.toNat l.layout
++    let loaded := l.loaded s (stop-i) x y
++    if x = y then ∃ steps, 7 ≤ steps ∧ steps ≤ 8 ∧
++      exec program policy (steps+fuel) ⟨p,head,s⟩ stack m =
++        exec program policy fuel ⟨p,head,put loaded l.cursor (i+l.layout.bytes.toUInt64)⟩ stack m
++    else ∃ steps, 5 ≤ steps ∧ steps ≤ 7 ∧
++      exec program policy (steps+fuel) ⟨p,head,s⟩ stack m =
++        exec program policy fuel ⟨p,if x<y then l.less else l.greater,loaded⟩ stack m := by
++  obtain ⟨w,gate,no,body,second,cmp,inc,leftNo,rightNo,bumpNo,width,_,entry,testRoom,
++    getA,getB,⟨test,route⟩,bump,back⟩ := l.steps
++  have widthEq : l.layout.bytes.toUInt64 = w := by rw [← width]; simp
++  let x := left.wordAt m i.toNat l.layout
++  let y := right.wordAt m i.toNat l.layout
++  let counted := put s l.room (stop-i)
++  let first := put counted l.a x
++  let loaded := l.loaded s (stop-i) x y
++  have independent := l.distinct
++  have stable := l.stable
++  simp [List.nodup_cons] at independent stable
++  have zero : advance program policy ⟨p,head,s⟩ stack m = .ok (.next ⟨p,gate,counted⟩ stack m) := by
++    simp [advance,entry,runOp,bound,cursor,counted,put,Bin.eval,bind,Except.bind,pure,Except.pure]
++  have remaining : readArg counted (.reg l.room) = .ok (stop-i) := WideCopy.read_put roomSlot
++  have enough : w ≤ stop-i := by rw [UInt64.le_iff_toNat_le,width]; exact entered
++  have one : advance program policy ⟨p,gate,counted⟩ stack m = .ok (.next ⟨p,body,counted⟩ stack m) := by
++    simpa only [if_pos enough] using testRoom.advance_eq (program := program) (policy := policy) (stack := stack) (m := m) remaining
++  have idx : readArg counted (.reg l.cursor) = .ok i := (WideCopy.read_kept (by omega)).trans cursor
++  have left' : readByteView counted l.left = .ok left := (WideCopy.view_kept (by omega)).trans ls
++  have firstRead := EqualFields.run_field (policy := policy) (dst := l.a) (m := m) left' idx leftFits
++  have two : advance program policy ⟨p,body,counted⟩ stack m = .ok (.next ⟨p,second,first⟩ stack m) := by
++    simp [advance,getA,firstRead,first,x,put,bind,Except.bind,pure,Except.pure]
++  have idx' : readArg first (.reg l.cursor) = .ok i := (WideCopy.read_kept (by omega)).trans idx
++  have right' : readByteView first l.right = .ok right :=
++    (WideCopy.view_kept (by omega)).trans ((WideCopy.view_kept (by omega)).trans rs)
++  have secondRead := EqualFields.run_field (policy := policy) (dst := l.b) (m := m) right' idx' rightFits
++  have three : advance program policy ⟨p,second,first⟩ stack m = .ok (.next ⟨p,cmp,loaded⟩ stack m) := by
++    change advance program policy ⟨p,second,first⟩ stack m = .ok (.next ⟨p,cmp,put first l.b y⟩ stack m)
++    simp [advance,getB,secondRead,y,put,bind,Except.bind,pure,Except.pure]
++  have readPair (f : Nat) : exec program policy (4+f) ⟨p,head,s⟩ stack m =
++      exec program policy f ⟨p,cmp,loaded⟩ stack m := by
++    rw [Nat.add_comm]
++    simp only [exec,zero,one,two,three,bind,Except.bind]
++  have xx : readArg loaded (.reg l.a) = .ok x := (WideCopy.read_kept (by omega)).trans
++    (WideCopy.read_put (by simpa [counted,put,Array.set!_eq_setIfInBounds] using aSlot))
++  have yy : readArg loaded (.reg l.b) = .ok y := WideCopy.read_put
++    (by simpa [first,counted,put,Array.set!_eq_setIfInBounds] using bSlot)
++  have cursor' : readArg loaded (.reg l.cursor) = .ok i := (WideCopy.read_kept (by omega)).trans idx'
++  have step := compared (program := program) (policy := policy) (m := m) (stack := stack) (fuel := fuel)
++    test route bump back xx yy cursor'
++  dsimp only
++  by_cases eq : x=y
++  · rw [if_pos eq] at step ⊢
++    obtain ⟨k,lo,hi,finish⟩ := step
++    exact ⟨4+k,by omega,by omega,by rw [Nat.add_assoc,readPair,widthEq]; exact finish⟩
++  · rw [if_neg eq] at step ⊢
++    obtain ⟨k,lo,hi,finish⟩ := step
++    exact ⟨4+k,by omega,by omega,by rw [Nat.add_assoc,readPair]; exact finish⟩
++
++/-- The final incomplete field executes the subtraction and its original guard,
++    leaving the exact remainder in its word slot. -/
++theorem Loop.leave (l : Loop p head) (cursor : readArg s (.reg l.cursor) = .ok i)
++    (bound : readArg s l.limit = .ok stop) (present : l.room < s.size)
++    (short : (stop-i).toNat < l.layout.bytes) :
++    exec program policy (2+fuel) ⟨p,head,s⟩ stack m =
++      exec program policy fuel ⟨p,l.finish,put s l.room (stop-i)⟩ stack m := by
++  obtain ⟨w,gate,no,body,_,_,_,_,_,_,width,_,entry,testRoom,_⟩ := l.steps
++  have counted : advance program policy ⟨p,head,s⟩ stack m =
++      .ok (.next ⟨p,gate,put s l.room (stop-i)⟩ stack m) := by
++    simp [advance,entry,runOp,cursor,bound,put,Bin.eval,bind,Except.bind,pure,Except.pure]
++  have enough : ¬ w ≤ stop-i := by rw [UInt64.le_iff_toNat_le,width]; omega
++  have exitStep := testRoom.advance_eq (program := program) (policy := policy) (stack := stack) (m := m)
++    (WideCopy.read_put (w := stop-i) present)
++  rw [if_neg enough] at exitStep
++  rw [Nat.add_comm 2 fuel]
++  simp only [exec,counted,exitStep,bind,Except.bind]
++
++/-- The byte tail exits without changing any working slot when the cursor
++    reaches the limit. -/
++theorem Tail.leave (t : Tail (l : Loop p head)) (index : readArg s (.reg l.cursor) = .ok i)
++    (bound : readArg s l.limit = .ok i) :
++    exec program policy (1+fuel) ⟨p,l.finish,s⟩ stack m =
++      exec program policy fuel ⟨p,t.guard.stop,s⟩ stack m := by
++  have cap : readArg s t.cap = .ok i := by simpa only [t.same.1] using bound
++  have step := t.guard.at_limit (program := program) (policy := policy) (stack := stack) (m := m) index cap
++  rw [Nat.add_comm 1 fuel]; simp only [exec,step,bind,Except.bind]
++
++/-- A byte tail advances on equality, or reaches its witnessed mismatch
++    terminal. The remainder slot keeps the value from the final wide guard. -/
++theorem Tail.byte (t : Tail (l : Loop p head)) {left right : ByteView}
++    (index : readArg s (.reg l.cursor) = .ok i) (bound : readArg s l.limit = .ok stop)
++    (ls : readByteView s l.left = .ok left) (rs : readByteView s l.right = .ok right)
++    (aSlot : l.a < s.size) (bSlot : l.b < s.size) (below : i<stop)
++    (leftFits : i.toNat+1 ≤ left.length) (rightFits : i.toNat+1 ≤ right.length) :
++    let x := left.wordAt m i.toNat .u8
++    let y := right.wordAt m i.toNat .u8
++    let loaded := put (put s l.a x) l.b y
++    if x=y then ∃ steps, 6 ≤ steps ∧ steps ≤ 7 ∧
++      exec program policy (steps+fuel) ⟨p,l.finish,s⟩ stack m =
++        exec program policy fuel ⟨p,l.finish,put loaded l.cursor (i+1)⟩ stack m
++    else ∃ steps, 4 ≤ steps ∧ steps ≤ 6 ∧
++      exec program policy (steps+fuel) ⟨p,l.finish,s⟩ stack m =
++        exec program policy fuel ⟨p,if x<y then l.less else l.greater,loaded⟩ stack m := by
++  let x := left.wordAt m i.toNat .u8
++  let y := right.wordAt m i.toNat .u8
++  let loaded := put (put s l.a x) l.b y
++  obtain ⟨cap,sa,sb,idx,ra,rb⟩ := t.same
++  have bound' : readArg s t.cap = .ok stop := by rwa [cap]
++  have enter := t.guard.next (program := program) (policy := policy) (stack := stack) (m := m) index bound' below
++  have readPair (f : Nat) : exec program policy (3+f) ⟨p,l.finish,s⟩ stack m =
++      exec program policy f ⟨p,t.reads.compare,loaded⟩ stack m := by
++    have read := t.reads.exec_reads (policy := policy) (m := m) (fuel := f) program stack
++      (by rwa [sa]) (by rwa [sb]) (by rwa [idx]) leftFits rightFits
++    rw [show 3+f = (2+f)+1 by omega,exec,enter]
++    simpa only [bind,Except.bind,ra,rb] using read
++  have distinct := l.distinct
++  simp [List.nodup_cons] at distinct
++  have xx : readArg loaded (.reg t.reads.a) = .ok x := by
++    rw [ra]; exact (WideCopy.read_kept (by omega)).trans (WideCopy.read_put aSlot)
++  have yy : readArg loaded (.reg t.reads.b) = .ok y := by
++    rw [rb]; exact WideCopy.read_put (by simpa [put,Array.set!_eq_setIfInBounds] using bSlot)
++  have cursor : readArg loaded (.reg l.cursor) = .ok i :=
++    (WideCopy.read_kept (by omega)).trans ((WideCopy.read_kept (by omega)).trans index)
++  obtain ⟨no,bump⟩ := t.bump
++  have step := compared (program := program) (policy := policy) (m := m) (stack := stack) (fuel := fuel)
++    t.test t.order bump t.back xx yy cursor
++  dsimp only
++  by_cases eq : x=y
++  · rw [if_pos eq] at step ⊢
++    obtain ⟨k,lo,hi,finish⟩ := step
++    exact ⟨3+k,by omega,by omega,by rw [Nat.add_assoc,readPair]; exact finish⟩
++  · rw [if_neg eq] at step ⊢
++    obtain ⟨k,lo,hi,finish⟩ := step
++    exact ⟨3+k,by omega,by omega,by rw [Nat.add_assoc,readPair]; exact finish⟩
++
++
++end Vive.Values.FieldCompare
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index c3026f979430dfc51287cf81008b9c589ca9210d..5a7c5f2e37ec3b13c3650dffd1871c565912c06b 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -15,6 +15,10 @@ import Vive.Values.RemainingPlan
+ import Vive.Values.FixedBytePlan
+ import Vive.Values.StoredWordPlan
+ import Vive.Values.Optimize.CountedAccess
++import Vive.Values.Optimize.EqualFields
++import Vive.Values.Optimize.FieldCompare
++import Vive.Values.Optimize.SegmentedCopy
++import Vive.Values.Optimize.WideCopy
+ import Vive.Values.SignedProductPlan
+ import Vive.Values.StripLoop
+ import Vive.Values.WordNarrow
+@@ -428,7 +432,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+       " " ++ cond "status" yes no ++ " }"
+ 
+ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false)
+-    (inlineRoot : Bool := false) : String :=
++    (inlineTarget : Option String := none) : String :=
+   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
+     if e.valueBytes.contains i then "const " ++ e.layout.ctype s.ty ++ " a" ++ toString i
+     else if e.valueWords.contains i then "uint64_t a" ++ toString i else
+@@ -436,7 +440,7 @@ private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined :
+       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
+   let qualifier := if outlined then "static __attribute__((noinline)) "
+     else if !e.strips.isEmpty then "static\n#if " ++ gccX86Speed ++ "\n__attribute__((noinline,optimize(\"tree-loop-vectorize\",\"vect-cost-model=very-cheap\")))\n#else\ninline\n#endif\n"
+-    else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
++    else if let some target := inlineTarget then "static inline\n#if " ++ target ++ "\n__attribute__((always_inline))\n#endif\n"
+     else "static inline "
+   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.layout.namePrefix e.names e.proc.decl.name ++ suffix ++ "(" ++
+     cParameters params ++ ")"
+@@ -658,7 +662,146 @@ private def Emitter.packedPrefix (e : Emitter) (b : IdentityMap.Body) (layout :
+ 
+ private def countedLabel (head pc : Nat) := label pc ++ "_bounded_" ++ toString head
+ private def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
+-private def countedSpeed := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
++private def speedBuild := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
++
++private def copyScalar (head : Nat) := label head ++ "_copy_scalar"
++
++private def Emitter.segmentedCopy (e : Emitter) (l : SegmentedCopy.Loop p head) (scalar : Statement) : Statement :=
++  let src := e.place l.src
++  let dst := e.place l.dst
++  let i := e.place l.read
++  let j := e.place l.written
++  let limit := e.arg l.limit
++  let byte := e.place l.byte
++  let cutoff := SegmentedCopy.minCount.toNat
++  let pointers := [
++    s!"  const uint8_t *from = {src}.data + {i};",
++    s!"  uint8_t *to = {dst}.data + {j};"]
++  let (disjoint, periodic) := if l.src == l.dst then
++    (s!"{j} >= {i} + n || {i} >= {j} + n", [
++    "  } else if (n >= 64 && " ++ j ++ " > " ++ i ++ ") {",
++    s!"    vv_copy_periodic(to, from, {j} - {i}, n);",
++    s!"    {byte} = to[n-1];"])
++    else ("!vv_byte_ranges_overlap(from, n, to, n)", [])
++  let copy := ["  if (from == to) {",
++    s!"    {byte} = from[n-1];",
++    "  } else if (" ++ disjoint ++ ") {",
++    s!"    {byte} = from[n-1];",
++    "    vv_copy_disjoint(to, from, n);"] ++ periodic ++ [
++    "  } else {",
++    "    for (size_t k = 0; k < n; ++k) {",
++    s!"      {byte} = from[k]; to[k] = (uint8_t){byte};",
++    "    }",
++    "  }"]
++  let update := pointers ++ copy ++ [s!"  {i} += n; {j} += n;"]
++  let fast : List Statement := match l.tail.limit? with
++    | none =>
++      ([s!"if ({limit} - {i} >= {cutoff} && {limit} <= {src}.len && {j} <= {dst}.len && {limit} - {i} <= {dst}.len - {j}) " ++ "{",
++        s!"  const uint64_t n = {limit} - {i};"] ++ update).map Statement.text ++ [go l.finish, "}"]
++    | some bound =>
++      let boundary := e.arg bound
++      ([s!"if ({limit} - {i} >= {cutoff} && {j} < {boundary} && {boundary} - {j} >= {cutoff} && {i} < {src}.len && {j} < {dst}.len) " ++ "{",
++       s!"  const uint64_t left = {limit} - {i}, room = {boundary} - {j};",
++       "  uint64_t n = left < room ? left : room;",
++       s!"  if (n > {src}.len - {i}) n = {src}.len - {i};",
++       s!"  if (n > {dst}.len - {j}) n = {dst}.len - {j};"] ++ update).map Statement.text ++
++      ["  if (" ++ j ++ " == " ++ boundary ++ ") " ++ go l.full,
++       "  if (" ++ i ++ " == " ++ limit ++ ") " ++ go l.finish, .jump (copyScalar head), "}"]
++  .target speedBuild (Statement.join "\n" <| ["if (" ++ i ++ " >= " ++ limit ++ ") " ++ go l.finish] ++
++    fast ++ [go l.load, .mark (copyScalar head), scalar]) scalar
++
++private def Emitter.wideCopy (e : Emitter) (l : WideCopy.Loop p head) (scalar : Statement) : Statement :=
++  let i := e.place l.read
++  let j := e.place l.written
++  let src := e.place l.src
++  let dst := e.place l.dst
++  let limit := e.arg l.limit
++  let width := toString l.layout.bytes
++  let setup : List Statement := [
++    s!"if ({limit} - {i} >= UINT64_C(32) && {i} <= {limit}) " ++ "{",
++    s!"  const uint64_t left = {limit} - {i}, n = left - left % {width};",
++    s!"  if ({i} <= {src}.len && n <= {src}.len - {i} && {j} <= {dst}.len && n <= {dst}.len - {j}) " ++ "{",
++    s!"    const uint8_t *from = {src}.data + {i};",
++    s!"    uint8_t *to = {dst}.data + {j};",
++    "    if (!vv_byte_ranges_overlap(from, n, to, n)) {"]
++  let commit : List Statement := [
++    s!"      {e.place l.field} = value;",
++    "      vv_copy_disjoint(to, from, n);",
++    s!"      {i} += n; {j} += n; {e.place l.room} = left - n;",
++    go l.finish, "    }", "  }", "}", .mark (copyScalar head), scalar]
++  .target clangX86Speed (Statement.join "\n" <| setup ++
++    (readElement l.layout ("from + n - " ++ width)).map Statement.text ++ commit) scalar
++
++/-- Skip complete equal fields and enter the original continuation with the
++    final cursor, remainder and two loaded words. Mismatch exits ignore these locals. -/
++private def Emitter.fieldCompare (e : Emitter) (l : FieldCompare.Loop p head) (scalar : Statement) : Statement :=
++  let i := e.place l.cursor
++  let limit := e.arg l.limit
++  let a := e.place l.left
++  let b := e.place l.right
++  let w := toString l.layout.bytes
++  let setup : List Statement := [
++    s!"if ({limit} - {i} >= UINT64_C(32) && {i} <= {limit}) " ++ "{",
++    s!"  const uint64_t left = {limit} - {i}, n = left - left % {w};",
++    s!"  if ({i} <= {a}.len && n <= {a}.len - {i} && {i} <= {b}.len && n <= {b}.len - {i}) " ++ "{",
++    s!"    const uint8_t *x = {a}.data + {i}, *y = {b}.data + {i};"]
++  let comparison : List Statement := if l.less == l.greater then
++    ["    if ((memcmp)(x, y, n) != 0) " ++ go l.less]
++  else [
++    s!"    int order = (memcmp)(x, y, {w});",
++    s!"    if (order == 0) order = (memcmp)(x + {w}, y + {w}, n - {w});",
++    "    if (order < 0) " ++ go l.less, "    if (order > 0) " ++ go l.greater]
++  let finish : List Statement := [
++    s!"    {e.place l.a} = value; {e.place l.b} = value; {i} += n; {e.place l.room} = left - n;",
++    go l.finish, "  }", "}", .mark (copyScalar head), scalar]
++  .target clangX86Speed (Statement.join "\n" <| setup ++ comparison ++
++    (readElement l.layout ("x + n - " ++ w)).map Statement.text ++ finish) scalar
++
++private def Emitter.fieldCompareTail (e : Emitter) (l : FieldCompare.Loop p head)
++    (tail : FieldCompare.Tail l) (scalar : Statement) : Statement :=
++  let i := e.place l.cursor
++  let limit := e.arg l.limit
++  let a := e.place l.left
++  let b := e.place l.right
++  let w := toString l.layout.bytes
++  let words := s!"{e.place l.a} = {e.place l.b} = "
++  let setup : List Statement := [
++    s!"if ({i} <= {limit} && {limit} <= {a}.len && {limit} <= {b}.len) " ++ "{",
++    s!"  const uint64_t n = {limit} - {i}, rem = n % {w};",
++    "  if (n != 0) {",
++    s!"    const uint8_t *x = {a}.data + {i}, *y = {b}.data + {i};",
++    if l.less == l.greater then "    int order = (memcmp)(x, y, n);"
++    else "    int order = vv_byte_order(x, y, n);"]
++  let compare : List Statement := if l.less == l.greater then ["    if (order != 0) " ++ go l.less]
++    else ["    if (order < 0) " ++ go l.less, "    if (order > 0) " ++ go l.greater]
++  let finish : List Statement := [s!"      {words}value;", "    }", "  }",
++    s!"  {i} = {limit}; {e.place l.room} = rem;", go tail.guard.stop, "}", .mark (copyScalar head), scalar]
++  .target clangX86Speed (Statement.join "\n" <| setup ++ compare ++
++    (["    if (rem != 0) {", s!"      {words}x[n - 1];", "    } else {"] : List Statement) ++
++    (readElement l.layout ("x + n - " ++ w)).map Statement.text ++ finish) scalar
++
++/-- An equal byte has already reached this backedge. Compare a complete
++    remaining interval only when both original terminal edges ignore the locals. -/
++private def Emitter.equalSpan (e : Emitter) (head back : Nat) (scalar : Statement) : Statement := Id.run do
++  let p := e.proc
++  let some plan := (match p.code[head]? with
++    | some (.step (.cmp .lt (.reg _) _) yes _) => EqualFields.find? p head yes
++    | some (.step (.cmp .eq (.reg _) _) _ no) => EqualFields.find? p head no
++    | _ => none) | return scalar
++  unless plan.loop.latch.back == back do return scalar
++  let r := plan.loop.reads
++  let first := e.place r.index
++  let stop := e.arg plan.finish.limit
++  let a := e.place r.left
++  let b := e.place r.right
++  let guards := [s!"{stop} - {first} >= UINT64_C(16)", s!"{first} <= {stop}",
++    s!"{stop} <= {a}.len", s!"{stop} <= {b}.len"] ++
++    (plan.loop.latch.bound.limits.erase plan.finish.limit).map fun cap => s!"{stop} <= {e.arg cap}"
++  let same := go plan.finish.test.stop
++  let different := go plan.loop.latch.onEqual.exits.less
++  let compare := s!"  if ((memcmp)({a}.data + {first}, {b}.data + {first}, {stop} - {first}) == 0) " ++ same
++  return .target clangX86Speed (Statement.join "\n"
++    ["if (" ++ String.intercalate " && " guards ++ ") {", compare, different, "}", scalar]) scalar
+ 
+ private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
+     (scalar : Statement) : Statement := Id.run do
+@@ -688,7 +831,7 @@ private def Emitter.countedBody (e : Emitter) (p : Checked) (plans : List (List
+         pure (step.retarget (label yes) (fast yes))
+       | _ => throw "unexpected terminal in a counted byte loop"
+     return Statement.mark (fast pc) ++ " " ++ stmt
+-  return Statement.whenTarget countedSpeed (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
++  return Statement.whenTarget speedBuild (Statement.join "\n" ((Statement.mark (fast loop.head) ++ " " ++ test) :: steps))
+ 
+ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
+     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
+@@ -705,7 +848,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+   let packed := PackedLane.analyze p e.proc
+   let cycles := CounterCycles.analyze e.proc
+   let counted := (CountedAccess.select e.proc e.storedWords).filter fun loop =>
+-    loop.fields.any fun field =>
++    (SegmentedCopy.find? e.proc loop.head).isNone && loop.fields.any fun field =>
+       !e.byteFits field.pc field.view field.index field.layout.bytes &&
+       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
+   let mut body := #[]
+@@ -717,7 +860,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+       | .jump pc =>
+         if e.strips.any (fun l => l.finish-1 == i) then
+           pure (.target gccX86Speed (.jump (label pc ++ "_scalar")) (go pc))
+-        else pure (go pc)
++        else pure (e.equalSpan pc i (go pc))
+       | .step op yes no =>
+         match cycles.rewrite? i op yes no with
+         | some (.advance key) =>
+@@ -727,9 +870,27 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+         | some (.jump target) => pure (go target)
+         | none => emitOp p e plans i op yes no window ranges hot
+     let stmt := (e.strips.find? (·.header == i)).elim stmt fun loop => e.strip loop stmt
++    let stmt := match ins with
++      | .jump yes | .step (.cmp .lt (.reg _) _) yes _ =>
++        if (SegmentedCopy.find? e.proc yes).any (·.latch == i) then
++          .target speedBuild (stmt.retarget (label yes) (copyScalar yes)) stmt
++        else if (WideCopy.find? e.proc yes).any (·.latch == i) ||
++            (FieldCompare.find? e.proc yes).any (·.latch == i) then
++          .target clangX86Speed (stmt.retarget (label yes) (copyScalar yes)) stmt
++        else stmt
++      | _ => stmt
+     let stmt := match ins with
+       | .step (.cmp .lt (.reg _) _) .. | .step (.cmp .eq (.reg _) _) .. =>
+-        (IndexedFill.find? e.proc i).elim stmt fun loop => e.indexedFill loop stmt
++        match IndexedFill.find? e.proc i with
++        | some loop => e.indexedFill loop stmt
++        | none => (SegmentedCopy.find? e.proc i).elim stmt fun loop => e.segmentedCopy loop stmt
++      | .step (.bin .sub ..) .. =>
++        match WideCopy.find? e.proc i with
++        | some loop => e.wideCopy loop stmt
++        | none => (FieldCompare.find? e.proc i).elim stmt fun loop =>
++          match loop.tail? with
++          | some tail => e.fieldCompareTail loop tail stmt
++          | none => e.fieldCompare loop stmt
+       | _ => stmt
+     let stmt := match packed with
+       | some plan => if plan.head == i then e.packedPrefix plan.body plan.spec.input stmt else stmt
+@@ -767,13 +928,18 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+         | some loop =>
+           let word := e.place loop.word
+           let acc := e.place loop.accumulator
+-          let count := "(UINT64_C(64) - vv_clz64(" ++ word ++ "))"
++          let bits := ShiftRuns.shiftBits loop.amount
++          let count := if bits == 1 then "(UINT64_C(64) - vv_clz64(" ++ word ++ "))" else
++            "(UINT64_C(1) + (UINT64_C(63) - vv_clz64(" ++ word ++ ")) / UINT64_C(" ++ toString bits ++ "))"
+           let step := e.arg (.lit loop.increment)
+           let counted := "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
+             word ++ " = 0; } " ++ go loop.finish
+           -- GCC's x86 backend already recognizes the scalar recurrence. Keeping
+           -- its input also preserves its branch layout for the enclosing code.
+-          let select := Statement.target "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)" stmt counted
++          let lower := if bits == 1 then
++            Statement.target "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)" stmt counted
++            else counted
++          let select := if loop.amount == 1 then lower else Statement.target speedBuild lower stmt
+           pure (select, next)
+       | .step (.load _ source (.lit _)) _ failure =>
+         match if i < next then none else LoadRuns.atPC? e.proc source i failure with
+@@ -782,9 +948,9 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+       | _ => pure (stmt, next)
+     next := after
+     let text := (counted.find? (fun l => l.finish-1 == i)).elim text fun l =>
+-      .target countedSpeed (text.retarget (label l.head) (countedScalar l.head)) text
++      .target speedBuild (text.retarget (label l.head) (countedScalar l.head)) text
+     let text := (counted.find? (·.head == i)).elim text fun l =>
+-      .target countedSpeed (e.countedGate l text) text
++      .target speedBuild (e.countedGate l text) text
+     body := body.push (Statement.mark (label i) ++ " " ++ text)
+   let exits ← plans.zipIdx.mapM fun (plan,i) => do
+     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
+@@ -852,15 +1018,19 @@ private def exportUses (p : Checked) : Result (List WordWidth × Bool × Bool) :
+ 
+ private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List String)
+     (fpEnvironment : Bool) (workers : List CallBounds.Worker) (byteInputs : ByteInputs.Index)
+-    (inlineRoot : Option String := none) : Result (List String) := do
++    (inlineRoot : Option (String × String) := none) : Result (List String) := do
+   let emitters := Emitter.plan p layout names faulty fpEnvironment workers byteInputs
+   -- The specialization contains only this root and its dependencies. A call back
+   -- to the root could recurse, which GCC cannot promise to inline.
+-  let selected := inlineRoot.filter fun root => !p.procs.any fun proc => proc.code.any fun
++  let selected := inlineRoot.filter fun (root, _) => !p.procs.any fun proc => proc.code.any fun
+     | .step (.call name ..) .. => name == root
+     | _ => false
+-  let prototype := fun (e : Emitter) => e.prototype (inlineRoot :=
+-    selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
++  let prototype := fun (e : Emitter) =>
++    let target := (selected.filter fun (name, _) =>
++      name == e.proc.decl.name && e.proc.decl.foreignSymbol.isNone).map Prod.snd
++    let target := target.orElse fun _ =>
++      if emitters.length == 1 && SegmentedCopy.shortLeaf e.proc then some clangX86Speed else none
++    e.prototype (inlineTarget := target)
+   let declarations := emitters.flatMap fun e =>
+     [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+   let definitions ← emitters.mapM fun e => e.emit p (prototype e)
+@@ -904,10 +1074,16 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+     (placement : ExportPlacement) : Result RenderedExport := do
+   let p ← lowerKeys p proc
+   checkForeignOrigins p trustedModules
+-  let (embedded, inlineRoot) := match placement with
+-    | .external => (false, none)
+-    | .embedded requested => (true, if requested then some proc else none)
++  let (embedded, requestedInline) := match placement with
++    | .external => (false, false)
++    | .embedded requested => (true, requested)
+   let decl ← Native.lookupProc p proc
++  -- The public wrapper passes words by value while the internal frame takes their addresses.
++  let wordInput := decl.decl.args.any fun arg => arg.live && arg.ty == .word
++  let inlineRoot := if requestedInline then
++      some (proc, "(defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)")
++    else if !p.procs.tail.isEmpty && wordInput && SegmentedCopy.shortRoot decl then some (proc, Native.Target.clangX86Speed)
++    else none
+   let names := p.procs.map (·.decl.name)
+   let (widths, fixedReads, fpEnvironment) ← Native.exportUses p
+   let workers := CallBounds.plan p
+diff --git a/core/Vive/Values/Native/HostABI.lean b/core/Vive/Values/Native/HostABI.lean
+index bdb03d38e8e3cbbdcfded1e8a8c2ea79474f99cd..56384b0ae1e2dbc68a116255c1d1bb729d5fee67 100644
+--- a/core/Vive/Values/Native/HostABI.lean
++++ b/core/Vive/Values/Native/HostABI.lean
+@@ -47,9 +47,19 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+   let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
+   let viewRange := fun (s : Slot) i => "p" ++ toString i ++ ", " ++
+     (if s.ty == .span then "b" else "n") ++ toString i
++  let viewGuards := fun (outRanges : List String) => Id.run do
++    let checks := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
++      let r := viewRange s i
++      let bounds := invalid r :: outRanges.map (overlaps r)
++      reject (String.intercalate " || " bounds) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
++    if fixedReads && minimum.isNone then
++      if let [(arg, i)] := views then
++        if arg.ty == .span then
++          return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
++    return checks
+   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
+     rows.foldl (fun n row => n + results.length + row.2.length) 0
+-  if views.length ≥ 2 && pairs > views.length + results.length then
++  if views.length ≥ 2 && pairs ≥ views.length + results.length then
+     let rangeName := fun name => "range_" ++ name
+     let openRange := fun name extent =>
+       let r := rangeName name
+@@ -61,17 +71,10 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+     let checks := resultRows.flatMap (fun (name, rest) => rest.map (checkPair name)) ++
+       rows.flatMap fun ((_, i), rest) =>
+         (results.map (checkPair (viewName i))) ++ rest.map fun (_, j) => checkPair (viewName i) (viewName j)
+-    return spanSizes ++ ranges ++ checks
+-  let viewGuards := fun (outRanges : List String) => Id.run do
+-    let checks := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
+-      let r := viewRange s i
+-      let bounds := invalid r :: outRanges.map (overlaps r)
+-      reject (String.intercalate " || " bounds) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
+-    if fixedReads && minimum.isNone then
+-      if let [(arg, i)] := views then
+-        if arg.ty == .span then
+-          return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
+-    return checks
++    let cached := spanSizes ++ ranges ++ checks
++    if pairs > views.length + results.length then return cached
++    let direct := guards ++ viewGuards (results.map wordRange)
++    return ["#if " ++ Target.clangX86Optimized] ++ cached ++ ["#else"] ++ direct ++ ["#endif"]
+   let separate := guards ++ viewGuards (results.map wordRange)
+   let [_] := views | return separate
+   if results.length < 3 then return separate
+diff --git a/core/Vive/Values/Native/Target.lean b/core/Vive/Values/Native/Target.lean
+index 32b839bf13feec26fddb860f77a2156da19fb488..44652bfcc6292fb0e65d7d6068b9aa2ffbaf327c 100644
+--- a/core/Vive/Values/Native/Target.lean
++++ b/core/Vive/Values/Native/Target.lean
+@@ -1,8 +1,10 @@
+ /-! Target conditions used in the generated C preprocessor guards. -/
+ namespace Vive.Values.Native.Target
+ 
+-def clangX86Speed :=
+-  "defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
++def clangX86Optimized :=
++  "defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__)"
++
++def clangX86Speed := clangX86Optimized ++ " && !defined(__OPTIMIZE_SIZE__)"
+ 
+ def gccX86Speed :=
+   "defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && UINTPTR_MAX == UINT64_MAX && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+diff --git a/core/Vive/Values/Optimize/EqualFields.lean b/core/Vive/Values/Optimize/EqualFields.lean
+index d6f012540404569352dd7d859fe8ee375fcf46cf..ee26e65cef4378e7b6add56529e2e9e2dca0c18c 100644
+--- a/core/Vive/Values/Optimize/EqualFields.lean
++++ b/core/Vive/Values/Optimize/EqualFields.lean
+@@ -26,7 +26,7 @@ inductive Test (p : CheckedProc) (pc a b finish : Nat) where
+       (first : p.code[pc]? = some (.step (.cmp .lt (.reg x) (.reg y)) less next))
+       (second : p.code[next]? = some (.step (.cmp .lt (.reg y) (.reg x)) greater finish))
+ 
+-private def test? (p : CheckedProc) (pc a b : Nat) : Option ((finish : Nat) × Test p pc a b finish) :=
++def test? (p : CheckedProc) (pc a b : Nat) : Option ((finish : Nat) × Test p pc a b finish) :=
+   match first : p.code[pc]? with
+   | some (.step (.cmp .eq (.reg x) (.reg y)) yes no) =>
+     if h : Pair x y a b then some ⟨yes,.equal x y no h first⟩ else none
+@@ -44,7 +44,7 @@ inductive Guard (p : CheckedProc) (pc index : Nat) (limit : Arg) (body : Nat) wh
+   | below (other : Nat) (hit : p.code[pc]? = some (.step (.cmp .lt (.reg index) limit) body other))
+   | unlessEqual (other : Nat) (hit : p.code[pc]? = some (.step (.cmp .eq (.reg index) limit) other body))
+ 
+-private def guard? (p : CheckedProc) (pc index : Nat) :
++def guard? (p : CheckedProc) (pc index : Nat) :
+     Option ((cap : Arg) × (body : Nat) × Guard p pc index cap body) :=
+   match hit : p.code[pc]? with
+   | some (.step (.cmp .lt (.reg i) cap) body other) =>
+@@ -80,7 +80,7 @@ structure Reads (p : CheckedProc) (pc : Nat) where
+   indexStable : a ≠ index
+   rightStable : a ≠ right
+ 
+-private def reads? (p : CheckedProc) (pc : Nat) : Option (Reads p pc) :=
++def reads? (p : CheckedProc) (pc : Nat) : Option (Reads p pc) :=
+   match first : p.code[pc]? with
+   | some (.step (.byteLoad a left (.reg index) .u8) next firstNo) =>
+     match second : p.code[next]? with
+@@ -156,7 +156,7 @@ inductive LiteralExit (p : CheckedProc) : Nat → Type where
+   | set (hit : p.code[pc]? = some (.step (.set dst (.lit word)) next no))
+       (rest : LiteralExit p next) : LiteralExit p pc
+ 
+-private def literalExit? (p : CheckedProc) (pc : Nat) : Nat → Option (LiteralExit p pc)
++def literalExit? (p : CheckedProc) (pc : Nat) : Nat → Option (LiteralExit p pc)
+   | 0 => none
+   | n+1 =>
+     match hit : p.code[pc]? with
+diff --git a/core/Vive/Values/Optimize/FieldCompare.lean b/core/Vive/Values/Optimize/FieldCompare.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e4110aa100df594e7c00620b75c3d309c02b7a6
+--- /dev/null
++++ b/core/Vive/Values/Optimize/FieldCompare.lean
+@@ -0,0 +1,124 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Optimize.EqualFields
++import Vive.Values.Optimize.WideCopy
++
++namespace Vive.Values.FieldCompare
++
++/-- A comparison either chooses its two exits directly or tests the loaded
++    words after an unequal branch shared by both orders. -/
++inductive Routes (p : CheckedProc) (a b : Nat) (exits : EqualFields.OrderExits) : Nat → Nat → Prop where
++  | direct : Routes p a b exits exits.less exits.greater
++  | lessFirst (same : exits.less = exits.greater)
++      (hit : p.code[exits.less]? = some (.step (.cmp .lt (.reg a) (.reg b)) less greater)) :
++      Routes p a b exits less greater
++  | greaterFirst (same : exits.less = exits.greater)
++      (hit : p.code[exits.less]? = some (.step (.cmp .lt (.reg b) (.reg a)) greater less)) :
++      Routes p a b exits less greater
++
++private def routes (p : CheckedProc) (a b : Nat) (e : EqualFields.OrderExits) :
++    (lo : Nat) × {hi : Nat // Routes p a b e lo hi} :=
++  let direct : (lo : Nat) × {hi : Nat // Routes p a b e lo hi} := ⟨e.less,e.greater,.direct⟩
++  if same : e.less = e.greater then
++    match h : p.code[e.less]? with
++    | some (.step (.cmp .lt (.reg x) (.reg y)) yes no) =>
++      if hxy : x = a ∧ y = b then ⟨yes,no,.lessFirst same (by simpa only [hxy.1,hxy.2] using h)⟩
++      else if hyx : x = b ∧ y = a then ⟨no,yes,.greaterFirst same (by simpa only [hyx.1,hyx.2] using h)⟩
++      else direct
++    | _ => direct
++  else direct
++
++structure Loop (p : CheckedProc) (head : Nat) where
++  left : Nat
++  right : Nat
++  cursor : Nat
++  room : Nat
++  a : Nat
++  b : Nat
++  limit : Arg
++  layout : ByteLayout
++  latch : Nat
++  finish : Nat
++  less : Nat
++  greater : Nat
++  distinct : [cursor,room,a,b].Nodup
++  stable : left ∉ [cursor,room,a,b] ∧ right ∉ [cursor,room,a,b] ∧
++    limit ∉ [.reg cursor,.reg room,.reg a,.reg b]
++  locals : ∀ k ∈ [cursor,room,a,b], p.decl.args.length ≤ k
++  addressOrder : less = greater ∨ layout.bigEndian = true
++  onLess : EqualFields.LiteralExit p less
++  onGreater : EqualFields.LiteralExit p greater
++  steps : ∃ width gate no body second compare inc leftNo rightNo bumpNo,
++    width.toNat = layout.bytes ∧ 1 < layout.bytes ∧
++    p.code[head]? = some (.step (.bin .sub room limit (.reg cursor)) gate no) ∧
++    WideCopy.Gate p gate room width body finish ∧
++    p.code[body]? = some (.step (.byteLoad a left (.reg cursor) layout) second leftNo) ∧
++    p.code[second]? = some (.step (.byteLoad b right (.reg cursor) layout) compare rightNo) ∧
++    (∃ test : EqualFields.Test p compare a b inc, Routes p a b test.exits less greater) ∧
++    WordUpdate.At p inc cursor width latch bumpNo ∧ p.code[latch]? = some (.jump head)
++
++def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
++  match entry : p.code[head]? with
++  | some (.step (.bin .sub room limit (.reg i)) gate no) =>
++    let ⟨w,body,finish,testRoom⟩ ← WideCopy.gate? p gate room
++    match getA : p.code[body]? with
++    | some (.step (.byteLoad a left (.reg j) layout) second leftNo) =>
++      match getB : p.code[second]? with
++      | some (.step (.byteLoad b right (.reg k) layout') cmp rightNo) =>
++        let ⟨inc,test⟩ ← EqualFields.test? p cmp a b
++        let ⟨less,greater,route⟩ := routes p a b test.exits
++        let bump ← WordUpdate.read? p inc
++        match back : p.code[bump.yes]? with
++        | some (.jump target) =>
++          if h : j = i ∧ k = i ∧ (layout' == layout) = true ∧ w.toNat = layout.bytes ∧
++              1 < layout.bytes ∧ bump.slot = i ∧ bump.delta = w ∧ target = head ∧
++              [i,room,a,b].Nodup ∧ left ∉ [i,room,a,b] ∧ right ∉ [i,room,a,b] ∧
++              limit ∉ [.reg i,.reg room,.reg a,.reg b] ∧
++              (∀ s ∈ [i,room,a,b], p.decl.args.length ≤ s) ∧ (less = greater ∨ layout.bigEndian = true) then
++            let onLess ← EqualFields.literalExit? p less p.code.size
++            let onGreater ← EqualFields.literalExit? p greater p.code.size
++            let ⟨jEq,kEq,layoutSame,width,wide,slot,delta,targetEq,distinct,ls,rs,bound,locals,order⟩ := h
++            have same : layout' = layout := by cases layout' <;> cases layout <;> first | rfl | cases layoutSame
++            return ⟨left,right,i,room,a,b,limit,layout,bump.yes,finish,less,greater,distinct,⟨ls,rs,bound⟩,
++              locals,order,onLess,onGreater,by
++                exact ⟨w,gate,no,body,second,cmp,inc,leftNo,rightNo,bump.no,width,wide,entry,testRoom,
++                  jEq ▸ getA,kEq ▸ same ▸ getB,⟨test,route⟩,slot ▸ delta ▸ bump.atPC,targetEq ▸ back⟩⟩
++          else none
++        | _ => none
++      | _ => none
++    | _ => none
++  | _ => none
++
++/-- A checked byte tail continues with the same inputs, working words and
++    ordering exits. Its normal exit may inspect the final byte or remainder. -/
++structure Tail (l : Loop p head) where
++  cap : Arg
++  body : Nat
++  guard : EqualFields.Guard p l.finish l.cursor cap body
++  reads : EqualFields.Reads p body
++  same : cap = l.limit ∧ reads.left = l.left ∧ reads.right = l.right ∧ reads.index = l.cursor ∧
++    reads.a = l.a ∧ reads.b = l.b
++  inc : Nat
++  test : EqualFields.Test p reads.compare reads.a reads.b inc
++  order : Routes p reads.a reads.b test.exits l.less l.greater
++  latch : Nat
++  bump : ∃ no, WordUpdate.At p inc l.cursor 1 latch no
++  back : p.code[latch]? = some (.jump l.finish)
++
++def Loop.tail? (l : Loop p head) : Option (Tail l) := do
++  let ⟨cap,body,guard⟩ ← EqualFields.guard? p l.finish l.cursor
++  let r ← EqualFields.reads? p body
++  let ⟨inc,test⟩ ← EqualFields.test? p r.compare r.a r.b
++  let ⟨lo,hi,order⟩ := routes p r.a r.b test.exits
++  let bump ← WordUpdate.read? p inc
++  match back : p.code[bump.yes]? with
++  | some (.jump pc) =>
++    if h : cap = l.limit ∧ r.left = l.left ∧ r.right = l.right ∧ r.index = l.cursor ∧
++        r.a = l.a ∧ r.b = l.b ∧ lo = l.less ∧ hi = l.greater ∧ bump.slot = l.cursor ∧
++        bump.delta = 1 ∧ pc = l.finish then
++      let ⟨limit,left,right,i,a,b,less,greater,slot,one,finish⟩ := h
++      return ⟨cap,body,guard,r,⟨limit,left,right,i,a,b⟩,inc,test,less ▸ greater ▸ order,bump.yes,
++        ⟨bump.no,slot ▸ one ▸ bump.atPC⟩,finish ▸ back⟩
++    else none
++  | _ => none
++
++end Vive.Values.FieldCompare
+diff --git a/core/Vive/Values/Optimize/SegmentedCopy.lean b/core/Vive/Values/Optimize/SegmentedCopy.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..d58e2c7bc2544c01f284d49aabedc9bbc810cdf7
+--- /dev/null
++++ b/core/Vive/Values/Optimize/SegmentedCopy.lean
+@@ -0,0 +1,102 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Optimize.WordUpdate
++
++namespace Vive.Values.SegmentedCopy
++
++def minCount : UInt64 := 8
++
++private def canBatch : Arg → Bool
++  | .lit n => minCount ≤ n
++  | .reg _ => true
++
++private def stable (bound : Arg) (i j tmp : Nat) : Prop :=
++  bound ≠ .reg i ∧ bound ≠ .reg j ∧ bound ≠ .reg tmp
++
++private instance (bound : Arg) (i j tmp : Nat) : Decidable (stable bound i j tmp) :=
++  inferInstanceAs (Decidable (_ ∧ _ ∧ _))
++
++/-- A copy either repeats directly or checks a destination boundary after
++    committing the byte. An unconditional backedge has no additional exit. -/
++inductive Latch (p : CheckedProc) (pc written head : Nat) : Arg → Nat → Type where
++  | test {bound full} (atPC : p.code[pc]? = some (.step (.cmp .lt (.reg written) bound) head full)) :
++      Latch p pc written head bound full
++  | back (atPC : p.code[pc]? = some (.jump head)) : Latch p pc written head (.lit 0xffffffffffffffff) head
++
++def Latch.limit? : Latch p pc written head bound full → Option Arg
++  | .test _ => some bound
++  | .back _ => none
++
++private def latch? (p : CheckedProc) (pc written head : Nat) :
++    Option ((bound : Arg) × (full : Nat) × Latch p pc written head bound full) :=
++  match hit : p.code[pc]? with
++  | some (.step (.cmp .lt (.reg atWritten) bound) back full) =>
++    if h : atWritten = written ∧ back = head then
++      some ⟨bound,full,.test (by simpa [h.1,h.2] using hit)⟩
++    else none
++  | some (.jump back) =>
++    if h : back = head then some ⟨_,_,.back (by simpa [h] using hit)⟩ else none
++  | _ => none
++
++/-- The entry, both field operations, cursor updates and latch are checked
++    instructions reached through the original successors. -/
++structure Loop (p : CheckedProc) (head : Nat) where
++  src : Nat
++  dst : Nat
++  read : Nat
++  written : Nat
++  byte : Nat
++  limit : Arg
++  boundary : Arg
++  load : Nat
++  latch : Nat
++  finish : Nat
++  full : Nat
++  independent : read ≠ written ∧ read ≠ byte ∧ written ≠ byte
++  sourceStable : read ≠ src ∧ written ≠ src ∧ byte ≠ src
++  destStable : read ≠ dst ∧ written ≠ dst ∧ byte ≠ dst
++  limits : stable limit read written byte ∧ stable boundary read written byte
++  entry : p.code[head]? = some (.step (.cmp .lt (.reg read) limit) load finish)
++  tail : Latch p latch written head boundary full
++  steps : ∃ store bump bump' loadNo storeNo first second no no',
++    p.code[load]? = some (.step (.byteLoad byte src (.reg read) .u8) store loadNo) ∧
++    p.code[store]? = some (.step (.byteStore dst (.reg written) (.reg byte) .u8) bump storeNo) ∧
++    WordUpdate.At p bump first 1 bump' no ∧ WordUpdate.At p bump' second 1 latch no' ∧
++    ((first = read ∧ second = written) ∨ (first = written ∧ second = read))
++
++def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
++  match entry : p.code[head]? with
++  | some (.step (.cmp .lt (.reg i) limit) load finish) =>
++    match fetch : p.code[load]? with
++    | some (.step (.byteLoad byte src (.reg atRead) .u8) store loadNo) =>
++      match put : p.code[store]? with
++      | some (.step (.byteStore dst (.reg j) (.reg value) .u8) bump storeNo) =>
++        let a ← WordUpdate.read? p bump
++        let b ← WordUpdate.read? p a.yes
++        let ⟨boundary,full,tail⟩ ← latch? p b.yes j head
++        guard (canBatch limit && canBatch boundary)
++        -- An argument cursor in one view can carry a dependence through earlier writes.
++        -- Keep the existing checked vector loop for argument cursors in distinct views.
++        let arity := p.decl.args.length
++        guard (src == dst || (arity ≤ i && arity ≤ j && arity ≤ byte))
++        if facts : (atRead = i ∧ value = byte) ∧ (a.delta = 1 ∧ b.delta = 1) ∧
++            ((a.slot = i ∧ b.slot = j) ∨ (a.slot = j ∧ b.slot = i)) ∧
++            (i ≠ j ∧ i ≠ byte ∧ j ≠ byte) ∧
++            (i ≠ src ∧ j ≠ src ∧ byte ≠ src) ∧ (i ≠ dst ∧ j ≠ dst ∧ byte ≠ dst) ∧
++            (stable limit i j byte ∧ stable boundary i j byte) then
++          let ⟨align,unit,order,separate,sourceStable,destStable,limits⟩ := facts
++          return ⟨src,dst,i,j,byte,limit,boundary,load,b.yes,finish,full,separate,sourceStable,destStable,limits,entry,tail,by
++            obtain ⟨rfl,rfl⟩ := align
++            exact ⟨store,bump,a.yes,loadNo,storeNo,a.slot,b.slot,a.no,b.no,
++              fetch,put,unit.1 ▸ a.atPC,unit.2 ▸ b.atPC,order⟩⟩
++        else none
++      | _ => none
++    | _ => none
++  | _ => none
++
++def shortRoot (p : CheckedProc) : Bool :=
++  p.code.size ≤ 32 && (List.range p.code.size).any fun head => (find? p head).isSome
++
++def shortLeaf (p : CheckedProc) : Bool :=
++  shortRoot p && !p.code.any (fun ins => match ins with | .step (.call ..) .. => true | _ => false)
++
++end Vive.Values.SegmentedCopy
+diff --git a/core/Vive/Values/Optimize/ShiftRuns.lean b/core/Vive/Values/Optimize/ShiftRuns.lean
+index 194b69352a3e0c1f65341ce05c2cafd3a61aecaf..ee183cd25b34893aa3f88c9cde52e6ef7fbb3c2f 100644
+--- a/core/Vive/Values/Optimize/ShiftRuns.lean
++++ b/core/Vive/Values/Optimize/ShiftRuns.lean
+@@ -26,48 +26,80 @@ private theorem nat_count (x : UInt64) : 64 - (BitEnd.count .high x).toNat = wid
+     simp [BitEnd.count, z, width, nz, Nat.mod_eq_of_lt fit]
+     omega
+ 
+-private def half (x : UInt64) := Bin.shr.eval x 1
+-
+-private theorem half_nat (x : UInt64) : (half x).toNat = x.toNat / 2 := by
+-  simp [half, Bin.eval, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+-
+-/-- The scalar recurrence of the two checked operations, including unsigned
+-    accumulator wrap. Its only terminal word is zero. -/
+-inductive Counted (increment : UInt64) : UInt64 → UInt64 → UInt64 → Prop where
+-  | zero (a) : Counted increment 0 a a
+-  | step (nonzero : x ≠ 0) (tail : Counted increment (half x) (a + increment) out) :
+-      Counted increment x a out
+-
+-def total (x a increment : UInt64) := a + (64 - (BitEnd.high.count x)) * increment
+-
+-private theorem total_width (x a d : UInt64) :
+-    total x a d = a + (width x.toNat).toUInt64 * d := by
+-  have bound := BitEnd.count_le .high x
+-  have bits := nat_count x
+-  have diff : (64 : UInt64) - BitEnd.high.count x = (width x.toNat).toUInt64 := by
+-    apply UInt64.toNat_inj.mp
+-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr bound)]
+-    change 64 - (BitEnd.high.count x).toNat = width x.toNat % 2^64
+-    rw [Nat.mod_eq_of_lt (by omega : width x.toNat < 2^64)]
+-    exact bits
+-  simp only [total, diff]
+-
+-theorem counted_total (x a increment : UInt64) : Counted increment x a (total x a increment) := by
++def shiftBits (amount : UInt64) := amount.toNat % 64
++
++private def down (x amount : UInt64) := Bin.shr.eval x amount
++
++private theorem down_nat (x amount : UInt64) : (down x amount).toNat = x.toNat / 2^(shiftBits amount) := by
++  simp [down,shiftBits,Bin.eval,UInt64.toNat_shiftRight,Nat.shiftRight_eq_div_pow]
++
++private theorem width_div (n k : Nat) : width (n / 2^k) = width n - k := by
++  induction k with
++  | zero => simp
++  | succ k ih =>
++    rw [Nat.pow_succ,← Nat.div_div_eq_div_mul]
++    by_cases zero : n / 2^k = 0
++    · rw [zero] at ih ⊢
++      simp [width] at ih ⊢
++      omega
++    · have one := width_step (n / 2^k) zero
++      omega
++
++private def groups (bits step : Nat) := if bits = 0 then 0 else (bits-1)/step + 1
++
++private theorem groups_step (active : 0 < bits) (positive : 0 < step) :
++    groups bits step = groups (bits-step) step + 1 := by
++  by_cases last : bits ≤ step
++  · simp [groups,Nat.ne_of_gt active,Nat.sub_eq_zero_of_le last,Nat.div_eq_of_lt (by omega : bits-1 < step)]
++  · have split : bits-1 = (bits-step-1)+step := by omega
++    simp only [groups,if_neg (Nat.ne_of_gt active),if_neg (by omega : bits-step ≠ 0)]
++    rw [split,Nat.add_div_right _ positive]
++
++/-- For a nonzero word, grouping its significant bits gives exactly the
++    unsigned machine expression emitted for a constant shift count. -/
++theorem group_count (x amount : UInt64) (nonzero : x ≠ 0) :
++    (63 - BitEnd.high.count x) / (amount % 64) + 1 =
++      (groups (width x.toNat) (shiftBits amount)).toUInt64 := by
++  have nz : x.toNat ≠ 0 := fun eq => nonzero (UInt64.toNat_inj.mp eq)
++  have pos : 0 < width x.toNat := by simp [width,nz]
++  have count := nat_count x
++  have cap : (BitEnd.high.count x).toNat ≤ 63 := by omega
++  have below : BitEnd.high.count x ≤ (63 : UInt64) := UInt64.le_iff_toNat_le.mpr cap
++  have bits : width x.toNat - 1 = 63 - (BitEnd.high.count x).toNat := by omega
++  apply UInt64.toNat_inj.mp
++  simp only [UInt64.toNat_add,UInt64.toNat_div,UInt64.toNat_sub_of_le _ _ below,UInt64.toNat_mod,
++    UInt64.reduceToNat,groups,if_neg (Nat.ne_of_gt pos),shiftBits,bits,UInt64.toNat_ofNat']
++
++/-- Each scalar lap shifts by the checked nonzero amount and adds the increment
++    modulo 2^64. A zero word exits without touching the accumulator. -/
++inductive Counted (amount increment : UInt64) : UInt64 → UInt64 → UInt64 → Prop where
++  | zero (a) : Counted amount increment 0 a a
++  | step (nonzero : x ≠ 0) (tail : Counted amount increment (down x amount) (a + increment) out) :
++      Counted amount increment x a out
++
++def total (x a increment amount : UInt64) := a + (groups (width x.toNat) (shiftBits amount)).toUInt64 * increment
++
++theorem counted_total (x a increment amount : UInt64) (positive : 0 < shiftBits amount) :
++    Counted amount increment x a (total x a increment amount) := by
+   generalize n_eq : x.toNat = n
+   induction n using Nat.strongRecOn generalizing x a with
+   | ind n ih =>
+     by_cases z : x = 0
+-    · subst x; simpa [total, BitEnd.count] using (Counted.zero (increment := increment) a)
++    · subst x; simpa [total,width,groups] using (Counted.zero (amount := amount) (increment := increment) a)
+     · have pos : n ≠ 0 := fun hz => z (UInt64.toNat_inj.mp (n_eq.trans hz))
+-      have hs := width_step n pos
+-      have less : n / 2 < n := Nat.div_lt_self (by omega) (by decide)
+-      have hn : (half x).toNat = n / 2 := by rw [half_nat,n_eq]
+-      have more := Counted.step z (ih (n/2) less (half x) (a + increment) hn)
+-      rw [total_width, hn] at more
+-      rw [total_width, n_eq, hs]
++      have widthPos : 0 < width n := by simp [width,pos]
++      have divisor : 1 < 2^(shiftBits amount) := by
++        exact Nat.pow_le_pow_right Nat.zero_lt_two (show 1 ≤ shiftBits amount from positive)
++      have less : n / 2^(shiftBits amount) < n := Nat.div_lt_self (by omega) divisor
++      have hn : (down x amount).toNat = n / 2^(shiftBits amount) := by rw [down_nat,n_eq]
++      have more := Counted.step z (ih _ less (down x amount) (a + increment) hn)
++      have counted := groups_step widthPos positive
++      rw [← width_div] at counted
++      simp only [total,hn] at more
++      rw [total,n_eq,counted]
+       have commute (i j k : UInt64) : i + (j + k) = j + (i + k) := by
+-        rw [← UInt64.add_assoc, UInt64.add_comm i j, UInt64.add_assoc]
+-      simpa [UInt64.ofNat_add, UInt64.add_mul, UInt64.add_assoc, UInt64.add_comm, commute] using more
++        rw [← UInt64.add_assoc,UInt64.add_comm i j,UInt64.add_assoc]
++      simpa [UInt64.ofNat_add,UInt64.add_mul,UInt64.add_assoc,UInt64.add_comm,commute] using more
+ 
+ private def Edge (p : CheckedProc) (pc target : Nat) :=
+   pc = target ∨ p.code[pc]? = some (.jump target)
+@@ -104,6 +136,8 @@ structure Loop (p : CheckedProc) (head : Nat) where
+   word : Nat
+   accumulator : Nat
+   increment : UInt64
++  amount : UInt64
++  positive : 0 < shiftBits amount
+   finish : Nat
+   first : Nat
+   shiftPC : Nat
+@@ -114,7 +148,7 @@ structure Loop (p : CheckedProc) (head : Nat) where
+   bumpNo : Nat
+   distinct : word ≠ accumulator
+   test : p.code[head]? = some (.step (.cmp .eq (.reg word) (.lit 0)) finish first)
+-  shift : p.code[shiftPC]? = some (.step (.bin .shr word (.reg word) (.lit 1)) afterShift shiftNo)
++  shift : p.code[shiftPC]? = some (.step (.bin .shr word (.reg word) (.lit amount)) afterShift shiftNo)
+   bump : p.code[bumpPC]? = some (.step (.bin .add accumulator (.reg accumulator) (.lit increment)) afterBump bumpNo)
+   path : Path p head first shiftPC bumpPC afterShift afterBump
+ 
+@@ -131,14 +165,15 @@ def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) :=
+       let (shiftPC,bumpPC) ← pair? p first
+       match shift : p.code[shiftPC]? with
+       | some (.step (.bin .shr dst (.reg src) (.lit k)) afterShift shiftNo) =>
+-        if hw : dst = x ∧ src = x ∧ k = 1 then
++        if hw : dst = x ∧ src = x ∧ 0 < shiftBits k then
+           match bump : p.code[bumpPC]? with
+           | some (.step (.bin .add a (.reg fromSlot) (.lit d)) afterBump bumpNo) =>
+             if ha : fromSlot = a ∧ x ≠ a then do
+               let path ← path? p head first shiftPC bumpPC afterShift afterBump
+               return { word := x, accumulator := a, increment := d, finish, first, shiftPC, bumpPC, afterShift, afterBump,
+                        shiftNo, bumpNo, distinct := ha.2, test := by simpa [hz] using t,
+-                       shift := by simpa [hw.1, hw.2.1, hw.2.2] using shift,
++                       amount := k, positive := hw.2.2,
++                       shift := by simpa [hw.1, hw.2.1] using shift,
+                        bump := by simpa [ha.1] using bump, path := path.down }
+             else none
+           | _ => none
+@@ -192,8 +227,8 @@ theorem history_zero (q : Loop p head) (mem : Memory) (read : readArg s (.reg q.
+ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
+     (hx : q.word < base.size) (ha : q.accumulator < base.size) (x a : UInt64)
+     (start : History prog policy p initial head (frame q base x a)) :
+-    History prog policy p initial q.finish (frame q base 0 (total x a q.increment)) := by
+-  have follow {w seed out} (n : Counted q.increment w seed out) :
++    History prog policy p initial q.finish (frame q base 0 (total x a q.increment q.amount)) := by
++  have follow {w seed out} (n : Counted q.amount q.increment w seed out) :
+       History prog policy p initial head (frame q base w seed) →
+       History prog policy p initial q.finish (frame q base 0 out) := by
+     induction n with
+@@ -211,10 +246,10 @@ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
+         rw [runOp, read_word q base hx]
+         simp [readArg,Cmp.eval,nz,pure,Except.pure,bind,Except.bind]
+       have shift (v b : UInt64) (atShift : History prog policy p initial q.shiftPC (frame q base v b)) :
+-          History prog policy p initial q.afterShift (frame q base (half v) b) := by
+-        apply History.op atShift q.shift (m := mem) (out := ⟨true,frame q base (half v) b,mem⟩)
++          History prog policy p initial q.afterShift (frame q base (down v q.amount) b) := by
++        apply History.op atShift q.shift (m := mem) (out := ⟨true,frame q base (down v q.amount) b,mem⟩)
+         rw [runOp, read_word q base hx]
+-        simp [readArg,half,pure,Except.pure,bind,Except.bind]
++        simp [readArg,down,pure,Except.pure,bind,Except.bind]
+         exact write_word q base v b _
+       have bump (v b : UInt64) (atBump : History prog policy p initial q.bumpPC (frame q base v b)) :
+           History prog policy p initial q.afterBump (frame q base v (b + q.increment)) := by
+@@ -229,6 +264,6 @@ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
+         exact follow_edge back (bump _ _ (follow_edge between (shift _ _ first)))
+       · rw [fst] at first
+         exact follow_edge back (shift _ _ (follow_edge between (bump _ _ first)))
+-  exact follow (counted_total x a q.increment) start
++  exact follow (counted_total x a q.increment q.amount q.positive) start
+ 
+ end Vive.Values.ShiftRuns
+diff --git a/core/Vive/Values/Optimize/WideCopy.lean b/core/Vive/Values/Optimize/WideCopy.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..9921126bcc58b5a8388f22e0cc67dee2b8326251
+--- /dev/null
++++ b/core/Vive/Values/Optimize/WideCopy.lean
+@@ -0,0 +1,82 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Optimize.WordUpdate
++
++namespace Vive.Values.WideCopy
++
++/-- Both spellings enter the field body when a whole field remains. -/
++inductive Gate (p : CheckedProc) (pc room : Nat) : UInt64 → Nat → Nat → Prop where
++  | enough (atPC : p.code[pc]? = some (.step (.cmp .le (.lit w) (.reg room)) body finish)) :
++      Gate p pc room w body finish
++  | short (atPC : p.code[pc]? = some (.step (.cmp .lt (.reg room) (.lit w)) finish body)) :
++      Gate p pc room w body finish
++
++def gate? (p : CheckedProc) (pc room : Nat) :
++    Option ((w : UInt64) × (body : Nat) × {finish : Nat // Gate p pc room w body finish}) :=
++  match hit : p.code[pc]? with
++  | some (.step (.cmp .le (.lit w) (.reg r)) body finish) =>
++    if h : r = room then some ⟨w,body,finish, .enough (h ▸ hit)⟩ else none
++  | some (.step (.cmp .lt (.reg r) (.lit w)) finish body) =>
++    if h : r = room then some ⟨w,body,finish, .short (h ▸ hit)⟩ else none
++  | _ => none
++
++/-- The two cursors advance by the width of the same loaded and stored layout.
++    The source, destination and limit survive every complete iteration. -/
++structure Loop (p : CheckedProc) (head : Nat) where
++  src : Nat
++  dst : Nat
++  read : Nat
++  written : Nat
++  field : Nat
++  room : Nat
++  limit : Arg
++  layout : ByteLayout
++  latch : Nat
++  finish : Nat
++  slots : [read,written,field,room].Nodup
++  stable : src ∉ [read,written,field,room] ∧ dst ∉ [read,written,field,room] ∧
++    limit ∉ [.reg read,.reg written,.reg field,.reg room]
++  steps : ∃ width test no body store bump bump' loadNo storeNo first second no' no'',
++    width.toNat = layout.bytes ∧ 1 < layout.bytes ∧
++    p.code[head]? = some (.step (.bin .sub room limit (.reg read)) test no) ∧
++    Gate p test room width body finish ∧
++    p.code[body]? = some (.step (.byteLoad field src (.reg read) layout) store loadNo) ∧
++    p.code[store]? = some (.step (.byteStore dst (.reg written) (.reg field) layout) bump storeNo) ∧
++    WordUpdate.At p bump first width bump' no' ∧ WordUpdate.At p bump' second width latch no'' ∧
++    ((first = read ∧ second = written) ∨ (first = written ∧ second = read)) ∧
++    p.code[latch]? = some (.jump head)
++
++private def jump? (p : CheckedProc) (pc : Nat) : Option {target : Nat // p.code[pc]? = some (.jump target)} :=
++  match p.code[pc]? with
++  | some (.jump target) => some ⟨target,rfl⟩
++  | _ => none
++
++def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
++  match entry : p.code[head]? with
++  | some (.step (.bin .sub room limit (.reg i)) test no) =>
++    let ⟨w,body,finish,gate⟩ ← gate? p test room
++    match fetch : p.code[body]? with
++    | some (.step (.byteLoad field src (.reg atRead) layout) store loadNo) =>
++      match put : p.code[store]? with
++      | some (.step (.byteStore dst (.reg j) (.reg value) writeLayout) bump storeNo) =>
++        let a ← WordUpdate.read? p bump
++        let b ← WordUpdate.read? p a.yes
++        let ⟨target,back⟩ ← jump? p b.yes
++        if facts : atRead = i ∧ value = field ∧ (writeLayout == layout) = true ∧
++            w.toNat = layout.bytes ∧ 1 < layout.bytes ∧ a.delta = w ∧ b.delta = w ∧
++            ((a.slot = i ∧ b.slot = j) ∨ (a.slot = j ∧ b.slot = i)) ∧
++            target = head ∧ [i,j,field,room].Nodup ∧
++            src ∉ [i,j,field,room] ∧ dst ∉ [i,j,field,room] ∧
++            limit ∉ [.reg i,.reg j,.reg field,.reg room] then
++          let ⟨readEq,valueEq,same,size,wide,stepA,stepB,order,targetEq,slots,stable⟩ := facts
++          have layoutEq : writeLayout = layout := by
++            cases writeLayout <;> cases layout <;> first | rfl | cases same
++          return ⟨src,dst,i,j,field,room,limit,layout,b.yes,finish,slots,stable,by
++            exact ⟨w,test,no,body,store,bump,a.yes,loadNo,storeNo,a.slot,b.slot,a.no,b.no,
++              size,wide,entry,gate,readEq ▸ fetch,valueEq ▸ layoutEq ▸ put,
++              stepA ▸ a.atPC,stepB ▸ b.atPC,order,targetEq ▸ back⟩⟩
++        else none
++      | _ => none
++    | _ => none
++  | _ => none
++
++end Vive.Values.WideCopy
+diff --git a/core/Vive/Values/PeriodicCopy.lean b/core/Vive/Values/PeriodicCopy.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..eec4155a26eae3e7983f083fb20f2de04492d718
+--- /dev/null
++++ b/core/Vive/Values/PeriodicCopy.lean
+@@ -0,0 +1,216 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.SegmentedCopyBounds
++
++namespace Vive.Values.SegmentedCopy
++open Reference CopyBytes
++
++private def pattern (data : ByteArray) (first period k : Nat) := data[first + k % period]!
++
++/-- A forward loop copying within the same view, with the destination one period
++    ahead, repeats the bytes that were between its two initial cursors. -/
++def periodicPrefix (m : Memory) (v : ByteView) (i period n : Nat) : Memory :=
++  let data := m.regions[v.region]!
++  let first := v.start+i
++  let bytes := writeBytes data (first+period) (pattern data first period) n
++  {m with regions := m.regions.set! v.region bytes}
++
++private theorem prefix_data (h : Backed m v) :
++    (periodicPrefix m v i period n).regions[v.region]! =
++    writeBytes m.regions[v.region]! (v.start+i+period)
++      (pattern m.regions[v.region]! (v.start+i) period) n := region_same _ h.region _
++
++/-- The next source load reads either the original seed or an earlier write
++    carrying the same seed byte. This also gives the live last-byte result. -/
++theorem periodic_read (h : Backed m v) (positive : 0 < period)
++    (room : i+period+k ≤ v.length) :
++    (periodicPrefix m v i period k).regions[v.region]![v.start+i+k]! =
++    pattern m.regions[v.region]! (v.start+i) period k := by
++  rw [prefix_data h,write_byte _ _ _ _ _ (by have := h.extent; omega)]
++  by_cases small : k < period
++  · have miss : ¬(v.start+i+period ≤ v.start+i+k ∧ v.start+i+k < v.start+i+period+k) := by omega
++    rw [if_neg miss]
++    simp [pattern,Nat.mod_eq_of_lt small]
++  · have hit : v.start+i+period ≤ v.start+i+k ∧ v.start+i+k < v.start+i+period+k := by omega
++    rw [if_pos hit,show v.start+i+k-(v.start+i+period) = k-period by omega]
++    simp only [pattern,← Nat.mod_eq_sub_mod (Nat.le_of_not_lt small)]
++
++/-- The whole memory after each scalar load/store is the periodic prefix,
++    including when source and destination are subranges of one allocation. -/
++theorem ordered_periodic (h : Backed m v) (positive : 0 < period)
++    (room : i+period+n ≤ v.length) :
++    ordered v v i (i+period) m n = periodicPrefix m v i period n := by
++  induction n with
++  | zero =>
++    have val := getElem!_pos m.regions v.region h.region
++    simp [ordered,periodicPrefix,writeBytes,val,Array.set!_eq_setIfInBounds,Array.setIfInBounds,h.region]
++  | succ k ih =>
++    rw [ordered,ih (by omega)]
++    have lane := lane_roundtrip v (periodicPrefix m v i period k) (i+k) 0 ByteLayout.u8 (by decide)
++    simp only [Nat.add_zero,← Nat.add_assoc] at lane
++    rw [periodic_read h positive (by omega)] at lane
++    simp only [RepeatedStores.writeField,ByteLayout.bytes,writeBytes,Nat.add_zero,lane,prefix_data h]
++    simp [periodicPrefix,writeBytes,Array.set!_eq_setIfInBounds,Nat.add_assoc]
++
++/-- At distance one, the source byte is unchanged and every store repeats it. -/
++theorem ordered_fill (h : Backed m v) (room : i+1+n ≤ v.length) :
++    ordered v v i (i+1) m n =
++      {m with regions := m.regions.set! v.region (writeBytes m.regions[v.region]! (v.start+i+1)
++        (fun _ => m.regions[v.region]![v.start+i]!) n)} := by
++  rw [ordered_periodic h (by decide) room]
++  have one : pattern m.regions[v.region]! (v.start+i) 1 = fun _ : Nat => m.regions[v.region]![v.start+i]! := by
++    funext k; simp [pattern,Nat.mod_one]
++  simp [periodicPrefix,one]
++
++/-- The initial copy is disjoint and initializes exactly one period. -/
++theorem periodic_seed :
++    copyField (window v i period) (window v (i+period) period) m 0 period =
++      periodicPrefix m v i period period := by
++  simp only [copyField,window,periodicPrefix,Nat.add_zero,← Nat.add_assoc]
++  congr 2
++  apply write_congr
++  intro k hk
++  simp [pattern,Nat.mod_eq_of_lt hk]
++
++/-- Copy up to the filled length from the completed destination prefix. The
++    two subranges are disjoint, and a full step doubles the number of periods. -/
++theorem periodic_extend (h : Backed m v) (multiple : filled % period = 0)
++    (width : take ≤ filled) (room : i+period+filled+take ≤ v.length) :
++    copyField (window v (i+period) take) (window v (i+period+filled) take)
++      (periodicPrefix m v i period filled) 0 take = periodicPrefix m v i period (filled+take) := by
++  let data := m.regions[v.region]!
++  let first := v.start+i
++  let f := pattern data first period
++  have copied (k : Nat) (hk : k < take) :
++      (periodicPrefix m v i period filled).regions[v.region]![first+period+k]! = f (filled+k) := by
++    rw [prefix_data h,write_byte _ _ _ _ _ (by have := h.extent; dsimp [first]; omega)]
++    have hit : v.start+i+period ≤ first+period+k ∧ first+period+k < v.start+i+period+filled := by
++      dsimp [first]; omega
++    rw [if_pos hit,show first+period+k-(v.start+i+period) = k by dsimp [first]; omega]
++    simp [f,pattern,first,data,Nat.add_mod,multiple]
++  have tail := write_congr (writeBytes data (first+period) f filled) copied (start := first+period+filled)
++  rw [write_append] at tail
++  simp only [prefix_data h] at tail
++  simp only [copyField,window,Nat.add_zero,← Nat.add_assoc,prefix_data h]
++  rw [tail]
++  simp [periodicPrefix,data,first,f,Array.set!_eq_setIfInBounds,Nat.add_assoc]
++
++/-- Copy from the completed destination prefix until the requested length
++    is filled. The final chunk may be shorter than the prefix. -/
++def doublePrefix (v : ByteView) (j filled : Nat) (positive : 0 < filled)
++    (m : Memory) (remaining : Nat) : Memory :=
++  if h : remaining = 0 then m else
++    let take := min filled remaining
++    let next := copyField (window v j take) (window v (j+filled) take) m 0 take
++    doublePrefix v j (filled+take) (by omega) next (remaining-take)
++termination_by remaining
++decreasing_by omega
++
++private theorem doublePrefix_eq (h : Backed m v) (positive : 0 < filled)
++    (multiple : filled % period = 0) (room : i+period+filled+remaining ≤ v.length) :
++    doublePrefix v (i+period) filled positive (periodicPrefix m v i period filled) remaining =
++      periodicPrefix m v i period (filled+remaining) := by
++  induction remaining using Nat.strongRecOn generalizing filled with
++  | ind remaining ih =>
++    by_cases empty : remaining = 0
++    · subst remaining; rw [doublePrefix]; simp
++    · rw [doublePrefix,dif_neg empty]
++      dsimp only
++      have extent : i+period+filled+min filled remaining ≤ v.length := by omega
++      rw [periodic_extend h multiple (Nat.min_le_left ..) extent]
++      by_cases last : remaining ≤ filled
++      · simp only [Nat.min_eq_right last,Nat.sub_self]
++        rw [doublePrefix]; simp
++      · have shorter : remaining-filled < remaining := by omega
++        simp only [Nat.min_eq_left (show filled ≤ remaining by omega)]
++        have twice : (filled+filled) % period = 0 := by simp [Nat.add_mod,multiple]
++        rw [ih (remaining-filled) shorter (by omega) twice (by omega)]
++        congr 1; omega
++
++/-- Seed once and double disjoint chunks. The final memory equals all the
++    original ordered scalar steps. -/
++theorem doublePrefix_ordered (h : Backed m v) (positive : 0 < period)
++    (overlap : period < n) (room : i+period+n ≤ v.length) :
++    doublePrefix v (i+period) period positive
++      (copyField (window v i period) (window v (i+period) period) m 0 period) (n-period) =
++      ordered v v i (i+period) m n := by
++  rw [periodic_seed,doublePrefix_eq h positive (Nat.mod_self period) (by omega),
++      ordered_periodic h positive room,show period+(n-period) = n by omega]
++
++theorem periodic_last (h : Backed m v) (positive : 0 < period) (nonempty : 0 < n)
++    (room : i+period+n ≤ v.length) :
++    (ordered v v i (i+period) m n).regions[v.region]![v.start+i+period+(n-1)]! =
++    (ordered v v i (i+period) m (n-1)).regions[v.region]![v.start+i+(n-1)]! := by
++  rw [ordered_periodic h positive room,ordered_periodic h positive (by omega),
++      periodic_read h positive (by omega),prefix_data h,write_byte _ _ _ _ _ (by have := h.extent; omega)]
++  rw [if_pos (by omega),show v.start+i+period+(n-1)-(v.start+i+period) = n-1 by omega]
++
++/-- A copy reads from the initialized prefix and writes directly after it.
++    Each step extends that prefix within the original byte allocation. -/
++inductive AppendCopies (v : ByteView) : Nat → Memory → Nat → Memory → Prop
++  | done : AppendCopies v at_ m at_ m
++  | copy {at_ m src take final out}
++      (initialized : src + take ≤ at_) (capacity : at_ + take ≤ v.length)
++      (rest : AppendCopies v (at_ + take)
++        (copyField (window v src take) (window v at_ take) m 0 take) final out) :
++      AppendCopies v at_ m final out
++
++/-- Every load of the scalar loop precedes the current initialized length.
++    The store at that length extends the prefix by one byte. -/
++theorem ordered_append_access {v : ByteView} (before : i < j) (room : j+n ≤ v.length) (step : k < n) :
++    i+k < j+k ∧ j+k < v.length := by omega
++
++private theorem doubling_appends (positive : 0 < filled)
++    (room : j+filled+remaining ≤ v.length) :
++    AppendCopies v (j+filled) m (j+filled+remaining)
++      (doublePrefix v j filled positive m remaining) := by
++  by_cases empty : remaining = 0
++  · subst remaining; rw [doublePrefix]; simpa using AppendCopies.done (v := v) (at_ := j+filled) (m := m)
++  · rw [doublePrefix,dif_neg empty]
++    dsimp only
++    let take := min filled remaining
++    have progress : 0 < take := by dsimp [take]; omega
++    have tail := doubling_appends (v := v) (j := j) (remaining := remaining-take) (m :=
++      copyField (window v j take) (window v (j+filled) take) m 0 take)
++      (filled := filled+take) (by omega) (by dsimp [take] at *; omega)
++    have finish : j+(filled+take)+(remaining-take) = j+filled+remaining := by dsimp [take]; omega
++    rw [finish] at tail
++    exact .copy (Nat.add_le_add_left (Nat.min_le_left filled remaining) j)
++      (by dsimp [take] at *; omega) (by simpa [Nat.add_assoc,take] using tail)
++termination_by remaining
++decreasing_by omega
++
++/-- A nonoverlapping append is one disjoint copy. A longer backreference
++    starts with a disjoint seed and reads only the newly initialized prefix. -/
++theorem ordered_appends (h : Backed m v) (positive : 0 < period)
++    (room : i+period+n ≤ v.length) :
++    AppendCopies v (i+period) m (i+period+n) (ordered v v i (i+period) m n) := by
++  by_cases short : n ≤ period
++  · have apart : Separated (window v i n) (window v (i+period) n) :=
++      Or.inr (Or.inl (by dsimp [window]; omega))
++    rw [ordered_prefix h h (by omega) room apart n (Nat.le_refl n)]
++    exact .copy (by omega) room .done
++  · rw [← doublePrefix_ordered h positive (by omega) room]
++    have tail := doubling_appends (v := v) (j := i+period) (filled := period)
++      (remaining := n-period) (m := copyField (window v i period) (window v (i+period) period) m 0 period)
++      positive (by omega)
++    rw [show i+period+period+(n-period) = i+period+n by omega] at tail
++    exact .copy (Nat.le_refl _) (by omega) tail
++
++/-- The published bytes depend only on the input prefix. Any initial contents
++    in spare capacity give the same initialized result. -/
++theorem ordered_append_agrees (left : Backed m₁ v) (right : Backed m₂ v)
++    (positive : 0 < period) (room : i+period+n ≤ v.length)
++    (same : ∀ k < i+period, m₁.regions[v.region]![v.start+k]! = m₂.regions[v.region]![v.start+k]!)
++    (within : k < i+period+n) :
++    (ordered v v i (i+period) m₁ n).regions[v.region]![v.start+k]! =
++      (ordered v v i (i+period) m₂ n).regions[v.region]![v.start+k]! := by
++  rw [ordered_periodic left positive room,ordered_periodic right positive room,prefix_data left,prefix_data right,
++      write_byte _ _ _ _ _ (by have := left.extent; omega),
++      write_byte _ _ _ _ _ (by have := right.extent; omega)]
++  split
++  · dsimp only [pattern]
++    have bound := Nat.mod_lt (v.start+k-(v.start+i+period)) positive
++    simpa [Nat.add_assoc] using same (i+(v.start+k-(v.start+i+period)) % period) (by omega)
++  · exact same k (by omega)
++
++end Vive.Values.SegmentedCopy
+diff --git a/core/Vive/Values/Proofs.lean b/core/Vive/Values/Proofs.lean
+index a83a5b6cee6ccdf18fb93086895811fa7910fc68..7b827213873e43b8b0cc292e6a8d3209c33c42ad 100644
+--- a/core/Vive/Values/Proofs.lean
++++ b/core/Vive/Values/Proofs.lean
+@@ -25,6 +25,9 @@ import Vive.Values.ByteInputsProof
+ import Vive.Values.LowWordBounds
+ import Vive.Values.StripLoopBounds
+ import Vive.Values.RepeatedStoreBounds
++import Vive.Values.PeriodicCopy
++import Vive.Values.WideCopyBounds
++import Vive.Values.FieldCompareExecution
+ import Vive.Values.IndexedFillBounds
+ import Vive.Values.LiteralBranchBounds
+ import Vive.Values.CursorClose
+diff --git a/core/Vive/Values/Rust.lean b/core/Vive/Values/Rust.lean
+index fd7bab39991567dde886f875ec09b69ac92a633d..f4d0fdb2b96ba934582bc0f4de3a8bd3d4c6fe4d 100644
+--- a/core/Vive/Values/Rust.lean
++++ b/core/Vive/Values/Rust.lean
+@@ -2,6 +2,7 @@ import Vive.RustControl
+ import Vive.Values.Tabulate
+ import Vive.Values.Optimize.LoadRunPlan
+ import Vive.Values.Optimize.EqualFields
++import Vive.Values.Optimize.FieldCompare
+ import Vive.Values.Optimize.ReadWindows
+ import Vive.Values.Optimize.TableScans
+ import Vive.Values.Optimize.CounterCycles
+@@ -39,6 +40,20 @@ private def decoded (layout : ByteLayout) : String :=
+     let order := if layout.bigEndian then "be" else "le"
+     s!"u64::from(u{layout.bytes*8}::from_{order}_bytes(*b))"
+ 
++/-- A recognized ordered span has equal-length, checked slices. For up to
++    sixteen bytes the first and last native words cover the entire interval. -/
++private def byteOrderHelper : String := String.intercalate "\n" <|
++  ["#[inline]", "fn vive_byte_order(left: &[u8], right: &[u8]) -> core::cmp::Ordering {",
++   "let n = left.len();", "if n > 16 { return left.cmp(right); }"] ++
++  ([8,4,2] : List Nat).flatMap (fun width =>
++    let word := s!"u{8*width}::from_be_bytes"
++    let read := fun (view span : String) => s!"{word}({view}[{span}].try_into().unwrap())"
++    let order := fun span => read "left" span ++ ".cmp(&" ++ read "right" span ++ ")"
++    [s!"if n >= {width} " ++ "{", "let head = " ++ order s!"..{width}" ++ ";",
++     s!"if head != core::cmp::Ordering::Equal || n == {width} " ++ "{ return head; }",
++     "return " ++ order s!"n-{width}.." ++ ";", "}"]) ++
++  ["left.first().cmp(&right.first())", "}"]
++
+ private def staticTable (name : String) (table : WordTable) : String :=
+   let rows := String.intercalate ", " (table.words.toList.map toString)
+   s!"static {name}: [u{table.width.bits}; {table.words.size}] = [{rows}];"
+@@ -91,6 +106,31 @@ private def equalSpan (edge : Nat → Nat → String) (plan : EqualFields.Plan p
+   (s!"let (first, end) = (v{r.index}, {arg plan.finish.limit});\n" ++ cmp ++ "\n" ++ scalar,
+     [same,mismatch])
+ 
++/-- A backed pair of borrowed slices can compare all complete fields at once.
++    Both views share the same checked interval, including a recognized byte tail. -/
++private def fieldSpan (edge : Nat → Nat → String) (l : FieldCompare.Loop p pc) (scalar : String) :
++    String × List Nat := Id.run do
++  let tail := l.tail?
++  let stop := tail.elim l.finish (·.guard.stop)
++  let width := toString l.layout.bytes
++  let endIndex := if tail.isSome then "limit" else "limit - rem"
++  let range := "first as usize..end as usize"
++  let cmp := if l.less == l.greater then
++    "if left != right { " ++ edge pc l.less ++ " }"
++  else "match vive_byte_order(left, right) { core::cmp::Ordering::Less => { " ++ edge pc l.less ++
++    " }, core::cmp::Ordering::Greater => { " ++ edge pc l.greater ++ " }, core::cmp::Ordering::Equal => {} }"
++  let words := s!"v{l.a} = value; v{l.b} = value;"
++  let lastField := s!"if let Some(b) = left.last_chunk::<{width}>()" ++
++    " { let value = " ++ decoded l.layout ++ "; " ++ words ++ " }"
++  let restore := if tail.isSome then "if rem != 0 { if let Some(&byte) = left.last() { let value = u64::from(byte); " ++
++    words ++ " } } else " ++ lastField else lastField
++  let code := s!"let (first, limit) = (v{l.cursor}, {arg l.limit});" ++
++    "\nif let Some(n) = limit.checked_sub(first) {\n" ++ s!"let rem = n % {width}; let end = {endIndex};" ++
++    s!"\nif let (Some(left), Some(right)) = (v{l.left}.get({range}), v{l.right}.get({range}))" ++
++    " {\n" ++ cmp ++ "\n" ++ restore ++ s!"\nv{l.cursor} = end; v{l.room} = rem; " ++
++    edge pc stop ++ "\n}\n}\n" ++ scalar
++  return (code, [l.less,l.greater,stop].eraseDups)
++
+ private def tuple (xs : List String) : String := match xs with
+   | [x] => x
+   | _ => "(" ++ String.intercalate ", " xs ++ ")"
+@@ -172,6 +212,7 @@ private def readWindow (edge : Nat → Nat → String) (workers : Workers)
+ private inductive Reference where
+   | worker (name : String)
+   | table (symbol : String)
++  | byteOrder
+   deriving BEq
+ 
+ private structure Block where
+@@ -206,6 +247,10 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
+       let (code,extra) ← readWindow edge workers pc window scalar
+       let uses := window.steps.filterMap fun | .invoke name .. => some (.worker name) | _ => none
+       return ⟨code,(window.shortRefusal.map (fun dst => [dst])).getD [yes,no] ++ extra,uses⟩
++    if let .bin .sub .. := op then
++      if let some fields := FieldCompare.find? p pc then
++        let (code,extra) := fieldSpan edge fields scalar
++        return ⟨code,yes :: extra,if fields.less == fields.greater then [] else [.byteOrder]⟩
+     let plan := match op with
+       | .cmp .lt (.reg _) _ => EqualFields.find? p pc yes
+       | .cmp .eq (.reg _) _ => EqualFields.find? p pc no
+@@ -303,8 +348,10 @@ def emit (program : Checked) (name : String) : Result String := do
+   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
+   let outputs ← root.decl.hostEntryResults
+   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
++  let preamble (uses : List Reference) := if uses.contains .byteOrder then header ++ "\n" ++ byteOrderHelper else header
+   unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
+-    return header ++ "\n" ++ (← definition program [] (.entry outputs) root).code
++    let source ← definition program [] (.entry outputs) root
++    return preamble source.uses ++ "\n" ++ source.code
+   let _ ← argumentTypes root.decl
+   let program ← lowerKeys program name
+   let scannedTables := program.procs.flatMap fun p =>
+@@ -341,6 +388,6 @@ def emit (program : Checked) (name : String) : Result String := do
+     if used.contains ref then
+       used := source.uses ++ used
+       code := source.code :: code
+-  return String.intercalate "\n" (header :: code)
++  return String.intercalate "\n" (preamble used :: code)
+ 
+ end Vive.Values.Rust
+diff --git a/core/Vive/Values/SegmentedCopyBounds.lean b/core/Vive/Values/SegmentedCopyBounds.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..e4325d1f29aaa4d50979ae7afdbc20f3287bb310
+--- /dev/null
++++ b/core/Vive/Values/SegmentedCopyBounds.lean
+@@ -0,0 +1,394 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Memory
++import Vive.Values.Optimize.SegmentedCopy
++import Vive.Values.CopyMemory
++import Vive.Values.RepeatedStoreBounds
++import Vive.Values.EqualFieldBounds
++import Vive.Values.WordUpdateBounds
++
++namespace Vive.Values.SegmentedCopy
++open Reference CopyBytes
++
++/-- A capacity-limited prefix either reaches a loop exit or leaves the next
++    original load/store at the end of its view. -/
++theorem covered_extent (input : i < limit) (output : j < boundary)
++    (src : i < srcLen) (dst : j < dstLen) :
++    let n := min (min (min (limit-i) (boundary-j)) (srcLen-i)) (dstLen-j)
++    0 < n ∧ i+n ≤ limit ∧ j+n ≤ boundary ∧ i+n ≤ srcLen ∧ j+n ≤ dstLen ∧
++      (i+n ≠ limit → j+n ≠ boundary → i+n = srcLen ∨ j+n = dstLen) := by
++  dsimp only
++  refine ⟨by omega,by omega,by omega,by omega,by omega,?_⟩
++  intro remaining room
++  omega
++
++/-- The dynamic separation check covers these two windows, even when their
++    larger descriptors refer to overlapping ranges of the same region. -/
++def window (v : ByteView) (i n : Nat) : ByteView := {v with start := v.start+i, length := n}
++
++/-- When both ranges fit one view, their word endpoints cannot wrap.
++    Comparing those endpoints gives exactly the separation needed by the bulk copy. -/
++theorem same_view_endpoints (view : ByteView) (i j n length : UInt64)
++    (input : i.toNat + n.toNat ≤ length.toNat) (output : j.toNat + n.toNat ≤ length.toNat) :
++    (i + n ≤ j ∨ j + n ≤ i) ↔ Separated (window view i.toNat n.toNat) (window view j.toNat n.toNat) := by
++  have top := UInt64.toNat_lt length
++  simp only [UInt64.le_iff_toNat_le, UInt64.toNat_add, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt input top),
++    Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt output top), Separated, window]
++  omega
++
++/-- The checked formal-loan premise supplies the reference separation used
++    by ordered_prefix and original_byte, including subviews of one region. -/
++theorem borrowed_windows {src dst : ByteView} (mode : Vive.Memory.Mode)
++    (loans : (Vive.Memory.Loan.mk ⟨src.region,src.start,src.length⟩ mode).compatible
++      ⟨⟨dst.region,dst.start,dst.length⟩,.write⟩)
++    (positive : 0 < n) (input : i+n ≤ src.length) (output : j+n ≤ dst.length) :
++    Separated (window src i n) (window dst j n) := by
++  have apart := loans.resolve_right (by simp)
++  change src.region ≠ dst.region ∨ src.length = 0 ∨ dst.length = 0 ∨
++    src.start+src.length ≤ dst.start ∨ dst.start+dst.length ≤ src.start at apart
++  simp only [Separated,window]
++  rcases apart with different | empty | empty | before | after <;> omega
++
++theorem window_backed (h : Backed m view) (inside : i+n ≤ view.length) :
++    Backed m (window view i n) :=
++  ⟨h.region, by have := h.extent; simp only [window]; omega⟩
++
++def ordered (src dst : ByteView) (i j : Nat) (m : Memory) : Nat → Memory
++  | 0 => m
++  | k+1 =>
++    let prior := ordered src dst i j m k
++    RepeatedStores.writeField dst prior (j+k) (src.wordAt prior (i+k) .u8) .u8
++
++private theorem array_self [Inhabited α] {a : Array α} (inside : k < a.size) :
++    a.set! k a[k]! = a := by
++  rw [getElem!_pos a k inside]
++  simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside]
++
++private theorem byte_self (b : ByteArray) (inside : k < b.size) : b.set! k b[k]! = b := by
++  rw [getElem!_pos b k inside]
++  cases b with | mk a =>
++    change ByteArray.mk (a.set! k (a[k]'inside)) = ByteArray.mk a
++    simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside]
++
++/-- When the two starting addresses coincide, each ordered store writes
++    back the byte just read. The last load still supplies the live word. -/
++theorem coincident_prefix (backed : Backed m dst) (same : src.region = dst.region)
++    (address : src.start+i = dst.start+j) (room : j+n ≤ dst.length) :
++    ordered src dst i j m n = m := by
++  induction n with
++  | zero => rfl
++  | succ k ih =>
++    rw [ordered,ih (by omega)]
++    have lane := lane_roundtrip src m (i+k) 0 ByteLayout.u8 (by decide)
++    simp only [Nat.add_zero] at lane
++    have loc : src.start+(i+k) = dst.start+(j+k) := by omega
++    have inside : dst.start+(j+k) < m.regions[dst.region]!.size := by
++      have := backed.extent
++      omega
++    simp only [RepeatedStores.writeField,writeBytes,ByteLayout.bytes,Nat.add_zero,lane,same,loc]
++    rw [byte_self _ inside,array_self backed.region]
++
++private theorem one_byte (src dst : ByteView) (i j n k : Nat) (m : Memory) :
++    RepeatedStores.writeField dst m (j+k) (src.wordAt m (i+k) .u8) .u8 =
++      copyField (window src i n) (window dst j n) m k 1 := by
++  have lane := lane_roundtrip src m (i+k) 0 ByteLayout.u8 (by decide)
++  simp only [RepeatedStores.writeField,copyField,writeBytes,ByteLayout.bytes,window,Nat.add_zero]
++  simp only [Nat.add_zero] at lane
++  rw [lane]
++  simp [Nat.add_assoc]
++
++/-- Sequential source loads and stores have the same memory effect as the
++    native copy of the entire prefix. Each scalar load observes prior writes. -/
++theorem ordered_prefix (hs : Backed m src) (hd : Backed m dst)
++    (srcRoom : i+n ≤ src.length) (dstRoom : j+n ≤ dst.length)
++    (apart : Separated (window src i n) (window dst j n)) (k : Nat) (hk : k ≤ n) :
++    ordered src dst i j m k = copyField (window src i n) (window dst j n) m 0 k := by
++  have sv := window_backed hs srcRoom
++  have dv := window_backed hd dstRoom
++  induction k with
++  | zero => exact (copy_empty dv).symm
++  | succ k ih =>
++    rw [ordered, one_byte (n := n), ih (by omega)]
++    simpa using copy_append (pos := 0) (n := k) (k := 1) sv dv apart
++      (by simpa [window] using hk) (by simpa [window] using hk)
++
++/-- The last committed scalar load is the original last source byte. This
++    also covers a live temporary read by either exit or by a later callback. -/
++theorem original_byte (hs : Backed m src) (hd : Backed m dst)
++    (srcRoom : i+n ≤ src.length) (dstRoom : j+n ≤ dst.length)
++    (apart : Separated (window src i n) (window dst j n)) (hk : k < n) :
++    (ordered src dst i j m k).regions[src.region]![src.start+i+k]! =
++      m.regions[src.region]![src.start+i+k]! := by
++  rw [ordered_prefix hs hd srcRoom dstRoom apart k (by omega)]
++  exact source_byte (pos := 0) (n := k) (j := k)
++    (window_backed hs srcRoom) (window_backed hd dstRoom) apart
++    (by simpa [window] using Nat.le_of_lt hk) (by simpa [window] using hk)
++
++open Reference.Machine
++
++private theorem consume {current next : Frame}
++    (step : advance program policy current stack m = .ok (.next next rest mem)) :
++    exec program policy (fuel+1) current stack m = exec program policy fuel next rest mem := by
++  simp only [exec,step,bind,Except.bind]
++
++private def putWord (s : Slots) (i : Nat) (w : UInt64) := s.set! i (some (.word w))
++
++private theorem get_put (inside : i < s.size) :
++    readArg (putWord s i w) (.reg i) = .ok w := by
++  simp [putWord, readArg, liveAt, Array.set!_eq_setIfInBounds,
++    Array.getElem?_setIfInBounds_self_of_lt inside, bind, Except.bind, pure, Except.pure]
++
++private theorem arg_kept {s : Slots} (away : a ≠ .reg i) :
++    readArg (putWord s i w) a = readArg s a := by
++  cases a with
++  | lit => rfl
++  | reg k =>
++    have diff : i ≠ k := by intro h; subst k; exact away rfl
++    simp [putWord,readArg,liveAt,Array.set!_eq_setIfInBounds,diff]
++
++private theorem view_kept {s : Slots} (away : i ≠ k) :
++    readByteView (putWord s i w) k = readByteView s k := by
++  simp [putWord,readByteView,liveAt,Array.set!_eq_setIfInBounds,away]
++
++private theorem bump (atPC : WordUpdate.At proc pc i 1 yes no) (index : readArg s (.reg i) = .ok x) :
++    advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,yes,putWord s i (x+1)⟩ stack m) := by
++  apply atPC.advance_eq
++  have one : readArg s (.lit 1) = .ok 1 := rfl
++  simp [runOp,index,one,putWord,Bin.eval,bind,Except.bind,pure,Except.pure]
++
++private theorem pair (a : WordUpdate.At proc pc i 1 next no) (b : WordUpdate.At proc next j 1 latch no')
++    (index : readArg s (.reg i) = .ok r) (written : readArg s (.reg j) = .ok w) (diff : i ≠ j) :
++    exec program policy (2+fuel) ⟨proc,pc,s⟩ stack m =
++      exec program policy fuel ⟨proc,latch,putWord (putWord s i (r+1)) j (w+1)⟩ stack m := by
++  have other := (arg_kept (w := r+1) (by simpa using Ne.symm diff : Arg.reg j ≠ .reg i)).trans written
++  rw [Nat.add_comm 2 fuel]
++  simp only [exec, bump a index, bump b other, bind, Except.bind]
++
++private theorem Latch.advance_eq (l : Latch p pc j head bound full)
++    (cursor : readArg s (.reg j) = .ok w) (edge : readArg s bound = .ok cap) :
++    advance program policy ⟨p,pc,s⟩ stack m =
++      .ok (.next ⟨p,if w < cap then head else full,s⟩ stack m) := by
++  cases l with
++  | test hit => simp [advance,hit,runOp,cursor,edge,Cmp.eval,bind,Except.bind,pure,Except.pure]
++  | back hit => simp [advance,hit,pure,Except.pure]
++
++/-- Execute one actual checked iteration, including either order of the unit
++    increments and the original latch. The loaded byte remains
++    live and the original stack, refusal edges and adjacent slots are preserved. -/
++theorem Loop.iteration (l : Loop proc head) {src dst : ByteView}
++    (ri : readArg s (.reg l.read) = .ok r) (wi : readArg s (.reg l.written) = .ok w)
++    (bound : readArg s l.limit = .ok stop) (edge : readArg s l.boundary = .ok cap)
++    (source : readByteView s l.src = .ok src) (dest : readByteView s l.dst = .ok dst)
++    (entered : r < stop) (input : r.toNat < src.length) (output : w.toNat < dst.length)
++    (temporary : l.byte < s.size) (cursor : l.written < s.size) :
++    let value := src.wordAt m r.toNat .u8
++    let slots := putWord (putWord (putWord s l.byte value) l.read (r+1)) l.written (w+1)
++    let mem := RepeatedStores.writeField dst m w.toNat value .u8
++    exec program policy (6+fuel) ⟨proc,head,s⟩ stack m =
++      exec program policy fuel ⟨proc,if w+1 < cap then head else l.full,slots⟩ stack mem := by
++  obtain ⟨store,first,second,loadNo,storeNo,i,j,no,no',fetch,write,a,b,order⟩ := l.steps
++  let value := src.wordAt m r.toNat .u8
++  let fetched := putWord s l.byte value
++  let updated := putWord (putWord fetched l.read (r+1)) l.written (w+1)
++  let mem := RepeatedStores.writeField dst m w.toNat value .u8
++  have a₀ : advance program policy ⟨proc,head,s⟩ stack m = .ok (.next ⟨proc,l.load,s⟩ stack m) := by
++    simp [advance,l.entry,runOp,ri,bound,Cmp.eval,entered,bind,Except.bind,pure,Except.pure]
++  have op := EqualFields.run_field (policy := policy) (dst := l.byte) (m := m) (layout := .u8)
++    source ri (by simpa [ByteLayout.bytes] using input)
++  have a₁ : advance program policy ⟨proc,l.load,s⟩ stack m = .ok (.next ⟨proc,store,fetched⟩ stack m) := by
++    simp [advance,fetch,op,fetched,putWord,value,bind,Except.bind,pure,Except.pure]
++  have r' : readArg fetched (.reg l.read) = .ok r :=
++    (arg_kept (by simpa using l.independent.2.1)).trans ri
++  have w' : readArg fetched (.reg l.written) = .ok w :=
++    (arg_kept (by simpa using l.independent.2.2)).trans wi
++  have away := l.destStable.2.2
++  have put := RepeatedStores.run_store_field (policy := policy) (m := m) (layout := .u8)
++    ((view_kept (w := value) away).trans dest) w' (get_put (w := value) temporary)
++    (by simpa [ByteLayout.bytes] using output) (value_fits ..)
++  have a₂ : advance program policy ⟨proc,store,fetched⟩ stack m = .ok (.next ⟨proc,first,fetched⟩ stack mem) := by
++    simp [advance,write,put,fetched,mem,bind,Except.bind,pure,Except.pure]
++  have moves : exec program policy (2+(fuel+1)) ⟨proc,first,fetched⟩ stack mem =
++      exec program policy (fuel+1) ⟨proc,l.latch,updated⟩ stack mem := by
++    rcases order with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
++    · exact pair a b r' w' l.independent.1
++    · have comm : putWord (putWord fetched l.written (w+1)) l.read (r+1) = updated := by
++        simp only [updated,putWord,Array.set!_eq_setIfInBounds]
++        exact Array.setIfInBounds_comm _ _ (Ne.symm l.independent.1)
++      rw [← comm]
++      exact pair a b w' r' (Ne.symm l.independent.1)
++  have current : readArg updated (.reg l.written) = .ok (w+1) := by
++    apply get_put
++    simpa [fetched,putWord,Array.set!_eq_setIfInBounds] using cursor
++  have stop' : readArg updated l.boundary = .ok cap := by
++    rw [show updated = putWord (putWord fetched l.read (r+1)) l.written (w+1) from rfl,
++      arg_kept l.limits.2.2.1, arg_kept l.limits.2.1]
++    exact (arg_kept l.limits.2.2.2).trans edge
++  have a₅ : advance program policy ⟨proc,l.latch,updated⟩ stack mem =
++      .ok (.next ⟨proc,if w+1 < cap then head else l.full,updated⟩ stack mem) := by
++    exact l.tail.advance_eq current stop'
++  change _ = exec program policy fuel ⟨proc,_,updated⟩ stack mem
++  rw [show 6+fuel = (2+(fuel+1))+1+1+1 by omega, consume a₀, consume a₁, consume a₂,
++    moves, consume a₅]
++
++private def after (l : Loop p head) (s : Slots) (r w byte : UInt64) :=
++  putWord (putWord (putWord s l.byte byte) l.read r) l.written w
++
++private theorem after_after (l : Loop p head) :
++    after l (after l s r w v) r' w' v' = after l s r' w' v' := by
++  apply Array.ext_getElem?
++  intro k
++  simp only [after,putWord,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,
++    Array.size_setIfInBounds]
++  by_cases written : l.written = k <;> by_cases read : l.read = k <;> by_cases byte : l.byte = k <;>
++    simp [written,read,byte]
++
++/-- A checked u8 load zero-extends the source byte to its word slot. -/
++theorem byte_at (v : ByteView) (m : Memory) (i : Nat) :
++    v.wordAt m i .u8 = m.regions[v.region]![v.start+i]!.toUInt64 := by
++  simp [ByteView.wordAt,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes,
++    Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
++
++private theorem after_reads (l : Loop p head) (inside : l.read < s.size ∧ l.written < s.size) :
++    readArg (after l s r w v) (.reg l.read) = .ok r ∧
++    readArg (after l s r w v) (.reg l.written) = .ok w := by
++  constructor
++  · rw [after,arg_kept (by simpa using l.independent.1)]
++    apply get_put
++    simpa [putWord,Array.set!_eq_setIfInBounds] using inside.1
++  · apply get_put
++    simpa [putWord,Array.set!_eq_setIfInBounds] using inside.2
++
++private theorem after_bound (l : Loop p head) (apart : a ≠ .reg l.read ∧ a ≠ .reg l.written ∧ a ≠ .reg l.byte) :
++    readArg (after l s r w v) a = readArg s a := by
++  rw [after,arg_kept apart.2.1,arg_kept apart.1,arg_kept apart.2.2]
++
++private theorem after_view (l : Loop p head) (apart : l.read ≠ k ∧ l.written ≠ k ∧ l.byte ≠ k) :
++    readByteView (after l s r w v) k = readByteView s k := by
++  rw [after,view_kept apart.2.1,view_kept apart.1,view_kept apart.2.2]
++
++private theorem toNat_exact {i : Nat} (h : i < 2^64) : i.toUInt64.toNat = i := by
++  rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt h]
++
++private def stateAt (l : Loop p head) (s : Slots) (src dst : ByteView) (m : Memory) (i j : Nat) : Nat → Slots
++  | 0 => s
++  | k+1 => after l s (i+(k+1)).toUInt64 (j+(k+1)).toUInt64
++      (src.wordAt (ordered src dst i j m k) (i+k) .u8)
++
++/-- Any fully covered, nonempty prefix of an ordered copy has these exact
++    final slots, memory and successor in the checked machine. A destination
++    boundary takes precedence on the last store. The input exit consumes a
++    final header test. A shorter prefix returns to the original header. -/
++theorem Loop.copy_prefix (l : Loop proc head) {src dst : ByteView}
++    {i j stop cap n : Nat} (positive : 0 < n) (irange : i+n ≤ stop) (jrange : j+n ≤ cap)
++    (width : stop < 2^64 ∧ cap < 2^64)
++    (ri : readArg s (.reg l.read) = .ok i.toUInt64) (wi : readArg s (.reg l.written) = .ok j.toUInt64)
++    (bound : readArg s l.limit = .ok stop.toUInt64) (edge : readArg s l.boundary = .ok cap.toUInt64)
++    (source : readByteView s l.src = .ok src) (dest : readByteView s l.dst = .ok dst)
++    (occupied : l.read < s.size ∧ l.written < s.size) (temporary : l.byte < s.size)
++    (srcRoom : i+n ≤ src.length) (dstRoom : j+n ≤ dst.length) :
++    let full := j+n = cap
++    let done := i+n = stop
++    let prior := ordered src dst i j m (n-1)
++    let final := after l s (i+n).toUInt64 (j+n).toUInt64 (src.wordAt prior (i+n-1) .u8)
++    exec program policy (6*n + (if ¬ full ∧ done then 1 else 0) + fuel) ⟨proc,head,s⟩ stack m =
++      exec program policy fuel ⟨proc,if full then l.full else if done then l.finish else head,final⟩ stack
++        (ordered src dst i j m n) := by
++  let slots := stateAt l s src dst m i j
++  let mem := ordered src dst i j m
++  let pc := fun k => if k = 0 ∨ j+k < cap then head else l.full
++  have reads (k) : readArg (slots k) (.reg l.read) = .ok (i+k).toUInt64 ∧
++      readArg (slots k) (.reg l.written) = .ok (j+k).toUInt64 := by
++    cases k with
++    | zero => simpa [slots,stateAt] using And.intro ri wi
++    | succ k => exact after_reads l occupied
++  have keep (k) : readArg (slots k) l.limit = .ok stop.toUInt64 ∧
++      readArg (slots k) l.boundary = .ok cap.toUInt64 ∧
++      readByteView (slots k) l.src = .ok src ∧ readByteView (slots k) l.dst = .ok dst := by
++    cases k with
++    | zero => exact ⟨bound,edge,source,dest⟩
++    | succ k =>
++      exact ⟨(after_bound l l.limits.1).trans bound,(after_bound l l.limits.2).trans edge,
++        (after_view l l.sourceStable).trans source,(after_view l l.destStable).trans dest⟩
++  have size (k) : (slots k).size = s.size := by
++    cases k <;> simp [slots,stateAt,after,putWord,Array.set!_eq_setIfInBounds]
++  have walk (k : Nat) : k ≤ n → ∀ f,
++      exec program policy (6*k+f) ⟨proc,head,s⟩ stack m =
++        exec program policy f ⟨proc,pc k,slots k⟩ stack (mem k) := by
++    induction k with
++    | zero => intro _ f; simp [pc,slots,stateAt,mem,ordered]
++    | succ k ih =>
++      intro hk f
++      have earlier : k < n := by omega
++      have rlt : i+k < stop := by omega
++      have wlt : j+k < cap := by omega
++      have rbits := toNat_exact (i := i+k) (by omega)
++      have wbits := toNat_exact (i := j+k) (by omega)
++      have nextBits := toNat_exact (i := j+(k+1)) (by omega)
++      have ri' : (i+k).toUInt64 + 1 = (i+(k+1)).toUInt64 := by simp [Nat.add_assoc,UInt64.ofNat_add,UInt64.add_assoc]
++      have wi' : (j+k).toUInt64 + 1 = (j+(k+1)).toUInt64 := by simp [Nat.add_assoc,UInt64.ofNat_add,UInt64.add_assoc]
++      have branch : ((j+(k+1)).toUInt64 < cap.toUInt64) ↔ j+(k+1) < cap := by
++        rw [UInt64.lt_iff_toNat_lt,nextBits,toNat_exact width.2]
++      have completed : after l (slots k) (i+(k+1)).toUInt64 (j+(k+1)).toUInt64
++          (src.wordAt (mem k) (i+k) .u8) = slots (k+1) := by
++        cases k <;> simp [slots,stateAt,mem,after_after]
++      have ⟨r,w⟩ := reads k
++      have ⟨stopRead,capRead,srcRead,dstRead⟩ := keep k
++      have step := l.iteration (program := program) (policy := policy) (stack := stack)
++        (m := mem k) (fuel := f) r w stopRead capRead srcRead dstRead
++        (UInt64.lt_iff_toNat_lt.mpr (by rwa [rbits,toNat_exact width.1]))
++        (by rw [rbits]; omega) (by rw [wbits]; omega) (by rwa [size]) (by rw [size]; exact occupied.2)
++      change exec program policy (6+f) ⟨proc,head,slots k⟩ stack (mem k) =
++        exec program policy f ⟨proc,_,after l (slots k) _ _ _⟩ stack _ at step
++      simp only [rbits,wbits,ri',wi',branch,completed] at step
++      rw [show 6*(k+1)+f = 6*k+(6+f) by omega, ih (by omega) (6+f)]
++      simpa [pc,wlt,mem,ordered] using step
++  have final : slots n = after l s (i+n).toUInt64 (j+n).toUInt64
++      (src.wordAt (mem (n-1)) (i+n-1) .u8) := by
++    cases n with
++    | zero => omega
++    | succ k => simp only [slots,stateAt,mem,show i+(k+1)-1 = i+k by omega,Nat.add_sub_cancel]
++  by_cases hit : j+n = cap
++  · simpa [hit,pc,show n ≠ 0 by omega,final,mem] using walk n (Nat.le_refl n) fuel
++  by_cases last : i+n = stop
++  · have exhausted : advance program policy ⟨proc,head,slots n⟩ stack (mem n) =
++        .ok (.next ⟨proc,l.finish,slots n⟩ stack (mem n)) := by
++      have current := (reads n).1
++      rw [last] at current
++      simp [advance,l.entry,runOp,current,(keep n).1,Cmp.eval,bind,Except.bind,pure,Except.pure]
++    have h := walk n (Nat.le_refl n) (fuel+1)
++    rw [show pc n = head from if_pos (Or.inr (by omega)),consume exhausted] at h
++    simpa [hit,last,final,mem,Nat.add_assoc,Nat.add_comm 1 fuel] using h
++  · simpa [hit,last,pc,show j+n < cap by omega,final,mem] using walk n (Nat.le_refl n) fuel
++
++/-- A copy with an unconditional backedge consumes the final input test
++    even when its last store ends at the largest representable offset. -/
++theorem Loop.copy_to_end (l : Loop proc head) {src dst : ByteView} {i j n cap : Nat}
++    (repeatAt : l.full = head) (positive : 0 < n) (jrange : j+n ≤ cap)
++    (width : i+n < 2^64 ∧ cap < 2^64)
++    (ri : readArg s (.reg l.read) = .ok i.toUInt64) (wi : readArg s (.reg l.written) = .ok j.toUInt64)
++    (bound : readArg s l.limit = .ok (i+n).toUInt64) (edge : readArg s l.boundary = .ok cap.toUInt64)
++    (source : readByteView s l.src = .ok src) (dest : readByteView s l.dst = .ok dst)
++    (occupied : l.read < s.size ∧ l.written < s.size) (temporary : l.byte < s.size)
++    (srcRoom : i+n ≤ src.length) (dstRoom : j+n ≤ dst.length) :
++    let last := src.wordAt (ordered src dst i j m (n-1)) (i+n-1) .u8
++    let final := after l s (i+n).toUInt64 (j+n).toUInt64 last
++    exec program policy (6*n+1+fuel) ⟨proc,head,s⟩ stack m =
++      exec program policy fuel ⟨proc,l.finish,final⟩ stack (ordered src dst i j m n) := by
++  let walk := fun f => l.copy_prefix (program := program) (policy := policy) (stack := stack)
++    (m := m) (fuel := f) positive (Nat.le_refl _) jrange width ri wi bound edge source dest
++    occupied temporary srcRoom dstRoom
++  by_cases hit : j+n = cap
++  · let last := src.wordAt (ordered src dst i j m (n-1)) (i+n-1) .u8
++    let final := after l s (i+n).toUInt64 (j+n).toUInt64 last
++    have index : readArg final (.reg l.read) = .ok (i+n).toUInt64 := (after_reads l occupied).1
++    have stop : readArg final l.limit = .ok (i+n).toUInt64 := (after_bound l l.limits.1).trans bound
++    have exit : advance program policy ⟨proc,head,final⟩ stack (ordered src dst i j m n) =
++        .ok (.next ⟨proc,l.finish,final⟩ stack (ordered src dst i j m n)) := by
++      simp [advance,l.entry,runOp,index,stop,Cmp.eval,bind,Except.bind,pure,Except.pure]
++    have history := walk (fuel+1)
++    simp only [hit,not_true_eq_false,false_and,if_false,Nat.add_zero,if_true,repeatAt] at history
++    rw [← hit] at history
++    rw [show 6*n+1+fuel = 6*n+(fuel+1) by omega,history]
++    exact consume exit
++  · simpa [hit] using walk fuel
++
++end Vive.Values.SegmentedCopy
+diff --git a/core/Vive/Values/WideCopyBounds.lean b/core/Vive/Values/WideCopyBounds.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..df93c7a2757712239c4012da0b1afe8096b823cc
+--- /dev/null
++++ b/core/Vive/Values/WideCopyBounds.lean
+@@ -0,0 +1,356 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Optimize.WideCopy
++import Vive.Values.SegmentedCopyBounds
++
++namespace Vive.Values.WideCopy
++open Reference CopyBytes SegmentedCopy
++
++/-- The scalar loop loads a complete field before storing it. Positions are
++    relative to the source and destination windows at the initial cursors. -/
++def fields (src dst : ByteView) (layout : ByteLayout) (m : Memory) : Nat → Memory
++  | 0 => m
++  | k+1 =>
++    let prior := fields src dst layout m k
++    let at_ := k * layout.bytes
++    RepeatedStores.writeField dst prior at_ (src.wordAt prior at_ layout) layout
++
++private theorem one_field (src dst : ByteView) (m : Memory) (at_ : Nat) (layout : ByteLayout) :
++    RepeatedStores.writeField dst m at_ (src.wordAt m at_ layout) layout =
++      copyField src dst m at_ layout.bytes := by
++  have bytes := write_congr m.regions[dst.region]! (start := dst.start+at_) (n := layout.bytes)
++    (fun lane within => lane_roundtrip src m at_ lane layout within)
++  simp only [RepeatedStores.writeField,copyField,bytes]
++
++/-- Disjoint windows make all grouped loads observe the original source.
++    Combining complete field stores preserves the whole Reference memory. -/
++theorem fields_copy (sv : Backed m src) (dv : Backed m dst) (apart : Separated src dst)
++    (input : count * layout.bytes ≤ src.length) (output : count * layout.bytes ≤ dst.length) :
++    fields src dst layout m count = copyField src dst m 0 (count * layout.bytes) := by
++  induction count with
++  | zero => simp [fields,copy_empty dv]
++  | succ k ih =>
++    rw [Nat.succ_mul] at input output ⊢
++    rw [fields,one_field,ih (by omega) (by omega)]
++    simpa using copy_append sv dv apart (pos := 0) (n := k*layout.bytes) (k := layout.bytes)
++      (by omega) (by omega)
++
++/-- The original final comparison sees precisely the remaining partial field.
++    Both cursors advance only by the bytes occupied by complete fields. -/
++theorem grouped_exit (positive : 0 < width) (ordered : first ≤ limit) :
++    let left := limit-first
++    let complete := left-left%width
++    complete = left/width*width ∧ first+complete ≤ limit ∧
++      limit-(first+complete) = left%width ∧ left%width < width := by
++  dsimp only
++  have split := Nat.mod_add_div (limit-first) width
++  rw [Nat.mul_comm width] at split
++  have remainder := Nat.mod_lt (limit-first) positive
++  omega
++
++/-- A later scalar load of the final field sees the same bytes as a native
++    load issued before the combined copy, including a shared backing region. -/
++theorem last_field_bytes (sv : Backed m src) (dv : Backed m dst) (apart : Separated src dst)
++    (input : (prior+1)*layout.bytes ≤ src.length) (output : prior*layout.bytes ≤ dst.length)
++    (lane : k < layout.bytes) :
++    (fields src dst layout m prior).regions[src.region]![src.start + prior*layout.bytes + k]! =
++      m.regions[src.region]![src.start + prior*layout.bytes + k]! := by
++  rw [Nat.succ_mul] at input
++  rw [fields_copy sv dv apart (by omega) output]
++  simpa [Nat.add_assoc] using source_byte sv dv apart (pos := 0) (n := prior*layout.bytes)
++    (j := prior*layout.bytes+k) (by omega) (by omega)
++
++theorem last_field_word (sv : Backed m src) (dv : Backed m dst) (apart : Separated src dst)
++    (input : (prior+1)*layout.bytes ≤ src.length) (output : prior*layout.bytes ≤ dst.length) :
++    src.wordAt (fields src dst layout m prior) (prior*layout.bytes) layout =
++      src.wordAt m (prior*layout.bytes) layout := by
++  have lane (k : Nat) (within : k < layout.bytes) := last_field_bytes sv dv apart input output within
++  have zero := lane 0 (by cases layout <;> decide)
++  simp only [Nat.add_zero] at zero
++  cases layout <;> simp [ByteLayout.bytes] at lane zero <;>
++    simp [ByteView.wordAt,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure,zero,lane]
++
++open Reference.Machine
++
++private abbrev put (s : Slots) (i : Nat) (w : UInt64) := s.set! i (some (.word w))
++
++theorem read_put (inside : i < s.size) :
++    readArg (put s i w) (.reg i) = .ok w := by
++  simp [put,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,
++    bind,Except.bind,pure,Except.pure]
++
++theorem read_kept {s : Slots} (away : i ≠ k) :
++    readArg (put s i w) (.reg k) = readArg s (.reg k) := by
++  simp [put,readArg,liveAt,Array.set!_eq_setIfInBounds,away]
++
++theorem view_kept {s : Slots} (away : i ≠ k) :
++    readByteView (put s i w) k = readByteView s k := by
++  simp [put,readByteView,liveAt,Array.set!_eq_setIfInBounds,away]
++
++private theorem consume {current next : Frame}
++    (step : advance program policy current stack m = .ok (.next next rest mem)) :
++    exec program policy (fuel+1) current stack m = exec program policy fuel next rest mem := by
++  simp only [exec,step,bind,Except.bind]
++
++theorem bump (atPC : WordUpdate.At p pc i delta yes no) (index : readArg s (.reg i) = .ok x) :
++    advance program policy ⟨p,pc,s⟩ stack m = .ok (.next ⟨p,yes,put s i (x+delta)⟩ stack m) := by
++  apply atPC.advance_eq
++  have literal : readArg s (.lit delta) = .ok delta := rfl
++  simp [runOp,index,literal,put,Bin.eval,bind,Except.bind,pure,Except.pure]
++
++private theorem moves (a : WordUpdate.At p pc i delta next no) (b : WordUpdate.At p next j delta latch no')
++    (read : readArg s (.reg i) = .ok r) (written : readArg s (.reg j) = .ok w) (apart : i ≠ j) :
++    exec program policy (2+fuel) ⟨p,pc,s⟩ stack m =
++      exec program policy fuel ⟨p,latch,put (put s i (r+delta)) j (w+delta)⟩ stack m := by
++  have second := (read_kept (w := r+delta) apart).trans written
++  rw [Nat.add_comm 2 fuel]
++  simp only [exec,bump a read,bump b second,bind,Except.bind]
++
++theorem Gate.advance_eq (g : Gate p pc room width body finish) (value : readArg s (.reg room) = .ok left) :
++    advance program policy ⟨p,pc,s⟩ stack m =
++      .ok (.next ⟨p,if width ≤ left then body else finish,s⟩ stack m) := by
++  have literal : readArg s (.lit width) = .ok width := rfl
++  cases g with
++  | enough hit => simp [advance,hit,runOp,literal,value,Cmp.eval,bind,Except.bind,pure,Except.pure]
++  | short hit =>
++    by_cases inside : width ≤ left
++    · simp [advance,hit,runOp,literal,value,Cmp.eval,inside,UInt64.not_lt.mpr inside,bind,Except.bind,pure,Except.pure]
++    · have short : left < width := by
++        rw [UInt64.lt_iff_toNat_lt]; rw [UInt64.le_iff_toNat_le] at inside; omega
++      simp [advance,hit,runOp,literal,value,Cmp.eval,inside,short,bind,Except.bind,pure,Except.pure]
++
++/-- The original seven checked instructions of a complete group commit the
++    field and update the four observable word slots in either cursor order. -/
++theorem Loop.iteration (l : Loop p head) {limit : UInt64} {src dst : ByteView} (ri : readArg s (.reg l.read) = .ok i)
++    (wi : readArg s (.reg l.written) = .ok j) (bound : readArg s l.limit = .ok limit)
++    (source : readByteView s l.src = .ok src) (dest : readByteView s l.dst = .ok dst)
++    (roomSlot : l.room < s.size) (fieldSlot : l.field < s.size)
++    (entered : l.layout.bytes ≤ (limit-i).toNat) (input : i.toNat+l.layout.bytes ≤ src.length)
++    (output : j.toNat+l.layout.bytes ≤ dst.length) :
++    let width := l.layout.bytes.toUInt64
++    let value := src.wordAt m i.toNat l.layout
++    let slots := put (put (put (put s l.room (limit-i)) l.field value) l.read (i+width)) l.written (j+width)
++    exec program policy (7+fuel) ⟨p,head,s⟩ stack m =
++      exec program policy fuel ⟨p,head,slots⟩ stack (RepeatedStores.writeField dst m j.toNat value l.layout) := by
++  obtain ⟨width,test,no,body,store,first,second,loadNo,storeNo,k,t,no',no'',size,_,entry,gate,
++    fetch,write,a,b,order,back⟩ := l.steps
++  have widthEq : l.layout.bytes.toUInt64 = width := by rw [← size]; simp
++  dsimp only
++  rw [widthEq]
++  let counted := put s l.room (limit-i)
++  let value := src.wordAt m i.toNat l.layout
++  let fetched := put counted l.field value
++  let updated := put (put fetched l.read (i+width)) l.written (j+width)
++  let mem := RepeatedStores.writeField dst m j.toNat value l.layout
++  have independent := l.slots
++  have stable := l.stable
++  simp [List.nodup_cons] at independent stable
++  have a₀ : advance program policy ⟨p,head,s⟩ stack m = .ok (.next ⟨p,test,counted⟩ stack m) := by
++    simp [advance,entry,runOp,bound,ri,counted,put,Bin.eval,bind,Except.bind,pure,Except.pure]
++  have remaining : readArg counted (.reg l.room) = .ok (limit-i) := read_put roomSlot
++  have enough : width ≤ limit-i := by rw [UInt64.le_iff_toNat_le,size]; exact entered
++  have a₁ : advance program policy ⟨p,test,counted⟩ stack m = .ok (.next ⟨p,body,counted⟩ stack m) := by
++    simpa only [if_pos enough] using gate.advance_eq (program := program) (policy := policy) (stack := stack) (m := m) remaining
++  have rc : readArg counted (.reg l.read) = .ok i := (read_kept (by omega)).trans ri
++  have wc : readArg counted (.reg l.written) = .ok j := (read_kept (by omega)).trans wi
++  have sc : readByteView counted l.src = .ok src := (view_kept (by omega)).trans source
++  have dc : readByteView counted l.dst = .ok dst := (view_kept (by omega)).trans dest
++  have get := EqualFields.run_field (policy := policy) (dst := l.field) (m := m) sc rc input
++  have a₂ : advance program policy ⟨p,body,counted⟩ stack m = .ok (.next ⟨p,store,fetched⟩ stack m) := by
++    simp [advance,fetch,get,fetched,value,put,bind,Except.bind,pure,Except.pure]
++  have rf : readArg fetched (.reg l.read) = .ok i := (read_kept (by omega)).trans rc
++  have wf : readArg fetched (.reg l.written) = .ok j := (read_kept (by omega)).trans wc
++  have df : readByteView fetched l.dst = .ok dst := (view_kept (by omega)).trans dc
++  have vf : readArg fetched (.reg l.field) = .ok value := read_put (by simpa [counted,put,Array.set!_eq_setIfInBounds] using fieldSlot)
++  have set := RepeatedStores.run_store_field (policy := policy) (m := m) df wf vf output (value_fits ..)
++  have a₃ : advance program policy ⟨p,store,fetched⟩ stack m = .ok (.next ⟨p,first,fetched⟩ stack mem) := by
++    simp [advance,write,set,mem,bind,Except.bind,pure,Except.pure]
++  have apart : l.read ≠ l.written := by omega
++  have pair : exec program policy (2+(fuel+1)) ⟨p,first,fetched⟩ stack mem =
++      exec program policy (fuel+1) ⟨p,l.latch,updated⟩ stack mem := by
++    rcases order with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
++    · exact moves a b rf wf apart
++    · have comm : put (put fetched l.written (j+width)) l.read (i+width) = updated := by
++        simpa [put,updated,Array.set!_eq_setIfInBounds] using
++          Array.setIfInBounds_comm (xs := fetched) _ _ (Ne.symm apart)
++      rw [← comm]
++      exact moves a b wf rf (Ne.symm apart)
++  have a₆ : advance program policy ⟨p,l.latch,updated⟩ stack mem = .ok (.next ⟨p,head,updated⟩ stack mem) := by
++    simp [advance,back,pure,Except.pure]
++  change _ = exec program policy fuel ⟨p,head,updated⟩ stack mem
++  rw [show 7+fuel = (2+(fuel+1))+1+1+1+1 by omega,consume a₀,consume a₁,consume a₂,consume a₃,
++    pair,consume a₆]
++
++private def after (l : Loop p head) (s : Slots) (room field read written : UInt64) :=
++  put (put (put (put s l.room room) l.field field) l.read read) l.written written
++
++private theorem after_after (l : Loop p head) :
++    after l (after l s left last i j) left' last' i' j' = after l s left' last' i' j' := by
++  apply Array.ext_getElem?
++  intro k
++  simp only [after,put,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,Array.size_setIfInBounds]
++  by_cases a : l.written = k <;> by_cases b : l.read = k <;> by_cases c : l.field = k <;> by_cases d : l.room = k <;>
++    simp [a,b,c,d]
++
++private theorem after_room (l : Loop p head) :
++    put (after l s left last i j) l.room left' = after l s left' last i j := by
++  have separate := l.slots
++  simp [List.nodup_cons] at separate
++  apply Array.ext_getElem?
++  intro k
++  simp only [after,put,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,Array.size_setIfInBounds]
++  by_cases a : l.written = k <;> by_cases b : l.read = k <;> by_cases c : l.field = k <;> by_cases d : l.room = k <;>
++    simp_all
++
++private theorem after_reads (l : Loop p head) (occupied : l.read < s.size ∧ l.written < s.size) :
++    readArg (after l s left last i j) (.reg l.read) = .ok i ∧
++    readArg (after l s left last i j) (.reg l.written) = .ok j := by
++  have apart := l.slots
++  simp [List.nodup_cons] at apart
++  constructor
++  · rw [after,read_kept (by omega)]
++    apply read_put
++    simpa [put,Array.set!_eq_setIfInBounds] using occupied.1
++  · apply read_put
++    simpa [put,Array.set!_eq_setIfInBounds] using occupied.2
++
++private theorem after_bound (l : Loop p head) :
++    readArg (after l s left last i j) l.limit = readArg s l.limit := by
++  have stable := l.stable.2.2
++  cases bound : l.limit with
++  | lit x => rfl
++  | reg k =>
++    simp [bound] at stable
++    rw [after,read_kept (by omega),read_kept (by omega),read_kept (by omega),read_kept (by omega)]
++
++private theorem after_view (l : Loop p head) (stable : k ∉ [l.read,l.written,l.field,l.room]) :
++    readByteView (after l s left last i j) k = readByteView s k := by
++  simp at stable
++  rw [after,view_kept (by omega),view_kept (by omega),view_kept (by omega),view_kept (by omega)]
++
++private theorem toNat_exact {i : Nat} (fits : i < 2^64) : i.toUInt64.toNat = i := by
++  rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt fits]
++
++private theorem window_word (v : ByteView) :
++    (window v start n).wordAt m off layout = v.wordAt m (start+off) layout := by
++  simp [ByteView.wordAt,window,Nat.add_assoc]
++
++private theorem Loop.leave (l : Loop p head) {limit : UInt64}
++    (read : readArg s (.reg l.read) = .ok i) (bound : readArg s l.limit = .ok limit)
++    (roomSlot : l.room < s.size) (short : (limit-i).toNat < l.layout.bytes) :
++    exec program policy (2+fuel) ⟨p,head,s⟩ stack m =
++      exec program policy fuel ⟨p,l.finish,put s l.room (limit-i)⟩ stack m := by
++  obtain ⟨width,test,no,body,_,_,_,_,_,_,_,_,_,size,_,entry,gate,_⟩ := l.steps
++  have a : advance program policy ⟨p,head,s⟩ stack m = .ok (.next ⟨p,test,put s l.room (limit-i)⟩ stack m) := by
++    simp [advance,entry,runOp,read,bound,put,Bin.eval,bind,Except.bind,pure,Except.pure]
++  have missed : ¬width ≤ limit-i := by rw [UInt64.le_iff_toNat_le,size]; omega
++  have b := gate.advance_eq (program := program) (policy := policy) (stack := stack) (m := m) (read_put roomSlot (w := limit-i))
++  rw [if_neg missed] at b
++  rw [show 2+fuel = fuel+1+1 by omega,consume a,consume b]
++
++set_option maxHeartbeats 600000 in
++/-- Resume the original continuation with all four scalar slots and the whole
++    memory of the checked loop. The untouched tail is shorter than one field. -/
++theorem Loop.bulk (l : Loop p head) {src dst : ByteView} {i j stop count : Nat}
++    (positive : 0 < count) (reaches : i+count*l.layout.bytes ≤ stop)
++    (tail : stop-(i+count*l.layout.bytes) < l.layout.bytes)
++    (representable : stop < 2^64 ∧ j+count*l.layout.bytes < 2^64)
++    (ri : readArg s (.reg l.read) = .ok i.toUInt64) (wi : readArg s (.reg l.written) = .ok j.toUInt64)
++    (bound : readArg s l.limit = .ok stop.toUInt64)
++    (source : readByteView s l.src = .ok src) (dest : readByteView s l.dst = .ok dst)
++    (occupied : l.read < s.size ∧ l.written < s.size ∧ l.room < s.size ∧ l.field < s.size)
++    (hs : Backed m src) (hd : Backed m dst)
++    (input : i+count*l.layout.bytes ≤ src.length) (output : j+count*l.layout.bytes ≤ dst.length)
++    (apart : Separated (window src i (count*l.layout.bytes)) (window dst j (count*l.layout.bytes))) :
++    let n := count*l.layout.bytes
++    let last := src.wordAt m (i+(count-1)*l.layout.bytes) l.layout
++    let final := after l s (stop.toUInt64-(i+n).toUInt64) last (i+n).toUInt64 (j+n).toUInt64
++    exec program policy (7*count+2+fuel) ⟨p,head,s⟩ stack m =
++      exec program policy fuel ⟨p,l.finish,final⟩ stack
++        (copyField (window src i n) (window dst j n) m 0 n) := by
++  let w := l.layout.bytes
++  let n := count*w
++  let sv := window src i n
++  let dv := window dst j n
++  let mem := fun k => fields sv dv l.layout m k
++  let slots := fun k => match k with
++    | 0 => s
++    | t+1 => after l s (stop.toUInt64-(i+t*w).toUInt64) (src.wordAt (mem t) (i+t*w) l.layout)
++        (i+(t+1)*w).toUInt64 (j+(t+1)*w).toUInt64
++  have sizes (k) : (slots k).size = s.size := by
++    cases k <;> simp [slots,after,put,Array.set!_eq_setIfInBounds]
++  have reads (k) : readArg (slots k) (.reg l.read) = .ok (i+k*w).toUInt64 ∧
++      readArg (slots k) (.reg l.written) = .ok (j+k*w).toUInt64 := by
++    cases k with
++    | zero => simpa [slots] using And.intro ri wi
++    | succ t => exact after_reads l ⟨occupied.1,occupied.2.1⟩
++  have keep (k) : readArg (slots k) l.limit = .ok stop.toUInt64 ∧
++      readByteView (slots k) l.src = .ok src ∧ readByteView (slots k) l.dst = .ok dst := by
++    cases k with
++    | zero => exact ⟨bound,source,dest⟩
++    | succ t => exact ⟨(after_bound l).trans bound,(after_view l l.stable.1).trans source,
++      (after_view l l.stable.2.1).trans dest⟩
++  have stopBits := toNat_exact representable.1
++  have walk (k : Nat) : k ≤ count → ∀ f,
++      exec program policy (7*k+f) ⟨p,head,s⟩ stack m =
++        exec program policy f ⟨p,head,slots k⟩ stack (mem k) := by
++    induction k with
++    | zero => intro _ f; simp [slots,mem,fields]
++    | succ k ih =>
++      intro hk f
++      have next := Nat.mul_le_mul_right w hk
++      rw [Nat.succ_mul] at next
++      change i+count*w ≤ stop at reaches
++      have jRepresent : j+count*w < 2^64 := representable.2
++      have rb := toNat_exact (i := i+k*w) (by omega)
++      have jb := toNat_exact (i := j+k*w) (by omega)
++      have ordered : (i+k*w).toUInt64 ≤ stop.toUInt64 := by rw [UInt64.le_iff_toNat_le,rb,stopBits]; omega
++      have left : (stop.toUInt64-(i+k*w).toUInt64).toNat = stop-(i+k*w) := by
++        rw [UInt64.toNat_sub_of_le _ _ ordered,stopBits,rb]
++      have ⟨rr,ww⟩ := reads k
++      have ⟨bb,ss,dd⟩ := keep k
++      have step := l.iteration (program := program) (policy := policy) (stack := stack) (m := mem k) (fuel := f)
++        rr ww bb ss dd ((sizes k) ▸ occupied.2.2.1) ((sizes k) ▸ occupied.2.2.2)
++        (by rw [left]; change w ≤ _; omega)
++        (by rw [rb]; change i+k*w+w ≤ _; change i+count*w ≤ _ at input; omega)
++        (by rw [jb]; change j+k*w+w ≤ _; change j+count*w ≤ _ at output; omega)
++      have rn : (i+k*w).toUInt64 + w.toUInt64 = (i+(k+1)*w).toUInt64 := by
++        simp [Nat.succ_mul,Nat.add_assoc,UInt64.ofNat_add,UInt64.add_assoc]
++      have jn : (j+k*w).toUInt64 + w.toUInt64 = (j+(k+1)*w).toUInt64 := by
++        simp [Nat.succ_mul,Nat.add_assoc,UInt64.ofNat_add,UInt64.add_assoc]
++      have completed : after l (slots k) (stop.toUInt64-(i+k*w).toUInt64)
++          (src.wordAt (mem k) (i+k*w) l.layout) (i+(k+1)*w).toUInt64 (j+(k+1)*w).toUInt64 = slots (k+1) := by
++        cases k <;> simp [slots,after_after]
++      have memory : RepeatedStores.writeField dst (mem k) (j+k*w) (src.wordAt (mem k) (i+k*w) l.layout) l.layout =
++          mem (k+1) := by
++        change _ = RepeatedStores.writeField dv (mem k) (k*w) (sv.wordAt (mem k) (k*w) l.layout) l.layout
++        rw [show sv.wordAt (mem k) (k*w) l.layout = src.wordAt (mem k) (i+k*w) l.layout from window_word src]
++        simp only [dv,window,RepeatedStores.writeField,Nat.add_assoc]
++      change exec program policy (7+f) ⟨p,head,slots k⟩ stack (mem k) =
++        exec program policy f ⟨p,head,after l (slots k) _ _
++          ((i+k*w).toUInt64+w.toUInt64) ((j+k*w).toUInt64+w.toUInt64)⟩ stack _ at step
++      simp only [rb,jb,rn,jn,completed,memory] at step
++      rw [show 7*(k+1)+f = 7*k+(7+f) by omega,ih (by omega) (7+f)]
++      exact step
++  have sb := window_backed hs input
++  have db := window_backed hd output
++  have endBits := toNat_exact (i := i+n) (by dsimp [n,w]; omega)
++  have ordered : (i+n).toUInt64 ≤ stop.toUInt64 := by rw [UInt64.le_iff_toNat_le,endBits,stopBits]; exact reaches
++  have left : (stop.toUInt64-(i+n).toUInt64).toNat = stop-(i+n) := by
++    rw [UInt64.toNat_sub_of_le _ _ ordered,stopBits,endBits]
++  have endStep := l.leave (program := program) (policy := policy) (stack := stack) (m := mem count) (fuel := fuel)
++    (reads count).1 (keep count).1 ((sizes count) ▸ occupied.2.2.1) (by rw [left]; exact tail)
++  have finalMem : mem count = copyField sv dv m 0 n := fields_copy sb db apart (Nat.le_refl _) (Nat.le_refl _)
++  have finalSlots : put (slots count) l.room (stop.toUInt64-(i+n).toUInt64) =
++      after l s (stop.toUInt64-(i+n).toUInt64) (src.wordAt m (i+(count-1)*w) l.layout)
++        (i+n).toUInt64 (j+n).toUInt64 := by
++    cases count with
++    | zero => omega
++    | succ t =>
++      have prev : t*w ≤ (t+1)*w := Nat.mul_le_mul_right w (by omega)
++      have last := last_field_word (prior := t) sb db apart (Nat.le_refl _) prev
++      simp only [sv,window_word] at last
++      simp only [slots,Nat.add_sub_cancel,after_room]
++      rw [show src.wordAt (mem t) (i+t*w) l.layout = src.wordAt m (i+t*w) l.layout from last]
++  rw [show 7*count+2+fuel = 7*count+(2+fuel) by omega,walk count (Nat.le_refl _) (2+fuel),endStep,finalMem,finalSlots]
++
++end Vive.Values.WideCopy
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index da304392ee94d04938ddf0e4446fc1bfd6297eeb..9c9fc82c080eebdfca6f2a64d455a66cfb62f8f6 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -118,6 +118,27 @@ typedef struct vv_mutbytes {
+     size_t len;
+ } vv_mutbytes;
+ 
++/* Compare short borrowed spans using overlapping head and tail loads.
++   Once the head matches, the repeated bytes in the tail compare equal. */
++static inline int vv_byte_order(const uint8_t *a, const uint8_t *b, size_t n) {
++    if (n > 16) return (memcmp)(a, b, n);
++    if (n >= 8) {
++        int head = (memcmp)(a, b, 8);
++        if (head || n == 8) return head;
++        return (memcmp)(a + n - 8, b + n - 8, 8);
++    }
++    if (n >= 4) {
++        int head = (memcmp)(a, b, 4);
++        if (head || n == 4) return head;
++        return (memcmp)(a + n - 4, b + n - 4, 4);
++    }
++    if (n >= 2) {
++        int head = (memcmp)(a, b, 2);
++        if (head || n == 2) return head;
++    }
++    return n ? (int)a[n - 1] - (int)b[n - 1] : 0;
++}
++
+ /* The host supplies live objects of the declared extent. Check the flat
+    address ranges before entering Vive, without forming past-the-end pointers. */
+ static inline bool vv_byte_range_valid(const void *data, size_t len) {
+@@ -178,6 +199,13 @@ static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+ /* The source and destination have disjoint live ranges. Two end copies cover
+    small lengths without reading or writing beyond either view. */
+ static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
++    /* A proven 64-byte bound lets the caller keep a variable-length copy inline. */
++    if (__builtin_constant_p(n <= 64) && n <= 64) {
++        if (n > 32) { (memcpy)(dst, src, 32); (memcpy)(dst + n - 32, src + n - 32, 32); return; }
++        if (n > 16) { (memcpy)(dst, src, 16); (memcpy)(dst + n - 16, src + n - 16, 16); return; }
++    }
++#endif
+     if (n > 16) { (memcpy)(dst, src, n); return; }
+     if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
+     if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
+@@ -185,6 +213,19 @@ static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n)
+     if (n == 1) *dst = *src;
+ }
+ 
++/* A forward byte loop writes its own future input when dst == src + period
++   and 0 < period < n. Each completed period is also a source for later bytes. */
++static inline void vv_copy_periodic(uint8_t *dst, const uint8_t *src,
++                                    size_t period, size_t n) {
++    if (period == 1) { (memset)(dst, *src, n); return; }
++    (memcpy)(dst, src, period);
++    for (size_t filled = period; filled < n;) {
++        size_t take = n - filled < filled ? n - filled : filled;
++        (memcpy)(dst + filled, dst, take);
++        filled += take;
++    }
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;

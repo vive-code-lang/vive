@@ -1,0 +1,456 @@
+diff --git a/core/Vive/Values/ByteSearchBounds.lean b/core/Vive/Values/ByteSearchBounds.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..a724f500d11a6e46831f2c9a211d68839a7557b2
+--- /dev/null
++++ b/core/Vive/Values/ByteSearchBounds.lean
+@@ -0,0 +1,207 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Optimize.ByteSearch
++import Vive.Values.EqualFieldBounds
++import Vive.Values.WideCopyBounds
++
++namespace Vive.Values.ByteSearch
++open Reference Reference.Machine
++
++private abbrev put (s : Slots) (i : Nat) (w : UInt64) := s.set! i (some (.word w))
++
++private theorem kept (away : a ≠ .reg i) : readArg (put s i w) a = readArg s a := by
++  cases a with
++  | lit => rfl
++  | reg k =>
++    exact WideCopy.read_kept (fun same => away (same ▸ rfl))
++
++private theorem Test.advance_eq (t : Test p pc byte needle hit miss)
++    (b : readArg s (.reg byte) = .ok x) (n : readArg s needle = .ok y) :
++    advance program policy ⟨p,pc,s⟩ stack m =
++      .ok (.next ⟨p,if x=y then hit else miss,s⟩ stack m) := by
++  cases t with
++  | left atPC => simp [advance,atPC,runOp,b,n,Cmp.eval,bind,pure,Except.bind,Except.pure]
++  | right atPC => simp [advance,atPC,runOp,b,n,Cmp.eval,show (y=x) = (x=y) from propext eq_comm,bind,pure,Except.bind,Except.pure]
++
++def Loop.after (l : Loop p head) (s : Slots) (i byte : UInt64) :=
++  put (put s l.byte byte) l.cursor i
++
++/-- The source guard, load and comparison either enter the hit continuation or
++    execute the ordinary unit increment and backedge. All other state is retained. -/
++theorem Loop.iteration (l : Loop p head) {view : ByteView}
++    (index : readArg s (.reg l.cursor) = .ok i) (bound : readArg s l.limit = .ok top)
++    (needle : readArg s l.needle = .ok key) (source : readByteView s l.view = .ok view)
++    (inside : i < top) (fits : i.toNat + 1 ≤ view.length) (occupied : l.byte < s.size) :
++    let value := view.wordAt m i.toNat .u8
++    if value=key then
++      exec program policy (3+fuel) ⟨p,head,s⟩ stack m =
++        exec program policy fuel ⟨p,l.hit,put s l.byte value⟩ stack m
++    else
++      exec program policy (5+fuel) ⟨p,head,s⟩ stack m =
++        exec program policy fuel ⟨p,head,l.after s (i+1) value⟩ stack m := by
++  let value := view.wordAt m i.toNat .u8
++  let loaded := put s l.byte value
++  have enter := l.guard.next (program := program) (policy := policy) (stack := stack) (m := m) index bound inside
++  obtain ⟨no,read⟩ := l.load
++  have access := EqualFields.run_field (dst := l.byte) (m := m) (layout := .u8) (policy := policy) source index fits
++  have load : advance program policy ⟨p,l.body,s⟩ stack m = .ok (.next ⟨p,l.compare,loaded⟩ stack m) := by
++    simp [advance,read,access,loaded,value,put,bind,pure,Except.bind,Except.pure]
++  have keyAway := l.stable.2.2
++  simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at keyAway
++  have cmp : advance program policy ⟨p,l.compare,loaded⟩ stack m =
++      .ok (.next ⟨p,if value=key then l.hit else l.inc,loaded⟩ stack m) := l.test.advance_eq (program := program) (policy := policy) (stack := stack) (m := m)
++    (WideCopy.read_put (w := value) occupied) ((kept keyAway.2).trans needle)
++  dsimp only
++  by_cases eq : value=key
++  · rw [if_pos eq] at cmp ⊢
++    rw [Nat.add_comm 3 fuel]
++    simp only [exec,enter,load,cmp,bind,Except.bind] <;> rfl
++  · rw [if_neg eq] at cmp ⊢
++    obtain ⟨_,bump⟩ := l.bump
++    have add : advance program policy ⟨p,l.inc,loaded⟩ stack m =
++        .ok (.next ⟨p,l.latch,l.after s (i+1) value⟩ stack m) := WideCopy.bump (program := program) (policy := policy) (stack := stack) (m := m) bump
++      ((WideCopy.read_kept (w := value) l.distinct.symm).trans index)
++    have jump : advance program policy ⟨p,l.latch,l.after s (i+1) value⟩ stack m =
++        .ok (.next ⟨p,head,l.after s (i+1) value⟩ stack m) := by
++      simp [advance,l.back,bind,pure,Except.bind,Except.pure]
++    rw [Nat.add_comm 5 fuel]
++    simp only [exec,enter,load,cmp,add,jump,bind,Except.bind] <;> rfl
++
++structure Inputs (l : Loop p head) (s : Slots) (i top key : UInt64) (v : ByteView) : Prop where
++  index : readArg s (.reg l.cursor) = .ok i
++  bound : readArg s l.limit = .ok top
++  needle : readArg s l.needle = .ok key
++  source : readByteView s l.view = .ok v
++  slots : l.cursor < s.size ∧ l.byte < s.size
++
++private theorem Inputs.after (h : Inputs l s i top key v) (next byte : UInt64) :
++    Inputs l (l.after s next byte) next top key v := by
++  have ⟨source,cap,needle⟩ := l.stable
++  simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at source cap needle
++  refine ⟨WideCopy.read_put ?_,?_,?_,?_,?_⟩
++  · simpa [put,Array.set!_eq_setIfInBounds] using h.slots.1
++  · rw [Loop.after,kept cap.1,kept cap.2]; exact h.bound
++  · rw [Loop.after,kept needle.1,kept needle.2]; exact h.needle
++  · rw [Loop.after,WideCopy.view_kept (Ne.symm source.1),WideCopy.view_kept (Ne.symm source.2)]; exact h.source
++  · simpa [Loop.after,put,Array.set!_eq_setIfInBounds] using h.slots
++
++private theorem after_after (l : Loop p head) :
++    l.after (l.after s i byte) j last = l.after s j last := by
++  apply Array.ext_getElem?
++  intro k
++  simp only [Loop.after,put,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,Array.size_setIfInBounds]
++  by_cases a : l.cursor=k <;> by_cases b : l.byte=k <;> simp [a,b]
++
++def Loop.walked (l : Loop p head) (s : Slots) (view : ByteView) (m : Memory) (first : Nat) : Nat → Slots
++  | 0 => s
++  | k+1 => l.after s (first+(k+1)).toUInt64 (view.wordAt m (first+k) .u8)
++
++private theorem Inputs.walked (h : Inputs l s first.toUInt64 top key v) (k : Nat) :
++    Inputs l (l.walked s v m first k) (first+k).toUInt64 top key v := by
++  cases k with
++  | zero => simpa [Loop.walked] using h
++  | succ k => exact h.after _ _
++
++private theorem toNat_exact (h : i < 2^64) : i.toUInt64.toNat = i := by
++  rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt h]
++
++/-- Every earlier byte is unequal. The original loop executes exactly five
++    checked instructions per byte and reaches the precise cursor and last load. -/
++theorem Loop.misses (l : Loop p head) {v : ByteView} (h : Inputs l s first.toUInt64 stop.toUInt64 key v)
++    (within : first+n ≤ stop) (room : stop ≤ v.length) (word : stop < 2^64)
++    (miss : ∀ k < n, v.wordAt m (first+k) .u8 ≠ key) :
++    exec program policy (n*5+fuel) ⟨p,head,s⟩ stack m =
++      exec program policy fuel ⟨p,head,l.walked s v m first n⟩ stack m := by
++  induction n generalizing fuel with
++  | zero => simp [Loop.walked]
++  | succ k ih =>
++    have prior := h.walked (m := m) k
++    have exactIndex := toNat_exact (i := first+k) (by omega)
++    have exactStop := toNat_exact word
++    have below : (first+k).toUInt64 < stop.toUInt64 :=
++      UInt64.lt_iff_toNat_lt.mpr (by rw [exactIndex,exactStop]; omega)
++    have step := l.iteration (program := program) (policy := policy) (stack := stack) (m := m) (fuel := fuel)
++      prior.index prior.bound prior.needle prior.source below (by rw [exactIndex]; omega) prior.slots.2
++    dsimp only at step
++    rw [exactIndex,if_neg (miss k (by omega))] at step
++    have advance : (first+k).toUInt64+1 = (first+(k+1)).toUInt64 := by
++      simp [Nat.add_assoc,UInt64.add_assoc]
++    rw [advance] at step
++    have slots : l.after (l.walked s v m first k) (first+(k+1)).toUInt64 (v.wordAt m (first+k) .u8) =
++        l.walked s v m first (k+1) := by
++      cases k with
++      | zero => rfl
++      | succ k => exact after_after l
++    rw [slots] at step
++    rw [show (k+1)*5+fuel = k*5+(5+fuel) by omega,ih (by omega) (fun i hi => miss i (by omega))]
++    exact step
++
++/-- The first matching byte transfers to the original hit continuation, with
++    no changes to the backing memory or caller stack. -/
++theorem Loop.first_hit (l : Loop p head) {v : ByteView} (h : Inputs l s first.toUInt64 stop.toUInt64 key v)
++    (within : first+n < stop) (room : stop ≤ v.length) (word : stop < 2^64)
++    (miss : ∀ k < n, v.wordAt m (first+k) .u8 ≠ key) (hit : v.wordAt m (first+n) .u8 = key) :
++    exec program policy (n*5+(3+fuel)) ⟨p,head,s⟩ stack m =
++      exec program policy fuel ⟨p,l.hit,put (l.walked s v m first n) l.byte key⟩ stack m := by
++  rw [l.misses h (by omega) room word miss]
++  have state := h.walked (m := m) n
++  have index := toNat_exact (i := first+n) (by omega)
++  have end_ := toNat_exact word
++  have step := l.iteration (program := program) (policy := policy) (stack := stack) (m := m) (fuel := fuel)
++    state.index state.bound state.needle state.source (UInt64.lt_iff_toNat_lt.mpr (by rw [index,end_]; exact within))
++    (by rw [index]; omega) state.slots.2
++  simpa only [index,hit,if_pos rfl] using step
++
++/-- An absent needle executes the original upper-bound guard and keeps the last
++    loaded byte. The empty interval leaves the incoming byte slot untouched. -/
++theorem Loop.absent (l : Loop p head) {v : ByteView} (h : Inputs l s first.toUInt64 (first+n).toUInt64 key v)
++    (room : first+n ≤ v.length) (word : first+n < 2^64)
++    (miss : ∀ k < n, v.wordAt m (first+k) .u8 ≠ key) :
++    exec program policy (n*5+(1+fuel)) ⟨p,head,s⟩ stack m =
++      exec program policy fuel ⟨p,l.guard.stop,l.walked s v m first n⟩ stack m := by
++  rw [l.misses h (by omega) room word miss]
++  have state := h.walked (m := m) n
++  have finish := l.guard.at_limit (program := program) (policy := policy) (stack := stack) (m := m) state.index state.bound
++  rw [Nat.add_comm 1 fuel]
++  simp only [exec,finish,bind,Except.bind]
++
++/-- A machine byte cannot equal a needle outside the unsigned byte range. -/
++theorem wide_needle (v : ByteView) (m : Memory) (i : Nat) (outside : 255 < key) :
++    v.wordAt m i .u8 ≠ key := by
++  have small : v.wordAt m i .u8 ≤ 255 := CopyBytes.value_fits v m i .u8
++  intro eq
++  exact (UInt64.not_lt.mpr (eq ▸ small)) outside
++
++/-- The host primitive returns the first equal unsigned byte in the checked
++    interval. This specification accounts for the original jump at the fast site. -/
++def offset (v : ByteView) (m : Memory) (first n : Nat) (key : UInt64) : Option Nat :=
++  ((List.range n).map (fun k => v.wordAt m (first+k) .u8)).findIdx? (· == key)
++
++theorem Loop.search (l : Loop p head) {v : ByteView} (h : Inputs l s first.toUInt64 (first+n).toUInt64 key v)
++    (room : first+n ≤ v.length) (word : first+n < 2^64) :
++    match offset v m first n key with
++    | some k =>
++      exec program policy (k*5+(3+fuel)+1) ⟨p,l.latch,s⟩ stack m =
++        exec program policy fuel ⟨p,l.hit,put (l.walked s v m first k) l.byte key⟩ stack m
++    | none =>
++      exec program policy (n*5+(1+fuel)+1) ⟨p,l.latch,s⟩ stack m =
++        exec program policy fuel ⟨p,l.guard.stop,l.walked s v m first n⟩ stack m := by
++  have back : advance program policy ⟨p,l.latch,s⟩ stack m = .ok (.next ⟨p,head,s⟩ stack m) := by
++    simp [advance,l.back,bind,pure,Except.bind,Except.pure]
++  cases found : offset v m first n key with
++  | none =>
++    simp only [exec,back,bind,Except.bind]
++    apply l.absent h room word
++    intro k inside
++    have member : v.wordAt m (first+k) .u8 ∈ (List.range n).map (fun j => v.wordAt m (first+j) .u8) :=
++      List.mem_map.mpr ⟨k,List.mem_range.mpr inside,rfl⟩
++    exact beq_eq_false_iff_ne.mp (List.findIdx?_eq_none_iff.mp found _ member)
++  | some k =>
++    simp only [exec,back,bind,Except.bind]
++    obtain ⟨inside,hit,earlier⟩ := List.findIdx?_eq_some_iff_getElem.mp found
++    have within : k < n := by simpa using inside
++    apply l.first_hit h (by omega) room word
++    · intro j lt
++      simpa using earlier j lt
++    · simpa using hit
++
++end Vive.Values.ByteSearch
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 5a7c5f2e37ec3b13c3650dffd1871c565912c06b..480df1398b6a427d589c2baa09e6a855e21164d6 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -17,6 +17,7 @@ import Vive.Values.StoredWordPlan
+ import Vive.Values.Optimize.CountedAccess
+ import Vive.Values.Optimize.EqualFields
+ import Vive.Values.Optimize.FieldCompare
++import Vive.Values.Optimize.ByteSearch
+ import Vive.Values.Optimize.SegmentedCopy
+ import Vive.Values.Optimize.WideCopy
+ import Vive.Values.SignedProductPlan
+@@ -803,6 +804,35 @@ private def Emitter.equalSpan (e : Emitter) (head back : Nat) (scalar : Statemen
+   return .target clangX86Speed (Statement.join "\n"
+     ["if (" ++ String.intercalate " && " guards ++ ") {", compare, different, "}", scalar]) scalar
+ 
++/-- One scalar miss reached this latch. Search the remaining complete view and
++    resume the original continuation with both observable working words. -/
++private def Emitter.byteSearch (e : Emitter) (l : ByteSearch.Loop p head) (scalar : Statement) : Statement :=
++  let i := e.place l.cursor
++  let byte := e.place l.byte
++  let view := e.place l.view
++  let limit := e.arg l.limit
++  let key := e.arg l.needle
++  let stop := go l.guard.stop
++  let found := go l.hit
++  let fast : List Statement := [
++    s!"if ({i} < {limit} && {limit} <= {view}.len) " ++ "{",
++    s!"  if ({key} <= UINT8_MAX) " ++ "{",
++    s!"    if ({limit} - {i} < UINT64_C(8)) " ++ "{",
++    "      do {",
++    s!"        {byte} = {view}.data[{i}];",
++    s!"        if ({byte} == {key}) " ++ found,
++    s!"        ++{i};",
++    "      } while (" ++ s!"{i} < {limit});",
++    stop, "    }",
++    s!"    const uint8_t *start = {view}.data + {i};",
++    s!"    const uint8_t *hit = (memchr)(start, (int){key}, {limit} - {i});",
++    "    if (hit) {",
++    s!"      {i} += (uintptr_t)hit - (uintptr_t)start; {byte} = *hit;",
++    found, "    }", "  }",
++    s!"  {byte} = {view}.data[{limit} - 1]; {i} = {limit};",
++    stop, "}", scalar]
++  .target clangX86Speed (Statement.join "\n" fast) scalar
++
+ private def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
+     (scalar : Statement) : Statement := Id.run do
+   let count := "(" ++ e.arg loop.bound ++ " - " ++ e.place loop.control ++ ")"
+@@ -860,7 +890,10 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+       | .jump pc =>
+         if e.strips.any (fun l => l.finish-1 == i) then
+           pure (.target gccX86Speed (.jump (label pc ++ "_scalar")) (go pc))
+-        else pure (e.equalSpan pc i (go pc))
++        else
++          match (ByteSearch.find? e.proc pc).filter (fun l => l.latch == i && !l.isShortTail) with
++          | some loop => pure (e.byteSearch loop (go pc))
++          | none => pure (e.equalSpan pc i (go pc))
+       | .step op yes no =>
+         match cycles.rewrite? i op yes no with
+         | some (.advance key) =>
+diff --git a/core/Vive/Values/Optimize/ByteSearch.lean b/core/Vive/Values/Optimize/ByteSearch.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb23d9ea0f6f8cc20ea8855bf3cb976dfd0a54e5
+--- /dev/null
++++ b/core/Vive/Values/Optimize/ByteSearch.lean
+@@ -0,0 +1,76 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Optimize.EqualFields
++import Vive.Values.Optimize.WordUpdate
++
++namespace Vive.Values.ByteSearch
++
++/-- Both operand orders test the loaded byte against the same stable word. -/
++inductive Test (p : CheckedProc) (pc byte : Nat) (needle : Arg) (hit miss : Nat) : Prop where
++  | left (atPC : p.code[pc]? = some (.step (.cmp .eq (.reg byte) needle) hit miss))
++  | right (atPC : p.code[pc]? = some (.step (.cmp .eq needle (.reg byte)) hit miss))
++
++private def test? (p : CheckedProc) (pc byte : Nat) :
++    Option ((needle : Arg) × (hit : Nat) × {miss : Nat // Test p pc byte needle hit miss}) :=
++  match atPC : p.code[pc]? with
++  | some (.step (.cmp .eq a b) hit miss) =>
++    if h : a = .reg byte then some ⟨b,hit,miss,.left (h ▸ atPC)⟩
++    else if h : b = .reg byte then some ⟨a,hit,miss,.right (h ▸ atPC)⟩
++    else none
++  | _ => none
++
++/-- The only writes are the loaded byte and a unit increment on a miss.
++    Either continuation may inspect the exact last byte and cursor. -/
++structure Loop (p : CheckedProc) (head : Nat) where
++  cursor : Nat
++  byte : Nat
++  view : Nat
++  limit : Arg
++  needle : Arg
++  body : Nat
++  compare : Nat
++  hit : Nat
++  inc : Nat
++  latch : Nat
++  guard : EqualFields.Guard p head cursor limit body
++  distinct : cursor ≠ byte
++  stable : view ∉ [cursor,byte] ∧ limit ∉ [.reg cursor,.reg byte] ∧ needle ∉ [.reg cursor,.reg byte]
++  localSlots : p.decl.args.length ≤ cursor ∧ p.decl.args.length ≤ byte
++  load : ∃ no, p.code[body]? = some (.step (.byteLoad byte view (.reg cursor) .u8) compare no)
++  test : Test p compare byte needle hit inc
++  bump : ∃ no, WordUpdate.At p inc cursor 1 latch no
++  back : p.code[latch]? = some (.jump head)
++
++def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
++  let i ← match p.code[head]? with
++    | some (.step (.cmp .lt (.reg i) _) ..) | some (.step (.cmp .eq (.reg i) _) ..) => some i
++    | _ => none
++  let ⟨limit,body,guard⟩ ← EqualFields.guard? p head i
++  match load : p.code[body]? with
++  | some (.step (.byteLoad byte view (.reg index) .u8) compare no) =>
++    let ⟨needle,hit,inc,test⟩ ← test? p compare byte
++    let bump ← WordUpdate.read? p inc
++    match back : p.code[bump.yes]? with
++    | some (.jump target) =>
++      if h : index = i ∧ bump.slot = i ∧ bump.delta = 1 ∧ target = head ∧ i ≠ byte ∧
++          view ∉ [i,byte] ∧ limit ∉ [.reg i,.reg byte] ∧ needle ∉ [.reg i,.reg byte] ∧
++          p.decl.args.length ≤ i ∧ p.decl.args.length ≤ byte then
++        let ⟨indexEq,slot,one,targetEq,distinct,source,cap,key,locals⟩ := h
++        return ⟨i,byte,view,limit,needle,body,compare,hit,inc,bump.yes,guard,distinct,⟨source,cap,key⟩,
++          locals,⟨no,indexEq ▸ load⟩,test,⟨bump.no,slot ▸ one ▸ bump.atPC⟩,targetEq ▸ back⟩
++      else none
++    | _ => none
++  | _ => none
++
++
++/-- Keep the short scalar tail of a pre-existing blocked search. An incoming
++    remainder test uses the same bound and cursor as this loop. -/
++def Loop.isShortTail (l : Loop p head) : Bool :=
++  p.code.any fun
++    | .step (.cmp .lt (.reg room) (.lit width)) yes _ =>
++      yes == head && width ≤ 8 && p.code.any fun
++        | .step (.bin .sub dst limit (.reg cursor)) .. =>
++          dst == room && limit == l.limit && cursor == l.cursor
++        | _ => false
++    | _ => false
++
++end Vive.Values.ByteSearch
+diff --git a/core/Vive/Values/Proofs.lean b/core/Vive/Values/Proofs.lean
+index 7b827213873e43b8b0cc292e6a8d3209c33c42ad..bc5921121701d73e37b203d50d333a6e3822b41a 100644
+--- a/core/Vive/Values/Proofs.lean
++++ b/core/Vive/Values/Proofs.lean
+@@ -28,6 +28,7 @@ import Vive.Values.RepeatedStoreBounds
+ import Vive.Values.PeriodicCopy
+ import Vive.Values.WideCopyBounds
+ import Vive.Values.FieldCompareExecution
++import Vive.Values.ByteSearchBounds
+ import Vive.Values.IndexedFillBounds
+ import Vive.Values.LiteralBranchBounds
+ import Vive.Values.CursorClose
+diff --git a/core/Vive/Values/Rust.lean b/core/Vive/Values/Rust.lean
+index f4d0fdb2b96ba934582bc0f4de3a8bd3d4c6fe4d..39f854eb8f51b032fe5edba5bac94906c26103b7 100644
+--- a/core/Vive/Values/Rust.lean
++++ b/core/Vive/Values/Rust.lean
+@@ -3,6 +3,7 @@ import Vive.Values.Tabulate
+ import Vive.Values.Optimize.LoadRunPlan
+ import Vive.Values.Optimize.EqualFields
+ import Vive.Values.Optimize.FieldCompare
++import Vive.Values.Optimize.ByteSearch
+ import Vive.Values.Optimize.ReadWindows
+ import Vive.Values.Optimize.TableScans
+ import Vive.Values.Optimize.CounterCycles
+@@ -54,6 +55,23 @@ private def byteOrderHelper : String := String.intercalate "\n" <|
+      "return " ++ order s!"n-{width}.." ++ ";", "}"]) ++
+   ["left.first().cmp(&right.first())", "}"]
+ 
++/-- A fixed-size, branch-free reduction lets LLVM compare a full block in
++    parallel. Only a block containing the byte needs its first position. -/
++private def byteSearchHelper : String := String.intercalate "\n" [
++  "#[inline]", "fn vive_find_byte(bytes: &[u8], key: u8) -> Option<usize> {",
++  "let present = |block: &[u8; 64]| block.iter().fold(0u8, |any, &b| any | u8::from(b == key)) != 0;",
++  "let (blocks, tail) = bytes.as_chunks::<64>();",
++  "for (i, block) in blocks.iter().enumerate() {",
++  "if present(block) { return block.iter().position(|&b| b == key).map(|j| 64*i+j); }",
++  "}",
++  "if tail.is_empty() { return None; }",
++  "if let Some(last) = bytes.last_chunk::<64>() {",
++  "if !present(last) { return None; }",
++  "return last.iter().position(|&b| b == key).map(|j| bytes.len()-64+j);",
++  "}",
++  "tail.iter().position(|&b| b == key)",
++  "}"]
++
+ private def staticTable (name : String) (table : WordTable) : String :=
+   let rows := String.intercalate ", " (table.words.toList.map toString)
+   s!"static {name}: [u{table.width.bits}; {table.words.size}] = [{rows}];"
+@@ -131,6 +149,21 @@ private def fieldSpan (edge : Nat → Nat → String) (l : FieldCompare.Loop p p
+     edge pc stop ++ "\n}\n}\n" ++ scalar
+   return (code, [l.less,l.greater,stop].eraseDups)
+ 
++private def searchSpan (edge : Nat → Nat → String) (pc : Nat) (l : ByteSearch.Loop p head) : String :=
++  let i := s!"v{l.cursor}"
++  let byte := s!"v{l.byte}"
++  let view := s!"v{l.view}"
++  let limit := arg l.limit
++  let key := arg l.needle
++  String.intercalate "\n" [
++    s!"if {i} < {limit} && {limit} <= {view}.len() as u64 " ++ "{",
++    s!"let bytes = &{view}[{i} as usize..{limit} as usize];",
++    s!"if let Ok(key) = u8::try_from({key}) " ++ "{",
++    "if let Some(offset) = vive_find_byte(bytes, key) {",
++    s!"{i} += offset as u64; {byte} = u64::from(key);",edge pc l.hit,"}","}",
++    s!"{byte} = u64::from(bytes[bytes.len()-1]); {i} = {limit};",edge pc l.guard.stop,"}",
++    edge pc head]
++
+ private def tuple (xs : List String) : String := match xs with
+   | [x] => x
+   | _ => "(" ++ String.intercalate ", " xs ++ ")"
+@@ -213,6 +246,7 @@ private inductive Reference where
+   | worker (name : String)
+   | table (symbol : String)
+   | byteOrder
++  | byteSearch
+   deriving BEq
+ 
+ private structure Block where
+@@ -225,7 +259,10 @@ private def block (edge : Nat → Nat → String) (p : CheckedProc) (workers : W
+     (windows : Array (Option ReadWindows.Plan)) (scans : Array (Option (TableScans.Plan × String)))
+     (shared : Option String) (observed : List Nat) (result : Bool → String) (pc : Nat) :
+     Instr → Result Block
+-  | .jump dst => pure ⟨edge pc dst,[dst],[]⟩
++  | .jump dst =>
++    match (ByteSearch.find? p dst).filter (fun l => l.latch == pc && !l.isShortTail) with
++    | some l => pure ⟨searchSpan edge pc l,[dst,l.hit,l.guard.stop].eraseDups,[.byteSearch]⟩
++    | none => pure ⟨edge pc dst,[dst],[]⟩
+   | .ret ok => pure ⟨"return " ++ result ok ++ ";",[],[]⟩
+   | .fault => throw "borrowed Rust export cannot lower a faulting instruction"
+   | .step (.call name _ args windows) yes no => do
+@@ -348,7 +385,9 @@ def emit (program : Checked) (name : String) : Result String := do
+   let some root := program.findProc? name | throw s!"unknown value procedure '{name}'"
+   let outputs ← root.decl.hostEntryResults
+   let header := "#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");"
+-  let preamble (uses : List Reference) := if uses.contains .byteOrder then header ++ "\n" ++ byteOrderHelper else header
++  let preamble (uses : List Reference) :=
++    String.intercalate "\n" <| [header] ++ (if uses.contains .byteOrder then [byteOrderHelper] else []) ++
++      (if uses.contains .byteSearch then [byteSearchHelper] else [])
+   unless root.code.any (fun | .step (.call ..) .. => true | _ => false) do
+     let source ← definition program [] (.entry outputs) root
+     return preamble source.uses ++ "\n" ++ source.code

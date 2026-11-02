@@ -1,0 +1,46 @@
+{
+  "e43ad3bf": {
+    "revision": "e43ad3bf3df68ea3dff38fec207a661375df1ccb",
+    "base": "61aac706fb09b54631d505be012205e9511eef9e",
+    "patches": [
+      "paired-copy.patch"
+    ]
+  },
+  "f748260b": {
+    "revision": "f748260babb19dc07f551810d48fc71837ed08c7",
+    "base": "61aac706fb09b54631d505be012205e9511eef9e",
+    "patches": [
+      "paired-copy.patch",
+      "overlap-copy.patch"
+    ]
+  },
+  "f13ca28b": {
+    "revision": "f13ca28b73911d08340cefd368e526ee6e11ab4e",
+    "base": "2ad74a87afa945bea05b9b49b5594b41efdd9770",
+    "patches": [
+      "joined-copy.patch"
+    ]
+  },
+  "33bac1626": {
+    "revision": "33bac1626a9f12533860268f296b9cda7504fdc7",
+    "base": "5f20e33bbb59fb45c1cc4a1cf0d1f662b1941326",
+    "patches": [
+      "copy-compare.patch"
+    ]
+  },
+  "9de1a725": {
+    "revision": "9de1a72501434f644a0605fc77d6b5c637db17d2",
+    "base": "cea48e724c203c2e491000de69fe9cd63ecdcc62",
+    "patches": [
+      "copy-compare.patch"
+    ]
+  },
+  "d1b62b18": {
+    "revision": "d1b62b181cd76d3a56115c17efc31d284e31feda",
+    "base": "cea48e724c203c2e491000de69fe9cd63ecdcc62",
+    "patches": [
+      "copy-compare.patch",
+      "bounded-search.patch"
+    ]
+  }
+}

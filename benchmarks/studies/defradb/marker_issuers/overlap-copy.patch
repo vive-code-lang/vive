@@ -1,0 +1,273 @@
+diff --git a/core/Vive/Values/CopyMemory.lean b/core/Vive/Values/CopyMemory.lean
+index 473a51885510eabf92a79159856fd98cb4bb95d9..07bda30e638ab3a6f01599526c6b7983726f7576 100644
+--- a/core/Vive/Values/CopyMemory.lean
++++ b/core/Vive/Values/CopyMemory.lean
+@@ -28,13 +28,33 @@ private theorem write_outside (b : ByteArray) (start n i : Nat) (f : Nat → UIn
+     rw [writeBytes,set_other _ (by simpa [write_size] using valid) (by omega)]
+     exact ih (by omega)
+ 
+-private theorem write_congr (b : ByteArray) {f g : Nat → UInt8}
++/-- Read a committed byte, or the original byte outside the written range. -/
++theorem write_byte (b : ByteArray) (start n i : Nat) (f : Nat → UInt8) (valid : i < b.size) :
++    (writeBytes b start f n)[i]! = if start ≤ i ∧ i < start+n then f (i-start) else b[i]! := by
++  have set_self (a : ByteArray) (k : Nat) (x : UInt8) (h : k < a.size) : (a.set! k x)[k]! = x := by
++    rw [getElem!_pos _ _ (by simpa [set_size] using h)]
++    cases a with | mk xs =>
++      change (xs.set! k x)[k]'_ = x
++      simpa [Array.set!_eq_setIfInBounds] using
++        (Array.getElem_setIfInBounds_self (xs := xs) (a := x) (i := k) (by simpa using h))
++  induction n with
++  | zero => simp [writeBytes,show ¬(start ≤ i ∧ i < start) by omega]
++  | succ n ih =>
++    by_cases last : i = start+n
++    · subst i
++      rw [writeBytes,set_self _ _ _ (by simpa [write_size] using valid)]
++      simp [show start+n-start = n by omega]
++    · rw [writeBytes,set_other _ (by simpa [write_size] using valid) last,ih]
++      have same : (start ≤ i ∧ i < start+(n+1)) ↔ (start ≤ i ∧ i < start+n) := by omega
++      simp [same]
++
++theorem write_congr (b : ByteArray) {f g : Nat → UInt8}
+     (same : ∀ j < n, f j = g j) : writeBytes b start f n = writeBytes b start g n := by
+   induction n with
+   | zero => rfl
+   | succ n ih => rw [writeBytes,writeBytes,ih (fun j h => same j (by omega)),same n (by omega)]
+ 
+-private theorem write_append (b : ByteArray) (f : Nat → UInt8) :
++theorem write_append (b : ByteArray) (f : Nat → UInt8) :
+     writeBytes (writeBytes b start f n) (start+n) (fun j => f (n+j)) k =
+       writeBytes b start f (n+k) := by
+   induction k with
+@@ -49,7 +69,7 @@ structure Backed (m : Memory) (v : ByteView) : Prop where
+ def Separated (a b : ByteView) :=
+   a.region ≠ b.region ∨ a.start + a.length ≤ b.start ∨ b.start + b.length ≤ a.start
+ 
+-private theorem region_same (regions : Array ByteArray) (valid : j < regions.size) (b : ByteArray) :
++theorem region_same (regions : Array ByteArray) (valid : j < regions.size) (b : ByteArray) :
+     (regions.set! j b)[j]! = b := by
+   rw [Array.set!_eq_setIfInBounds,getElem!_pos _ _ (by simpa using valid)]
+   apply Array.getElem_setIfInBounds_self
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 1bbc691c298dd0f9c3cd3d399e9982088acd9014..7d6bfaf4a5f5117bc2ea21a2ff122871119320b9 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -666,11 +666,15 @@ private def Emitter.segmentedCopy (e : Emitter) (l : SegmentedCopy.Loop p head)
+   let pointers := [
+     s!"  const uint8_t *from = {src}.data + {i};",
+     s!"  uint8_t *to = {dst}.data + {j};"]
++  let periodic := if l.src == l.dst then [
++    "  } else if (n >= 64 && " ++ j ++ " > " ++ i ++ ") {",
++    s!"    vv_copy_periodic(to, from, {j} - {i}, n);",
++    s!"    {byte} = to[n-1];"] else []
+   let copy := ["  if (from == to) {",
+     s!"    {byte} = from[n-1];",
+     "  } else if (!vv_byte_ranges_overlap(from, n, to, n)) {",
+     s!"    {byte} = from[n-1];",
+-    "    vv_copy_disjoint(to, from, n);",
++    "    vv_copy_disjoint(to, from, n);"] ++ periodic ++ [
+     "  } else {",
+     "    for (size_t k = 0; k < n; ++k) {",
+     s!"      {byte} = from[k]; to[k] = (uint8_t){byte};",
+diff --git a/core/Vive/Values/PeriodicCopy.lean b/core/Vive/Values/PeriodicCopy.lean
+new file mode 100644
+index 0000000000000000000000000000000000000000..de187c1f32bdf3b5efac3347163f430c6f8dbce6
+--- /dev/null
++++ b/core/Vive/Values/PeriodicCopy.lean
+@@ -0,0 +1,147 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.SegmentedCopyBounds
++
++namespace Vive.Values.SegmentedCopy
++open Reference CopyBytes
++
++private def pattern (data : ByteArray) (first period k : Nat) := data[first + k % period]!
++
++/-- A forward loop copying within the same view, with the destination one period
++    ahead, repeats the bytes that were between its two initial cursors. -/
++def periodicPrefix (m : Memory) (v : ByteView) (i period n : Nat) : Memory :=
++  let data := m.regions[v.region]!
++  let first := v.start+i
++  let bytes := writeBytes data (first+period) (pattern data first period) n
++  {m with regions := m.regions.set! v.region bytes}
++
++private theorem prefix_data (h : Backed m v) :
++    (periodicPrefix m v i period n).regions[v.region]! =
++    writeBytes m.regions[v.region]! (v.start+i+period)
++      (pattern m.regions[v.region]! (v.start+i) period) n := region_same _ h.region _
++
++/-- The next source load reads either the original seed or an earlier write
++    carrying the same seed byte. This also gives the live last-byte result. -/
++theorem periodic_read (h : Backed m v) (positive : 0 < period)
++    (room : i+period+k ≤ v.length) :
++    (periodicPrefix m v i period k).regions[v.region]![v.start+i+k]! =
++    pattern m.regions[v.region]! (v.start+i) period k := by
++  rw [prefix_data h,write_byte _ _ _ _ _ (by have := h.extent; omega)]
++  by_cases small : k < period
++  · have miss : ¬(v.start+i+period ≤ v.start+i+k ∧ v.start+i+k < v.start+i+period+k) := by omega
++    rw [if_neg miss]
++    simp [pattern,Nat.mod_eq_of_lt small]
++  · have hit : v.start+i+period ≤ v.start+i+k ∧ v.start+i+k < v.start+i+period+k := by omega
++    rw [if_pos hit,show v.start+i+k-(v.start+i+period) = k-period by omega]
++    simp only [pattern,← Nat.mod_eq_sub_mod (Nat.le_of_not_lt small)]
++
++/-- The whole memory after each scalar load/store is the periodic prefix,
++    including when source and destination are subranges of one allocation. -/
++theorem ordered_periodic (h : Backed m v) (positive : 0 < period)
++    (room : i+period+n ≤ v.length) :
++    ordered v v i (i+period) m n = periodicPrefix m v i period n := by
++  induction n with
++  | zero =>
++    have val := getElem!_pos m.regions v.region h.region
++    simp [ordered,periodicPrefix,writeBytes,val,Array.set!_eq_setIfInBounds,Array.setIfInBounds,h.region]
++  | succ k ih =>
++    rw [ordered,ih (by omega)]
++    have lane := lane_roundtrip v (periodicPrefix m v i period k) (i+k) 0 ByteLayout.u8 (by decide)
++    simp only [Nat.add_zero,← Nat.add_assoc] at lane
++    rw [periodic_read h positive (by omega)] at lane
++    simp only [RepeatedStores.writeField,ByteLayout.bytes,writeBytes,Nat.add_zero,lane,prefix_data h]
++    simp [periodicPrefix,writeBytes,Array.set!_eq_setIfInBounds,Nat.add_assoc]
++
++/-- At distance one, the source byte is unchanged and every store repeats it. -/
++theorem ordered_fill (h : Backed m v) (room : i+1+n ≤ v.length) :
++    ordered v v i (i+1) m n =
++      {m with regions := m.regions.set! v.region (writeBytes m.regions[v.region]! (v.start+i+1)
++        (fun _ => m.regions[v.region]![v.start+i]!) n)} := by
++  rw [ordered_periodic h (by decide) room]
++  have one : pattern m.regions[v.region]! (v.start+i) 1 = fun _ : Nat => m.regions[v.region]![v.start+i]! := by
++    funext k; simp [pattern,Nat.mod_one]
++  simp [periodicPrefix,one]
++
++/-- The initial copy is disjoint and initializes exactly one period. -/
++theorem periodic_seed :
++    copyField (window v i period) (window v (i+period) period) m 0 period =
++      periodicPrefix m v i period period := by
++  simp only [copyField,window,periodicPrefix,Nat.add_zero,← Nat.add_assoc]
++  congr 2
++  apply write_congr
++  intro k hk
++  simp [pattern,Nat.mod_eq_of_lt hk]
++
++/-- Copy up to the filled length from the completed destination prefix. The
++    two subranges are disjoint, and a full step doubles the number of periods. -/
++theorem periodic_extend (h : Backed m v) (multiple : filled % period = 0)
++    (width : take ≤ filled) (room : i+period+filled+take ≤ v.length) :
++    copyField (window v (i+period) take) (window v (i+period+filled) take)
++      (periodicPrefix m v i period filled) 0 take = periodicPrefix m v i period (filled+take) := by
++  let data := m.regions[v.region]!
++  let first := v.start+i
++  let f := pattern data first period
++  have copied (k : Nat) (hk : k < take) :
++      (periodicPrefix m v i period filled).regions[v.region]![first+period+k]! = f (filled+k) := by
++    rw [prefix_data h,write_byte _ _ _ _ _ (by have := h.extent; dsimp [first]; omega)]
++    have hit : v.start+i+period ≤ first+period+k ∧ first+period+k < v.start+i+period+filled := by
++      dsimp [first]; omega
++    rw [if_pos hit,show first+period+k-(v.start+i+period) = k by dsimp [first]; omega]
++    simp [f,pattern,first,data,Nat.add_mod,multiple]
++  have tail := write_congr (writeBytes data (first+period) f filled) copied (start := first+period+filled)
++  rw [write_append] at tail
++  simp only [prefix_data h] at tail
++  simp only [copyField,window,Nat.add_zero,← Nat.add_assoc,prefix_data h]
++  rw [tail]
++  simp [periodicPrefix,data,first,f,Array.set!_eq_setIfInBounds,Nat.add_assoc]
++
++/-- Copy from the completed destination prefix until the requested length
++    is filled. The final chunk may be shorter than the prefix. -/
++def doublePrefix (v : ByteView) (j filled : Nat) (positive : 0 < filled)
++    (m : Memory) (remaining : Nat) : Memory :=
++  if h : remaining = 0 then m else
++    let take := min filled remaining
++    let next := copyField (window v j take) (window v (j+filled) take) m 0 take
++    doublePrefix v j (filled+take) (by omega) next (remaining-take)
++termination_by remaining
++decreasing_by omega
++
++private theorem doublePrefix_eq (h : Backed m v) (positive : 0 < filled)
++    (multiple : filled % period = 0) (room : i+period+filled+remaining ≤ v.length) :
++    doublePrefix v (i+period) filled positive (periodicPrefix m v i period filled) remaining =
++      periodicPrefix m v i period (filled+remaining) := by
++  induction remaining using Nat.strongRecOn generalizing filled with
++  | ind remaining ih =>
++    by_cases empty : remaining = 0
++    · subst remaining; rw [doublePrefix]; simp
++    · rw [doublePrefix,dif_neg empty]
++      dsimp only
++      have extent : i+period+filled+min filled remaining ≤ v.length := by omega
++      rw [periodic_extend h multiple (Nat.min_le_left ..) extent]
++      by_cases last : remaining ≤ filled
++      · simp only [Nat.min_eq_right last,Nat.sub_self]
++        rw [doublePrefix]; simp
++      · have shorter : remaining-filled < remaining := by omega
++        simp only [Nat.min_eq_left (show filled ≤ remaining by omega)]
++        have twice : (filled+filled) % period = 0 := by simp [Nat.add_mod,multiple]
++        rw [ih (remaining-filled) shorter (by omega) twice (by omega)]
++        congr 1; omega
++
++/-- Seed once and double disjoint chunks. The final memory equals all the
++    original ordered scalar steps. -/
++theorem doublePrefix_ordered (h : Backed m v) (positive : 0 < period)
++    (overlap : period < n) (room : i+period+n ≤ v.length) :
++    doublePrefix v (i+period) period positive
++      (copyField (window v i period) (window v (i+period) period) m 0 period) (n-period) =
++      ordered v v i (i+period) m n := by
++  rw [periodic_seed,doublePrefix_eq h positive (Nat.mod_self period) (by omega),
++      ordered_periodic h positive room,show period+(n-period) = n by omega]
++
++theorem periodic_last (h : Backed m v) (positive : 0 < period) (nonempty : 0 < n)
++    (room : i+period+n ≤ v.length) :
++    (ordered v v i (i+period) m n).regions[v.region]![v.start+i+period+(n-1)]! =
++    (ordered v v i (i+period) m (n-1)).regions[v.region]![v.start+i+(n-1)]! := by
++  rw [ordered_periodic h positive room,ordered_periodic h positive (by omega),
++      periodic_read h positive (by omega),prefix_data h,write_byte _ _ _ _ _ (by have := h.extent; omega)]
++  rw [if_pos (by omega),show v.start+i+period+(n-1)-(v.start+i+period) = n-1 by omega]
++
++end Vive.Values.SegmentedCopy
+diff --git a/core/Vive/Values/Proofs.lean b/core/Vive/Values/Proofs.lean
+index c5ac3ad29c80ccc3f1233bb656328fbacdf49825..6dffe70584548f6649168dc756e72a73814cd0bb 100644
+--- a/core/Vive/Values/Proofs.lean
++++ b/core/Vive/Values/Proofs.lean
+@@ -22,7 +22,7 @@ import Vive.Values.WordProductBounds
+ import Vive.Values.LowWordBounds
+ import Vive.Values.StripLoopBounds
+ import Vive.Values.RepeatedStoreBounds
+-import Vive.Values.SegmentedCopyBounds
++import Vive.Values.PeriodicCopy
+ import Vive.Values.IndexedFillBounds
+ import Vive.Values.LiteralBranchBounds
+ import Vive.Values.CursorClose
+diff --git a/core/Vive/Values/SegmentedCopyBounds.lean b/core/Vive/Values/SegmentedCopyBounds.lean
+index f977a4b117f91c720c879c2190b0885ff2df26b6..6acaee6211168ecf3f72631b819e65dfef0bd48d 100644
+--- a/core/Vive/Values/SegmentedCopyBounds.lean
++++ b/core/Vive/Values/SegmentedCopyBounds.lean
+@@ -42,7 +42,7 @@ theorem window_backed (h : Backed m view) (inside : i+n ≤ view.length) :
+     Backed m (window view i n) :=
+   ⟨h.region, by have := h.extent; simp only [window]; omega⟩
+ 
+-private def ordered (src dst : ByteView) (i j : Nat) (m : Memory) : Nat → Memory
++def ordered (src dst : ByteView) (i j : Nat) (m : Memory) : Nat → Memory
+   | 0 => m
+   | k+1 =>
+     let prior := ordered src dst i j m k
+diff --git a/core/runtime/values.h b/core/runtime/values.h
+index da304392ee94d04938ddf0e4446fc1bfd6297eeb..3c366d92e3f28da485717dc16a1764b28e0baeb9 100644
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -185,6 +185,19 @@ static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n)
+     if (n == 1) *dst = *src;
+ }
+ 
++/* A forward byte loop writes its own future input when dst == src + period
++   and 0 < period < n. Each completed period is also a source for later bytes. */
++static inline void vv_copy_periodic(uint8_t *dst, const uint8_t *src,
++                                    size_t period, size_t n) {
++    if (period == 1) { (memset)(dst, *src, n); return; }
++    (memcpy)(dst, src, period);
++    for (size_t filled = period; filled < n;) {
++        size_t take = n - filled < filled ? n - filled : filled;
++        (memcpy)(dst + filled, dst, take);
++        filled += take;
++    }
++}
++
+ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                 uint64_t start, uint64_t count) {
+     if (start > len || count > len - start) return false;
