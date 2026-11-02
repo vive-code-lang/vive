@@ -674,7 +674,14 @@
       "heap-owner-reserve-zero",
       "heap-owner-empty-scan-refill"
     ],
-    "scope": "Build 256 keys and compare all eight original lifecycle modes. Ascending insertion forces every new maximum through the heap; reserve and empty-scan cases preserve the original setup and teardown."
+    "scope": "Build 256 keys and compare all eight original lifecycle modes. Ascending insertion forces every new maximum through the heap; reserve and empty-scan cases preserve the original setup and teardown. The paired Linux studies run the complete 4,096/65,536-element storage and 65,536-element insertion programs in both original link orders.",
+    "studies": [
+      "stdlib-heap-storage-rust-clock",
+      "stdlib-heap-storage-three-arm-clock",
+      "stdlib-heap-increasing-path-clock",
+      "stdlib-heap-diverse-path-clock",
+      "stdlib-heap-resident-compiler-clock"
+    ]
   },
   {
     "source": "core/bench/heap-storage/profile_iterator.py",
@@ -726,7 +733,10 @@
       "heap-drain-owner-drop-half",
       "heap-drain-owner-reuse"
     ],
-    "scope": "Build 256 descending keys before consuming the array order, retaining or dropping the pending prefix. The refill case reuses the original storage."
+    "scope": "Build 256 descending keys before consuming the array order, retaining or dropping the pending prefix. The refill case reuses the original storage. The Linux paired clock runs the complete 4,096/65,536-element drain programs in both original link orders.",
+    "studies": [
+      "stdlib-heap-drain-clock"
+    ]
   },
   {
     "source": "core/bench/heap-peek-mut/measure.py",

@@ -1,0 +1,164 @@
+[
+  {
+    "id": "stdlib-heap-storage-rust-clock",
+    "source": "fa949290b843352b572f0785c409738091eae3c2:core/bench/heap-storage/measure.py",
+    "title": "Original heap storage and clear clocks against Rust BinaryHeap",
+    "metrics": [
+      "whole lifecycle monotonic wall nanoseconds",
+      "paired ratios",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation and owner digest controls"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_clocks/history/storage-rust.json.gz",
+      "benchmarks/studies/stdlib/heap_clocks/README.md",
+      "benchmarks/studies/stdlib/heap_clocks/qualification-linux.json.gz"
+    ],
+    "scope": "Runs the recorded checked heap and native controls plus separately matched frozen Core, Clang++ and Rust cohorts. --original restores all 64 recorded geometries and original timing parameters. --history regrades the retained 1474 original children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_clocks/run.py",
+        "storage-rust"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-heap-storage-three-arm-clock",
+    "source": "261612e0ae6488c70d9174ccaf9d6a1d8fc38c22:core/bench/heap-storage/measure.py",
+    "title": "Original three-arm heap capacity, growth, shared scan and clear clocks",
+    "metrics": [
+      "whole lifecycle monotonic wall nanoseconds",
+      "paired ratios",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation and owner digest controls"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_clocks/history/storage-three-arm.json.gz",
+      "benchmarks/studies/stdlib/heap_clocks/README.md",
+      "benchmarks/studies/stdlib/heap_clocks/qualification-linux.json.gz"
+    ],
+    "scope": "Runs the recorded checked heap and native controls plus separately matched frozen Core, Clang++ and Rust cohorts. --original restores all 64 recorded geometries and original timing parameters. --history regrades the retained 1770 original children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_clocks/run.py",
+        "storage-three-arm"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-heap-increasing-path-clock",
+    "source": "benchmarks/studies/stdlib/heap_clocks/history/increasing-path.json.gz",
+    "title": "Original increasing-key checked heap sift comparisons",
+    "metrics": [
+      "whole lifecycle monotonic wall nanoseconds",
+      "paired ratios",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation and owner digest controls"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_clocks/history/increasing-path.json.gz",
+      "benchmarks/studies/stdlib/heap_clocks/README.md",
+      "benchmarks/studies/stdlib/heap_clocks/qualification-linux.json.gz"
+    ],
+    "scope": "Runs the recorded checked heap and native controls plus separately matched frozen Core, Clang++ and Rust cohorts. --original restores all 8 recorded geometries and original timing parameters. --history regrades the retained 170 original children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_clocks/run.py",
+        "increasing-path"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-heap-diverse-path-clock",
+    "source": "benchmarks/studies/stdlib/heap_clocks/history/diverse-path.json.gz",
+    "title": "Original decreasing, mixed and repeated-key heap sift comparisons",
+    "metrics": [
+      "whole lifecycle monotonic wall nanoseconds",
+      "paired ratios",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation and owner digest controls"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_clocks/history/diverse-path.json.gz",
+      "benchmarks/studies/stdlib/heap_clocks/README.md",
+      "benchmarks/studies/stdlib/heap_clocks/qualification-linux.json.gz"
+    ],
+    "scope": "Runs the recorded checked heap and native controls plus separately matched frozen Core, Clang++ and Rust cohorts. --original restores all 24 recorded geometries and original timing parameters. --history regrades the retained 1008 original children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_clocks/run.py",
+        "diverse-path"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-heap-drain-clock",
+    "source": "efc16513d3143acdda46de5f44fbb941dc674aaf:core/bench/heap-drain/measure.py",
+    "title": "Original whole heap construction, double-ended drain and recovery clocks",
+    "metrics": [
+      "whole lifecycle monotonic wall nanoseconds",
+      "paired ratios",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation and owner digest controls"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_clocks/history/drain.json.gz",
+      "benchmarks/studies/stdlib/heap_clocks/README.md",
+      "benchmarks/studies/stdlib/heap_clocks/qualification-linux.json.gz"
+    ],
+    "scope": "Runs the recorded checked heap and native controls plus separately matched frozen Core, Clang++ and Rust cohorts. --original restores all 64 recorded geometries and original timing parameters. --history regrades the retained 1392 original children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_clocks/run.py",
+        "drain"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-heap-resident-compiler-clock",
+    "source": "benchmarks/studies/stdlib/heap_clocks/resident-issuer.patch",
+    "title": "Closed resident transfer in the ordinary compiler over the original heap library",
+    "metrics": [
+      "whole lifecycle monotonic wall nanoseconds",
+      "paired ratios",
+      "per-child CPU/wall and SMT sibling ticks",
+      "allocation and owner digest controls"
+    ],
+    "cases": [],
+    "evidence": [
+      "benchmarks/studies/stdlib/heap_clocks/history/resident-compiler.json.gz",
+      "benchmarks/studies/stdlib/heap_clocks/README.md",
+      "benchmarks/studies/stdlib/heap_clocks/qualification-linux.json.gz"
+    ],
+    "scope": "Reissues the actual f52f31c7 heap programs with the 75888df9 and d54d0343 compilers, then independently clocks the frozen Core, Clang++ and Rust controls. --original restores the original 32-cell, 165-ms schedule. --history regrades all 682 original children.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-B",
+        "benchmarks/studies/stdlib/heap_clocks/run.py",
+        "resident-compiler"
+      ]
+    }
+  }
+]

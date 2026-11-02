@@ -1,0 +1,67 @@
+diff --git a/core/std/binary_heap.vive b/core/std/binary_heap.vive
+index 06f9b9aa2..66446776c 100644
+--- a/core/std/binary_heap.vive
++++ b/core/std/binary_heap.vive
+@@ -109,19 +109,58 @@ broken:
+ end
+ 
+ proc heap_push<T:ord> in heap:BinaryHeap<T> item:T ok heap err heap item
+-  locals cells:buffer<T> pos:word
++  locals cells:buffer<T> pos:word parent:word path:word bit:word order:word source:ref<T> ancestor:ref<T>
+   unpack heap cells
+   buffer.len pos cells
+   call vector_push<T> cells item else refused
+-# A successful push made pos resident; each parent is earlier.
+-sift:
+-  call heap_sift_up<T> cells pos -> done sift
++  buffer.take cells item else bad_take
++  set path 1
++  ref.local source item
++find:
++  eq pos 0 -> place probe
++probe:
++  sub parent pos 1
++  shr parent parent 1
++  buffer.borrow ancestor cells parent else bad_borrow
++  ref.cmp order ancestor source
++  drop ancestor
++  eq order 0 -> ascend place
++ascend:
++  and bit pos 1
++  xor bit bit 1
++  shl path path 1
++  or path path bit
++  set pos parent
++  jump find
++place:
++  drop source
++# Replay the path downwards. Each exchange carries one displaced owner.
++move:
++  eq path 1 -> append displace
++displace:
++  buffer.exchange cells pos item else bad_exchange
++  add pos pos pos
++  add pos pos 1
++  and bit path 1
++  add pos pos bit
++  shr path path 1
++  jump move
++append:
++  buffer.put cells item else bad_put
+ done:
+   pack heap cells
+   return ok
+ refused:
+   pack heap cells
+   return err
++bad_take:
++  fault
++bad_borrow:
++  fault
++bad_exchange:
++  fault
++bad_put:
++  fault
+ end
+ 
+ proc heap_pop<T:ord> in heap:BinaryHeap<T> item?:T ok heap item err heap
