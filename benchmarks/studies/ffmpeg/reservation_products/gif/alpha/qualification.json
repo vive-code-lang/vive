@@ -1,0 +1,24 @@
+{
+  "platform": "Linux x86-64, Intel Xeon Platinum 8573C, CPU 82, Ubuntu Clang 18.1.3",
+  "ffmpeg": "8.1.1",
+  "warmups": 1,
+  "rounds_per_window": 9,
+  "windows": {
+    "a": {
+      "jobs": 4,
+      "timed_processes": 54,
+      "complete_observed_bytes": 17254158
+    },
+    "b": {
+      "jobs": 4,
+      "timed_processes": 54,
+      "complete_observed_bytes": 17254158
+    }
+  },
+  "standalone_frames": {
+    "checked_incorrect_alpha_values": 0,
+    "corrected_c_incorrect_alpha_values": 0,
+    "prior_incorrect_alpha_values": 98688,
+    "separate_prior_comparison": true
+  }
+}
