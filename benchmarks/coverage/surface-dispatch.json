@@ -1,0 +1,12 @@
+[
+  {
+    "id": "surface-dispatch-command-resources",
+    "title": "Paired Surface export-group dispatch command cost",
+    "source": "docs/research/results/export-groups/dispatch-paired.json",
+    "metrics": ["per-command wall, user and system seconds and peak RSS KiB", "group wall time, command sum, emission time and peak RSS", "paired command and emission ratios"],
+    "evidence": ["surface/tests/export-groups/dispatch_pair.py", "surface/tests/libraries/borrowed-bytes/av1/costs/measurement.py", "benchmarks/studies/surface/dispatch.py"],
+    "cases": [],
+    "scope": "The two public Surface dispatch revisions issue the archived plain and module export groups with inline and shared calls. Each group admits, exports, compiles and links every original entry. Two balanced iterations use the original Linux wait4 observer and native output fixtures. Use --iterations 9 for the original 936 commands.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/surface/dispatch.py"]}
+  }
+]
