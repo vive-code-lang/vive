@@ -2361,7 +2361,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/video/filter_graphs.py",
       "benchmarks/studies/ffmpeg/reservation_products/video/results/stack-guest-instructions.json.gz"
     ],
-    "scope": "12 hstack/vstack/xstack, RGB24/YUV420P and 320×180/1280×720 cells. Preserve the actual Callgrind region from the original single-thread AVFilter client. Source-built and historical native programs compare the same complete output count and coordinates.",
+    "scope": "The ordinary command measures 320×180 RGB24 hstack and YUV420P vstack and xstack. Use --full for all 12 original operation, format and size combinations, or --job NAME for one geometry. Each client warms six frames, marks four advances of the single-thread graph, then checks the complete active output.",
     "replay": {
       "cwd": ".",
       "argv": [

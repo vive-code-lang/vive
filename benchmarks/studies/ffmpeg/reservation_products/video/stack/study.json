@@ -1,5 +1,6 @@
 {
   "id": "stack",
+  "default_instruction_jobs": ["hstack-rgb24-320", "vstack-yuv420p-320", "xstack-yuv420p-320"],
   "title": "Registered horizontal, vertical and grid stacks",
   "sources": {
     "port": {

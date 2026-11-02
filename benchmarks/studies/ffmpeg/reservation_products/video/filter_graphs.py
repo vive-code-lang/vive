@@ -54,13 +54,13 @@ def jobs(study,products,work):
     return cases
 
 
-def instructions(family,programs,output,cpu,cc):
+def instructions(family,programs,output,cpu,cc,cases):
     from reservation_products.video.observe import host
     metadata=host(cpu,cc);os.sched_setaffinity(0,{cpu});report={'host':metadata,'family':family,'jobs':[]}
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='vive-graph-ir-') as tmp:
         folder=Path(tmp);observation=folder/'result'
-        for name,args,units,unit in shapes(family,True):
+        for name,args,units,unit in cases:
             reference=None;arms={}
             for arm,program in programs.items():
                 verify=program.with_name('verify')
@@ -88,13 +88,23 @@ def main():
     p.add_argument('--cache',type=Path);p.add_argument('--cpu',type=int,required=True)
     p.add_argument('--cc',default='clang-18');p.add_argument('--rounds',type=int,default=8)
     p.add_argument('--seed',type=int,action='append');p.add_argument('--artifacts',type=Path,required=True)
+    selection=p.add_mutually_exclusive_group()
+    selection.add_argument('--full',action='store_true',help='run every original graph geometry')
+    selection.add_argument('--job',action='append',default=[],metavar='NAME',help='run a named graph geometry; repeat for several')
     a=p.parse_args();directory=HERE/a.family;manifest=json.loads((directory/'study.json').read_text())
     study=Study(directory,manifest)
     if a.program: programs={n:Path(v).resolve() for n,v in (x.split('=',1) for x in a.program)}
     elif a.cache: programs={n:study.output(a.cache)/v for n,v in manifest['arms'].items()}
     else: p.error('supply --cache for source-built products or --program for the original resident programs')
+    cases=shapes(a.family,a.mode=='instructions')
+    by_name={case[0]:case for case in cases}
+    if unknown:=set(a.job)-by_name.keys():
+        p.error(f'unknown {a.family} jobs: {sorted(unknown)}. Choose from {list(by_name)}')
     if a.mode=='instructions':
-        instructions(a.family,programs,a.artifacts,a.cpu,a.cc);return
+        selected=a.job or ([] if a.full else manifest.get('default_instruction_jobs',[]))
+        if selected:
+            cases=[by_name[name] for name in dict.fromkeys(selected)]
+        instructions(a.family,programs,a.artifacts,a.cpu,a.cc,cases);return
     from reservation_products.video.observe import observe
     a.artifacts.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='vive-graph-clocks-') as tmp:
@@ -104,7 +114,7 @@ def main():
             (arm/'registered').symlink_to(exe)
             if exe.with_name('verify').is_file():(arm/'verify').symlink_to(exe.with_name('verify'))
             (arm/'product.json').write_text(json.dumps({'arm':n,'program':str(exe),'filter':a.family}))
-        products=Products(folder,{}, {},None,[])
+        products=Products(folder,{}, {},None,a.job,all_jobs=a.full)
         seeds=a.seed or [8911,31891]
         for seed in seeds:
             a.seed=seed
