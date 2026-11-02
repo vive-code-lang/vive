@@ -231,5 +231,39 @@
         "0"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-nintendo-packet-dispatch",
+    "source": "0a98cf40f2996bb575aa7a774e352a10789e68e3:ports/ffmpeg/nintendo_packets/packet.vive",
+    "title": "Registered Nintendo seek and packet dispatch guest instructions",
+    "metrics": [
+      "guest_instructions",
+      "packets",
+      "packet_bytes",
+      "samples",
+      "retained_payload"
+    ],
+    "evidence": [
+      "0a98cf40f2996bb575aa7a774e352a10789e68e3:ports/ffmpeg/nintendo_packets/packet.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/nintendo-packet-dispatch/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/nintendo-packet-dispatch/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/nintendo-packet-dispatch/nintendo-xeon.json.gz"
+    ],
+    "cases": [
+      "nintendo-adpcm-packet-size"
+    ],
+    "scope": "Three original Nintendo ADPCM recordings exercise BRSTM/BCSTM/BFSTM input, using real files and resident AVIO. Each marked region executes 1 or 32 seek/read/unref operations. Stock, the R32 registered predecessor and the aftercut compare complete returned packet bytes and duration. BRSTM record-offset sorting is covered separately by stdlib-xatu-record-offsets.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-nintendo-packet-dispatch",
+        "--rounds",
+        "1",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]

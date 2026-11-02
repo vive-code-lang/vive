@@ -1,0 +1,280 @@
+--- a/ports/ffmpeg/nintendo_packets/build.py
++++ b/ports/ffmpeg/nintendo_packets/build.py
+@@ -5,8 +5,7 @@
+ sys.path.insert(0,str(HERE.parent))
+ from avutil.local_exports import archive_exports
+ from pcm.format.input_build import run
+-ROOTS=('nintendo_packet_route','nintendo_adpcm_packet_size','nintendo_packet_prefix')
+-EXPORTS=(*ROOTS,'nintendo_block','nintendo_adpcm_prefix')
++ROOTS=('nintendo_block','nintendo_adpcm_packet_size','nintendo_adpcm_prefix')
+ EXTRA_FLAGS=('--enable-demuxer=brstm,bfstm',)
+ CHANGES=()
+ 
+@@ -16,9 +15,8 @@
+     runtime=runtime or compiler.resolve().parents[3]/'runtime'
+     hdr='vive_nintendo_packets.h'
+     shutil.copy2(HERE/hdr,out/hdr)
+-    shutil.copy2(HERE/'vive_nintendo_packet_adapter.h',out/'vive_nintendo_packet_adapter.h')
+     source=HERE/'packet.vive'
+-    return archive_exports(out,compiler,runtime,cc,hdr,'libvive_nintendo_packets.a',[(source,EXPORTS,(source,))],('-O3',*flags))
++    return archive_exports(out,compiler,runtime,cc,hdr,'libvive_nintendo_packets.a',[(source,ROOTS,(source,))],('-O3',*flags))
+ 
+ if __name__=='__main__':run(sys.modules[__name__])
+ 
+--- a/ports/ffmpeg/nintendo_packets/ffmpeg.patch
++++ b/ports/ffmpeg/nintendo_packets/ffmpeg.patch
+@@ -19,44 +19,39 @@
+  }
+  
+ +#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+-+#include "vive_nintendo_packet_adapter.h"
+++#include "vive_nintendo_packets.h"
+ +#endif
+ +
+  static int read_packet(AVFormatContext *s, AVPacket *pkt)
+  {
+-@@ -376,4 +386,10 @@
+-     int ret, i;
+- 
+-+#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+-+    int coded;
+-+    ret = ff_stm_packet_dispatch(s, b, par, &size, &samples, &skip, &coded);
+-+    if (ret < 0)
+-+        return ret;
+-+#else
++@@ -378,4 +388,18 @@
+      if (avio_feof(s->pb))
+          return AVERROR_EOF;
+-@@ -398,14 +414,35 @@
+++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+++    uint64_t next, used, count, padding, ended;
+++    if (!vive_nintendo_block(b->current_block, b->block_count, b->block_size,
+++                            b->samples_per_block, b->last_block_used_bytes,
+++                            b->last_block_size, b->last_block_samples,
+++                            &next, &used, &count, &padding, &ended))
+++        return AVERROR_INVALIDDATA;
+++    b->current_block = next;
+++    if (ended)
+++        return AVERROR_EOF;
+++    size = used;
+++    samples = count;
+++    skip = padding;
+++#else
++     b->current_block++;
++     if (b->current_block == b->block_count) {
++@@ -398,4 +422,5 @@
+          return AVERROR_EOF;
+      }
+--
+ +#endif
+-+
+-+#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+-+    if (coded) {
+-+#else
++ 
+      if (par->codec_id == AV_CODEC_ID_ADPCM_THP ||
+-         par->codec_id == AV_CODEC_ID_ADPCM_THP_LE) {
+-+#endif
+-         uint8_t *dst;
++@@ -408,4 +433,18 @@
++         }
+  
+-+#if !CONFIG_LIBVIVE_NINTENDO_PACKETS
+-         if (!b->adpc) {
+-             av_log(s, AV_LOG_ERROR, "adpcm_thp requires ADPC chunk, but none was found.\n");
+-             return AVERROR_INVALIDDATA;
+-         }
+--
+-+#endif
+-+
+ +#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+ +        uint64_t packet_size, audio, tables, histories, header;
+ +        if (!vive_nintendo_adpcm_packet_size(size, (int64_t)channels, &packet_size,
+@@ -64,16 +59,16 @@
+ +            return AVERROR_INVALIDDATA;
+ +        if ((ret = av_new_packet(pkt, packet_size)) < 0)
+ +            return ret;
+-+        if (!vive_nintendo_packet_prefix(pkt->data, pkt->size, b->table, sizeof(b->table),
+++        if (!vive_nintendo_adpcm_prefix(pkt->data, pkt->size, b->table, sizeof(b->table),
+ +                                        b->adpc, b->adpc_bytes, size, (int64_t)channels, samples,
+-+                                        b->current_block, par->codec_id, AV_CODEC_ID_ADPCM_THP_LE,
+++                                        b->current_block, par->codec_id == AV_CODEC_ID_ADPCM_THP_LE,
+ +                                        &header))
+ +            return AVERROR_INVALIDDATA;
+ +        dst = pkt->data + header;
+ +#else
+          if (size > (INT_MAX - 32 - 4) ||
+              (32 + 4 + size) > (INT_MAX / channels) ||
+-@@ -425,4 +462,5 @@
++@@ -425,4 +464,5 @@
+          bytestream_put_buffer(&dst, b->adpc + 4 * channels *
+                                      (b->current_block - 1), 4 * channels);
+ +#endif
+@@ -91,6 +86,6 @@
+      whisper
+ @@ -7214,2 +7216,4 @@
+  
+-+enabled libvive_nintendo_packets && { require libvive_nintendo_packets vive_nintendo_packets.h vive_nintendo_packet_prefix -lvive_nintendo_packets;
+++enabled libvive_nintendo_packets && { require libvive_nintendo_packets vive_nintendo_packets.h vive_nintendo_block -lvive_nintendo_packets;
+ +                                      avformat_extralibs="$avformat_extralibs libvive_nintendo_packets_extralibs"; }
+  for func in $MATH_FUNCS; do
+--- a/ports/ffmpeg/nintendo_packets/packet.vive
++++ b/ports/ffmpeg/nintendo_packets/packet.vive
+@@ -91,58 +91,3 @@
+   add body cursor histories
+   return ok
+ end
+-
+-private foreign trusted nounwind proc stm_eof c ff_stm_packet_eof in frame:word ended?:word ok = ended err =
+-private foreign trusted nounwind proc stm_fields c ff_stm_packet_fields in frame:word previous?:word blocks?:word regular?:word cadence?:word used?:word stride?:word samples?:word ok = previous blocks regular cadence used stride samples err =
+-private foreign trusted nounwind proc stm_commit c ff_stm_packet_commit in frame:word next:word ok = err =
+-private foreign trusted nounwind proc stm_codec c ff_stm_packet_codec in frame:word codec?:word ok = codec err =
+-private foreign trusted nounwind proc stm_has_history c ff_stm_packet_has_history in frame:word present?:word ok = present err =
+-private foreign trusted nounwind proc stm_missing_history c ff_stm_packet_missing_history in frame:word ok = err =
+-
+-# An EOF probe can run the input's callback. Read the block and captured
+-# codec parameters after it returns, before deciding how to read the packet.
+-proc nintendo_packet_route in frame:word thp:word thp_le:word eof:word invalid:word width?:word samples?:word padding?:word coded?:word status?:word ok = width samples padding coded status err =
+-  locals dry?:word previous?:word blocks?:word regular?:word cadence?:word used?:word stride?:word last?:word next?:word count?:word bytes?:word skip?:word ended?:word codec?:word present?:word result:word adpcm:word
+-  call stm_eof frame dry ?
+-  eq dry 0 -> inputs exhausted
+-inputs: call stm_fields frame previous blocks regular cadence used stride last ?
+-  call nintendo_block previous blocks regular cadence used stride last next bytes count skip ended ?
+-  call stm_commit frame next ?
+-  eq ended 0 -> classify exhausted
+-classify: call stm_codec frame codec ?
+-  eq codec thp -> compressed test_little
+-test_little: eq codec thp_le -> compressed raw
+-compressed: call stm_has_history frame present ?
+-  eq present 0 -> missing has_history
+-has_history: set adpcm 1
+-  jump publish
+-raw: set adpcm 0
+-publish: set width bytes
+-  set samples count
+-  set padding skip
+-  set coded adpcm
+-  set status 0
+-  return ok
+-missing: call stm_missing_history frame ?
+-  set result invalid
+-  jump stopped
+-exhausted: set result eof
+-stopped: set width 0
+-  set samples 0
+-  set padding 0
+-  set coded 0
+-  set status result
+-  return ok
+-end
+-
+-# Packet allocation can run caller code. The caller supplies the codec ID from
+-# the captured parameters again at the point where the prefix is written.
+-proc nintendo_packet_prefix in packet:mutbytes table:bytes history:bytes width:word channels:word samples:word block:word codec:word thp_le:word body?:word ok = body err =
+-  locals little:word
+-  eq codec thp_le -> le_prefix be_prefix
+-le_prefix: set little 1
+-  jump copy
+-be_prefix: set little 0
+-copy: call nintendo_adpcm_prefix packet table history width channels samples block little body ?
+-  return ok
+-end
+--- a/ports/ffmpeg/nintendo_packets/vive_nintendo_packet_adapter.h
++++ /dev/null
+@@ -1,76 +0,0 @@
+-/* SPDX-License-Identifier: LGPL-2.1-or-later */
+-#ifndef VIVE_NINTENDO_PACKET_ADAPTER_H
+-#define VIVE_NINTENDO_PACKET_ADAPTER_H
+-#include "vive_nintendo_packets.h"
+-
+-typedef struct {
+-    AVFormatContext *format;
+-    BRSTMDemuxContext *block;
+-    AVCodecParameters *parameters;
+-} STMPacketRoute;
+-
+-bool ff_stm_packet_eof(uint64_t frame, uint64_t *ended)
+-{
+-    STMPacketRoute *r = (STMPacketRoute *)(uintptr_t)frame;
+-    *ended = avio_feof(r->format->pb);
+-    return true;
+-}
+-
+-bool ff_stm_packet_fields(uint64_t frame, uint64_t *previous, uint64_t *blocks,
+-                          uint64_t *regular, uint64_t *cadence, uint64_t *used,
+-                          uint64_t *stride, uint64_t *samples)
+-{
+-    BRSTMDemuxContext *b = ((STMPacketRoute *)(uintptr_t)frame)->block;
+-    *previous = b->current_block;
+-    *blocks = b->block_count;
+-    *regular = b->block_size;
+-    *cadence = b->samples_per_block;
+-    *used = b->last_block_used_bytes;
+-    *stride = b->last_block_size;
+-    *samples = b->last_block_samples;
+-    return true;
+-}
+-
+-bool ff_stm_packet_commit(uint64_t frame, uint64_t next)
+-{
+-    ((STMPacketRoute *)(uintptr_t)frame)->block->current_block = (uint32_t)next;
+-    return true;
+-}
+-
+-bool ff_stm_packet_codec(uint64_t frame, uint64_t *codec)
+-{
+-    *codec = ((STMPacketRoute *)(uintptr_t)frame)->parameters->codec_id;
+-    return true;
+-}
+-
+-bool ff_stm_packet_has_history(uint64_t frame, uint64_t *present)
+-{
+-    *present = ((STMPacketRoute *)(uintptr_t)frame)->block->adpc != NULL;
+-    return true;
+-}
+-
+-bool ff_stm_packet_missing_history(uint64_t frame)
+-{
+-    STMPacketRoute *r = (STMPacketRoute *)(uintptr_t)frame;
+-    av_log(r->format, AV_LOG_ERROR, "adpcm_thp requires ADPC chunk, but none was found.\n");
+-    return true;
+-}
+-
+-static int ff_stm_packet_dispatch(AVFormatContext *format, BRSTMDemuxContext *block,
+-                                  AVCodecParameters *parameters, uint32_t *size,
+-                                  uint32_t *samples, uint32_t *skip, int *coded)
+-{
+-    STMPacketRoute frame = { format, block, parameters };
+-    uint64_t width, count, padding, adpcm, status;
+-    if (!vive_nintendo_packet_route((uintptr_t)&frame, AV_CODEC_ID_ADPCM_THP,
+-                                    AV_CODEC_ID_ADPCM_THP_LE, (uint64_t)(int64_t)AVERROR_EOF,
+-                                    (uint64_t)(int64_t)AVERROR_INVALIDDATA, &width, &count,
+-                                    &padding, &adpcm, &status))
+-        return AVERROR_INVALIDDATA;
+-    *size = width;
+-    *samples = count;
+-    *skip = padding;
+-    *coded = adpcm;
+-    return (int)(int64_t)status;
+-}
+-#endif
+--- a/ports/ffmpeg/nintendo_packets/vive_nintendo_packets.h
++++ b/ports/ffmpeg/nintendo_packets/vive_nintendo_packets.h
+@@ -16,17 +16,5 @@
+                                 const uint8_t *history, size_t history_bytes,
+                                 uint64_t width, uint64_t channels, uint64_t samples,
+                                 uint64_t block, uint64_t little, uint64_t *body);
+-bool vive_nintendo_packet_route(uint64_t frame, uint64_t thp, uint64_t thp_le, uint64_t eof, uint64_t invalid,
+-                               uint64_t *width, uint64_t *samples, uint64_t *padding, uint64_t *coded, uint64_t *status);
+-bool vive_nintendo_packet_prefix(uint8_t *packet, size_t packet_bytes,
+-                                const uint8_t *table, size_t table_bytes, const uint8_t *history, size_t history_bytes,
+-                                uint64_t width, uint64_t channels, uint64_t samples, uint64_t block,
+-                                uint64_t codec, uint64_t thp_le, uint64_t *body);
+-bool ff_stm_packet_eof(uint64_t, uint64_t *);
+-bool ff_stm_packet_fields(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+-bool ff_stm_packet_commit(uint64_t, uint64_t);
+-bool ff_stm_packet_codec(uint64_t, uint64_t *);
+-bool ff_stm_packet_has_history(uint64_t, uint64_t *);
+-bool ff_stm_packet_missing_history(uint64_t);
+ #endif
+ 

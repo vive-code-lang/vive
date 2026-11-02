@@ -1,0 +1,75 @@
+{
+  "id": "nintendo-packet-dispatch",
+  "title": "Registered BRSTM, BCSTM and BFSTM packet dispatch",
+  "scope": "Three original Nintendo ADPCM recordings exercise BRSTM/BCSTM/BFSTM input, using real files and resident AVIO. Each marked region executes 1 or 32 seek/read/unref operations. Stock, the R32 registered predecessor and the aftercut compare complete returned packet bytes and duration. BRSTM record-offset sorting is covered separately by stdlib-xatu-record-offsets.",
+  "sources": {
+    "port": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "0a98cf40f2996bb575aa7a774e352a10789e68e3",
+      "files": [
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/mov/pcm_atoms/build.py",
+        "ports/ffmpeg/mov/wave/build.py",
+        "ports/ffmpeg/nintendo_directory/build.py",
+        "ports/ffmpeg/nintendo_directory/directory.vive",
+        "ports/ffmpeg/nintendo_directory/ffmpeg.patch",
+        "ports/ffmpeg/nintendo_directory/vive_nintendo_directory.h",
+        "ports/ffmpeg/nintendo_directory/vive_nintendo_directory_adapter.h",
+        "ports/ffmpeg/nintendo_geometry/build.py",
+        "ports/ffmpeg/nintendo_geometry/ffmpeg.patch",
+        "ports/ffmpeg/nintendo_geometry/geometry.vive",
+        "ports/ffmpeg/nintendo_geometry/vive_nintendo_geometry.h",
+        "ports/ffmpeg/nintendo_geometry/vive_nintendo_geometry_adapter.h",
+        "ports/ffmpeg/nintendo_history/build.py",
+        "ports/ffmpeg/nintendo_history/ffmpeg.patch",
+        "ports/ffmpeg/nintendo_history/history.vive",
+        "ports/ffmpeg/nintendo_history/vive_nintendo_history.h",
+        "ports/ffmpeg/nintendo_history/vive_nintendo_history_adapter.h",
+        "ports/ffmpeg/nintendo_packet_io/build.py",
+        "ports/ffmpeg/nintendo_packet_io/ffmpeg.patch",
+        "ports/ffmpeg/nintendo_packet_io/io.vive",
+        "ports/ffmpeg/nintendo_packet_io/vive_nintendo_io.h",
+        "ports/ffmpeg/nintendo_packet_io/vive_nintendo_io_adapter.h",
+        "ports/ffmpeg/nintendo_packets/build.py",
+        "ports/ffmpeg/nintendo_packets/ffmpeg.patch",
+        "ports/ffmpeg/nintendo_packets/packet.vive",
+        "ports/ffmpeg/nintendo_packets/vive_nintendo_packet_adapter.h",
+        "ports/ffmpeg/nintendo_packets/vive_nintendo_packets.h",
+        "ports/ffmpeg/nintendo_pcm/build.py",
+        "ports/ffmpeg/nintendo_pcm/ffmpeg.patch",
+        "ports/ffmpeg/nintendo_pcm/packet.vive",
+        "ports/ffmpeg/nintendo_pcm/vive_nintendo_pcm.h",
+        "ports/ffmpeg/nintendo_stream/build.py",
+        "ports/ffmpeg/nintendo_stream/ffmpeg.patch",
+        "ports/ffmpeg/nintendo_stream/stream.vive",
+        "ports/ffmpeg/nintendo_stream/vive_nintendo_stream.h",
+        "ports/ffmpeg/nintendo_stream/vive_nintendo_stream_adapter.h",
+        "ports/ffmpeg/pcm/format/build.py",
+        "ports/ffmpeg/pcm/format/input_build.py",
+        "ports/ffmpeg/pcm/format_id/build.py",
+        "ports/ffmpeg/pcm/header/build.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patch": "port.patch"
+    },
+    "issuer": {
+      "issuer": "0a98cf40"
+    }
+  },
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arms": {
+    "stock": "git/stock/client",
+    "prior": "git/prior/client",
+    "selected": "git/selected/client"
+  },
+  "inputs": {},
+  "compiler": "issuer",
+  "default_jobs": [
+    "official-brstm-file-1",
+    "official-bcstm-resident-32",
+    "official-bfstm-file-32"
+  ]
+}

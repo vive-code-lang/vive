@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+proc nintendo_adpcm_packet_size in width:word channels:word total?:word audio?:word tables?:word histories?:word ok = total audio tables histories err =
+  locals per:word limit:word remainder:word payload:word
+  lt 0 channels ?
+  le channels 256 ?
+  le width 2147483611 ?
+  add per width 36
+  divmod limit remainder 2147483639 channels ?
+  le per limit ?
+  mul audio width channels
+  shl tables channels 5
+  shl histories channels 2
+  mul payload per channels
+  add total 8 payload
+  return ok
+end

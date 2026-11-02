@@ -1,0 +1,2758 @@
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -78,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_directory/build.py
+@@ -0,0 +1,20 @@
++"""Build Nintendo RSTM HEAD and FSTM/CSTM INFO directory selection."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports
++
++ROOTS = ("nintendo_directory", "nintendo_directory_bom")
++
++def library(out, compiler, cc, runtime=None, flags=(), change=None):
++    out.mkdir(exist_ok=True, parents=True)
++    runtime = runtime or compiler.resolve().parents[3] / "runtime"
++    for name in ("vive_nintendo_directory.h", "vive_nintendo_directory_adapter.h"):
++        shutil.copy2(HERE / name, out / name)
++    source = HERE / "directory.vive"
++    return archive_exports(out, compiler, runtime, cc, "vive_nintendo_directory.h",
++                           "libvive_nintendo_directory.a", [(source, ROOTS, (source,))],
++                           ("-O3", *flags))
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_directory/directory.vive
+@@ -0,0 +1,115 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc octet c ff_stm_dir_octet in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc word16 c ff_stm_dir_word16 in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc word32 c ff_stm_dir_word32 in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc tag c ff_stm_dir_tag in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc tell c ff_stm_dir_tell in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc skip c ff_stm_dir_skip in frame:word bytes:word ok = err =
++private foreign trusted nounwind proc little c ff_stm_dir_little in frame:word ok = err =
++private foreign trusted nounwind proc bad_bom c ff_stm_dir_bad_bom in frame:word value:word ok = err =
++
++proc nintendo_directory_bom in bom:word order?:word ok = order err =
++  eq bom 0xfffe -> little_endian other
++little_endian: set order 2
++  return ok
++other: select.eq order bom 0xfeff 1 0
++  return ok
++end
++
++# Keep HEAD for the RSTM format and resolve the INFO/DATA directory of FSTM/CSTM.
++# Each primitive reacquires the live AVIO, including the two skips in SEEK/REGN.
++proc nintendo_directory in frame:word modern:word bom:word order:word invalid:word position?:word start?:word major?:word minor?:word result?:word ok = position start major minor result err =
++  locals value?:word hdr:word count:word i:word flag:word info:word data:word where:word hi:word lo:word marker:word bytes:word a:word b:word
++  set data 0
++  set hi 0
++  set lo 0
++  set where 0
++  eq order 2 -> little_endian big_endian
++big_endian: eq order 0 -> wrong_order family
++wrong_order: call bad_bom frame bom ?
++  jump malformed
++little_endian: call little frame ?
++family: eq modern 0 -> rstm directory
++rstm: call octet frame value ?
++  set hi value
++  drop value
++  call octet frame value ?
++  set lo value
++  drop value
++  call skip frame 4 ?
++  call word16 frame value ?
++  set hdr value
++  drop value
++  lt hdr 14 -> malformed head
++head: sub bytes hdr 14
++  call skip frame bytes ?
++  set marker 0x44414548
++  jump check_magic
++directory: call word16 frame value ?
++  set hdr value
++  drop value
++  call skip frame 4 ?
++  call skip frame 4 ?
++  call word16 frame value ?
++  set count value
++  drop value
++  call skip frame 2 ?
++  set info 0
++  set i 0
++scan: call tell frame value ?
++  xor a value 0x8000000000000000
++  drop value
++  xor b hdr 0x8000000000000000
++  lt a b -> have_data scan_done
++have_data: eq data 0 -> limit have_info
++have_info: eq info 0 -> limit scan_done
++limit: lt i count -> entry scan_done
++entry: call word16 frame value ?
++  set flag value
++  drop value
++  call skip frame 2 ?
++  eq flag 0x4000 -> info_entry check_seek
++check_seek: eq flag 0x4001 -> offsets_only check_data
++check_data: eq flag 0x4002 -> data_entry check_region
++check_region: eq flag 0x4003 -> offsets_only next
++info_entry: call word32 frame value ?
++  set info value
++  drop value
++  call word32 frame value ?
++  drop value
++  jump next
++data_entry: call word32 frame value ?
++  add data value 8
++  and data data 0xffffffff
++  drop value
++  call skip frame 4 ?
++  jump next
++offsets_only: call skip frame 4 ?
++  call skip frame 4 ?
++next: add i i 1
++  jump scan
++scan_done: eq info 0 -> malformed require_data
++require_data: eq data 0 -> malformed seek_info
++seek_info: call tell frame value ?
++  sub bytes info value
++  drop value
++  call skip frame bytes ?
++  set marker 0x4f464e49
++check_magic: call tell frame value ?
++  set where value
++  drop value
++  call tag frame value ?
++  set a value
++  drop value
++  eq a marker -> found malformed
++found: set result 0
++  jump finish
++malformed: set result invalid
++finish: set position where
++  set start data
++  set major hi
++  set minor lo
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_directory/ffmpeg.patch
+@@ -0,0 +1,41 @@
++--- a/libavformat/brstm.c
+++++ b/libavformat/brstm.c
++@@ -99,4 +99,7 @@
++     else
++         return avio_rb32(s->pb);
++ }
+++#if CONFIG_LIBVIVE_NINTENDO_DIRECTORY
+++#include "vive_nintendo_directory_adapter.h"
+++#endif
++ 
++@@ -118,4 +121,9 @@
++     avio_skip(s->pb, 4);
++ 
++     bom = avio_rb16(s->pb);
+++#if CONFIG_LIBVIVE_NINTENDO_DIRECTORY
+++    int directory_status = ff_stm_directory(s, b, bfstm, bom, &pos, &start, &major, &minor);
+++    if (directory_status < 0)
+++        return directory_status;
+++#else
++     if (bom != 0xFEFF && bom != 0xFFFE) {
++@@ -181,4 +189,5 @@
++         if (avio_rl32(s->pb) != MKTAG('I','N','F','O'))
++             return AVERROR_INVALIDDATA;
++     }
+++#endif
++ 
++--- a/configure
+++++ b/configure
++@@ -197,2 +197,3 @@
++ 
+++  --enable-libvive-nintendo-directory checked Nintendo HEAD/INFO and DATA directory [no]
++   --disable-alsa           disable ALSA support [autodetect]
++@@ -2027,2 +2028,3 @@
++     $EXTERNAL_LIBRARY_NONFREE_LIST
+++    libvive_nintendo_directory
++     $EXTERNAL_LIBRARY_VERSION3_LIST
++@@ -7189,2 +7191,4 @@
++ 
+++enabled libvive_nintendo_directory && { require libvive_nintendo_directory vive_nintendo_directory.h vive_nintendo_directory_bom -lvive_nintendo_directory;
+++                                        avformat_extralibs="$avformat_extralibs libvive_nintendo_directory_extralibs"; }
++ enabled zlib && test_exec $zlib_extralibs <<EOF && enable zlib_gzip
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_directory/vive_nintendo_directory.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_DIRECTORY_H
++#define VIVE_NINTENDO_DIRECTORY_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_nintendo_directory_bom(uint64_t, uint64_t *);
++bool vive_nintendo_directory(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                             uint64_t *,
++                             uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_stm_dir_octet(uint64_t, uint64_t *);
++bool ff_stm_dir_word16(uint64_t, uint64_t *);
++bool ff_stm_dir_word32(uint64_t, uint64_t *);
++bool ff_stm_dir_tag(uint64_t, uint64_t *);
++bool ff_stm_dir_tell(uint64_t, uint64_t *);
++bool ff_stm_dir_skip(uint64_t, uint64_t);
++bool ff_stm_dir_little(uint64_t);
++bool ff_stm_dir_bad_bom(uint64_t, uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_directory/vive_nintendo_directory_adapter.h
+@@ -0,0 +1,83 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_DIRECTORY_ADAPTER_H
++#define VIVE_NINTENDO_DIRECTORY_ADAPTER_H
++#include "vive_nintendo_directory.h"
++
++typedef struct STMDirectory {
++    AVFormatContext *format;
++    BRSTMDemuxContext *at_header_entry;
++} STMDirectory;
++
++bool ff_stm_dir_octet(uint64_t frame, uint64_t *value)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    *value = avio_r8(d->format->pb);
++    return true;
++}
++
++bool ff_stm_dir_word16(uint64_t frame, uint64_t *value)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    *value = read16(d->format);
++    return true;
++}
++
++bool ff_stm_dir_word32(uint64_t frame, uint64_t *value)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    *value = read32(d->format);
++    return true;
++}
++
++bool ff_stm_dir_tag(uint64_t frame, uint64_t *value)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    *value = avio_rl32(d->format->pb);
++    return true;
++}
++
++bool ff_stm_dir_tell(uint64_t frame, uint64_t *value)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    *value = avio_tell(d->format->pb);
++    return true;
++}
++
++bool ff_stm_dir_skip(uint64_t frame, uint64_t distance)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    avio_skip(d->format->pb, (int64_t)distance);
++    return true;
++}
++
++bool ff_stm_dir_little(uint64_t frame)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    d->at_header_entry->little_endian = 1;
++    return true;
++}
++
++bool ff_stm_dir_bad_bom(uint64_t frame, uint64_t bom)
++{
++    STMDirectory *d = (STMDirectory *)(uintptr_t)frame;
++    av_log(d->format, AV_LOG_ERROR, "invalid byte order: %X\n", (unsigned)bom);
++    return true;
++}
++
++static int ff_stm_directory(AVFormatContext *format, BRSTMDemuxContext *at_entry,
++                            int modern, int bom, int64_t *where, uint32_t *start,
++                            int *major, int *minor)
++{
++    STMDirectory d = { format, at_entry };
++    uint64_t order, pos, data, hi, lo, status;
++    if (!vive_nintendo_directory_bom(bom, &order) ||
++        !vive_nintendo_directory((uintptr_t)&d, modern, bom, order, (int64_t)AVERROR_INVALIDDATA,
++                                 &pos, &data, &hi, &lo, &status))
++        return AVERROR_INVALIDDATA;
++    *where = pos;
++    *start = data;
++    *major = hi;
++    *minor = lo;
++    return (int)(int64_t)status;
++}
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_geometry/build.py
+@@ -0,0 +1,20 @@
++"""Build Nintendo stream block sizes and per-channel coefficient geometry."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports
++
++ROOTS = ("nintendo_block_geometry", "nintendo_coefficients")
++
++def library(out, compiler, cc, runtime=None, flags=(), change=None):
++    out.mkdir(exist_ok=True, parents=True)
++    runtime = runtime or compiler.resolve().parents[3] / "runtime"
++    for name in ("vive_nintendo_geometry.h", "vive_nintendo_geometry_adapter.h"):
++        shutil.copy2(HERE / name, out / name)
++    source = HERE / "geometry.vive"
++    return archive_exports(out, compiler, runtime, cc, "vive_nintendo_geometry.h",
++                           "libvive_nintendo_geometry.a", [(source, (*ROOTS, "nintendo_geometry_extent"), (source,))],
++                           ("-O3", *flags))
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_geometry/ffmpeg.patch
+@@ -0,0 +1,45 @@
++--- a/libavformat/brstm.c
+++++ b/libavformat/brstm.c
++@@ -81,4 +81,8 @@
++     const BRSTMCoeffOffset *s2 = b;
++     return FFDIFFSIGN(s1->offset, s2->offset);
++ }
+++
+++#if CONFIG_LIBVIVE_NINTENDO_GEOMETRY
+++#include "vive_nintendo_geometry_adapter.h"
+++#endif
++ 
++@@ -241,4 +245,11 @@
++ 
++     if (!bfstm)
++         start = read32(s);
+++#if CONFIG_LIBVIVE_NINTENDO_GEOMETRY
+++    int geometry_status = ff_stm_geometry(s, st, b, codec == AV_CODEC_ID_ADPCM_THP ||
+++                                          codec == AV_CODEC_ID_ADPCM_THP_LE, bfstm,
+++                                          pos, toffset, size);
+++    if (geometry_status < 0)
+++        return geometry_status;
+++#else
++     b->current_block = 0;
++@@ -298,4 +309,5 @@
++         }
++     }
++ 
+++#endif
++     if (size < (avio_tell(s->pb) - pos))
++--- a/configure
+++++ b/configure
++@@ -196,2 +196,4 @@
++   themselves, not all their features will necessarily be usable by FFmpeg.
+++
+++  --enable-libvive-nintendo-geometry checked Nintendo block and coefficient geometry [no]
++ 
++@@ -2188,2 +2190,3 @@
++ 
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_nintendo_geometry"
++ # this list should be kept in linking order
++@@ -7543,2 +7546,4 @@
++ 
+++enabled libvive_nintendo_geometry && { require libvive_nintendo_geometry vive_nintendo_geometry.h vive_nintendo_geometry_extent -lvive_nintendo_geometry;
+++                                       avformat_extralibs="$avformat_extralibs libvive_nintendo_geometry_extralibs"; }
++ enabled securetransport &&
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_geometry/geometry.vive
+@@ -0,0 +1,155 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc word32 c ff_stm_geom_word32 in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc store c ff_stm_geom_store in frame:word field:word value:word ok = err =
++private foreign trusted nounwind proc load c ff_stm_geom_load in frame:word field:word value?:word ok = value err =
++private foreign trusted nounwind proc live_channels c ff_stm_geom_channels in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc too_many c ff_stm_geom_warn in frame:word blocks:word ok = err =
++private foreign trusted nounwind proc tell c ff_stm_geom_tell in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc skip c ff_stm_geom_skip in frame:word distance:word ok = err =
++private foreign trusted nounwind proc offset c ff_stm_geom_offset in frame:word channel:word ok = err =
++private foreign trusted nounwind proc sort c ff_stm_geom_sort in frame:word channels:word ok = err =
++private foreign trusted nounwind proc sorted_offset c ff_stm_geom_sorted_offset in frame:word channel:word value?:word ok = value err =
++private foreign trusted nounwind proc table c ff_stm_geom_table in frame:word channel:word count?:word ok = count err =
++
++# The registered reader holds 256 coefficient rows. An AVIO callback can
++# change or replace the live parameters after the original u8 header read.
++private proc bounded_channels in n:word ok = err =
++  lt 0 n ?
++  le n 256 ?
++  return ok
++end
++
++private proc channels in frame:word value?:word ok = value err =
++  locals n?:word
++  call live_channels frame n ?
++  call bounded_channels n ?
++  set value n
++  return ok
++end
++
++# AVIO provides a uint32 width. This same numerical routine is independently
++# callable without FFmpeg, including from its ordinary library configure probe.
++proc nintendo_geometry_extent in count:word width:word fits?:word ok = fits err =
++  locals bytes:word
++  call bounded_channels count -> valid invalid
++valid: le width 0xffffffff -> multiply invalid
++multiply: mul bytes count width
++  select.le fits bytes 0xffffffff 1 0
++  return ok
++invalid: set fits 0
++  return ok
++end
++
++private proc read_field in frame:word field:word value?:word ok = value err =
++  locals n?:word slot:word
++  set slot field
++  call word32 frame n ?
++  call store frame slot n ?
++  set value n
++  return ok
++end
++
++private proc size_fits in frame:word width:word ok = err =
++  locals n?:word fits?:word
++  call live_channels frame n ?
++  call nintendo_geometry_extent n width fits ?
++  eq fits 1 ?
++  return ok
++end
++
++proc nintendo_block_geometry in frame:word invalid:word result?:word ok = result err =
++  locals value?:word used?:word
++  call store frame 0 0 ?
++  call read_field frame 1 value ?
++  le value 65535 -> width excess
++excess: call too_many frame value ?
++  jump malformed
++width: drop value
++  call read_field frame 2 value ?
++  call size_fits frame value -> samples malformed
++samples: drop value
++  call read_field frame 3 value ?
++  drop value
++  call read_field frame 4 value ?
++  drop value
++  call read_field frame 5 value ?
++  drop value
++  call read_field frame 6 value ?
++  call size_fits frame value -> last malformed
++last: call load frame 4 used ?
++  le used value -> valid malformed
++valid: set result 0
++  return ok
++malformed: set result invalid
++  return ok
++end
++
++private proc seek_to in frame:word absolute:word ok = err =
++  locals at?:word distance:word
++  call tell frame at ?
++  sub distance absolute at
++  call skip frame distance ?
++  return ok
++end
++
++# Native AVIO and qsort keep their real ordering. The count is reacquired at
++# every use after I/O; both the offsets and coefficient indices are bounded.
++proc nintendo_coefficients in frame:word modern:word pos:word first:word length:word invalid:word result?:word ok = result err =
++  locals at:word delta?:word n?:word end:word width:word ch:word off?:word count?:word
++  add at pos first
++  call seek_to frame at ?
++  call word32 frame delta ?
++  eq modern 0 -> wii_offset newer_offset
++wii_offset: add end delta 16
++  jump check_offset
++newer_offset: call channels frame n -> add_channels malformed
++add_channels: mul width n 8
++  add end first delta
++  add end end width
++  sub end end 8
++  drop n
++check_offset: le end length -> family malformed
++family: eq modern 0 -> wii_table before_data
++wii_table: call channels frame n -> wii_seek malformed
++wii_seek: add width n 1
++  mul width width 8
++  add at pos end
++  sub at at width
++  call seek_to frame at ?
++  drop n
++  set ch 0
++wii_loop: call channels frame n -> wii_bound malformed
++wii_bound: lt ch n -> wii_entry sort_offsets
++wii_entry: drop n
++  call skip frame 4 ?
++  call offset frame ch ?
++  add ch ch 1
++  jump wii_loop
++sort_offsets: call sort frame n ?
++  drop n
++before_data: add at pos end
++  call seek_to frame at ?
++  set ch 0
++coefficients: call channels frame n -> row_limit malformed
++row_limit: lt ch n -> row valid
++row: drop n
++  eq modern 0 -> wii_row read_row
++wii_row: call sorted_offset frame ch off ?
++  add at pos 16
++  add at at off
++  drop off
++  call seek_to frame at ?
++read_row: call table frame ch count ?
++  eq count 32 -> advance malformed
++advance: drop count
++  eq modern 0 -> next skip_padding
++skip_padding: call skip frame 14 ?
++next: add ch ch 1
++  jump coefficients
++valid: set result 0
++  return ok
++malformed: set result invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_geometry/vive_nintendo_geometry.h
+@@ -0,0 +1,20 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_GEOMETRY_H
++#define VIVE_NINTENDO_GEOMETRY_H
++#include <stdbool.h>
++#include <stdint.h>
++bool vive_nintendo_geometry_extent(uint64_t, uint64_t, uint64_t *);
++bool vive_nintendo_block_geometry(uint64_t, uint64_t, uint64_t *);
++bool vive_nintendo_coefficients(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_stm_geom_word32(uint64_t, uint64_t *);
++bool ff_stm_geom_store(uint64_t, uint64_t, uint64_t);
++bool ff_stm_geom_load(uint64_t, uint64_t, uint64_t *);
++bool ff_stm_geom_channels(uint64_t, uint64_t *);
++bool ff_stm_geom_warn(uint64_t, uint64_t);
++bool ff_stm_geom_tell(uint64_t, uint64_t *);
++bool ff_stm_geom_skip(uint64_t, uint64_t);
++bool ff_stm_geom_offset(uint64_t, uint64_t);
++bool ff_stm_geom_sort(uint64_t, uint64_t);
++bool ff_stm_geom_sorted_offset(uint64_t, uint64_t, uint64_t *);
++bool ff_stm_geom_table(uint64_t, uint64_t, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_geometry/vive_nintendo_geometry_adapter.h
+@@ -0,0 +1,108 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_GEOMETRY_ADAPTER_H
++#define VIVE_NINTENDO_GEOMETRY_ADAPTER_H
++#include "vive_nintendo_geometry.h"
++
++static av_always_inline unsigned int read32(AVFormatContext *s);
++
++typedef struct STMGeometry {
++    AVFormatContext *format;
++    AVStream *stream;
++    BRSTMDemuxContext *block;
++    uint32_t *fields[7];
++} STMGeometry;
++
++bool ff_stm_geom_word32(uint64_t frame, uint64_t *value)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    *value = read32(g->format);
++    return true;
++}
++
++bool ff_stm_geom_store(uint64_t frame, uint64_t field, uint64_t value)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    *g->fields[field] = value;
++    return true;
++}
++
++bool ff_stm_geom_load(uint64_t frame, uint64_t field, uint64_t *value)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    *value = *g->fields[field];
++    return true;
++}
++
++bool ff_stm_geom_channels(uint64_t frame, uint64_t *value)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    *value = (int64_t)g->stream->codecpar->ch_layout.nb_channels;
++    return true;
++}
++
++bool ff_stm_geom_warn(uint64_t frame, uint64_t count)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    av_log(g->format, AV_LOG_WARNING, "too many blocks: %"PRIu32"\n", (uint32_t)count);
++    return true;
++}
++
++bool ff_stm_geom_tell(uint64_t frame, uint64_t *position)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    *position = avio_tell(g->format->pb);
++    return true;
++}
++
++bool ff_stm_geom_skip(uint64_t frame, uint64_t distance)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    avio_skip(g->format->pb, (int64_t)distance);
++    return true;
++}
++
++bool ff_stm_geom_offset(uint64_t frame, uint64_t channel)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    g->block->offsets[channel].channel = channel;
++    g->block->offsets[channel].offset = read32(g->format);
++    return true;
++}
++
++bool ff_stm_geom_sort(uint64_t frame, uint64_t channels)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    qsort(g->block->offsets, channels, sizeof(*g->block->offsets), sort_offsets);
++    return true;
++}
++
++bool ff_stm_geom_sorted_offset(uint64_t frame, uint64_t channel, uint64_t *value)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    *value = g->block->offsets[channel].offset;
++    return true;
++}
++
++bool ff_stm_geom_table(uint64_t frame, uint64_t channel, uint64_t *count)
++{
++    STMGeometry *g = (STMGeometry *)(uintptr_t)frame;
++    *count = (int64_t)avio_read(g->format->pb, g->block->table + channel * 32, 32);
++    return true;
++}
++
++static int ff_stm_geometry(AVFormatContext *format, AVStream *stream, BRSTMDemuxContext *b,
++                           int coded, int modern, int64_t pos, int64_t first, uint32_t length)
++{
++    STMGeometry geometry = {format, stream, b, {&b->current_block, &b->block_count,
++                             &b->block_size, &b->samples_per_block, &b->last_block_used_bytes,
++                             &b->last_block_samples, &b->last_block_size}};
++    const uint64_t invalid = (int64_t)AVERROR_INVALIDDATA;
++    uint64_t status;
++    if (!vive_nintendo_block_geometry((uintptr_t)&geometry, invalid, &status))
++        return AVERROR_INVALIDDATA;
++    if (!status && coded && !vive_nintendo_coefficients((uintptr_t)&geometry, modern, pos, first,
++                                                        length, invalid, &status))
++        return AVERROR_INVALIDDATA;
++    return (int)(int64_t)status;
++}
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_history/build.py
+@@ -0,0 +1,20 @@
++"""Build Nintendo ADPC, SEEK and DATA chunk processing for the original demuxer."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports
++
++ROOTS = ("nintendo_history_chunks", "nintendo_history_size", "nintendo_history_swap")
++
++def library(out, compiler, cc, runtime=None, flags=(), change=None):
++    out.mkdir(exist_ok=True, parents=True)
++    runtime = runtime or compiler.resolve().parents[3] / "runtime"
++    for name in ("vive_nintendo_history.h", "vive_nintendo_history_adapter.h"):
++        shutil.copy2(HERE / name, out / name)
++    source = HERE / "history.vive"
++    return archive_exports(out, compiler, runtime, cc, "vive_nintendo_history.h",
++                           "libvive_nintendo_history.a", [(source, ROOTS, (source,))],
++                           ("-O3", *flags))
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_history/ffmpeg.patch
+@@ -0,0 +1,72 @@
++--- a/libavformat/brstm.c
+++++ b/libavformat/brstm.c
++@@ -46,2 +46,6 @@
++     BRSTMCoeffOffset offsets[256];
+++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
+++    /* An in-flight AVIO write can outlive a reentrant read_close. */
+++    uint8_t     *loading_adpc;
+++#endif
++     int         little_endian;
++@@ -72,3 +76,8 @@
++ 
++-    av_freep(&b->adpc);
+++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
+++    if (b->adpc == b->loading_adpc)
+++        b->adpc = NULL;
+++    else
+++#endif
+++        av_freep(&b->adpc);
++ 
++@@ -102,2 +111,6 @@
++ 
+++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
+++#include "vive_nintendo_history_adapter.h"
+++#endif
+++
++ static int read_header(AVFormatContext *s)
++@@ -105,5 +118,9 @@
++     BRSTMDemuxContext *b = s->priv_data;
++-    int bom, major, minor, codec, chunk;
+++    int bom, major = 0, minor = 0, codec;
++     int64_t h1offset, pos, toffset;
++-    uint32_t size, asize, start = 0;
+++    uint32_t size, start = 0;
+++#if !CONFIG_LIBVIVE_NINTENDO_HISTORY
+++    int chunk;
+++    uint32_t asize;
+++#endif
++     AVStream *st;
++@@ -305,2 +322,13 @@
++ 
+++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
+++    STMHistoryRead record = { .format = s, .stream = st };
+++    bool coded = codec == AV_CODEC_ID_ADPCM_THP || codec == AV_CODEC_ID_ADPCM_THP_LE;
+++    uint64_t status;
+++    if (!vive_nintendo_history_chunks((uintptr_t)&record, start, coded,
+++                                      bfstm && codec != AV_CODEC_ID_ADPCM_THP_LE, bfstm,
+++                                      major, minor, (int64_t)AVERROR_INVALIDDATA,
+++                                      (int64_t)AVERROR_EOF, (int64_t)AVERROR(ENOMEM), &status))
+++        return AVERROR_INVALIDDATA;
+++    return (int)(int64_t)status;
+++#else
++     while (!avio_feof(s->pb)) {
++@@ -367,2 +395,3 @@
++     return AVERROR_EOF;
+++#endif
++ }
++--- a/configure
+++++ b/configure
++@@ -368,2 +368,3 @@
++   --enable-omx-rpi         enable OpenMAX IL code for Raspberry Pi [no]
+++  --enable-libvive-nintendo-history checked Nintendo SEEK/ADPC/DATA histories [no]
++   --enable-rkmpp           enable Rockchip Media Process Platform code [no]
++@@ -2221,2 +2222,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_nintendo_history"
++ 
++@@ -7199,2 +7202,4 @@
++ 
+++enabled libvive_nintendo_history && { require libvive_nintendo_history vive_nintendo_history.h vive_nintendo_history_size -lvive_nintendo_history;
+++                                      avformat_extralibs="$avformat_extralibs libvive_nintendo_history_extralibs"; }
++ enabled zlib_gzip && enabled gzip || disable shader_compression
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_history/history.vive
+@@ -0,0 +1,139 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource STMHistory token:word
++
++private foreign trusted nounwind proc chunk c ff_stm_history_chunk in frame:word ended?:word tag?:word length?:word ok = ended tag length err =
++private foreign trusted nounwind proc layout c ff_stm_history_layout in frame:word bytes:word extent?:word fits?:word present?:word ok = extent fits present err =
++private foreign trusted nounwind proc allocate c ff_stm_history_allocate in frame:word bytes:word token?:word ok = token err =
++private foreign trusted nounwind proc raw c ff_stm_history_raw in token:word ok = err =
++private foreign trusted nounwind proc swapped c ff_stm_history_swapped in token:word ok = err =
++private foreign trusted nounwind proc octet c ff_stm_history_octet in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc release c ff_stm_history_release in token:word ok = err =
++private foreign trusted nounwind proc skip c ff_stm_history_skip in frame:word count:word ok = err =
++private foreign trusted nounwind proc tell c ff_stm_history_tell in frame:word position?:word ok = position err =
++private foreign trusted nounwind proc present c ff_stm_history_present in frame:word value?:word ok = value err =
++private foreign trusted nounwind proc publish c ff_stm_history_publish in frame:word position:word ok = err =
++private foreign trusted nounwind proc duplicate c ff_stm_history_duplicate in frame:word ok = err =
++private foreign trusted nounwind proc unknown c ff_stm_history_unknown in frame:word tag:word ok = err =
++private foreign trusted nounwind proc version c ff_stm_history_version in frame:word major:word minor:word ok = err =
++
++# The native expression multiplies the 32-bit block count by the live
++# channel field and wraps to uint32_t before comparing the chunk payload.
++proc nintendo_history_size in blocks:word channels:word bytes:word extent?:word fits?:word ok = extent fits err =
++  mul extent blocks channels
++  mul extent extent 4
++  and extent extent 0xffffffff
++  select.lt fits bytes extent 0 1
++  return ok
++end
++
++# Big-endian BFSTM SEEK tables store little-endian 16-bit histories. Each
++# original byte read may rebind the format's AVIO before the next byte.
++proc nintendo_history_swap in frame:word dst:mutbytes ok = err =
++  locals at:word next:word bytes:word value?:word
++  bytes.len bytes dst
++  set at 0
++loop: lt at bytes -> pair done
++pair: add next at 1
++  call octet frame value ?
++  bytes.write dst next u8 value ?
++  drop value
++  call octet frame value ?
++  bytes.write dst at u8 value ?
++  drop value
++  add at at 2
++  jump loop
++done: return ok
++end
++
++private proc fill in held:STMHistory frame:word swab:word result?:word ok frame swab result err frame swab
++  locals id:word status:word
++  eq swab 0 -> direct reverse
++direct: call raw frame -> good bad
++reverse: call swapped frame -> good bad
++good: set status 1
++  jump finish
++bad: set status 0
++finish: unpack held id
++  call release id ?
++  set result status
++  return ok
++end
++
++# The context publishes its zeroed table before entering AVIO. The local
++# owner keeps that same allocation alive through the final write.
++proc nintendo_history_chunks in frame:word start:word coded:word swab:word modern:word major:word minor:word invalid:word eof:word nomem:word result?:word ok = result err =
++  locals stopped?:word tag?:word length?:word kind:word bytes:word needed?:word fits?:word stored?:word extent:word have:word token?:word held?:STMHistory filled?:word position?:word b:word first:word second:word value?:word code:word
++loop: call chunk frame stopped tag length ?
++  set code stopped
++  set kind tag
++  set bytes length
++  drop stopped
++  drop tag
++  drop length
++  eq code 0 -> header at_end
++header: lt bytes 8 -> malformed classify
++classify: sub bytes bytes 8
++  eq kind 0x4b454553 -> history adpc
++adpc: eq kind 0x43504441 -> history other
++other: eq kind 0x41544144 -> data ignored
++ignored: call unknown frame kind ?
++advance: call skip frame bytes ?
++  jump loop
++history: eq coded 0 -> advance measure
++measure: call layout frame bytes needed fits stored ?
++  set extent needed
++  set code fits
++  set have stored
++  drop needed
++  drop fits
++  drop stored
++  eq code 0 -> malformed already
++already: eq have 0 -> obtain again
++again: call duplicate frame ?
++  jump advance
++obtain: call allocate frame extent token ?
++  eq token 0 -> refused obtained
++refused: drop token
++  set result nomem
++  return ok
++obtained: pack held token
++  call fill held frame swab filled ?
++  set have filled
++  drop filled
++  eq have 0 -> malformed remainder
++remainder: sub bytes bytes extent
++  jump advance
++data: call tell frame position ?
++  set b position
++  drop position
++  xor first start 0x8000000000000000
++  xor second b 0x8000000000000000
++  lt first second -> malformed check_table
++check_table: eq coded 0 -> jump_to_data need_history
++need_history: call present frame value ?
++  set have value
++  drop value
++  eq have 0 -> malformed jump_to_data
++jump_to_data: call tell frame position ?
++  sub b start position
++  drop position
++  call skip frame b ?
++  eq modern 0 -> save modern_data
++modern_data: eq coded 0 -> save padding
++padding: call skip frame 24 ?
++save: call tell frame position ?
++  call publish frame position ?
++  drop position
++  eq modern 0 -> old_version done
++old_version: eq major 1 -> old_minor report_version
++old_minor: eq minor 0 -> done report_version
++report_version: call version frame major minor ?
++done: set result 0
++  return ok
++at_end: set result eof
++  return ok
++malformed: set result invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_history/vive_nintendo_history.h
+@@ -0,0 +1,26 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_HISTORY_H
++#define VIVE_NINTENDO_HISTORY_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_nintendo_history_size(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_nintendo_history_chunks(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                                  uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                                  uint64_t *);
++bool vive_nintendo_history_swap(uint64_t, uint8_t *, size_t);
++bool ff_stm_history_chunk(uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool ff_stm_history_layout(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool ff_stm_history_allocate(uint64_t, uint64_t, uint64_t *);
++bool ff_stm_history_raw(uint64_t);
++bool ff_stm_history_swapped(uint64_t);
++bool ff_stm_history_octet(uint64_t, uint64_t *);
++bool ff_stm_history_release(uint64_t);
++bool ff_stm_history_skip(uint64_t, uint64_t);
++bool ff_stm_history_tell(uint64_t, uint64_t *);
++bool ff_stm_history_present(uint64_t, uint64_t *);
++bool ff_stm_history_publish(uint64_t, uint64_t);
++bool ff_stm_history_duplicate(uint64_t);
++bool ff_stm_history_unknown(uint64_t, uint64_t);
++bool ff_stm_history_version(uint64_t, uint64_t, uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_history/vive_nintendo_history_adapter.h
+@@ -0,0 +1,132 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_HISTORY_ADAPTER_H
++#define VIVE_NINTENDO_HISTORY_ADAPTER_H
++#include "vive_nintendo_history.h"
++
++typedef struct STMHistoryRead {
++    AVFormatContext *format;
++    AVStream *stream;
++    uint8_t *bytes;
++    uint32_t length;
++} STMHistoryRead;
++
++bool ff_stm_history_chunk(uint64_t frame, uint64_t *ended, uint64_t *tag, uint64_t *length)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    *ended = avio_feof(r->format->pb);
++    *tag = *length = 0;
++    if (!*ended) {
++        *tag = avio_rl32(r->format->pb);
++        *length = read32(r->format);
++    }
++    return true;
++}
++
++bool ff_stm_history_layout(uint64_t frame, uint64_t bytes, uint64_t *extent,
++                           uint64_t *fits, uint64_t *present)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    BRSTMDemuxContext *b = r->format->priv_data;
++    *present = !!b->adpc;
++    return vive_nintendo_history_size(b->block_count, (int64_t)r->stream->codecpar->ch_layout.nb_channels,
++                                      bytes, extent, fits);
++}
++
++bool ff_stm_history_allocate(uint64_t frame, uint64_t count, uint64_t *token)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    BRSTMDemuxContext *b = r->format->priv_data;
++    r->length = count;
++    r->bytes = av_mallocz(r->length);
++    b->adpc = r->bytes;
++    b->loading_adpc = r->bytes;
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++    if (r->bytes)
++        b->adpc_bytes = r->length;
++#endif
++    *token = r->bytes ? frame : 0;
++    return true;
++}
++
++bool ff_stm_history_raw(uint64_t token)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)token;
++    avio_read(r->format->pb, r->bytes, r->length);
++    return true;
++}
++
++bool ff_stm_history_swapped(uint64_t token)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)token;
++    return vive_nintendo_history_swap(token, r->bytes, r->length);
++}
++
++bool ff_stm_history_octet(uint64_t frame, uint64_t *value)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    *value = avio_r8(r->format->pb);
++    return true;
++}
++
++bool ff_stm_history_release(uint64_t token)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)token;
++    BRSTMDemuxContext *b = r->format->priv_data;
++    if (b->loading_adpc == r->bytes)
++        b->loading_adpc = NULL;
++    if (b->adpc != r->bytes)
++        av_free(r->bytes);
++    return true;
++}
++
++bool ff_stm_history_skip(uint64_t frame, uint64_t count)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    avio_skip(r->format->pb, (int64_t)count);
++    return true;
++}
++
++bool ff_stm_history_tell(uint64_t frame, uint64_t *position)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    *position = avio_tell(r->format->pb);
++    return true;
++}
++
++bool ff_stm_history_present(uint64_t frame, uint64_t *value)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    BRSTMDemuxContext *b = r->format->priv_data;
++    *value = !!b->adpc;
++    return true;
++}
++
++bool ff_stm_history_publish(uint64_t frame, uint64_t position)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    BRSTMDemuxContext *b = r->format->priv_data;
++    b->data_start = position;
++    return true;
++}
++
++bool ff_stm_history_duplicate(uint64_t frame)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    av_log(r->format, AV_LOG_WARNING, "skipping additional ADPC chunk\n");
++    return true;
++}
++
++bool ff_stm_history_unknown(uint64_t frame, uint64_t tag)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    av_log(r->format, AV_LOG_WARNING, "skipping unknown chunk: %X\n", (unsigned)tag);
++    return true;
++}
++
++bool ff_stm_history_version(uint64_t frame, uint64_t major, uint64_t minor)
++{
++    STMHistoryRead *r = (STMHistoryRead *)(uintptr_t)frame;
++    avpriv_request_sample(r->format, "Version %d.%d", (int)major, (int)minor);
++    return true;
++}
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packet_io/build.py
+@@ -0,0 +1,20 @@
++"""Build the checked Nintendo packet range and AVIO transfer loop."""
++from pathlib import Path
++import shutil,sys
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parent))
++from avutil.local_exports import archive_exports
++from pcm.format.input_build import run
++ROOTS=('nintendo_payload_fits','nintendo_read_channels')
++EXTRA_FLAGS=('--enable-demuxer=brstm,bfstm',)
++CHANGES=()
++
++def library(out,compiler,cc,runtime=None,flags=(),change=None):
++    out.mkdir(parents=True,exist_ok=True)
++    runtime=runtime or compiler.resolve().parents[3]/'runtime'
++    for name in ('vive_nintendo_io.h','vive_nintendo_io_adapter.h'):
++        shutil.copy2(HERE/name,out/name)
++    source=HERE/'io.vive'
++    return archive_exports(out,compiler,runtime,cc,'vive_nintendo_io.h','libvive_nintendo_io.a',[(source,ROOTS,(source,))],('-O3',*flags))
++
++if __name__=='__main__':run(sys.modules[__name__])
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packet_io/ffmpeg.patch
+@@ -0,0 +1,37 @@
++--- a/libavformat/brstm.c
+++++ b/libavformat/brstm.c
++@@ -369,2 +369,6 @@
++ 
+++#if CONFIG_LIBVIVE_NINTENDO_IO
+++#include "vive_nintendo_io_adapter.h"
+++#endif
+++
++ static int read_packet(AVFormatContext *s, AVPacket *pkt)
++@@ -427,2 +431,7 @@
++ 
+++#if CONFIG_LIBVIVE_NINTENDO_IO
+++        ret = ff_vive_stm_read_channels(s, pkt, dst, size, channels, skip);
+++        if (ret < 0)
+++            return ret;
+++#else
++         for (i = 0; i < channels; i++) {
++@@ -435,2 +444,3 @@
++         }
+++#endif
++         pkt->duration = samples;
++--- a/configure
+++++ b/configure
++@@ -354,2 +354,3 @@
++   --disable-cuda-llvm      disable CUDA compilation using clang [autodetect]
+++  --enable-libvive-nintendo-io checked Nintendo channel I/O and backing [no]
++   --disable-cuvid          disable Nvidia CUVID support [autodetect]
++@@ -2117,2 +2118,3 @@
++     openal
+++    libvive_nintendo_io
++     opengl
++@@ -7576,2 +7578,5 @@
++ 
+++enabled libvive_nintendo_io && { require libvive_nintendo_io vive_nintendo_io.h vive_nintendo_payload_fits -lvive_nintendo_io;
+++                                  avformat_extralibs="$avformat_extralibs libvive_nintendo_io_extralibs"; }
+++
++ # check V4L2 codecs available in the API
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packet_io/io.vive
+@@ -0,0 +1,57 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# The C acquisition retains the AVPacket's real backing across all callbacks.
++# This owner reaches one release after normal completion, a read fault or a
++# failed trusted callback. An acquisition refusal creates no owner.
++resource NintendoPayload held:word
++
++# Width and count become signed int parameters in FFmpeg. Their product fits
++# a word after both are limited, so the checked range needs no division.
++proc nintendo_payload_fits in extent:word start:word width:word channels:word ok = err =
++  locals room:word total:word
++  le width 2147483647 ?
++  le channels 2147483647 ?
++  le start extent ?
++  sub room extent start
++  mul total width channels
++  le total room ?
++  return ok
++end
++
++private foreign trusted nounwind proc retain c ff_vive_nintendo_retain in frame:word owner?:word status?:word ok = owner status err =
++private foreign trusted nounwind proc read_channel c ff_vive_nintendo_read_channel in state:word at:word width:word amount?:word ok = amount err =
++private foreign trusted nounwind proc skip c ff_vive_nintendo_channel_skip in state:word padding:word ok = err =
++private foreign trusted nounwind proc release c ff_vive_nintendo_release in state:word ok = err =
++
++private proc read_held in held:NintendoPayload frame:word start:word width:word count:word padding:word invalid:word result?:word ok frame start width count padding invalid result err frame start width count padding invalid
++  locals state:word at:word i:word last:word read?:word
++  set at start
++  set i 0
++  set last 0
++loop: lt i count -> next finish
++next: call read_channel frame at width read -> got bad
++got: set last read
++  drop read
++  add at at width
++  call skip frame padding -> skipped bad
++skipped: lt last 0x8000000000000000 -> increment finish
++increment: add i i 1
++  jump loop
++bad: set last invalid
++finish: unpack held state
++  call release state ?
++  set result last
++  return ok
++end
++
++proc nintendo_read_channels in frame:word start:word width:word count:word padding:word invalid:word result?:word ok = result err =
++  locals owner?:word error?:word held?:NintendoPayload
++  call retain frame owner error ?
++  eq owner 0 -> refused ready
++refused: set result error
++  return ok
++ready: pack held owner
++  call read_held held frame start width count padding invalid result ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packet_io/vive_nintendo_io.h
+@@ -0,0 +1,15 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_IO_H
++#define VIVE_NINTENDO_IO_H
++#include <stdbool.h>
++#include <stdint.h>
++
++bool vive_nintendo_payload_fits(uint64_t extent, uint64_t start, uint64_t width, uint64_t channels);
++bool vive_nintendo_read_channels(uint64_t frame, uint64_t start, uint64_t width,
++                                uint64_t channels, uint64_t padding, uint64_t invalid,
++                                uint64_t *result);
++bool ff_vive_nintendo_retain(uint64_t frame, uint64_t *owner, uint64_t *status);
++bool ff_vive_nintendo_read_channel(uint64_t frame, uint64_t at, uint64_t width, uint64_t *result);
++bool ff_vive_nintendo_channel_skip(uint64_t frame, uint64_t padding);
++bool ff_vive_nintendo_release(uint64_t frame);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packet_io/vive_nintendo_io_adapter.h
+@@ -0,0 +1,57 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_IO_ADAPTER_H
++#define VIVE_NINTENDO_IO_ADAPTER_H
++#include "vive_nintendo_io.h"
++#include "libavutil/buffer.h"
++
++typedef struct {
++    AVFormatContext *format;
++    AVPacket *packet;
++    uint8_t *base;
++    AVBufferRef *reference;
++} NintendoChannelIO;
++
++bool ff_vive_nintendo_retain(uint64_t frame, uint64_t *owner, uint64_t *status)
++{
++    NintendoChannelIO *io = (NintendoChannelIO *)(uintptr_t)frame;
++    io->reference = av_buffer_ref(io->packet->buf);
++    *owner = io->reference ? frame : 0;
++    *status = io->reference ? 0 : (uint64_t)(int64_t)AVERROR(ENOMEM);
++    return true;
++}
++
++bool ff_vive_nintendo_read_channel(uint64_t frame, uint64_t at, uint64_t width, uint64_t *result)
++{
++    NintendoChannelIO *io = (NintendoChannelIO *)(uintptr_t)frame;
++    *result = (uint64_t)(int64_t)ffio_read_size(io->format->pb, io->base + at, (int)width);
++    return true;
++}
++
++bool ff_vive_nintendo_channel_skip(uint64_t frame, uint64_t padding)
++{
++    NintendoChannelIO *io = (NintendoChannelIO *)(uintptr_t)frame;
++    avio_skip(io->format->pb, padding);
++    return true;
++}
++
++bool ff_vive_nintendo_release(uint64_t frame)
++{
++    NintendoChannelIO *io = (NintendoChannelIO *)(uintptr_t)frame;
++    av_buffer_unref(&io->reference);
++    return true;
++}
++
++static int ff_vive_stm_read_channels(AVFormatContext *format, AVPacket *pkt,
++                                    uint8_t *dst, unsigned width, int channels, unsigned padding)
++{
++    uint64_t result;
++    uintptr_t start = (uintptr_t)dst - (uintptr_t)pkt->data;
++    uintptr_t offset = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++    if (offset > pkt->buf->size || (uint64_t)pkt->size > pkt->buf->size - offset ||
++        !vive_nintendo_payload_fits(pkt->size, start, width, (uint64_t)(int64_t)channels))
++        return AVERROR_INVALIDDATA;
++    NintendoChannelIO io = { .format = format, .packet = pkt, .base = pkt->data };
++    return vive_nintendo_read_channels((uintptr_t)&io, start, width, channels, padding,
++            (uint64_t)(int64_t)AVERROR_INVALIDDATA, &result) ? (int)(int64_t)result : AVERROR_INVALIDDATA;
++}
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packets/build.py
+@@ -0,0 +1,24 @@
++"""Build the original Nintendo packet layout and DSP coefficient/history prefixes."""
++from pathlib import Path
++import sys
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parent))
++from avutil.local_exports import archive_exports
++from pcm.format.input_build import run
++ROOTS=('nintendo_packet_route','nintendo_adpcm_packet_size','nintendo_packet_prefix')
++EXPORTS=(*ROOTS,'nintendo_block','nintendo_adpcm_prefix')
++EXTRA_FLAGS=('--enable-demuxer=brstm,bfstm',)
++CHANGES=()
++
++def library(out,compiler,cc,runtime=None,flags=(),change=None):
++    import shutil
++    out.mkdir(parents=True,exist_ok=True)
++    runtime=runtime or compiler.resolve().parents[3]/'runtime'
++    hdr='vive_nintendo_packets.h'
++    shutil.copy2(HERE/hdr,out/hdr)
++    shutil.copy2(HERE/'vive_nintendo_packet_adapter.h',out/'vive_nintendo_packet_adapter.h')
++    source=HERE/'packet.vive'
++    return archive_exports(out,compiler,runtime,cc,hdr,'libvive_nintendo_packets.a',[(source,EXPORTS,(source,))],('-O3',*flags))
++
++if __name__=='__main__':run(sys.modules[__name__])
++
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packets/ffmpeg.patch
+@@ -0,0 +1,96 @@
++--- a/libavformat/brstm.c
+++++ b/libavformat/brstm.c
++@@ -44,3 +44,6 @@
++     uint8_t     table[256 * 32];
++     uint8_t     *adpc;
+++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+++    size_t      adpc_bytes;
+++#endif
++     BRSTMCoeffOffset offsets[256];
++@@ -327,4 +330,7 @@
++                 if (!b->adpc)
++                     return AVERROR(ENOMEM);
+++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+++                b->adpc_bytes = asize;
+++#endif
++                 if (bfstm && codec != AV_CODEC_ID_ADPCM_THP_LE) {
++                     // Big-endian BFSTMs have little-endian SEEK tables
++@@ -368,4 +374,8 @@
++ }
++ 
+++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+++#include "vive_nintendo_packet_adapter.h"
+++#endif
+++
++ static int read_packet(AVFormatContext *s, AVPacket *pkt)
++ {
++@@ -376,4 +386,10 @@
++     int ret, i;
++ 
+++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+++    int coded;
+++    ret = ff_stm_packet_dispatch(s, b, par, &size, &samples, &skip, &coded);
+++    if (ret < 0)
+++        return ret;
+++#else
++     if (avio_feof(s->pb))
++         return AVERROR_EOF;
++@@ -398,14 +414,35 @@
++         return AVERROR_EOF;
++     }
++-
+++#endif
+++
+++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+++    if (coded) {
+++#else
++     if (par->codec_id == AV_CODEC_ID_ADPCM_THP ||
++         par->codec_id == AV_CODEC_ID_ADPCM_THP_LE) {
+++#endif
++         uint8_t *dst;
++ 
+++#if !CONFIG_LIBVIVE_NINTENDO_PACKETS
++         if (!b->adpc) {
++             av_log(s, AV_LOG_ERROR, "adpcm_thp requires ADPC chunk, but none was found.\n");
++             return AVERROR_INVALIDDATA;
++         }
++-
+++#endif
+++
+++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+++        uint64_t packet_size, audio, tables, histories, header;
+++        if (!vive_nintendo_adpcm_packet_size(size, (int64_t)channels, &packet_size,
+++                                             &audio, &tables, &histories))
+++            return AVERROR_INVALIDDATA;
+++        if ((ret = av_new_packet(pkt, packet_size)) < 0)
+++            return ret;
+++        if (!vive_nintendo_packet_prefix(pkt->data, pkt->size, b->table, sizeof(b->table),
+++                                        b->adpc, b->adpc_bytes, size, (int64_t)channels, samples,
+++                                        b->current_block, par->codec_id, AV_CODEC_ID_ADPCM_THP_LE,
+++                                        &header))
+++            return AVERROR_INVALIDDATA;
+++        dst = pkt->data + header;
+++#else
++         if (size > (INT_MAX - 32 - 4) ||
++             (32 + 4 + size) > (INT_MAX / channels) ||
++@@ -425,4 +462,5 @@
++         bytestream_put_buffer(&dst, b->adpc + 4 * channels *
++                                     (b->current_block - 1), 4 * channels);
+++#endif
++ 
++         for (i = 0; i < channels; i++) {
++--- a/configure
+++++ b/configure
++@@ -353,2 +353,3 @@
++   --enable-cuda-nvcc       enable Nvidia CUDA compiler [no]
+++  --enable-libvive-nintendo-packets checked BRSTM/BFSTM packet layout and history [no]
++   --disable-cuda-llvm      disable CUDA compilation using clang [autodetect]
++@@ -2122,2 +2123,3 @@
++     vulkan_static
+++    libvive_nintendo_packets
++     whisper
++@@ -7214,2 +7216,4 @@
++ 
+++enabled libvive_nintendo_packets && { require libvive_nintendo_packets vive_nintendo_packets.h vive_nintendo_packet_prefix -lvive_nintendo_packets;
+++                                      avformat_extralibs="$avformat_extralibs libvive_nintendo_packets_extralibs"; }
++ for func in $MATH_FUNCS; do
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packets/packet.vive
+@@ -0,0 +1,148 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/byte_copy.vive
++
++# Preserve the original uint32_t computation used by the final block test.
++# Width and samples come from the game's header, not the output packet.
++proc nintendo_block in previous:word blocks:word regular:word cadence:word last_used:word last_stride:word last_samples:word index?:word width?:word samples?:word skip?:word ended?:word ok = index width samples skip ended err =
++  locals next:word used:word count:word padding:word eof:word scaled:word threshold:word quotient:word remainder:word extra:word base:word
++  add next previous 1
++  and next next 0xffffffff
++  set padding 0
++  set eof 0
++  eq next blocks -> final ordinary
++ordinary: lt next blocks -> normal exhausted
++normal: set used regular
++  set count cadence
++  jump publish
++exhausted: set eof 1
++  set used 0
++  set count 0
++  jump publish
++final: set count last_samples
++  sub padding last_stride last_used
++  and padding padding 0xffffffff
++  set used last_used
++  mul scaled used 14
++  and scaled scaled 0xffffffff
++  shr threshold scaled 3
++  lt count threshold -> trim publish
++trim: divmod quotient remainder count 14 ?
++  shl base quotient 3
++  eq remainder 0 -> adjusted partial
++partial: add extra remainder 1
++  shr extra extra 1
++  add extra extra 1
++  add base base extra
++adjusted: sub extra used base
++  add padding padding extra
++  and padding padding 0xffffffff
++  set used base
++publish: set index next
++  set width used
++  set samples count
++  set skip padding
++  set ended eof
++  return ok
++end
++
++# Everything after the eight byte header is per-channel. The codec consumes
++# channel coefficient tables, then one four-byte history value per channel.
++proc nintendo_adpcm_packet_size in width:word channels:word total?:word audio?:word tables?:word histories?:word ok = total audio tables histories err =
++  locals per:word limit:word remainder:word payload:word
++  lt 0 channels ?
++  le channels 256 ?
++  le width 2147483611 ?
++  add per width 36
++  divmod limit remainder 2147483639 channels ?
++  le per limit ?
++  mul audio width channels
++  shl tables channels 5
++  shl histories channels 2
++  mul payload per channels
++  add total 8 payload
++  return ok
++end
++
++proc nintendo_adpcm_prefix in packet:mutbytes table:bytes history:bytes width:word channels:word samples:word block:word little:word body?:word ok = body err =
++  locals total?:word audio?:word tables?:word histories?:word cursor:word available:word step:word at:word copied?:word
++  call nintendo_adpcm_packet_size width channels total audio tables histories ?
++  bytes.len available packet
++  le total available ?
++  le 1 block ?
++  sub step block 1
++  mul at step histories
++  bytes.len available history
++  le at available ?
++  sub available available at
++  le histories available ?
++  bytes.len available table
++  le tables available ?
++  eq little 0 -> big small
++big: bytes.write packet 0 u32be audio ?
++  bytes.write packet 4 u32be samples ?
++  jump coefficients
++small: bytes.write packet 0 u32le audio ?
++  bytes.write packet 4 u32le samples ?
++coefficients: call byte_copy table[0,tables] packet[8,tables] copied ?
++  drop copied
++  add cursor 8 tables
++  call byte_copy history[at,histories] packet[cursor,histories] copied ?
++  drop copied
++  add body cursor histories
++  return ok
++end
++
++private foreign trusted nounwind proc stm_eof c ff_stm_packet_eof in frame:word ended?:word ok = ended err =
++private foreign trusted nounwind proc stm_fields c ff_stm_packet_fields in frame:word previous?:word blocks?:word regular?:word cadence?:word used?:word stride?:word samples?:word ok = previous blocks regular cadence used stride samples err =
++private foreign trusted nounwind proc stm_commit c ff_stm_packet_commit in frame:word next:word ok = err =
++private foreign trusted nounwind proc stm_codec c ff_stm_packet_codec in frame:word codec?:word ok = codec err =
++private foreign trusted nounwind proc stm_has_history c ff_stm_packet_has_history in frame:word present?:word ok = present err =
++private foreign trusted nounwind proc stm_missing_history c ff_stm_packet_missing_history in frame:word ok = err =
++
++# An EOF probe can run the input's callback. Read the block and captured
++# codec parameters after it returns, before deciding how to read the packet.
++proc nintendo_packet_route in frame:word thp:word thp_le:word eof:word invalid:word width?:word samples?:word padding?:word coded?:word status?:word ok = width samples padding coded status err =
++  locals dry?:word previous?:word blocks?:word regular?:word cadence?:word used?:word stride?:word last?:word next?:word count?:word bytes?:word skip?:word ended?:word codec?:word present?:word result:word adpcm:word
++  call stm_eof frame dry ?
++  eq dry 0 -> inputs exhausted
++inputs: call stm_fields frame previous blocks regular cadence used stride last ?
++  call nintendo_block previous blocks regular cadence used stride last next bytes count skip ended ?
++  call stm_commit frame next ?
++  eq ended 0 -> classify exhausted
++classify: call stm_codec frame codec ?
++  eq codec thp -> compressed test_little
++test_little: eq codec thp_le -> compressed raw
++compressed: call stm_has_history frame present ?
++  eq present 0 -> missing has_history
++has_history: set adpcm 1
++  jump publish
++raw: set adpcm 0
++publish: set width bytes
++  set samples count
++  set padding skip
++  set coded adpcm
++  set status 0
++  return ok
++missing: call stm_missing_history frame ?
++  set result invalid
++  jump stopped
++exhausted: set result eof
++stopped: set width 0
++  set samples 0
++  set padding 0
++  set coded 0
++  set status result
++  return ok
++end
++
++# Packet allocation can run caller code. The caller supplies the codec ID from
++# the captured parameters again at the point where the prefix is written.
++proc nintendo_packet_prefix in packet:mutbytes table:bytes history:bytes width:word channels:word samples:word block:word codec:word thp_le:word body?:word ok = body err =
++  locals little:word
++  eq codec thp_le -> le_prefix be_prefix
++le_prefix: set little 1
++  jump copy
++be_prefix: set little 0
++copy: call nintendo_adpcm_prefix packet table history width channels samples block little body ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packets/vive_nintendo_packet_adapter.h
+@@ -0,0 +1,76 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_PACKET_ADAPTER_H
++#define VIVE_NINTENDO_PACKET_ADAPTER_H
++#include "vive_nintendo_packets.h"
++
++typedef struct {
++    AVFormatContext *format;
++    BRSTMDemuxContext *block;
++    AVCodecParameters *parameters;
++} STMPacketRoute;
++
++bool ff_stm_packet_eof(uint64_t frame, uint64_t *ended)
++{
++    STMPacketRoute *r = (STMPacketRoute *)(uintptr_t)frame;
++    *ended = avio_feof(r->format->pb);
++    return true;
++}
++
++bool ff_stm_packet_fields(uint64_t frame, uint64_t *previous, uint64_t *blocks,
++                          uint64_t *regular, uint64_t *cadence, uint64_t *used,
++                          uint64_t *stride, uint64_t *samples)
++{
++    BRSTMDemuxContext *b = ((STMPacketRoute *)(uintptr_t)frame)->block;
++    *previous = b->current_block;
++    *blocks = b->block_count;
++    *regular = b->block_size;
++    *cadence = b->samples_per_block;
++    *used = b->last_block_used_bytes;
++    *stride = b->last_block_size;
++    *samples = b->last_block_samples;
++    return true;
++}
++
++bool ff_stm_packet_commit(uint64_t frame, uint64_t next)
++{
++    ((STMPacketRoute *)(uintptr_t)frame)->block->current_block = (uint32_t)next;
++    return true;
++}
++
++bool ff_stm_packet_codec(uint64_t frame, uint64_t *codec)
++{
++    *codec = ((STMPacketRoute *)(uintptr_t)frame)->parameters->codec_id;
++    return true;
++}
++
++bool ff_stm_packet_has_history(uint64_t frame, uint64_t *present)
++{
++    *present = ((STMPacketRoute *)(uintptr_t)frame)->block->adpc != NULL;
++    return true;
++}
++
++bool ff_stm_packet_missing_history(uint64_t frame)
++{
++    STMPacketRoute *r = (STMPacketRoute *)(uintptr_t)frame;
++    av_log(r->format, AV_LOG_ERROR, "adpcm_thp requires ADPC chunk, but none was found.\n");
++    return true;
++}
++
++static int ff_stm_packet_dispatch(AVFormatContext *format, BRSTMDemuxContext *block,
++                                  AVCodecParameters *parameters, uint32_t *size,
++                                  uint32_t *samples, uint32_t *skip, int *coded)
++{
++    STMPacketRoute frame = { format, block, parameters };
++    uint64_t width, count, padding, adpcm, status;
++    if (!vive_nintendo_packet_route((uintptr_t)&frame, AV_CODEC_ID_ADPCM_THP,
++                                    AV_CODEC_ID_ADPCM_THP_LE, (uint64_t)(int64_t)AVERROR_EOF,
++                                    (uint64_t)(int64_t)AVERROR_INVALIDDATA, &width, &count,
++                                    &padding, &adpcm, &status))
++        return AVERROR_INVALIDDATA;
++    *size = width;
++    *samples = count;
++    *skip = padding;
++    *coded = adpcm;
++    return (int)(int64_t)status;
++}
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_packets/vive_nintendo_packets.h
+@@ -0,0 +1,32 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_PACKETS_H
++#define VIVE_NINTENDO_PACKETS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_nintendo_block(uint64_t previous, uint64_t blocks, uint64_t regular,
++                         uint64_t cadence, uint64_t last_used, uint64_t last_stride,
++                         uint64_t last_samples, uint64_t *index, uint64_t *width,
++                         uint64_t *samples, uint64_t *skip, uint64_t *ended);
++bool vive_nintendo_adpcm_packet_size(uint64_t width, uint64_t channels, uint64_t *total,
++                                     uint64_t *audio, uint64_t *tables, uint64_t *histories);
++bool vive_nintendo_adpcm_prefix(uint8_t *packet, size_t packet_bytes,
++                                const uint8_t *table, size_t table_bytes,
++                                const uint8_t *history, size_t history_bytes,
++                                uint64_t width, uint64_t channels, uint64_t samples,
++                                uint64_t block, uint64_t little, uint64_t *body);
++bool vive_nintendo_packet_route(uint64_t frame, uint64_t thp, uint64_t thp_le, uint64_t eof, uint64_t invalid,
++                               uint64_t *width, uint64_t *samples, uint64_t *padding, uint64_t *coded, uint64_t *status);
++bool vive_nintendo_packet_prefix(uint8_t *packet, size_t packet_bytes,
++                                const uint8_t *table, size_t table_bytes, const uint8_t *history, size_t history_bytes,
++                                uint64_t width, uint64_t channels, uint64_t samples, uint64_t block,
++                                uint64_t codec, uint64_t thp_le, uint64_t *body);
++bool ff_stm_packet_eof(uint64_t, uint64_t *);
++bool ff_stm_packet_fields(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_stm_packet_commit(uint64_t, uint64_t);
++bool ff_stm_packet_codec(uint64_t, uint64_t *);
++bool ff_stm_packet_has_history(uint64_t, uint64_t *);
++bool ff_stm_packet_missing_history(uint64_t);
++#endif
++
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_pcm/build.py
+@@ -0,0 +1,19 @@
++"""Build Nintendo PCM packet geometry for the common AVFormat reader."""
++from pathlib import Path
++import shutil
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parent))
++from avutil.local_exports import archive_exports
++
++ROOTS = ("nintendo_pcm_width", "nintendo_packet_finish")
++
++
++def library(out, compiler, cc, runtime=None, flags=(), change=None):
++    out.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or compiler.resolve().parents[3] / "runtime"
++    shutil.copy2(HERE / "vive_nintendo_pcm.h", out / "vive_nintendo_pcm.h")
++    source = HERE / "packet.vive"
++    return archive_exports(out, compiler, runtime, cc, "vive_nintendo_pcm.h", "libvive_nintendo_pcm.a",
++                           [(source, ROOTS, ())], ("-O3", *flags))
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_pcm/ffmpeg.patch
+@@ -0,0 +1,67 @@
++--- a/libavformat/brstm.c
+++++ b/libavformat/brstm.c
++@@ -28,2 +28,5 @@
++ #include "internal.h"
+++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
+++#include "vive_nintendo_pcm.h"
+++#endif
++ 
++@@ -374,2 +377,5 @@
++     uint32_t samples, size, skip = 0;
+++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
+++    uint64_t expected;
+++#endif
++     int channels = par->ch_layout.nb_channels;
++@@ -436,7 +442,24 @@
++         pkt->duration = samples;
+++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
+++        expected = size;
+++#endif
++     } else {
+++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
+++        if (!vive_nintendo_pcm_width(size, (uint64_t)(int64_t)channels, &expected))
+++            return AVERROR_INVALIDDATA;
+++        ret = av_get_packet(s->pb, pkt, (int32_t)(uint32_t)expected);
+++#else
++         size *= channels;
++         ret = av_get_packet(s->pb, pkt, size);
++-    }
++-
+++#endif
+++    }
+++
+++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
+++    uint64_t index, result;
+++    if (!vive_nintendo_packet_finish(expected, (uint64_t)(int64_t)ret,
+++                                    (uint64_t)(int64_t)AVERROR_INVALIDDATA, &index, &result))
+++        return AVERROR_INVALIDDATA;
+++    pkt->stream_index = (int)index;
+++    return (int)(int64_t)result;
+++#else
++     pkt->stream_index = 0;
++@@ -447,2 +470,3 @@
++     return ret;
+++#endif
++ }
++--- a/configure
+++++ b/configure
++@@ -371,3 +371,4 @@
+++  --enable-libvive-nintendo-pcm-packet checked Nintendo PCM packet geometry [no]
++   --disable-vaapi          disable Video Acceleration API (mainly Unix/Intel) code [autodetect]
++   --disable-vdpau          disable Nvidia Video Decode and Presentation API for Unix code [autodetect]
++   --disable-videotoolbox   disable VideoToolbox code [autodetect]
++@@ -2223,3 +2224,5 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_nintendo_pcm_packet"
+++
++ # COMPONENT_LIST needs to come last to ensure correct dependency checking
++ CONFIG_LIST="
++     $DOCUMENT_LIST
++@@ -7200,3 +7203,8 @@
+++enabled libvive_nintendo_pcm_packet && {
+++    enabled libvive_avformat_refill || die "ERROR: libvive_nintendo_pcm_packet requires libvive_avformat_refill"
+++    require libvive_nintendo_pcm_packet vive_nintendo_pcm.h vive_nintendo_packet_finish -lvive_nintendo_pcm
+++    avformat_extralibs="$avformat_extralibs libvive_nintendo_pcm_packet_extralibs"
+++}
++ enabled zlib_gzip && enabled gzip || disable shader_compression
++ 
++ enabled zlib_gzip && enabled gzip || disable resource_compression
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_pcm/packet.vive
+@@ -0,0 +1,23 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# Native BRSTM multiplies the channel byte count as uint32_t before AVIO.
++proc nintendo_pcm_width in per_channel:word channels:word expected?:word ok = expected err =
++  locals product:word
++  mul product per_channel channels
++  and expected product 0xffffffff
++  return ok
++end
++
++# The callback sets stream zero on both short and complete packets. Its
++# unsigned comparison permits a negative AVIO status with identical low bits.
++proc nintendo_packet_finish in expected:word returned:word invalid:word stream_index?:word result?:word ok = stream_index result err =
++  locals low:word
++  set stream_index 0
++  and low returned 0xffffffff
++  eq low expected -> exact short
++exact: set result returned
++  return ok
++short: set result invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_pcm/vive_nintendo_pcm.h
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_PCM_H
++#define VIVE_NINTENDO_PCM_H
++#include <stdbool.h>
++#include <stdint.h>
++bool vive_nintendo_pcm_width(uint64_t, uint64_t, uint64_t *);
++bool vive_nintendo_packet_finish(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_stream/build.py
+@@ -0,0 +1,18 @@
++"""Build the two checked probe families and the original stream seek."""
++from pathlib import Path
++import shutil,sys
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parent))
++from avutil.local_exports import archive_exports
++from pcm.format.input_build import run
++ROOTS=('nintendo_stream_probe','nintendo_stream_seek')
++EXTRA_FLAGS=('--enable-demuxer=brstm,bfstm',)
++CHANGES=()
++
++def library(out,compiler,cc,runtime=None,flags=(),change=None):
++    out.mkdir(parents=True,exist_ok=True);runtime=runtime or compiler.resolve().parents[3]/'runtime'
++    for name in ('vive_nintendo_stream.h','vive_nintendo_stream_adapter.h'):shutil.copy2(HERE/name,out/name)
++    source=HERE/'stream.vive'
++    return archive_exports(out,compiler,runtime,cc,'vive_nintendo_stream.h','libvive_nintendo_stream.a',[(source,ROOTS,(source,))],('-O3',*flags))
++
++if __name__=='__main__':run(sys.modules[__name__])
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_stream/ffmpeg.patch
+@@ -0,0 +1,78 @@
++--- a/libavformat/brstm.c
+++++ b/libavformat/brstm.c
++@@ -48,6 +48,20 @@
++ } BRSTMDemuxContext;
++ 
+++#if CONFIG_LIBVIVE_NINTENDO_STREAM
+++#include "vive_nintendo_stream_adapter.h"
+++
+++static int nintendo_probe(const AVProbeData *p, unsigned family)
+++{
+++    uint64_t score;
+++    size_t bytes = (size_t)FFMAX(0, p->buf_size) + AVPROBE_PADDING_SIZE;
+++    return p->buf && vive_nintendo_stream_probe(p->buf, bytes, family, AVPROBE_SCORE_MAX, &score) ? score : 0;
+++}
+++#endif
+++
++ static int probe(const AVProbeData *p)
++ {
+++#if CONFIG_LIBVIVE_NINTENDO_STREAM
+++    return nintendo_probe(p, 0);
+++#else
++     if (AV_RL32(p->buf) == MKTAG('R','S','T','M') &&
++         (AV_RL16(p->buf + 4) == 0xFFFE ||
++@@ -55,8 +69,12 @@
++         return AVPROBE_SCORE_MAX / 3 * 2;
++     return 0;
+++#endif
++ }
++ 
++ static int probe_bfstm(const AVProbeData *p)
++ {
+++#if CONFIG_LIBVIVE_NINTENDO_STREAM
+++    return nintendo_probe(p, 1);
+++#else
++     if ((AV_RL32(p->buf) == MKTAG('F','S','T','M') ||
++          AV_RL32(p->buf) == MKTAG('C','S','T','M')) &&
++@@ -65,4 +83,5 @@
++         return AVPROBE_SCORE_MAX / 3 * 2;
++     return 0;
+++#endif
++ }
++ 
++@@ -451,4 +470,14 @@
++                      int64_t timestamp, int flags)
++ {
+++#if CONFIG_LIBVIVE_NINTENDO_STREAM
+++    uint64_t status;
+++    if ((unsigned)stream_index >= s->nb_streams)
+++        return AVERROR(EINVAL);
+++    STMSeek cursor = { s, s->streams[stream_index], s->priv_data };
+++    if (!vive_nintendo_stream_seek((uintptr_t)&cursor, (uint64_t)timestamp,
+++                                   (uint64_t)(int64_t)AVERROR_INVALIDDATA, &status))
+++        return AVERROR_INVALIDDATA;
+++    return (int)(int64_t)status;
+++#else
++     AVStream *st = s->streams[stream_index];
++     BRSTMDemuxContext *b = s->priv_data;
++@@ -468,4 +497,5 @@
++     avpriv_update_cur_dts(s, st, timestamp * b->samples_per_block);
++     return 0;
+++#endif
++ }
++ 
++--- a/configure
+++++ b/configure
++@@ -351,2 +351,3 @@
++   --disable-amf            disable AMF video encoding code [autodetect]
+++  --enable-libvive-nintendo-stream checked BRSTM/BFSTM probe and positioning [no]
++   --disable-audiotoolbox   disable Apple AudioToolbox code [autodetect]
++@@ -2123,2 +2124,3 @@
++     whisper
+++    libvive_nintendo_stream
++ "
++@@ -7217,2 +7219,4 @@
++ done
+++enabled libvive_nintendo_stream && { require libvive_nintendo_stream vive_nintendo_stream.h vive_nintendo_stream_probe -lvive_nintendo_stream;
+++                                    avformat_extralibs="$avformat_extralibs libvive_nintendo_stream_extralibs"; }
++ 
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_stream/stream.vive
+@@ -0,0 +1,78 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# Both binary stream families admit either byte order. FFmpeg's probe buffer
++# includes AVPROBE_PADDING_SIZE bytes, so an empty logical buffer has a
++# readable, zero-filled header under the public AVProbeData convention.
++proc nintendo_stream_probe in data:bytes family:word maximum:word score?:word ok = score err =
++  locals length:word magic:word bom:word q:word rem:word
++  bytes.len length data
++  le 6 length -> header miss
++header:
++  bytes.read magic data 0 u32le ?
++  eq family 0 -> revolution cafe
++revolution: eq magic 0x4d545352 -> order miss
++cafe: eq magic 0x4d545346 -> order ctr
++ctr: eq magic 0x4d545343 -> order miss
++order: bytes.read bom data 4 u16le ?
++  eq bom 0xfffe -> hit other
++other: eq bom 0xfeff -> hit miss
++hit: divmod q rem maximum 3 ?
++  add score q q
++  return ok
++miss: set score 0
++  return ok
++end
++
++# Channel count is a signed AVChannelLayout field, while the index and block
++# size are uint32_t. Check the two signed products in the original order.
++private proc byte_position in index:word width:word channels:word start:word position?:word ok = position err =
++  locals unit:word room:word limit:word rem:word displacement:word magnitude:word
++  mul unit index width
++  lt unit 0x8000000000000000 ?
++  eq channels 0 -> empty sign
++sign: lt channels 0x8000000000000000 -> forward backward
++forward: sub room 0x7fffffffffffffff start
++  divmod limit rem room channels ?
++  le unit limit ?
++  mul displacement unit channels
++  add position start displacement
++  return ok
++backward: sub magnitude 0 channels
++  divmod limit rem 0x8000000000000000 magnitude ?
++  le unit limit ?
++  mul displacement unit magnitude
++  sub position start displacement
++  return ok
++empty: set position start
++  return ok
++end
++
++private foreign trusted nounwind proc layout c ff_vive_stm_seek_layout in state:word samples?:word blocks?:word width?:word channels?:word start?:word ok = samples blocks width channels start err =
++private foreign trusted nounwind proc reposition c ff_vive_stm_reposition in state:word target:word result?:word ok = result err =
++private foreign trusted nounwind proc commit c ff_vive_stm_commit in state:word index:word live_samples?:word ok = live_samples err =
++private foreign trusted nounwind proc timestamp c ff_vive_stm_timestamp in state:word value:word ok = err =
++
++proc nintendo_stream_seek in state:word requested:word invalid:word status?:word ok = status err =
++  locals samples?:word blocks?:word width?:word channels?:word start?:word stamp:word index:word rem:word absolute?:word actual?:word live?:word product:word
++  call layout state samples blocks width channels start ?
++  eq samples 0 -> malformed plan
++plan: select.lt stamp requested 0x8000000000000000 requested 0
++  divmod index rem stamp samples ?
++  lt index blocks -> address last
++last: sub index blocks 1
++  and index index 0xffffffff
++address: call byte_position index width channels start absolute -> sought malformed
++sought: call reposition state absolute actual ?
++  lt actual 0x8000000000000000 -> publish refused
++refused: set status actual
++  return ok
++publish: call commit state index live ?
++  mul product index live
++  lt product 0x8000000000000000 -> update malformed
++update: call timestamp state product ?
++  set status 0
++  return ok
++malformed: set status invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_stream/vive_nintendo_stream.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_STREAM_H
++#define VIVE_NINTENDO_STREAM_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++bool vive_nintendo_stream_probe(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
++bool vive_nintendo_stream_seek(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_stm_seek_layout(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_stm_reposition(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_stm_commit(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_stm_timestamp(uint64_t, uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/nintendo_stream/vive_nintendo_stream_adapter.h
+@@ -0,0 +1,45 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_NINTENDO_STREAM_ADAPTER_H
++#define VIVE_NINTENDO_STREAM_ADAPTER_H
++#include "vive_nintendo_stream.h"
++
++typedef struct STMSeek {
++    AVFormatContext *format;
++    AVStream *stream;
++    BRSTMDemuxContext *native;
++} STMSeek;
++
++bool ff_vive_stm_seek_layout(uint64_t state, uint64_t *samples, uint64_t *blocks,
++                             uint64_t *width, uint64_t *channels, uint64_t *start)
++{
++    STMSeek *s = (STMSeek *)(uintptr_t)state;
++    *samples = s->native->samples_per_block;
++    *blocks = s->native->block_count;
++    *width = s->native->block_size;
++    *channels = (int64_t)s->stream->codecpar->ch_layout.nb_channels;
++    *start = s->native->data_start;
++    return true;
++}
++
++bool ff_vive_stm_reposition(uint64_t state, uint64_t target, uint64_t *result)
++{
++    STMSeek *s = (STMSeek *)(uintptr_t)state;
++    *result = avio_seek(s->format->pb, (int64_t)target, SEEK_SET);
++    return true;
++}
++
++bool ff_vive_stm_commit(uint64_t state, uint64_t index, uint64_t *live_samples)
++{
++    STMSeek *s = (STMSeek *)(uintptr_t)state;
++    s->native->current_block = index;
++    *live_samples = s->native->samples_per_block;
++    return true;
++}
++
++bool ff_vive_stm_timestamp(uint64_t state, uint64_t value)
++{
++    STMSeek *s = (STMSeek *)(uintptr_t)state;
++    avpriv_update_cur_dts(s->format, s->stream, (int64_t)value);
++    return true;
++}
++#endif
+--- a/ports/ffmpeg/pcm/format/build.py
++++ b/ports/ffmpeg/pcm/format/build.py
+@@ -1,19 +1,119 @@
+-"""Build the shared checked PCM read, packet sizing and seek operations."""
++"""Build the checked packet and seek arithmetic into FFmpeg's PCM demuxers."""
++import argparse
++import os
+ from pathlib import Path
+-from shutil import copyfile
+-
+-from avutil.local_exports import archive_exports
++import subprocess
++import sys
+ 
+ HERE = Path(__file__).resolve().parent
+-PCM = ("pcm_packet_size", "pcm_seek_position", "pcm_raw_read")
+-AIFF = ("aiff_packet_request", "aiff_packet_finish")
++CORE = HERE.parents[3] / "core"
++sys.path.insert(0, str(HERE.parents[1]))
++from upstream.build import prepare
++from pcm.header import build as header
++
++PATCHES = (HERE.parents[1] / "avformat/packet/ffmpeg.patch", HERE / "ffmpeg.patch")
++EXPORTS = ("pcm_packet_size", "pcm_seek_position", "pcm_raw_read")
++AIFF_EXPORTS = ("aiff_packet_request", "aiff_packet_finish")
++SANITIZE = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
++CONFIG = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
++          "--disable-network", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
++          "--enable-protocol=file,pipe", "--enable-demuxer=pcm_*,sln,wav,aiff",
++          "--enable-muxer=pcm_*,wav,aiff,framecrc", "--enable-decoder=pcm_*,adpcm_ima_qt",
++          "--enable-encoder=pcm_*,adpcm_ima_qt", "--enable-filter=aresample"]
++CONTROLS = {
++    "packets": ("divmod count rem bitrate 80 ?", "divmod count rem bitrate 40 ?"),
++    "seek": ("mul pos count block", "mul pos count block\n  add pos pos block"),
++    "aiff": ("divmod blocks rem 4096 align ?", "divmod blocks rem 2048 align ?"),
++    "flags": ("and flags flags mask", "set flags corrupt"),
++}
+ 
+ 
+-def library(out, native, cc, runtime):
+-    out.mkdir(parents=True, exist_ok=True)
+-    copyfile(HERE / "pcm_format_vive.h", out / "pcm_format_vive.h")
+-    port = HERE.parents[1]
+-    return archive_exports(out, native, runtime, cc, "pcm_format_vive.h", "libvive_pcm_format.a",
+-                           [(HERE / "packet.vive", PCM[:2], ()),
+-                            (HERE / "read.vive", PCM[2:], (port / "avformat/packet/read.vive",)),
+-                            (port / "aiff/packet.vive", AIFF, ())], flags=("-O3",))
++def library(link, core, cc, native=None, mutation=None, flags=()):
++    link.mkdir(exist_ok=True, parents=True)
++    compiler = native or core / ".lake/build/bin/nativeC"
++    pcm = HERE / "packet.vive"
++    receive = HERE / "read.vive"
++    adopt = HERE.parents[1] / "avformat/packet/read.vive"
++    aiff = HERE.parents[1] / "aiff/packet.vive"
++    if mutation:
++        old, new = CONTROLS[mutation]
++        target = {"aiff": aiff, "flags": adopt}.get(mutation, pcm)
++        src = target.read_text()
++        assert src.count(old) == 1
++        module = link / (mutation + ".vive")
++        src = src.replace("../../avutil/time/time.vive", os.path.relpath(HERE.parents[1] / "avutil/time/time.vive", link))
++        module.write_text(src.replace(old, new))
++        if mutation == "aiff":
++            aiff = module
++        else:
++            if mutation == "flags":
++                adopt = module
++            else:
++                pcm = module
++            text = receive.read_text().replace("import packet.vive", "import " + os.path.relpath(pcm, link))
++            receive = link / "pcm_read.vive"
++            receive.write_text(text.replace("../../avformat/packet/read.vive", os.path.relpath(adopt, link)))
++    objects = []
++    modules = dict.fromkeys(EXPORTS, pcm)
++    modules.update(dict.fromkeys(AIFF_EXPORTS, aiff))
++    modules["pcm_raw_read"] = receive
++    for name, entry in modules.items():
++        source = link / (name + ".c")
++        with source.open("w") as out:
++            trust = ["--trust-foreign-module", adopt] if entry == receive else []
++            subprocess.run([compiler, "export", entry, name, "vive_" + name, *trust], stdout=out, check=True)
++        obj = source.with_suffix(".o")
++        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *flags, "-I", core / "runtime", "-c", source, "-o", obj], check=True)
++        objects.append(obj)
++    archive = link / "libvive_pcm_format.a"
++    subprocess.run(["ar", "rcs", archive, *objects], check=True)
++    return archive
++
++
++def build(args):
++    root = args.out.resolve()
++    root.mkdir(exist_ok=True, parents=True)
++    src = root / ("src-" + args.mode)
++    prepare(src, args.archive.resolve())
++    target = root / args.mode
++    target.mkdir(exist_ok=True)
++    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(root)}
++    configure = [src / "configure", *CONFIG, "--cc=" + args.cc]
++    flags = SANITIZE if args.sanitize else []
++    cflags, ldflags = list(flags), list(flags)
++    if args.mode != "stock":
++        if '#include "pcm_format_vive.h"' not in (src / "libavformat/pcm.c").read_text():
++            subprocess.run(["git", "apply", *PATCHES], cwd=src, env=env, check=True)
++        link = root / ("link-" + args.mode)
++        library(link, args.core.resolve(), args.cc, args.native_c, args.mode if args.mode in CONTROLS else None, flags)
++        configure.extend(["--enable-version3", "--enable-libvive-pcm-format"])
++        cflags.append("-I" + str(HERE))
++        ldflags.append("-L" + str(link))
++        if args.with_header:
++            if '#include "pcm_header_vive.h"' not in (src / "libavformat/pcmdec.c").read_text():
++                subprocess.run(["git", "apply", header.HERE / "ffmpeg.patch"], cwd=src, env=env, check=True)
++            core = args.core.resolve()
++            header.library(link, args.native_c or core / ".lake/build/bin/nativeC", core / "runtime", args.cc, flags)
++            configure.append("--enable-libvive-pcm-header")
++            cflags.append("-I" + str(header.HERE))
++    if cflags:
++        configure.append("--extra-cflags=" + " ".join(cflags))
++    if ldflags:
++        configure.append("--extra-ldflags=" + " ".join(ldflags))
++    subprocess.run(configure, cwd=target, env=env, check=True)
++    subprocess.run(["make", "-j" + str(args.jobs), "ffprobe", "ffmpeg"], cwd=target, env=env, check=True)
++    return target
++
++
++if __name__ == "__main__":
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--mode", choices=("stock", "vive", *CONTROLS), required=True)
++    p.add_argument("--out", type=Path, required=True)
++    p.add_argument("--archive", type=Path, required=True)
++    p.add_argument("--core", type=Path, default=CORE)
++    p.add_argument("--native-c", type=Path)
++    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
++    p.add_argument("--sanitize", action="store_true")
++    p.add_argument("--with-header", action="store_true", help="also use the checked raw PCM stream header and L16 options")
++    p.add_argument("-j", "--jobs", type=int, default=4)
++    print(build(p.parse_args()))
+--- /dev/null
++++ b/ports/ffmpeg/pcm/format/input_build.py
+@@ -0,0 +1,79 @@
++"""Build a registered PCM input format against the common packet, seek and codec selectors."""
++import argparse
++import importlib
++import os
++from pathlib import Path
++import shlex
++import shutil
++import subprocess
++import sys
++
++PORT=Path(__file__).resolve().parents[2]
++sys.path.insert(0,str(PORT))
++from avutil.local_exports import archive_exports
++from pcm.format import build as packet
++from pcm.format_id import build as codec
++from upstream.build import prepare
++
++FLAGS=['--disable-everything','--disable-autodetect','--disable-doc','--disable-debug','--disable-network','--disable-ffplay',
++       '--enable-ffmpeg','--enable-ffprobe','--enable-protocol=file,pipe','--enable-demuxer=avr,pvf,wav,w64,pcm_*',
++       '--enable-muxer=wav,w64,pcm_*,data,crc,framecrc','--enable-decoder=pcm_*','--enable-encoder=pcm_*,rawvideo',
++       '--enable-filter=aresample,aformat,anull']
++
++
++def input_library(module,out,native,cc,runtime=None,flags=(),change=None):
++    name=module.HERE.name;out.mkdir(exist_ok=True,parents=True);source=module.HERE/'header.vive'
++    if change:
++        old,new=module.CHANGES[change];text=source.read_text();assert text.count(old)==1,change
++        for dep in module.IMPORTS:text=text.replace(dep,os.path.relpath((module.HERE/dep).resolve(),out))
++        source=out/(name+'.vive');source.write_text(text.replace(old,new))
++    for header in (f'vive_{name}.h',f'vive_{name}_adapter.h'):
++        shutil.copyfile(module.HERE/header,out/header)
++    runtime=runtime or native.resolve().parents[3]/'runtime'
++    return archive_exports(out,native,runtime,cc,f'vive_{name}.h',f'libvive_{name}.a',[(source,module.ROOTS,())],('-O3',*flags))
++
++
++def run(module, control_avformat=None):
++    name=module.HERE.name
++    p=argparse.ArgumentParser(description=__doc__)
++    for arg in ('archive','out','core'):p.add_argument('--'+arg,type=Path,required=True)
++    p.add_argument('--mode',choices=('stock','vive',*module.CHANGES),required=True)
++    p.add_argument('--with-format',action='append',default=[],help='enable another registered PCM input format')
++    p.add_argument('--with-dict',action='store_true',help='also select the checked AVDictionary implementation')
++    p.add_argument('--cc',default='clang');p.add_argument('--sanitize',action='store_true');p.add_argument('--jobs',type=int,default=1)
++    a=p.parse_args();root=a.out.resolve();root.mkdir(exist_ok=True,parents=True);core=a.core.resolve();native=core/'.lake/build/bin/nativeC'
++    flags=packet.SANITIZE if a.sanitize else ();env={**os.environ,'GIT_CEILING_DIRECTORIES':str(root)}
++    if a.mode in module.CHANGES:
++        out=root/('control-'+a.mode);archive=module.library(out,native,a.cc,core/'runtime',flags,a.mode)
++        build=root/'vive'
++        host=control_avformat(build,out,a.mode) if control_avformat else None
++        for binary in ('ffmpeg','ffprobe'):
++            trace=subprocess.check_output(['make','-snW','libavformat/libavformat.a','V=1',binary+'_g'],cwd=build,text=True)
++            link,=(shlex.split(line) for line in trace.splitlines() if ' -o '+binary+'_g ' in line)
++            link[link.index('-o')+1]=str(out/binary);link[link.index('-lvive_'+name)]=str(archive)
++            if host:link[link.index('-lavformat')]=str(host)
++            subprocess.run(link,cwd=build,check=True)
++        return
++    src=root/('src-'+a.mode);prepare(src,a.archive.resolve());build=root/a.mode;build.mkdir(exist_ok=True)
++    mods=[module,*(importlib.import_module(k+'.build') for k in a.with_format if k!=name)]
++    args=[*FLAGS,*(opt for m in mods for opt in getattr(m,'EXTRA_FLAGS',())), '--cc='+a.cc]
++    includes=list(flags);links=list(flags[:1])
++    if a.mode=='vive':
++        patches=[*packet.PATCHES,codec.HERE/'ffmpeg.patch',*(m.HERE/'ffmpeg.patch' for m in mods),PORT/'upstream/filter_input_layout.patch']
++        if a.with_dict:
++            from avutil.dict import build as dictionary
++            patches.append(dictionary.HERE/'ffmpeg.patch')
++        for patch in patches:
++            if subprocess.run(['git','apply','-R','--check',patch],cwd=src,env=env,capture_output=True).returncode:
++                subprocess.run(['git','apply',patch],cwd=src,env=env,check=True)
++        out=root/'link';packet.library(out,core,a.cc,native,flags=flags);codec.library(out,native,a.cc,core/'runtime',flags)
++        for m in mods:m.library(out,native,a.cc,core/'runtime',flags)
++        args+=['--enable-version3','--enable-libvive-pcm-format','--enable-libvive-pcm-id',*('--enable-libvive-'+m.HERE.name.replace('_', '-') for m in mods)]
++        if a.with_dict:
++            dictionary.library(out,core,a.cc,native,flags,local_exports=True)
++            args.append('--enable-libvive-dict')
++        includes+=['-I'+str(out),'-I'+str(packet.HERE)];links+=['-L'+str(out)]
++    if includes:args+=['--extra-cflags='+' '.join(includes)]
++    if links:args+=['--extra-ldflags='+' '.join(links)]
++    subprocess.run([src/'configure',*args],cwd=build,env=env,check=True)
++    subprocess.run(['make','-j'+str(a.jobs),'ffmpeg','ffprobe'],cwd=build,env=env,check=True)
+--- /dev/null
++++ b/ports/ffmpeg/pcm/format_id/build.py
+@@ -0,0 +1,109 @@
++"""Build FFmpeg with checked shared PCM codec selection in libavformat."""
++import argparse
++import os
++from pathlib import Path
++import shlex
++import shutil
++import subprocess
++import sys
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[1]))
++from upstream.build import prepare
++from avutil.local_exports import archive_exports, embed_exports
++from mov.wave.build import FLAGS as AUDIO_FLAGS, SAN
++
++CORE=HERE.parents[3]/'core'
++FLAGS=[*AUDIO_FLAGS,'--enable-demuxer=avr,pvf,nistsphere,nuv,avi,w64','--enable-muxer=avi,crc,w64',
++       '--enable-decoder=nuv,mp3','--enable-encoder=wrapped_avframe,rawvideo']
++CHANGES={
++    'round':('add units depth 7','add units depth 0'),
++    'sign':('shr sign signs shift','shr sign signs 0'),
++    'endian':('select.eq endian big 0 0 2','select.eq endian big 0 2 0'),
++    'float':('set code 17','set code 18'),
++    'signed64':('shl slot row 1','select.eq row row 16 0 row\n  shl slot row 1'),
++}
++
++
++def library(out,compiler,cc,runtime=None,flags=(),change=None,local=True):
++    out.mkdir(parents=True,exist_ok=True)
++    runtime=runtime or compiler.resolve().parents[3]/'runtime'
++    source=HERE/'kind.vive'
++    if change:
++        old,new=CHANGES[change]
++        text=source.read_text()
++        assert text.count(old)==1,change
++        source=out/'kind.vive'
++        source.write_text(text.replace(old,new))
++    for header in ('vive_pcm_id.h','vive_pcm_id_adapter.h'):
++        shutil.copyfile(HERE/header,out/header)
++    groups=[(source,('format_pcm_slot',),())]
++    archive=archive_exports(out,compiler,runtime,cc,'vive_pcm_id.h','libvive_pcm_id.a',groups,('-O3',*flags))
++    if local:
++        embed_exports(out/'vive_pcm_id_adapter.h',compiler,runtime,'VIVE_PCM_ID_ROOTS','vive_pcm_id.h',groups)
++    return archive
++
++
++def changed_avformat(build,header_dir,installed):
++    # The local checked source is compiled into utils.o. Replace just that
++    # member of the already selected FFmpeg archive for each control.
++    trace=subprocess.check_output(['make','-snW','libavformat/utils.c','V=1','libavformat/utils.o'],
++                                  cwd=build,text=True)
++    cmd,=(shlex.split(line) for line in trace.splitlines() if ' -c ' in line and ' -o libavformat/utils.o ' in line)
++    cmd[cmd.index('-I'+str(installed))]='-I'+str(header_dir)
++    cmd[cmd.index('libavformat/utils.c')]=str((build/'src/libavformat/utils.c').resolve())
++    for opt,name in (('-o','utils.o'),('-MF','utils.d'),('-MT','utils.o')):
++        if opt in cmd:
++            cmd[cmd.index(opt)+1]=str(header_dir/name)
++    subprocess.run(cmd,cwd=build,check=True)
++    archive=header_dir/'libavformat.a'
++    shutil.copyfile(build/'libavformat/libavformat.a',archive)
++    subprocess.run(['ar','rcs',archive,header_dir/'utils.o'],check=True)
++    return archive
++
++
++def main():
++    parser=argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--archive',type=Path,required=True)
++    parser.add_argument('--out',type=Path,required=True)
++    parser.add_argument('--mode',required=True,choices=('stock','vive',*CHANGES))
++    parser.add_argument('--compiler',type=Path,default=CORE/'.lake/build/bin/nativeC')
++    parser.add_argument('--runtime',type=Path,default=CORE/'runtime')
++    parser.add_argument('--cc',default='clang')
++    parser.add_argument('--sanitize',action='store_true')
++    parser.add_argument('--external',action='store_true',help='call the same checked procedure through the external archive')
++    parser.add_argument('--jobs',type=int,default=1)
++    a=parser.parse_args();root=a.out.resolve();root.mkdir(parents=True,exist_ok=True)
++    env={**os.environ,'GIT_CEILING_DIRECTORIES':str(root)}
++    instrument=SAN if a.sanitize else ()
++    if a.mode in CHANGES:
++        target=root/('control-'+a.mode)
++        archive=library(target,a.compiler,a.cc,a.runtime,instrument,a.mode,not a.external)
++        format_lib=None if a.external else changed_avformat(root/'vive',target,root/'link')
++        for name in ('ffmpeg','ffprobe'):
++            trace=subprocess.check_output(['make','-snW','libavformat/libavformat.a','V=1',name+'_g'],cwd=root/'vive',text=True)
++            link,=(shlex.split(line) for line in trace.splitlines() if ' -o '+name+'_g ' in line)
++            link[link.index('-o')+1]=str(target/name)
++            link[link.index('-lvive_pcm_id')]=str(archive)
++            if format_lib is not None:
++                link[link.index('-lavformat')]=str(format_lib)
++            subprocess.run(link,cwd=root/'vive',check=True)
++        return
++    src=root/('src-'+a.mode);build=root/a.mode
++    prepare(src,a.archive.resolve());build.mkdir(exist_ok=True)
++    flags=[*FLAGS,'--cc='+a.cc]
++    if instrument:
++        flags+=['--extra-cflags='+' '.join(instrument),'--extra-ldflags='+instrument[0]]
++    if a.mode=='vive':
++        for patch in (HERE/'ffmpeg.patch',HERE.parents[1]/'upstream/filter_input_layout.patch'):
++            if subprocess.run(['git','apply','--check','-R',patch],cwd=src,env=env,capture_output=True).returncode:
++                subprocess.run(['git','apply',patch],cwd=src,env=env,check=True)
++        link=root/'link'
++        library(link,a.compiler,a.cc,a.runtime,instrument,local=not a.external)
++        flags+=['--enable-libvive-pcm-id','--extra-cflags=-I'+str(link),'--extra-ldflags=-L'+str(link)]
++    subprocess.run([src/'configure',*flags],cwd=build,env=env,check=True)
++    subprocess.run(['make','-j'+str(a.jobs),'ffmpeg','ffprobe'],cwd=build,env=env,check=True)
++
++
++if __name__=='__main__':
++    main()
+--- /dev/null
++++ b/ports/ffmpeg/pcm/header/build.py
+@@ -0,0 +1,65 @@
++"""Build the 22 raw PCM headers with pristine or checked FFmpeg libavformat."""
++import argparse
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[1]))
++from upstream.build import prepare
++
++FLAGS = ['--disable-everything','--disable-autodetect','--disable-network','--disable-doc','--disable-debug',
++         '--disable-ffplay','--enable-ffprobe','--enable-ffmpeg','--enable-protocol=file,pipe',
++         '--enable-demuxer=pcm_*,sln,wav','--enable-muxer=pcm_*,wav','--enable-decoder=pcm_*',
++         '--enable-encoder=pcm_*','--enable-filter=aresample,aformat']
++
++
++def library(link, native, runtime, cc, flags=(), control=False):
++    link.mkdir(exist_ok=True)
++    module = HERE/'header.vive'
++    if control:
++        module = link/'header.vive'
++        text = (HERE/'header.vive').read_text().replace('import ascii.vive','import '+os.path.relpath(HERE/'ascii.vive',link))
++        before = 'set hz rate'
++        assert text.count(before) == 1
++        module.write_text(text.replace(before,'xor hz rate 1'))
++    with (link/'header.c').open('w') as stream:
++        subprocess.run([native,'export',module,'pcm_raw_header','vive_pcm_raw_header'],stdout=stream,check=True)
++    subprocess.run([cc,'-O2','-std=c11','-fPIC',*flags,'-I',runtime,'-c',link/'header.c','-o',link/'header.o'],check=True)
++    subprocess.run(['ar','rcs',link/'libvive_pcm_header.a',link/'header.o'],check=True)
++
++
++def build(args):
++    root = args.out.resolve()
++    root.mkdir(parents=True,exist_ok=True)
++    src = root/('src-stock' if args.mode == 'stock' else 'src-vive')
++    target = root/args.mode
++    target.mkdir(exist_ok=True)
++    prepare(src,args.archive.resolve())
++    env = {**os.environ,'GIT_CEILING_DIRECTORIES':str(root)}
++    flags = [*FLAGS,'--cc='+args.cc]
++    if args.mode != 'stock':
++        patch = HERE/'ffmpeg.patch'
++        if subprocess.run(['git','apply','--reverse','--check',patch],cwd=src,env=env,capture_output=True).returncode:
++            subprocess.run(['git','apply',patch],cwd=src,env=env,check=True)
++        link = root/('link-'+args.mode)
++        library(link, args.native, args.runtime, args.cc, control=args.mode == 'control')
++        flags += ['--enable-version3','--enable-libvive-pcm-header','--extra-cflags=-I'+str(HERE),'--extra-ldflags=-L'+str(link)]
++        # FFmpeg's build does not track configured external archive dependencies.
++        for name in ('ffmpeg','ffmpeg_g','ffprobe','ffprobe_g'):
++            (target/name).unlink(missing_ok=True)
++    subprocess.run([src/'configure',*flags],cwd=target,env=env,check=True)
++    subprocess.run(['make','-j'+str(args.jobs),'ffmpeg','ffprobe'],cwd=target,env=env,check=True)
++
++
++if __name__ == '__main__':
++    cli = argparse.ArgumentParser(description=__doc__)
++    cli.add_argument('mode',choices=('stock','vive','control'))
++    cli.add_argument('--out',type=Path,required=True)
++    cli.add_argument('--archive',type=Path,required=True)
++    cli.add_argument('--native',type=Path,required=True)
++    cli.add_argument('--runtime',type=Path,required=True)
++    cli.add_argument('--cc',default=os.environ.get('CC','cc'))
++    cli.add_argument('-j','--jobs',type=int,default=4)
++    build(cli.parse_args())
+--- a/ports/ffmpeg/upstream/build.py
++++ b/ports/ffmpeg/upstream/build.py
+@@ -57,7 +57,7 @@
+             shutil.copyfile(library, staged)
+         (source / "libavcodec/pcm.c").touch()
+     target.mkdir(exist_ok=True)
+-    flags = [*CONFIG, "--cc=" + os.environ.get("CC", "clang")]
++    flags = [*CONFIG]
+     if library:
+         flags.extend(("--enable-version3", "--enable-libvive-g711", "--extra-cflags=-I" + str(HERE),
+                       "--extra-ldflags=-L" + str(link)))
+--- /dev/null
++++ b/ports/ffmpeg/mov/pcm_atoms/build.py
+@@ -0,0 +1,103 @@
++"""Build pinned FFmpeg with independent ISO PCM configuration and sample-rate callbacks."""
++import argparse
++import os
++from pathlib import Path
++import shlex
++import shutil
++import subprocess
++import sys
++
++HERE=Path(__file__).resolve().parent
++sys.path.insert(0,str(HERE.parents[1]))
++from upstream.build import prepare
++
++CORE=HERE.parents[3]/"core"
++EXPORTS=(("mov_iso_pcm_fields","vive_mp4_pcm_read"),("mp4_srat_read","vive_mp4_srat_read"),
++         ("mp4_pcm_write","vive_mp4_pcm_write"),("mp4_srat_write","vive_mp4_srat_write"))
++CHANGES={
++    "read-endian":("pcm.vive","xor form form 1","xor form form 0"),
++    "read-width":("pcm.vive","eq bits 24 -> good integer32","eq bits 24 -> bad_width integer32"),
++    "read-rate":("pcm.vive","valid:\n  set state 4","valid:\n  sub value value 1\n  set state 4"),
++    "write-endian":("atoms.vive","set flags 1","set flags 0"),
++    "write-width":("atoms.vive","select.eq bits raw 0 exact raw","set bits exact"),
++    "write-rate":("atoms.vive","le rate 65535 -> omit emit","le rate 96000 -> omit emit"),
++}
++SAN=["-fsanitize=address,undefined","-fno-sanitize-recover=all","-fno-omit-frame-pointer"]
++FLAGS=["--disable-everything","--disable-autodetect","--disable-doc","--disable-debug",
++       "--disable-network","--disable-ffplay","--enable-ffmpeg","--enable-ffprobe",
++       "--enable-protocol=file,pipe","--enable-demuxer=mov,wav,pcm_*,rawvideo",
++       "--enable-muxer=mp4,mov,wav,framecrc,pcm_*","--enable-encoder=rawvideo,pcm_*",
++       "--enable-decoder=rawvideo,pcm_*","--enable-filter=pan,aresample,aformat"]
++
++
++def library(out, compiler, cc, runtime=None, flags=(), change=None):
++    out.mkdir(exist_ok=True,parents=True)
++    runtime=runtime or compiler.resolve().parents[3]/"runtime"
++    source=HERE/"atoms.vive"
++    if change:
++        filename,old,new=CHANGES[change]
++        body=source.read_text()
++        shared=HERE.parent/"pcm.vive"
++        if filename=="pcm.vive":
++            text=shared.read_text()
++            assert text.count(old)==1,change
++            text=text.replace(old,new)
++            for name in ("registered/audio_group.vive","../avutil/samplefmt/rate.vive","../pcm/format_id/kind.vive"):
++                text=text.replace(name,os.path.relpath((shared.parent/name).resolve(),out))
++            shared=out/"pcm.vive";shared.write_text(text)
++        else:
++            assert body.count(old)==1,change
++            body=body.replace(old,new)
++        body=body.replace("../pcm.vive",os.path.relpath(shared,out))
++        source=out/"atoms.vive";source.write_text(body)
++    for header in ("vive_mp4_pcm.h","vive_mp4_pcm_adapter.h"):
++        shutil.copyfile(HERE/header,out/header)
++    objs=[]
++    for fn,symbol in EXPORTS:
++        generated=out/(fn+".c")
++        with generated.open("w") as f:
++            subprocess.run([compiler,"export",source,fn,symbol],stdout=f,check=True)
++        obj=generated.with_suffix(".o")
++        subprocess.run([cc,"-O3","-std=c11","-fPIC",*flags,"-I",runtime,"-include",out/"vive_mp4_pcm.h",
++                        "-c",generated,"-o",obj],check=True)
++        objs.append(obj)
++    archive=out/"libvive_mp4_pcm.a"
++    subprocess.run(["ar","rcs",archive,*objs],check=True)
++    return archive
++
++
++def control(a):
++    root=a.out.resolve();build=root/"vive";out=root/("control-"+a.mode)
++    archive=library(out,a.compiler,a.cc,a.runtime,SAN if a.sanitize else (),a.mode)
++    for binary in ("ffmpeg","ffprobe"):
++        trace=subprocess.check_output(["make","-snW","libavformat/libavformat.a","V=1",binary+"_g"],cwd=build,text=True)
++        cmd,=(shlex.split(s) for s in trace.splitlines() if " -o "+binary+"_g " in s)
++        cmd[cmd.index("-o")+1]=str(out/binary);cmd[cmd.index("-lvive_mp4_pcm")]=str(archive)
++        subprocess.run(cmd,cwd=build,check=True)
++
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--out",type=Path,required=True);p.add_argument("--archive",type=Path,required=True)
++    p.add_argument("--mode",choices=("stock","vive",*CHANGES),required=True)
++    p.add_argument("--compiler",type=Path,default=CORE/".lake/build/bin/nativeC")
++    p.add_argument("--runtime",type=Path,default=CORE/"runtime");p.add_argument("--cc",default="clang")
++    p.add_argument("--jobs",type=int,default=1);p.add_argument("--sanitize",action="store_true")
++    a=p.parse_args()
++    if a.mode in CHANGES:return control(a)
++    root=a.out.resolve();root.mkdir(exist_ok=True,parents=True)
++    src=root/("src-"+a.mode);target=root/a.mode;prepare(src,a.archive.resolve());target.mkdir(exist_ok=True)
++    env={**os.environ,"GIT_CEILING_DIRECTORIES":str(root)};flags=[*FLAGS,"--cc="+a.cc]
++    if a.sanitize:flags+=["--extra-cflags="+" ".join(SAN),"--extra-ldflags="+SAN[0]]
++    if a.mode=="vive":
++        for patch in (HERE/"ffmpeg.patch",HERE.parents[1]/"upstream/filter_input_layout.patch"):
++            if subprocess.run(["git","apply","--check","-R",patch],cwd=src,env=env,capture_output=True).returncode:
++                subprocess.run(["git","apply",patch],cwd=src,env=env,check=True)
++        link=root/"link";library(link,a.compiler,a.cc,a.runtime,SAN if a.sanitize else ())
++        flags+=["--enable-libvive-mp4-pcm","--extra-cflags=-I"+str(link),"--extra-ldflags=-L"+str(link)]
++    subprocess.run([src/"configure",*flags],cwd=target,env=env,check=True)
++    subprocess.run(["make","-j"+str(a.jobs),"ffmpeg","ffprobe"],cwd=target,env=env,check=True)
++
++
++if __name__=="__main__":
++    main()
+--- /dev/null
++++ b/ports/ffmpeg/mov/wave/build.py
+@@ -0,0 +1,103 @@
++"""Build FFmpeg 8.1.1 with checked QuickTime PCM wave/enda callbacks."""
++import argparse
++import os
++from pathlib import Path
++import shlex
++import shutil
++import subprocess
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from upstream.build import prepare
++from mov.pcm_atoms.build import FLAGS as PCM_FLAGS, SAN
++
++CORE = HERE.parents[3] / 'core'
++FLAGS = [*PCM_FLAGS, '--enable-demuxer=aiff,caf,flac', '--enable-muxer=aiff,caf,adts,data',
++         '--enable-decoder=aac,alac,flac,mjpeg,png,qdm2,qdmc,adpcm_ima_qt,adpcm_ima_wav,adpcm_ms',
++         '--enable-encoder=aac,alac,flac,adpcm_ima_qt,adpcm_ima_wav,adpcm_ms']
++EXPORTS = ('qt_wave_read', 'qt_enda_read', 'qt_wave_write')
++CHANGES = {
++    'read-wave': ('set state 4', 'set state 3'),
++    'read-enda': ('eq low 1 -> type done', 'eq low 2 -> type done'),
++    'short-enda': ('lt n 2 -> short field', 'lt n 1 -> short field'),
++    'write-endian': ('bytes.write dst 28 u16be flag', 'xor flag flag 1\n  bytes.write dst 28 u16be flag'),
++    'write-format': ('bytes.write dst 16 u32le tag', 'bytes.write dst 16 u32be tag'),
++    'write-size': ('bytes.write dst 0 u32be 38', 'bytes.write dst 0 u32be 37'),
++}
++
++
++def library(out, compiler, cc, runtime=None, flags=(), change=None):
++    out.mkdir(parents=True, exist_ok=True)
++    runtime = runtime or compiler.resolve().parents[3] / 'runtime'
++    source = HERE / 'wave.vive'
++    if change:
++        body = source.read_text()
++        old, new = CHANGES[change]
++        assert body.count(old) == 1, change
++        body = body.replace(old, new).replace('../pcm.vive', os.path.relpath(HERE.parent / 'pcm.vive', out))
++        source = out / 'wave.vive'
++        source.write_text(body)
++    for name in ('vive_qt_wave.h', 'vive_qt_wave_adapter.h'):
++        shutil.copyfile(HERE / name, out / name)
++    objects = []
++    for name in EXPORTS:
++        generated = out / (name + '.c')
++        with generated.open('w') as f:
++            subprocess.run([compiler, 'export', source, name, 'vive_'+name], stdout=f, check=True)
++        obj = generated.with_suffix('.o')
++        subprocess.run([cc, '-O3', '-std=c11', '-fPIC', *flags, '-I', runtime, '-include', out / 'vive_qt_wave.h',
++                        '-c', generated, '-o', obj], check=True)
++        objects.append(obj)
++    archive = out / 'libvive_qt_wave.a'
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
++    return archive
++
++
++def relink(build, out, archive):
++    for binary in ('ffmpeg', 'ffprobe'):
++        trace = subprocess.check_output(['make', '-snW', 'libavformat/libavformat.a', 'V=1', binary+'_g'],
++                                        cwd=build, text=True)
++        cmd, = (shlex.split(s) for s in trace.splitlines() if ' -o '+binary+'_g ' in s)
++        cmd[cmd.index('-o')+1] = str(out / binary)
++        cmd[cmd.index('-lvive_qt_wave')] = str(archive)
++        subprocess.run(cmd, cwd=build, check=True)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--mode', required=True, choices=('stock', 'vive', *CHANGES))
++    parser.add_argument('--archive', required=True, type=Path)
++    parser.add_argument('--out', required=True, type=Path)
++    parser.add_argument('--compiler', type=Path, default=CORE / '.lake/build/bin/nativeC')
++    parser.add_argument('--runtime', type=Path, default=CORE / 'runtime')
++    parser.add_argument('--cc', default='clang'); parser.add_argument('--sanitize', action='store_true')
++    parser.add_argument('--jobs', type=int, default=1)
++    args = parser.parse_args()
++    out = args.out.resolve()
++    out.mkdir(parents=True, exist_ok=True)
++    instrument = SAN if args.sanitize else ()
++    if args.mode in CHANGES:
++        dst = out / ('control-' + args.mode)
++        archive = library(dst, args.compiler, args.cc, args.runtime, instrument, args.mode)
++        return relink(out / 'vive', dst, archive)
++    src = out / ('src-' + args.mode)
++    build = out / args.mode
++    prepare(src, args.archive.resolve()); build.mkdir(exist_ok=True)
++    env = {**os.environ, 'GIT_CEILING_DIRECTORIES': str(out)}
++    flags = [*FLAGS, '--cc=' + args.cc]
++    if args.sanitize:
++        flags += ['--extra-cflags=' + ' '.join(SAN), '--extra-ldflags=' + SAN[0]]
++    if args.mode == 'vive':
++        for patch in (HERE/'ffmpeg.patch', HERE.parents[1]/'upstream/filter_input_layout.patch'):
++            if subprocess.run(['git','apply','--check','-R',patch],cwd=src,env=env,capture_output=True).returncode:
++                subprocess.run(['git','apply',patch],cwd=src,env=env,check=True)
++        link = out / 'link'
++        library(link, args.compiler, args.cc, args.runtime, instrument)
++        flags += ['--enable-libvive-qt-wave', '--extra-cflags=-I' + str(link), '--extra-ldflags=-L' + str(link)]
++    subprocess.run([src / 'configure', *flags], cwd=build, env=env, check=True)
++    subprocess.run(['make', '-j' + str(args.jobs), 'ffmpeg', 'ffprobe'], cwd=build, env=env, check=True)
++
++
++if __name__ == '__main__':
++    main()

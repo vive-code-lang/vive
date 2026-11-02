@@ -1,0 +1,73 @@
+--- a/libavformat/brstm.c
++++ b/libavformat/brstm.c
+@@ -446,7 +446,7 @@
+ }
+ 
+ #if CONFIG_LIBVIVE_NINTENDO_PACKETS
+-#include "vive_nintendo_packets.h"
++#include "vive_nintendo_packet_adapter.h"
+ #endif
+ 
+ #if CONFIG_LIBVIVE_NINTENDO_IO
+@@ -464,22 +464,14 @@
+     int channels = par->ch_layout.nb_channels;
+     int ret, i;
+ 
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++    int coded;
++    ret = ff_stm_packet_dispatch(s, b, par, &size, &samples, &skip, &coded);
++    if (ret < 0)
++        return ret;
++#else
+     if (avio_feof(s->pb))
+         return AVERROR_EOF;
+-#if CONFIG_LIBVIVE_NINTENDO_PACKETS
+-    uint64_t next, used, count, padding, ended;
+-    if (!vive_nintendo_block(b->current_block, b->block_count, b->block_size,
+-                            b->samples_per_block, b->last_block_used_bytes,
+-                            b->last_block_size, b->last_block_samples,
+-                            &next, &used, &count, &padding, &ended))
+-        return AVERROR_INVALIDDATA;
+-    b->current_block = next;
+-    if (ended)
+-        return AVERROR_EOF;
+-    size = used;
+-    samples = count;
+-    skip = padding;
+-#else
+     b->current_block++;
+     if (b->current_block == b->block_count) {
+         size    = b->last_block_used_bytes;
+@@ -502,14 +494,20 @@
+     }
+ #endif
+ 
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++    if (coded) {
++#else
+     if (par->codec_id == AV_CODEC_ID_ADPCM_THP ||
+         par->codec_id == AV_CODEC_ID_ADPCM_THP_LE) {
++#endif
+         uint8_t *dst;
+ 
++#if !CONFIG_LIBVIVE_NINTENDO_PACKETS
+         if (!b->adpc) {
+             av_log(s, AV_LOG_ERROR, "adpcm_thp requires ADPC chunk, but none was found.\n");
+             return AVERROR_INVALIDDATA;
+         }
++#endif
+ 
+ #if CONFIG_LIBVIVE_NINTENDO_PACKETS
+         uint64_t packet_size, audio, tables, histories, header;
+@@ -518,9 +516,9 @@
+             return AVERROR_INVALIDDATA;
+         if ((ret = av_new_packet(pkt, packet_size)) < 0)
+             return ret;
+-        if (!vive_nintendo_adpcm_prefix(pkt->data, pkt->size, b->table, sizeof(b->table),
++        if (!vive_nintendo_packet_prefix(pkt->data, pkt->size, b->table, sizeof(b->table),
+                                         b->adpc, b->adpc_bytes, size, (int64_t)channels, samples,
+-                                        b->current_block, par->codec_id == AV_CODEC_ID_ADPCM_THP_LE,
++                                        b->current_block, par->codec_id, AV_CODEC_ID_ADPCM_THP_LE,
+                                         &header))
+             return AVERROR_INVALIDDATA;
+         dst = pkt->data + header;

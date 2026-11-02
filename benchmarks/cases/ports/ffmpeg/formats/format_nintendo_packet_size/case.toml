@@ -1,0 +1,12 @@
+source = "benchmarks/cases/ports/ffmpeg/formats/format_nintendo_packet_size/kernel.vive"
+procedure = "nintendo_adpcm_packet_size"
+description = "Plan a DSP ADPCM packet using real BRSTM, BCSTM and BFSTM channel widths."
+evidence = "0a98cf40f2996bb575aa7a774e352a10789e68e3:ports/ffmpeg/nintendo_packets/packet.vive"
+support = ["benchmarks/cases/ports/ffmpeg/formats/format_shared/views.hpp", "benchmarks/cases/ports/ffmpeg/formats/format_shared/views.rs"]
+
+[[cases]]
+name = "nintendo-adpcm-packet-size"
+shape = "three-recordings"
+unit = "packet plan"
+units_per_call = 1
+probe_calls = 131072

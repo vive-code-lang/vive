@@ -1,0 +1,338 @@
+--- a/libavformat/brstm.c
++++ b/libavformat/brstm.c
+@@ -26,6 +26,9 @@
+ #include "avio_internal.h"
+ #include "demux.h"
+ #include "internal.h"
++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
++#include "vive_nintendo_pcm.h"
++#endif
+ 
+ typedef struct BRSTMCoeffOffset {
+     uint8_t  channel;
+@@ -43,34 +46,65 @@
+     uint32_t    data_start;
+     uint8_t     table[256 * 32];
+     uint8_t     *adpc;
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++    size_t      adpc_bytes;
++#endif
+     BRSTMCoeffOffset offsets[256];
++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
++    /* An in-flight AVIO write can outlive a reentrant read_close. */
++    uint8_t     *loading_adpc;
++#endif
+     int         little_endian;
+ } BRSTMDemuxContext;
+ 
++#if CONFIG_LIBVIVE_NINTENDO_STREAM
++#include "vive_nintendo_stream_adapter.h"
++
++static int nintendo_probe(const AVProbeData *p, unsigned family)
++{
++    uint64_t score;
++    size_t bytes = (size_t)FFMAX(0, p->buf_size) + AVPROBE_PADDING_SIZE;
++    return p->buf && vive_nintendo_stream_probe(p->buf, bytes, family, AVPROBE_SCORE_MAX, &score) ? score : 0;
++}
++#endif
++
+ static int probe(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_NINTENDO_STREAM
++    return nintendo_probe(p, 0);
++#else
+     if (AV_RL32(p->buf) == MKTAG('R','S','T','M') &&
+         (AV_RL16(p->buf + 4) == 0xFFFE ||
+          AV_RL16(p->buf + 4) == 0xFEFF))
+         return AVPROBE_SCORE_MAX / 3 * 2;
+     return 0;
++#endif
+ }
+ 
+ static int probe_bfstm(const AVProbeData *p)
+ {
++#if CONFIG_LIBVIVE_NINTENDO_STREAM
++    return nintendo_probe(p, 1);
++#else
+     if ((AV_RL32(p->buf) == MKTAG('F','S','T','M') ||
+          AV_RL32(p->buf) == MKTAG('C','S','T','M')) &&
+         (AV_RL16(p->buf + 4) == 0xFFFE ||
+          AV_RL16(p->buf + 4) == 0xFEFF))
+         return AVPROBE_SCORE_MAX / 3 * 2;
+     return 0;
++#endif
+ }
+ 
+ static int read_close(AVFormatContext *s)
+ {
+     BRSTMDemuxContext *b = s->priv_data;
+ 
+-    av_freep(&b->adpc);
++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
++    if (b->adpc == b->loading_adpc)
++        b->adpc = NULL;
++    else
++#endif
++        av_freep(&b->adpc);
+ 
+     return 0;
+ }
+@@ -81,6 +115,10 @@
+     const BRSTMCoeffOffset *s2 = b;
+     return FFDIFFSIGN(s1->offset, s2->offset);
+ }
++
++#if CONFIG_LIBVIVE_NINTENDO_GEOMETRY
++#include "vive_nintendo_geometry_adapter.h"
++#endif
+ 
+ static av_always_inline unsigned int read16(AVFormatContext *s)
+ {
+@@ -99,13 +137,24 @@
+     else
+         return avio_rb32(s->pb);
+ }
++#if CONFIG_LIBVIVE_NINTENDO_DIRECTORY
++#include "vive_nintendo_directory_adapter.h"
++#endif
++
++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
++#include "vive_nintendo_history_adapter.h"
++#endif
+ 
+ static int read_header(AVFormatContext *s)
+ {
+     BRSTMDemuxContext *b = s->priv_data;
+-    int bom, major, minor, codec, chunk;
++    int bom, major = 0, minor = 0, codec;
+     int64_t h1offset, pos, toffset;
+-    uint32_t size, asize, start = 0;
++    uint32_t size, start = 0;
++#if !CONFIG_LIBVIVE_NINTENDO_HISTORY
++    int chunk;
++    uint32_t asize;
++#endif
+     AVStream *st;
+     int loop = 0;
+     int bfstm = !strcmp("bfstm", s->iformat->name);
+@@ -118,6 +167,11 @@
+     avio_skip(s->pb, 4);
+ 
+     bom = avio_rb16(s->pb);
++#if CONFIG_LIBVIVE_NINTENDO_DIRECTORY
++    int directory_status = ff_stm_directory(s, b, bfstm, bom, &pos, &start, &major, &minor);
++    if (directory_status < 0)
++        return directory_status;
++#else
+     if (bom != 0xFEFF && bom != 0xFFFE) {
+         av_log(s, AV_LOG_ERROR, "invalid byte order: %X\n", bom);
+         return AVERROR_INVALIDDATA;
+@@ -181,6 +235,7 @@
+         if (avio_rl32(s->pb) != MKTAG('I','N','F','O'))
+             return AVERROR_INVALIDDATA;
+     }
++#endif
+ 
+     size = read32(s);
+     if (size < 40)
+@@ -241,6 +296,13 @@
+ 
+     if (!bfstm)
+         start = read32(s);
++#if CONFIG_LIBVIVE_NINTENDO_GEOMETRY
++    int geometry_status = ff_stm_geometry(s, st, b, codec == AV_CODEC_ID_ADPCM_THP ||
++                                          codec == AV_CODEC_ID_ADPCM_THP_LE, bfstm,
++                                          pos, toffset, size);
++    if (geometry_status < 0)
++        return geometry_status;
++#else
+     b->current_block = 0;
+     b->block_count = read32(s);
+     if (b->block_count > UINT16_MAX) {
+@@ -298,11 +360,23 @@
+         }
+     }
+ 
++#endif
+     if (size < (avio_tell(s->pb) - pos))
+         return AVERROR_INVALIDDATA;
+ 
+     avio_skip(s->pb, size - (avio_tell(s->pb) - pos));
+ 
++#if CONFIG_LIBVIVE_NINTENDO_HISTORY
++    STMHistoryRead record = { .format = s, .stream = st };
++    bool coded = codec == AV_CODEC_ID_ADPCM_THP || codec == AV_CODEC_ID_ADPCM_THP_LE;
++    uint64_t status;
++    if (!vive_nintendo_history_chunks((uintptr_t)&record, start, coded,
++                                      bfstm && codec != AV_CODEC_ID_ADPCM_THP_LE, bfstm,
++                                      major, minor, (int64_t)AVERROR_INVALIDDATA,
++                                      (int64_t)AVERROR_EOF, (int64_t)AVERROR(ENOMEM), &status))
++        return AVERROR_INVALIDDATA;
++    return (int)(int64_t)status;
++#else
+     while (!avio_feof(s->pb)) {
+         chunk = avio_rl32(s->pb);
+         size  = read32(s);
+@@ -326,6 +400,9 @@
+                 b->adpc = av_mallocz(asize);
+                 if (!b->adpc)
+                     return AVERROR(ENOMEM);
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++                b->adpc_bytes = asize;
++#endif
+                 if (bfstm && codec != AV_CODEC_ID_ADPCM_THP_LE) {
+                     // Big-endian BFSTMs have little-endian SEEK tables
+                     // for some strange reason.
+@@ -365,18 +442,44 @@
+     }
+ 
+     return AVERROR_EOF;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++#include "vive_nintendo_packets.h"
++#endif
++
++#if CONFIG_LIBVIVE_NINTENDO_IO
++#include "vive_nintendo_io_adapter.h"
++#endif
+ 
+ static int read_packet(AVFormatContext *s, AVPacket *pkt)
+ {
+     AVCodecParameters *par = s->streams[0]->codecpar;
+     BRSTMDemuxContext *b = s->priv_data;
+     uint32_t samples, size, skip = 0;
++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
++    uint64_t expected;
++#endif
+     int channels = par->ch_layout.nb_channels;
+     int ret, i;
+ 
+     if (avio_feof(s->pb))
+         return AVERROR_EOF;
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++    uint64_t next, used, count, padding, ended;
++    if (!vive_nintendo_block(b->current_block, b->block_count, b->block_size,
++                            b->samples_per_block, b->last_block_used_bytes,
++                            b->last_block_size, b->last_block_samples,
++                            &next, &used, &count, &padding, &ended))
++        return AVERROR_INVALIDDATA;
++    b->current_block = next;
++    if (ended)
++        return AVERROR_EOF;
++    size = used;
++    samples = count;
++    skip = padding;
++#else
+     b->current_block++;
+     if (b->current_block == b->block_count) {
+         size    = b->last_block_used_bytes;
+@@ -397,6 +500,7 @@
+     } else {
+         return AVERROR_EOF;
+     }
++#endif
+ 
+     if (par->codec_id == AV_CODEC_ID_ADPCM_THP ||
+         par->codec_id == AV_CODEC_ID_ADPCM_THP_LE) {
+@@ -407,6 +511,20 @@
+             return AVERROR_INVALIDDATA;
+         }
+ 
++#if CONFIG_LIBVIVE_NINTENDO_PACKETS
++        uint64_t packet_size, audio, tables, histories, header;
++        if (!vive_nintendo_adpcm_packet_size(size, (int64_t)channels, &packet_size,
++                                             &audio, &tables, &histories))
++            return AVERROR_INVALIDDATA;
++        if ((ret = av_new_packet(pkt, packet_size)) < 0)
++            return ret;
++        if (!vive_nintendo_adpcm_prefix(pkt->data, pkt->size, b->table, sizeof(b->table),
++                                        b->adpc, b->adpc_bytes, size, (int64_t)channels, samples,
++                                        b->current_block, par->codec_id == AV_CODEC_ID_ADPCM_THP_LE,
++                                        &header))
++            return AVERROR_INVALIDDATA;
++        dst = pkt->data + header;
++#else
+         if (size > (INT_MAX - 32 - 4) ||
+             (32 + 4 + size) > (INT_MAX / channels) ||
+             (32 + 4 + size) * channels > INT_MAX - 8)
+@@ -424,7 +542,13 @@
+         bytestream_put_buffer(&dst, b->table, 32 * channels);
+         bytestream_put_buffer(&dst, b->adpc + 4 * channels *
+                                     (b->current_block - 1), 4 * channels);
+-
++#endif
++
++#if CONFIG_LIBVIVE_NINTENDO_IO
++        ret = ff_vive_stm_read_channels(s, pkt, dst, size, channels, skip);
++        if (ret < 0)
++            return ret;
++#else
+         for (i = 0; i < channels; i++) {
+             ret = ffio_read_size(s->pb, dst, size);
+             dst += size;
+@@ -433,23 +557,52 @@
+                 return ret;
+             }
+         }
++#endif
+         pkt->duration = samples;
++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
++        expected = size;
++#endif
+     } else {
++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
++        if (!vive_nintendo_pcm_width(size, (uint64_t)(int64_t)channels, &expected))
++            return AVERROR_INVALIDDATA;
++        ret = av_get_packet(s->pb, pkt, (int32_t)(uint32_t)expected);
++#else
+         size *= channels;
+         ret = av_get_packet(s->pb, pkt, size);
+-    }
+-
++#endif
++    }
++
++#if CONFIG_LIBVIVE_NINTENDO_PCM_PACKET
++    uint64_t index, result;
++    if (!vive_nintendo_packet_finish(expected, (uint64_t)(int64_t)ret,
++                                    (uint64_t)(int64_t)AVERROR_INVALIDDATA, &index, &result))
++        return AVERROR_INVALIDDATA;
++    pkt->stream_index = (int)index;
++    return (int)(int64_t)result;
++#else
+     pkt->stream_index = 0;
+ 
+     if (ret != size)
+         ret = AVERROR_INVALIDDATA;
+ 
+     return ret;
++#endif
+ }
+ 
+ static int read_seek(AVFormatContext *s, int stream_index,
+                      int64_t timestamp, int flags)
+ {
++#if CONFIG_LIBVIVE_NINTENDO_STREAM
++    uint64_t status;
++    if ((unsigned)stream_index >= s->nb_streams)
++        return AVERROR(EINVAL);
++    STMSeek cursor = { s, s->streams[stream_index], s->priv_data };
++    if (!vive_nintendo_stream_seek((uintptr_t)&cursor, (uint64_t)timestamp,
++                                   (uint64_t)(int64_t)AVERROR_INVALIDDATA, &status))
++        return AVERROR_INVALIDDATA;
++    return (int)(int64_t)status;
++#else
+     AVStream *st = s->streams[stream_index];
+     BRSTMDemuxContext *b = s->priv_data;
+     int64_t ret = 0;
+@@ -467,6 +620,7 @@
+     b->current_block = timestamp;
+     avpriv_update_cur_dts(s, st, timestamp * b->samples_per_block);
+     return 0;
++#endif
+ }
+ 
+ const FFInputFormat ff_brstm_demuxer = {
