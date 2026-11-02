@@ -20,7 +20,9 @@
       "avutil-fifo-s16-97",
       "avutil-fifo-s16-1024",
       "avutil-fifo-fltp-97",
-      "avutil-fifo-fltp-1024",
+      "avutil-fifo-fltp-1024"
+    ],
+    "studies": [
       "ffmpeg-avfifo-copy-map-resident",
       "ffmpeg-avfifo-copy-map-cli",
       "ffmpeg-avfifo-copy-map-original-blocks"
