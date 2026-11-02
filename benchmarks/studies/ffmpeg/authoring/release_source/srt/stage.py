@@ -18,9 +18,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repo", type=Path, default=ROOT)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--issuer-only", action="store_true", help="stage the original compiler and runtime without the SRT workload")
     args = p.parse_args()
     pin = json.loads((HERE / "issuer.json").read_text())
-    manifest = json.loads((HERE.parent / "inventory.json").read_text())
     target = args.output.resolve()
     target.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as temp:
@@ -35,11 +35,13 @@ def main():
             shutil.copyfile(donor / name, dest)
         subprocess.run(["git", "apply", "--whitespace=nowarn", HERE / "e216a76f8.patch"],
                        cwd=target, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(target.parent)), check=True)
-        sources = Sources(manifest["sources"], args.repo, None, scratch)
-        for name in pin["port_files"]:
-            dest = target / name
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(sources.text(pin["port_revision"] + ":" + name))
+        if not args.issuer_only:
+            manifest = json.loads((HERE.parent / "inventory.json").read_text())
+            sources = Sources(manifest["sources"], args.repo, None, scratch)
+            for name in pin["port_files"]:
+                dest = target / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(sources.text(pin["port_revision"] + ":" + name))
     (target / "revision").write_text(pin["revision"] + "\n")
 
 
