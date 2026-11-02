@@ -201,5 +201,35 @@
         "0"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-mpegps-mux",
+    "source": "9b503186444e2e25c7a666bdf34ee17c470c8d41:ports/ffmpeg/mpegps/packet.vive",
+    "title": "Registered MPEG program-stream packet, queue and trailer instructions",
+    "metrics": [
+      "guest_instructions",
+      "packets",
+      "complete_mux_bytes"
+    ],
+    "evidence": [
+      "9b503186444e2e25c7a666bdf34ee17c470c8d41:ports/ffmpeg/mpegps/packet.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/mpegps-mux/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/mpegps-mux/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/mpegps-mux/mpegps-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Stock, repaired native and checked libavformat write 35 or 560 chronological MPEG-1/MP2 access units in five registered mux formats. Counting starts after packet collection and header setup and ends after the trailer. Full mux output is compared independently. Both source distributions and the whole original packet counts are selectable.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-mpegps-mux",
+        "--rounds",
+        "1",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]

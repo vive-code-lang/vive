@@ -1,0 +1,2304 @@
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,4 +1,14 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
++proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
++  locals mask:word
++  sar mask value 63 64
++  xor magnitude value mask
++  sub magnitude magnitude mask
++  return ok
++end
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -26,6 +36,22 @@
+   return ok
+ end
+ 
++# Clamp subtraction to the signed word range. Only opposite signs can overflow.
++proc i64_saturating_sub in a:word b:word out?:word ok = out err =
++  locals value:word opposite:word changed:word sign:word
++  sub value a b
++  xor opposite a b
++  xor changed a value
++  and changed changed opposite
++  shr changed changed 63
++  eq changed 0 -> exact clamp
++clamp: shr sign a 63
++  add out 0x7fffffffffffffff sign
++  return ok
++exact: set out value
++  return ok
++end
++
+ # Sign-extend the low width bits of any word. A zero-width field is zero.
+ proc word_sign_extend in value:word width:word out?:word ok = out err =
+   locals shift:word shifted:word
+@@ -41,6 +67,52 @@
+   return ok
+ end
+ 
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
++  return ok
++end
++
++# Compare elapsed time with an unsigned duration across the entire signed clock range.
++proc i64_elapsed_lt in current:word start:word duration:word ok = err =
++  locals elapsed:word
++  call i64_lt current start -> before forward
++forward: sub elapsed current start
++  lt elapsed duration ?
++before: return ok
++end
++
++# Time left until start + duration, clipped to [0, INT64_MAX]. The endpoints
++# can span more than a signed word and the duration itself can be negative.
++proc i64_duration_remaining in current:word start:word duration:word left?:word ok = left err =
++  locals distance:word magnitude:word room:word
++  call i64_lt current start -> earlier later
++later: call i64_lt duration 0 -> zero elapsed
++elapsed: sub distance current start
++  le duration distance -> zero subtract
++subtract: sub left duration distance
++  return ok
++earlier: sub distance start current
++  call i64_lt duration 0 -> negative positive
++positive: sub room 0x7fffffffffffffff duration
++  le distance room -> sum high
++sum: add left distance duration
++  return ok
++negative: sub magnitude 0 duration
++  le distance magnitude -> zero difference
++difference: sub distance distance magnitude
++  le distance 0x7fffffffffffffff -> exact high
++exact: set left distance
++  return ok
++high: set left 0x7fffffffffffffff
++  return ok
++zero: set left 0
++  return ok
++end
++
+ # Clamp a signed word to inclusive bounds. Reversed bounds return err.
+ proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+   locals low:word high:word key:word
+@@ -53,19 +125,3 @@
+   select.lt out key low lower out
+   return ok
+ end
+-
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
+-end
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+--- /dev/null
++++ b/ports/ffmpeg/avutil/buffer/pin.patch
+@@ -0,0 +1,80 @@
++--- a/libavutil/buffer.c
+++++ b/libavutil/buffer.c
++@@ -111,3 +111,3 @@ AVBufferRef *av_buffer_ref(const AVBufferRef *buf)
++ 
++-    atomic_fetch_add_explicit(&buf->buffer->refcount, 1, memory_order_relaxed);
+++    ff_buffer_acquire(buf->buffer);
++ 
++@@ -128,10 +128,3 @@ static void buffer_replace(AVBufferRef **dst, AVBufferRef **src)
++ 
++-    if (atomic_fetch_sub_explicit(&b->refcount, 1, memory_order_acq_rel) == 1) {
++-        /* b->free below might already free the structure containing *b,
++-         * so we have to read the flag now to avoid use-after-free. */
++-        int free_avbuffer = !(b->flags_internal & BUFFER_FLAG_NO_FREE);
++-        b->free(b->opaque, b->data);
++-        if (free_avbuffer)
++-            av_free(b);
++-    }
+++    ff_buffer_release(b);
++ }
++--- a/libavutil/buffer_internal.h
+++++ b/libavutil/buffer_internal.h
++@@ -25,2 +25,3 @@
++ #include "buffer.h"
+++#include "mem.h"
++ #include "thread.h"
++@@ -42,3 +43,3 @@ struct AVBuffer {
++     /**
++-     *  number of existing AVBufferRef instances referring to this buffer
+++     *  number of references to the backing, including internal pins
++      */
++@@ -67,2 +68,23 @@ struct AVBuffer {
++ 
+++static inline void ff_buffer_acquire(AVBuffer *b)
+++{
+++    atomic_fetch_add_explicit(&b->refcount, 1, memory_order_relaxed);
+++}
+++
+++static inline void ff_buffer_release(AVBuffer *b)
+++{
+++    if (atomic_fetch_sub_explicit(&b->refcount, 1, memory_order_acq_rel) == 1) {
+++        /* b->free below might already free the structure containing *b,
+++         * so we have to read the flag now to avoid use-after-free. */
+++        int free_avbuffer = !(b->flags_internal & BUFFER_FLAG_NO_FREE);
+++        b->free(b->opaque, b->data);
+++        if (free_avbuffer)
+++            av_free(b);
+++    }
+++}
+++
+++/* Keep the backing alive independently of a caller's replaceable view. */
+++AVBuffer *avpriv_buffer_pin(const AVBufferRef *ref);
+++void avpriv_buffer_unpin(AVBuffer **pin);
+++
++ typedef struct BufferPoolEntry {
++--- a/libavutil/Makefile
+++++ b/libavutil/Makefile
++@@ -211,2 +211,3 @@ OBJS-$(CONFIG_AMF)                      += hwcontext_amf.o
++ OBJS-$(CONFIG_LIBDRM)                   += hwcontext_drm.o
+++OBJS-$(if $(filter yes,$(CONFIG_LIBVIVE_AVFORMAT_REFILL) $(CONFIG_LIBVIVE_G722) $(CONFIG_LIBVIVE_MPEGPS)),yes,no) += buffer_pin.o
++ OBJS-$(CONFIG_MACOS_KPERF)              += macos_kperf.o
++--- /dev/null
+++++ b/libavutil/buffer_pin.c
++@@ -0,0 +1,17 @@
+++/* SPDX-License-Identifier: LGPL-2.1-or-later */
+++#include "buffer_internal.h"
+++
+++AVBuffer *avpriv_buffer_pin(const AVBufferRef *ref)
+++{
+++    AVBuffer *b = ref->buffer;
+++    ff_buffer_acquire(b);
+++    return b;
+++}
+++
+++void avpriv_buffer_unpin(AVBuffer **pin)
+++{
+++    AVBuffer *b = *pin;
+++    *pin = NULL;
+++    if (b)
+++        ff_buffer_release(b);
+++}
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/build.py
+@@ -0,0 +1,27 @@
++"""Install the checked program-stream muxer beside its registered FFmpeg member."""
++from pathlib import Path
++from shutil import copyfile
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for name in ('mpegps_vive.h', 'mpegps_adapter.h'):
++        copyfile(HERE / name, include / name)
++    headers, pes, packet, sector = (HERE / name for name in
++                                   ('headers.vive', 'pes.vive', 'packet.vive', 'sector.vive'))
++    selection, rates = HERE / 'selection.vive', HERE / 'rates.vive'
++    groups = [(headers, ('mpegps_pack', 'mpegps_system'), (headers,)),
++              (pes, ('mpegps_pes', 'mpegps_padding', 'mpegps_navigation'), (pes,)),
++              (packet, ('mpegps_clock', 'mpegps_enqueue', 'mpegps_drain', 'mpegps_retire',
++                        'mpegps_frames', 'mpegps_vcd_padding', 'mpegps_boundary', 'mpegps_consume'), (packet,)),
++              (sector, ('mpegps_next_scr', 'mpegps_payload'), ()),
++              (selection, ('mpegps_select',), (selection, packet)),
++              (rates, ('mpegps_video_buffer', 'mpegps_rates'), (rates,))]
++    embed_exports(include / 'mpegps_adapter.h', native, runtime, 'VIVE_MPEGPS_BODY',
++                  'mpegps_vive.h', groups)
++    return archive_exports(out, native, runtime, cc, 'include/mpegps_vive.h',
++                           'libvive_mpegps.a', [(headers, ('mpegps_pack',), ())])
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/ffmpeg.patch
+@@ -0,0 +1,492 @@
++--- a/configure
+++++ b/configure
++@@ -374,2 +374,3 @@
++   --disable-vulkan         disable Vulkan code [autodetect]
+++  --enable-libvive-mpegps    use checked MPEG program-stream muxers [no]
++   --enable-vulkan-static   statically link to libvulkan [no]
++@@ -2156,2 +2157,4 @@
++ "
+++
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_mpegps"
++ 
++@@ -7214,2 +7217,4 @@
++ 
+++enabled libvive_mpegps && { require libvive_mpegps mpegps_vive.h vive_mpegps_pack -lvive_mpegps;
+++                          avformat_extralibs="$avformat_extralibs libvive_mpegps_extralibs"; }
++ for func in $MATH_FUNCS; do
++--- a/libavformat/mpegenc.c
+++++ b/libavformat/mpegenc.c
++@@ -19,6 +19,7 @@
++  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
++  */
++ 
+++#include "config.h"
++ #include "config_components.h"
++ 
++ #include <stdint.h>
++@@ -120,6 +121,9 @@
++     return sd ? ((const AVCPBProperties *)sd->data)->max_bitrate : st->codecpar->bit_rate;
++ }
++ 
+++#if CONFIG_LIBVIVE_MPEGPS
+++#include <mpegps_adapter.h>
+++#else
++ static int put_pack_header(AVFormatContext *ctx, uint8_t *buf,
++                            int64_t timestamp)
++ {
++@@ -303,15 +307,25 @@
++     return size;
++ }
++ 
+++#endif
+++
++ #define VCD_PADDING_BITRATE_DEN (2279 * 2294)
++ 
++ static int mpeg_video_buffer(AVFormatContext *ctx, int64_t bits, int *size)
++ {
++     int64_t requested;
+++#if CONFIG_LIBVIVE_MPEGPS
+++    uint64_t bound, wanted;
+++    if (!vive_mpegps_video_buffer(bits, &bound, &wanted))
+++        return AVERROR(EINVAL);
+++    *size = bound;
+++    requested = wanted;
+++#else
++     if (bits < 0)
++         return AVERROR(EINVAL);
++     requested = bits ? 6 * 1024 + bits / 8 : 230 * 1024;
++     *size = FFMIN(1024 * 8191, requested);
+++#endif
++     if (!bits)
++         av_log(ctx, AV_LOG_WARNING, "VBV buffer size not set, using default size of 230KB\n"
++                "If you want the mpeg file to be compliant to some specification\n"
++@@ -324,7 +338,19 @@
++ static int mpeg_mux_rates(AVFormatContext *ctx)
++ {
++     MpegMuxContext *s = ctx->priv_data;
++-    int64_t bitrate = 0, audio = 0, video = 0, raw;
+++    int64_t raw;
+++#if CONFIG_LIBVIVE_MPEGPS
+++    uint64_t rate, reported, padding, pack, system;
+++    if (!vive_mpegps_rates((uintptr_t)ctx, ctx->nb_streams, s->user_mux_rate, s->packet_size, s->is_vcd, s->is_mpeg2,
+++                           &rate, &reported, &padding, &pack, &system))
+++        return AVERROR(EINVAL);
+++    s->mux_rate = rate;
+++    raw = reported;
+++    s->vcd_padding_bitrate_num = (int64_t)padding;
+++    s->pack_header_freq = pack;
+++    s->system_header_freq = system;
+++#else
+++    int64_t bitrate = 0, audio = 0, video = 0;
++     for (unsigned i = 0; i < ctx->nb_streams; ++i) {
++         int kind;
++         int64_t rate = mpeg_stream_rate(ctx, i, &kind);
++@@ -353,6 +379,7 @@
++                           av_clip64(bitrate / (4LL * s->packet_size), 1, INT_MAX / 5);
++     s->system_header_freq = s->is_mpeg2 ? s->pack_header_freq * 40 :
++                             s->is_vcd ? INT_MAX : s->pack_header_freq * 5;
+++#endif
++     if (raw > (1 << 22) - 1)
++         av_log(ctx, AV_LOG_WARNING, "mux rate %"PRId64" is too large\n", raw);
++     return 0;
++@@ -560,6 +587,7 @@
++     return 0;
++ }
++ 
+++#if !CONFIG_LIBVIVE_MPEGPS
++ static inline void put_timestamp(AVIOContext *pb, int id, int64_t timestamp)
++ {
++     avio_w8(pb, (id << 4) |  (((timestamp >> 30) & 0x07)   << 1) | 1);
++@@ -567,11 +595,18 @@
++     avio_wb16(pb, (uint16_t)((((timestamp)       & 0x7fff) << 1) | 1));
++ }
++ 
+++#endif
+++
++ /* return the number of padding bytes that should be inserted into
++  * the multiplexed stream. */
++ static int get_vcd_padding_size(AVFormatContext *ctx, int64_t pts)
++ {
++     MpegMuxContext *s = ctx->priv_data;
+++#if CONFIG_LIBVIVE_MPEGPS
+++    uint64_t bytes;
+++    return vive_mpegps_vcd_padding(s->vcd_padding_bitrate_num, pts, s->vcd_padding_bytes_written,
+++                                  &bytes) ? (int)bytes : 0;
+++#else
++     int pad_bytes = 0;
++ 
++     if (s->vcd_padding_bitrate_num > 0 && pts != AV_NOPTS_VALUE) {
++@@ -589,6 +624,7 @@
++     }
++ 
++     return pad_bytes;
+++#endif
++ }
++ 
++ /* Write an MPEG padding packet header. */
++@@ -597,6 +633,9 @@
++ {
++     MpegMuxContext *s = ctx->priv_data;
++ 
+++#if CONFIG_LIBVIVE_MPEGPS
+++    vive_mpegps_padding((uintptr_t)pb, packet_bytes, s->is_mpeg2);
+++#else
++     avio_wb32(pb, PADDING_STREAM);
++     avio_wb16(pb, packet_bytes - 6);
++     if (!s->is_mpeg2) {
++@@ -606,10 +645,15 @@
++         packet_bytes -= 6;
++ 
++     ffio_fill(pb, 0xff, packet_bytes);
+++#endif
++ }
++ 
++ static int get_nb_frames(AVFormatContext *ctx, StreamInfo *stream, int len)
++ {
+++#if CONFIG_LIBVIVE_MPEGPS
+++    uint64_t frames;
+++    return vive_mpegps_frames((uintptr_t)stream->premux_packet, len, &frames) ? (int)frames : AVERROR_INVALIDDATA;
+++#else
++     int nb_frames        = 0;
++     PacketDesc *pkt_desc = stream->premux_packet;
++ 
++@@ -621,6 +665,7 @@
++     }
++ 
++     return nb_frames;
+++#endif
++ }
++ 
++ static int fifo_avio_wrapper(void *opaque, void *buf, size_t *nb_elems)
++@@ -636,12 +681,14 @@
++     MpegMuxContext *s  = ctx->priv_data;
++     StreamInfo *stream = ctx->streams[stream_index]->priv_data;
++     uint8_t *buf_ptr;
++-    int size, payload_size, startcode, id, stuffing_size, header_len;
+++    int size, payload_size, id, stuffing_size;
+++#if !CONFIG_LIBVIVE_MPEGPS
+++    int startcode, header_len, pes_flags;
+++#endif
++     int packet_size;
++     uint8_t local[128], *buffer = s->large_header ? s->large_header : local;
++     int zero_trail_bytes = 0;
++     int pad_packet_bytes = 0;
++-    int pes_flags;
++     /* "general" pack without data specific to one stream? */
++     int general_pack = 0;
++     int nb_frames;
++@@ -655,6 +702,8 @@
++     if ((s->packet_number % s->pack_header_freq) == 0 || s->last_scr != scr) {
++         /* output pack and systems header if needed */
++         size        = put_pack_header(ctx, buf_ptr, scr);
+++        if (size < 0)
+++            return size;
++         buf_ptr    += size;
++         s->last_scr = scr;
++ 
++@@ -665,6 +714,8 @@
++ 
++             if (stream->packet_number == 0) {
++                 size     = put_system_header(ctx, buf_ptr, s->header_capacity - (buf_ptr - buffer), id);
+++                if (size < 0)
+++                    return size;
++                 buf_ptr += size;
++             }
++         } else if (s->is_dvd) {
++@@ -680,10 +731,16 @@
++ 
++                 if (stream->bytes_to_iframe == 0 || s->packet_number == 0) {
++                     size     = put_system_header(ctx, buf_ptr, s->header_capacity - (buf_ptr - buffer), 0);
+++                    if (size < 0)
+++                        return size;
++                     buf_ptr += size;
++                     size     = buf_ptr - buffer;
++                     avio_write(ctx->pb, buffer, size);
++ 
+++#if CONFIG_LIBVIVE_MPEGPS
+++                    if (!vive_mpegps_navigation((uintptr_t)ctx->pb))
+++                        return AVERROR_BUG;
+++#else
++                     avio_wb32(ctx->pb, PRIVATE_STREAM_2);
++                     avio_wb16(ctx->pb, 0x03d4);     // length
++                     avio_w8(ctx->pb, 0x00);         // substream ID, 00=PCI
++@@ -693,14 +750,26 @@
++                     avio_wb16(ctx->pb, 0x03fa);     // length
++                     avio_w8(ctx->pb, 0x01);         // substream ID, 01=DSI
++                     ffio_fill(ctx->pb, 0x00, 1017);
+++#endif
++ 
++                     buf_ptr = buffer;
++                     s->packet_number++;
++                     stream->align_iframe = 0;
++                     // FIXME: rounding and first few bytes of each packet
+++#if CONFIG_LIBVIVE_MPEGPS
+++                    {
+++                        uint64_t next;
+++                        if (!vive_mpegps_next_scr(scr, s->packet_size, s->mux_rate, &next))
+++                            return AVERROR(EINVAL);
+++                        scr = next;
+++                    }
+++#else
++                     scr        += s->packet_size * 90000LL /
++                                   (s->mux_rate * 50LL);
+++#endif
++                     size        = put_pack_header(ctx, buf_ptr, scr);
+++                    if (size < 0)
+++                        return size;
++                     s->last_scr = scr;
++                     buf_ptr    += size;
++                     /* GOP Start */
++@@ -712,6 +781,8 @@
++         } else {
++             if ((s->packet_number % s->system_header_freq) == 0) {
++                 size     = put_system_header(ctx, buf_ptr, s->header_capacity - (buf_ptr - buffer), 0);
+++                if (size < 0)
+++                    return size;
++                 buf_ptr += size;
++             }
++         }
++@@ -744,6 +815,26 @@
++ 
++     if (packet_size > 0) {
++         size_t fifo_data;
+++#if CONFIG_LIBVIVE_MPEGPS
+++        uint64_t packet, header, payload, stuffing, pad, new_pts, new_dts;
+++        if (!vive_mpegps_payload(packet_size, pad_packet_bytes, av_fifo_can_read(stream->fifo), trailer_size,
+++                                 s->is_mpeg2, !stream->packet_number, id, stream->lpcm_align,
+++                                 s->is_dvd && stream->align_iframe, pts, dts,
+++                                 &packet, &header, &payload, &stuffing, &pad, &new_pts, &new_dts))
+++            return AVERROR_INVALIDDATA;
+++        payload_size = payload;
+++        stuffing_size = stuffing;
+++        pad_packet_bytes = pad;
+++        if (payload_size < stuffing_size || (size_t)(payload_size - stuffing_size) > av_fifo_can_read(stream->fifo))
+++            return AVERROR_INVALIDDATA;
+++        nb_frames = get_nb_frames(ctx, stream, payload_size - stuffing_size);
+++        if (nb_frames < 0)
+++            return nb_frames;
+++        if (!vive_mpegps_pes((uintptr_t)ctx->pb, s->is_mpeg2, id, packet, stuffing, new_pts, new_dts,
+++                             !stream->packet_number, header, stream->max_buffer_size, nb_frames, trailer_size,
+++                             stream->lpcm_header, sizeof(stream->lpcm_header)))
+++            return AVERROR_INVALIDDATA;
+++#else
++         /* packet header size */
++         packet_size -= 6;
++ 
++@@ -909,6 +1000,8 @@
++             }
++         }
++ 
+++#endif
+++
++         /* output data */
++         fifo_data = payload_size - stuffing_size;
++         av_assert0(fifo_data <= av_fifo_can_read(stream->fifo));
++@@ -962,6 +1055,9 @@
++ 
++ static int remove_decoded_packets(AVFormatContext *ctx, int64_t scr)
++ {
+++#if CONFIG_LIBVIVE_MPEGPS
+++    return vive_mpegps_retire((uintptr_t)ctx, ctx->nb_streams, scr, 0) ? 0 : AVERROR_BUG;
+++#else
++     int i;
++ 
++     for (i = 0; i < ctx->nb_streams; i++) {
++@@ -987,6 +1083,7 @@
++     }
++ 
++     return 0;
+++#endif
++ }
++ 
++ static int output_packet(AVFormatContext *ctx, int flush)
++@@ -994,15 +1091,31 @@
++     MpegMuxContext *s = ctx->priv_data;
++     AVStream *st;
++     StreamInfo *stream;
++-    int i, avail_space = 0, es_size, trailer_size;
++-    int best_i = -1;
++-    int best_score = INT_MIN;
++-    int ignore_constraints = 0;
++-    int ignore_delay = 0;
+++    int es_size, best_i;
+++#if !CONFIG_LIBVIVE_MPEGPS
+++    int trailer_size;
+++#endif
++     int64_t scr = s->last_scr;
+++#if !CONFIG_LIBVIVE_MPEGPS
+++    int i, avail_space = 0, best_score = INT_MIN;
+++    int ignore_constraints = 0, ignore_delay = 0;
+++    best_i = -1;
+++#endif
+++#if !CONFIG_LIBVIVE_MPEGPS
++     PacketDesc *timestamp_packet;
+++#endif
++     const int64_t max_delay = av_rescale(ctx->max_delay, 90000, AV_TIME_BASE);
++ 
+++#if CONFIG_LIBVIVE_MPEGPS
+++    uint64_t chosen, next_scr;
+++    if (!vive_mpegps_select((uintptr_t)ctx, ctx->nb_streams, s->packet_size, flush, scr, max_delay,
+++                            &chosen, &next_scr))
+++        return AVERROR_INVALIDDATA;
+++    if (chosen == UINT64_MAX)
+++        return 0;
+++    best_i = chosen;
+++    scr = next_scr;
+++#else
++ retry:
++     for (i = 0; i < ctx->nb_streams; i++) {
++         AVStream *st = ctx->streams[i];
++@@ -1074,13 +1187,29 @@
++ 
++     av_assert0(best_i >= 0);
++ 
+++#endif
+++
++     st     = ctx->streams[best_i];
++     stream = st->priv_data;
++ 
++     av_assert0(av_fifo_can_read(stream->fifo) > 0);
++ 
+++#if !CONFIG_LIBVIVE_MPEGPS
++     av_assert0(avail_space >= s->packet_size || ignore_constraints);
++-
+++#endif
+++
+++#if CONFIG_LIBVIVE_MPEGPS
+++    {
+++        uint64_t pts, dts, trailer, present;
+++        if (!vive_mpegps_boundary((uintptr_t)stream->premux_packet, av_fifo_can_read(stream->fifo),
+++                                  &pts, &dts, &trailer, &present))
+++            return AVERROR_INVALIDDATA;
+++        if (present)
+++            av_log(ctx, AV_LOG_TRACE, "dts:%f pts:%f scr:%f stream:%d\n",
+++                   (int64_t)dts / 90000.0, (int64_t)pts / 90000.0, scr / 90000.0, best_i);
+++        es_size = flush_packet(ctx, best_i, pts, dts, scr, trailer);
+++    }
+++#else
++     timestamp_packet = stream->premux_packet;
++     if (timestamp_packet->unwritten_size == timestamp_packet->size) {
++         trailer_size = 0;
++@@ -1102,6 +1231,11 @@
++                                trailer_size);
++     }
++ 
+++#endif
+++
+++    if (es_size < 0)
+++        return es_size;
+++
++     if (s->is_vcd) {
++         /* Write one or more padding sectors, if necessary, to reach
++          * the constant overall bitrate. */
++@@ -1111,14 +1245,38 @@
++         while ((vcd_pad_bytes = get_vcd_padding_size(ctx, stream->premux_packet->pts)) >= s->packet_size) {
++             put_vcd_padding_sector(ctx);
++             // FIXME: rounding and first few bytes of each packet
+++#if CONFIG_LIBVIVE_MPEGPS
+++            {
+++                uint64_t next;
+++                if (!vive_mpegps_next_scr(s->last_scr, s->packet_size, s->mux_rate, &next))
+++                    return AVERROR(EINVAL);
+++                s->last_scr = next;
+++            }
+++#else
++             s->last_scr += s->packet_size * 90000LL / (s->mux_rate * 50LL);
++-        }
++-    }
++-
+++#endif
+++        }
+++    }
+++
+++#if CONFIG_LIBVIVE_MPEGPS
+++    if (!vive_mpegps_consume((uintptr_t)stream, (uintptr_t)stream->premux_packet, es_size))
+++        return AVERROR_INVALIDDATA;
+++#else
++     stream->buffer_index += es_size;
+++#endif
++     // FIXME: rounding and first few bytes of each packet
+++#if CONFIG_LIBVIVE_MPEGPS
+++    {
+++        uint64_t next;
+++        if (!vive_mpegps_next_scr(s->last_scr, s->packet_size, s->mux_rate, &next))
+++            return AVERROR(EINVAL);
+++        s->last_scr = next;
+++    }
+++#else
++     s->last_scr          += s->packet_size * 90000LL / (s->mux_rate * 50LL);
++-
+++#endif
+++
+++#if !CONFIG_LIBVIVE_MPEGPS
++     while (stream->premux_packet &&
++            stream->premux_packet->unwritten_size <= es_size) {
++         es_size              -= stream->premux_packet->unwritten_size;
++@@ -1129,12 +1287,15 @@
++         stream->premux_packet->unwritten_size -= es_size;
++     }
++ 
+++#endif
+++
++     if (remove_decoded_packets(ctx, s->last_scr) < 0)
++         return -1;
++ 
++     return 1;
++ }
++ 
+++#if !CONFIG_LIBVIVE_MPEGPS
++ static int mpeg_mux_write_packet(AVFormatContext *ctx, AVPacket *pkt)
++ {
++     int stream_index = pkt->stream_index;
++@@ -1237,11 +1398,20 @@
++     }
++ }
++ 
+++#endif
+++
++ static int mpeg_mux_end(AVFormatContext *ctx)
++ {
++     StreamInfo *stream;
++     int i;
++ 
+++#if CONFIG_LIBVIVE_MPEGPS
+++    uint64_t status;
+++    if (!vive_mpegps_drain((uintptr_t)ctx, 1, &status))
+++        return AVERROR_BUG;
+++    if ((int64_t)status < 0)
+++        return (int64_t)status;
+++#else
++     for (;;) {
++         int ret = output_packet(ctx, 1);
++         if (ret < 0)
++@@ -1250,6 +1420,8 @@
++             break;
++     }
++ 
+++#endif
+++
++     /* End header according to MPEG-1 systems standard. We do not write
++      * it as it is usually not needed by decoders and because it
++      * complicates MPEG stream concatenation. */
++@@ -1267,15 +1439,20 @@
++ {
++     MpegMuxContext *s = ctx->priv_data;
++     av_freep(&s->large_header);
+++#if CONFIG_LIBVIVE_MPEGPS
+++    vive_mpegps_retire((uintptr_t)ctx, ctx->nb_streams, 0, 1);
+++#endif
++     for (int i = 0; i < ctx->nb_streams; i++) {
++         StreamInfo *stream = ctx->streams[i]->priv_data;
++         if (!stream)
++             continue;
+++#if !CONFIG_LIBVIVE_MPEGPS
++         for (PacketDesc *pkt = stream->predecode_packet; pkt; ) {
++             PacketDesc *tmp = pkt->next;
++             av_free(pkt);
++             pkt = tmp;
++         }
+++#endif
++         av_fifo_freep2(&stream->fifo);
++     }
++ }
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/headers.vive
+@@ -0,0 +1,155 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# MPEG program-stream pack and system headers, from FFmpeg's mpegenc.c.
++import storage
++
++private foreign trusted nounwind proc stream_fields c ff_vive_ps_stream_fields in ctx:word index:word id?:word maximum?:word ok = id maximum err =
++
++# Three marker bits separate the 3/15/15 bits of an MPEG clock.
++proc timestamp_parts in tag:word clock:word first?:word middle?:word last?:word ok = first middle last err =
++  locals bits:word prefix:word
++  shl prefix tag 4
++  shr bits clock 29
++  and bits bits 14
++  or first bits prefix
++  or first first 1
++  shr bits clock 14
++  and bits bits 65534
++  or middle bits 1
++  shl bits clock 1
++  and bits bits 65534
++  or last bits 1
++  return ok
++end
++
++proc mpegps_pack in dst:mutbytes clock:word rate:word version2:word size?:word ok = size err =
++  locals first?:word middle?:word last?:word a:word b:word
++  bytes.write dst 0 u32be 0x000001ba ?
++  eq version2 0 -> mpeg1 mpeg2
++mpeg1: call timestamp_parts 2 clock first middle last ?
++  bytes.write dst 4 u8 first ?
++  bytes.write dst 5 u16be middle ?
++  bytes.write dst 7 u16be last ?
++  shl a rate 1
++  or a a 0x800001
++  shr b a 16
++  bytes.write dst 9 u8 b ?
++  and a a 65535
++  bytes.write dst 10 u16be a ?
++  set size 12
++  return ok
++mpeg2: shr a clock 27
++  and a a 0x38
++  shr b clock 28
++  and b b 3
++  or a a b
++  or a a 0x44
++  bytes.write dst 4 u8 a ?
++  shr a clock 20
++  and a a 255
++  bytes.write dst 5 u8 a ?
++  shr a clock 12
++  and a a 0xf8
++  shr b clock 13
++  and b b 3
++  or a a b
++  or a a 4
++  bytes.write dst 6 u8 a ?
++  shr a clock 5
++  and a a 255
++  bytes.write dst 7 u8 a ?
++  shl a clock 3
++  and a a 255
++  or a a 4
++  bytes.write dst 8 u8 a ?
++  bytes.write dst 9 u8 1 ?
++  shl a rate 2
++  or a a 3
++  shr b a 16
++  bytes.write dst 10 u8 b ?
++  and a a 65535
++  bytes.write dst 11 u16be a ?
++  bytes.write dst 13 u8 0xf8 ?
++  set size 14
++  return ok
++end
++
++private proc system_entry in dst:mutbytes at:word id:word limit:word large:word ok = err =
++  locals field:word shift:word flag:word pos:word
++  bytes.write dst at u8 id ?
++  select.eq shift large 0 7 10
++  shr field limit shift
++  and field field 0x1fff
++  select.eq flag large 0 0xc000 0xe000
++  or field field flag
++  add pos at 1
++  bytes.write dst pos u16be field ?
++  return ok
++end
++
++proc mpegps_system in ctx:word dst:mutbytes count:word only:word rate:word audio:word video:word vcd:word dvd:word size?:word ok = size err =
++  locals at:word i:word id?:word maximum?:word bits:word top:word flag:word private:word shift:word max_video:word max_audio:word max_private:word
++  bytes.write dst 0 u32be 0x000001bb ?
++  shl bits rate 1
++  or bits bits 0x800001
++  shr top bits 16
++  bytes.write dst 6 u8 top ?
++  and bits bits 65535
++  bytes.write dst 7 u16be bits ?
++  eq vcd 0 -> bounds video_only
++video_only: select.eq audio only 0xe0 0 audio
++  and flag only 0xe0
++  select.eq video flag 0xc0 0 video
++bounds: shl bits audio 2
++  or bits bits vcd
++  bytes.write dst 9 u8 bits ?
++  or flag vcd dvd
++  select.eq flag flag 0 0x20 0xe0
++  or bits flag video
++  bytes.write dst 10 u8 bits ?
++  select.eq bits dvd 0 255 127
++  bytes.write dst 11 u8 bits ?
++  set at 12
++  set i 0
++  set private 0
++  set max_video 0
++  set max_audio 0
++  set max_private 0
++loop: lt i count -> load after
++load: call stream_fields ctx i id maximum ?
++  eq dvd 0 -> general disc
++general: eq vcd 0 -> entry limited
++limited: eq only 0 -> entry test_id
++test_id: eq id only -> entry next
++entry: lt id 0xc0 -> priv ordinary
++priv: eq private 0 -> first_private next
++first_private: set private 1
++  set id 0xbd
++ordinary: select.lt flag id 0xe0 0 1
++  call system_entry dst at id maximum flag ?
++  add at at 3
++  jump next
++disc: eq id 0xbd -> ps1 check_audio
++ps1: select.lt max_private max_private maximum maximum max_private
++  jump next
++check_audio: lt id 0xc0 -> next more_audio
++more_audio: le id 0xc7 -> mpa check_video
++mpa: select.lt max_audio max_audio maximum maximum max_audio
++  jump next
++check_video: eq id 0xe0 -> mpv next
++mpv: select.lt max_video max_video maximum maximum max_video
++next: drop id
++  drop maximum
++  add i i 1
++  jump loop
++after: eq dvd 0 -> patch disc_entries
++disc_entries: select.eq max_audio max_audio 0 4096 max_audio
++  call system_entry dst 12 0xb9 max_video 1 ?
++  call system_entry dst 15 0xb8 max_audio 0 ?
++  call system_entry dst 18 0xbd max_private 0 ?
++  call system_entry dst 21 0xbf 2048 1 ?
++  set at 24
++patch: sub bits at 6
++  bytes.write dst 4 u16be bits ?
++  set size at
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/mpegps_adapter.h
+@@ -0,0 +1,293 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "libavutil/buffer_internal.h"
++#ifndef VIVE_MPEGPS_BODY
++#define VIVE_MPEGPS_BODY <mpegps_vive.h>
++#endif
++#include VIVE_MPEGPS_BODY
++
++typedef struct MpegPacketInput {
++    StreamInfo *stream;
++    AVBufferRef *buffer;
++} MpegPacketInput;
++
++static int output_packet(AVFormatContext *, int);
++
++static inline bool ff_vive_ps_stream_rate(uint64_t ctx, uint64_t index, uint64_t *value, uint64_t *kind)
++{
++    int type;
++    *value = mpeg_stream_rate((AVFormatContext *)(uintptr_t)ctx, index, &type);
++    *kind = type;
++    return true;
++}
++
++static inline bool ff_vive_ps_stream_fields(uint64_t ctx, uint64_t i, uint64_t *id, uint64_t *maximum)
++{
++    const AVFormatContext *s = (const AVFormatContext *)(uintptr_t)ctx;
++    const StreamInfo *stream = s->streams[i]->priv_data;
++    *id = stream->id;
++    *maximum = stream->max_buffer_size;
++    return true;
++}
++
++static inline bool ff_vive_ps_octet(uint64_t io, uint64_t value)
++{
++    avio_w8((AVIOContext *)(uintptr_t)io, value);
++    return true;
++}
++
++static inline bool ff_vive_ps_be16(uint64_t io, uint64_t value)
++{
++    avio_wb16((AVIOContext *)(uintptr_t)io, value);
++    return true;
++}
++
++static inline bool ff_vive_ps_be32(uint64_t io, uint64_t value)
++{
++    avio_wb32((AVIOContext *)(uintptr_t)io, value);
++    return true;
++}
++
++static inline bool ff_vive_ps_fill(uint64_t io, uint64_t octet, uint64_t count)
++{
++    ffio_fill((AVIOContext *)(uintptr_t)io, octet, (int64_t)count);
++    return true;
++}
++
++static inline bool ff_vive_ps_rescale(uint64_t value, uint64_t num, uint64_t den, uint64_t *result)
++{
++    *result = av_rescale((int64_t)value, num, den);
++    return true;
++}
++
++static inline bool ff_vive_ps_pin(uint64_t state, uint64_t *token)
++{
++    const MpegPacketInput *in = (const MpegPacketInput *)(uintptr_t)state;
++    *token = in->buffer ? (uintptr_t)avpriv_buffer_pin(in->buffer) : 0;
++    return true;
++}
++
++static inline bool ff_vive_ps_unpin(uint64_t token)
++{
++    AVBuffer *pin = (AVBuffer *)(uintptr_t)token;
++    avpriv_buffer_unpin(&pin);
++    return true;
++}
++
++static inline bool ps_result(int ret, uint64_t *code)
++{
++    if (ret < 0) {
++        *code = (int64_t)ret;
++        return false;
++    }
++    return true;
++}
++
++static inline bool ff_vive_ps_reserve(uint64_t state, uint64_t count, uint64_t *code)
++{
++    MpegPacketInput *in = (MpegPacketInput *)(uintptr_t)state;
++    size_t room = av_fifo_can_write(in->stream->fifo);
++    return room >= count || ps_result(av_fifo_grow2(in->stream->fifo, count - room), code);
++}
++
++static inline bool ff_vive_ps_allocate(uint64_t *token, uint64_t *code)
++{
++    PacketDesc *desc = av_mallocz(sizeof(*desc));
++    if (!desc)
++        return ps_result(AVERROR(ENOMEM), code);
++    *token = (uintptr_t)desc;
++    return true;
++}
++
++static inline bool ff_vive_ps_discard(uint64_t token)
++{
++    av_free((void *)(uintptr_t)token);
++    return true;
++}
++
++static inline bool ff_vive_ps_write_fifo(uint64_t state, const uint8_t *bytes, size_t n, uint64_t *code)
++{
++    MpegPacketInput *in = (MpegPacketInput *)(uintptr_t)state;
++    return ps_result(av_fifo_write(in->stream->fifo, bytes, n), code);
++}
++
++static inline bool ff_vive_ps_link(uint64_t state, uint64_t token, uint64_t count,
++                                  uint64_t pts, uint64_t dts, uint64_t align)
++{
++    MpegPacketInput *in = (MpegPacketInput *)(uintptr_t)state;
++    StreamInfo *stream = in->stream;
++    PacketDesc *desc = (PacketDesc *)(uintptr_t)token;
++    desc->pts = pts;
++    desc->dts = dts;
++    desc->size = desc->unwritten_size = count;
++    if (stream->last_packet)
++        stream->last_packet->next = desc;
++    else
++        stream->predecode_packet = desc;
++    stream->last_packet = desc;
++    if (!stream->premux_packet)
++        stream->premux_packet = desc;
++    if (align) {
++        stream->bytes_to_iframe = av_fifo_can_read(stream->fifo) - count;
++        stream->align_iframe = 1;
++        stream->vobu_start_pts = pts;
++    }
++    return true;
++}
++
++static inline bool ff_vive_ps_stream_state(uint64_t ctx, uint64_t index, uint64_t *available,
++        uint64_t *maximum, uint64_t *buffered, uint64_t *subtitle, uint64_t *premux,
++        uint64_t *next_dts, uint64_t *decoded, uint64_t *head_size, uint64_t *head_dts)
++{
++    const AVFormatContext *format = (const AVFormatContext *)(uintptr_t)ctx;
++    const AVStream *st = format->streams[index];
++    const StreamInfo *stream = st->priv_data;
++    const PacketDesc *next = stream->premux_packet, *head = stream->predecode_packet;
++    *available = av_fifo_can_read(stream->fifo);
++    *maximum = stream->max_buffer_size;
++    *buffered = stream->buffer_index;
++    *subtitle = st->codecpar->codec_type == AVMEDIA_TYPE_SUBTITLE;
++    *premux = !!next;
++    *next_dts = next ? next->dts : 0;
++    *decoded = !!head;
++    *head_size = head ? head->size : 0;
++    *head_dts = head ? head->dts : 0;
++    return true;
++}
++
++static inline bool ff_vive_ps_progress(uint64_t ctx, uint64_t event, uint64_t scr, uint64_t dts)
++{
++    void *format = (void *)(uintptr_t)ctx;
++    if (event == 0)
++        av_log(format, AV_LOG_TRACE, "bumping scr, scr:%f, dts:%f\n",
++               (int64_t)scr / 90000.0, (int64_t)dts / 90000.0);
++    else if (event == 1)
++        av_log(format, AV_LOG_ERROR, "packet too large, ignoring buffer limits to mux it\n");
++    else
++        av_log(format, AV_LOG_ERROR, "delay too large, ignoring ...\n");
++    return true;
++}
++
++static inline bool ff_vive_ps_packet_clock(uint64_t token, uint64_t *pts, uint64_t *dts)
++{
++    const PacketDesc *desc = (const PacketDesc *)(uintptr_t)token;
++    *pts = desc->pts;
++    *dts = desc->dts;
++    return true;
++}
++
++static inline bool ff_vive_ps_commit_cursor(uint64_t handle, uint64_t token, uint64_t bytes, uint64_t partial)
++{
++    StreamInfo *stream = (StreamInfo *)(uintptr_t)handle;
++    stream->premux_packet = (PacketDesc *)(uintptr_t)token;
++    if (partial)
++        stream->premux_packet->unwritten_size -= partial;
++    stream->buffer_index += bytes;
++    return true;
++}
++
++static inline bool ff_vive_ps_peek(uint64_t ctx, uint64_t index, uint64_t *dts,
++                                  uint64_t *size, uint64_t *buffered, uint64_t *premux)
++{
++    AVFormatContext *s = (AVFormatContext *)(uintptr_t)ctx;
++    const StreamInfo *stream = s->streams[index]->priv_data;
++    const PacketDesc *desc = stream ? stream->predecode_packet : NULL;
++    if (!desc)
++        return false;
++    *dts = desc->dts;
++    *size = desc->size;
++    *buffered = stream->buffer_index;
++    *premux = desc == stream->premux_packet;
++    return true;
++}
++
++static inline bool ff_vive_ps_detach(uint64_t ctx, uint64_t index, uint64_t cleanup, uint64_t *token)
++{
++    AVFormatContext *s = (AVFormatContext *)(uintptr_t)ctx;
++    StreamInfo *stream = s->streams[index]->priv_data;
++    PacketDesc *desc = stream->predecode_packet;
++    if (!cleanup)
++        stream->buffer_index -= desc->size;
++    stream->predecode_packet = desc->next;
++    if (!desc->next)
++        stream->last_packet = NULL;
++    if (desc == stream->premux_packet)
++        stream->premux_packet = desc->next;
++    *token = (uintptr_t)desc;
++    return true;
++}
++
++static inline bool ff_vive_ps_underflow(uint64_t ctx, uint64_t index, uint64_t buffered, uint64_t size)
++{
++    av_log((void *)(uintptr_t)ctx, AV_LOG_ERROR, "buffer underflow st=%d bufi=%d size=%d\n",
++           (int)index, (int)buffered, (int)size);
++    return true;
++}
++
++static inline bool ff_vive_ps_frame_fields(uint64_t token, uint64_t *next, uint64_t *size, uint64_t *remaining)
++{
++    const PacketDesc *desc = (const PacketDesc *)(uintptr_t)token;
++    if (!desc)
++        return false;
++    *next = (uintptr_t)desc->next;
++    *size = desc->size;
++    *remaining = desc->unwritten_size;
++    return true;
++}
++
++static inline bool ff_vive_ps_output(uint64_t ctx, uint64_t flush, uint64_t *result)
++{
++    *result = (int64_t)output_packet((AVFormatContext *)(uintptr_t)ctx, flush);
++    return true;
++}
++
++static int put_pack_header(AVFormatContext *ctx, uint8_t *buf, int64_t scr)
++{
++    MpegMuxContext *s = ctx->priv_data;
++    uint64_t size;
++    return vive_mpegps_pack(buf, 14, scr, s->mux_rate, s->is_mpeg2, &size) ? size : AVERROR_BUG;
++}
++
++static int put_system_header(AVFormatContext *ctx, uint8_t *buf, int capacity, int only)
++{
++    MpegMuxContext *s = ctx->priv_data;
++    uint64_t size;
++    if (!vive_mpegps_system((uintptr_t)ctx, buf, capacity, ctx->nb_streams, only, s->mux_rate,
++                           s->audio_bound, s->video_bound, s->is_vcd, s->is_dvd, &size))
++        return AVERROR_INVALIDDATA;
++    return size;
++}
++
++static int mpeg_mux_write_packet(AVFormatContext *ctx, AVPacket *pkt)
++{
++    MpegMuxContext *s = ctx->priv_data;
++    AVStream *st = ctx->streams[pkt->stream_index];
++    StreamInfo *stream = st->priv_data;
++    MpegPacketInput in = { stream, pkt->buf };
++    uint64_t scr, preload, pts, dts, status;
++    int first = s->last_scr == AV_NOPTS_VALUE;
++    if (!vive_mpegps_clock(s->last_scr, s->preload, ctx->avoid_negative_ts, s->is_dvd,
++                           pkt->pts, pkt->dts, &scr, &preload, &pts, &dts))
++        return AVERROR_BUG;
++    s->last_scr = scr;
++    s->preload = preload;
++    if (first) {
++        int64_t delay = av_rescale(s->preload, 90000, AV_TIME_BASE);
++        av_log(ctx, AV_LOG_DEBUG, "First SCR: %"PRId64" First DTS: %"PRId64"\n",
++               s->last_scr, (int64_t)((uint64_t)pkt->dts + delay));
++    }
++    av_log(ctx, AV_LOG_TRACE, "dts:%f pts:%f flags:%d stream:%d nopts:%d\n",
++           (int64_t)dts / 90000.0, (int64_t)pts / 90000.0, pkt->flags,
++           pkt->stream_index, (int64_t)pts != AV_NOPTS_VALUE);
++
++    if (!mpeg_packet_view_valid(pkt))
++        return AVERROR_INVALIDDATA;
++    if (!vive_mpegps_enqueue((uintptr_t)&in, pkt->data, pkt->size, st->codecpar->codec_id == AV_CODEC_ID_PCM_DVD,
++                            pts, dts, s->is_dvd, st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && (pkt->flags & AV_PKT_FLAG_KEY),
++                            !s->packet_number, stream->vobu_start_pts, &status))
++        return AVERROR_BUG;
++    if ((int64_t)status == AVERROR(EINVAL) && st->codecpar->codec_id == AV_CODEC_ID_PCM_DVD)
++        av_log(ctx, AV_LOG_ERROR, "Invalid packet size %d\n", pkt->size);
++    if ((int64_t)status <= 0)
++        return (int64_t)status;
++    return vive_mpegps_drain((uintptr_t)ctx, 0, &status) ? (int64_t)status : AVERROR_BUG;
++}
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/mpegps_vive.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_MPEGPS_H
++#define VIVE_MPEGPS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifdef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++static inline bool ff_vive_ps_stream_rate(uint64_t, uint64_t, uint64_t *, uint64_t *);
++static inline bool ff_vive_ps_stream_fields(uint64_t, uint64_t, uint64_t *, uint64_t *);
++static inline bool ff_vive_ps_octet(uint64_t, uint64_t);
++static inline bool ff_vive_ps_be16(uint64_t, uint64_t);
++static inline bool ff_vive_ps_be32(uint64_t, uint64_t);
++static inline bool ff_vive_ps_fill(uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_ps_rescale(uint64_t, uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_ps_pin(uint64_t, uint64_t *);
++static inline bool ff_vive_ps_unpin(uint64_t);
++static inline bool ff_vive_ps_reserve(uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_ps_allocate(uint64_t *, uint64_t *);
++static inline bool ff_vive_ps_discard(uint64_t);
++static inline bool ff_vive_ps_write_fifo(uint64_t, const uint8_t *, size_t, uint64_t *);
++static inline bool ff_vive_ps_link(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_ps_stream_state(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++static inline bool ff_vive_ps_progress(uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_ps_packet_clock(uint64_t, uint64_t *, uint64_t *);
++static inline bool ff_vive_ps_commit_cursor(uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_ps_peek(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++static inline bool ff_vive_ps_detach(uint64_t, uint64_t, uint64_t, uint64_t *);
++static inline bool ff_vive_ps_underflow(uint64_t, uint64_t, uint64_t, uint64_t);
++static inline bool ff_vive_ps_frame_fields(uint64_t, uint64_t *, uint64_t *, uint64_t *);
++static inline bool ff_vive_ps_output(uint64_t, uint64_t, uint64_t *);
++#else
++bool vive_mpegps_pack(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/native.patch
+@@ -0,0 +1,361 @@
++--- a/libavformat/mpegenc.c
+++++ b/libavformat/mpegenc.c
++@@ -71,7 +71,8 @@
++     int packet_number;
++     int pack_header_freq;     /* frequency (in packets^-1) at which we send pack headers */
++     int system_header_freq;
++-    int system_header_size;
+++    int header_capacity;
+++    uint8_t *large_header;
++     int user_mux_rate; /* bitrate in units of bits/s */
++     int mux_rate; /* bitrate in units of 50 bytes/s */
++     /* stream info */
++@@ -93,6 +94,31 @@
++ EXTERN const FFOutputFormat ff_mpeg2dvd_muxer;
++ EXTERN const FFOutputFormat ff_mpeg2svcd_muxer;
++ EXTERN const FFOutputFormat ff_mpeg2vob_muxer;
+++
+++/* AVPacket borrows may be subranges of a reference-counted backing. */
+++static int mpeg_packet_view_valid(const AVPacket *pkt)
+++{
+++    if (pkt->size < 0 || (pkt->size && !pkt->data))
+++        return 0;
+++    if (pkt->buf && pkt->size) {
+++        const uintptr_t base = (uintptr_t)pkt->buf->data, at = (uintptr_t)pkt->data;
+++        return at >= base && at - base <= pkt->buf->size &&
+++               (size_t)pkt->size <= pkt->buf->size - (at - base);
+++    }
+++    return 1;
+++}
+++
+++/* Read bitrate in the units and width of AVCodecParameters/AVCPBProperties. */
+++static int64_t mpeg_stream_rate(AVFormatContext *ctx, unsigned index, int *kind)
+++{
+++    const AVStream *st = ctx->streams[index];
+++    const StreamInfo *stream = st->priv_data;
+++    const AVPacketSideData *sd = av_packet_side_data_get(st->codecpar->coded_side_data,
+++                                     st->codecpar->nb_coded_side_data, AV_PKT_DATA_CPB_PROPERTIES);
+++    *kind = (stream->id & 0xe0) == AUDIO_ID ? 1 :
+++            st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO ? 2 : 0;
+++    return sd ? ((const AVCPBProperties *)sd->data)->max_bitrate : st->codecpar->bit_rate;
+++}
++ 
++ static int put_pack_header(AVFormatContext *ctx, uint8_t *buf,
++                            int64_t timestamp)
++@@ -128,14 +154,14 @@
++     return put_bytes_output(&pb);
++ }
++ 
++-static int put_system_header(AVFormatContext *ctx, uint8_t *buf,
+++static int put_system_header(AVFormatContext *ctx, uint8_t *buf, int capacity,
++                              int only_for_stream_id)
++ {
++     MpegMuxContext *s = ctx->priv_data;
++     int size, i, private_stream_coded, id;
++     PutBitContext pb;
++ 
++-    init_put_bits(&pb, buf, 128);
+++    init_put_bits(&pb, buf, capacity);
++ 
++     put_bits32(&pb, SYSTEM_HEADER_START_CODE);
++     put_bits(&pb, 16, 0);
++@@ -277,6 +303,61 @@
++     return size;
++ }
++ 
+++#define VCD_PADDING_BITRATE_DEN (2279 * 2294)
+++
+++static int mpeg_video_buffer(AVFormatContext *ctx, int64_t bits, int *size)
+++{
+++    int64_t requested;
+++    if (bits < 0)
+++        return AVERROR(EINVAL);
+++    requested = bits ? 6 * 1024 + bits / 8 : 230 * 1024;
+++    *size = FFMIN(1024 * 8191, requested);
+++    if (!bits)
+++        av_log(ctx, AV_LOG_WARNING, "VBV buffer size not set, using default size of 230KB\n"
+++               "If you want the mpeg file to be compliant to some specification\n"
+++               "Like DVD, VCD or others, make sure you set the correct buffer size\n");
+++    if (requested > 1024 * 8191)
+++        av_log(ctx, AV_LOG_WARNING, "buffer size %"PRId64", too large\n", requested);
+++    return 0;
+++}
+++
+++static int mpeg_mux_rates(AVFormatContext *ctx)
+++{
+++    MpegMuxContext *s = ctx->priv_data;
+++    int64_t bitrate = 0, audio = 0, video = 0, raw;
+++    for (unsigned i = 0; i < ctx->nb_streams; ++i) {
+++        int kind;
+++        int64_t rate = mpeg_stream_rate(ctx, i, &kind);
+++        if (rate < 0)
+++            return AVERROR(EINVAL);
+++        if (!rate)
+++            rate = 838860800 / ctx->nb_streams;
+++        bitrate = av_sat_add64(bitrate, rate);
+++        if (kind == 1)
+++            audio = av_sat_add64(audio, rate);
+++        else if (kind == 2)
+++            video = av_sat_add64(video, rate);
+++    }
+++    if (s->user_mux_rate) {
+++        raw = ((int64_t)s->user_mux_rate + 399) / 400;
+++    } else {
+++        bitrate = av_sat_add64(av_sat_add64(bitrate, bitrate / 20), 10000);
+++        raw = bitrate / 400 + (bitrate % 400 != 0);
+++    }
+++    s->mux_rate = FFMIN(raw, (1 << 22) - 1);
+++    if (s->is_vcd && bitrate < 2324 * 75 * 8) {
+++        int64_t overhead = audio * 2294 * (2324 - 2279) + video * 2279 * (2324 - 2294);
+++        s->vcd_padding_bitrate_num = (2324 * 75 * 8 - bitrate) * VCD_PADDING_BITRATE_DEN - overhead;
+++    }
+++    s->pack_header_freq = s->is_vcd || s->is_mpeg2 ? 1 :
+++                          av_clip64(bitrate / (4LL * s->packet_size), 1, INT_MAX / 5);
+++    s->system_header_freq = s->is_mpeg2 ? s->pack_header_freq * 40 :
+++                            s->is_vcd ? INT_MAX : s->pack_header_freq * 5;
+++    if (raw > (1 << 22) - 1)
+++        av_log(ctx, AV_LOG_WARNING, "mux rate %"PRId64" is too large\n", raw);
+++    return 0;
+++}
+++
++ static int get_system_header_size(AVFormatContext *ctx)
++ {
++     int buf_index, i, private_stream_coded;
++@@ -284,7 +365,7 @@
++     MpegMuxContext *s = ctx->priv_data;
++ 
++     if (s->is_dvd)
++-        return 18; // DVD-Video system headers are 18 bytes fixed length.
+++        return 24; /* 12 header bytes and four stream bounds. */
++ 
++     buf_index = 12;
++     private_stream_coded = 0;
++@@ -303,11 +384,9 @@
++ static av_cold int mpeg_mux_init(AVFormatContext *ctx)
++ {
++     MpegMuxContext *s = ctx->priv_data;
++-    int bitrate, i, mpa_id, mpv_id, h264_id, mps_id, ac3_id, dts_id, lpcm_id, j;
+++    int i, mpa_id, mpv_id, h264_id, mps_id, ac3_id, dts_id, lpcm_id, j, ret;
++     AVStream *st;
++     StreamInfo *stream;
++-    int audio_bitrate;
++-    int video_bitrate;
++ 
++     s->packet_number = 0;
++     s->is_vcd   =  (CONFIG_MPEG1VCD_MUXER  && ctx->oformat == &ff_mpeg1vcd_muxer.p);
++@@ -443,20 +522,9 @@
++                                          AV_PKT_DATA_CPB_PROPERTIES);
++             if (sd)
++                 props = (AVCPBProperties*)sd->data;
++-            if (props && props->buffer_size)
++-                stream->max_buffer_size = 6 * 1024 + props->buffer_size / 8;
++-            else {
++-                av_log(ctx, AV_LOG_WARNING,
++-                       "VBV buffer size not set, using default size of 230KB\n"
++-                       "If you want the mpeg file to be compliant to some specification\n"
++-                       "Like DVD, VCD or others, make sure you set the correct buffer size\n");
++-                // FIXME: this is probably too small as default
++-                stream->max_buffer_size = 230 * 1024;
++-            }
++-            if (stream->max_buffer_size > 1024 * 8191) {
++-                av_log(ctx, AV_LOG_WARNING, "buffer size %d, too large\n", stream->max_buffer_size);
++-                stream->max_buffer_size = 1024 * 8191;
++-            }
+++            ret = mpeg_video_buffer(ctx, props ? props->buffer_size : 0, &stream->max_buffer_size);
+++            if (ret < 0)
+++                return ret;
++             s->video_bound++;
++             break;
++         }
++@@ -473,107 +541,21 @@
++         if (!stream->fifo)
++             return AVERROR(ENOMEM);
++     }
++-    bitrate       = 0;
++-    audio_bitrate = 0;
++-    video_bitrate = 0;
++-    for (i = 0; i < ctx->nb_streams; i++) {
++-        const AVPacketSideData *sd;
++-        AVCPBProperties *props = NULL;
++-        int codec_rate;
++-        st     = ctx->streams[i];
++-        stream = (StreamInfo *)st->priv_data;
++-
++-        sd = av_packet_side_data_get(st->codecpar->coded_side_data,
++-                                     st->codecpar->nb_coded_side_data,
++-                                     AV_PKT_DATA_CPB_PROPERTIES);
++-        if (sd)
++-            props = (AVCPBProperties*)sd->data;
++-        if (props)
++-            codec_rate = props->max_bitrate;
++-        else
++-            codec_rate = st->codecpar->bit_rate;
++-
++-        if (!codec_rate)
++-            codec_rate = (1 << 21) * 8 * 50 / ctx->nb_streams;
++-
++-        bitrate += codec_rate;
++-
++-        if ((stream->id & 0xe0) == AUDIO_ID)
++-            audio_bitrate += codec_rate;
++-        else if (st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO)
++-            video_bitrate += codec_rate;
++-    }
++-
++-    if (s->user_mux_rate) {
++-        s->mux_rate = (s->user_mux_rate + (8 * 50) - 1) / (8 * 50);
++-    } else {
++-        /* we increase slightly the bitrate to take into account the
++-         * headers. XXX: compute it exactly */
++-        bitrate    += bitrate / 20;
++-        bitrate    += 10000;
++-        s->mux_rate = (bitrate + (8 * 50) - 1) / (8 * 50);
++-        if (s->mux_rate >= (1<<22)) {
++-            av_log(ctx, AV_LOG_WARNING, "mux rate %d is too large\n", s->mux_rate);
++-            s->mux_rate = (1<<22) - 1;
++-        }
++-    }
++-
++-    if (s->is_vcd) {
++-        int64_t overhead_rate;
++-
++-        /* The VCD standard mandates that the mux_rate field is 3528
++-         * (see standard p. IV-6).
++-         * The value is actually "wrong", i.e. if you calculate
++-         * it using the normal formula and the 75 sectors per second transfer
++-         * rate you get a different value because the real pack size is 2324,
++-         * not 2352. But the standard explicitly specifies that the mux_rate
++-         * field in the header must have this value. */
++-        // s->mux_rate = 2352 * 75 / 50;    /* = 3528 */
++-
++-        /* The VCD standard states that the muxed stream must be
++-         * exactly 75 packs / second (the data rate of a single speed cdrom).
++-         * Since the video bitrate (probably 1150000 bits/sec) will be below
++-         * the theoretical maximum we have to add some padding packets
++-         * to make up for the lower data rate.
++-         * (cf. VCD standard p. IV-6 ) */
++-
++-        /* Add the header overhead to the data rate.
++-         * 2279 data bytes per audio pack, 2294 data bytes per video pack */
++-        overhead_rate  = audio_bitrate * 2294LL * (2324 - 2279);
++-        overhead_rate += video_bitrate * 2279LL * (2324 - 2294);
++-
++-        /* Add padding so that the full bitrate is 2324*75 bytes/sec */
++-        s->vcd_padding_bitrate_num = (2324LL * 75 * 8 - bitrate) * 2279 * 2294 - overhead_rate;
++-#define VCD_PADDING_BITRATE_DEN (2279 * 2294)
++-    }
++-
++-    if (s->is_vcd || s->is_mpeg2)
++-        /* every packet */
++-        s->pack_header_freq = 1;
++-    else
++-        /* every 2 seconds */
++-        s->pack_header_freq = 2 * bitrate / s->packet_size / 8;
++-
++-    /* the above seems to make pack_header_freq zero sometimes */
++-    if (s->pack_header_freq == 0)
++-        s->pack_header_freq = 1;
++-
++-    if (s->is_mpeg2)
++-        /* every 200 packets. Need to look at the spec.  */
++-        s->system_header_freq = s->pack_header_freq * 40;
++-    else if (s->is_vcd)
++-        /* the standard mandates that there are only two system headers
++-         * in the whole file: one in the first packet of each stream.
++-         * (see standard p. IV-7 and IV-8) */
++-        s->system_header_freq = 0x7fffffff;
++-    else
++-        s->system_header_freq = s->pack_header_freq * 5;
+++    ret = mpeg_mux_rates(ctx);
+++    if (ret < 0)
+++        return ret;
++ 
++     for (i = 0; i < ctx->nb_streams; i++) {
++         stream                = ctx->streams[i]->priv_data;
++         stream->packet_number = 0;
++     }
++-    s->system_header_size = get_system_header_size(ctx);
+++    /* A pack uses at most 14 bytes before the stream-dependent system header. */
+++    s->header_capacity = FFMAX(128, 14 + get_system_header_size(ctx));
+++    if (s->header_capacity > 128) {
+++        s->large_header = av_malloc(s->header_capacity);
+++        if (!s->large_header)
+++            return AVERROR(ENOMEM);
+++    }
++     s->last_scr           = AV_NOPTS_VALUE;
++     return 0;
++ }
++@@ -656,7 +638,7 @@
++     uint8_t *buf_ptr;
++     int size, payload_size, startcode, id, stuffing_size, header_len;
++     int packet_size;
++-    uint8_t buffer[128];
+++    uint8_t local[128], *buffer = s->large_header ? s->large_header : local;
++     int zero_trail_bytes = 0;
++     int pad_packet_bytes = 0;
++     int pes_flags;
++@@ -682,7 +664,7 @@
++              * audio packet (see VCD standard p. IV-7 and IV-8). */
++ 
++             if (stream->packet_number == 0) {
++-                size     = put_system_header(ctx, buf_ptr, id);
+++                size     = put_system_header(ctx, buf_ptr, s->header_capacity - (buf_ptr - buffer), id);
++                 buf_ptr += size;
++             }
++         } else if (s->is_dvd) {
++@@ -697,7 +679,7 @@
++                 }
++ 
++                 if (stream->bytes_to_iframe == 0 || s->packet_number == 0) {
++-                    size     = put_system_header(ctx, buf_ptr, 0);
+++                    size     = put_system_header(ctx, buf_ptr, s->header_capacity - (buf_ptr - buffer), 0);
++                     buf_ptr += size;
++                     size     = buf_ptr - buffer;
++                     avio_write(ctx->pb, buffer, size);
++@@ -712,7 +694,6 @@
++                     avio_w8(ctx->pb, 0x01);         // substream ID, 01=DSI
++                     ffio_fill(ctx->pb, 0x00, 1017);
++ 
++-                    memset(buffer, 0, 128);
++                     buf_ptr = buffer;
++                     s->packet_number++;
++                     stream->align_iframe = 0;
++@@ -730,7 +711,7 @@
++             }
++         } else {
++             if ((s->packet_number % s->system_header_freq) == 0) {
++-                size     = put_system_header(ctx, buf_ptr, 0);
+++                size     = put_system_header(ctx, buf_ptr, s->header_capacity - (buf_ptr - buffer), 0);
++                 buf_ptr += size;
++             }
++         }
++@@ -1194,6 +1175,9 @@
++             dts / 90000.0, pts / 90000.0, pkt->flags,
++             pkt->stream_index, pts != AV_NOPTS_VALUE);
++ 
+++    if (!mpeg_packet_view_valid(pkt))
+++        return AVERROR_INVALIDDATA;
+++
++     if (st->codecpar->codec_id == AV_CODEC_ID_PCM_DVD) {
++         if (size < 3) {
++             av_log(ctx, AV_LOG_ERROR, "Invalid packet size %d\n", size);
++@@ -1205,6 +1189,10 @@
++         buf += 3;
++         size -= 3;
++     }
+++
+++    /* An empty payload has no bytes for the scheduler to consume. */
+++    if (!size)
+++        return 0;
++ 
++     /* Enlarge the FIFO before adding a new PacketDesc
++      * in order to avoid inconsistencies on failure. */
++@@ -1277,6 +1265,8 @@
++ 
++ static void mpeg_mux_deinit(AVFormatContext *ctx)
++ {
+++    MpegMuxContext *s = ctx->priv_data;
+++    av_freep(&s->large_header);
++     for (int i = 0; i < ctx->nb_streams; i++) {
++         StreamInfo *stream = ctx->streams[i]->priv_data;
++         if (!stream)
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/packet.vive
+@@ -0,0 +1,241 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/signed_arithmetic.vive
++
++# The caller lends its packet. The FIFO takes the bytes before output callbacks
++# can run. Only a completed descriptor moves into the stream's decode queue.
++resource MpegPacketBacking token:word
++resource MpegPacketDesc token:word
++
++private foreign trusted nounwind proc rescale c ff_vive_ps_rescale in value:word num:word den:word result?:word ok = result err =
++private foreign trusted nounwind proc pin c ff_vive_ps_pin in state:word token?:word ok = token err =
++private foreign trusted nounwind proc unpin c ff_vive_ps_unpin in token:word ok = err =
++private foreign trusted nounwind proc reserve c ff_vive_ps_reserve in state:word count:word code?:word ok = err = code
++private foreign trusted nounwind proc allocate c ff_vive_ps_allocate in token?:word code?:word ok token err code
++private foreign trusted nounwind proc discard c ff_vive_ps_discard in token:word ok = err =
++private foreign trusted nounwind noescape proc write_fifo c ff_vive_ps_write_fifo in state:word src:bytes code?:word ok = err = code
++private foreign trusted nounwind proc link c ff_vive_ps_link in state:word token:word count:word pts:word dts:word align:word ok = err =
++private foreign trusted nounwind proc output c ff_vive_ps_output in ctx:word flush:word returned?:word ok = returned err =
++
++proc mpegps_clock in prior_scr:word prior_preload:word avoid:word dvd:word input_pts:word input_dts:word next_scr?:word next_preload?:word pts?:word dts?:word ok = next_scr next_preload pts dts err =
++  locals delay?:word adjusted?:word narrow?:word neg:word scratch:word current:word next_delay:word
++  set next_delay prior_preload
++  call rescale prior_preload 90000 1000000 delay ?
++  eq prior_scr 0x8000000000000000 -> first running
++running: set current prior_scr
++  jump stamp
++first: eq input_dts 0x8000000000000000 -> origin check_dvd
++check_dvd: eq dvd 0 -> negative compensate
++negative: eq avoid 0 -> relative choose
++choose: call i64_lt input_dts delay -> compensate relative
++compensate: sub neg 0 input_dts
++  call rescale neg 1000000 90000 adjusted ?
++  add scratch prior_preload adjusted
++  call word_sign_extend scratch 32 narrow ?
++  set next_delay narrow
++  drop delay
++  call rescale next_delay 90000 1000000 delay ?
++origin: set current 0
++  jump stamp
++relative: sub current input_dts delay
++  set next_delay 0
++  set delay 0
++stamp: set next_scr current
++  set next_preload next_delay
++  add pts input_pts delay
++  select.eq pts input_pts 0x8000000000000000 input_pts pts
++  add dts input_dts delay
++  select.eq dts input_dts 0x8000000000000000 input_dts dts
++  return ok
++end
++
++private proc append_owned in state:word src:bytes item:MpegPacketDesc pts:word dts:word align:word code?:word ok state src pts dts align err state src pts dts align code
++  locals raw:word count:word
++  call write_fifo state src code -> written refused
++written: bytes.len count src
++  unpack item raw
++  call link state raw count pts dts align -> linked linked
++linked: return ok
++refused: unpack item raw
++  call discard raw -> fail fail
++fail: return err
++end
++
++private proc append_held in state:word src:bytes backing:MpegPacketBacking pts:word dts:word align:word code?:word ok state src pts dts align err state src pts dts align code
++  locals count:word raw?:word item:MpegPacketDesc pinword:word
++  bytes.len count src
++  call reserve state count code -> space refused
++space: call allocate raw code -> allocated refused
++allocated: pack item raw
++  call append_owned state src item pts dts align code -> done refused
++done: unpack backing pinword
++  call unpin pinword -> finished finished
++finished: return ok
++refused: unpack backing pinword
++  call unpin pinword -> fail fail
++fail: return err
++end
++
++# Bound the source window before acquiring a backing that must be released.
++private proc enqueue_payload in state:word src:bytes pts:word dts:word align:word status?:word ok = status err =
++  locals raw?:word backing:MpegPacketBacking
++  call pin state raw ?
++  pack backing raw
++  call append_held state src backing pts dts align status -> queued refused
++queued: set status 1
++refused: return ok
++end
++
++proc mpegps_enqueue in state:word src:bytes pcm:word pts:word dts:word dvd:word key:word first:word previous:word status?:word ok = status err =
++  locals size:word skip:word count:word align:word
++  bytes.len size src
++  select.eq skip pcm 0 0 3
++  le skip size -> length short
++length: sub count size skip
++  eq count 0 -> done alignment
++alignment: set align 0
++  and key dvd key
++  eq key 0 -> acquire first_packet
++first_packet: eq first 1 -> iframe dated
++dated: eq pts 0x8000000000000000 -> acquire elapsed
++elapsed: call i64_elapsed_lt pts previous 36000 -> acquire iframe
++iframe: set align 1
++acquire: call enqueue_payload state src[skip,count] pts dts align status ?
++  return ok
++done: set status 0
++  return ok
++short: sub status 0 22
++  return ok
++end
++
++proc mpegps_drain in ctx:word flush:word status?:word ok = status err =
++  locals result?:word
++loop: call output ctx flush result ?
++  eq result 1 -> next done
++next: drop result
++  jump loop
++done: set status result
++  return ok
++end
++
++# Read descriptor metadata without moving the queue. Detach transfers ownership
++# only when the decode clock and the consumer agree that the node can retire.
++private foreign trusted nounwind proc peek c ff_vive_ps_peek in ctx:word index:word dts?:word size?:word buffered?:word premux?:word ok = dts size buffered premux err =
++private foreign trusted nounwind proc detach c ff_vive_ps_detach in ctx:word index:word cleanup:word token?:word ok = token err =
++private foreign trusted nounwind proc underflow c ff_vive_ps_underflow in ctx:word index:word buffered:word size:word ok = err =
++private foreign trusted nounwind proc frame_fields c ff_vive_ps_frame_fields in token:word next?:word size?:word remaining?:word ok = next size remaining err =
++
++private proc release_desc in item:MpegPacketDesc ok - err -
++  locals ptr:word
++  unpack item ptr
++  call discard ptr -> finished finished
++finished: return ok
++end
++
++proc mpegps_retire in ctx:word count:word scr:word cleanup:word ok = err =
++  locals index:word dts?:word size?:word buffered?:word premux?:word token?:word item:MpegPacketDesc
++  set index 0
++stream: lt index count -> inspect done
++inspect: call peek ctx index dts size buffered premux -> head next
++head: eq cleanup 0 -> timed remove
++timed: call i64_lt dts scr -> room skip
++room: call i64_lt buffered size -> warn linked
++linked: eq premux 0 -> remove warn
++warn: call underflow ctx index buffered size -> skip skip
++remove: call detach ctx index cleanup token ?
++  pack item token
++  call release_desc item -> consumed consumed
++consumed: drop dts
++  drop size
++  drop buffered
++  drop premux
++  jump inspect
++skip: drop dts
++  drop size
++  drop buffered
++  drop premux
++next: add index index 1
++  jump stream
++done: return ok
++end
++
++proc mpegps_frames in head:word length:word frames?:word ok = frames err =
++  locals token:word left:word count:word next?:word size?:word remaining?:word
++  set token head
++  set left length
++  set count 0
++loop: call i64_lt 0 left -> fetch done
++fetch: call frame_fields token next size remaining ?
++  eq size remaining -> whole consume
++whole: add count count 1
++consume: sub left left remaining
++  set token next
++  drop next
++  drop size
++  drop remaining
++  jump loop
++done: set frames count
++  return ok
++end
++
++proc mpegps_vcd_padding in numerator:word pts:word written:word bytes?:word ok = bytes err =
++  locals total?:word narrow?:word delta:word
++  call i64_lt 0 numerator -> timed zero
++timed: eq pts 0x8000000000000000 -> zero rescale_padding
++rescale_padding: call rescale numerator pts 3764178720000 total ?
++  sub delta total written
++  call word_sign_extend delta 32 narrow ?
++  call i64_lt narrow 0 -> zero ready
++ready: set bytes narrow
++  return ok
++zero: set bytes 0
++  return ok
++end
++
++private foreign trusted nounwind proc packet_clock c ff_vive_ps_packet_clock in token:word pts?:word dts?:word ok = pts dts err =
++private foreign trusted nounwind proc commit_cursor c ff_vive_ps_commit_cursor in stream:word token:word bytes:word partial:word ok = err =
++
++# A PES starting partway through an access unit uses the following unit's
++# timestamps. If the tail is all that remains, the sector has no timestamp.
++proc mpegps_boundary in head:word fifo:word pts?:word dts?:word trailer?:word present?:word ok = pts dts trailer present err =
++  locals next?:word size?:word remaining?:word token:word tail:word p?:word d?:word
++  call frame_fields head next size remaining ?
++  eq size remaining -> complete fragment
++complete: set tail 0
++  set token head
++  jump dated
++fragment: set tail remaining
++  eq next 0 -> last following
++following: set token next
++dated: call packet_clock token p d ?
++  set pts p
++  set dts d
++  set trailer tail
++  set present 1
++  return ok
++last: eq fifo tail ?
++  set pts 0x8000000000000000
++  set dts 0x8000000000000000
++  set trailer tail
++  set present 0
++  return ok
++end
++
++# Decoded nodes own their allocations until they retire. The mux cursor only
++# advances through that list and charges bytes to the chosen stream.
++proc mpegps_consume in stream:word head:word bytes:word ok = err =
++  locals token:word left:word next?:word size?:word remaining?:word
++  set token head
++  set left bytes
++loop: eq token 0 -> end read
++read: call frame_fields token next size remaining ?
++  le remaining left -> whole publish
++whole: sub left left remaining
++  set token next
++  drop next
++  drop size
++  drop remaining
++  jump loop
++end: eq left 0 ?
++publish: call commit_cursor stream token bytes left ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/pes.vive
+@@ -0,0 +1,102 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import headers.vive
++
++private foreign trusted nounwind proc octet c ff_vive_ps_octet in io:word value:word ok = err =
++private foreign trusted nounwind proc be16 c ff_vive_ps_be16 in io:word value:word ok = err =
++private foreign trusted nounwind proc be32 c ff_vive_ps_be32 in io:word value:word ok = err =
++private foreign trusted nounwind proc fill c ff_vive_ps_fill in io:word value:word count:word ok = err =
++
++private proc timestamp in io:word tag:word clock:word ok = err =
++  locals first?:word middle?:word last?:word
++  call timestamp_parts tag clock first middle last ?
++  call octet io first ?
++  call be16 io middle ?
++  call be16 io last ?
++  return ok
++end
++
++proc mpegps_pes in io:word version2:word id:word packet:word stuffing:word pts:word dts:word first:word header:word maximum:word frames:word trailer:word lpcm:bytes ok = err =
++  locals start:word flags:word tag:word size:word value:word pos:word
++  select.lt start id 0xc0 0xbd id
++  or start start 0x100
++  call be32 io start ?
++  call be16 io packet ?
++  eq version2 0 -> mpeg1 mpeg2
++mpeg1: call fill io 255 stuffing ?
++  eq pts 0x8000000000000000 -> empty1 time1
++empty1: call octet io 15 ?
++  jump private_stream
++time1: select.eq tag pts dts 2 3
++  call timestamp io tag pts ?
++  eq pts dts -> private_stream dts1
++dts1: call timestamp io 1 dts ?
++  jump private_stream
++mpeg2: set flags first
++  eq pts 0x8000000000000000 -> prefix timestamp_flags
++timestamp_flags: select.eq value pts dts 0x80 0xc0
++  or flags flags value
++prefix: call octet io 128 ?
++  call octet io flags ?
++  sub size header 3
++  add size size stuffing
++  call octet io size ?
++  and value flags 128
++  eq value 0 -> extension stamp2
++stamp2: select.eq tag pts dts 2 3
++  call timestamp io tag pts ?
++  eq pts dts -> extension dts2
++dts2: call timestamp io 1 dts ?
++extension: eq first 0 -> stuffing2 buffer
++buffer: call octet io 16 ?
++  and value id 0xe0
++  eq value 0xc0 -> audio video
++audio: shr value maximum 7
++  or value value 0x4000
++  jump declare
++video: shr value maximum 10
++  or value value 0x6000
++declare: call be16 io value ?
++stuffing2: call octet io 255 ?
++  call fill io 255 stuffing ?
++private_stream: lt id 0xc0 -> substream done
++substream: call octet io id ?
++  lt id 0x40 -> done codec
++codec: lt id 0xa0 -> ac3 pcm
++ac3: call octet io frames ?
++  add value trailer 1
++  call be16 io value ?
++  return ok
++pcm: call octet io 7 ?
++  call be16 io 4 ?
++  set pos 0
++pcm_header: lt pos 3 else done
++  bytes.read value lpcm pos u8 ?
++  call octet io value ?
++  add pos pos 1
++  jump pcm_header
++done: return ok
++end
++
++proc mpegps_padding in io:word size:word version2:word ok = err =
++  call be32 io 0x000001be ?
++  sub size size 6
++  call be16 io size ?
++  eq version2 0 -> marker bytes
++marker: call octet io 15 ?
++  sub size size 1
++bytes: call fill io 255 size ?
++  return ok
++end
++
++# DVD navigation packs contain one PCI and one DSI private-stream packet.
++proc mpegps_navigation in io:word ok = err =
++  call be32 io 0x1bf ?
++  call be16 io 0x03d4 ?
++  call octet io 0 ?
++  call fill io 0 979 ?
++  call be32 io 0x1bf ?
++  call be16 io 0x03fa ?
++  call octet io 1 ?
++  call fill io 0 1017 ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/rates.vive
+@@ -0,0 +1,105 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/signed_arithmetic.vive
++
++private foreign trusted nounwind proc stream_rate c ff_vive_ps_stream_rate in ctx:word i:word value?:word kind?:word ok = value kind err =
++
++# Zero means VBV was unspecified. A positive bit count has six KiB of reserve;
++# the on-wire P-STD bound is a 13-bit count of KiB.
++proc mpegps_video_buffer in bits:word size?:word requested?:word ok = size requested err =
++  locals needed:word eighth:word
++  call i64_lt bits 0 -> invalid nonnegative
++invalid: return err
++nonnegative: eq bits 0 -> default explicit
++default: set needed 235520
++  jump finish
++explicit: shr eighth bits 3
++  add needed eighth 6144
++finish: set requested needed
++  select.lt size 8387584 needed 8387584 needed
++  return ok
++end
++
++# Count specified bitrates in their signed 64-bit FFmpeg units; zero uses the
++# standard per-stream estimate. Values beyond the MPEG rate field are clipped
++# only when publishing that field. An already-full VCD needs no zero sectors.
++proc mpegps_rates in ctx:word count:word user:word sector:word vcd:word version2:word rate?:word raw_rate?:word padding?:word pack?:word system?:word ok = rate raw_rate padding pack system err =
++  locals i:word total:word audio:word video:word value?:word kind?:word combined?:word q:word rem:word effective:word raw:word numerator:word overhead:word term:word frequency:word period:word divisor:word
++  set i 0
++  set total 0
++  set audio 0
++  set video 0
++loop: lt i count -> load rates
++load: call stream_rate ctx i value kind ?
++  call i64_lt value 0 -> invalid missing
++invalid: return err
++missing: eq value 0 -> estimate add_rate
++estimate: divmod q rem 838860800 count ?
++  set value q
++add_rate: call i64_saturating_add total value combined ?
++  set total combined
++  drop combined
++  eq kind 1 -> mpa other
++mpa: call i64_saturating_add audio value combined ?
++  set audio combined
++  drop combined
++  jump next
++other: eq kind 2 -> mpv next
++mpv: call i64_saturating_add video value combined ?
++  set video combined
++  drop combined
++next: drop value
++  drop kind
++  add i i 1
++  jump loop
++rates: set effective total
++  eq user 0 -> allowance specified
++allowance: divmod q rem total 20 ?
++  call i64_saturating_add total q combined ?
++  set effective combined
++  drop combined
++  call i64_saturating_add effective 10000 combined ?
++  set effective combined
++  divmod q rem effective 400 ?
++  select.eq raw rem 0 0 1
++  add raw raw q
++  jump vcd_padding
++specified: add term user 399
++  divmod q rem term 400 ?
++  set raw q
++vcd_padding: set numerator 0
++  eq vcd 0 -> timing signal
++signal: lt effective 1394400 -> allowance_pad timing
++# A 2324-byte VCD sector carries 2279 audio or 2294 video payload bytes.
++# The channel sends 75 sectors per second at eight bits per byte.
++allowance_pad: sub term 1394400 effective
++  mul numerator term 2279
++  mul numerator numerator 2294
++  mul overhead audio 2294
++  mul overhead overhead 45
++  mul term video 2279
++  mul term term 30
++  add overhead overhead term
++  sub numerator numerator overhead
++timing: or term vcd version2
++  eq term 0 -> mpeg1 every
++mpeg1: mul divisor sector 4
++  divmod q rem effective divisor ?
++  # The corresponding system-header interval is five times this value.
++  select.lt frequency 429496729 q 429496729 q
++  select.eq frequency frequency 0 1 frequency
++  jump period
++every: set frequency 1
++period: eq version2 0 -> simple mpeg2
++mpeg2: mul period frequency 40
++  jump publish
++simple: eq vcd 0 -> ordinary disc
++disc: set period 2147483647
++  jump publish
++ordinary: mul period frequency 5
++publish: select.lt rate 4194303 raw 4194303 raw
++  set raw_rate raw
++  set padding numerator
++  set pack frequency
++  set system period
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/sector.vive
+@@ -0,0 +1,116 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/signed_divmod.vive
++import ../../../core/std/signed_arithmetic.vive
++
++# A waiting subtitle never holds up another stream. Giving up on buffer or
++# delay constraints is a second pass, after the earliest decode time advances.
++proc mpegps_rank in sector:word available:word maximum:word buffered:word flush:word subtitle:word ignore_space:word ignore_delay:word next:word dts:word scr:word max_delay:word decoding:word head_size:word decision?:word score?:word ok = decision score err =
++  locals willing:word space:word duration:word dividend:word quotient?:word remainder?:word
++  lt available sector -> wait consider
++wait: or willing flush subtitle
++  eq willing 0 -> stop consider
++stop: set decision 2
++  set score 0
++  return ok
++consider: eq available 0 -> skip space_limit
++space_limit: sub space maximum buffered
++  eq ignore_space 0 -> test_space delay
++test_space: call i64_lt space sector -> skip delay
++delay: eq ignore_delay 0 -> next_packet rank
++next_packet: eq next 0 -> rank compare
++compare: add duration max_delay 1
++  call i64_elapsed_lt dts scr duration -> rank skip
++rank: shl dividend space 10
++  call signed_divmod dividend maximum quotient remainder ?
++  set score quotient
++  eq decoding 0 -> ready underfilled
++underfilled: call i64_lt buffered head_size -> priority ready
++priority: add score score 0x10000000
++ready: set decision 1
++  return ok
++skip: set decision 0
++  set score 0
++  return ok
++end
++
++proc mpegps_next_scr in scr:word packet:word rate:word next?:word ok = next err =
++  locals amount:word divisor:word step:word remainder:word
++  mul amount packet 90000
++  mul divisor rate 50
++  divmod step remainder amount divisor ?
++  add next scr step
++  return ok
++end
++
++# Fit one PES packet to this sector, its current queued data and the previous
++# packet's tail. A timestamp names the first new access unit in this sector.
++proc mpegps_payload in total:word preliminary_pad:word available:word trailer:word version2:word first:word id:word pcm_align:word dvd_align:word pts:word dts:word packet?:word header?:word payload?:word stuffing?:word pad?:word out_pts?:word out_dts?:word ok = packet header payload stuffing pad out_pts out_dts err =
++  locals stamp:word private:word missing:word excess:word q:word rem:word
++  sub packet total 6
++  set pad preliminary_pad
++  set out_pts pts
++  set out_dts dts
++  select.eq header version2 0 0 4
++  and first first version2
++  eq first 0 -> clocks extension
++extension: add header header 3
++clocks: eq pts 0x8000000000000000 -> undated dated
++undated: select.eq stamp version2 0 1 0
++  jump measure
++dated: select.eq stamp pts dts 5 10
++measure: add header header stamp
++  set private 0
++  lt id 0xc0 -> substream base
++substream: select.lt private id 0x40 1 4
++  select.lt private id 0xa0 private 7
++base: sub payload packet header
++  sub payload payload private
++  sub stuffing payload available
++  eq pts 0x8000000000000000 -> pad_tail head
++head: call i64_lt trailer payload -> pad_tail withdraw
++withdraw: select.eq missing version2 0 4 5
++  eq pts dts -> omit two
++two: add missing missing 5
++omit: set out_pts 0x8000000000000000
++  set out_dts 0x8000000000000000
++  sub header header missing
++  eq dvd_align 0 -> reclaim fixed
++fixed: add pad pad missing
++  sub packet packet missing
++  jump account
++reclaim: add payload payload missing
++account: add stuffing stuffing missing
++  call i64_lt trailer payload -> overlap pad_tail
++overlap: sub excess payload trailer
++  add stuffing stuffing excess
++pad_tail: eq pad 0 -> trim check_pad
++check_pad: le pad 7 -> fold trim
++fold: add packet packet pad
++  add payload payload pad
++  call i64_lt stuffing 0 -> fill_pad extra_pad
++fill_pad: set stuffing pad
++  jump clear_pad
++extra_pad: add stuffing stuffing pad
++clear_pad: set pad 0
++trim: call i64_lt stuffing 0 -> none alignment
++none: set stuffing 0
++alignment: lt id 0xa0 -> padding check_private
++check_private: lt id 0xc0 -> pcm padding
++pcm: call i64_lt payload available -> align padding
++align: divmod q rem payload pcm_align -> aligned invalid
++invalid: drop packet
++  drop header
++  drop payload
++  drop stuffing
++  drop pad
++  drop out_pts
++  drop out_dts
++  return err
++aligned: add stuffing stuffing rem
++padding: le stuffing 16 -> done separate
++separate: add pad pad stuffing
++  sub packet packet stuffing
++  sub payload payload stuffing
++  set stuffing 0
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/mpegps/selection.vive
+@@ -0,0 +1,74 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import sector.vive
++import packet.vive
++
++private foreign trusted nounwind proc stream_state c ff_vive_ps_stream_state in ctx:word index:word available?:word maximum?:word buffered?:word subtitle?:word premux?:word next_dts?:word decoded?:word head_size?:word head_dts?:word ok = available maximum buffered subtitle premux next_dts decoded head_size head_dts err =
++private foreign trusted nounwind proc progress c ff_vive_ps_progress in ctx:word event:word scr:word dts:word ok = err =
++
++# Return the best eligible stream and its decode clock. When none fits, bump
++# the SCR to the first pending decode, retire its bytes and retry selection.
++# A subtitle may emit a small PES on arrival; an ordinary incomplete sector
++# prevents output until another packet or the trailer arrives.
++proc mpegps_select in ctx:word count:word sector:word flush:word current:word max_delay:word stream?:word clock?:word ok = stream clock err =
++  locals scr:word ignore_space:word ignore_delay:word i:word best:word top:word earliest:word queued:word available?:word maximum?:word buffered?:word subtitle?:word premux?:word next_dts?:word decoded?:word head_size?:word head_dts?:word decision?:word score?:word narrow?:word bump:word decode:word
++  set scr current
++  set ignore_space 0
++  set ignore_delay 0
++retry: set i 0
++  set best 0xffffffffffffffff
++  set top 0xffffffff80000000
++  set earliest 0x7fffffffffffffff
++  set queued 0
++scan: lt i count -> load choose
++load: call stream_state ctx i available maximum buffered subtitle premux next_dts decoded head_size head_dts ?
++  or queued queued premux
++  eq decoded 0 -> rank dated
++dated: call i64_lt head_dts earliest -> earlier rank
++earlier: set earliest head_dts
++rank: call mpegps_rank sector available maximum buffered flush subtitle ignore_space ignore_delay premux next_dts scr max_delay decoded head_size decision score ?
++  eq decision 2 -> wait eligible
++eligible: eq decision 0 -> next compare
++compare: call word_sign_extend score 32 narrow ?
++  call i64_lt top narrow -> priority keep
++priority: set top narrow
++  set best i
++keep: drop narrow
++next: drop available
++  drop maximum
++  drop buffered
++  drop subtitle
++  drop premux
++  drop next_dts
++  drop decoded
++  drop head_size
++  drop head_dts
++  drop decision
++  drop score
++  add i i 1
++  jump scan
++choose: eq best 0xffffffffffffffff -> none ready
++ready: set stream best
++  set clock scr
++  return ok
++none: eq earliest 0x7fffffffffffffff -> delayed advance
++advance: call progress ctx 0 scr earliest ?
++  add bump earliest 1
++  call i64_lt scr bump -> move relaxed
++move: set scr bump
++  jump retire
++relaxed: eq ignore_space 0 -> warn_space retire
++warn_space: call progress ctx 1 scr earliest ?
++  set ignore_space 1
++retire: set decode 0
++  call mpegps_retire ctx count scr decode ?
++  jump retry
++delayed: and queued queued flush
++  eq queued 0 -> wait warn_delay
++warn_delay: call progress ctx 2 scr earliest ?
++  set ignore_delay 1
++  set ignore_space 1
++  jump retry
++wait: set stream 0xffffffffffffffff
++  set clock scr
++  return ok
++end
