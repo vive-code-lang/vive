@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Recreate the documented intermediate row after the original field admission.
+proc caf_copy_row in key:bytes value:bytes row:mutbytes used?:word ok = used err =
+  locals k:word v:word n:word total:word i:word to:word octet:word
+  bytes.len k key
+  bytes.len v value
+  bytes.len n row
+  add total k v
+  eq total n ?
+  set i 0
+key_loop:
+  eq i k -> begin_value key_byte
+key_byte:
+  bytes.load octet key i ?
+  bytes.store row i octet ?
+  add i i 1
+  jump key_loop
+begin_value:
+  set i 0
+value_loop:
+  eq i v -> done value_byte
+value_byte:
+  bytes.load octet value i ?
+  add to k i
+  bytes.store row to octet ?
+  add i i 1
+  jump value_loop
+done:
+  set used total
+  return ok
+end

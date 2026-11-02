@@ -1,0 +1,126 @@
+[
+  {
+    "id": "ffmpeg-command-ffprobe-stream",
+    "source": "benchmarks/studies/ffmpeg/format_history/replay.py",
+    "title": "Standalone FFprobe streaming and whole-file buffering on raw stereo PCM",
+    "metrics": [
+      "wall_ns",
+      "peak_rss_kib",
+      "packet_rows",
+      "first_packet_before_eof"
+    ],
+    "evidence": [
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/bench.py",
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/stream_check.py",
+      "27294ac705b4e8ebaf5ce480d2c670b43c5947a2:ports/ffmpeg/probe/stream-linux.json",
+      "benchmarks/studies/ffmpeg/format_history/probe-stream-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original stock, whole-buffer and streaming products emit 4 and 1,024 exact packet records for 64 KiB and 16 MiB. Separate 1 MiB and 64 MiB packet-count commands measure Linux wait4 peak RSS. The 8 MiB live pipe withholds EOF until stock and streaming publish the first row.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_history/replay.py",
+        "probe-stream"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-amr-format",
+    "source": "02ec1af23e9de726304d218088eceb2f6ef15925:ports/ffmpeg/amr/check.py",
+    "title": "Registered AMR raw probes and complete NB/WB FFprobe packet counts",
+    "metrics": [
+      "registered_probe_ns",
+      "wall_ns",
+      "child_cpu_ns",
+      "max_rss_bytes",
+      "probe_score",
+      "packet_count",
+      "output_bytes"
+    ],
+    "evidence": [
+      "02ec1af23e9de726304d218088eceb2f6ef15925:ports/ffmpeg/amr/format.vive",
+      "02ec1af23e9de726304d218088eceb2f6ef15925:ports/ffmpeg/amr/build.py",
+      "02ec1af23e9de726304d218088eceb2f6ef15925:ports/ffmpeg/amr/check.py",
+      "benchmarks/studies/ffmpeg/format_history/original/amr_probe.c",
+      "benchmarks/studies/ffmpeg/format_history/original/amr-observations.json",
+      "benchmarks/studies/ffmpeg/format_history/amr-format-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original read_probe caller times six magic, ordinary raw and repeated-TOC inputs across stock, first scalar, selected external and embedded registrations. Fresh FFprobe commands count all 116 original narrowband and wideband packets and emit the original three-field stream JSON. Separate complete packet listings and copy remuxes qualify every registered format build.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_history/replay.py",
+        "amr-format"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-caf-variants",
+    "source": "benchmarks/studies/ffmpeg/format_history/caf.py",
+    "title": "Registered CAF file open, dictionary copy, header/trailer output and MOV channel atoms",
+    "metrics": [
+      "operation_wall_ns",
+      "operation_cpu_ns",
+      "registered_output_bytes",
+      "packet_rows"
+    ],
+    "evidence": [
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chunk_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/fixed_table_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/frame_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/cookie_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/info_copy_cost.json",
+      "7b79c014f4c5d5743b0844dd1a8b36b0f78cba7d:ports/ffmpeg/caf/chan_cost.json",
+      "d4a14b34088966e115c05068e5e1ab9b23386ee1:ports/ffmpeg/caf/mov_chan_cost.json",
+      "benchmarks/studies/ffmpeg/format_history/caf-variants-xeon.json.gz",
+      "benchmarks/studies/ffmpeg/format_history/caf_copy.vive",
+      "benchmarks/studies/ffmpeg/format_history/caf_copy.py"
+    ],
+    "cases": [],
+    "scope": "The original linked C client measures file open/close, output context setup with dictionary copy, CAF header/trailer output and MOV channel atom output. Inputs exercise padding, a fixed table, a modern ALAC cookie, long truncated metadata, AMR compressed-frame sizing and named or explicitly ordered channels. Complete registered packet listings and file remuxes qualify the arms before the internal clocks. The extra-copy arm reconstructs the published stack/heap cutoff and checked temporary row. The original first-writer timing remains archival.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_history/replay.py",
+        "caf-variants"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-command-amr-parser",
+    "source": "benchmarks/studies/ffmpeg/format_history/original/amr_parser.c",
+    "title": "Complete registered AMR parser streams across both checked state representations",
+    "metrics": [
+      "ns_per_complete_stream",
+      "parser_calls",
+      "frames",
+      "bytes",
+      "summed_duration",
+      "summed_bitrate"
+    ],
+    "evidence": [
+      "af82be0face86a1bc2c64897b4ad13039ccd408a:ports/ffmpeg/amr_parser/parser.vive",
+      "af82be0face86a1bc2c64897b4ad13039ccd408a:ports/ffmpeg/amr_parser/parser_client.c",
+      "af82be0face86a1bc2c64897b4ad13039ccd408a:ports/ffmpeg/amr_parser/check.py",
+      "4a1887ed9a0967cabea6eb7e5045ac2689d0b0ee:ports/ffmpeg/amr_parser/parser.vive",
+      "benchmarks/studies/ffmpeg/format_history/original/amr-observations.json",
+      "benchmarks/studies/ffmpeg/format_history/amr-parser-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The recovered timer creates, feeds, flushes and closes the registered parser on all eight original fragment/channel profiles. It records every consumed call, frame, byte, duration and running bitrate, with separate stock/external/embedded cohorts for the first multiple-output and selected 56-byte state forms. The conformance client compares full emitted payloads and frame offsets before timing.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/format_history/replay.py",
+        "amr-parser"
+      ]
+    }
+  }
+]
