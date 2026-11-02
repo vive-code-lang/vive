@@ -72,7 +72,7 @@ def source(role, out, compiler, packet_sources):
 
     for name in RUNTIME_HEADERS:
         (webp / name).write_bytes((out / "core/runtime" / name).read_bytes())
-    explicit_storage = "import storage" in (compiler.parents[3] / "std/bit_reader_le.vive").read_text().splitlines()
+    explicit_storage = "import storage" in (compiler.parents[3] / "std/bit_reader.vive").read_text().splitlines()
     if not explicit_storage:
         for module in webp.glob("*.vive"):
             lines = module.read_bytes().splitlines(keepends=True)
