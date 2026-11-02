@@ -1,0 +1,12 @@
+[
+  {
+    "id": "stdlib-cached-key-locality",
+    "source": "benchmarks/studies/stdlib/cached_key_locality/README.md",
+    "title": "Owning cached-key suffix sort cache and branch profiles",
+    "metrics": ["guest instructions", "data references", "simulated cache misses", "conditional and indirect branches", "simulated branch mispredictions"],
+    "evidence": ["0ed9ef172:core/bench/slice-bound-sort/stable_meter.rs", "0ed9ef172:core/bench/slice-bound-sort/order_inputs.rs", "benchmarks/studies/stdlib/cached_key_locality/history.json.gz"],
+    "scope": "Three checked cached-key sorting providers and stock Rust sort the same prepared tagged words. The default measures 4,096 words with 97 distinct keys. --full restores all 24 marked calls over both distributions and sizes. --regrade checks the 312 original simulated event fields.",
+    "requires": ["Linux, Valgrind Callgrind, Clang 18, Rust 1.88.0 and the historical Core nativeOwn issuer"],
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/cached_key_locality/run.py"]}
+  }
+]
