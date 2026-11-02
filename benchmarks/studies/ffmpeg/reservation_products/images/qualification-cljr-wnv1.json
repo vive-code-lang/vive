@@ -1,0 +1,329 @@
+{
+  "host": "Linux x86-64 Intel Xeon Platinum 8573C",
+  "observer": "Historical admissions and excluded attempts are recorded from their managed tapes. Fresh matched orders run on an ordinary CPU and grade every complete output. Their sibling jiffies are observations.",
+  "studies": {
+    "cljr-codec": {
+      "study": "ffmpeg-port-cljr-codec",
+      "original_source": "202b6375822a7ef2e8887a0c96f32628f5097e3b",
+      "source_arms": [
+        "release-stock",
+        "release-checked",
+        "git-stock",
+        "git-checked"
+      ],
+      "jobs": [
+        "decode-resident",
+        "decode-file",
+        "decode-pipe",
+        "encode0-resident",
+        "encode0-file",
+        "encode0-pipe",
+        "encode1-resident",
+        "encode1-file",
+        "encode1-pipe",
+        "encode2-resident",
+        "encode2-file",
+        "encode2-pipe"
+      ],
+      "original_attempts": 188,
+      "original_excluded_attempts": 44,
+      "original_accepted_groups": 144,
+      "source_groups": 144,
+      "restored_groups": 144,
+      "native_children_per_schedule": 480,
+      "all_original_attempt_children": 640,
+      "matched_accepted_group_order": true,
+      "matched_issued_c_units": 7,
+      "source_schedule_median_ratios": {
+        "release/decode/file": {
+          "checked/stock": 0.8315579484549662
+        },
+        "release/decode/pipe": {
+          "checked/stock": 0.8146272393256794
+        },
+        "release/decode/resident": {
+          "checked/stock": 0.41599248435194836
+        },
+        "release/encode0/file": {
+          "checked/stock": 0.8738749426918072
+        },
+        "release/encode0/pipe": {
+          "checked/stock": 0.9747874861887398
+        },
+        "release/encode0/resident": {
+          "checked/stock": 0.7620076255229378
+        },
+        "release/encode1/file": {
+          "checked/stock": 0.8739015491534128
+        },
+        "release/encode1/pipe": {
+          "checked/stock": 1.002704051825543
+        },
+        "release/encode1/resident": {
+          "checked/stock": 0.8043554928613101
+        },
+        "release/encode2/file": {
+          "checked/stock": 0.9059023189806059
+        },
+        "release/encode2/pipe": {
+          "checked/stock": 0.9174305202746704
+        },
+        "release/encode2/resident": {
+          "checked/stock": 0.8859328607183383
+        },
+        "git/decode/file": {
+          "checked/stock": 0.7717576364037586
+        },
+        "git/decode/pipe": {
+          "checked/stock": 0.7894160409787447
+        },
+        "git/decode/resident": {
+          "checked/stock": 0.4922072542770561
+        },
+        "git/encode0/file": {
+          "checked/stock": 0.9185704330821431
+        },
+        "git/encode0/pipe": {
+          "checked/stock": 0.8827188564901236
+        },
+        "git/encode0/resident": {
+          "checked/stock": 0.8206978901604038
+        },
+        "git/encode1/file": {
+          "checked/stock": 0.9048278641666131
+        },
+        "git/encode1/pipe": {
+          "checked/stock": 1.0143270088643097
+        },
+        "git/encode1/resident": {
+          "checked/stock": 0.8129637038256445
+        },
+        "git/encode2/file": {
+          "checked/stock": 0.9033451311800502
+        },
+        "git/encode2/pipe": {
+          "checked/stock": 0.9549120696693112
+        },
+        "git/encode2/resident": {
+          "checked/stock": 0.7781786623802577
+        }
+      },
+      "restored_schedule_median_ratios": {
+        "release/decode/file": {
+          "checked/stock": 0.8203297903979672
+        },
+        "release/decode/pipe": {
+          "checked/stock": 0.8154651724324389
+        },
+        "release/decode/resident": {
+          "checked/stock": 0.45483880595787385
+        },
+        "release/encode0/file": {
+          "checked/stock": 0.9348359477025064
+        },
+        "release/encode0/pipe": {
+          "checked/stock": 0.9262181553162322
+        },
+        "release/encode0/resident": {
+          "checked/stock": 0.6710704473865883
+        },
+        "release/encode1/file": {
+          "checked/stock": 0.9193881698631556
+        },
+        "release/encode1/pipe": {
+          "checked/stock": 0.951913134262746
+        },
+        "release/encode1/resident": {
+          "checked/stock": 0.8558686719114721
+        },
+        "release/encode2/file": {
+          "checked/stock": 0.9431348511979535
+        },
+        "release/encode2/pipe": {
+          "checked/stock": 0.9677351200514794
+        },
+        "release/encode2/resident": {
+          "checked/stock": 0.9429863797858478
+        },
+        "git/decode/file": {
+          "checked/stock": 0.8182153005354074
+        },
+        "git/decode/pipe": {
+          "checked/stock": 0.9547369305410289
+        },
+        "git/decode/resident": {
+          "checked/stock": 0.4865963542886345
+        },
+        "git/encode0/file": {
+          "checked/stock": 0.8765622123448094
+        },
+        "git/encode0/pipe": {
+          "checked/stock": 0.8942946823883551
+        },
+        "git/encode0/resident": {
+          "checked/stock": 0.7213900657941713
+        },
+        "git/encode1/file": {
+          "checked/stock": 0.9144480736980203
+        },
+        "git/encode1/pipe": {
+          "checked/stock": 0.9636743580273275
+        },
+        "git/encode1/resident": {
+          "checked/stock": 0.8002094604777623
+        },
+        "git/encode2/file": {
+          "checked/stock": 0.9541856085066548
+        },
+        "git/encode2/pipe": {
+          "checked/stock": 0.9018303072754017
+        },
+        "git/encode2/resident": {
+          "checked/stock": 0.7087383250033688
+        }
+      },
+      "numeric_evidence": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/cljr-codec.json.gz"
+    },
+    "wnv1-readers": {
+      "study": "ffmpeg-port-wnv1-readers",
+      "original_source": "20a193b71de8736904f011e374fe258f0c704330",
+      "source_arms": [
+        "release-stock",
+        "release-individual",
+        "release-grouped",
+        "git-stock",
+        "git-individual",
+        "git-grouped"
+      ],
+      "jobs": [
+        "movie-resident",
+        "movie-file",
+        "movie-pipe"
+      ],
+      "original_attempts": 87,
+      "original_excluded_attempts": 15,
+      "original_accepted_groups": 72,
+      "source_groups": 72,
+      "restored_groups": 72,
+      "native_children_per_schedule": 432,
+      "all_original_attempt_children": 520,
+      "matched_accepted_group_order": true,
+      "matched_issued_c_units": 17,
+      "source_schedule_median_ratios": {
+        "release/movie/resident": {
+          "individual/stock": 1.6817375885194097,
+          "grouped/stock": 0.850038118666766
+        },
+        "release/movie/file": {
+          "individual/stock": 1.5475443157592923,
+          "grouped/stock": 0.9450959708880939
+        },
+        "release/movie/pipe": {
+          "individual/stock": 1.506588012787196,
+          "grouped/stock": 0.9449268932737525
+        },
+        "git/movie/resident": {
+          "individual/stock": 1.7872539996839456,
+          "grouped/stock": 0.9058285795193275
+        },
+        "git/movie/file": {
+          "individual/stock": 1.5012148264170309,
+          "grouped/stock": 0.9454507875315536
+        },
+        "git/movie/pipe": {
+          "individual/stock": 1.5565728407631694,
+          "grouped/stock": 0.9538515016074948
+        }
+      },
+      "restored_schedule_median_ratios": {
+        "release/movie/resident": {
+          "individual/stock": 1.2241150560514011,
+          "grouped/stock": 0.6762945605217469
+        },
+        "release/movie/file": {
+          "individual/stock": 1.176931619092915,
+          "grouped/stock": 0.7894261764493268
+        },
+        "release/movie/pipe": {
+          "individual/stock": 1.1692245520051774,
+          "grouped/stock": 0.797933625105951
+        },
+        "git/movie/resident": {
+          "individual/stock": 1.259890324096209,
+          "grouped/stock": 0.681467907313192
+        },
+        "git/movie/file": {
+          "individual/stock": 1.182897978938282,
+          "grouped/stock": 0.7958560265857355
+        },
+        "git/movie/pipe": {
+          "individual/stock": 1.1757077392489932,
+          "grouped/stock": 0.7879596345349167
+        }
+      },
+      "numeric_evidence": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/wnv1-readers.json.gz"
+    },
+    "wnv1-stripped": {
+      "study": "ffmpeg-port-wnv1-stripped",
+      "original_source": "20a193b71de8736904f011e374fe258f0c704330",
+      "source_arms": [
+        "release-stock",
+        "release-individual",
+        "release-grouped",
+        "git-stock",
+        "git-individual",
+        "git-grouped"
+      ],
+      "jobs": [
+        "movie-file",
+        "movie-pipe"
+      ],
+      "original_attempts": 58,
+      "original_excluded_attempts": 10,
+      "original_accepted_groups": 48,
+      "source_groups": 48,
+      "restored_groups": 48,
+      "native_children_per_schedule": 288,
+      "all_original_attempt_children": 348,
+      "matched_accepted_group_order": true,
+      "matched_issued_c_units": 17,
+      "source_schedule_median_ratios": {
+        "release/movie/file": {
+          "individual/stock": 1.1621250543240653,
+          "grouped/stock": 0.7852316328636848
+        },
+        "release/movie/pipe": {
+          "individual/stock": 1.1962803965396986,
+          "grouped/stock": 0.8071448441906302
+        },
+        "git/movie/file": {
+          "individual/stock": 1.196434771688418,
+          "grouped/stock": 0.7871084235306263
+        },
+        "git/movie/pipe": {
+          "individual/stock": 1.1752881145416652,
+          "grouped/stock": 0.7882942992519402
+        }
+      },
+      "restored_schedule_median_ratios": {
+        "release/movie/file": {
+          "individual/stock": 1.1698272104311713,
+          "grouped/stock": 0.797426080892415
+        },
+        "release/movie/pipe": {
+          "individual/stock": 1.1703716295381796,
+          "grouped/stock": 0.7958766519708573
+        },
+        "git/movie/file": {
+          "individual/stock": 1.185575785014131,
+          "grouped/stock": 0.786721440985436
+        },
+        "git/movie/pipe": {
+          "individual/stock": 1.179795475728938,
+          "grouped/stock": 0.7944741361205101
+        }
+      },
+      "numeric_evidence": "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/wnv1-stripped.json.gz"
+    }
+  }
+}
