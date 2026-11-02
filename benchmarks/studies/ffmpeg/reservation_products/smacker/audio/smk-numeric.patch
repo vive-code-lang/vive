@@ -1,0 +1,174 @@
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -42,31 +42,11 @@
+   return ok
+ end
+ 
+-# Clamp a signed word to inclusive bounds. Reversed bounds return err.
+-proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+-  locals low:word high:word key:word
+-  xor low lower 0x8000000000000000
+-  xor high upper 0x8000000000000000
+-  le low high ?
+-  xor key value 0x8000000000000000
+-  select.lt out high key upper value
+-  xor key out 0x8000000000000000
+-  select.lt out key low lower out
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
+   return ok
+ end
+-
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
+-end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/build.py
+@@ -0,0 +1,17 @@
++"""Build the checked Smacker audio table and predictor-seed decisions."""
++
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'trees.vive': ('smacker_audio_tables', 'smacker_audio_uses_vlc', 'smacker_audio_seeds_fit')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_audio_trees_vive.h', 'VIVE_SMACKER_AUDIO_TREES_LOCAL',
++                                component='smacker_audio_trees')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/ffmpeg.patch
+@@ -0,0 +1,54 @@
++--- a/configure
+++++ b/configure
++@@ -241,1 +241,2 @@
+++  --enable-libvive-smacker-audio-trees plan checked Smacker audio codebooks [no]
++   --enable-libgme          enable Game Music Emu via libgme [no]
++@@ -2013,1 +2014,2 @@
+++    libvive_smacker_audio_trees
++     liblensfun
++@@ -7245,1 +7247,3 @@
+++enabled libvive_smacker_audio_trees && { require libvive_smacker_audio_trees smacker_audio_trees_vive.h "vive_smacker_audio_tables vive_smacker_audio_uses_vlc vive_smacker_audio_seeds_fit" -lvive_smacker_audio_trees;
+++                                         avcodec_extralibs="$avcodec_extralibs libvive_smacker_audio_trees_extralibs"; }
++ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -36,2 +36,6 @@
++ #include "avcodec.h"
+++
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_TREES
+++#include "smacker_audio_trees_adapter.h"
+++#endif
++ 
++@@ -601,2 +605,3 @@
++     int i, res, ret;
+++    uint64_t tree_count;
++     int unp_size;
++@@ -645,3 +650,11 @@
++     // Initialize
++-    for(i = 0; i < (1 << (bits + stereo)); i++) {
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_TREES
+++    if (!vive_smacker_audio_tables(stereo, bits, &tree_count)) {
+++        ret = AVERROR_INVALIDDATA;
+++        goto error;
+++    }
+++#else
+++    tree_count = 1 << (bits + stereo);
+++#endif
+++    for (i = 0; i < (int)tree_count; i++) {
++         HuffContext h;
++@@ -652,3 +665,7 @@
++         skip_bits1(&gb);
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_TREES
+++        if (vive_smacker_audio_uses_vlc(h.current)) {
+++#else
++         if (h.current > 1) {
+++#endif
++             ret = ff_vlc_init_from_lengths(&vlc[i], SMKTREE_BITS, h.current,
++@@ -664,3 +681,7 @@
++     }
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_TREES
+++    if (!vive_smacker_audio_seeds_fit(get_bits_left(&gb), tree_count)) {
+++#else
++     if (get_bits_left(&gb) < (stereo+1) * (bits+1) * 8) {
+++#endif
++         ret = AVERROR_INVALIDDATA;
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_adapter.h
+@@ -0,0 +1,6 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_AUDIO_TREES_LOCAL
++#include VIVE_SMACKER_AUDIO_TREES_LOCAL
++#else
++#include "smacker_audio_trees_vive.h"
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_vive.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_AUDIO_TREES_H
++#define VIVE_SMACKER_AUDIO_TREES_H
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_audio_tables(uint64_t stereo, uint64_t wide, uint64_t *tables);
++bool vive_smacker_audio_uses_vlc(uint64_t leaves);
++bool vive_smacker_audio_seeds_fit(uint64_t remaining, uint64_t tables);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/trees.vive
+@@ -0,0 +1,30 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/signed_arithmetic.vive
++
++# Smacker sends one byte tree per channel and byte of a sample.
++proc smacker_audio_tables in stereo:word wide:word tables?:word ok = tables err =
++  le stereo 1 ?
++  le wide 1 ?
++  add tables stereo wide
++  shl tables 1 tables
++  return ok
++end
++
++# A singleton is stored as a byte. Longer alphabets use FFmpeg's VLC builder.
++proc smacker_audio_uses_vlc in leaves:word ok = err =
++  call i64_lt 1 leaves ?
++  return ok
++end
++
++# FFmpeg's bit reader reports a signed remainder after a malformed tree.
++proc smacker_audio_seeds_fit in remaining:word tables:word ok = err =
++  locals needed:word
++  le 1 tables ?
++  le tables 4 ?
++  shl needed tables 3
++  call i64_lt remaining needed -> short ready
++short:
++  return err
++ready:
++  return ok
++end

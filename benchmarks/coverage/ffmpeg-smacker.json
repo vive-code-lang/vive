@@ -1,0 +1,32 @@
+[
+  {
+    "id": "ffmpeg-port-smacker-audio",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/smacker/audio/study.json",
+    "title": "Registered Smacker mono and stereo audio decode",
+    "metrics": [
+      "guest_instructions",
+      "guest_instructions_per_unit",
+      "service_calls",
+      "service_guest_instructions",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/audio/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/audio/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/audio/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/audio/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/smacker/audio/predictor-intervention.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/source-rebuild-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Decode one frame or each complete original film into PCM. Count smka_decode_frame, compare the numeric and complete codebook stages, and separately replace the checked 8-bit and 16-bit predictors with their C routines.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "smacker-audio"
+      ]
+    }
+  }
+]

@@ -1,0 +1,225 @@
+{
+  "id": "smacker-audio",
+  "title": "Registered Smacker audio decoder",
+  "scope": "Count smka_decode_frame on a bounded first output frame or either complete original mono/stereo film, verifying every PCM byte.",
+  "upstream": "FFmpeg n8.1.1",
+  "arms": {
+    "stock": "stock/ffmpeg_g",
+    "previous": "previous/ffmpeg_g",
+    "checked": "checked/ffmpeg_g",
+    "native-predictors": "native-predictors/ffmpeg_g"
+  },
+  "default_jobs": [
+    "wetlogo-first"
+  ],
+  "default_counters": [
+    "wetlogo-first"
+  ],
+  "sources": {
+    "smk-framing": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "af7e70033c5692ee11a5434b38dab31cecee8748",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader_le.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/byte_layouts.vive",
+        "core/std/byte_ranges.vive",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/smacker/audio16/audio16.vive",
+        "ports/ffmpeg/smacker/audio16/build.py",
+        "ports/ffmpeg/smacker/audio16/ffmpeg.patch",
+        "ports/ffmpeg/smacker/audio16/smacker_audio16_adapter.h",
+        "ports/ffmpeg/smacker/audio16/smacker_audio16_vive.h",
+        "ports/ffmpeg/smacker/audio8/audio8.vive",
+        "ports/ffmpeg/smacker/audio8/build.py",
+        "ports/ffmpeg/smacker/audio8/ffmpeg.patch",
+        "ports/ffmpeg/smacker/audio8/smacker_audio8_adapter.h",
+        "ports/ffmpeg/smacker/audio8/smacker_audio8_vive.h",
+        "ports/ffmpeg/smacker/audio_header/build.py",
+        "ports/ffmpeg/smacker/audio_header/ffmpeg.patch",
+        "ports/ffmpeg/smacker/audio_header/header.vive",
+        "ports/ffmpeg/smacker/audio_header/smacker_audio_header_adapter.h",
+        "ports/ffmpeg/smacker/audio_header/smacker_audio_header_vive.h",
+        "ports/ffmpeg/smacker/audio_trees/build.py",
+        "ports/ffmpeg/smacker/audio_trees/ffmpeg.patch",
+        "ports/ffmpeg/smacker/audio_trees/framing.vive",
+        "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_adapter.h",
+        "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_check.h",
+        "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_vive.h",
+        "ports/ffmpeg/smacker/audio_trees/trees.vive",
+        "ports/ffmpeg/smacker/bigtree/bigtree.vive",
+        "ports/ffmpeg/smacker/bigtree/build.py",
+        "ports/ffmpeg/smacker/bigtree/ffmpeg.patch",
+        "ports/ffmpeg/smacker/bigtree/smacker_bigtree_adapter.h",
+        "ports/ffmpeg/smacker/bigtree/smacker_bigtree_check.h",
+        "ports/ffmpeg/smacker/bigtree/smacker_bigtree_vive.h",
+        "ports/ffmpeg/smacker/fill/build.py",
+        "ports/ffmpeg/smacker/fill/ffmpeg.patch",
+        "ports/ffmpeg/smacker/fill/fill.vive",
+        "ports/ffmpeg/smacker/fill/smacker_fill_adapter.h",
+        "ports/ffmpeg/smacker/fill/smacker_fill_vive.h",
+        "ports/ffmpeg/smacker/four/build.py",
+        "ports/ffmpeg/smacker/four/ffmpeg.patch",
+        "ports/ffmpeg/smacker/four/four.vive",
+        "ports/ffmpeg/smacker/four/smacker_four_adapter.h",
+        "ports/ffmpeg/smacker/four/smacker_four_vive.h",
+        "ports/ffmpeg/smacker/full/build.py",
+        "ports/ffmpeg/smacker/full/ffmpeg.patch",
+        "ports/ffmpeg/smacker/full/full.vive",
+        "ports/ffmpeg/smacker/full/smacker_full_adapter.h",
+        "ports/ffmpeg/smacker/full/smacker_full_vive.h",
+        "ports/ffmpeg/smacker/header_fields/build.py",
+        "ports/ffmpeg/smacker/header_fields/ffmpeg.patch",
+        "ports/ffmpeg/smacker/header_fields/header.vive",
+        "ports/ffmpeg/smacker/header_fields/smacker_header_fields_adapter.h",
+        "ports/ffmpeg/smacker/header_fields/smacker_header_fields_vive.h",
+        "ports/ffmpeg/smacker/local_tree/build.py",
+        "ports/ffmpeg/smacker/local_tree/ffmpeg.patch",
+        "ports/ffmpeg/smacker/local_tree/smacker_local_tree_adapter.h",
+        "ports/ffmpeg/smacker/local_tree/smacker_local_tree_vive.h",
+        "ports/ffmpeg/smacker/local_tree/tree.vive",
+        "ports/ffmpeg/smacker/mono/build.py",
+        "ports/ffmpeg/smacker/mono/ffmpeg.patch",
+        "ports/ffmpeg/smacker/mono/mono.vive",
+        "ports/ffmpeg/smacker/mono/smacker_mono_adapter.h",
+        "ports/ffmpeg/smacker/mono/smacker_mono_vive.h",
+        "ports/ffmpeg/smacker/outer_header/build.py",
+        "ports/ffmpeg/smacker/outer_header/ffmpeg.patch",
+        "ports/ffmpeg/smacker/outer_header/outer.vive",
+        "ports/ffmpeg/smacker/outer_header/smacker_outer_header_adapter.h",
+        "ports/ffmpeg/smacker/outer_header/smacker_outer_header_vive.h",
+        "ports/ffmpeg/smacker/palette/build.py",
+        "ports/ffmpeg/smacker/palette/ffmpeg.patch",
+        "ports/ffmpeg/smacker/palette/palette.vive",
+        "ports/ffmpeg/smacker/palette/smacker_palette_adapter.h",
+        "ports/ffmpeg/smacker/palette/smacker_palette_vive.h",
+        "ports/ffmpeg/smacker/recode/build.py",
+        "ports/ffmpeg/smacker/recode/ffmpeg.patch",
+        "ports/ffmpeg/smacker/recode/lookup.vive",
+        "ports/ffmpeg/smacker/recode/smacker_recode_adapter.h",
+        "ports/ffmpeg/smacker/recode/smacker_recode_vive.h",
+        "ports/ffmpeg/smacker/runs/build.py",
+        "ports/ffmpeg/smacker/runs/ffmpeg.patch",
+        "ports/ffmpeg/smacker/runs/runs.vive",
+        "ports/ffmpeg/smacker/runs/smacker_runs_adapter.h",
+        "ports/ffmpeg/smacker/runs/smacker_runs_vive.h"
+      ],
+      "patches": [
+        "../../sources/r31-runtime.patch",
+        "smk-framing.patch"
+      ]
+    },
+    "smk-numeric": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "cc96ca63a91657a75a27726a5e10d5d18ae78668",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/smacker/audio_trees/build.py",
+        "ports/ffmpeg/smacker/audio_trees/ffmpeg.patch",
+        "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_adapter.h",
+        "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_vive.h",
+        "ports/ffmpeg/smacker/audio_trees/trees.vive"
+      ],
+      "patches": [
+        "../../sources/r31-runtime.patch",
+        "smk-numeric.patch"
+      ]
+    },
+    "compiler": {
+      "issuer": "7d8a0f66"
+    }
+  },
+  "registration": {
+    "sdk": "smacker",
+    "component": "libavcodec/smacker",
+    "program": "ffmpeg",
+    "stages": {
+      "stock": {
+        "patches": [],
+        "providers": []
+      },
+      "previous": {
+        "patches": [
+          "previous-registration.patch"
+        ],
+        "providers": [
+          "smk-numeric-audio_trees",
+          "smk-framing-audio16",
+          "smk-framing-audio8",
+          "smk-framing-audio_header",
+          "smk-framing-bigtree",
+          "smk-framing-fill",
+          "smk-framing-four",
+          "smk-framing-full",
+          "smk-framing-header_fields",
+          "smk-framing-local_tree",
+          "smk-framing-mono",
+          "smk-framing-outer_header",
+          "smk-framing-palette",
+          "smk-framing-recode",
+          "smk-framing-runs"
+        ]
+      },
+      "checked": {
+        "patches": [
+          "checked-registration.patch"
+        ],
+        "providers": [
+          "smk-framing-audio_trees",
+          "smk-framing-audio16",
+          "smk-framing-audio8",
+          "smk-framing-audio_header",
+          "smk-framing-bigtree",
+          "smk-framing-fill",
+          "smk-framing-four",
+          "smk-framing-full",
+          "smk-framing-header_fields",
+          "smk-framing-local_tree",
+          "smk-framing-mono",
+          "smk-framing-outer_header",
+          "smk-framing-palette",
+          "smk-framing-recode",
+          "smk-framing-runs"
+        ]
+      },
+      "native-predictors": {
+        "patches": [
+          "checked-registration.patch"
+        ],
+        "providers": [
+          "smk-framing-audio_trees",
+          "smk-framing-audio_header",
+          "smk-framing-bigtree",
+          "smk-framing-fill",
+          "smk-framing-four",
+          "smk-framing-full",
+          "smk-framing-header_fields",
+          "smk-framing-local_tree",
+          "smk-framing-mono",
+          "smk-framing-outer_header",
+          "smk-framing-palette",
+          "smk-framing-recode",
+          "smk-framing-runs"
+        ]
+      }
+    }
+  },
+  "compiler": "compiler"
+}

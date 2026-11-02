@@ -1,0 +1,3194 @@
+--- a/core/std/byte_copy.vive
++++ b/core/std/byte_copy.vive
+@@ -23,10 +23,3 @@
+   call byte_copy_bulk src dst count ?
+   return ok
+ end
+-
+-# Copy the same prefix when the caller only needs success or refusal.
+-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
+-  locals copied?:word
+-  call byte_copy src dst copied ?
+-  return ok
+-end
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -80,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/byte_ranges.vive
++++ b/core/std/byte_ranges.vive
+@@ -1,14 +1,4 @@
+ import byte_copy.vive
+-
+-# Calculate a byte length for positive-width elements without overflowing
+-# the caller's buffer size or the limit imposed by its native API.
+-proc byte_extent in count:word width:word limit:word size?:word ok = size err =
+-  locals max:word remainder:word
+-  divmod max remainder limit width ?
+-  le count max ?
+-  mul size count width
+-  return ok
+-end
+ 
+ # The parent call split the same buffer at a shared boundary. The two
+ # disjoint windows can use the normal checked bulk-copy implementation.
+@@ -118,21 +108,3 @@
+ invalid:
+   return err
+ end
+-
+-# Fill a view by repeating its initialized prefix, including a final partial copy.
+-proc byte_repeat_prefix in data:mutbytes prefix:word ok = err =
+-  locals size:word filled:word count:word
+-  bytes.len size data
+-  le prefix size ?
+-  eq size 0 -> done start
+-start: lt 0 prefix ?
+-  set filled prefix
+-loop: lt filled size else done
+-  sub count size filled
+-  le count filled -> copy double
+-double: set count filled
+-copy: call byte_move data 0 filled count ?
+-  add filled filled count
+-  jump loop
+-done: return ok
+-end
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -42,31 +42,11 @@
+   return ok
+ end
+ 
+-# Clamp a signed word to inclusive bounds. Reversed bounds return err.
+-proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+-  locals low:word high:word key:word
+-  xor low lower 0x8000000000000000
+-  xor high upper 0x8000000000000000
+-  le low high ?
+-  xor key value 0x8000000000000000
+-  select.lt out high key upper value
+-  xor key out 0x8000000000000000
+-  select.lt out key low lower out
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
+   return ok
+ end
+-
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
+-  return ok
+-exact: set out value
+-  return ok
+-end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio16/audio16.vive
+@@ -0,0 +1,43 @@
++import ../../../../core/std/byte_io.vive
++
++# Deltas are little-endian Huffman values. Native AVFrames hold signed samples in host order.
++proc smacker_audio16_apply in packet:bytes deltas:bytes pcm:mutbytes repeat:word stereo:word first:word big:word left:word right:word next_left?:word next_right?:word ok = next_left next_right err =
++  locals out:word n:word mask:word want:word pos:word index:word channel:word delta:word sample:word
++  bytes.len out pcm
++  and mask out 1
++  eq mask 0 ?
++  le stereo 1 ?
++  le first stereo ?
++  le repeat 1 ?
++  bytes.len n deltas
++  eq repeat 0 -> varying repeated
++varying: le out n ?
++  jump start
++repeated: add want stereo 1
++  shl want want 1
++  le want n ?
++start: set pos 0
++  set channel first
++loop: lt pos out -> choose done
++choose: eq repeat 0 -> linear cyclic
++linear: set index pos
++  jump symbol
++cyclic: shl index channel 1
++symbol: bytes.read delta deltas index u16le ?
++  eq channel 0 -> lhs rhs
++lhs: add left left delta
++  and left left 65535
++  sext sample left 16
++  jump emit
++rhs: add right right delta
++  and right right 65535
++  sext sample right 16
++emit: call write_i16_order pcm pos sample big ?
++  add pos pos 2
++  xor channel channel stereo
++  jump loop
++done: set next_left left
++  set next_right right
++  return ok
++end
++
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio16/build.py
+@@ -0,0 +1,17 @@
++"""Build the optional Smacker signed-16 predictor for the original audio FFCodec."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {"audio16.vive": ("smacker_audio16_apply",)}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
++                                "smacker_audio16_vive.h", "VIVE_SMACKER_AUDIO16_LOCAL",
++                                component="smacker_audio16")
++
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio16/ffmpeg.patch
+@@ -0,0 +1,45 @@
++--- a/configure
+++++ b/configure
++@@ -318,2 +318,3 @@
+++  --enable-libvive-smacker-audio16 use checked signed16 Smacker samples [no]
++   --enable-libxml2         enable XML parsing using the C library libxml2, needed
++                            for dash and imf demuxing support [no]
++@@ -2021,2 +2022,3 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_audio16"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++     libsmbclient
++@@ -7327,2 +7329,4 @@
+++enabled libvive_smacker_audio16 && { require libvive_smacker_audio16 smacker_audio16_vive.h vive_smacker_audio16_apply -lvive_smacker_audio16;
+++                                    avcodec_extralibs="$avcodec_extralibs libvive_smacker_audio16_extralibs"; }
++ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
++                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -572,4 +572,8 @@
++ 
++ 
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO16
+++#include "smacker_audio16_adapter.h"
+++#endif
+++
++ static av_cold int smka_decode_init(AVCodecContext *avctx)
++ {
++@@ -675,4 +679,10 @@
++     /* this codec relies on wraparound instead of clipping audio */
++     if(bits) { //decode 16-bit data
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO16
+++        ret = smacker_audio16_decode(frame, (uint8_t *)samples, avpkt, &gb, vlc, values, unp_size / 2, stereo);
+++        if (ret < 0)
+++            goto error;
+++        goto audio16_done;
+++#endif
++         for(i = stereo; i >= 0; i--)
++             pred[i] = av_bswap16(get_bits(&gb, 16));
++@@ -738,4 +748,7 @@
++     }
++ 
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO16
+++audio16_done:
+++#endif
++     *got_frame_ptr = 1;
++     ret = buf_size;
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio16/smacker_audio16_adapter.h
+@@ -0,0 +1,89 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_AUDIO16_LOCAL
++#include VIVE_SMACKER_AUDIO16_LOCAL
++#else
++#include "smacker_audio16_vive.h"
++#endif
++
++#include "libavutil/buffer_internal.h"
++
++typedef struct SmackerAudio16 {
++    const uint8_t *packet;
++    uint8_t *pcm;
++    size_t readable, capacity, used;
++    uint64_t left, right;
++    unsigned stereo;
++} SmackerAudio16;
++
++static int smacker_audio16_apply(SmackerAudio16 *out, const uint8_t *deltas, size_t count, int repeat)
++{
++    size_t extent = repeat ? (out->stereo + 1) * 2 : count * 2;
++    if (!vive_smacker_audio16_apply(out->packet, out->readable, deltas, extent,
++                                   out->pcm + out->used, count * 2, repeat, out->stereo,
++                                   (out->used / 2) & out->stereo, HAVE_BIGENDIAN,
++                                   out->left, out->right, &out->left, &out->right))
++        return 0;
++    out->used += count * 2;
++    return 1;
++}
++
++static int smacker_audio16_flush(SmackerAudio16 *out, const uint8_t *deltas, size_t count, int repeat)
++{
++    size_t words = FFMIN(count, (out->capacity - out->used) / 2);
++    if (words && !smacker_audio16_apply(out, deltas, words, repeat))
++        for (size_t i = 0; i < words; i++)
++            if (!smacker_audio16_apply(out, deltas + (repeat ? 0 : 2*i), 1, repeat))
++                return AVERROR_INVALIDDATA;
++    return words == count ? 0 : AVERROR_INVALIDDATA;
++}
++
++static int smacker_audio16_decode(AVFrame *frame, uint8_t *pcm, const AVPacket *packet, GetBitContext *gb,
++                                 const VLC *vlc, const uint8_t *values, int words, int stereo)
++{
++    AVBufferRef *owner = av_frame_get_plane_buffer(frame, 0);
++    SmackerAudio16 out = { .packet = packet->data, .readable = packet->size, .stereo = stereo };
++    if (!owner || (owner->buffer->flags & AV_BUFFER_FLAG_READONLY))
++        return AVERROR_INVALIDDATA;
++    uintptr_t at = (uintptr_t)pcm - (uintptr_t)owner->data;
++    if (at > owner->size)
++        return AVERROR_INVALIDDATA;
++    out.pcm = pcm;
++    out.capacity = owner->size - at;
++    if (packet->buf) {
++        uintptr_t base = (uintptr_t)packet->data - (uintptr_t)packet->buf->data;
++        if (base > packet->buf->size || out.readable > packet->buf->size - base)
++            return AVERROR_INVALIDDATA;
++        out.readable = FFMIN(packet->buf->size - base, out.readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++
++    uint8_t deltas[128];
++    int channels = stereo + 1;
++    int ret;
++    for (int ch = stereo; ch >= 0; --ch)
++        AV_WL16(deltas + 2 * ch, av_bswap16(get_bits(gb, 16)));
++    if ((ret = smacker_audio16_flush(&out, deltas, channels, 0)) < 0 || words <= channels)
++        return ret;
++
++    if (!(vlc[0].table || vlc[1].table || vlc[2*stereo].table || vlc[2*stereo+1].table))
++        return smacker_audio16_flush(&out, values, words - channels, 1);
++
++    unsigned pending = 0;
++    for (int i = channels; i < words; i++) {
++        unsigned lane = 2 * (i & stereo);
++        if (get_bits_left(gb) < 0) {
++            smacker_audio16_flush(&out, deltas, pending, 0);
++            return AVERROR_INVALIDDATA;
++        }
++        unsigned low = vlc[lane].table ? get_vlc2(gb, vlc[lane].table, SMKTREE_BITS, 3) : values[lane];
++        ++lane;
++        unsigned high = vlc[lane].table ? get_vlc2(gb, vlc[lane].table, SMKTREE_BITS, 3) : values[lane];
++        AV_WL16(deltas + 2*pending, low | (high << 8));
++        if (++pending == sizeof(deltas)/2) {
++            if ((ret = smacker_audio16_flush(&out, deltas, pending, 0)) < 0)
++                return ret;
++            pending = 0;
++        }
++    }
++    return smacker_audio16_flush(&out, deltas, pending, 0);
++}
++
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio16/smacker_audio16_vive.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_AUDIO16_H
++#define VIVE_SMACKER_AUDIO16_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_audio16_apply(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                                uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                                uint64_t *, uint64_t *);
++#endif
++#endif
++
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio8/audio8.vive
+@@ -0,0 +1,31 @@
++import storage
++
++# The packet remains borrowed while the active PCM region is written.
++# Each channel is reconstructed modulo 256, including a batch beginning on the right.
++proc smacker_audio8_apply in packet:bytes deltas:bytes pcm:mutbytes stereo:word first:word left:word right:word next_left?:word next_right?:word ok = next_left next_right err =
++  locals count:word room:word i:word channel:word delta:word sample:word
++  bytes.len count deltas
++  bytes.len room pcm
++  le count room ?
++  le stereo 1 ?
++  le first stereo ?
++  set channel first
++  set i 0
++loop: lt i count -> symbol done
++symbol: bytes.read delta deltas i u8 ?
++  eq channel 0 -> left_sample right_sample
++left_sample: add left left delta
++  and left left 255
++  set sample left
++  jump write
++right_sample: add right right delta
++  and right right 255
++  set sample right
++write: bytes.write pcm i u8 sample ?
++  xor channel channel stereo
++  add i i 1
++  jump loop
++done: set next_left left
++  set next_right right
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio8/build.py
+@@ -0,0 +1,20 @@
++"""Build the checked U8 predictor in FFmpeg's registered Smacker audio decoder."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {"audio8.vive": ("smacker_audio8_apply",)}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
++                                "smacker_audio8_vive.h", "VIVE_SMACKER_AUDIO8_LOCAL", component="smacker_audio8")
++
++
++if __name__ == "__main__":
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit="smacker", groups=GROUPS, component="smacker_audio8")
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio8/ffmpeg.patch
+@@ -0,0 +1,56 @@
++--- a/configure
+++++ b/configure
++@@ -220,2 +220,3 @@
+++  --enable-libvive-smacker-audio8 use checked Smacker U8 sample reconstruction [no]
++   --enable-libass          enable libass subtitles rendering,
++                            needed for subtitles and ass filter [no]
++@@ -2021,2 +2022,3 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_audio8"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++     libsmbclient
++@@ -7237,2 +7239,4 @@
+++enabled libvive_smacker_audio8 && { require libvive_smacker_audio8 smacker_audio8_vive.h vive_smacker_audio8_apply -lvive_smacker_audio8;
+++                                  avcodec_extralibs="$avcodec_extralibs libvive_smacker_audio8_extralibs"; }
++ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
++                                { enabled gpl && require_pkg_config libaribb24 aribb24 "aribb24/aribb24.h" arib_instance_new; } ||
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -588,2 +588,6 @@
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO8
+++#include "smacker_audio8_adapter.h"
+++#endif
+++
++ /**
++  * Decode Smacker audio data
++@@ -597,5 +601,7 @@
++     VLC vlc[4]       = { { 0 } };
++     int16_t *samples;
+++#if !CONFIG_LIBVIVE_SMACKER_AUDIO8
++     uint8_t *samples8;
+++#endif
++     uint8_t values[4];
++     int i, res, ret;
++@@ -671,5 +677,7 @@
++         goto error;
++     samples  = (int16_t *)frame->data[0];
+++#if !CONFIG_LIBVIVE_SMACKER_AUDIO8
++     samples8 =            frame->data[0];
+++#endif
++ 
++     /* this codec relies on wraparound instead of clipping audio */
++@@ -719,4 +727,9 @@
++         }
++     } else { //8-bit data
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO8
+++        ret = smacker_audio8_decode(frame, avpkt, &gb, vlc, values, unp_size, stereo);
+++        if (ret < 0)
+++            goto error;
+++#else
++         for(i = stereo; i >= 0; i--)
++             pred[i] = get_bits(&gb, 8);
++@@ -736,4 +749,5 @@
++             *samples8++ = pred[idx];
++         }
+++#endif
++     }
++ 
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio8/smacker_audio8_adapter.h
+@@ -0,0 +1,78 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_AUDIO8_LOCAL
++#include VIVE_SMACKER_AUDIO8_LOCAL
++#else
++#include "smacker_audio8_vive.h"
++#endif
++
++#include "libavutil/buffer_internal.h"
++
++typedef struct SmackerAudio8 {
++    const uint8_t *packet;
++    uint8_t *pcm;
++    size_t readable, capacity, written;
++    uint64_t left, right;
++    unsigned stereo;
++} SmackerAudio8;
++
++static int smacker_audio8_write(SmackerAudio8 *out, const uint8_t *deltas, size_t count)
++{
++    if (!vive_smacker_audio8_apply(out->packet, out->readable, deltas, count,
++                                  out->pcm + out->written, count, out->stereo, out->written & out->stereo,
++                                  out->left, out->right, &out->left, &out->right))
++        return 0;
++    out->written += count;
++    return 1;
++}
++
++static int smacker_audio8_flush(SmackerAudio8 *out, const uint8_t *deltas, size_t n)
++{
++    size_t count = FFMIN(n, out->capacity - out->written);
++    if (count && !smacker_audio8_write(out, deltas, count))
++        for (size_t i = 0; i < count; ++i)
++            if (!smacker_audio8_write(out, deltas + i, 1))
++                return AVERROR_INVALIDDATA;
++    return count == n ? 0 : AVERROR_INVALIDDATA;
++}
++
++static int smacker_audio8_decode(AVFrame *frame, const AVPacket *packet, GetBitContext *gb,
++                                const VLC *vlc, const uint8_t *values, int samples, int stereo)
++{
++    AVBufferRef *owner = av_frame_get_plane_buffer(frame, 0);
++    SmackerAudio8 out = { .packet = packet->data, .readable = packet->size, .stereo = stereo };
++    if (!owner || (owner->buffer->flags & AV_BUFFER_FLAG_READONLY))
++        return AVERROR_INVALIDDATA;
++    uintptr_t at = (uintptr_t)frame->data[0] - (uintptr_t)owner->data;
++    if (at > owner->size)
++        return AVERROR_INVALIDDATA;
++    out.pcm = frame->data[0];
++    out.capacity = owner->size - at;
++    if (packet->buf) {
++        uintptr_t base = (uintptr_t)packet->data - (uintptr_t)packet->buf->data;
++        if (base > packet->buf->size || out.readable > packet->buf->size - base)
++            return AVERROR_INVALIDDATA;
++        out.readable = FFMIN(packet->buf->size - base, out.readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++    uint8_t deltas[64];
++    unsigned pending = stereo + 1;
++    for (int i = stereo; i >= 0; --i)
++        deltas[i] = get_bits(gb, 8);
++    for (int i = pending; i < samples; ++i) {
++        unsigned channel = i & stereo;
++        if (get_bits_left(gb) < 0) {
++            int ret = smacker_audio8_flush(&out, deltas, pending);
++            if (ret < 0)
++                return ret;
++            return AVERROR_INVALIDDATA;
++        }
++        deltas[pending++] = vlc[channel].table
++            ? get_vlc2(gb, vlc[channel].table, SMKTREE_BITS, 3) : values[channel];
++        if (pending == sizeof(deltas)) {
++            int ret = smacker_audio8_flush(&out, deltas, pending);
++            if (ret < 0)
++                return ret;
++            pending = 0;
++        }
++    }
++    return smacker_audio8_flush(&out, deltas, pending);
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio8/smacker_audio8_vive.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_AUDIO8_H
++#define VIVE_SMACKER_AUDIO8_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_audio8_apply(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
++                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++#endif
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_header/build.py
+@@ -0,0 +1,17 @@
++"""Build the checked Smacker audio packet prefix."""
++
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'header.vive': ('smacker_audio_size', 'smacker_audio_header', 'smacker_audio_init')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_audio_header_vive.h', 'VIVE_SMACKER_AUDIO_HEADER_LOCAL',
++                                component='smacker_audio_header')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_header/ffmpeg.patch
+@@ -0,0 +1,73 @@
++--- a/configure
+++++ b/configure
++@@ -249,1 +249,2 @@
+++  --enable-libvive-smacker-audio-header read checked Smacker audio packet fields [no]
++   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
++@@ -2012,1 +2013,2 @@
+++    libvive_smacker_audio_header
++     libaribb24
++@@ -7287,1 +7289,3 @@
+++enabled libvive_smacker_audio_header && { require libvive_smacker_audio_header smacker_audio_header_vive.h "vive_smacker_audio_size vive_smacker_audio_header vive_smacker_audio_init" -lvive_smacker_audio_header;
+++                                         avcodec_extralibs="$avcodec_extralibs libvive_smacker_audio_header_extralibs"; }
++ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -573,2 +573,7 @@
++ 
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_HEADER
+++#include "smacker_audio_header_adapter.h"
+++#endif
+++
+++
++ static av_cold int smka_decode_init(AVCodecContext *avctx)
++@@ -576,10 +581,20 @@
++     int channels = avctx->ch_layout.nb_channels;
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_HEADER
+++    uint64_t format;
+++    if (!vive_smacker_audio_init(channels, avctx->bits_per_coded_sample,
+++                                 AV_SAMPLE_FMT_U8, AV_SAMPLE_FMT_S16, &format)) {
+++#else
++     if (channels < 1 || channels > 2) {
+++#endif
++         av_log(avctx, AV_LOG_ERROR, "invalid number of channels\n");
++         return AVERROR_INVALIDDATA;
++     }
++     av_channel_layout_uninit(&avctx->ch_layout);
++     av_channel_layout_default(&avctx->ch_layout, channels);
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_HEADER
+++    avctx->sample_fmt = format;
+++#else
++     avctx->sample_fmt = avctx->bits_per_coded_sample == 8 ? AV_SAMPLE_FMT_U8 : AV_SAMPLE_FMT_S16;
+++#endif
++ 
++     return 0;
++@@ -593,3 +608,7 @@
++ {
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_HEADER
+++    AVPacket padded;
+++#else
++     const uint8_t *buf = avpkt->data;
+++#endif
++     int buf_size = avpkt->size;
++@@ -605,2 +624,8 @@
++ 
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_HEADER
+++    padded.buf = NULL;
+++    ret = smacker_audio_begin(avctx, &avpkt, &padded, frame, &gb, got_frame_ptr, &unp_size, &stereo, &bits);
+++    if (ret)
+++        return ret;
+++#else
++     if (buf_size <= 4) {
++@@ -643,4 +668,5 @@
++     }
+++#endif
++ 
++     // Initialize
++     for(i = 0; i < (1 << (bits + stereo)); i++) {
++@@ -743,2 +769,6 @@
++ error:
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_HEADER
+++    if (padded.buf)
+++        av_buffer_unref(&padded.buf);
+++#endif
++     for(i = 0; i < 4; i++) {
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_header/header.vive
+@@ -0,0 +1,80 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_io.vive
++
++# FFmpeg supplies its sample-format enum values. A rejected layout leaves the output untouched.
++proc smacker_audio_init in channels:word bits:word u8:word s16:word format?:word ok = format err =
++  le 1 channels ?
++  le channels 2 ?
++  eq bits 8 -> byte wide
++byte:
++  set format u8
++  return ok
++wide:
++  set format s16
++  return ok
++end
++
++# Status 0 is a usable declared length, 1 a short packet and 2 an oversized frame.
++proc smacker_audio_size in packet:bytes logical:word size?:word status?:word ok = size status err =
++  locals parsed:word
++  le logical 4 -> short read
++read:
++  call read_u32_order packet 0 0 parsed ?
++  set size parsed
++  le parsed 0x1000000 -> ready large
++ready:
++  set status 0
++  return ok
++large:
++  set status 2
++  return ok
++short:
++  set size 0
++  set status 1
++  return ok
++end
++
++# The no-data flag consumes one bit. The other outcomes consume stereo and
++# sample width as well. A fractional last sample still publishes the quotient.
++proc smacker_audio_header in packet:bytes size:word channels:word u8:word status?:word advance?:word stereo?:word depth?:word samples?:word ok = status advance stereo depth samples err =
++  locals flags:word bit:word expected:word shift:word mask:word remainder:word
++  bytes.read flags packet 4 u8 ?
++  set samples 0
++  and bit flags 1
++  eq bit 0 -> empty format
++empty:
++  set status 1
++  set advance 1
++  set stereo 0
++  set depth 0
++  return ok
++format:
++  set advance 3
++  shr stereo flags 1
++  and stereo stereo 1
++  shr depth flags 2
++  and depth depth 1
++  add expected stereo 1
++  eq channels expected -> width bad_channels
++bad_channels:
++  set status 2
++  return ok
++width:
++  eq depth u8 -> bad_format count
++bad_format:
++  set status 3
++  return ok
++count:
++  add shift stereo depth
++  shr samples size shift
++  shl mask 1 shift
++  sub mask mask 1
++  and remainder size mask
++  eq remainder 0 -> ready partial
++ready:
++  set status 0
++  return ok
++partial:
++  set status 4
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_header/smacker_audio_header_adapter.h
+@@ -0,0 +1,79 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_AUDIO_HEADER_LOCAL
++#include VIVE_SMACKER_AUDIO_HEADER_LOCAL
++#else
++#include "smacker_audio_header_vive.h"
++#endif
++
++static int smacker_audio_begin(AVCodecContext *ctx, AVPacket **packet, AVPacket *padded, AVFrame *frame,
++                               GetBitContext *gb, int *got, int *unpacked, int *stereo, int *bits)
++{
++    const AVPacket *pkt = *packet;
++    const size_t logical = FFMAX(pkt->size, 0);
++    size_t available = logical, owned;
++    uint64_t size, status, advance, channel, width, samples;
++    int ret;
++
++    if (pkt->buf) {
++        uintptr_t offset = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++        available = offset <= pkt->buf->size ? pkt->buf->size - offset : 0;
++    }
++    owned = FFMIN(logical, available);
++    if (!vive_smacker_audio_size(pkt->data, owned, logical, &size, &status))
++        return AVERROR_INVALIDDATA;
++    if (status == 1) {
++        av_log(ctx, AV_LOG_ERROR, "packet is too small\n");
++        return AVERROR_INVALIDDATA;
++    }
++    if (status == 2) {
++        av_log(ctx, AV_LOG_ERROR, "packet is too big\n");
++        return AVERROR_INVALIDDATA;
++    }
++    ret = init_get_bits8(gb, pkt->data + 4, pkt->size - 4);
++    if (ret < 0)
++        return ret;
++    if (!vive_smacker_audio_header(pkt->data, owned, size, ctx->ch_layout.nb_channels,
++                                   ctx->sample_fmt == AV_SAMPLE_FMT_U8, &status, &advance,
++                                   &channel, &width, &samples))
++        return AVERROR_INVALIDDATA;
++    switch (status) {
++    case 1:
++        av_log(ctx, AV_LOG_INFO, "Sound: no data\n");
++        *got = 0;
++        return 1;
++    case 2:
++        av_log(ctx, AV_LOG_ERROR, "channels mismatch\n");
++        return AVERROR_INVALIDDATA;
++    case 3:
++        av_log(ctx, AV_LOG_ERROR, "sample format mismatch\n");
++        return AVERROR_INVALIDDATA;
++    }
++    frame->nb_samples = samples;
++    if (status == 4) {
++        av_log(ctx, AV_LOG_ERROR, "The buffer does not contain an integer number of samples\n");
++        return AVERROR_INVALIDDATA;
++    }
++    if (owned < logical)
++        return AVERROR_INVALIDDATA;
++    if (available - logical < AV_INPUT_BUFFER_PADDING_SIZE) {
++        AVBufferRef *backing = av_buffer_alloc(logical + AV_INPUT_BUFFER_PADDING_SIZE);
++        if (!backing)
++            return AVERROR(ENOMEM);
++        memcpy(backing->data, pkt->data, logical);
++        memset(backing->data + logical, 0, AV_INPUT_BUFFER_PADDING_SIZE);
++        ret = init_get_bits8(gb, backing->data + 4, pkt->size - 4);
++        if (ret < 0) {
++            av_buffer_unref(&backing);
++            return ret;
++        }
++        *padded = *pkt;
++        padded->buf = backing;
++        padded->data = backing->data;
++        *packet = padded;
++    }
++    skip_bits_long(gb, advance);
++    *unpacked = size;
++    *stereo = channel;
++    *bits = width;
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_header/smacker_audio_header_vive.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef SMACKER_AUDIO_HEADER_VIVE_H
++#define SMACKER_AUDIO_HEADER_VIVE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_audio_init(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_smacker_audio_size(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_smacker_audio_header(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
++                              uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/build.py
+@@ -0,0 +1,18 @@
++"""Build the checked Smacker audio table and predictor-seed decisions."""
++
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'trees.vive': ('smacker_audio_tables', 'smacker_audio_uses_vlc', 'smacker_audio_seeds_fit'),
++          'framing.vive': ('smacker_audio_codebooks',)}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_audio_trees_vive.h', 'VIVE_SMACKER_AUDIO_TREES_LOCAL',
++                                component='smacker_audio_trees', extra_headers=(HERE / 'smacker_audio_trees_check.h',))
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/ffmpeg.patch
+@@ -0,0 +1,34 @@
++--- a/configure
+++++ b/configure
++@@ -241,1 +241,2 @@
+++  --enable-libvive-smacker-audio-trees plan checked Smacker audio codebooks [no]
++   --enable-libgme          enable Game Music Emu via libgme [no]
++@@ -2013,1 +2014,2 @@
+++    libvive_smacker_audio_trees
++     liblensfun
++@@ -7245,1 +7247,3 @@
+++enabled libvive_smacker_audio_trees && { require libvive_smacker_audio_trees smacker_audio_trees_check.h "vive_smacker_audio_tables vive_smacker_audio_uses_vlc vive_smacker_audio_seeds_fit vive_smacker_audio_codebooks" -lvive_smacker_audio_trees;
+++                                         avcodec_extralibs="$avcodec_extralibs libvive_smacker_audio_trees_extralibs"; }
++ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -588,2 +588,6 @@
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_TREES
+++#include "smacker_audio_trees_adapter.h"
+++#endif
+++
++ /**
++  * Decode Smacker audio data
++@@ -645,2 +649,6 @@
++     // Initialize
+++#if CONFIG_LIBVIVE_SMACKER_AUDIO_TREES
+++    if ((ret = smka_read_codebooks(avctx, &gb, avpkt->buf, vlc, values, stereo, bits)) < 0)
+++        goto error;
+++#else
++     for(i = 0; i < (1 << (bits + stereo)); i++) {
++@@ -667,4 +675,5 @@
++         goto error;
++     }
+++#endif
++ 
++     if ((ret = ff_get_buffer(avctx, frame, 0)) < 0)
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/framing.vive
+@@ -0,0 +1,55 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import trees.vive
++import ../../../../core/std/signed_arithmetic.vive
++
++# FFmpeg owns the bit reader, local Huffman workspace and VLC allocations.
++private foreign trusted nounwind proc audio_tree_read c ff_vive_smacker_audio_tree_read in job:word at:word cursor?:word leaves?:word first?:word code?:word ok = cursor leaves first code err =
++private foreign trusted nounwind proc audio_tree_build c ff_vive_smacker_audio_tree_build in job:word slot:word at:word leaves:word code?:word ok = code err =
++
++proc smacker_audio_codebooks in values:mutbytes job:word limit:word start:word stereo:word wide:word end?:word code?:word invalid?:word ok = end code invalid err =
++  locals tables?:word count:word slot:word pos:word next?:word leaves?:word first?:word status?:word size:word symbol:word remaining:word
++  set pos start
++  set slot 0
++  set code 0
++  set invalid 0
++  call smacker_audio_tables stereo wide tables else reject
++  set count tables
++  drop tables
++book:
++  lt slot count -> read seeds
++read:
++  # A framing bit precedes and follows every tree, including a singleton.
++  add pos pos 1
++  call audio_tree_read job pos next leaves first status else reject
++  set pos next
++  set size leaves
++  set symbol first
++  set code status
++  drop next
++  drop leaves
++  drop first
++  drop status
++  call i64_lt code 0 -> done ready
++ready:
++  add pos pos 1
++  call smacker_audio_uses_vlc size -> build single
++single:
++  bytes.store values slot symbol else reject
++  jump advance
++build:
++  call audio_tree_build job slot pos size status else reject
++  set code status
++  drop status
++  call i64_lt code 0 -> done advance
++advance:
++  add slot slot 1
++  jump book
++seeds:
++  sub remaining limit pos
++  call smacker_audio_seeds_fit remaining count -> done reject
++reject:
++  set invalid 1
++done:
++  set end pos
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_adapter.h
+@@ -0,0 +1,67 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_AUDIO_TREES_LOCAL
++#include VIVE_SMACKER_AUDIO_TREES_LOCAL
++#else
++#include "smacker_audio_trees_vive.h"
++#endif
++
++typedef struct SmackerAudioBooks {
++    AVCodecContext *avctx;
++    GetBitContext *gb;
++    const AVBufferRef *owner;
++    VLC *vlc;
++    HuffContext h;
++} SmackerAudioBooks;
++
++bool ff_vive_smacker_audio_tree_read(uint64_t job, uint64_t at, uint64_t *end,
++                                    uint64_t *leaves, uint64_t *first, uint64_t *code)
++{
++    SmackerAudioBooks *books = (SmackerAudioBooks *)(uintptr_t)job;
++    GetBitContext *gb = books->gb;
++    int ret;
++    skip_bits_long(gb, (int)at - get_bits_count(gb));
++    books->h.current = 0;
++#if defined(CONFIG_LIBVIVE_SMACKER_LOCAL_TREE) && CONFIG_LIBVIVE_SMACKER_LOCAL_TREE
++    ret = smacker_local_tree_decode(books->avctx, gb, &books->h, books->owner);
++#else
++    ret = smacker_decode_tree(books->avctx, gb, &books->h, 0);
++#endif
++    *end = get_bits_count(gb);
++    *leaves = books->h.current;
++    *first = ret < 0 ? 0 : books->h.entries[0].value;
++    *code = (int64_t)ret;
++    return true;
++}
++
++bool ff_vive_smacker_audio_tree_build(uint64_t job, uint64_t slot, uint64_t at, uint64_t leaves, uint64_t *code)
++{
++    SmackerAudioBooks *books = (SmackerAudioBooks *)(uintptr_t)job;
++    HuffEntry *entries = books->h.entries;
++    int ret;
++    skip_bits_long(books->gb, (int)at - get_bits_count(books->gb));
++    ret = ff_vlc_init_from_lengths(&books->vlc[slot], SMKTREE_BITS, leaves,
++                                   &entries[0].length, sizeof(*entries), &entries[0].value,
++                                   sizeof(*entries), 1, 0, VLC_INIT_OUTPUT_LE, books->avctx);
++    if (ret < 0)
++        av_log(books->avctx, AV_LOG_ERROR, "Cannot build VLC table\n");
++    *code = (int64_t)ret;
++    return true;
++}
++
++static int smka_read_codebooks(AVCodecContext *avctx, GetBitContext *gb, const AVBufferRef *owner,
++                              VLC *vlc, uint8_t values[4], int stereo, int wide)
++{
++    SmackerAudioBooks books;
++    int start = get_bits_count(gb);
++    int64_t limit = (int64_t)start + get_bits_left(gb);
++    uint64_t end, code, invalid;
++    books.avctx = avctx;
++    books.gb = gb;
++    books.owner = owner;
++    books.vlc = vlc;
++    if (!vive_smacker_audio_codebooks(values, 4, (uintptr_t)&books, limit, start, stereo, wide,
++                                     &end, &code, &invalid))
++        return AVERROR_INVALIDDATA;
++    skip_bits_long(gb, (int)end - get_bits_count(gb));
++    return invalid ? AVERROR_INVALIDDATA : (int32_t)code;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_check.h
+@@ -0,0 +1,15 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "smacker_audio_trees_vive.h"
++
++/* configure probes the provider before the native VLC and tree callbacks exist. */
++bool ff_vive_smacker_audio_tree_read(uint64_t j, uint64_t p, uint64_t *end,
++                                    uint64_t *leaves, uint64_t *first, uint64_t *code)
++{
++    return false;
++}
++
++bool ff_vive_smacker_audio_tree_build(uint64_t j, uint64_t slot, uint64_t p,
++                                     uint64_t leaves, uint64_t *code)
++{
++    return false;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_vive.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_AUDIO_TREES_H
++#define VIVE_SMACKER_AUDIO_TREES_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_audio_tables(uint64_t stereo, uint64_t wide, uint64_t *tables);
++bool vive_smacker_audio_uses_vlc(uint64_t leaves);
++bool vive_smacker_audio_seeds_fit(uint64_t remaining, uint64_t tables);
++bool vive_smacker_audio_codebooks(uint8_t *values, size_t capacity, uint64_t job, uint64_t limit,
++                                 uint64_t start, uint64_t stereo, uint64_t wide, uint64_t *end,
++                                 uint64_t *code, uint64_t *invalid);
++#endif
++bool ff_vive_smacker_audio_tree_read(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_smacker_audio_tree_build(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/audio_trees/trees.vive
+@@ -0,0 +1,30 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/signed_arithmetic.vive
++
++# Smacker sends one byte tree per channel and byte of a sample.
++proc smacker_audio_tables in stereo:word wide:word tables?:word ok = tables err =
++  le stereo 1 ?
++  le wide 1 ?
++  add tables stereo wide
++  shl tables 1 tables
++  return ok
++end
++
++# A singleton is stored as a byte. Longer alphabets use FFmpeg's VLC builder.
++proc smacker_audio_uses_vlc in leaves:word ok = err =
++  call i64_lt 1 leaves ?
++  return ok
++end
++
++# FFmpeg's bit reader reports a signed remainder after a malformed tree.
++proc smacker_audio_seeds_fit in remaining:word tables:word ok = err =
++  locals needed:word
++  le 1 tables ?
++  le tables 4 ?
++  shl needed tables 3
++  call i64_lt remaining needed -> short ready
++short:
++  return err
++ready:
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/bigtree/bigtree.vive
+@@ -0,0 +1,83 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/bit_reader_le.vive
++import ../../../../core/std/byte_io.vive
++
++# FFmpeg owns the two compiled VLC tables. Reading them can consume padded
++# bits past the nominal end, so use the cursor that its actual lookup returns.
++private foreign trusted nounwind proc bigtree_vlc c ff_vive_smacker_bigtree_vlc in job:word pos:word low?:word high?:word resume?:word ok = low high resume err =
++
++# Each pending word records a parent index; its high bit marks a finished
++# left subtree. Publish the parent at that moment, before visiting the right.
++proc smacker_bigtree in wire:bytes values:mutbytes last:mutbytes pending:mutbytes job:word limit:word pos:word base:word count:word max:word first:word second:word third:word big:word end?:word written?:word reason?:word ok = end written reason err =
++  locals top:word depth:word at:word parent:word right:word n:word value:word escape:word tag?:word low?:word high?:word resume?:word
++  set top 0
++node:
++  add depth base top
++  le depth 500 else too_deep
++  lt count max else too_many
++  lt pos limit else short
++  call bits_read_le wire pos 1 tag else short
++  set right tag
++  drop tag
++  eq right 0 -> leaf push
++push:
++  shl at top 2
++  bytes.write pending at u32le count else short
++  add top top 1
++  add count count 1
++  jump node
++leaf:
++  call bigtree_vlc job pos low high resume else short
++  set pos resume
++  shl value high 8
++  or value value low
++  and value value 0xffffffff
++  drop low
++  drop high
++  drop resume
++  eq value first -> mark_first try_second
++try_second: eq value second -> mark_second try_third
++try_third: eq value third -> mark_third store
++mark_first: set escape 0
++  jump mark
++mark_second: set escape 4
++  jump mark
++mark_third: set escape 8
++mark:
++  call write_u32_order last escape big count else short
++  set value 0
++store:
++  shl at count 2
++  call write_u32_order values at big value else short
++  add count count 1
++rise:
++  eq top 0 -> done parent_slot
++parent_slot:
++  sub at top 1
++  shl at at 2
++  bytes.read parent pending at u32le else short
++  and right parent 0x80000000
++  eq right 0 -> left_done right_done
++left_done:
++  sub n count parent
++  sub n n 1
++  or n n 0x80000000
++  shl right parent 2
++  call write_u32_order values right big n else short
++  or parent parent 0x80000000
++  bytes.write pending at u32le parent else short
++  jump node
++right_done:
++  sub top top 1
++  jump rise
++done: set reason 0
++  jump publish
++too_deep: set reason 1
++  jump publish
++too_many: set reason 2
++  jump publish
++short: set reason 3
++publish: set end pos
++  set written count
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/bigtree/build.py
+@@ -0,0 +1,16 @@
++"""Build the registered Smacker video header-tree provider."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'bigtree.vive': ('smacker_bigtree',)}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_bigtree_vive.h', 'VIVE_SMACKER_BIGTREE_LOCAL',
++                                component='smacker_bigtree', extra_headers=(HERE / 'smacker_bigtree_check.h',))
+--- /dev/null
++++ b/ports/ffmpeg/smacker/bigtree/ffmpeg.patch
+@@ -0,0 +1,28 @@
++--- a/configure
+++++ b/configure
++@@ -362,1 +362,2 @@
+++  --enable-libvive-smacker-bigtree rebuild Smacker video header trees with checked views [no]
++   --enable-libvpl          enable Intel oneVPL code via libvpl if libmfx is not used [no]
++@@ -2021,1 +2022,2 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_bigtree"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++@@ -7390,1 +7392,3 @@
+++enabled libvive_smacker_bigtree && { require libvive_smacker_bigtree smacker_bigtree_check.h vive_smacker_bigtree -lvive_smacker_bigtree;
+++                                     avcodec_extralibs="$avcodec_extralibs libvive_smacker_bigtree_extralibs"; }
++ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -141,2 +141,5 @@
++  */
+++#if CONFIG_LIBVIVE_SMACKER_BIGTREE
+++#include "smacker_bigtree_adapter.h"
+++#else
++ static int smacker_decode_bigtree(AVCodecContext *avctx, GetBitContext *gb, DBCtx *ctx, int length)
++@@ -188,6 +191,7 @@
++         return r + r_new;
++     }
++ }
+++#endif
++ 
++ /**
++  * Store large tree as FFmpeg's vlc codes
+--- /dev/null
++++ b/ports/ffmpeg/smacker/bigtree/smacker_bigtree_adapter.h
+@@ -0,0 +1,51 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_BIGTREE_LOCAL
++#include VIVE_SMACKER_BIGTREE_LOCAL
++#else
++#include "smacker_bigtree_vive.h"
++#endif
++
++typedef struct SmackerBigVLC {
++    GetBitContext *gb;
++    DBCtx *ctx;
++} SmackerBigVLC;
++
++bool ff_vive_smacker_bigtree_vlc(uint64_t job, uint64_t pos, uint64_t *low,
++                                uint64_t *high, uint64_t *end)
++{
++    SmackerBigVLC *reader = (SmackerBigVLC *)(uintptr_t)job;
++    DBCtx *ctx = reader->ctx;
++    GetBitContext *gb = reader->gb;
++
++    skip_bits_long(gb, (int)pos - get_bits_count(gb));
++    *low = (uint32_t)(ctx->v1->table ? get_vlc2(gb, ctx->v1->table, SMKTREE_BITS, 3) : ctx->vals[0]);
++    *high = (uint32_t)(ctx->v2->table ? get_vlc2(gb, ctx->v2->table, SMKTREE_BITS, 3) : ctx->vals[1]);
++    *end = get_bits_count(gb);
++    return true;
++}
++
++static int smacker_decode_bigtree(AVCodecContext *avctx, GetBitContext *gb, DBCtx *ctx, int length)
++{
++    uint32_t pending[SMKTREE_DECODE_BIG_MAX_RECURSION + 1];
++    SmackerBigVLC reader = { gb, ctx };
++    int pos = get_bits_count(gb), initial = ctx->current;
++    int64_t bits = (int64_t)pos + get_bits_left(gb);
++    uint64_t end, count, reason;
++    unsigned limit = FFMAX(ctx->length, 0);
++
++    _Static_assert(sizeof(*ctx->values) == 4 && sizeof(*ctx->last) == 4, "Smacker header entries are 32 bit");
++    if (!vive_smacker_bigtree(gb->buffer, (bits + 7) / 8, (uint8_t *)ctx->values,
++                              (size_t)limit * sizeof(*ctx->values), (uint8_t *)ctx->last,
++                              3 * sizeof(*ctx->last), (uint8_t *)pending, sizeof(pending),
++                              (uintptr_t)&reader, bits, pos, length, initial, limit,
++                              ctx->escapes[0], ctx->escapes[1], ctx->escapes[2], HAVE_BIGENDIAN,
++                              &end, &count, &reason))
++        return AVERROR_INVALIDDATA;
++    skip_bits_long(gb, (int)end - get_bits_count(gb));
++    ctx->current = count;
++    if (reason == 1)
++        av_log(NULL, AV_LOG_ERROR, "Maximum bigtree recursion level exceeded.\n");
++    if (reason == 2)
++        av_log(NULL, AV_LOG_ERROR, "Tree size exceeded!\n");
++    return reason ? AVERROR_INVALIDDATA : ctx->current - initial;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/bigtree/smacker_bigtree_check.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "smacker_bigtree_vive.h"
++
++/* configure links the provider before the registered libavcodec caller exists. */
++bool ff_vive_smacker_bigtree_vlc(uint64_t job, uint64_t pos, uint64_t *low,
++                                uint64_t *high, uint64_t *end)
++{
++    return false;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/bigtree/smacker_bigtree_vive.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_BIGTREE_H
++#define VIVE_SMACKER_BIGTREE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_bigtree(const uint8_t *wire, size_t bytes, uint8_t *values, size_t value_bytes,
++                         uint8_t *last, size_t last_bytes, uint8_t *pending, size_t pending_bytes,
++                         uint64_t job, uint64_t bits, uint64_t position, uint64_t level,
++                         uint64_t current, uint64_t length, uint64_t first, uint64_t second,
++                         uint64_t third, uint64_t big, uint64_t *end, uint64_t *written,
++                         uint64_t *reason);
++#endif
++bool ff_vive_smacker_bigtree_vlc(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/fill/build.py
+@@ -0,0 +1,22 @@
++"""Build checked FILL rows in the original registered Smacker video decoder."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'fill.vive': ('smacker_fill_offset', 'smacker_fill_row', 'smacker_fill_block')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_fill_vive.h', 'VIVE_SMACKER_FILL_LOCAL',
++                                component='smacker_fill')
++
++
++if __name__ == '__main__':
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit='smacker',
++                            groups=GROUPS, component='smacker_fill')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/fill/ffmpeg.patch
+@@ -0,0 +1,45 @@
++--- a/configure
+++++ b/configure
++@@ -220,2 +220,3 @@
+++  --enable-libvive-smacker-fill use checked Smacker solid-color rows [no]
++   --enable-libass          enable libass subtitles rendering,
++                            needed for subtitles and ass filter [no]
++@@ -2021,2 +2022,3 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_fill"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++     libsmbclient
++@@ -7237,2 +7239,4 @@
+++enabled libvive_smacker_fill && { require libvive_smacker_fill smacker_fill_vive.h vive_smacker_fill_row -lvive_smacker_fill;
+++                                  avcodec_extralibs="$avcodec_extralibs libvive_smacker_fill_extralibs"; }
++ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
++                                { enabled gpl && require_pkg_config libaribb24 aribb24 "aribb24/aribb24.h" arib_instance_new; } ||
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -75,4 +75,8 @@
++     HuffEntry entries[256];
++ } HuffContext;
+++
+++#if CONFIG_LIBVIVE_SMACKER_FILL
+++#include "smacker_fill_adapter.h"
+++#endif
++ 
++ /* common parameters used for decode_bigtree */
++@@ -503,6 +507,12 @@
++             break;
++         case SMK_BLK_FILL:
+++#if !CONFIG_LIBVIVE_SMACKER_FILL
++             mode = type >> 8;
+++#endif
++             while(run-- && blk < blocks){
+++#if CONFIG_LIBVIVE_SMACKER_FILL
+++                if ((ret = smacker_fill_block(smk, avpkt, blk, bw, type)) < 0)
+++                    return ret;
+++#else
++                 uint32_t col;
++                 out = smk->pic->data[0] + (blk / bw) * (stride * 4) + (blk % bw) * 4;
++@@ -512,4 +522,5 @@
++                     out += stride;
++                 }
+++#endif
++                 blk++;
++             }
+--- /dev/null
++++ b/ports/ffmpeg/smacker/fill/fill.vive
+@@ -0,0 +1,36 @@
++import ../../../../core/std/byte_ranges.vive
++import ../full/full.vive
++
++# Smacker's three painted block types address four index bytes in each row.
++proc smacker_fill_offset in origin:word capacity:word stride:word y:word x:word offset?:word ok = offset err =
++  call smacker_full_offset origin capacity stride y x offset ?
++  return ok
++end
++
++# The high byte of a FILL type is the palette index for all four pixels.
++proc smacker_fill_row in packet:bytes palette:bytes indices:mutbytes block_type:word ok = err =
++  locals color:word
++  shr color block_type 8
++  call byte_fill indices 0 4 color ?
++  return ok
++end
++
++# A signed pitch gives a monotone sequence of four row addresses. Check both
++# endpoints before the first write, so the caller can retry individual rows.
++proc smacker_fill_block in packet:bytes palette:bytes indices:mutbytes origin:word stride:word y:word x:word block_type:word ok = err =
++  locals capacity:word first:word last:word middle:word color:word
++  bytes.len capacity indices
++  call smacker_full_offset origin capacity stride y x first ?
++  add y y 3
++  call smacker_full_offset origin capacity stride y x last ?
++  shr color block_type 8
++  and color color 255
++  mul color color 0x01010101
++  bytes.write indices first u32le color ?
++  add middle first stride
++  bytes.write indices middle u32le color ?
++  add middle middle stride
++  bytes.write indices middle u32le color ?
++  bytes.write indices last u32le color ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/fill/smacker_fill_adapter.h
+@@ -0,0 +1,40 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_FILL_LOCAL
++#include VIVE_SMACKER_FILL_LOCAL
++#else
++#include "smacker_fill_vive.h"
++#endif
++
++#include "libavutil/buffer_internal.h"
++
++static int smacker_fill_block(SmackVContext *smk, const AVPacket *pkt,
++                              unsigned block, unsigned blocks_wide, unsigned type)
++{
++    AVFrame *pic = smk->pic;
++    AVBufferRef *indices = av_frame_get_plane_buffer(pic, 0);
++    size_t readable = pkt->size;
++    if (!indices || (indices->buffer->flags & AV_BUFFER_FLAG_READONLY))
++        return AVERROR_INVALIDDATA;
++    if (pkt->buf) {
++        uintptr_t start = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++        if (start > pkt->buf->size || readable > pkt->buf->size - start)
++            return AVERROR_INVALIDDATA;
++        readable = FFMIN(pkt->buf->size - start, readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++
++    uintptr_t origin = (uintptr_t)pic->data[0] - (uintptr_t)indices->data;
++    unsigned x = 4 * (block % blocks_wide), y = 4 * (block / blocks_wide);
++    if (vive_smacker_fill_block(pkt->data, readable, pic->data[1], AVPALETTE_SIZE,
++                                indices->data, indices->size, origin, (int64_t)pic->linesize[0],
++                                y, x, type))
++        return 0;
++    for (unsigned line = 0; line < 4; ++line) {
++        uint64_t offset;
++        if (!vive_smacker_fill_offset(origin, indices->size, (int64_t)pic->linesize[0],
++                                      y + line, x, &offset) ||
++            !vive_smacker_fill_row(pkt->data, readable, pic->data[1], AVPALETTE_SIZE,
++                                   indices->data + offset, 4, type))
++            return AVERROR_INVALIDDATA;
++    }
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/fill/smacker_fill_vive.h
+@@ -0,0 +1,21 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef SMACKER_FILL_VIVE_H
++#define SMACKER_FILL_VIVE_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_fill_offset(uint64_t origin, uint64_t capacity, uint64_t stride,
++                              uint64_t y, uint64_t x, uint64_t *offset);
++bool vive_smacker_fill_block(const uint8_t *packet, size_t packet_size,
++                             const uint8_t *palette, size_t palette_size,
++                             uint8_t *indices, size_t capacity, uint64_t origin,
++                             uint64_t stride, uint64_t y, uint64_t x, uint64_t block_type);
++bool vive_smacker_fill_row(const uint8_t *packet, size_t packet_size,
++                           const uint8_t *palette, size_t palette_size,
++                           uint8_t *indices, size_t index_size, uint64_t block_type);
++#endif
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/four/build.py
+@@ -0,0 +1,22 @@
++"""Build checked SMK4 FULL pixel stores in the original registered Smacker decoder."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {"four.vive": ("smacker_four_fragment", "smacker_four_store")}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, "smacker_four_vive.h", "VIVE_SMACKER_FOUR_LOCAL",
++                                component="smacker_four")
++
++
++if __name__ == "__main__":
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit="smacker",
++                            groups=GROUPS, component="smacker_four")
+--- /dev/null
++++ b/ports/ffmpeg/smacker/four/ffmpeg.patch
+@@ -0,0 +1,36 @@
++--- a/configure
+++++ b/configure
++@@ -220,2 +220,3 @@
+++  --enable-libvive-smacker-four use checked SMK4 FULL pixel stores [no]
++   --enable-libass          enable libass subtitles rendering,
++                            needed for subtitles and ass filter [no]
++@@ -2021,2 +2022,3 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_four"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++     libsmbclient
++@@ -7237,2 +7239,4 @@
+++enabled libvive_smacker_four && { require libvive_smacker_four smacker_four_vive.h vive_smacker_four_fragment -lvive_smacker_four;
+++                                  avcodec_extralibs="$avcodec_extralibs libvive_smacker_four_extralibs"; }
++ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
++                                { enabled gpl && require_pkg_config libaribb24 aribb24 "aribb24/aribb24.h" arib_instance_new; } ||
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -346,2 +346,7 @@
+++#if CONFIG_LIBVIVE_SMACKER_FOUR
+++static av_always_inline int smk_get_code(GetBitContext *gb, int *recode, int *last);
+++#include "smacker_four_adapter.h"
+++#endif
+++
++ static av_always_inline void last_reset(int *recode, int *last) {
++     recode[last[0]] = recode[last[1]] = recode[last[2]] = 0;
++@@ -455,2 +460,10 @@
++                 else if(get_bits1(&gb)) mode = 2;
+++#if CONFIG_LIBVIVE_SMACKER_FOUR
+++                while (run-- && blk < blocks) {
+++                    if ((ret = smacker_four_block(smk, &gb, avpkt, blk, bw, mode)) < 0)
+++                        return ret;
+++                    ++blk;
+++                }
+++                break;
+++#endif
++             }
+--- /dev/null
++++ b/ports/ffmpeg/smacker/four/four.vive
+@@ -0,0 +1,96 @@
++import storage
++
++# FFmpeg supplies signed 32-bit pitch and nonnegative signed-int coordinates.
++# A reversed row may cross the beginning of the owner before its right half does.
++private proc smacker_four_span in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
++  locals biased:word travel:word room:word start:word
++  le origin capacity ?
++  le x 0x7fffffff ?
++  le y 0x7fffffff ?
++  add biased stride 0x80000000
++  le biased 0xffffffff ?
++  lt biased 0x80000000 -> reverse forward
++forward: mul travel stride y
++  add travel travel x
++forward_x: sub room capacity origin
++  le travel room ?
++  add start origin travel
++endrow: sub room capacity start
++  le width room ?
++  set offset start
++  return ok
++reverse: sub travel 0 stride
++  mul travel travel y
++  le travel x -> above below
++above: sub travel x travel
++  jump forward_x
++below: sub travel travel x
++  le travel origin ?
++  sub start origin travel
++  jump endrow
++end
++
++# Step 4 requests one complete row for modes 1 and 2. Smaller steps follow
++# the original stores when a short or overlapping backing refuses that row.
++proc smacker_four_fragment in origin:word capacity:word stride:word y:word x:word mode:word step:word right:word left:word offset?:word width?:word value?:word ok = offset width value err =
++  locals column:word count:word pixel:word lo:word hi:word
++  le x 0x7ffffffc ?
++  set column 0
++  eq mode 0 -> mode0 other
++other: eq mode 1 -> mode1 mode2
++mode0: le step 1 ?
++  eq step 0 -> right_half left_half
++right_half: set column 2
++  and pixel right 0xffff
++  jump half
++left_half: and pixel left 0xffff
++half: set count 2
++  jump address
++mode1: and lo right 0xff
++  shr hi right 8
++  and hi hi 0xff
++  eq step 4 -> repeat_row octet
++repeat_row: mul lo lo 0x101
++  mul hi hi 0x1010000
++  or pixel hi lo
++  jump entire
++octet: lt step 4 ?
++  xor column step 1
++  set count 1
++  lt column 2 -> low high
++low: set pixel lo
++  jump address
++high: set pixel hi
++  jump address
++mode2: eq mode 2 ?
++  eq step 4 -> full_row halves
++full_row: and pixel right 0xffff
++  shl pixel pixel 16
++  and lo left 0xffff
++  or pixel pixel lo
++entire: set count 4
++  jump address
++halves: le step 1 ?
++  eq step 0 -> left_half right_half
++address: add column x column
++  call smacker_four_span origin capacity stride y column count offset ?
++  set width count
++  set value pixel
++  return ok
++end
++
++# Only the active fragment is mutable. The packet including accessible padding
++# and the live palette are simultaneous shared borrows.
++proc smacker_four_store in packet:bytes palette:bytes indices:mutbytes value:word ok = err =
++  locals n:word
++  bytes.len n indices
++  eq n 1 -> byte longer
++longer: eq n 2 -> half entire
++entire: eq n 4 ?
++  bytes.write indices 0 u32le value ?
++  return ok
++half: bytes.write indices 0 u16le value ?
++  return ok
++byte: bytes.write indices 0 u8 value ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/four/smacker_four_adapter.h
+@@ -0,0 +1,67 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_FOUR_LOCAL
++#include VIVE_SMACKER_FOUR_LOCAL
++#else
++#include "smacker_four_vive.h"
++#endif
++
++#include "libavutil/buffer_internal.h"
++
++typedef struct SmackerFourWindow {
++    const AVPacket *packet;
++    const AVFrame *frame;
++    AVBufferRef *indices;
++    size_t readable;
++    uintptr_t origin;
++    unsigned x, y;
++} SmackerFourWindow;
++
++static int smacker_four_put(const SmackerFourWindow *w, unsigned row, unsigned mode,
++                            unsigned step, unsigned right, unsigned left)
++{
++    uint64_t offset, width, value;
++    return vive_smacker_four_fragment(w->origin, w->indices->size, (int64_t)w->frame->linesize[0],
++                                      w->y + row, w->x, mode, step, right, left, &offset, &width, &value) &&
++           vive_smacker_four_store(w->packet->data, w->readable, w->frame->data[1], AVPALETTE_SIZE,
++                                  w->indices->data + offset, width, value);
++}
++
++static int smacker_four_block(SmackVContext *smk, GetBitContext *gb, const AVPacket *pkt,
++                             unsigned block, unsigned blocks_wide, unsigned mode)
++{
++    AVFrame *frame = smk->pic;
++    SmackerFourWindow w = { .packet = pkt, .frame = frame, .readable = pkt->size,
++                            .indices = av_frame_get_plane_buffer(frame, 0),
++                            .x = 4 * (block % blocks_wide), .y = 4 * (block / blocks_wide) };
++    if (!w.indices || (w.indices->buffer->flags & AV_BUFFER_FLAG_READONLY))
++        return AVERROR_INVALIDDATA;
++    if (pkt->buf) {
++        uintptr_t off = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++        if (off > pkt->buf->size || w.readable > pkt->buf->size - off)
++            return AVERROR_INVALIDDATA;
++        w.readable = FFMIN(pkt->buf->size - off, w.readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++    w.origin = (uintptr_t)frame->data[0] - (uintptr_t)w.indices->data;
++
++    for (unsigned row = 0; row < 4;) {
++        uint16_t right = smk_get_code(gb, smk->full_tbl, smk->full_last);
++        if (mode == 0) {
++            if (!smacker_four_put(&w, row, mode, 0, right, 0))
++                return AVERROR_INVALIDDATA;
++            uint16_t left = smk_get_code(gb, smk->full_tbl, smk->full_last);
++            if (!smacker_four_put(&w, row, mode, 1, 0, left))
++                return AVERROR_INVALIDDATA;
++            ++row;
++        } else {
++            uint16_t left = mode == 2 ? smk_get_code(gb, smk->full_tbl, smk->full_last) : 0;
++            for (unsigned repeat = 0; repeat < 2; ++repeat, ++row) {
++                if (smacker_four_put(&w, row, mode, 4, right, left))
++                    continue;
++                for (unsigned step = 0; step < (mode == 1 ? 4 : 2); ++step)
++                    if (!smacker_four_put(&w, row, mode, step, right, left))
++                        return AVERROR_INVALIDDATA;
++            }
++        }
++    }
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/four/smacker_four_vive.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_FOUR_H
++#define VIVE_SMACKER_FOUR_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_four_fragment(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                               uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_smacker_four_store(const uint8_t *, size_t, const uint8_t *, size_t,
++                            uint8_t *, size_t, uint64_t);
++#endif
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/full/build.py
+@@ -0,0 +1,22 @@
++"""Build the registered Smacker SMK2 FULL raster with checked row stores."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'full.vive': ('smacker_full_offset', 'smacker_full_row')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_full_vive.h', 'VIVE_SMACKER_FULL_LOCAL',
++                                component='smacker_full')
++
++
++if __name__ == '__main__':
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit='smacker',
++                            groups=GROUPS, component='smacker_full')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/full/ffmpeg.patch
+@@ -0,0 +1,39 @@
++--- a/configure
+++++ b/configure
++@@ -220,2 +220,3 @@
+++  --enable-libvive-smacker-full use checked SMK2 FULL raster rows [no]
++   --enable-libass          enable libass subtitles rendering,
++                            needed for subtitles and ass filter [no]
++@@ -2021,2 +2022,3 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_full"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++     libsmbclient
++@@ -7237,2 +7239,4 @@
+++enabled libvive_smacker_full && { require libvive_smacker_full smacker_full_vive.h vive_smacker_full_row -lvive_smacker_full;
+++                                   avcodec_extralibs="$avcodec_extralibs libvive_smacker_full_extralibs"; }
++ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
++                                { enabled gpl && require_pkg_config libaribb24 aribb24 "aribb24/aribb24.h" arib_instance_new; } ||
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -370,4 +370,8 @@
++     return v;
++ }
+++
+++#if CONFIG_LIBVIVE_SMACKER_FULL
+++#include "smacker_full_adapter.h"
+++#endif
++ 
++ static int decode_frame(AVCodecContext *avctx, AVFrame *rframe,
++@@ -455,4 +459,12 @@
++             }
++             while(run-- && blk < blocks){
+++#if CONFIG_LIBVIVE_SMACKER_FULL
+++                if (avctx->codec_tag == MKTAG('S', 'M', 'K', '2')) {
+++                    if ((ret = smacker_full_block(smk, &gb, avpkt, blk, bw)) < 0)
+++                        return ret;
+++                    ++blk;
+++                    continue;
+++                }
+++#endif
++                 out = smk->pic->data[0] + (blk / bw) * (stride * 4) + (blk % bw) * 4;
++                 switch(mode){
+--- /dev/null
++++ b/ports/ffmpeg/smacker/full/full.vive
+@@ -0,0 +1,39 @@
++import storage
++
++# FFmpeg supplies signed 32-bit line sizes and nonnegative image coordinates.
++# Validate the four active bytes of this row, including a reversed or zero pitch.
++proc smacker_full_offset in origin:word capacity:word stride:word y:word x:word offset?:word ok = offset err =
++  locals biased:word delta:word room:word start:word
++  le origin capacity ?
++  le x 0x7fffffff ?
++  le y 0x7fffffff ?
++  add biased stride 0x80000000
++  le biased 0xffffffff ?
++  lt biased 0x80000000 -> reverse forward
++forward: mul delta stride y
++  add delta delta x
++add: sub room capacity origin
++  le delta room ?
++  add start origin delta
++endrow: sub room capacity start
++  le 4 room ?
++  set offset start
++  return ok
++reverse: sub delta 0 stride
++  mul delta delta y
++  le delta x -> above below
++above: sub delta x delta
++  jump add
++below: sub delta delta x
++  le delta origin ?
++  sub start origin delta
++  jump endrow
++end
++
++# The two shared loans stay live while the index row is written. The first
++# Huffman word is the right half of a Smacker FULL row.
++proc smacker_full_row in packet:bytes palette:bytes indices:mutbytes right:word left:word ok = err =
++  bytes.write indices 2 u16le right ?
++  bytes.write indices 0 u16le left ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/full/smacker_full_adapter.h
+@@ -0,0 +1,39 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_FULL_LOCAL
++#include VIVE_SMACKER_FULL_LOCAL
++#else
++#include "smacker_full_vive.h"
++#endif
++
++#include "libavutil/buffer_internal.h"
++
++static int smacker_full_block(SmackVContext *smk, GetBitContext *gb, const AVPacket *pkt,
++                              unsigned block, unsigned blocks_wide)
++{
++    AVFrame *pic = smk->pic;
++    AVBufferRef *indices = av_frame_get_plane_buffer(pic, 0);
++    size_t readable = pkt->size;
++    if (!indices || (indices->buffer->flags & AV_BUFFER_FLAG_READONLY))
++        return AVERROR_INVALIDDATA;
++    if (pkt->buf) {
++        uintptr_t start = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++        if (start > pkt->buf->size || readable > pkt->buf->size - start)
++            return AVERROR_INVALIDDATA;
++        readable = FFMIN(pkt->buf->size - start, readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++
++    uintptr_t origin = (uintptr_t)pic->data[0] - (uintptr_t)indices->data;
++    unsigned x = 4 * (block % blocks_wide), y = 4 * (block / blocks_wide);
++    for (unsigned line = 0; line < 4; ++line) {
++        uint64_t offset;
++        if (!vive_smacker_full_offset(origin, indices->size, (int64_t)pic->linesize[0],
++                                      y + line, x, &offset))
++            return AVERROR_INVALIDDATA;
++        uint16_t right = smk_get_code(gb, smk->full_tbl, smk->full_last);
++        uint16_t left  = smk_get_code(gb, smk->full_tbl, smk->full_last);
++        if (!vive_smacker_full_row(pkt->data, readable, pic->data[1], AVPALETTE_SIZE,
++                                   indices->data + offset, 4, right, left))
++            return AVERROR_INVALIDDATA;
++    }
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/full/smacker_full_vive.h
+@@ -0,0 +1,15 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_FULL_H
++#define VIVE_SMACKER_FULL_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_full_offset(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_smacker_full_row(const uint8_t *, size_t, const uint8_t *, size_t,
++                           uint8_t *, size_t, uint64_t, uint64_t);
++#endif
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/header_fields/build.py
+@@ -0,0 +1,17 @@
++"""Build Smacker's original video header fields with the checked provider."""
++
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'header.vive': ('smacker_header_capacity', 'smacker_header_escapes', 'smacker_header_defaults')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_header_fields_vive.h', 'VIVE_SMACKER_HEADER_FIELDS_LOCAL',
++                                component='smacker_header_fields')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/header_fields/ffmpeg.patch
+@@ -0,0 +1,78 @@
++--- a/configure
+++++ b/configure
++@@ -297,1 +297,2 @@
+++  --enable-libvive-smacker-header-fields read checked Smacker video tree fields [no]
++   --enable-libvmaf         enable vmaf filter via libvmaf [no]
++@@ -2025,1 +2026,2 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_header_fields"
++ EXTERNAL_LIBRARY_LIST="
++@@ -7395,1 +7397,3 @@
+++enabled libvive_smacker_header_fields && { require libvive_smacker_header_fields smacker_header_fields_vive.h vive_smacker_header_capacity -lvive_smacker_header_fields;
+++                                           avcodec_extralibs="$avcodec_extralibs libvive_smacker_header_fields_extralibs"; }
++ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -196,4 +196,8 @@
++  * before the first check; can overread by 6 * SMKTREE_BITS + 1 on success.
++  */
+++#if CONFIG_LIBVIVE_SMACKER_HEADER_FIELDS
+++#include "smacker_header_fields_adapter.h"
+++#endif
+++
++ static int smacker_decode_header_tree(SmackVContext *smk, GetBitContext *gb, int **recodes, int *last, int size)
++ {
++@@ -203,5 +207,10 @@
++     int err;
++ 
+++#if CONFIG_LIBVIVE_SMACKER_HEADER_FIELDS
+++    int allocation_entries;
+++    if (!smacker_header_capacity(size, &ctx.length, &allocation_entries)) {
+++#else
++     if(size >= UINT_MAX>>4){ // (((size + 3) >> 2) + 3) << 2 must not overflow
+++#endif
++         av_log(smk->avctx, AV_LOG_ERROR, "size too large\n");
++         return AVERROR_INVALIDDATA;
++@@ -234,7 +243,14 @@
++     }
++ 
+++#if CONFIG_LIBVIVE_SMACKER_HEADER_FIELDS
+++    if (!smacker_header_escapes(smk->avctx, gb, escapes)) {
+++        err = AVERROR_INVALIDDATA;
+++        goto error;
+++    }
+++#else
++     escapes[0]  = get_bits(gb, 16);
++     escapes[1]  = get_bits(gb, 16);
++     escapes[2]  = get_bits(gb, 16);
+++#endif
++ 
++     last[0] = last[1] = last[2] = -1;
++@@ -246,7 +262,13 @@
++     ctx.v2 = &vlc[1];
++     ctx.last = last;
+++#if !CONFIG_LIBVIVE_SMACKER_HEADER_FIELDS
++     ctx.length  = (size + 3) >> 2;
+++#endif
++     ctx.current = 0;
+++#if CONFIG_LIBVIVE_SMACKER_HEADER_FIELDS
+++    ctx.values = av_malloc_array(allocation_entries, sizeof(*ctx.values));
+++#else
++     ctx.values  = av_malloc_array(ctx.length + 3, sizeof(ctx.values[0]));
+++#endif
++     if (!ctx.values) {
++         err = AVERROR(ENOMEM);
++@@ -259,7 +281,14 @@
++         goto error;
++     skip_bits1(gb);
+++#if CONFIG_LIBVIVE_SMACKER_HEADER_FIELDS
+++    if (!smacker_header_defaults(ctx.last, &ctx.current)) {
+++        err = AVERROR_INVALIDDATA;
+++        goto error;
+++    }
+++#else
++     if (ctx.last[0] == -1) ctx.last[0] = ctx.current++;
++     if (ctx.last[1] == -1) ctx.last[1] = ctx.current++;
++     if (ctx.last[2] == -1) ctx.last[2] = ctx.current++;
+++#endif
++ 
++     err = 0;
+--- /dev/null
++++ b/ports/ffmpeg/smacker/header_fields/header.vive
+@@ -0,0 +1,47 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/bit_reader_le.vive
++import ../../../../core/std/byte_io.vive
++
++proc smacker_header_capacity in size:word words?:word entries?:word ok = words entries err =
++  lt size 0x0fffffff ?
++  add words size 3
++  shr words words 2
++  add entries words 3
++  return ok
++end
++
++# The codec's owned extradata includes AV_INPUT_BUFFER_PADDING_SIZE octets.
++# Even when the local tree consumed its last logical bit, the three values
++# are read from that physical allocation in the original low-bit-first order.
++proc smacker_header_escapes in data:bytes start:word first?:word second?:word third?:word end?:word ok = first second third end err =
++  locals next:word packed?:word
++  set next start
++  call bits_read_le data next 48 packed ?
++  and first packed 0xffff
++  shr second packed 16
++  and second second 0xffff
++  shr third packed 32
++  drop packed
++  set end next
++  return ok
++end
++
++proc smacker_header_defaults in marks:mutbytes count:word big:word next?:word ok = next err =
++  locals at:word entry?:word marker:word
++  set at 0
++slot:
++  call read_u32_order marks at big entry ?
++  set marker entry
++  drop entry
++  eq marker 0xffffffff -> fill advance
++fill:
++  lt count 0x7fffffff ?
++  call write_u32_order marks at big count ?
++  add count count 1
++advance:
++  add at at 4
++  lt at 12 -> slot done
++done:
++  set next count
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/header_fields/smacker_header_fields_adapter.h
+@@ -0,0 +1,40 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_HEADER_FIELDS_LOCAL
++#include VIVE_SMACKER_HEADER_FIELDS_LOCAL
++#else
++#include "smacker_header_fields_vive.h"
++#endif
++
++static bool smacker_header_capacity(int size, int *length, int *entries)
++{
++    uint64_t words, slots;
++    if (!vive_smacker_header_capacity((uint32_t)size, &words, &slots))
++        return false;
++    *length = words;
++    *entries = slots;
++    return true;
++}
++
++static bool smacker_header_escapes(const AVCodecContext *codec, GetBitContext *gb, int escapes[3])
++{
++    uint64_t first, second, third, end;
++    int start = get_bits_count(gb);
++    size_t owned = (size_t)codec->extradata_size - 16 + AV_INPUT_BUFFER_PADDING_SIZE;
++    if (!vive_smacker_header_escapes(codec->extradata + 16, owned, start, &first, &second, &third, &end))
++        return false;
++    escapes[0] = first;
++    escapes[1] = second;
++    escapes[2] = third;
++    skip_bits_long(gb, (int)end - start);
++    return true;
++}
++
++static bool smacker_header_defaults(int last[3], int *count)
++{
++    uint64_t next;
++    _Static_assert(sizeof(*last) == 4, "Smacker escape indices are 32 bits");
++    if (!vive_smacker_header_defaults((uint8_t *)last, 3 * sizeof(*last), *count, HAVE_BIGENDIAN, &next))
++        return false;
++    *count = next;
++    return true;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/header_fields/smacker_header_fields_vive.h
+@@ -0,0 +1,15 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_HEADER_FIELDS_H
++#define VIVE_SMACKER_HEADER_FIELDS_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_header_capacity(uint64_t size, uint64_t *words, uint64_t *entries);
++bool vive_smacker_header_escapes(const uint8_t *data, size_t capacity, uint64_t start,
++                                uint64_t *first, uint64_t *second, uint64_t *third, uint64_t *end);
++bool vive_smacker_header_defaults(uint8_t *marks, size_t bytes, uint64_t count, uint64_t big, uint64_t *next);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/local_tree/build.py
+@@ -0,0 +1,16 @@
++"""Build the checked local Huffman tree used by both original Smacker decoders."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'tree.vive': ('smacker_local_tree',)}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_local_tree_vive.h', 'VIVE_SMACKER_LOCAL_TREE_LOCAL',
++                                component='smacker_local_tree')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/local_tree/ffmpeg.patch
+@@ -0,0 +1,45 @@
++--- a/configure
+++++ b/configure
++@@ -218,1 +218,3 @@
+++  --enable-libvive-smacker-local-tree
+++                          enable checked Smacker local Huffman tree decoding [no]
++   --enable-libaribb24      enable ARIB text and caption decoding via libaribb24 [no]
++@@ -2012,1 +2014,2 @@
+++    libvive_smacker_local_tree
++     libaribb24
++@@ -7237,1 +7240,3 @@
+++enabled libvive_smacker_local_tree && { require libvive_smacker_local_tree smacker_local_tree_vive.h vive_smacker_local_tree -lvive_smacker_local_tree;
+++                                       avcodec_extralibs="$avcodec_extralibs libvive_smacker_local_tree_extralibs"; }
++ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -109,4 +109,7 @@
++  * does not overread gb on success.
++  */
+++#if CONFIG_LIBVIVE_SMACKER_LOCAL_TREE
+++#include "smacker_local_tree_adapter.h"
+++#else
++ static int smacker_decode_tree(AVCodecContext *avctx, GetBitContext *gb, HuffContext *hc, int length)
++ {
++@@ -134,4 +137,7 @@
++     }
++ }
+++
+++#define smacker_local_tree_decode(avctx, gb, hc, owner) smacker_decode_tree(avctx, gb, hc, 0)
+++#endif
++ 
++ /**
++@@ -217,5 +223,5 @@
++             continue;
++         }
++-        err = smacker_decode_tree(smk->avctx, gb, &h, 0);
+++        err = smacker_local_tree_decode(smk->avctx, gb, &h, NULL);
++         if (err < 0)
++             goto error;
++@@ -648,5 +654,5 @@
++         h.current = 0;
++         skip_bits1(&gb);
++-        if ((ret = smacker_decode_tree(avctx, &gb, &h, 0)) < 0)
+++        if ((ret = smacker_local_tree_decode(avctx, &gb, &h, avpkt->buf)) < 0)
++             goto error;
++         skip_bits1(&gb);
+--- /dev/null
++++ b/ports/ffmpeg/smacker/local_tree/smacker_local_tree_adapter.h
+@@ -0,0 +1,37 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_LOCAL_TREE_LOCAL
++#include VIVE_SMACKER_LOCAL_TREE_LOCAL
++#else
++#include "smacker_local_tree_vive.h"
++#endif
++
++_Static_assert(sizeof(HuffEntry) == 2 && offsetof(HuffEntry, length) == 1,
++               "Smacker VLC entries are symbol-depth byte pairs");
++
++static int smacker_local_tree_decode(AVCodecContext *avctx, GetBitContext *gb,
++                                     HuffContext *hc, const AVBufferRef *owner)
++{
++    int pos = get_bits_count(gb);
++    int64_t bits = (int64_t)pos + get_bits_left(gb);
++    size_t bytes = (bits + 7) / 8;
++    uint64_t end, count, reason;
++
++    /* Packet owners can expose real accessible padding. Extradata has only
++     * a declared extent here; the public zero-padding rule supplies its tail. */
++    if (owner) {
++        uintptr_t offset = (uintptr_t)gb->buffer - (uintptr_t)owner->data;
++        if (offset > owner->size)
++            return AVERROR_INVALIDDATA;
++        bytes = FFMIN(owner->size - offset, bytes + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++    if (!vive_smacker_local_tree(gb->buffer, bytes, (uint8_t *)hc->entries, sizeof(hc->entries),
++                                 bits, pos, 0, hc->current, &end, &count, &reason))
++        return AVERROR_INVALIDDATA;
++    skip_bits_long(gb, end - pos);
++    hc->current = count;
++    if (reason == 1)
++        av_log(avctx, AV_LOG_ERROR, "Maximum tree recursion level exceeded.\n");
++    if (reason == 2)
++        av_log(avctx, AV_LOG_ERROR, "Tree size exceeded!\n");
++    return reason ? AVERROR_INVALIDDATA : 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/local_tree/smacker_local_tree_vive.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef SMACKER_LOCAL_TREE_VIVE_H
++#define SMACKER_LOCAL_TREE_VIVE_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_local_tree(const uint8_t *wire, size_t wire_size,
++                             uint8_t *entries, size_t entries_size,
++                             uint64_t logical_bits, uint64_t position,
++                             uint64_t level, uint64_t initial_entries,
++                             uint64_t *end, uint64_t *count, uint64_t *reason);
++#endif
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/local_tree/tree.vive
+@@ -0,0 +1,72 @@
++import ../../../../core/std/bit_reader_le.vive
++
++# Decode the little-endian preorder tree into FFmpeg's pairs of symbol and depth.
++# A pending bit marks a right child that has not been visited at that level.
++proc smacker_local_tree in src:bytes entries:mutbytes limit:word start:word level:word initial:word end?:word count?:word reason?:word ok = end count reason err =
++  locals pos:word depth:word filled:word pending:word bytes:word at:word marker?:word value?:word side:word room:word
++  le limit 2147483647 ?
++  le start 2147483647 ?
++  le initial 2147483647 ?
++  bytes.len bytes src
++  set pos start
++  set depth level
++  set filled initial
++  set pending 0
++node:
++  lt depth 28 else too_deep
++  shr at pos 3
++  lt at bytes -> tag padding
++padding:
++  le limit pos else short
++  add pos pos 1
++  jump leaf
++tag:
++  call bits_read_le src pos 1 marker else short
++  set side marker
++  drop marker
++  eq side 0 -> leaf branch
++branch:
++  shl pending pending 1
++  or pending pending 1
++  add depth depth 1
++  jump node
++leaf:
++  lt filled 256 else too_many
++  le pos limit else short
++  sub room limit pos
++  le 8 room else short
++  call bits_read_le src pos 8 value else short
++  shl at filled 1
++  bytes.store entries at value else short
++  drop value
++  add at at 1
++  bytes.store entries at depth else short
++  add filled filled 1
++rise:
++  eq pending 0 -> done parent
++parent:
++  and side pending 1
++  eq side 1 -> right finished
++right:
++  sub pending pending 1
++  jump node
++finished:
++  shr pending pending 1
++  sub depth depth 1
++  jump rise
++done:
++  set reason 0
++  jump publish
++too_deep:
++  set reason 1
++  jump publish
++too_many:
++  set reason 2
++  jump publish
++short:
++  set reason 3
++publish:
++  set end pos
++  set count filled
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/mono/build.py
+@@ -0,0 +1,22 @@
++"""Build checked monochrome blocks in the original registered Smacker video decoder."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'mono.vive': ('smacker_mono_offset', 'smacker_mono_row')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_mono_vive.h', 'VIVE_SMACKER_MONO_LOCAL',
++                                component='smacker_mono')
++
++
++if __name__ == '__main__':
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit='smacker',
++                            groups=GROUPS, component='smacker_mono')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/mono/ffmpeg.patch
+@@ -0,0 +1,46 @@
++--- a/configure
+++++ b/configure
++@@ -220,2 +220,3 @@
+++  --enable-libvive-smacker-mono use checked Smacker monochrome pixel rows [no]
++   --enable-libass          enable libass subtitles rendering,
++                            needed for subtitles and ass filter [no]
++@@ -2021,2 +2022,3 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_mono"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++     libsmbclient
++@@ -7237,2 +7239,4 @@
+++enabled libvive_smacker_mono && { require libvive_smacker_mono smacker_mono_vive.h vive_smacker_mono_row -lvive_smacker_mono;
+++                                  avcodec_extralibs="$avcodec_extralibs libvive_smacker_mono_extralibs"; }
++ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
++                                { enabled gpl && require_pkg_config libaribb24 aribb24 "aribb24/aribb24.h" arib_instance_new; } ||
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -62,4 +62,8 @@
++     int mmap_last[3], mclr_last[3], full_last[3], type_last[3];
++ } SmackVContext;
+++
+++#if CONFIG_LIBVIVE_SMACKER_MONO
+++#include "smacker_mono_adapter.h"
+++#endif
++ 
++ typedef struct HuffEntry {
++@@ -429,7 +433,13 @@
++             while(run-- && blk < blocks){
++                 int clr, map;
+++#if !CONFIG_LIBVIVE_SMACKER_MONO
++                 int hi, lo;
+++#endif
++                 clr = smk_get_code(&gb, smk->mclr_tbl, smk->mclr_last);
++                 map = smk_get_code(&gb, smk->mmap_tbl, smk->mmap_last);
+++#if CONFIG_LIBVIVE_SMACKER_MONO
+++                if ((ret = smacker_mono_block(smk, avpkt, blk, bw, clr, map)) < 0)
+++                    return ret;
+++#else
++                 out = smk->pic->data[0] + (blk / bw) * (stride * 4) + (blk % bw) * 4;
++                 hi = clr >> 8;
++@@ -443,4 +453,5 @@
++                     out += stride;
++                 }
+++#endif
++                 blk++;
++             }
+--- /dev/null
++++ b/ports/ffmpeg/smacker/mono/mono.vive
+@@ -0,0 +1,30 @@
++import ../full/full.vive
++
++# Both Smacker block modes write four index bytes at the same signed-stride location.
++proc smacker_mono_offset in origin:word capacity:word stride:word y:word x:word offset?:word ok = offset err =
++  call smacker_full_offset origin capacity stride y x offset ?
++  return ok
++end
++
++# A row of the monochrome bitmap selects one of two palette indices at each pixel.
++proc smacker_mono_row in packet:bytes palette:bytes indices:mutbytes color:word bitmap:word line:word ok = err =
++  locals shift:word lanes:word low:word high:word different:word
++  lt line 4 ?
++  mul shift line 4
++  shr lanes bitmap shift
++  and lanes lanes 15
++  # The product places bitmap bits 0,1,2,3 at bits 0,8,16,24.
++  mul lanes lanes 0x204081
++  and lanes lanes 0x01010101
++  mul lanes lanes 255
++  and low color 255
++  shr high color 8
++  and high high 255
++  xor different high low
++  mul different different 0x01010101
++  and lanes lanes different
++  mul low low 0x01010101
++  xor lanes lanes low
++  bytes.write indices 0 u32le lanes ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/mono/smacker_mono_adapter.h
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_MONO_LOCAL
++#include VIVE_SMACKER_MONO_LOCAL
++#else
++#include "smacker_mono_vive.h"
++#endif
++
++#include "libavutil/buffer_internal.h"
++
++static int smacker_mono_block(SmackVContext *smk, const AVPacket *pkt,
++                              unsigned block, unsigned blocks_wide, int color, int bitmap)
++{
++    AVFrame *pic = smk->pic;
++    AVBufferRef *indices = av_frame_get_plane_buffer(pic, 0);
++    size_t readable = pkt->size;
++    if (!indices || (indices->buffer->flags & AV_BUFFER_FLAG_READONLY))
++        return AVERROR_INVALIDDATA;
++    if (pkt->buf) {
++        uintptr_t start = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++        if (start > pkt->buf->size || readable > pkt->buf->size - start)
++            return AVERROR_INVALIDDATA;
++        readable = FFMIN(pkt->buf->size - start, readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++
++    uintptr_t origin = (uintptr_t)pic->data[0] - (uintptr_t)indices->data;
++    unsigned x = 4 * (block % blocks_wide), y = 4 * (block / blocks_wide);
++    for (unsigned line = 0; line < 4; ++line) {
++        uint64_t offset;
++        if (!vive_smacker_mono_offset(origin, indices->size, (int64_t)pic->linesize[0],
++                                      y + line, x, &offset) ||
++            !vive_smacker_mono_row(pkt->data, readable, pic->data[1], AVPALETTE_SIZE,
++                                   indices->data + offset, 4, color, bitmap, line))
++            return AVERROR_INVALIDDATA;
++    }
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/mono/smacker_mono_vive.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef SMACKER_MONO_VIVE_H
++#define SMACKER_MONO_VIVE_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++
++bool vive_smacker_mono_offset(uint64_t origin, uint64_t capacity, uint64_t stride,
++                              uint64_t y, uint64_t x, uint64_t *offset);
++bool vive_smacker_mono_row(const uint8_t *packet, size_t packet_size,
++                           const uint8_t *palette, size_t palette_size,
++                           uint8_t *indices, size_t index_size,
++                           uint64_t color, uint64_t bitmap, uint64_t line);
++#endif
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/outer_header/build.py
+@@ -0,0 +1,17 @@
++"""Build the checked outer Smacker video header rules."""
++
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'outer.vive': ('smacker_outer_limits', 'smacker_outer_slot', 'smacker_outer_absent', 'smacker_outer_complete')}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_outer_header_vive.h', 'VIVE_SMACKER_OUTER_HEADER_LOCAL',
++                                component='smacker_outer_header')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/outer_header/ffmpeg.patch
+@@ -0,0 +1,28 @@
++--- a/configure
+++++ b/configure
++@@ -322,1 +322,2 @@
+++  --enable-libvive-smacker-outer-header read checked Smacker video header slots [no]
++   --enable-libzvbi         enable teletext support via libzvbi [no]
++@@ -2013,1 +2014,2 @@
+++    libvive_smacker_outer_header
++     liblensfun
++@@ -7441,1 +7443,3 @@
+++enabled libvive_smacker_outer_header && { require libvive_smacker_outer_header smacker_outer_header_vive.h vive_smacker_outer_limits -lvive_smacker_outer_header;
+++                                           avcodec_extralibs="$avcodec_extralibs libvive_smacker_outer_header_extralibs"; }
++ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -273,2 +273,5 @@
++ 
+++#if CONFIG_LIBVIVE_SMACKER_OUTER_HEADER
+++#include "smacker_outer_header_adapter.h"
+++#else
++ static int decode_header_trees(SmackVContext *smk) {
++@@ -340,6 +343,7 @@
++     if (skip == 4 || get_bits_left(&gb) < 0)
++         return AVERROR_INVALIDDATA;
++ 
++     return 0;
++ }
+++#endif
++ 
+--- /dev/null
++++ b/ports/ffmpeg/smacker/outer_header/outer.vive
+@@ -0,0 +1,51 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/bit_reader_le.vive
++import ../../../../core/std/byte_io.vive
++
++proc smacker_outer_limits in header:bytes mmap?:word mclr?:word full?:word kind?:word ok = mmap mclr full kind err =
++  locals first:word second:word third:word
++  bytes.read first header 0 u32le ?
++  bytes.read second header 4 u32le ?
++  bytes.read third header 8 u32le ?
++  bytes.read kind header 12 u32le ?
++  set mmap first
++  set mclr second
++  set full third
++  return ok
++end
++
++# Each presence bit follows the preceding variable-size tree. FFmpeg may
++# consume input padding before its final check against the logical bit count.
++proc smacker_outer_slot in data:bytes start:word skipped:word end?:word next_skipped?:word allocation?:word ok = end next_skipped allocation err =
++  locals cursor:word flag?:word present:word
++  lt skipped 4 ?
++  set cursor start
++  call bits_read_le data cursor 1 flag ?
++  set present flag
++  drop flag
++  set end cursor
++  set next_skipped skipped
++  set allocation 0
++  eq present 0 -> absent ready
++absent:
++  add next_skipped skipped 1
++  set allocation 8
++ready:
++  return ok
++end
++
++# The original leaves table[1] alone until a later frame resets its history.
++# Its chained assignment sets the three indices from right to left.
++proc smacker_outer_absent in table:mutbytes indices:mutbytes big:word ok = err =
++  call write_u32_order table 0 big 0 ?
++  call write_u32_order indices 8 big 1 ?
++  call write_u32_order indices 4 big 1 ?
++  call write_u32_order indices 0 big 1 ?
++  return ok
++end
++
++proc smacker_outer_complete in skipped:word cursor:word logical_bits:word ok = err =
++  lt skipped 4 ?
++  le cursor logical_bits ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/outer_header/smacker_outer_header_adapter.h
+@@ -0,0 +1,67 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_OUTER_HEADER_LOCAL
++#include VIVE_SMACKER_OUTER_HEADER_LOCAL
++#else
++#include "smacker_outer_header_vive.h"
++#endif
++
++static int smacker_outer_decode_slots(SmackVContext *smk)
++{
++    const AVCodecContext *codec = smk->avctx;
++    const uint8_t *body = codec->extradata + 16;
++    const size_t owned = (size_t)codec->extradata_size - 16 + AV_INPUT_BUFFER_PADDING_SIZE;
++    const struct {
++        int **table;
++        int *indices;
++        const char *name;
++    } slots[] = {
++        { &smk->mmap_tbl, smk->mmap_last, "MMAP" },
++        { &smk->mclr_tbl, smk->mclr_last, "MCLR" },
++        { &smk->full_tbl, smk->full_last, "FULL" },
++        { &smk->type_tbl, smk->type_last, "TYPE" },
++    };
++    uint64_t limits[FF_ARRAY_ELEMS(slots)], skipped = 0;
++    GetBitContext bits;
++    int ret;
++
++    _Static_assert(sizeof(int) == 4, "Smacker recode table words are 32 bits");
++    if (!vive_smacker_outer_limits(codec->extradata, codec->extradata_size,
++                                   &limits[0], &limits[1], &limits[2], &limits[3]))
++        return AVERROR_INVALIDDATA;
++    ret = init_get_bits8(&bits, body, codec->extradata_size - 16);
++    if (ret < 0)
++        return ret;
++    for (unsigned i = 0; i < FF_ARRAY_ELEMS(slots); ++i) {
++        uint64_t end, allocation, next;
++        int position = get_bits_count(&bits);
++        if (!vive_smacker_outer_slot(body, owned, position, skipped, &end, &next, &allocation))
++            return AVERROR_INVALIDDATA;
++        skip_bits_long(&bits, (int)end - position);
++        skipped = next;
++        if (allocation) {
++            av_log(smk->avctx, AV_LOG_INFO, "Skipping %s tree\n", slots[i].name);
++            *slots[i].table = av_malloc(allocation);
++            if (!*slots[i].table)
++                return AVERROR(ENOMEM);
++            if (!vive_smacker_outer_absent((uint8_t *)*slots[i].table, allocation,
++                                           (uint8_t *)slots[i].indices, 3 * sizeof(int), HAVE_BIGENDIAN))
++                return AVERROR_INVALIDDATA;
++        } else {
++            ret = smacker_decode_header_tree(smk, &bits, slots[i].table, slots[i].indices, (int32_t)limits[i]);
++            if (ret < 0)
++                return ret;
++        }
++    }
++    return vive_smacker_outer_complete(skipped, get_bits_count(&bits), bits.size_in_bits) ? 0 : AVERROR_INVALIDDATA;
++}
++
++static int decode_header_trees(SmackVContext *smk)
++{
++#if defined(CONFIG_LIBVIVE_SMACKER_RECODE) && CONFIG_LIBVIVE_SMACKER_RECODE
++    smk->mmap_last = smacker_recode_history(&smk->tables[0]);
++    smk->mclr_last = smacker_recode_history(&smk->tables[1]);
++    smk->full_last = smacker_recode_history(&smk->tables[2]);
++    smk->type_last = smacker_recode_history(&smk->tables[3]);
++#endif
++    return smacker_outer_decode_slots(smk);
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/outer_header/smacker_outer_header_vive.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_OUTER_HEADER_H
++#define VIVE_SMACKER_OUTER_HEADER_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_outer_limits(const uint8_t *header, size_t bytes, uint64_t *mmap,
++                               uint64_t *mclr, uint64_t *full, uint64_t *kind);
++bool vive_smacker_outer_slot(const uint8_t *data, size_t bytes, uint64_t start, uint64_t skipped,
++                             uint64_t *end, uint64_t *next_skipped, uint64_t *allocation);
++bool vive_smacker_outer_absent(uint8_t *table, size_t table_bytes, uint8_t *indices,
++                               size_t index_bytes, uint64_t big);
++bool vive_smacker_outer_complete(uint64_t skipped, uint64_t cursor, uint64_t logical_bits);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/palette/build.py
+@@ -0,0 +1,23 @@
++"""Build the original Smacker video decoder with checked palette expansion."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++
++GROUPS = {'palette.vive': ('smacker_palette',)}
++FLAGS = ('--enable-demuxer=smacker', '--enable-decoder=smacker,smackaud',
++         '--enable-muxer=rawvideo,pcm_s16le,framecrc', '--enable-filter=aresample')
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_palette_vive.h', 'VIVE_SMACKER_PALETTE_LOCAL',
++                                component='smacker_palette')
++
++
++if __name__ == '__main__':
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit='smacker',
++                            groups=GROUPS, component='smacker_palette')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/palette/ffmpeg.patch
+@@ -0,0 +1,63 @@
++--- a/configure
+++++ b/configure
++@@ -291,4 +291,5 @@
++                            if openssl, gnutls or mbedtls is not used [no]
++   --enable-libtorch        enable Torch as one DNN backend [no]
+++  --enable-libvive-smacker-palette use checked Smacker video palette expansion [no]
++   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
++   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
++@@ -2012,4 +2013,5 @@
++     libaribb24
++     liblensfun
+++    libvive_smacker_palette
++     libopencore_amrnb
++     libopencore_amrwb
++@@ -7284,4 +7286,6 @@
++                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
++ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+++enabled libvive_smacker_palette && { require libvive_smacker_palette smacker_palette_vive.h vive_smacker_palette -lvive_smacker_palette;
+++                                      avcodec_extralibs="$avcodec_extralibs libvive_smacker_palette_extralibs"; }
++ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
++ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -54,4 +54,8 @@
++ #include "decode.h"
++ #include "get_bits.h"
+++
+++#if CONFIG_LIBVIVE_SMACKER_PALETTE
+++#include "smacker_palette_adapter.h"
+++#endif
++ 
++ typedef struct SmackVContext {
++@@ -376,6 +380,8 @@
++     SmackVContext * const smk = avctx->priv_data;
++     uint8_t *out;
+++#if !CONFIG_LIBVIVE_SMACKER_PALETTE
++     uint32_t *pal;
++     GetByteContext gb2;
+++#endif
++     GetBitContext gb;
++     int blocks, blk, bw, bh;
++@@ -391,7 +397,12 @@
++ 
++     /* make the palette available on the way out */
+++#if CONFIG_LIBVIVE_SMACKER_PALETTE
+++    if ((ret = smacker_packet_palette(avpkt, smk->pic, &flags)) < 0)
+++        return ret;
+++#else
++     pal = (uint32_t*)smk->pic->data[1];
++     bytestream2_init(&gb2, avpkt->data, avpkt->size);
++     flags = bytestream2_get_byteu(&gb2);
+++#endif
++     if (flags & 2) {
++         smk->pic->flags |= AV_FRAME_FLAG_KEY;
++@@ -402,6 +413,8 @@
++     }
++ 
+++#if !CONFIG_LIBVIVE_SMACKER_PALETTE
++     for(i = 0; i < 256; i++)
++         *pal++ = 0xFFU << 24 | bytestream2_get_be24u(&gb2);
+++#endif
++ 
++     last_reset(smk->mmap_tbl, smk->mmap_last);
+--- /dev/null
++++ b/ports/ffmpeg/smacker/palette/palette.vive
+@@ -0,0 +1,20 @@
++import storage
++import ../../../../core/std/byte_layouts.vive
++
++private proc opaque in rgb:word ok = err =
++  or rgb rgb 0xff000000
++  return ok
++end
++
++map smacker_expand_{O} u24be O:U32Order opaque
++
++proc smacker_palette in packet:bytes palette:mutbytes big:word flags?:word ok = flags err =
++  locals marker:word written:word
++  bytes.read marker packet 0 u8 ?
++  eq big 0 -> little network
++little: call smacker_expand_l packet[1,768] palette[0,1024] written ?
++  jump done
++network: call smacker_expand_b packet[1,768] palette[0,1024] written ?
++done: set flags marker
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/palette/smacker_palette_adapter.h
+@@ -0,0 +1,34 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_PALETTE_LOCAL
++#include VIVE_SMACKER_PALETTE_LOCAL
++#else
++#include "smacker_palette_vive.h"
++#endif
++
++#include "libavutil/buffer_internal.h"
++
++static int smacker_packet_palette(const AVPacket *pkt, AVFrame *frame, int *flags)
++{
++    AVBufferRef *buf = av_frame_get_plane_buffer(frame, 1);
++    size_t readable = pkt->size;
++    uint64_t marker;
++
++    if (!buf || (buf->buffer->flags & AV_BUFFER_FLAG_READONLY))
++        return AVERROR_INVALIDDATA;
++    uintptr_t offset = (uintptr_t)frame->data[1] - (uintptr_t)buf->data;
++    if (offset > buf->size || AVPALETTE_SIZE > buf->size - offset)
++        return AVERROR_INVALIDDATA;
++
++    if (pkt->buf) {
++        uintptr_t start = (uintptr_t)pkt->data - (uintptr_t)pkt->buf->data;
++        if (start > pkt->buf->size || readable > pkt->buf->size - start)
++            return AVERROR_INVALIDDATA;
++        /* The native entropy decoder still reads this packet after the palette. */
++        readable = FFMIN(pkt->buf->size - start, readable + AV_INPUT_BUFFER_PADDING_SIZE);
++    }
++    if (!vive_smacker_palette(pkt->data, readable, frame->data[1], AVPALETTE_SIZE,
++                              HAVE_BIGENDIAN, &marker))
++        return AVERROR_INVALIDDATA;
++    *flags = marker;
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/palette/smacker_palette_vive.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_PALETTE_H
++#define VIVE_SMACKER_PALETTE_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_palette(const uint8_t *, size_t, uint8_t *, size_t,
++                          uint64_t, uint64_t *);
++#endif
++
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/recode/build.py
+@@ -0,0 +1,16 @@
++"""Build the original Smacker coded-symbol walker and its three-entry escape history."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'lookup.vive': ('smacker_recode',)}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
++                                'smacker_recode_vive.h', 'VIVE_SMACKER_RECODE_LOCAL',
++                                component='smacker_recode')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/recode/ffmpeg.patch
+@@ -0,0 +1,63 @@
++--- a/configure
+++++ b/configure
++@@ -293,1 +293,2 @@
+++  --enable-libvive-smacker-recode decode Smacker video recode tables with checked views [no]
++   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
++@@ -2021,1 +2021,2 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_recode"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++@@ -7440,1 +7440,3 @@
+++enabled libvive_smacker_recode && { require libvive_smacker_recode smacker_recode_vive.h vive_smacker_recode -lvive_smacker_recode;
+++                                    avcodec_extralibs="$avcodec_extralibs libvive_smacker_recode_extralibs"; }
++ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -56,2 +56,6 @@
++ 
+++#if CONFIG_LIBVIVE_SMACKER_RECODE
+++#include "smacker_recode_adapter.h"
+++#endif
+++
++ typedef struct SmackVContext {
++@@ -61,3 +65,8 @@
++     int *mmap_tbl, *mclr_tbl, *full_tbl, *type_tbl;
+++#if CONFIG_LIBVIVE_SMACKER_RECODE
+++    SmackerCodeTable tables[4];
+++    int *mmap_last, *mclr_last, *full_last, *type_last;
+++#else
++     int mmap_last[3], mclr_last[3], full_last[3], type_last[3];
+++#endif
++ } SmackVContext;
++@@ -255,2 +264,5 @@
++     *recodes = ctx.values;
+++#if CONFIG_LIBVIVE_SMACKER_RECODE
+++    ((SmackerCodeTable *)last)->entries = ctx.length + 3;
+++#endif
++ 
++@@ -278,2 +290,8 @@
++ 
+++#if CONFIG_LIBVIVE_SMACKER_RECODE
+++    smk->mmap_last = smacker_recode_history(&smk->tables[0]);
+++    smk->mclr_last = smacker_recode_history(&smk->tables[1]);
+++    smk->full_last = smacker_recode_history(&smk->tables[2]);
+++    smk->type_last = smacker_recode_history(&smk->tables[3]);
+++#endif
++     mmap_size = AV_RL32(smk->avctx->extradata);
++@@ -352,2 +370,5 @@
++ static av_always_inline int smk_get_code(GetBitContext *gb, int *recode, int *last) {
+++#if CONFIG_LIBVIVE_SMACKER_RECODE
+++    return smacker_recode_lookup(gb, recode, last);
+++#else
++     register int *table = recode;
++@@ -370,2 +391,3 @@
++     return v;
+++#endif
++ }
++@@ -406,2 +428,7 @@
++ 
+++#if CONFIG_LIBVIVE_SMACKER_RECODE
+++    size_t readable = smacker_code_input_size(avpkt);
+++    for (unsigned i = 0; i < FF_ARRAY_ELEMS(smk->tables); i++)
+++        smk->tables[i].input_bytes = readable;
+++#endif
++     last_reset(smk->mmap_tbl, smk->mmap_last);
+--- /dev/null
++++ b/ports/ffmpeg/smacker/recode/lookup.vive
+@@ -0,0 +1,61 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../../core/std/byte_io.vive
++
++# Visit the flattened preorder tree, then shift its escape history in FFmpeg's
++# store order. The three history positions can refer to the same table entry.
++proc smacker_recode in src:bytes table:mutbytes limit:word pos:word first:word second:word third:word big:word end?:word symbol?:word decoded?:word ok = end symbol decoded err =
++  locals at:word entry?:word value:word node:word old:word octet:word shift:word step:word a:word b:word c:word
++  le limit 2147483647 ?
++  le pos 2147483647 ?
++  le first 4294967295 ?
++  le second 4294967295 ?
++  le third 4294967295 ?
++  shl a first 2
++  shl b second 2
++  shl c third 2
++  set at 0
++walk:
++  call read_u32_order table at big entry else invalid
++  set value entry
++  drop entry
++  and node value 0x80000000
++  eq node 0 -> leaf branch
++branch:
++  lt pos limit else invalid
++  shr octet pos 3
++  bytes.load step src octet else invalid
++  and shift pos 7
++  shr step step shift
++  and step step 1
++  add pos pos 1
++  add at at 4
++  eq step 0 -> walk right
++right:
++  and step value 0x7fffffff
++  shl step step 2
++  add at at step
++  jump walk
++leaf:
++  call read_u32_order table a big entry else invalid
++  set old entry
++  drop entry
++  eq old value -> complete move
++move:
++  call read_u32_order table b big entry else invalid
++  call write_u32_order table c big entry else invalid
++  drop entry
++  call read_u32_order table a big entry else invalid
++  call write_u32_order table b big entry else invalid
++  drop entry
++  call write_u32_order table a big value else invalid
++complete:
++  set end pos
++  set symbol value
++  set decoded 1
++  return ok
++invalid:
++  set end pos
++  set symbol 0
++  set decoded 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/recode/smacker_recode_adapter.h
+@@ -0,0 +1,45 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_RECODE_LOCAL
++#include VIVE_SMACKER_RECODE_LOCAL
++#else
++#include "smacker_recode_vive.h"
++#endif
++
++typedef struct SmackerCodeTable {
++    int history[3];
++    unsigned entries;
++    size_t input_bytes;
++} SmackerCodeTable;
++
++static int *smacker_recode_history(SmackerCodeTable *tree)
++{
++    /* The original allocation for an absent header tree holds two ints. */
++    tree->entries = 2;
++    return tree->history;
++}
++
++static size_t smacker_code_input_size(const AVPacket *packet)
++{
++    size_t count = packet->size;
++    if (packet->buf) {
++        uintptr_t origin = (uintptr_t)packet->data - (uintptr_t)packet->buf->data;
++        count = origin > packet->buf->size ? 0 : FFMIN(count, packet->buf->size - origin);
++    }
++    return count < 769 ? 0 : count - 769;
++}
++
++static av_always_inline int smacker_recode_lookup(GetBitContext *gb, int *table, int *last)
++{
++    /* Every last pointer is the first member of one of this decoder's four trees. */
++    const SmackerCodeTable *state = (SmackerCodeTable *)last;
++    uint64_t end, value, decoded;
++    int start = get_bits_count(gb);
++    if (!vive_smacker_recode(gb->buffer, state->input_bytes, (uint8_t *)table,
++                             (size_t)state->entries * sizeof(*table),
++                             (int64_t)start + get_bits_left(gb), start,
++                             (unsigned)last[0], (unsigned)last[1], (unsigned)last[2],
++                             HAVE_BIGENDIAN, &end, &value, &decoded))
++        return AVERROR_INVALIDDATA;
++    skip_bits_long(gb, end - start);
++    return decoded ? (int)value : AVERROR_INVALIDDATA;
++}
+--- /dev/null
++++ b/ports/ffmpeg/smacker/recode/smacker_recode_vive.h
+@@ -0,0 +1,14 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_SMACKER_RECODE_H
++#define VIVE_SMACKER_RECODE_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_recode(const uint8_t *wire, size_t bytes, uint8_t *table, size_t table_bytes,
++                         uint64_t bits, uint64_t start, uint64_t first, uint64_t second,
++                         uint64_t third, uint64_t big, uint64_t *end, uint64_t *symbol,
++                         uint64_t *decoded);
++#endif
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/runs/build.py
+@@ -0,0 +1,22 @@
++"""Build checked run lengths in the original registered Smacker video decoder."""
++from pathlib import Path
++import sys
++
++HERE = Path(__file__).resolve().parent
++sys.path.insert(0, str(HERE.parents[1]))
++from bsf import annexb_build
++from smacker.palette.build import FLAGS
++
++GROUPS = {'runs.vive': ('smacker_run_end',)}
++
++
++def library(out, core, native, cc, cflags=(), local_exports=False):
++    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
++                                GROUPS, 'smacker_runs_vive.h', 'VIVE_SMACKER_RUNS_LOCAL',
++                                component='smacker_runs')
++
++
++if __name__ == '__main__':
++    args = annexb_build.options(HERE, __doc__)
++    annexb_build.registered(args, HERE, FLAGS, library, unit='smacker',
++                            groups=GROUPS, component='smacker_runs')
+--- /dev/null
++++ b/ports/ffmpeg/smacker/runs/ffmpeg.patch
+@@ -0,0 +1,47 @@
++--- a/configure
+++++ b/configure
++@@ -220,2 +220,3 @@
+++  --enable-libvive-smacker-runs use checked Smacker block run extents [no]
++   --enable-libass          enable libass subtitles rendering,
++                            needed for subtitles and ass filter [no]
++@@ -2021,2 +2022,3 @@
+++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_smacker_runs"
++ EXTERNAL_LIBRARY_GPLV3_LIST="
++     libsmbclient
++@@ -7237,2 +7239,4 @@
+++enabled libvive_smacker_runs && { require libvive_smacker_runs smacker_runs_vive.h vive_smacker_run_end -lvive_smacker_runs;
+++                                  avcodec_extralibs="$avcodec_extralibs libvive_smacker_runs_extralibs"; }
++ enabled libaribb24        && { check_pkg_config libaribb24 "aribb24 > 1.0.3" "aribb24/aribb24.h" arib_instance_new ||
++                                { enabled gpl && require_pkg_config libaribb24 aribb24 "aribb24/aribb24.h" arib_instance_new; } ||
++--- a/libavcodec/smacker.c
+++++ b/libavcodec/smacker.c
++@@ -87,2 +87,5 @@
++ 
+++#if CONFIG_LIBVIVE_SMACKER_RUNS
+++#include "smacker_runs_adapter.h"
+++#else
++ /* possible runs of blocks */
++@@ -97,2 +100,3 @@
++      57,   58,   59,  128,  256,  512, 1024, 2048 };
+++#endif
++ 
++@@ -425,3 +429,10 @@
++             return type;
+++#if CONFIG_LIBVIVE_SMACKER_RUNS
+++        uint64_t end;
+++        if (!vive_smacker_run_end(type, blk, blocks, &end))
+++            return AVERROR_INVALIDDATA;
+++        run = end - blk;
+++#else
++         run = block_runs[(type >> 2) & 0x3F];
+++#endif
++         switch(type & 3){
++@@ -500,4 +511,8 @@
++         case SMK_BLK_SKIP:
+++#if CONFIG_LIBVIVE_SMACKER_RUNS
+++            blk = end;
+++#else
++             while(run-- && blk < blocks)
++                 blk++;
+++#endif
++             break;
+--- /dev/null
++++ b/ports/ffmpeg/smacker/runs/runs.vive
+@@ -0,0 +1,20 @@
++import storage
++
++# The final five run codes double from 128 through 2048 tiles.
++proc smacker_run_end in block_type:word first:word blocks:word end?:word ok = end err =
++  locals code:word width:word remaining:word
++  le first blocks ?
++  shr code block_type 2
++  and code code 63
++  lt code 59 -> compact extended
++compact: add width code 1
++  jump clip
++extended: sub code code 59
++  shl width 128 code
++clip: sub remaining blocks first
++  le width remaining -> fits last
++fits: add end first width
++  return ok
++last: set end blocks
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/smacker/runs/smacker_runs_adapter.h
+@@ -0,0 +1,6 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifdef VIVE_SMACKER_RUNS_LOCAL
++#include VIVE_SMACKER_RUNS_LOCAL
++#else
++#include "smacker_runs_vive.h"
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/smacker/runs/smacker_runs_vive.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef SMACKER_RUNS_VIVE_H
++#define SMACKER_RUNS_VIVE_H
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_smacker_run_end(uint64_t block_type, uint64_t first, uint64_t blocks,
++                          uint64_t *end);
++#endif
++
++#endif

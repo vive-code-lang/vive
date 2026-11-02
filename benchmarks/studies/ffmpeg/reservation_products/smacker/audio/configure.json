@@ -1,0 +1,15 @@
+[
+  "--disable-autodetect",
+  "--disable-everything",
+  "--disable-debug",
+  "--disable-doc",
+  "--disable-ffplay",
+  "--disable-x86asm",
+  "--enable-pic",
+  "--enable-protocol=file,pipe",
+  "--enable-demuxer=smacker",
+  "--enable-decoder=smacker,smackaud",
+  "--enable-encoder=pcm_s16le,rawvideo,wrapped_avframe",
+  "--enable-muxer=rawvideo,pcm_s16le,framecrc,data,null",
+  "--enable-filter=aresample,aformat,format,anull,null"
+]

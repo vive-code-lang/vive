@@ -1,0 +1,408 @@
+{
+  "smk-framing-audio_trees": {
+    "port": "smacker_audio_trees",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/audio_trees",
+    "header": "smacker_audio_trees_vive.h",
+    "archive": "libvive_smacker_audio_trees.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_audio_tables.o",
+      "vive_smacker_audio_uses_vlc.o",
+      "vive_smacker_audio_seeds_fit.o",
+      "vive_smacker_audio_codebooks.o"
+    ],
+    "groups": {
+      "trees.vive": [
+        "smacker_audio_tables",
+        "smacker_audio_uses_vlc",
+        "smacker_audio_seeds_fit"
+      ],
+      "framing.vive": [
+        "smacker_audio_codebooks"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_adapter.h",
+      "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_check.h",
+      "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_vive.h"
+    ]
+  },
+  "smk-framing-audio16": {
+    "port": "smacker_audio16",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/audio16",
+    "header": "smacker_audio16_vive.h",
+    "archive": "libvive_smacker_audio16.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_audio16_apply.o"
+    ],
+    "groups": {
+      "audio16.vive": [
+        "smacker_audio16_apply"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/audio16/smacker_audio16_adapter.h",
+      "ports/ffmpeg/smacker/audio16/smacker_audio16_vive.h"
+    ]
+  },
+  "smk-framing-audio8": {
+    "port": "smacker_audio8",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/audio8",
+    "header": "smacker_audio8_vive.h",
+    "archive": "libvive_smacker_audio8.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_audio8_apply.o"
+    ],
+    "groups": {
+      "audio8.vive": [
+        "smacker_audio8_apply"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/audio8/smacker_audio8_adapter.h",
+      "ports/ffmpeg/smacker/audio8/smacker_audio8_vive.h"
+    ]
+  },
+  "smk-framing-audio_header": {
+    "port": "smacker_audio_header",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/audio_header",
+    "header": "smacker_audio_header_vive.h",
+    "archive": "libvive_smacker_audio_header.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_audio_size.o",
+      "vive_smacker_audio_header.o",
+      "vive_smacker_audio_init.o"
+    ],
+    "groups": {
+      "header.vive": [
+        "smacker_audio_size",
+        "smacker_audio_header",
+        "smacker_audio_init"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/audio_header/smacker_audio_header_adapter.h",
+      "ports/ffmpeg/smacker/audio_header/smacker_audio_header_vive.h"
+    ]
+  },
+  "smk-framing-bigtree": {
+    "port": "smacker_bigtree",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/bigtree",
+    "header": "smacker_bigtree_vive.h",
+    "archive": "libvive_smacker_bigtree.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_bigtree.o"
+    ],
+    "groups": {
+      "bigtree.vive": [
+        "smacker_bigtree"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/bigtree/smacker_bigtree_adapter.h",
+      "ports/ffmpeg/smacker/bigtree/smacker_bigtree_check.h",
+      "ports/ffmpeg/smacker/bigtree/smacker_bigtree_vive.h"
+    ]
+  },
+  "smk-framing-fill": {
+    "port": "smacker_fill",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/fill",
+    "header": "smacker_fill_vive.h",
+    "archive": "libvive_smacker_fill.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_fill_offset.o",
+      "vive_smacker_fill_row.o",
+      "vive_smacker_fill_block.o"
+    ],
+    "groups": {
+      "fill.vive": [
+        "smacker_fill_offset",
+        "smacker_fill_row",
+        "smacker_fill_block"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/fill/smacker_fill_adapter.h",
+      "ports/ffmpeg/smacker/fill/smacker_fill_vive.h"
+    ]
+  },
+  "smk-framing-four": {
+    "port": "smacker_four",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/four",
+    "header": "smacker_four_vive.h",
+    "archive": "libvive_smacker_four.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_four_fragment.o",
+      "vive_smacker_four_store.o"
+    ],
+    "groups": {
+      "four.vive": [
+        "smacker_four_fragment",
+        "smacker_four_store"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/four/smacker_four_adapter.h",
+      "ports/ffmpeg/smacker/four/smacker_four_vive.h"
+    ]
+  },
+  "smk-framing-full": {
+    "port": "smacker_full",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/full",
+    "header": "smacker_full_vive.h",
+    "archive": "libvive_smacker_full.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_full_offset.o",
+      "vive_smacker_full_row.o"
+    ],
+    "groups": {
+      "full.vive": [
+        "smacker_full_offset",
+        "smacker_full_row"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/full/smacker_full_adapter.h",
+      "ports/ffmpeg/smacker/full/smacker_full_vive.h"
+    ]
+  },
+  "smk-framing-header_fields": {
+    "port": "smacker_header_fields",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/header_fields",
+    "header": "smacker_header_fields_vive.h",
+    "archive": "libvive_smacker_header_fields.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_header_capacity.o",
+      "vive_smacker_header_escapes.o",
+      "vive_smacker_header_defaults.o"
+    ],
+    "groups": {
+      "header.vive": [
+        "smacker_header_capacity",
+        "smacker_header_escapes",
+        "smacker_header_defaults"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/header_fields/smacker_header_fields_adapter.h",
+      "ports/ffmpeg/smacker/header_fields/smacker_header_fields_vive.h"
+    ]
+  },
+  "smk-framing-local_tree": {
+    "port": "smacker_local_tree",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/local_tree",
+    "header": "smacker_local_tree_vive.h",
+    "archive": "libvive_smacker_local_tree.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_local_tree.o"
+    ],
+    "groups": {
+      "tree.vive": [
+        "smacker_local_tree"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/local_tree/smacker_local_tree_adapter.h",
+      "ports/ffmpeg/smacker/local_tree/smacker_local_tree_vive.h"
+    ]
+  },
+  "smk-framing-mono": {
+    "port": "smacker_mono",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/mono",
+    "header": "smacker_mono_vive.h",
+    "archive": "libvive_smacker_mono.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_mono_offset.o",
+      "vive_smacker_mono_row.o"
+    ],
+    "groups": {
+      "mono.vive": [
+        "smacker_mono_offset",
+        "smacker_mono_row"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/mono/smacker_mono_adapter.h",
+      "ports/ffmpeg/smacker/mono/smacker_mono_vive.h"
+    ]
+  },
+  "smk-framing-outer_header": {
+    "port": "smacker_outer_header",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/outer_header",
+    "header": "smacker_outer_header_vive.h",
+    "archive": "libvive_smacker_outer_header.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_outer_limits.o",
+      "vive_smacker_outer_slot.o",
+      "vive_smacker_outer_absent.o",
+      "vive_smacker_outer_complete.o"
+    ],
+    "groups": {
+      "outer.vive": [
+        "smacker_outer_limits",
+        "smacker_outer_slot",
+        "smacker_outer_absent",
+        "smacker_outer_complete"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/outer_header/smacker_outer_header_adapter.h",
+      "ports/ffmpeg/smacker/outer_header/smacker_outer_header_vive.h"
+    ]
+  },
+  "smk-framing-palette": {
+    "port": "smacker_palette",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/palette",
+    "header": "smacker_palette_vive.h",
+    "archive": "libvive_smacker_palette.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_palette.o"
+    ],
+    "groups": {
+      "palette.vive": [
+        "smacker_palette"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/palette/smacker_palette_adapter.h",
+      "ports/ffmpeg/smacker/palette/smacker_palette_vive.h"
+    ]
+  },
+  "smk-framing-recode": {
+    "port": "smacker_recode",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/recode",
+    "header": "smacker_recode_vive.h",
+    "archive": "libvive_smacker_recode.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_recode.o"
+    ],
+    "groups": {
+      "lookup.vive": [
+        "smacker_recode"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/recode/smacker_recode_adapter.h",
+      "ports/ffmpeg/smacker/recode/smacker_recode_vive.h"
+    ]
+  },
+  "smk-framing-runs": {
+    "port": "smacker_runs",
+    "source": "smk-framing",
+    "directory": "ports/ffmpeg/smacker/runs",
+    "header": "smacker_runs_vive.h",
+    "archive": "libvive_smacker_runs.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_run_end.o"
+    ],
+    "groups": {
+      "runs.vive": [
+        "smacker_run_end"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/runs/smacker_runs_adapter.h",
+      "ports/ffmpeg/smacker/runs/smacker_runs_vive.h"
+    ]
+  },
+  "smk-numeric-audio_trees": {
+    "port": "smacker_audio_trees",
+    "source": "smk-numeric",
+    "directory": "ports/ffmpeg/smacker/audio_trees",
+    "header": "smacker_audio_trees_vive.h",
+    "archive": "libvive_smacker_audio_trees.a",
+    "flags": [
+      "-O3"
+    ],
+    "objects": [
+      "vive_smacker_audio_tables.o",
+      "vive_smacker_audio_uses_vlc.o",
+      "vive_smacker_audio_seeds_fit.o"
+    ],
+    "groups": {
+      "trees.vive": [
+        "smacker_audio_tables",
+        "smacker_audio_uses_vlc",
+        "smacker_audio_seeds_fit"
+      ]
+    },
+    "grants": {},
+    "headers": [
+      "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_adapter.h",
+      "ports/ffmpeg/smacker/audio_trees/smacker_audio_trees_vive.h"
+    ]
+  }
+}
