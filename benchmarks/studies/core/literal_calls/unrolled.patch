@@ -1,0 +1,224 @@
+--- a/ports/ffmpeg/adpcm/n64.vive
++++ b/ports/ffmpeg/adpcm/n64.vive
+@@ -20,141 +20,93 @@
+   return ok
+ end
+ 
+-# A frame stores sixteen signed nibbles, the high nibble first. Advance a
+-# packed eight-sample vector and apply its shared power-of-two scale.
+-private proc n64_residual in bits:word scale:word value?:word ok = value err =
+-  sar value bits 60 64
+-  shl value value scale
+-  shl bits bits 4
++# An eight-sample vector shares its scale, predictor and past two PCM samples.
++# Nibbles enter the convolution most recent first. The coefficient book stores
++# its two prediction rows as big-endian signed halfwords.
++private proc n64_step in dst:mutbytes dest:word codes:word row0:word row1:word row2:word row3:word previous:word lane:word scale:word big:word older:word last:word second:word recent:word ok = err =
++  locals tap:word at:word history:word weights:word residual:word coeff:word acc:word term:word sample:word
++  shr residual codes 28
++  and residual residual 15
++  xor residual residual 8
++  sub residual residual 8
++  shl codes codes 4
++  shl acc residual 11
++  set tap 0
++  set history previous
++  set weights row2
++convolve:
++  lt tap lane else predict
++  and sample history 15
++  xor sample sample 8
++  sub sample sample 8
++  shr coeff weights 48
++  sext coeff coeff 16
++  mul term sample coeff
++  add acc acc term
++  shr history history 4
++  shl weights weights 16
++  add tap tap 1
++  select.eq weights tap 4 row3 weights
++  jump convolve
++predict:
++  shl acc acc scale
++  shl at lane 4
++  sub at 48 at
++  and at at 63
++  select.lt weights lane 4 row0 row1
++  shr coeff weights at
++  sext coeff coeff 16
++  mul term older coeff
++  add acc acc term
++  select.lt weights lane 4 row2 row3
++  shr coeff weights at
++  sext coeff coeff 16
++  mul term last coeff
++  add acc acc term
++  sar sample acc 11 32
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++  call adpcm_store_pcm dst dest sample big ?
++  set second recent
++  set recent sample
++  shl previous previous 4
++  and residual residual 15
++  or previous previous residual
++  add dest dest 2
+   return ok
+ end
+ 
+-private proc n64_weights in packed:word a?:word b?:word c?:word d?:word ok = a b c d err =
+-  sar a packed 48 64
+-  shr b packed 32
+-  sext b b 16
+-  shr c packed 16
+-  sext c c 16
+-  sext d packed 16
+-  return ok
+-end
+-
+-private proc n64_history in row:word coefficient:word older:word last:word residual:word sum:word ok = err =
+-  locals term:word
+-  sar term row 48 64
+-  mul sum term older
+-  mul term coefficient last
+-  add sum sum term
+-  shl term residual 11
+-  add sum sum term
+-  shl row row 16
+-  return ok
+-end
+-
+-private proc n64_tap in weight:word residual:word sum:word ok = err =
+-  locals product:word
+-  mul product weight residual
+-  add sum sum product
+-  return ok
+-end
+-
+-private proc n64_put in dst:mutbytes position:word big:word sum:word sample:word ok = err =
+-  sar sample sum 11 32
+-  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
+-  call adpcm_store_pcm dst position sample big ?
+-  add position position 2
+-  return ok
+-end
+-
+-# Each vector has eight residuals. Every row uses the same two previous
+-# PCM samples and adds the preceding residuals, newest first.
+ private proc n64_vector in src:bytes dst:mutbytes book:bytes base:word dest:word table:word scale:word supplied:word big:word older:word last:word ok = err =
+-  locals code:word at:word position:word book0:word book1:word book2:word book3:word sum:word sample:word second:word r0?:word r1?:word r2?:word r3?:word r4?:word r5?:word r6?:word r7?:word b0?:word b1?:word b2?:word b3?:word b4?:word b5?:word b6?:word b7?:word
+-  bytes.read code src base u32be ?
+-  shl code code 32
++  locals codes:word row0:word row1:word row2:word row3:word previous:word at:word second:word recent:word position:word
+   set position dest
+-  set sum 0
+-  set sample 0
++  bytes.read codes src base u32be ?
++  set row0 0
++  set row1 0
++  set row2 0
++  set row3 0
++  eq supplied 0 -> start load
++load:
++  set at table
++  bytes.read row0 book at u64be ?
++  add at at 8
++  bytes.read row1 book at u64be ?
++  add at at 8
++  bytes.read row2 book at u64be ?
++  add at at 8
++  bytes.read row3 book at u64be ?
++start:
++  set previous 0
+   set second 0
+-  eq supplied 0 -> zeros load
+-zeros: set book0 0
+-  set book1 0
+-  set book2 0
+-  set book3 0
+-  jump begin
+-load: bytes.read book0 book table u64be ?
+-  add at table 8
+-  bytes.read book1 book at u64be ?
+-  add at table 16
+-  bytes.read book2 book at u64be ?
+-  add at table 24
+-  bytes.read book3 book at u64be ?
+-begin:
+-  call n64_weights book2 b0 b1 b2 b3 ?
+-  call n64_weights book3 b4 b5 b6 b7 ?
+-
+-  call n64_residual code scale r0 ?
+-  call n64_history book0 b0 older last r0 sum ?
+-  call n64_put dst position big sum sample ?
+-
+-  call n64_residual code scale r1 ?
+-  call n64_history book0 b1 older last r1 sum ?
+-  call n64_tap b0 r0 sum ?
+-  call n64_put dst position big sum sample ?
+-
+-  call n64_residual code scale r2 ?
+-  call n64_history book0 b2 older last r2 sum ?
+-  call n64_tap b0 r1 sum ?
+-  call n64_tap b1 r0 sum ?
+-  call n64_put dst position big sum sample ?
+-
+-  call n64_residual code scale r3 ?
+-  call n64_history book0 b3 older last r3 sum ?
+-  call n64_tap b0 r2 sum ?
+-  call n64_tap b1 r1 sum ?
+-  call n64_tap b2 r0 sum ?
+-  call n64_put dst position big sum sample ?
+-
+-  call n64_residual code scale r4 ?
+-  call n64_history book1 b4 older last r4 sum ?
+-  call n64_tap b0 r3 sum ?
+-  call n64_tap b1 r2 sum ?
+-  call n64_tap b2 r1 sum ?
+-  call n64_tap b3 r0 sum ?
+-  call n64_put dst position big sum sample ?
+-
+-  call n64_residual code scale r5 ?
+-  call n64_history book1 b5 older last r5 sum ?
+-  call n64_tap b0 r4 sum ?
+-  call n64_tap b1 r3 sum ?
+-  call n64_tap b2 r2 sum ?
+-  call n64_tap b3 r1 sum ?
+-  call n64_tap b4 r0 sum ?
+-  call n64_put dst position big sum sample ?
+-
+-  call n64_residual code scale r6 ?
+-  call n64_history book1 b6 older last r6 sum ?
+-  call n64_tap b0 r5 sum ?
+-  call n64_tap b1 r4 sum ?
+-  call n64_tap b2 r3 sum ?
+-  call n64_tap b3 r2 sum ?
+-  call n64_tap b4 r1 sum ?
+-  call n64_tap b5 r0 sum ?
+-  call n64_put dst position big sum sample ?
+-  set second sample
+-
+-  call n64_residual code scale r7 ?
+-  call n64_history book1 b7 older last r7 sum ?
+-  call n64_tap b0 r6 sum ?
+-  call n64_tap b1 r5 sum ?
+-  call n64_tap b2 r4 sum ?
+-  call n64_tap b3 r3 sum ?
+-  call n64_tap b4 r2 sum ?
+-  call n64_tap b5 r1 sum ?
+-  call n64_tap b6 r0 sum ?
+-  call n64_put dst position big sum sample ?
++  set recent 0
++  call n64_step dst position codes row0 row1 row2 row3 previous 0 scale big older last second recent ?
++  call n64_step dst position codes row0 row1 row2 row3 previous 1 scale big older last second recent ?
++  call n64_step dst position codes row0 row1 row2 row3 previous 2 scale big older last second recent ?
++  call n64_step dst position codes row0 row1 row2 row3 previous 3 scale big older last second recent ?
++  call n64_step dst position codes row0 row1 row2 row3 previous 4 scale big older last second recent ?
++  call n64_step dst position codes row0 row1 row2 row3 previous 5 scale big older last second recent ?
++  call n64_step dst position codes row0 row1 row2 row3 previous 6 scale big older last second recent ?
++  call n64_step dst position codes row0 row1 row2 row3 previous 7 scale big older last second recent ?
+   set older second
+-  set last sample
++  set last recent
+   return ok
+ end
+ 

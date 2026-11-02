@@ -1,0 +1,13 @@
+--- a/ports/ffmpeg/adpcm/n64.vive
++++ b/ports/ffmpeg/adpcm/n64.vive
+@@ -66,8 +66,8 @@
+   return ok
+ end
+ 
+-# Each vector has eight residuals. Every row uses the same two previous
+-# PCM samples and adds the preceding residuals, newest first.
++# Nintendo fixed the vector width at eight. Each row adds its preceding
++# residuals against the second predictor row, newest residual first.
+ private proc n64_vector in src:bytes dst:mutbytes book:bytes base:word dest:word table:word scale:word supplied:word big:word older:word last:word ok = err =
+   locals code:word at:word position:word book0:word book1:word book2:word book3:word sum:word sample:word second:word r0?:word r1?:word r2?:word r3?:word r4?:word r5?:word r6?:word r7?:word b0?:word b1?:word b2?:word b3?:word b4?:word b5?:word b6?:word b7?:word
+   bytes.read code src base u32be ?

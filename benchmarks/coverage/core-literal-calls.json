@@ -1,0 +1,81 @@
+[
+  {
+    "id": "core-literal-loop-call-exports",
+    "source": "086a3977bc2fc7f2a7611986e1a4827702e09ebb:core/bench/optimizer/literal-loop-calls/README.md",
+    "title": "Compiler and native object cost of inlining small literal loop calls",
+    "metrics": [
+      "whole nativeC export guest Ir",
+      "generated C bytes and marked call sites",
+      "Clang O2, Clang Os and GCC O2 object text bytes and whole-object equality",
+      "admitted and refused export requests, identical diagnostics, changed C and aggregate independent object text",
+      "broad HTTP call-site worker Ir, output and object text",
+      "CBOR worker guest Ir and exact output on seven original accepted/refused frames",
+      "pre/post/repaired .text equality and complete HTTP response bytes"
+    ],
+    "evidence": [
+      "core/bench/optimizer/literal-loop-calls/README.md",
+      "f744557e516a3ba40911775641bc1200f876ddf9:core/Vive/Values/Native/FixedTripCalls.lean",
+      "benchmarks/studies/core/literal_calls/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/study.json",
+      "benchmarks/studies/core/literal_calls/changed-exports.tsv",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-literal-loop-call-exports.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/core-literal-loop-call-exports.json.gz"
+    ],
+    "cases": [],
+    "scope": "The parent 1ff4112a and candidate f744557e issue the original unrolled and factored N64 sources, DefraDB HTTP request and genesis writer, and checked resource call. The default measures one whole compiler process per original arm on the unrolled source. --full reproduces five ABBA counter scopes and all three native object modes. --registry changed selects the original 25 affected public exports. --registry all reconstructs all 1,281 requests from the pinned source. --unification or --before-core/--core adds selected compiler controls. --broad-http restores the earlier 32-bound selection for the actual HTTP response-header client. --copy-controls restores the pre-unification disjoint-copy gate on the original CBOR and HTTP response outputs and verifies seven CBOR histories and 140 HTTP calls.",
+    "requires": [
+      "Linux x86-64",
+      "Lean 4.19.0 or built nativeC",
+      "Clang 18",
+      "Valgrind Callgrind",
+      "GNU binutils",
+      "GCC for --full and --registry",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/literal_calls/compiler.py"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-n64-literal-calls",
+    "source": "086a3977bc2fc7f2a7611986e1a4827702e09ebb:core/bench/optimizer/literal-loop-calls/README.md",
+    "title": "Registered N64 decoder with eight explicit literal call sites",
+    "metrics": [
+      "guest Ir inside the real checked or corrected C registered decode callback",
+      "selected lane calls and compiled object text bytes",
+      "linked client bytes",
+      "retained PCM streams, allocator/refusal events and finalized input/frame ownership"
+    ],
+    "evidence": [
+      "core/bench/optimizer/literal-loop-calls/README.md",
+      "f744557e516a3ba40911775641bc1200f876ddf9:core/Vive/Values/Native/FixedTripCalls.lean",
+      "benchmarks/studies/core/literal_calls/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/literal/original-histories.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/research/ffmpeg-n64-literal-calls.md",
+      "benchmarks/results/2026-11-02-history/evidence/research/ffmpeg-n64-literal-calls.json.gz"
+    ],
+    "cases": [],
+    "scope": "Reuse the prepared n8.1.1 registered FFmpeg decoder and the author\u2019s complete four-predictor VADPCM book and 12,848-sample PCM oracle. One 9-byte block is the default marked job. --shape whole selects the two packets with 803 blocks. --full checks all 49 original histories and counts both jobs twice on the original issuers, optional pre/post, and the lower four, upper four and all eight lane sites. The corrected native FFmpeg callback runs the independent one-block and complete PCM controls.",
+    "requires": [
+      "Linux x86-64",
+      "prepared ffmpeg-port-n64-vadpcm SDK and author recordings",
+      "Lean 4.19.0 or built nativeC",
+      "Clang 18",
+      "Valgrind Callgrind",
+      "GNU binutils",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/n64-vadpcm/literal/replay.py"
+      ]
+    }
+  }
+]
