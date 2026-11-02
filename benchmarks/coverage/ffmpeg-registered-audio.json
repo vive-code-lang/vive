@@ -27,5 +27,34 @@
         "port-fastaudio"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-vima",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/vima/study.json",
+    "title": "LucasArts VIMA registered adaptive stereo packet decoding",
+    "metrics": [
+      "registered_guest_instructions",
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "whole_movie_elapsed_ns",
+      "complete_pcm_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/vima/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/vima/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/vima/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/vima/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/vima/results/samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Decode the original ordinary adaptive packet and all 16 packets from the FATE Ronin movie with the native and three checked providers. Separate the original resident CPU and elapsed interval from marked AVCodec instructions and whole-process raw PCM.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vima"
+      ]
+    }
   }
 ]

@@ -1,0 +1,166 @@
+{
+  "id": "vima",
+  "title": "LucasArts VIMA registered adaptive stereo packet decoding",
+  "scope": "Decode the original ordinary adaptive packet and all 16 packets from the FATE Ronin movie with the native and three checked providers. Separate the original resident CPU and elapsed interval from marked AVCodec instructions and whole-process raw PCM.",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": "8.1.1",
+  "compiler": "compiler",
+  "providers": [
+    "initial",
+    "previous",
+    "compact"
+  ],
+  "sources": {
+    "initial": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "2a0b90799d0c92d0459c8c69f5be339bc0eb13fa",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_short.vive",
+        "ports/ffmpeg/adpcm/ima_scaled.vive",
+        "ports/ffmpeg/adpcm/ima_steps.vive",
+        "ports/ffmpeg/adpcm/math.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/vima/build.py",
+        "ports/ffmpeg/vima/frames.vive",
+        "ports/ffmpeg/vima/registered.patch",
+        "ports/ffmpeg/vima/samples.vive",
+        "ports/ffmpeg/vima/vima_exports.h",
+        "ports/ffmpeg/vima/vima_registered.h"
+      ],
+      "patches": [
+        "initial.patch"
+      ]
+    },
+    "previous": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "efea3dd1dc168ed3e6c3d7cbe039c2eb49f9108b",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_short.vive",
+        "ports/ffmpeg/adpcm/ima_scaled.vive",
+        "ports/ffmpeg/adpcm/ima_steps.vive",
+        "ports/ffmpeg/adpcm/math.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/vima/build.py",
+        "ports/ffmpeg/vima/frames.vive",
+        "ports/ffmpeg/vima/registered.patch",
+        "ports/ffmpeg/vima/samples.vive",
+        "ports/ffmpeg/vima/vima_exports.h",
+        "ports/ffmpeg/vima/vima_registered.h"
+      ],
+      "patches": [
+        "initial.patch",
+        "previous.patch"
+      ]
+    },
+    "compact": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "fb3df9db168662936a37f414e218188e9a79a508",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/bit_reader.vive",
+        "core/std/bit_reader_short.vive",
+        "ports/ffmpeg/adpcm/ima_scaled.vive",
+        "ports/ffmpeg/adpcm/ima_steps.vive",
+        "ports/ffmpeg/adpcm/math.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/vima/build.py",
+        "ports/ffmpeg/vima/frames.vive",
+        "ports/ffmpeg/vima/registered.patch",
+        "ports/ffmpeg/vima/samples.vive",
+        "ports/ffmpeg/vima/vima_exports.h",
+        "ports/ffmpeg/vima/vima_registered.h"
+      ],
+      "patches": [
+        "initial.patch",
+        "previous.patch",
+        "compact.patch"
+      ]
+    },
+    "compiler": {
+      "issuer": "9a5eada0"
+    }
+  },
+  "arms": {
+    "official-native": "official/native/ffmpeg",
+    "official-initial": "official/initial/ffmpeg",
+    "official-previous": "official/previous/ffmpeg",
+    "official-compact": "official/compact/ffmpeg",
+    "git-native": "git/native/ffmpeg",
+    "git-initial": "git/initial/ffmpeg",
+    "git-previous": "git/previous/ffmpeg",
+    "git-compact": "git/compact/ffmpeg"
+  },
+  "default_jobs": [
+    "official-ordinary-resident"
+  ],
+  "registration": {
+    "port": "vima",
+    "patch": "registered.patch",
+    "define": "CONFIG_LIBVIVE_VIMA",
+    "units": [
+      "libavcodec/vima"
+    ],
+    "archive": "libvive_vima.a",
+    "required_imports": [
+      "vive_vima_receive",
+      "vive_vima_decode_samples"
+    ]
+  },
+  "film": {
+    "file": "ronin_part.znm",
+    "url": "https://fate-suite.ffmpeg.org/smush/ronin_part.znm",
+    "encoder": "pcm_s16le",
+    "format": "s16le",
+    "movie_sha256": "b76a9dd66a77f8b4bf81c92df2dc45cc2a403067c39463adde46c0ddffc9e9a8",
+    "tape_sha256": "622c3dfaff5b31b39fa5620ad59eedd8b8254af99653043672ad6876e684202d",
+    "pcm_sha256": "02b7447c825a389cb7ebafdef6b32a7470306f34342b15be0683013ed67e2790",
+    "counter_arguments": "tape",
+    "shapes": {
+      "ordinary": {
+        "first": 1,
+        "count": 1,
+        "repeat": 8,
+        "pcm_offset": 294000,
+        "pcm_bytes": 5880,
+        "tape_sha256": "87236338bb526153c85439ebf1b04580fb4cb6e8161a022c9c5503cab2faabc7",
+        "pcm_sha256": "545a77eadebac82d86d7e1925ad503cec9d3ebbde96733466458cd5368ca6d85"
+      },
+      "movie": {
+        "first": 0,
+        "count": 16,
+        "repeat": 1,
+        "pcm_bytes": 382200
+      }
+    }
+  },
+  "clients": {
+    "resident": "resident.c",
+    "counter": "counter.c",
+    "packet-tape": "shared/packet_tape.c"
+  }
+}

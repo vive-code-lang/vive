@@ -1,0 +1,1351 @@
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,40 +39,20 @@
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+-
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+ 
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,410 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,70 +1,16 @@
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
++import storage
+ 
+ # Read from the high bit of each byte first. Commit the cursor only after the
+ # whole field fits. A zero-width field is valid at the end of the input.
+ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
++  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+   le width 64 else failed
+   sub room 0xffffffffffffffff width
+   le pos room else failed
+   set cur pos
+   set acc 0
+   set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
++  eq left 0 -> empty next
+ empty:
+   bytes.len n src
+   shr at pos 3
+@@ -73,13 +19,6 @@
+   eq at n else failed
+   and bit pos 7
+   eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+ next:
+   shr at cur 3
+   bytes.load octet src at else failed
+@@ -119,14 +58,18 @@
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+--- /dev/null
++++ b/core/std/bit_reader_short.vive
+@@ -0,0 +1,29 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++import bit_reader.vive
++
++# Read up to 16 high-bit-first bits. The common path loads one unaligned
++# network-order word. At the physical tail the ordinary reader touches only
++# the requested bytes. Either failure leaves the bit cursor unchanged.
++proc bits_read_16_bounded in src:bytes pos:word limit:word width:word value?:word ok = value err =
++  locals left:word at:word word:word shift:word mask:word
++  le width 16 ?
++  le pos limit ?
++  sub left limit pos
++  le width left ?
++  eq width 0 -> tail load
++load: shr at pos 3
++  bytes.read word src at u32be else tail
++  and shift pos 7
++  add shift shift width
++  sub shift 32 shift
++  shr word word shift
++  shl mask 1 width
++  sub mask mask 1
++  and word word mask
++  add pos pos width
++  set value word
++  return ok
++tail: call bits_read src pos width value ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ima_scaled.vive
+@@ -0,0 +1,133 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import math.vive
++import ima_steps.vive
++
++private foreign trusted nounwind proc adpcm_bad_step c ff_vive_adpcm_bad_duck_step in job:word channel:word value:word ok = err =
++
++proc ima_valid_index in job:word channel:word index:word ok = err =
++  le index 88 -> valid bad
++valid: return ok
++bad: call adpcm_bad_step job channel index -> invalid invalid
++invalid: return err
++end
++
++# Each IMA variant shares the same saturation and index update. Only the
++# magnitude differs between the product, independently rounded and ALP forms.
++proc ima_apply_difference in code:word delta:word predictor:word index:word ok = err =
++  locals q:word sign:word change:word
++  and q code 7
++  and sign code 8
++  sub change 0 delta
++  select.eq change sign 0 delta change
++  add predictor predictor change
++  call adpcm_clip_signed predictor 0xffffffffffff8000 32767 ?
++  lt q 4 -> lower raise
++lower: select.eq change index 0 0 1
++  sub index index change
++  return ok
++raise: sub change q 3
++  shl change change 1
++  add index index change
++  select.lt index 88 index 88 index
++  return ok
++end
++
++# Duck and Electronic Arts use the product form of IMA expansion. Its
++# scale is three bits in Duck/EACS and six bits in SEAD.
++proc ima_scaled_expand in code:word scale:word predictor:word index:word ok = err =
++  locals q:word step:word delta:word
++  set step index
++  call ima_step step ?
++  and q code 7
++  shl delta q 1
++  add delta delta 1
++  mul delta delta step
++  shr delta delta scale
++  call ima_apply_difference code delta predictor index ?
++  return ok
++end
++
++proc ima_split_expand in code:word predictor:word index:word ok = err =
++  locals step:word delta?:word
++  set step index
++  call ima_step step ?
++  call ima_split_difference step code delta ?
++  call ima_apply_difference code delta predictor index ?
++  return ok
++end
++
++# The first sample occupies the high nibble. A declared odd count ends
++# before the low nibble of the final physical byte.
++proc ima_mono_samples in src:bytes dst:mutbytes samples:word big:word base:word scale:word sample:word index:word ok = err =
++  locals at:word end:word packed:word hi:word lo:word
++  set at 0
++  shl end samples 1
++mono:
++  lt at end else done
++  bytes.read packed src base u8 ?
++  add base base 1
++  shr hi packed 4
++  call ima_scaled_expand hi scale sample index ?
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  lt at end else done
++  and lo packed 15
++  call ima_scaled_expand lo scale sample index ?
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  jump mono
++done: return ok
++end
++
++# The 2-, 3-, 4- and 5-bit magnitude rows have 2, 4, 8 and 16 entries.
++# The row begins at signmask-2. A two's-complement byte encodes the -1 step.
++private table ima_width_adjust u8
++  255 2
++  255 255 2 4
++  255 255 255 255 2 4 6 8
++  255 255 255 255 255 255 255 255 1 2 4 6 8 10 13 16
++end
++
++# WAVE and Flash share the same separately rounded magnitude. Three-bit
++# WAVE halves the two positive index increments in the Flash row.
++proc ima_width_expand in code:word key:word sign:word sample:word index:word wave:word ok = err =
++  locals magnitude:word mask:word current:word step:word delta:word bit:word row:word
++  sub mask sign 1
++  and magnitude code mask
++  set step index
++  call ima_step step ?
++  set delta 0
++  set current key
++sum:
++  and bit magnitude current
++  eq bit 0 -> shift add_step
++add_step:
++  add delta delta step
++shift:
++  shr step step 1
++  shr current current 1
++  lt 0 current -> sum diff
++diff:
++  add delta delta step
++  and bit code sign
++  eq bit 0 -> positive negative
++positive:
++  add sample sample delta
++  jump adjust
++negative:
++  sub sample sample delta
++adjust:
++  sub row sign 2
++  add row row magnitude
++  call ima_width_adjust row ?
++  sext row row 8
++  eq wave 0 -> update wave_three
++wave_three: eq sign 4 -> wave_table update
++wave_table: lt magnitude 2 -> update positive_row
++positive_row: shr row row 1
++update: add index index row
++  call adpcm_clip_signed index 0 88 ?
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++  return ok
++end
++
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/ima_steps.vive
+@@ -0,0 +1,35 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# The 89 step sizes from IMA Digital Audio Working Group, Recommended Practices
++# for Enhancing Digital Audio Compatibility in Multimedia Systems, rev. 3.00,
++# section 6.1 (1992): https://www.cs.columbia.edu/~hgs/audio/dvi/IMA_ADPCM.pdf
++table ima_step u16
++  7 8 9 10 11 12 13 14 16 17
++  19 21 23 25 28 31 34 37 41 45
++  50 55 60 66 73 80 88 97 107 118
++  130 143 157 173 190 209 230 253 279 307
++  337 371 408 449 494 544 598 658 724 796
++  876 963 1060 1166 1282 1411 1552 1707 1878 2066
++  2272 2499 2749 3024 3327 3660 4026 4428 4871 5358
++  5894 6484 7132 7845 8630 9493 10442 11487 12635 13899
++  15289 16818 18500 20350 22385 24623 27086 29794 32767
++end
++
++# DVI/QuickTime sums the separately rounded halves of a step.
++proc ima_split_difference in step:word code:word delta?:word ok = delta err =
++  locals part:word flag:word
++  shr delta step 3
++  and flag code 1
++  shr part step 2
++  mul part part flag
++  add delta delta part
++  shr flag code 1
++  and flag flag 1
++  shr part step 1
++  mul part part flag
++  add delta delta part
++  shr flag code 2
++  and flag flag 1
++  mul part step flag
++  add delta delta part
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/math.vive
+@@ -0,0 +1,68 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++table adpcm_adapt u16
++  230 230 230 230 307 409 512 614 768 614 512 409 307 230 230 230
++end
++
++# Microsoft adaptation and filter coefficients from FFmpeg n8.1.1
++# libavcodec/adpcm_data.c, with the coefficients already divided by four.
++table ms_first u8
++  64 128 0 48 60 115 98
++end
++table ms_second u8
++  0 192 0 16 0 204 198
++end
++
++proc adpcm_clip_signed in value:word lower:word upper:word ok = err =
++  locals key:word low:word high:word
++  xor key value 0x8000000000000000
++  xor low lower 0x8000000000000000
++  xor high upper 0x8000000000000000
++  select.lt value key low lower value
++  select.lt value high key upper value
++  return ok
++end
++
++proc adpcm_store_pcm in dst:mutbytes at:word sample:word big:word ok = err =
++  locals value:word
++  and value sample 0xffff
++  eq big 0 -> little network
++little: bytes.write dst at u16le value ?
++  return ok
++network: bytes.write dst at u16be value ?
++  return ok
++end
++
++# Mono stores consecutive nibbles of each byte in one channel. Stereo stores
++# the high nibble in the left channel and the low nibble in the right.
++proc adpcm_nibble in src:bytes base:word ordinal:word paired:word channel:word nibble?:word ok = nibble err =
++  locals at:word bit:word shift:word value:word
++  eq paired 0 -> mono stereo
++mono: shr at ordinal 1
++  and bit ordinal 1
++  jump fetch
++stereo: set at ordinal
++  set bit channel
++fetch: add at at base
++  bytes.read value src at u8 ?
++  select.eq shift bit 0 4 0
++  shr nibble value shift
++  and nibble nibble 15
++  return ok
++end
++
++proc adpcm_store_pair in dst:mutbytes offset:word left:word right:word big:word ok = err =
++  locals lo:word hi:word value:word
++  and lo left 0xffff
++  and hi right 0xffff
++  eq big 0 -> little network
++little: shl hi hi 16
++  or value hi lo
++  bytes.write dst offset u32le value ?
++  return ok
++network: shl lo lo 16
++  or value lo hi
++  bytes.write dst offset u32be value ?
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/vima/build.py
+@@ -0,0 +1,19 @@
++"""Build the registered LucasArts VIMA decoder and its packet-local prediction."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime, source=HERE):
++    out.mkdir(parents=True, exist_ok=True)
++    header = 'vima_exports.h'
++    copyfile(source / header, out / header)
++    frames = source / 'frames.vive'
++    groups = (
++        (source / 'samples.vive', ('vima_decode_samples',), ()),
++        (frames, ('vima_receive',), (str(frames),)),
++    )
++    return archive_exports(out, native, runtime, cc, header, 'libvive_vima.a', groups)
+--- /dev/null
++++ b/ports/ffmpeg/vima/frames.vive
+@@ -0,0 +1,90 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++resource VimaFrame job:word
++private foreign trusted nounwind proc reserve c ff_vive_vima_reserve in job:word channels:word samples:word rc?:word ok = rc err =
++private foreign trusted nounwind proc write_samples c ff_vive_vima_samples in job:word samples:word channels:word at:word left_step:word left:word right_step:word right:word output_bytes:word ok = err =
++private foreign trusted nounwind proc handover c ff_vive_vima_publish in job:word ok = err =
++private foreign trusted nounwind proc discard c ff_vive_vima_discard in job:word ok = err =
++
++private proc fill in frame:VimaFrame samples:word channels:word at:word left_step:word left:word right_step:word right:word ok = err =
++  locals job:word output_bytes:word
++  unpack frame job
++  mul output_bytes samples channels
++  shl output_bytes output_bytes 1
++  call write_samples job samples channels at left_step left right_step right output_bytes else bad
++  pack frame job
++  return ok
++bad:
++  pack frame job
++  return err
++end
++
++private proc publish in frame:VimaFrame ok - err -
++  locals job:word
++  unpack frame job
++  call handover job -> done done
++done: return ok
++end
++
++private proc drop_frame in frame:VimaFrame ok - err -
++  locals job:word
++  unpack frame job
++  call discard job -> done done
++done: return ok
++end
++
++proc vima_receive in src:bytes job:word size:word invalid:word status?:word ok = status err =
++  locals n:word at:word samples:word channels:word left_step:word left:word right_step:word right:word max:word h:word frame:VimaFrame rc?:word
++  bytes.len n src
++  le size n else bad
++  le 13 size else bad
++  # init_get_bits8 reserves signed arithmetic space for the n8 input padding.
++  le size 268435391 else bad
++  bytes.read samples src 0 u32be else bad
++  set at 4
++  eq samples 0xffffffff -> extended header
++extended:
++  bytes.read samples src 8 u32be else bad
++  set at 12
++header:
++  shl max size 1
++  le samples max else bad
++  bytes.read left_step src at u8 else bad
++  add at at 1
++  bytes.read left src at u16be else bad
++  sext left left 16
++  add at at 2
++  set channels 1
++  set right_step 0
++  set right 0
++  lt left_step 128 -> allocate stereo
++stereo:
++  xor left_step left_step 255
++  set channels 2
++  bytes.read right_step src at u8 else bad
++  sext right_step right_step 8
++  add at at 1
++  bytes.read right src at u16be else bad
++  sext right right 16
++  add at at 2
++allocate:
++  le at size else bad
++  call reserve job channels samples rc else bad
++  eq rc 0 else refused
++  set h job
++  pack frame h
++  call fill frame samples channels at left_step left right_step right else release
++  call publish frame -> published published
++published:
++  set status size
++  return ok
++release:
++  call drop_frame frame -> bad bad
++bad:
++  set status invalid
++  return ok
++refused:
++  set status rc
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vima/registered.patch
+@@ -0,0 +1,51 @@
++--- a/configure
+++++ b/configure
++@@ -202,4 +202,5 @@
++   --disable-bzlib          disable bzlib [autodetect]
++   --enable-cairo           enable cairo [no]
+++  --enable-libvive-vima    use checked LucasArts VIMA audio decoding [no]
++   --disable-coreimage      disable Apple CoreImage framework [autodetect]
++   --enable-chromaprint     enable audio fingerprinting with chromaprint [no]
++@@ -2029,4 +2030,5 @@
++     $EXTERNAL_LIBRARY_GPLV3_LIST
++     cairo
+++    libvive_vima
++     chromaprint
++     gcrypt
++@@ -7468,4 +7470,6 @@
++                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
++                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
+++enabled libvive_vima && { require libvive_vima vima_exports.h vive_vima_receive -lvive_vima;
+++                          avcodec_extralibs="$avcodec_extralibs libvive_vima_extralibs"; }
++ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
++                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
++--- a/libavcodec/vima.c
+++++ b/libavcodec/vima.c
++@@ -35,4 +35,8 @@
++ #include "decode.h"
++ #include "get_bits.h"
+++
+++#if CONFIG_LIBVIVE_VIMA
+++#include <vima_registered.h>
+++#else
++ 
++ static uint16_t predict_table[5786 * 2];
++@@ -223,4 +227,6 @@
++ }
++ 
+++#endif
+++
++ const FFCodec ff_adpcm_vima_decoder = {
++     .p.name       = "adpcm_vima",
++@@ -228,6 +234,11 @@
++     .p.type       = AVMEDIA_TYPE_AUDIO,
++     .p.id         = AV_CODEC_ID_ADPCM_VIMA,
+++#if CONFIG_LIBVIVE_VIMA
+++    .init         = vima_checked_init,
+++    FF_CODEC_DECODE_CB(vima_checked_decode),
+++#else
++     .init         = decode_init,
++     FF_CODEC_DECODE_CB(decode_frame),
+++#endif
++     .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_CHANNEL_CONF,
++ };
+--- /dev/null
++++ b/ports/ffmpeg/vima/samples.vive
+@@ -0,0 +1,160 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# LucasArts VIMA, as decoded by FFmpeg 8.1.1 libavcodec/vima.c.
++import ../../../core/std/bit_reader_short.vive
++import ../adpcm/ima_scaled.vive
++
++# The packet uses four through seven bits as the IMA step grows.
++private proc vima_width in step:word width?:word ok = width err =
++  select.lt width step 74 6 7
++  select.lt width step 59 5 width
++  select.lt width step 45 4 width
++  return ok
++end
++
++# Only the magnitude selects the next step. The signed adjustment is stored
++# as a byte. The four widths start at entries 0, 8, 24 and 56.
++table vima_adjust u8
++  255 255 255 255 1 2 4 6
++  255 255 255 255 255 255 255 255 1 1 1 2 2 4 5 6
++  255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255
++  1 1 1 1 1 2 2 2 2 4 4 4 5 5 6 6
++  255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255
++  255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255
++  1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2
++  2 2 4 4 4 4 4 4 5 5 5 5 6 6 6 6
++end
++
++# Each set bit contributes a separately rounded fraction of the IMA step.
++# The original native table is filled at decoder initialization.
++private proc vima_fraction in value:word ok = err =
++  tabulate u16 5696
++  locals step:word digit:word mask:word sum:word part:word
++  shr step value 6
++  call ima_step step ?
++  and digit value 63
++  set mask 32
++  set sum 0
++next:
++  and part digit mask
++  eq part 0 -> advance contribute
++contribute:
++  add sum sum step
++advance:
++  shr step step 1
++  shr mask mask 1
++  eq mask 0 -> done next
++done:
++  set value sum
++  return ok
++end
++
++private proc vima_channel in src:bytes dst:mutbytes pos:word limit:word samples:word channels:word channel:word step:word sample:word big:word ok = err =
++  locals at:word stride:word stop:word width?:word code?:word sign:word mag:word high:word idx:word delta:word extra:word adjust:word saved?:word
++  shl at channel 1
++  shl stride channels 1
++  mul stop samples stride
++  add stop at stop
++next:
++  lt at stop else done
++  call adpcm_clip_signed step 0 88 ?
++  call vima_width step width ?
++  call bits_read_16_bounded src pos limit width code ?
++  sub high width 1
++  shl high 1 high
++  sub mag high 1
++  and sign code high
++  and code code mag
++  eq code mag -> literal difference
++literal:
++  call bits_read_16_bounded src pos limit 16 saved ?
++  sext sample saved 16
++  drop saved
++  jump store
++difference:
++  sub idx 7 width
++  shl idx code idx
++  shl delta step 6
++  or delta delta idx
++  call vima_fraction delta ?
++  eq code 0 -> signed extra_step
++extra_step:
++  set extra step
++  call ima_step extra ?
++  sub idx width 1
++  shr extra extra idx
++  add delta delta extra
++signed:
++  sub extra 0 delta
++  select.eq delta sign 0 delta extra
++  add sample sample delta
++  call adpcm_clip_signed sample 0xffffffffffff8000 32767 ?
++store:
++  call adpcm_store_pcm dst at sample big ?
++  sub idx high 8
++  add adjust idx code
++  call vima_adjust adjust ?
++  sext adjust adjust 8
++  add step step adjust
++  drop code
++  drop width
++  add at at stride
++  jump next
++done: return ok
++end
++
++private proc vima_ima4 in src:bytes dst:mutbytes pos:word limit:word samples:word channels:word big:word ok = err =
++  locals at:word byte:word sample:word step:word code?:word i:word
++  shr byte pos 3
++  bytes.read sample src byte u16le ?
++  # get_xbits_le(16) adds one when the high bit is clear, then narrows to int16_t.
++  lt sample 32768 -> low seed
++low: add sample sample 1
++seed:
++  sext sample sample 16
++  add byte byte 2
++  bytes.read step src byte u8 ?
++  select.lt step 88 step 88 step
++  add pos pos 24
++  set at 0
++  set i 0
++next:
++  lt i samples else done
++  call bits_read_16_bounded src pos limit 4 code ?
++  call ima_split_expand code sample step ?
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++  eq channels 1 -> advance duplicate
++duplicate:
++  call adpcm_store_pcm dst at sample big ?
++  add at at 2
++advance:
++  drop code
++  add i i 1
++  jump next
++done: return ok
++end
++
++proc vima_decode_samples in src:bytes dst:mutbytes samples:word channels:word start:word step0:word sample0:word step1:word sample1:word big:word ok = err =
++  locals n:word bytes:word cap:word width:word tag:word pos:word limit:word
++  le 1 channels ?
++  le channels 2 ?
++  bytes.len n src
++  shl limit n 3
++  shl width channels 1
++  mul bytes samples width
++  bytes.len cap dst
++  le bytes cap ?
++  shl pos start 3
++  bytes.read tag src start u32be else coded
++  eq tag 0x494d4134 -> ima coded
++ima:
++  add pos pos 32
++  call vima_ima4 src dst pos limit samples channels big ?
++  return ok
++coded:
++  call vima_channel src dst pos limit samples channels 0 step0 sample0 big ?
++  eq channels 1 -> done second
++second:
++  call vima_channel src dst pos limit samples channels 1 step1 sample1 big ?
++done: return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/vima/vima_exports.h
+@@ -0,0 +1,17 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_FFMPEG_VIMA_EXPORTS_H
++#define VIVE_FFMPEG_VIMA_EXPORTS_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++bool vive_vima_receive(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_vima_decode_samples(const uint8_t *, size_t, uint8_t *, size_t,
++                              uint64_t, uint64_t, uint64_t, uint64_t,
++                              uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_vima_reserve(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_vima_samples(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_vima_publish(uint64_t);
++bool ff_vive_vima_discard(uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/vima/vima_registered.h
+@@ -0,0 +1,72 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <vima_exports.h>
++
++typedef struct VimaTransfer {
++    AVCodecContext *ctx;
++    AVFrame *frame;
++    const uint8_t *input;
++    size_t size;
++    int *got_frame;
++} VimaTransfer;
++
++static size_t vima_capacity(const AVBufferRef *ref, const uint8_t *start)
++{
++    uintptr_t offset = (uintptr_t)start - (uintptr_t)ref->data;
++    return start && offset <= ref->size ? ref->size - offset : 0;
++}
++
++static av_cold int vima_checked_init(AVCodecContext *ctx)
++{
++    ctx->sample_fmt = AV_SAMPLE_FMT_S16;
++    return 0;
++}
++
++bool ff_vive_vima_reserve(uint64_t raw, uint64_t channels, uint64_t samples,
++                          uint64_t *status)
++{
++    VimaTransfer *job = (void *)(uintptr_t)raw;
++    av_channel_layout_uninit(&job->ctx->ch_layout);
++    av_channel_layout_default(&job->ctx->ch_layout, channels);
++    job->frame->nb_samples = samples;
++    *status = ff_get_buffer(job->ctx, job->frame, 0);
++    return true;
++}
++
++bool ff_vive_vima_samples(uint64_t raw, uint64_t samples, uint64_t channels,
++                          uint64_t at, uint64_t left_step, uint64_t left,
++                          uint64_t right_step, uint64_t right, uint64_t output_bytes)
++{
++    VimaTransfer *job = (void *)(uintptr_t)raw;
++    uint8_t *out = job->frame->data[0];
++    AVBufferRef *owner = av_frame_get_plane_buffer(job->frame, 0);
++    size_t available = owner ? vima_capacity(owner, out) : 0;
++    return vive_vima_decode_samples(job->input, job->size, out, FFMIN(available, output_bytes),
++                                    samples, channels, at, left_step, left,
++                                    right_step, right, AV_HAVE_BIGENDIAN);
++}
++
++bool ff_vive_vima_publish(uint64_t raw)
++{
++    VimaTransfer *job = (void *)(uintptr_t)raw;
++    *job->got_frame = 1;
++    return true;
++}
++
++bool ff_vive_vima_discard(uint64_t raw)
++{
++    VimaTransfer *job = (void *)(uintptr_t)raw;
++    av_frame_unref(job->frame);
++    return true;
++}
++
++static int vima_checked_decode(AVCodecContext *ctx, AVFrame *frame, int *got,
++                               AVPacket *packet)
++{
++    size_t size = packet->size > 0 ? packet->size : 0;
++    size_t available = packet->buf ? vima_capacity(packet->buf, packet->data) :
++                                     (packet->data ? size : 0);
++    VimaTransfer job = { ctx, frame, packet->data, size, got };
++    uint64_t status;
++    return vive_vima_receive(packet->data, FFMIN(available, size), (uintptr_t)&job,
++                             size, AVERROR_INVALIDDATA, &status) ? (int)status : AVERROR_EXTERNAL;
++}
