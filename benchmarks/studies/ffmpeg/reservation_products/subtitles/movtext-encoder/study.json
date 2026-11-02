@@ -1,0 +1,121 @@
+{
+  "id": "subtitle-movtext-encoder",
+  "title": "MOV Text encoder lifetime and owned styling state",
+  "scope": "The original registered mOV Text encoder lifetime and owned styling state. Callgrind counts the client-selected operation. Complete native and instrumented outputs are checked against their original controls.",
+  "arms": {
+    "current": "current/resident",
+    "fixed": "fixed/resident",
+    "previous": "previous/resident",
+    "pristine": "pristine/resident"
+  },
+  "default_jobs": [
+    "tx3g"
+  ],
+  "compiler": "compiler",
+  "sources": {
+    "compiler": {
+      "issuer": "9b503186"
+    },
+    "movtext-encoder": {
+      "shared": "subtitles/movtext-encoder-movtext",
+      "port": "movtext"
+    },
+    "r38-original": {
+      "shared": "subtitles/r38-original-movtext",
+      "port": "movtext"
+    }
+  },
+  "original_clients": {
+    "official": {
+      "pristine": {
+        "resident": "official/pristine/resident"
+      },
+      "fixed": {
+        "resident": "official/fixed/resident"
+      },
+      "previous": {
+        "resident": "official/previous/resident"
+      },
+      "current": {
+        "resident": "official/current/resident"
+      }
+    },
+    "git": {
+      "pristine": {
+        "resident": "git/pristine/resident"
+      },
+      "fixed": {
+        "resident": "git/fixed/resident"
+      },
+      "previous": {
+        "resident": "git/previous/resident"
+      },
+      "current": {
+        "resident": "git/current/resident"
+      }
+    }
+  },
+  "registration": {
+    "clients": {
+      "resident": {
+        "file": "movtext-ambient.c"
+      }
+    },
+    "profiles": {
+      "current": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ],
+            "patches": [
+              "../bindings/movtext-encoder-movtextenc.patch"
+            ],
+            "providers": [
+              "movtext-encoder"
+            ]
+          }
+        ]
+      },
+      "fixed": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ],
+            "patches": [
+              "../bindings/movtext-ambient-native-movtextenc.patch"
+            ]
+          }
+        ]
+      },
+      "previous": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ],
+            "patches": [
+              "../bindings/r38-original-movtextenc.patch"
+            ],
+            "providers": [
+              "r38-original"
+            ]
+          }
+        ]
+      },
+      "pristine": {
+        "resident": [
+          {
+            "units": [
+              "libavcodec/movtextenc"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "default_counters": [
+    "tx3g"
+  ]
+}
