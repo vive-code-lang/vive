@@ -1,0 +1,36 @@
+[
+  {
+    "id": "slices-lexical-split-footprint",
+    "title": "Lexical split generated C and same-driver ELF sizes",
+    "source": "core/bench/typed-slice-loans/check.py",
+    "metrics": [
+      "generated C bytes",
+      "object file bytes",
+      "linked ELF .text bytes",
+      "unstripped complete ELF bytes",
+      "longer-driver-basename ELF bytes"
+    ],
+    "evidence": [
+      "docs/spec/results/core-lexical-split.json",
+      "benchmarks/studies/stdlib/lexical_split/original-products.tar.gz",
+      "benchmarks/studies/stdlib/lexical_split/README.md",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/lexical-split-footprint.json.gz"
+    ],
+    "cases": [],
+    "scope": "Use the original size_host.c and owner-index, direct and forwarded products. Fresh Linux GCC and Clang links check 2,450 outputs against the safe Rust oracle. --archive independently reads the retained ELF .text and byte lengths. --reemit runs the original public Core producer and compares its emitted C with the archived unit for each client.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/lexical_split/measure.py"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/lexical_split/measure.py"
+      ]
+    }
+  }
+]
