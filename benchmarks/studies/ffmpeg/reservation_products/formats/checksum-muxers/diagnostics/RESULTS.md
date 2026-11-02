@@ -13,6 +13,8 @@ The original packet formatter counts digits up to the field width to determine i
 
 The third control keeps the comparison tree and changes only digit emission. It divides by 100, forms both ASCII digits and writes them with one checked big-endian two-byte store. On M5 its time was 1.039–1.041× Clang C++ time. The magnitude tree alone was 1.043–1.062×. Wider conversion adds overhead on short fields. On the real M5 video packets, the two-digit version took 1.702–1.837× the original checked time. A width-sensitive implementation can keep the short packet case as its control. [Paired clocks for all three shapes](qualification.json.gz)
 
+Issue #236 tracks both measured routes. The Xeon acceptance uses the Rust baseline for width calculation, and the M5 acceptance uses the Clang C++ baseline for wide digit emission. [Wide decimal formatting issue](https://github.com/vive-code-lang/vive/issues/236)
+
 The single-count change matched all 840 complete acceptance/refusal outputs checked across the original C++, Rust and Vive arms. The threshold form matched 7,320 exact capacity and magnitude-boundary outputs. The two-digit form matched 11,160, including 32 deterministic full-word input records. Each comparison checked the returned outcome, written-length slot and all 128 destination bytes. The Xeon instruction counts mark only the public formatter and its callees. Subtracting 48-call from 96-call runs removes the fixed complete-wire preflight. [Capacity and instruction evidence](qualification.json.gz) · [Marked Callgrind runner](instructions.py)
 
 Build a control with the frozen issuer and the native case’s recorded Clang flags. The same emitted C can be carried to the second host with `--c`.
