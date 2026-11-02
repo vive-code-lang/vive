@@ -27,3 +27,5 @@ The measured artifact always names its source and scope. A restored cumulative F
 The FATE media remain external test inputs. FFmpeg source and patch context retain their upstream notices and license terms. Vive-authored adapters, source snapshots and independent receivers use the project license. The recipes generate encoded products, synthetic packets and compiler output in the selected cache. The pinned upstream tag and test definitions identify the program and original sample names. [FFmpeg n8.1.1](https://github.com/FFmpeg/FFmpeg/tree/n8.1.1) [FFmpeg FATE](https://fate.ffmpeg.org/) [Vive licensing](../../../../../docs/licensing.md)
 
 The VCR1 packed-byte addition control reduces whole registered callback instructions while changing the branch-miss count. The CYUV/Aura full-film profile places most checked instructions in `vive_cyuv_row` on both films. [ATI VCR1 packed addition #212](https://github.com/vive-code-lang/vive/issues/212) [Registered CYUV/Aura film decode #213](https://github.com/vive-code-lang/vive/issues/213)
+
+The prepared default and full scopes, output checks and command times are listed in the [registered image measurements](DEFAULTS.md).

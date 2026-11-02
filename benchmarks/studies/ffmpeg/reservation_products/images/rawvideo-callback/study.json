@@ -55,6 +55,9 @@
       "patch": "qualification.patch"
     }
   },
+  "default_jobs": [
+    "31x17-rgb24"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-initial": "release-initial/ffmpeg",

@@ -70,6 +70,16 @@
       "ship": "runs"
     }
   },
+  "default_jobs": [
+    "cycles-cyuv-raw-8x2-separate",
+    "cycles-cyuv-raw-8x2-shared",
+    "runs-cyuv-raw-8x2-separate",
+    "runs-cyuv-raw-8x2-shared",
+    "cycles-aura-planar-4x4096-separate",
+    "cycles-aura-planar-4x4096-shared",
+    "runs-aura-planar-4x4096-separate",
+    "runs-aura-planar-4x4096-shared"
+  ],
   "arms": {
     "cycles-stock": "cycles-stock/frame",
     "cycles-native-c": "cycles-native-c/frame",

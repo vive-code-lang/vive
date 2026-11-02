@@ -87,6 +87,11 @@
       "issuer": "918b011b"
     }
   },
+  "default_jobs": [
+    "cyuv-resident",
+    "aura-resident",
+    "aura-file"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-scalar": "release-scalar/ffmpeg",

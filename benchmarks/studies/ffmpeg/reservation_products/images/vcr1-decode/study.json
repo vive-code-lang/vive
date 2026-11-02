@@ -149,6 +149,12 @@
       "patch": "wide-store.patch"
     }
   },
+  "default_jobs": [
+    "scalar-pair-resident",
+    "pair-phase-resident",
+    "carry-store-resident",
+    "carry-store-file"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-baseline": "release-baseline/ffmpeg",

@@ -96,6 +96,11 @@
       "variant": "single checked luma-bit attribution marker"
     }
   },
+  "default_jobs": [
+    "eight-pixel-resident",
+    "vector-add-resident",
+    "vector-add-stdin"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-phase-split": "release-phase-split/ffmpeg",

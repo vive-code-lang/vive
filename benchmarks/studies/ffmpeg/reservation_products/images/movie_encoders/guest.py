@@ -1,4 +1,4 @@
-"""Measure only smc_encode_frame and its callees for one complete original movie."""
+"""Measure only smc_encode_frame and its callees for the selected movie frames."""
 from pathlib import Path
 import filecmp
 import json

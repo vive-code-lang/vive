@@ -9,6 +9,11 @@
       "issuer": "d171b924"
     }
   },
+  "default_jobs": [
+    "dec-run-1-255",
+    "dec-run-1-256",
+    "local-dec-run-3-513"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-native": "release-native/ffmpeg",

@@ -42,6 +42,12 @@
       "patch": "port.patch"
     }
   },
+  "default_jobs": [
+    "dec-first",
+    "enc-firstgray",
+    "first-decode-file",
+    "firstgray-encode-stdin"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-native": "release-native/ffmpeg",

@@ -11,6 +11,12 @@
   },
   "source_revision": "ea24f0ea14c13835b595f185e8f00353c1c6d834",
   "original_core": "29176212064cd86d664c2aeecfbbbe8a110623db",
+  "default_jobs": [
+    "registered-xorg-53x37-8-decode",
+    "registered-xorg-320x192-24-encode",
+    "whole-xorg-320x192-24-pipe-decode",
+    "installed-xorg-320x192-24-numbered-transcode"
+  ],
   "arms": {
     "native": "controls/native",
     "repaired": "controls/repaired",

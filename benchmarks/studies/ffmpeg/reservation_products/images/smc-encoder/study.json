@@ -43,6 +43,11 @@
       "patch": "checked.patch"
     }
   },
+  "default_jobs": [
+    "film-file",
+    "film-faststart-stdin",
+    "film-key-delta-guest"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-checked": "release-checked/ffmpeg",
@@ -50,6 +55,19 @@
     "git-checked": "git-checked/ffmpeg"
   },
   "guest_symbol": "smc_encode_frame",
+  "prefixes": [
+    {
+      "name": "film-key-delta",
+      "transport": "file",
+      "frame_limit": 2,
+      "guest": true,
+      "expected": {
+        "frames": 2,
+        "keyframes": 1,
+        "decoded_bytes": 460800
+      }
+    }
+  ],
   "cases": [
     {
       "name": "film-file",

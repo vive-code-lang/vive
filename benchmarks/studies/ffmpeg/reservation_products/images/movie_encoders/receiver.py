@@ -26,8 +26,10 @@ def jobs(study,products,work):
     film = products.inputs.get('film',media/m['sample'])
     if not film.is_file():
         fetch(film,'https://fate-suite.ffmpeg.org/'+m['sample'])
+    prefixes = [case for case in m.get('prefixes', ())
+                if {case['name'], case['name']+'-guest'} & products.requested_jobs]
     result = []
-    for case in m['cases']:
+    for case in (*m['cases'], *prefixes):
         key = case['name']
         source = film
         if case['transport']=='stdin':
@@ -35,8 +37,9 @@ def jobs(study,products,work):
             if not source.is_file():
                 subprocess.run([stock,'-nostdin','-v','error','-y','-i',film,'-map','0:v:0','-c','copy',
                                 '-movflags','+faststart',source],check=True)
+        frames = ['-frames:v', str(case['frame_limit'])] if 'frame_limit' in case else []
         args = ['-nostdin','-y','-v','error','-threads','1','-filter_threads','1','-bitexact','-i',
-                'pipe:0' if case['transport']=='stdin' else source,'-map','0:v:0','-an','-c:v',m['codec'],
+                'pipe:0' if case['transport']=='stdin' else source,'-map','0:v:0',*frames,'-an','-c:v',m['codec'],
                 '-threads','1','-pix_fmt',m['format'],*case.get('options',[]),'-bitexact']
         golden = work/(key+'-stock-golden.mov')
         with source.open('rb') as stream:
@@ -49,7 +52,7 @@ def jobs(study,products,work):
                       keyframes=sum('K' in p['flags'] for p in packets),decoded_bytes=len(decoded))
         if m['codec']=='smc':
             original = subprocess.check_output([stock,'-nostdin','-v','error','-threads','1','-filter_threads','1',
-                       '-i',film,'-map','0:v:0','-c:v','rawvideo','-threads','1','-pix_fmt','rgb24','-f','rawvideo','pipe:1'])
+                       '-i',film,'-map','0:v:0',*frames,'-c:v','rawvideo','-threads','1','-pix_fmt','rgb24','-f','rawvideo','pipe:1'])
             if original!=decoded:
                 raise ValueError('the SMC round trip changed an original film pixel')
         for field,value in case['expected'].items():

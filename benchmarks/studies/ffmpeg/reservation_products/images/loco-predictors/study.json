@@ -135,6 +135,12 @@
       "patch": "median.patch"
     }
   },
+  "default_jobs": [
+    "rice-window-yuv-resident",
+    "adaptive-order-yuv-resident",
+    "median-predictor-yuv-resident",
+    "median-predictor-rgb-file"
+  ],
   "arms": {
     "release-stock": "release-stock/ffmpeg",
     "release-prior": "release-prior/ffmpeg",

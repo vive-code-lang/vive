@@ -71,9 +71,10 @@ def jobs(study, products, work):
     decoder = source_module('cyuv_pixels', port/'pixels.py')
     actors = {name:study.exe(products,name) for name in study.manifest['arms']}
     reference = next(iter(actors.values())).with_name('ffprobe')
+    media = products.inputs.get('media', products.cache/'historical/samples')
     result = []
     for codec, (relative, width, height, frames) in decoder.FILMS.items():
-        film = products.inputs.get(codec) or fetch(products.cache/'historical/samples'/relative,
+        film = products.inputs.get(codec) or fetch(media/relative,
                                                     'https://fate-suite.ffmpeg.org/'+relative)
         probe = subprocess.check_output([reference, '-v', 'error', '-f', 'avi', '-i', film, '-select_streams', 'v:0',
                                         '-show_packets', '-show_streams', '-show_data', '-show_entries',

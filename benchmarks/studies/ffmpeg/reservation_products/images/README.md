@@ -44,3 +44,5 @@ The original XWD records distinguish the first separate binaries with differing 
 ## Source and licenses
 
 The port modules retain their original SPDX identifiers. FFmpeg 8.1.1 and the FFmpeg code in patch context retain their upstream terms. The source staging command includes the repository `LICENSE`, `NOTICE` and the upstream FFmpeg license texts in `ports/ffmpeg/upstream/licenses/`. Generated checked C and headers retain the source and runtime provenance of their corresponding port. The SGI, Sun Raster and Targa FATE media stay on the upstream sample service and are fetched separately. XWD fixtures contain a pattern drawn by the recorded Xlib producer and captured from an X.org virtual framebuffer.
+
+The prepared default and full scopes, output checks and command times are listed in the [registered image measurements](DEFAULTS.md).

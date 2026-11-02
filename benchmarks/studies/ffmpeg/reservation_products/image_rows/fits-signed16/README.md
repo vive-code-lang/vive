@@ -18,4 +18,8 @@ On a Xeon Platinum 8573C, the specialized row took 1.35–1.36× the strict scal
 
 With the original FFmpeg source distributions and media present, rebuilding nativeC and the checked products took 259.95 seconds. A one-round run of all 62 jobs verified 144 complete arm outputs. See [the source-build receipt](results/source-replay.json).
 
+The signed row and the four-plane floating-point decoder have separate follow-ups. [Signed-16 row performance #194](https://github.com/vive-code-lang/vive/issues/194) and [registered float decoder performance #195](https://github.com/vive-code-lang/vive/issues/195).
+
 The R56 source is `e0267cd94b4ff0553fbee5aff05005932b7e63b1`, the signed-row source is `724e0e00a5fa33a69cf29556cbc30a273c65bba1`, and the Core issuer is `29176212064cd86d664c2aeecfbbbe8a110623db`. Preparation stages those high-level inputs, builds their Core compiler and runs the original FITS exporters. The FFmpeg adapter and patch context retain upstream terms. See [the FFmpeg licenses](../../../../../../ports/ffmpeg/upstream/licenses) and [project licensing](../../../../../../docs/licensing.md).
+
+The prepared default and full scopes, output checks and command times are listed in the [registered image measurements](../../images/DEFAULTS.md).

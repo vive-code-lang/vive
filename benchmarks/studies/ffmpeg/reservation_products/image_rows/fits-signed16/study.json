@@ -69,6 +69,14 @@
       "issuer": "29176212"
     }
   },
+  "default_jobs": [
+    "official-signed16-row",
+    "official-signed16-registered",
+    "git-signed16-file",
+    "row-variants",
+    "git-r56-general-31-float-decode-stride0",
+    "official-r56-general-31-gbrap16be-encode-stride1"
+  ],
   "arms": {
     "official-stock": "official/stock/ffmpeg",
     "official-r56": "official/r56/ffmpeg",

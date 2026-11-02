@@ -46,7 +46,8 @@ def jobs(study, products, work):
     actors = {name:study.exe(products,name) for name in study.manifest['arms']}
     qualify_allocators(study,products,actors,work)
     stock = next(exe for name,exe in actors.items() if name.endswith('-stock'))
-    film = products.inputs.get('r210',products.cache/'historical/samples/r210/r210.avi')
+    media = products.inputs.get('media', products.cache/'historical/samples')
+    film = products.inputs.get('r210', media/'r210/r210.avi')
     if not film.is_file():
         fetch(film,'https://fate-suite.ffmpeg.org/r210/r210.avi')
     result = []
