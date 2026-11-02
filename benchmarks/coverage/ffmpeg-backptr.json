@@ -1,0 +1,36 @@
+[
+  {
+    "id": "ffmpeg-command-mszh-backptr",
+    "source": "ports/ffmpeg/avutil/backptr/measure.py",
+    "title": "Complete MSZH AVI decode with registered FFmpeg back-pointer implementations",
+    "metrics": [
+      "wall_ns",
+      "child_cpu_ns",
+      "user_ns",
+      "system_ns",
+      "max_rss_bytes",
+      "executable_bytes"
+    ],
+    "evidence": [
+      "ports/ffmpeg/avutil/backptr/results/summary.json",
+      "ports/ffmpeg/avutil/backptr/results/first-summary.json",
+      "ports/ffmpeg/avutil/backptr/results/selected.jsonl.gz",
+      "ports/ffmpeg/avutil/backptr/results/first.vive",
+      "ports/ffmpeg/avutil/backptr/backptr.vive",
+      "ports/ffmpeg/avutil/backptr/media.c",
+      "ports/ffmpeg/avutil/backptr/ffmpeg.patch",
+      "ports/ffmpeg/avutil/backptr/check.py",
+      "benchmarks/studies/ffmpeg/mszh/README.md",
+      "benchmarks/studies/ffmpeg/mszh/xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Decode the original 32-frame MSZH AVI once or eight times through stock FFmpeg, the first checked doubling-span implementation and the selected short-distance word fills. Each full CLI process writes to the null muxer after separate complete BGR24 pixel qualification. The original public cohort retained 24 balanced wall-time blocks. Its G.723.1 example contributed functional evidence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/mszh/replay.py"
+      ]
+    }
+  }
+]
