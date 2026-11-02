@@ -27,7 +27,10 @@ result = json.loads(run([bin_dir / 'vive', 'run', scalar], capture_output=True).
 assert result == {'status': 'ok', 'result': 44}, result
 print(f'reference scalar: {result}', flush=True)
 rejected = subprocess.run([bin_dir / 'vive', 'check', invalid], cwd=core, text=True, capture_output=True)
-assert rejected.returncode == 1 and ":6: 'n' has a live read span or reference" in rejected.stderr, rejected
+division_line = next(line for line, instruction in enumerate(invalid.read_text().splitlines(), 1)
+                     if instruction.strip().startswith("divmod "))
+expected = f"{invalid}:{division_line}: 'n' has a live read span or reference"
+assert rejected.returncode == 1 and expected in rejected.stderr, rejected
 print(rejected.stderr.strip(), flush=True)
 run(['lake', 'env', 'lean', '--run', packet / 'Reference.lean', byte_map, family])
 
