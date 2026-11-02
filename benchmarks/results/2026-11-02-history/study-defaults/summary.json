@@ -1,7 +1,7 @@
 {
-  "registry_revision": "c4c3d057c62bb3419c0f9c7cdc39cc0a6a8f71a4",
-  "runnable_selectors": 1161,
-  "ordinary_observed": 1161,
+  "registry_revision": "f45f278225ddd5cfb0000c5486982c4d0e6845ba",
+  "runnable_selectors": 1223,
+  "ordinary_observed": 1223,
   "source_only_conformance": [
     "formats-registered-adts-dts-e-ac-3-core-and-mov-subtitle-text-filters",
     "formats-matroska-demux-incremental-pipe-input-tracks-lacing-cues-and-seeking",
@@ -12,13 +12,13 @@
   "unimplemented_acceptance": [
     "defradb-full-matched-database-deployment-acceptance"
   ],
-  "normal_rows": 1409,
+  "normal_rows": 1458,
   "host_refusals": 4,
   "selectors_with_an_unrecorded_source_cohort": 142,
   "observer_ids": {
     "live output check": 12,
-    "live observation": 1042,
-    "retained observation": 57,
+    "live observation": 1109,
+    "retained observation": 52,
     "live source accounting": 40,
     "live and retained observation": 8,
     "source observation": 3
@@ -51,9 +51,9 @@
     {
       "host": "Linux",
       "registered_measurements": "elapsed time",
-      "selectors": 200,
+      "selectors": 218,
       "minimum": 0.166,
-      "median": 0.795779,
+      "median": 0.790178,
       "maximum": 15.383
     },
     {
@@ -67,9 +67,9 @@
     {
       "host": "Linux",
       "registered_measurements": "elapsed time, guest instructions",
-      "selectors": 35,
+      "selectors": 36,
       "minimum": 0.213,
-      "median": 1.684,
+      "median": 1.5655000000000001,
       "maximum": 11.25
     },
     {
@@ -107,18 +107,18 @@
     {
       "host": "Linux",
       "registered_measurements": "elapsed time, memory and allocation",
-      "selectors": 13,
+      "selectors": 37,
       "minimum": 0.279,
-      "median": 1.595838,
+      "median": 2.681736,
       "maximum": 10.018
     },
     {
       "host": "Linux",
       "registered_measurements": "guest instructions",
-      "selectors": 122,
+      "selectors": 141,
       "minimum": 0.44582,
-      "median": 1.528899,
-      "maximum": 17.297178
+      "median": 1.452,
+      "maximum": 10.1481025
     },
     {
       "host": "Linux",
@@ -155,9 +155,9 @@
     {
       "host": "Linux",
       "registered_measurements": "memory and allocation",
-      "selectors": 5,
+      "selectors": 10,
       "minimum": 0.137,
-      "median": 0.144272,
+      "median": 0.205492,
       "maximum": 2.7482725
     },
     {
@@ -354,9 +354,6 @@
       "ffmpeg-fourxm-classic-original-fields",
       "ffmpeg-g711-avcodec-original-blocks",
       "ffmpeg-vp6-callback-instructions",
-      "hash-borrowed-hash-lookup-after-independent-query-owner-release",
-      "hash-cached-occupied-and-vacant-hash-map-entry-tickets",
-      "hash-compact-set-growth-sparse-capacity-and-shuffled-queries",
       "hash-empty-reserved-table-destruction",
       "hash-full-and-partial-hash-drains-early-close-and-retained-refill",
       "hash-hash-reserve-shrink-and-no-op-capacity-requests",
@@ -368,10 +365,8 @@
       "hash-retaining-hash-backing-across-clear-and-refill",
       "hash-shared-and-consuming-map-traversal",
       "hash-shared-and-consuming-word-and-owning-hash-set-scans",
-      "queues-allocator-trim-threshold-during-asymmetric-heap-append",
       "queues-cloning-real-defradb-documents-into-the-slow-cursor-window",
       "queues-defradb-slow-backward-cursor-in-full-query-servers",
-      "queues-heap-append-backing-placement-and-geometric-reserve",
       "queues-occupancy-reads-flag-writes-and-allocation-layout-during-deque-growth",
       "queues-representing-occupied-cells-as-contiguous-runs",
       "queues-resource-aware-priority-ordering-in-append-bulk-and-online-heaps",
@@ -388,8 +383,8 @@
       "defradb": 18,
       "ffmpeg-flac-planner": 1,
       "ffmpeg-g711-avcodec": 1,
-      "hash": 14,
-      "queues": 8,
+      "hash": 11,
+      "queues": 6,
       "stdlib-deque-source-marks": 1,
       "stdlib-fifo-capacity": 1,
       "stdlib-utf8-scalar-instructions": 1,
@@ -398,8 +393,6 @@
     },
     "intersections": {
       "stdlib_supplement": [
-        "queues-allocator-trim-threshold-during-asymmetric-heap-append",
-        "queues-heap-append-backing-placement-and-geometric-reserve",
         "queues-occupancy-reads-flag-writes-and-allocation-layout-during-deque-growth",
         "queues-representing-occupied-cells-as-contiguous-runs",
         "queues-resource-aware-priority-ordering-in-append-bulk-and-online-heaps",
@@ -474,27 +467,20 @@
       "ffmpeg-authoring-transcode"
     ]
   },
-  "selectors_with_any_outer_wall": 990,
-  "selectors_with_explicitly_prepared_programs_and_wall": 599,
+  "selectors_with_any_outer_wall": 1052,
+  "selectors_with_explicitly_prepared_programs_and_wall": 666,
   "selectors_without_a_recorded_host": 94,
   "selectors_without_a_recorded_public_command_revision": 94,
-  "browse_rows": 1175,
+  "browse_rows": 1237,
   "ordinary_selectors_by_observer": {
     "live and retained observation": 8,
-    "live observation": 1042,
+    "live observation": 1109,
     "live output check": 11,
     "live source accounting": 40,
-    "retained observation": 57,
+    "retained observation": 52,
     "source observation": 3
   },
   "prepared_slowest": [
-    {
-      "study": "ffmpeg-stack-guest-instructions",
-      "observer": "live observation",
-      "measurements": "guest instructions",
-      "host": "Linux",
-      "seconds": 17.297178
-    },
     {
       "study": "stdlib-hash-storage-joined-clock",
       "observer": "live observation",
@@ -592,12 +578,19 @@
       "measurements": "elapsed time",
       "host": "Linux",
       "seconds": 9.636803
+    },
+    {
+      "study": "ffmpeg-port-vcr1-four-row",
+      "observer": "live observation",
+      "measurements": "elapsed time, guest instructions",
+      "host": "Linux",
+      "seconds": 9.507
     }
   ],
   "prepared_study_host_observer_seconds": {
-    "groups": 599,
+    "groups": 666,
     "minimum": 0.136,
-    "median": 1.227,
-    "maximum": 17.297178
+    "median": 1.169924,
+    "maximum": 15.383
   }
 }

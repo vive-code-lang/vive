@@ -1,11 +1,11 @@
 entry_program	observer	host	setup	selectors_with_outer_seconds	minimum_selector_median_s	median_selector_median_s	maximum_selector_median_s
 benchmarks/bench	live observation	Linux	prepared programs	1	0.322	0.322	0.322
 benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/replay.py	live observation	macOS	prepared programs	7	1.325113	2.59629	3.929795
-benchmarks/cases/stdlib/hash/std_hash_common/replay.py	retained observation	macOS	retained data	14	0.120324	0.142456	0.172017
+benchmarks/cases/stdlib/hash/std_hash_common/replay.py	retained observation	macOS	retained data	11	0.128156	0.141535	0.172017
 benchmarks/cases/stdlib/primitives/std_primitive_common/study.py	live observation	unspecified	prepared toolchain with program build	4	0.363006	3.010492	5.589441
 benchmarks/cases/stdlib/primitives/std_primitive_span_mixed/worker.py	live observation	unspecified	prepared toolchain with program build	1	0.485228	0.485228	0.485228
 benchmarks/cases/stdlib/queues/std_queue_bounded_fifo/component.py	retained observation	macOS	retained data	3	0.158822	0.159413	0.21521
-benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py	retained observation	macOS	retained data	5	0.127543	0.158366	0.164166
+benchmarks/cases/stdlib/queues/std_queue_common/paired_receipts.py	retained observation	macOS	retained data	3	0.127543	0.150329	0.164166
 benchmarks/studies/authoring_history/defra_ffi.py	live observation	Linux	prepared programs	1	0.215	0.215	0.215
 benchmarks/studies/authoring_history/mace_members.py	live observation	Linux	prepared programs	1	0.388	0.388	0.388
 benchmarks/studies/authoring_history/volume_symbols.py	live observation	Linux	prepared programs	1	0.491	0.491	0.491
@@ -20,6 +20,8 @@ benchmarks/studies/core/activation_frames/replay.py	live observation	Linux	prepa
 benchmarks/studies/core/backpointer_exports/replay.py	live observation	Linux	prepared inputs with unrecorded client setup	1	1.82	1.82	1.82
 benchmarks/studies/core/binary_search_bounds/run.py	live observation	Linux	prepared inputs with unrecorded client setup	1	2.515	2.515	2.515
 benchmarks/studies/core/bit_count_clocks/run.py	live observation	Linux	prepared inputs with unrecorded client setup	3	0.24	0.564	1.033
+benchmarks/studies/core/checked_lanes/clock.py	live observation	Linux	prepared programs	2	0.358757	0.427257	0.495758
+benchmarks/studies/core/checked_lanes/run.py	live observation	Linux	prepared programs	7	0.514519	0.762492	1.782985
 benchmarks/studies/core/closed_jobs/run.py	live observation	Linux	prepared inputs with unrecorded client setup	1	0.918	0.918	0.918
 benchmarks/studies/core/compiler_exports/foreign_products.py	live observation	Linux	prepared inputs with unrecorded client setup	1	1.251	1.251	1.251
 benchmarks/studies/core/compiler_exports/replay.py	live observation	Linux	prepared inputs with unrecorded client setup	7	1.679	3.481	13.848
@@ -38,6 +40,7 @@ benchmarks/studies/core/frame_cursor_clocks/compile_rss.py	live observation	Linu
 benchmarks/studies/core/frame_cursor_clocks/run.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.282	0.286	0.29
 benchmarks/studies/core/literal_calls/compiler.py	live observation	Linux	prepared inputs with unrecorded client setup	1	5.9874	5.9874	5.9874
 benchmarks/studies/core/merge_refusal/run.py	live observation	Linux	prepared inputs with unrecorded client setup	1	1.508	1.508	1.508
+benchmarks/studies/core/modular_byte_products/run.py	live observation	Linux	prepared programs	1	0.92	0.92	0.92
 benchmarks/studies/core/optimizer/export_schedules.py	live observation	Linux	prepared inputs with unrecorded client setup	1	1.586	1.586	1.586
 benchmarks/studies/core/optimizer/instructions.py	live observation	Linux	prepared inputs with unrecorded client setup	1	3.557	3.557	3.557
 benchmarks/studies/core/optimizer/kernel_dsl.py	live observation	Linux	prepared inputs with unrecorded client setup	3	1.704	1.754	2.036
@@ -76,6 +79,8 @@ benchmarks/studies/core/specialized_scanner/replay.py	live observation	Linux	pre
 benchmarks/studies/core/specialized_scanner/replay.py	live observation	Linux	prepared programs	1	0.23	0.23	0.23
 benchmarks/studies/core/vector_countdown/replay.py	live observation	Linux	prepared inputs with unrecorded client setup	1	0.916	0.916	0.916
 benchmarks/studies/core/word_narrow/run.py	live observation	Linux	prepared inputs with unrecorded client setup	1	0.982	0.982	0.982
+benchmarks/studies/defradb/finite_decimal/run.py	live observation	Linux	prepared programs	1	1.125109	1.125109	1.125109
+benchmarks/studies/defradb/http_wire_markers/run.py	live observation	Linux	prepared programs	1	0.82303	0.82303	0.82303
 benchmarks/studies/defradb/identity_index/run.py	live observation	Linux	setup unrecorded	4	0.15	0.2255	1.83
 benchmarks/studies/defradb/identity_native/diagnose.py	live observation	Linux	prepared inputs with unrecorded client setup	1	3.692	3.692	3.692
 benchmarks/studies/defradb/journal/run.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.386	1.548	2.71
@@ -85,6 +90,7 @@ benchmarks/studies/defradb/run.py	live observation	Linux	prepared inputs with un
 benchmarks/studies/defradb/run.py	live observation	Linux	prepared programs	2	0.273	0.275	0.277
 benchmarks/studies/defradb/run.py	live observation	Linux	setup unrecorded	17	0.227	0.803	69.949
 benchmarks/studies/defradb/run.py	retained observation	Linux	retained data	16	0.183	0.1895	1.411
+benchmarks/studies/defradb/rust76_replication/run.py	live observation	Linux	prepared programs	1	6.03618	6.03618	6.03618
 benchmarks/studies/defradb/service_history/diskann/kernels.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.184	0.1975	0.211
 benchmarks/studies/defradb/service_history/diskann/run.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.408	0.5605	0.713
 benchmarks/studies/defradb/service_history/postgres/components.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.214	0.2305	0.247
@@ -96,6 +102,8 @@ benchmarks/studies/ffmpeg/audio_products/wavpack.py	live output check	Linux	prep
 benchmarks/studies/ffmpeg/audio_products/wavpack_objects.py	live output check	Linux	prepared programs	1	1.618433	1.618433	1.618433
 benchmarks/studies/ffmpeg/authoring/release_source/recount.py	live source accounting	Linux	prepared programs	1	1.029825	1.029825	1.029825
 benchmarks/studies/ffmpeg/avi_sparse/run.py	live observation	macOS	prepared programs	1	1.48997	1.48997	1.48997
+benchmarks/studies/ffmpeg/board_marked/run.py	live observation	Linux	prepared programs	3	1.02857	1.718705	3.60998
+benchmarks/studies/ffmpeg/borrowed_read_windows/run.py	live observation	Linux	prepared programs	2	0.925318	0.931097	0.936876
 benchmarks/studies/ffmpeg/cabac/run.py	live observation	Linux	prepared programs	2	1.158701	5.397752	9.636803
 benchmarks/studies/ffmpeg/demux_history/mov.py	live observation	Linux	prepared programs	1	0.557482	0.557482	0.557482
 benchmarks/studies/ffmpeg/demux_history/mp3.py	live observation	Linux	prepared programs	4	3.549866	6.450439	9.809576
@@ -115,8 +123,10 @@ benchmarks/studies/ffmpeg/g711_codec/observe.py	live observation	Linux	prepared 
 benchmarks/studies/ffmpeg/g711_codec/observe.py	live observation	macOS	prepared inputs with unrecorded client setup	1	6.135	6.135	6.135
 benchmarks/studies/ffmpeg/g711_codec/observe.py	retained observation	Linux	retained data	1	0.568513	0.568513	0.568513
 benchmarks/studies/ffmpeg/h264_intra/run.py	live observation	Linux	cold preparation included	5	0.706331	4.430711	199.389363
+benchmarks/studies/ffmpeg/lut_root_marks/run.py	live observation	Linux	prepared programs	1	5.097885	5.097885	5.097885
 benchmarks/studies/ffmpeg/mace/replay.py	live observation	Linux	prepared programs	1	9.01402	9.01402	9.01402
 benchmarks/studies/ffmpeg/mszh/replay.py	live observation	Linux	prepared programs	1	1.177846	1.177846	1.177846
+benchmarks/studies/ffmpeg/mszh_marks/run.py	live observation	Linux	prepared programs	1	2.518265	2.518265	2.518265
 benchmarks/studies/ffmpeg/pcm24_resident/run.py	live observation	Linux	prepared inputs with unrecorded client setup	4	0.211	0.2955	0.337
 benchmarks/studies/ffmpeg/profiles/flac_cycles.py	live observation	macOS	prepared programs	1	1.145913	1.145913	1.145913
 benchmarks/studies/ffmpeg/raw_pcm_format/run.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.339	0.3565	0.374
@@ -136,7 +146,7 @@ benchmarks/studies/ffmpeg/reservation_products/images/aura2/controls.py	live obs
 benchmarks/studies/ffmpeg/reservation_products/images/bmp/callbacks.py	live observation	Linux	prepared programs	2	2.897699	4.054001	5.210303
 benchmarks/studies/ffmpeg/reservation_products/parsers/fragments/counter.py	live observation	Linux	prepared programs	1	3.606103	3.606103	3.606103
 benchmarks/studies/ffmpeg/reservation_products/video/artifact_study.py	live observation	Linux	prepared programs	4	0.153159	0.250395	0.528847
-benchmarks/studies/ffmpeg/reservation_products/video/filter_graphs.py	live observation	Linux	prepared programs	3	7.25559	8.943346	17.297178
+benchmarks/studies/ffmpeg/reservation_products/video/filter_graphs.py	live observation	Linux	prepared programs	3	3.632927	7.25559	8.943346
 benchmarks/studies/ffmpeg/reservation_products/video/fourxm-copy/histogram.py	live observation	Linux	prepared inputs with unrecorded client setup	1	0.2038	0.2038	0.2038
 benchmarks/studies/ffmpeg/reservation_products/video/fourxm/instructions.py	live observation	Linux	prepared inputs with unrecorded client setup	2	4.0416	4.09035	4.1391
 benchmarks/studies/ffmpeg/reservation_products/video/fourxm/observe.py	live observation	Linux	prepared programs	2	1.659114	2.268039	2.876965
@@ -150,6 +160,7 @@ benchmarks/studies/ffmpeg/reservation_products/video/vp6-diagonal/observe.py	liv
 benchmarks/studies/ffmpeg/reservation_products/video/vp6/measure.py	live observation	Linux	prepared programs	3	4.568932	5.409426	10.148103
 benchmarks/studies/ffmpeg/run.py	live observation	Linux	prepared programs	153	0.186	1.267	13.887
 benchmarks/studies/ffmpeg/run.py	live observation	macOS	prepared programs	27	0.389421	0.582529	9.289189
+benchmarks/studies/ffmpeg/sobel_graphs/run.py	live observation	Linux	prepared programs	3	0.7941	0.881335	2.051161
 benchmarks/studies/ffmpeg/swr_simple/run.py	live observation	Linux	prepared programs	1	0.485367	0.485367	0.485367
 benchmarks/studies/ffmpeg/swscale_wire/gray.py	live observation	Linux	prepared programs	1	7.735431	7.735431	7.735431
 benchmarks/studies/ffmpeg/swscale_wire/run.py	live observation	Linux	prepared programs	1	2.723474	2.723474	2.723474
@@ -173,6 +184,7 @@ benchmarks/studies/research/run.py	live source accounting	Linux	prepared toolcha
 benchmarks/studies/runtime/early_footprints.py	live observation	Linux	prepared programs	2	0.626	1.259	1.892
 benchmarks/studies/runtime/run.py	live observation	Linux	prepared programs	3	0.384	0.439	1.966
 benchmarks/studies/runtime/run.py	live observation	Linux	prepared toolchain with program build	39	0.347	2.505	22.094
+benchmarks/studies/stdlib/append_source_clocks/run.py	live observation	Linux	prepared programs	2	2.36992	3.011468	3.653016
 benchmarks/studies/stdlib/borrowed_hash_removal/measure.py	live observation	unspecified	prepared programs	4	0.205285	0.474715	0.765489
 benchmarks/studies/stdlib/borrowed_ordered_removal/run.py	live observation	Linux	prepared inputs with unrecorded client setup	1	1.288	1.288	1.288
 benchmarks/studies/stdlib/borrowed_ordered_removal/run.py	live observation	Linux	prepared programs	1	1.288	1.288	1.288
@@ -188,6 +200,7 @@ benchmarks/studies/stdlib/cached_suffix_marks/run.py	live observation	unspecifie
 benchmarks/studies/stdlib/clone_clock/run.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.272	0.363	0.454
 benchmarks/studies/stdlib/clone_clock/run.py	live observation	Linux	prepared programs	2	0.272	0.363	0.454
 benchmarks/studies/stdlib/consuming_map_projection/run.py	live observation	Linux	prepared programs	2	0.495729	1.041516	1.587303
+benchmarks/studies/stdlib/container_lifecycle/run.py	live observation	Linux	prepared programs	5	3.12643	3.397766	3.454308
 benchmarks/studies/stdlib/deque_contiguous/run.py	live observation	unspecified	prepared programs	1	0.762095	0.762095	0.762095
 benchmarks/studies/stdlib/deque_edit_clocks/run.py	live observation	Linux	prepared programs	5	2.534745	2.705475	3.28527
 benchmarks/studies/stdlib/deque_projected_search/run.py	live observation	unspecified	prepared programs	1	2.86124	2.86124	2.86124
@@ -224,15 +237,20 @@ benchmarks/studies/stdlib/hash_projection/measure.py	live observation	Linux	prep
 benchmarks/studies/stdlib/hash_projection/measure.py	live observation	Linux	prepared programs	5	0.603	0.74	0.833
 benchmarks/studies/stdlib/hash_set_allocations/run.py	live observation	unspecified	prepared programs	1	1.48017	1.48017	1.48017
 benchmarks/studies/stdlib/hash_set_allocations/rust.py	live observation	Linux	prepared programs	1	0.144272	0.144272	0.144272
+benchmarks/studies/stdlib/hash_set_replace_clocks/run.py	live observation	Linux	prepared programs	2	2.753105	2.873456	2.993807
 benchmarks/studies/stdlib/hash_storage_joined/run.py	live observation	Linux	prepared inputs with unrecorded client setup	1	15.383	15.383	15.383
 benchmarks/studies/stdlib/hash_storage_joined/run.py	live observation	Linux	prepared programs	1	15.383	15.383	15.383
 benchmarks/studies/stdlib/hash_storage_sources/run.py	live observation	Linux	prepared programs	5	1.42135	2.297575	5.813647
 benchmarks/studies/stdlib/hash_storage_trials/run.py	live observation	Linux	prepared programs	7	4.524975	7.00431	10.939236
 benchmarks/studies/stdlib/hash_storage_trials/run.py	live observation	unspecified	prepared programs	7	4.524975	7.00431	10.939236
 benchmarks/studies/stdlib/heap_append_allocation/run.py	live observation	Linux	prepared programs	2	1.003671	1.875972	2.748273
+benchmarks/studies/stdlib/heap_append_placement/run.py	live observation	Linux	prepared programs	2	0.449782	0.684033	0.918284
+benchmarks/studies/stdlib/heap_clocks/run.py	live observation	Linux	prepared programs	6	2.681736	3.294887	6.371202
 benchmarks/studies/stdlib/heap_list_regions/frozen.py	live observation	Linux	prepared programs	2	0.53	0.5335	0.537
 benchmarks/studies/stdlib/heap_list_regions/run.py	live observation	unspecified	prepared programs	2	3.519536	4.030005	4.540474
+benchmarks/studies/stdlib/heap_priority/run.py	live observation	Linux	prepared programs	1	5.320283	5.320283	5.320283
 benchmarks/studies/stdlib/iterator_objects/run.py	live observation	unspecified	prepared programs	2	0.324208	0.33872	0.353233
+benchmarks/studies/stdlib/legacy_hash_history/run.py	live observation	Linux	prepared programs	3	0.203703	0.207281	0.246601
 benchmarks/studies/stdlib/lexical_split/measure.py	live observation	Linux	prepared toolchain with program build	1	1.063079	1.063079	1.063079
 benchmarks/studies/stdlib/linked_extract/run.py	live observation	Linux	prepared inputs with unrecorded client setup	2	0.185	0.634	1.083
 benchmarks/studies/stdlib/linked_extract/run.py	live observation	Linux	prepared programs	2	0.185	0.634	1.083
@@ -245,13 +263,13 @@ benchmarks/studies/stdlib/natural_order_marks/run.py	live observation	Linux	prep
 benchmarks/studies/stdlib/nested_rotation/run.py	live observation	unspecified	prepared programs	1	0.513	0.513	0.513
 benchmarks/studies/stdlib/ordered/aux_store.py	live observation	Linux	prepared toolchain with program build	1	22.454214	22.454214	22.454214
 benchmarks/studies/stdlib/ordered/clock.py	live observation	unspecified	prepared toolchain with program build	2	2.458807	2.705528	2.952248
+benchmarks/studies/stdlib/ordered/history/run.py	live observation	Linux	prepared programs	3	0.421	0.431	0.77
 benchmarks/studies/stdlib/ordered/regions.py	live observation	unspecified	prepared toolchain with program build	1	3.420549	3.420549	3.420549
 benchmarks/studies/stdlib/ordered/replay.py	live observation	unspecified	prepared toolchain with program build	3	2.451197	5.304877	8.623342
 benchmarks/studies/stdlib/ordered_forwarding/run.py	live observation	Linux	prepared inputs with unrecorded client setup	3	0.15	0.153	0.159
 benchmarks/studies/stdlib/ordered_forwarding/run.py	live observation	Linux	prepared programs	3	0.15	0.153	0.159
 benchmarks/studies/stdlib/ordered_interval_marks/run.py	live observation	Linux	prepared programs	3	1.116468	1.446959	1.804552
-benchmarks/studies/stdlib/ordered_intervals/run.py	live observation	Linux	prepared inputs with unrecorded client setup	5	0.261	0.279	0.488
-benchmarks/studies/stdlib/ordered_intervals/run.py	live observation	Linux	prepared programs	5	0.261	0.279	0.488
+benchmarks/studies/stdlib/ordered_intervals/run.py	live observation	Linux	prepared programs	9	0.256003	0.271	0.488
 benchmarks/studies/stdlib/ordered_mutation/run.py	live observation	Linux	prepared inputs with unrecorded client setup	1	0.186	0.186	0.186
 benchmarks/studies/stdlib/ordered_mutation/run.py	live observation	Linux	prepared programs	1	0.186	0.186	0.186
 benchmarks/studies/stdlib/ordered_projection_marks/run.py	live observation	Linux	prepared programs	2	0.533	0.736	0.939
@@ -263,6 +281,8 @@ benchmarks/studies/stdlib/prepared_strings/run.py	live observation	unspecified	p
 benchmarks/studies/stdlib/prepared_vec_splice/run.py	live observation	Linux	prepared programs	6	1.341965	1.499534	1.633766
 benchmarks/studies/stdlib/retain_interventions/run.py	live observation	Linux	prepared inputs with unrecorded client setup	3	0.891	1.337	1.905
 benchmarks/studies/stdlib/retain_interventions/run.py	live observation	Linux	prepared programs	3	0.891	1.337	1.905
+benchmarks/studies/stdlib/ring_reserve_clocks/run.py	live observation	Linux	prepared programs	2	2.724064	2.784398	2.844732
+benchmarks/studies/stdlib/scalar_slice_copy/run.py	live observation	Linux	prepared programs	2	0.312949	0.337812	0.362675
 benchmarks/studies/stdlib/sequence_regions/replay.py	live observation	unspecified	prepared programs	6	1.371604	2.313208	3.065983
 benchmarks/studies/stdlib/shared_iteration/run.py	live observation	Linux	prepared inputs with unrecorded client setup	4	0.262	0.5085	0.929
 benchmarks/studies/stdlib/shared_iteration/run.py	live observation	Linux	prepared programs	4	0.262	0.5085	0.929
@@ -277,6 +297,7 @@ benchmarks/studies/stdlib/slice_transform_ir/run.py	live observation	Linux	prepa
 benchmarks/studies/stdlib/slice_transform_ir/run.py	live observation	unspecified	prepared programs	4	1.86889	1.901951	2.61966
 benchmarks/studies/stdlib/slice_traversal_clocks/run.py	live observation	Linux	prepared programs	2	0.290543	0.293806	0.297069
 benchmarks/studies/stdlib/sort_marks/run.py	live observation	Linux	prepared programs	9	0.44582	0.471707	0.68889
+benchmarks/studies/stdlib/sparse_gap_policy/run.py	live observation	Linux	prepared programs	5	0.691521	0.956609	1.11852
 benchmarks/studies/stdlib/split_equality/modes.py	live observation	Linux	prepared programs	1	1.657069	1.657069	1.657069
 benchmarks/studies/stdlib/split_equality/run.py	live observation	unspecified	prepared programs	5	2.260105	2.27393	2.303728
 benchmarks/studies/stdlib/stable_retain/run.py	live observation	Linux	prepared inputs with unrecorded client setup	5	0.2279	0.2598	0.4681
@@ -295,7 +316,6 @@ benchmarks/studies/stdlib/utf8_iteration/run.py	live observation	unspecified	pre
 benchmarks/studies/stdlib/utf8_marked/run.py	live observation	Linux	prepared programs	6	0.5341	0.8031	1.1014
 benchmarks/studies/stdlib/utf8_scalar_instructions/run.py	live observation	unspecified	prepared programs	1	1.378	1.378	1.378
 benchmarks/studies/stdlib/utf8_scalar_instructions/run.py	retained observation	macOS	retained data	1	0.742389	0.742389	0.742389
-benchmarks/studies/stdlib/vec_btree_controls/clock.py	live observation	Linux	prepared inputs with unrecorded client setup	8	0.182	0.2535	0.505
 benchmarks/studies/stdlib/vec_btree_controls/clock.py	live observation	Linux	prepared programs	8	0.182	0.2535	0.505
 benchmarks/studies/stdlib/vec_btree_controls/early.py	live observation	Linux	prepared inputs with unrecorded client setup	2	4.077	5.2455	6.414
 benchmarks/studies/stdlib/vec_btree_controls/early.py	live observation	Linux	prepared programs	2	4.077	5.2455	6.414
@@ -303,6 +323,7 @@ benchmarks/studies/stdlib/vec_btree_controls/marked.py	live observation	Linux	pr
 benchmarks/studies/stdlib/vec_btree_controls/marked.py	live observation	Linux	prepared programs	4	3.235	4.986	7.808
 benchmarks/studies/stdlib/vector_direct_edits/replay.py	live observation	Linux	prepared inputs with unrecorded client setup	1	0.8941	0.8941	0.8941
 benchmarks/studies/stdlib/vector_direct_edits/replay.py	live observation	Linux	prepared programs	1	0.8941	0.8941	0.8941
+benchmarks/studies/stdlib/vector_lifecycle_clocks/run.py	live observation	Linux	prepared programs	7	1.063043	1.120211	1.490687
 benchmarks/studies/stdlib/vectors/compact_guards.py	live observation	Linux	prepared inputs with unrecorded client setup	2	7.646	8.832	10.018
 benchmarks/studies/stdlib/vectors/compact_guards.py	live observation	Linux	prepared programs	2	7.646	8.832	10.018
 benchmarks/studies/stdlib/vectors/octet_instructions/run.py	live observation	Linux	prepared programs	3	1.089429	1.140823	3.034412
