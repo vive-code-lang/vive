@@ -1,0 +1,399 @@
+{
+  "chains": {
+    "source": "dbb69e3905d07e95124de859592c22cb1311c525",
+    "issuer": "3b8caf05df0ef75fd1a87d5dcf408934c8f17f42",
+    "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "metric": "Callgrind guest instructions around one complete policy map or set history",
+    "rows": [
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 3850410,
+        "std": 7385939,
+        "boost_flat": 4556862,
+        "digest": 14292951892818189435
+      },
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 3820163,
+        "std": 7003328,
+        "boost_flat": 3984490,
+        "digest": 14292951892818189435
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2701534,
+        "std": 501449,
+        "boost_flat": 1182601,
+        "digest": 7703490351167983494
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 2697449,
+        "std": 435656,
+        "boost_flat": 1074932,
+        "digest": 7703490351167983494
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2076278,
+        "std": 4907867,
+        "boost_flat": 2043436,
+        "digest": 3214801768656659579
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 1911244,
+        "std": 4435244,
+        "boost_flat": 1535108,
+        "digest": 3214801768656659579
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2333647,
+        "std": 342375,
+        "boost_flat": 899902,
+        "digest": 18239085994162274310
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 2329174,
+        "std": 309793,
+        "boost_flat": 811685,
+        "digest": 18239085994162274310
+      }
+    ],
+    "functional_histories": 672
+  },
+  "stable": {
+    "source": "f1c286b79eb0d7673c5fb44a0a62d9a8565adb39",
+    "issuer": "3b8caf05df0ef75fd1a87d5dcf408934c8f17f42",
+    "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "metric": "Callgrind guest instructions around one complete policy map or set history",
+    "rows": [
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 4204931,
+        "std": 7385939,
+        "boost_flat": 4556862,
+        "digest": 14292951892818189435,
+        "older_vive": 5914542
+      },
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 4083723,
+        "std": 7003328,
+        "boost_flat": 3984490,
+        "digest": 14292951892818189435,
+        "older_vive": 5378428
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 1576533,
+        "std": 501449,
+        "boost_flat": 1182601,
+        "digest": 7703490351167983494,
+        "older_vive": 1835587
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 1565846,
+        "std": 435656,
+        "boost_flat": 1074932,
+        "digest": 7703490351167983494,
+        "older_vive": 1829420
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2321741,
+        "std": 4907867,
+        "boost_flat": 2043436,
+        "digest": 3214801768656659579,
+        "older_vive": 3876075
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 2093062,
+        "std": 4435244,
+        "boost_flat": 1535108,
+        "digest": 3214801768656659579,
+        "older_vive": 3456188
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 1240819,
+        "std": 342375,
+        "boost_flat": 899902,
+        "digest": 18239085994162274310,
+        "older_vive": 1643447
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 1229942,
+        "std": 309793,
+        "boost_flat": 811685,
+        "digest": 18239085994162274310,
+        "older_vive": 1636623
+      }
+    ],
+    "functional_histories": 672,
+    "controls_source": "5f1f39950"
+  },
+  "grouped": {
+    "source": "78b125fe45976c0a65e15a15d5805bd153508d98",
+    "issuer": "3b8caf05df0ef75fd1a87d5dcf408934c8f17f42",
+    "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "metric": "Callgrind guest instructions around one complete policy map or set history",
+    "rows": [
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 4304160,
+        "std": 7385939,
+        "boost_flat": 4556862,
+        "digest": 14292951892818189435
+      },
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 4007360,
+        "std": 7003328,
+        "boost_flat": 3984490,
+        "digest": 14292951892818189435
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2026473,
+        "std": 501449,
+        "boost_flat": 1182601,
+        "digest": 7703490351167983494
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 1897594,
+        "std": 435656,
+        "boost_flat": 1074932,
+        "digest": 7703490351167983494
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2296494,
+        "std": 4907867,
+        "boost_flat": 2043436,
+        "digest": 3214801768656659579
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 2003773,
+        "std": 4435244,
+        "boost_flat": 1535108,
+        "digest": 3214801768656659579
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 1706598,
+        "std": 342375,
+        "boost_flat": 899902,
+        "digest": 18239085994162274310
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 1575697,
+        "std": 309793,
+        "boost_flat": 811685,
+        "digest": 18239085994162274310
+      }
+    ],
+    "functional_histories": 672
+  },
+  "trial-17d": {
+    "source": "17d98304d17628c61f7c651fba60c465014c132f",
+    "issuer": "3b8caf05df0ef75fd1a87d5dcf408934c8f17f42",
+    "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "metric": "Callgrind guest instructions around one complete policy map or set history",
+    "rows": [
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 4227474,
+        "std": 7385939,
+        "boost_flat": 4556862,
+        "digest": 14292951892818189435
+      },
+      {
+        "case": "rotate_map",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 3930674,
+        "std": 7003328,
+        "boost_flat": 3984490,
+        "digest": 14292951892818189435
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2507856,
+        "std": 501449,
+        "boost_flat": 1182601,
+        "digest": 7703490351167983494
+      },
+      {
+        "case": "constant_map",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 2377719,
+        "std": 435656,
+        "boost_flat": 1074932,
+        "digest": 7703490351167983494
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2200368,
+        "std": 4907867,
+        "boost_flat": 2043436,
+        "digest": 3214801768656659579
+      },
+      {
+        "case": "rotate_set",
+        "n": 4096,
+        "seed": 17,
+        "capacity": 4096,
+        "reserve": 1,
+        "vive": 1907647,
+        "std": 4435244,
+        "boost_flat": 1535108,
+        "digest": 3214801768656659579
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 0,
+        "reserve": 0,
+        "vive": 2104059,
+        "std": 342375,
+        "boost_flat": 899902,
+        "digest": 18239085994162274310
+      },
+      {
+        "case": "constant_set",
+        "n": 256,
+        "seed": 17,
+        "capacity": 256,
+        "reserve": 1,
+        "vive": 1971852,
+        "std": 309793,
+        "boost_flat": 811685,
+        "digest": 18239085994162274310
+      }
+    ],
+    "functional_histories": 672
+  }
+}

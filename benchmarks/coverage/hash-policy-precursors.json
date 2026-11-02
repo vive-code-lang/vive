@@ -1,0 +1,98 @@
+[
+  {
+    "id": "hash-policy-precursor-chains-instructions",
+    "source": "benchmarks/studies/stdlib/hash_policy_trials/README.md",
+    "title": "First dense bucket chains in user-defined hash maps and sets",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policy_trials/sources.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/original.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/qualification.json.gz",
+      "dbb69e3905d07e95124de859592c22cb1311c525:core/std/hash_policy.vive"
+    ],
+    "cases": [],
+    "scope": "Reissue this actual precursor and selected e69aebe3 on the same historical, pre-unification and post-unification compilers. Compare the whole marked map/set history with GNU node, Boost flat and Rust. The original developer recorded the precursor, GNU and Boost counts across eight shapes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policy_trials/run.py",
+        "chains"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-precursor-stable-instructions",
+    "source": "benchmarks/studies/stdlib/hash_policy_trials/README.md",
+    "title": "Order-preserving chains on reservation in user-defined hash maps and sets",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policy_trials/sources.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/original.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/qualification.json.gz",
+      "f1c286b79eb0d7673c5fb44a0a62d9a8565adb39:core/std/hash_policy.vive"
+    ],
+    "cases": [],
+    "scope": "Reissue this actual precursor and selected e69aebe3 on the same historical, pre-unification and post-unification compilers. Compare the whole marked map/set history with GNU node, Boost flat and Rust. The original developer recorded the precursor, GNU and Boost counts across eight shapes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policy_trials/run.py",
+        "stable"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-precursor-grouped-instructions",
+    "source": "benchmarks/studies/stdlib/hash_policy_trials/README.md",
+    "title": "Grouped equal-home shifts after removal in user-defined hash maps and sets",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policy_trials/sources.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/original.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/qualification.json.gz",
+      "dbb69e3905d07e95124de859592c22cb1311c525:core/std/hash_policy.vive"
+    ],
+    "cases": [],
+    "scope": "Reissue this actual precursor and selected e69aebe3 on the same historical, pre-unification and post-unification compilers. Compare the whole marked map/set history with GNU node, Boost flat and Rust. The original developer recorded the precursor, GNU and Boost counts across eight shapes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policy_trials/run.py",
+        "grouped"
+      ]
+    }
+  },
+  {
+    "id": "hash-policy-precursor-trial-17d-instructions",
+    "source": "benchmarks/studies/stdlib/hash_policy_trials/README.md",
+    "title": "Stored-digest probing in user-defined hash maps and sets",
+    "metrics": [
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_policy_trials/sources.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/original.json",
+      "benchmarks/studies/stdlib/hash_policy_trials/qualification.json.gz",
+      "dbb69e3905d07e95124de859592c22cb1311c525:core/std/hash_policy.vive"
+    ],
+    "cases": [],
+    "scope": "Reissue this actual precursor and selected e69aebe3 on the same historical, pre-unification and post-unification compilers. Compare the whole marked map/set history with GNU node, Boost flat and Rust. The original developer recorded the precursor, GNU and Boost counts across eight shapes.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_policy_trials/run.py",
+        "trial-17d"
+      ]
+    }
+  }
+]

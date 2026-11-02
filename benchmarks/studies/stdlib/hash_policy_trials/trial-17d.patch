@@ -1,0 +1,470 @@
+--- a/core/std/hash_policy.vive
++++ b/core/std/hash_policy.vive
+@@ -1,35 +1,22 @@
+-import storage
+-
+-# Directory heads and links use slot + 1. A free cell lends its link to the
+-# free list. Rehash reads cached digests without calling the stored policy.
++import owned_hash_map.vive
++
++# The policy owns its seed. The table owns the original keys, values and
++# digests, and zero capacity allocates nothing until first use.
+ method policy_hash<P,K> in policy:ref<P> key:ref<K> digest?:word ok = digest err =
+-private record PolicyCell<K,V> hash:word key:K value:V
+-private record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word policy:P
++private record PolicyMap<K,V,P> tables:slots<HashMap<K,V>> policy:P
+ private record SetMember
+ private record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
+ 
+ proc policy_map_with_capacity_and_hasher<K,V,P> in cap:word builder:P map?:PolicyMap<K,V,P> ok cap map err cap builder
+-  locals cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word room:word
+-  eq cap 0 -> lazy sized
+-lazy:
+-  slots.init cells 0 ?
+-  owner.new meta 0 else release_cells
+-  set mask 0
+-  jump ready
+-sized:
+-  set room 4
+-  call policy_size_for room cap ?
+-  call policy_storage<K,V> cells meta room mask ?
+-ready:
+-  set top 0
+-  set free 0
+-  pack map cells meta mask top free builder
+-  return ok
+-release_cells:
+-  slots.release_empty cells else broken
+-  return err
+-broken:
+-  fault
++  locals tables:slots<HashMap<K,V>>
++  slots.init tables 0 ?
++  pack map tables builder
++  call policy_map_reserve<K,V,P> map cap else recover
++  return ok
++recover:
++  unpack map tables builder
++  drop tables
++  return err
+ end
+ 
+ proc policy_map_with_hasher<K,V,P> in builder:P map?:PolicyMap<K,V,P> ok map err builder
+@@ -54,208 +41,77 @@
+   return err
+ end
+ 
+-private proc policy_storage<K,V> in cells?:slots<PolicyCell<K,V>> meta?:owner cap:word mask?:word ok cells meta cap mask err cap
+-  locals dirs:word words:word
+-  add dirs cap cap
+-  add words dirs cap
+-  slots.init cells cap else refused
+-  owner.new meta words else release_cells
+-  sub mask dirs 1
+-  return ok
+-release_cells:
+-  slots.release_empty cells else broken
+-refused:
+-  return err
+-broken:
+-  fault
+-end
+-
+-private proc policy_size_for in cap:word need:word ok = err =
+-size:
+-  le need cap -> ready more
+-more:
+-  # Doubling must leave room for three metadata words per slot.
+-  le cap 3074457345618258602 else refused
+-  add cap cap cap
+-  jump size
+-ready:
+-  return ok
+-refused:
+-  return err
+-end
+-
+-private proc policy_rehash<K,V> in cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word next_cap:word ok = err =
+-  locals fresh:slots<PolicyCell<K,V>> nextmeta:owner cap:word dirs:word newmask:word i:word out:word link:word prev:word head:word hash:word at:word key:PolicyCell<K,V> node:ref<PolicyCell<K,V>> tag:ref<word>
+-  slots.capacity cap cells
+-  eq next_cap cap -> done allocate
+-allocate:
+-  call policy_storage<K,V> fresh nextmeta next_cap newmask else refused
+-  add dirs newmask 1
+-  set i 0
+-  set out 0
+-scan:
+-  lt i top -> one install
+-one:
+-  slots.take cells i key else advance
+-  ref.local node key
+-  ref.field tag node hash
+-  ref.word hash tag
+-  drop tag
+-  drop node
+-  slots.put fresh out key else broken_key
+-  and head hash newmask
+-  owner.load prev nextmeta head else broken
+-  add link out 1
+-  owner.store nextmeta head link else broken
+-  add at dirs out
+-  owner.store nextmeta at prev else broken
+-  add out out 1
+-advance:
+-  add i i 1
+-  jump scan
+-install:
+-  slots.release_empty cells else broken
+-  drop meta
+-  move fresh cells
+-  move nextmeta meta
+-  set mask newmask
+-  set top out
+-  set free 0
+-done:
+-  return ok
+-refused:
+-  return err
+-broken:
+-  fault
+-broken_key:
+-  fault
+-end
+-
+ proc policy_map_reserve<K,V,P> in map:PolicyMap<K,V,P> extra:word ok = err =
+-  locals cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P live:word need:word room:word
++  locals tables:slots<HashMap<K,V>> table:HashMap<K,V> builder:P
+   eq extra 0 -> done open
+ open:
+-  unpack map cells meta mask top free builder
+-  slots.len live cells
+-  add need live extra
+-  lt need live -> refused size
+-size:
+-  slots.capacity room cells
+-  le need room -> restore grow
+-grow:
+-  select.lt room room 4 4 room
+-  call policy_size_for room need else refused
+-  call policy_rehash<K,V> cells meta mask top free room else refused
++  unpack map tables builder
++  slots.take tables 0 table -> active initialize
++initialize:
++  call map_init<K,V> table extra else refused
++  slots.reserve tables 1 else release
++  jump store
++active:
++  call map_reserve<K,V> table extra else restore
++store:
++  slots.put tables 0 table else broken
++  pack map tables builder
++done:
++  return ok
+ restore:
+-  pack map cells meta mask top free builder
+-done:
+-  return ok
+-refused:
+-  pack map cells meta mask top free builder
+-  return err
++  slots.put tables 0 table else broken
++  jump refused
++release:
++  drop table
++refused:
++  pack map tables builder
++  return err
++broken:
++  fault
+ end
+ 
+ proc policy_map_capacity<K,V,P> in map:ref<PolicyMap<K,V,P>> cap?:word ok = cap err =
+-  locals cells:ref<slots<PolicyCell<K,V>>>
+-  ref.field cells map cells
+-  slots.capacity cap cells
+-  drop cells
+-  return ok
+-end
+-
+-# pred is the directory or link word that points at a hit. On a miss it is
+-# the terminating link, so insertion does not repeat the chain walk.
+-private proc policy_find<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred?:word i?:word cell?:ref<PolicyCell<K,V>>@map ok = pred i cell err = pred
+-  locals cells:ref<slots<PolicyCell<K,V>>> meta:ref<owner> m:ref<word> mask:word dirs:word link:word tag:ref<word> stored:word key:ref<K> equal:word
+-  ref.field m map mask
+-  ref.word mask m
+-  drop m
+-  add dirs mask 1
+-  and pred hash mask
+-  ref.field cells map cells
+-  ref.field meta map meta
+-  eq mask 0 -> missing probe
+-probe:
+-  ref.load link meta pred else broken
+-  eq link 0 -> missing candidate
+-candidate:
+-  sub i link 1
+-  slots.borrow cell cells i else broken
+-  ref.field tag cell hash
+-  ref.word stored tag
+-  drop tag
+-  eq stored hash -> compare skip
+-compare:
+-  ref.field key cell key
+-  ref.eq equal key query
+-  drop key
+-  eq equal 1 -> found skip
+-skip:
+-  add pred dirs i
+-  drop cell
+-  drop i
+-  jump probe
+-found:
+-  drop cells
+-  drop meta
+-  return ok
+-missing:
+-  drop cells
+-  drop meta
+-  return err
++  locals tables:ref<slots<HashMap<K,V>>> table:ref<HashMap<K,V>>
++  ref.field tables map tables
++  slots.borrow table tables 0 else empty
++  call map_capacity_ref<K,V> table cap else broken
++  drop table
++  drop tables
++  return ok
++empty:
++  drop tables
++  set cap 0
++  return ok
+ broken:
+   fault
+ end
+ 
+ proc policy_map_try_insert<K:key,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err map key value duplicate
+-  locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word follow:word cap:word link:word cell:PolicyCell<K,V>
++  locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word tables:slots<HashMap<K,V>> table:HashMap<K,V> builder:P one:word
+   ref.local state map
+   ref.local query key
+   call policy_digest<K,V,P> state query hash else no_digest
+-  call policy_find<K,V,P> state query hash pred i resident -> duplicate_key vacant
+-duplicate_key:
+-  drop resident
+   drop query
+   drop state
+-  set duplicate 1
+-  return err
+-vacant:
+-  drop query
+-  drop state
+-  unpack map cells meta mask top free builder
+-  set follow 0
+-  eq free 0 -> end_pos reuse
+-reuse:
+-  sub i free 1
+-  add dirs mask 1
+-  add at dirs i
+-  owner.load free meta at else broken
+-  jump put
+-end_pos:
+-  slots.capacity cap cells
+-  lt top cap -> extend grow
+-grow:
+-  le cap 1537228672809129301 else refused
+-  mul cap cap 4
+-  select.lt cap cap 4 4 cap
+-  call policy_rehash<K,V> cells meta mask top free cap else refused
+-  and pred hash mask
+-  owner.load follow meta pred else broken
+-extend:
+-  set i top
+-  add top top 1
+-  add dirs mask 1
+-  add at dirs i
+-put:
+-  owner.store meta at follow else broken
+-  add link i 1
+-  owner.store meta pred link else broken
+-  pack cell hash key value
+-  slots.put cells i cell else broken_cell
+-  pack map cells meta mask top free builder
+-  return ok
+-refused:
+-  pack map cells meta mask top free builder
++  unpack map tables builder
++  slots.take tables 0 table -> active initialize
++initialize:
++  set one 1
++  call map_init<K,V> table one else refused
++  slots.reserve tables 1 else release
++active:
++  call map_try_insert_hashed<K,V> table key value hash duplicate else declined
++  slots.put tables 0 table else broken_success
++  pack map tables builder
++  return ok
++declined:
++  slots.put tables 0 table else broken
++  pack map tables builder
++  return err
++release:
++  drop table
++refused:
++  pack map tables builder
+   set duplicate 0
+   return err
+ no_digest:
+@@ -263,43 +119,49 @@
+   drop state
+   set duplicate 0
+   return err
+-broken:
+-  fault
+-broken_cell:
++broken_success:
++  fault
++broken:
+   fault
+ end
+ 
+ proc policy_map_get_key_value<K:key,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
+-  locals hash:word pred:word i:word cell:ref<PolicyCell<K,V>>
++  locals hash:word tables:ref<slots<HashMap<K,V>>> table:ref<HashMap<K,V>>
+   call policy_digest<K,V,P> map query hash ?
+-  call policy_find<K,V,P> map query hash pred i cell ?
+-  ref.field key cell key
+-  ref.field value cell value
+-  drop cell
+-  return ok
++  ref.field tables map tables
++  slots.borrow table tables 0 else empty
++  call map_get_key_value_hashed<K,V> table query hash key value else missing
++  drop table
++  drop tables
++  return ok
++missing:
++  drop table
++empty:
++  drop tables
++  return err
+ end
+ 
+ proc policy_map_take_entry<K:key,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:K value?:V ok = key value err =
+-  locals state:ref<PolicyMap<K,V,P>> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word next:word cell:PolicyCell<K,V> tag:word
++  locals hash:word state:ref<PolicyMap<K,V,P>> tables:slots<HashMap<K,V>> table:HashMap<K,V> builder:P
+   ref.local state map
+-  call policy_digest<K,V,P> state query hash else missing
+-  call policy_find<K,V,P> state query hash pred i resident else missing
+-  drop resident
+-  drop state
+-  unpack map cells meta mask top free builder
+-  add dirs mask 1
+-  add at dirs i
+-  owner.load next meta at else broken
+-  owner.store meta pred next else broken
+-  owner.store meta at free else broken
+-  add free i 1
+-  slots.take cells i cell else broken
+-  unpack cell tag key value
+-  pack map cells meta mask top free builder
++  call policy_digest<K,V,P> state query hash else no_digest
++  drop state
++  unpack map tables builder
++  slots.take tables 0 table else empty
++  call map_take_entry_hashed<K,V> table query hash key value else missing
++  slots.put tables 0 table else broken_success
++  pack map tables builder
+   return ok
+ missing:
+-  drop state
+-  return err
++  slots.put tables 0 table else broken
++empty:
++  pack map tables builder
++  return err
++no_digest:
++  drop state
++  return err
++broken_success:
++  fault
+ broken:
+   fault
+ end
+--- a/core/std/owned_hash_map.vive
++++ b/core/std/owned_hash_map.vive
+@@ -472,6 +472,76 @@
+ 
+ # Shared probes leave the bucket in place. Both results borrow the map, so the
+ # caller can drop an independent equal query immediately after a successful read.
++proc map_get_key_value_hashed<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> hash:word key?:ref<K>@map value?:ref<V>@map ok map query key value err map query
++  locals cells:ref<slots<HmBucket<K,V>>> mask_view:ref<word> bucket:ref<HmBucket<K,V>> mask:word pos:word
++  ref.field cells map cells
++  ref.field mask_view map mask
++  ref.word mask mask_view
++  drop mask_view
++  call hm_find<K,V> cells mask query hash pos bucket else missing
++  ref.field key bucket key
++  ref.field value bucket value
++  drop bucket
++  drop cells
++  drop hash
++  return ok
++missing:
++  drop cells
++  drop hash
++  return err
++end
++
++# A stored hash policy supplies the digest. The ordinary table owns probing and growth.
++proc map_try_insert_hashed<K:key,V> in map:HashMap<K,V> key:K value:V hash:word duplicate?:word ok map err map key value duplicate
++  locals cells:slots<HmBucket<K,V>> mask:word view:ref<slots<HmBucket<K,V>>> query:ref<K> pos:word bucket:ref<HmBucket<K,V>>
++  unpack map cells mask
++  ref.local view cells
++  ref.local query key
++  call hm_find<K,V> view mask query hash pos bucket -> present absent
++present:
++  drop bucket
++  drop query
++  drop view
++  pack map cells mask
++  set duplicate 1
++  drop hash
++  return err
++absent:
++  drop query
++  drop view
++  call hm_insert_at<K,V> cells mask pos hash key value else refused
++  pack map cells mask
++  return ok
++refused:
++  pack map cells mask
++  set duplicate 0
++  drop hash
++  return err
++end
++
++proc map_take_entry_hashed<K:key,V> in map:HashMap<K,V> query:ref<K> hash:word key?:K value?:V ok map query key value err map query
++  locals cells:slots<HmBucket<K,V>> mask:word view:ref<slots<HmBucket<K,V>>> pos:word found:ref<HmBucket<K,V>> bucket:HmBucket<K,V> tag:word
++  unpack map cells mask
++  ref.local view cells
++  call hm_find<K,V> view mask query hash pos found else missing
++  drop found
++  drop view
++  slots.take cells pos bucket else broken
++  unpack bucket tag key value
++  call hm_close<K,V> cells mask pos -> done done
++done:
++  pack map cells mask
++  drop hash
++  return ok
++missing:
++  drop view
++  pack map cells mask
++  drop hash
++  return err
++broken:
++  fault
++end
++
+ proc map_get_key_value<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok map query key value err map query
+   locals cells:ref<slots<HmBucket<K,V>>> mask_view:ref<word> bucket:ref<HmBucket<K,V>> mask:word hash:word pos:word
+   ref.field cells map cells
