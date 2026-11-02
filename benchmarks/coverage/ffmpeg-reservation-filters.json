@@ -26,5 +26,32 @@
         "port-color-filters"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-silencedetect",
+    "source": "work/2026-10-30/silencecost-f89-ffmpeg-silence-cost",
+    "title": "Registered FFmpeg silence detector",
+    "metrics": [
+      "registered_graph_ns",
+      "guest_instructions",
+      "guest_instructions_per_scalar",
+      "complete_pcm_and_metadata"
+    ],
+    "evidence": [
+      "42d9a731df06ce65436f6ab4c22b279bf198f1d9:ports/ffmpeg/avfilter/silencedetect/silencedetect.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/silencedetect/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/silencedetect/bench.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Registered AVFilter source-to-sink pulls, exact forwarded PCM and silence metadata, and named-function guest instructions across two FFmpeg origins.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-silencedetect"
+      ]
+    }
   }
 ]

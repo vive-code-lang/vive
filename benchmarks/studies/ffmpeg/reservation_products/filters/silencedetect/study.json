@@ -1,0 +1,81 @@
+{
+  "id": "silencedetect",
+  "title": "Registered FFmpeg silence detector",
+  "scope": "Registered AVFilter source-to-sink pulls, exact forwarded PCM and silence metadata, and named-function guest instructions across two FFmpeg origins.",
+  "default_jobs": [
+    "git-fltp-10-1-2048"
+  ],
+  "arms": {
+    "git-stock": "git/stock/bench",
+    "git-stock-proof": "git/stock/proof",
+    "git-prior": "git/prior/bench",
+    "git-prior-proof": "git/prior/proof",
+    "git-adjacent": "git/adjacent/bench",
+    "git-adjacent-proof": "git/adjacent/proof",
+    "git-increment": "git/increment/bench",
+    "git-increment-proof": "git/increment/proof",
+    "git-selected": "git/selected/bench",
+    "git-selected-proof": "git/selected/proof",
+    "git-prior-inline": "git/prior-inline/bench",
+    "git-prior-inline-proof": "git/prior-inline/proof",
+    "git-selected-inline": "git/selected-inline/bench",
+    "git-selected-inline-proof": "git/selected-inline/proof",
+    "official-stock": "official/stock/bench",
+    "official-stock-proof": "official/stock/proof",
+    "official-prior": "official/prior/bench",
+    "official-prior-proof": "official/prior/proof",
+    "official-adjacent": "official/adjacent/bench",
+    "official-adjacent-proof": "official/adjacent/proof",
+    "official-increment": "official/increment/bench",
+    "official-increment-proof": "official/increment/proof",
+    "official-selected": "official/selected/bench",
+    "official-selected-proof": "official/selected/proof",
+    "official-prior-inline": "official/prior-inline/bench",
+    "official-prior-inline-proof": "official/prior-inline/proof",
+    "official-selected-inline": "official/selected-inline/bench",
+    "official-selected-inline-proof": "official/selected-inline/proof"
+  },
+  "sources": {
+    "support": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "2ccaa21a1a925b3f728716615d0cbc99a6ab3f39",
+      "files": [
+        "ports/ffmpeg/avfilter/flow/link_frames.h",
+        "ports/ffmpeg/avfilter/flow/link_frames.vive",
+        "ports/ffmpeg/avfilter/flow/link_status.h",
+        "ports/ffmpeg/avfilter/flow/link_status.vive",
+        "ports/ffmpeg/avfilter/flow/provider.py",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/avfilter/adelay/native.patch",
+        "ports/ffmpeg/avutil/local_exports.h"
+      ],
+      "patch": "../sources/audio-support.patch"
+    },
+    "prior": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "1ec8ca3b03b1b69a3e4079d554f38dadde0de59a",
+      "files": [
+        "ports/ffmpeg/avfilter/silencedetect/build.py",
+        "ports/ffmpeg/avfilter/silencedetect/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/silencedetect/native.patch",
+        "ports/ffmpeg/avfilter/silencedetect/silencedetect.vive",
+        "ports/ffmpeg/avfilter/silencedetect/silencedetect_adapter.h",
+        "ports/ffmpeg/avfilter/silencedetect/vive_silencedetect.h"
+      ],
+      "patch": "../sources/silence-prior.patch"
+    },
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "42d9a731df06ce65436f6ab4c22b279bf198f1d9",
+      "files": [
+        "ports/ffmpeg/avfilter/silencedetect/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/silencedetect/silencedetect.vive"
+      ],
+      "patch": "../sources/silence-selected.patch"
+    },
+    "issuer": {
+      "issuer": "2ccaa21a"
+    }
+  },
+  "compiler": "issuer"
+}
