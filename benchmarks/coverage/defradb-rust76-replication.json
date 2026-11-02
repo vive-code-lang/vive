@@ -1,0 +1,26 @@
+[
+  {
+    "id": "defradb-rust76-http-replication",
+    "source": "benchmarks/studies/defradb/rust76_replication/run.py",
+    "title": "Four-way HTTP replication between the original and five-substitution Rust76 CLIs",
+    "metrics": [
+      "wall_time",
+      "artifact_bytes"
+    ],
+    "evidence": [
+      "c76bca19f:ports/defradb/tests/http_replication.py",
+      "c76bca19f:ports/defradb/port.py",
+      "benchmarks/studies/defradb/rust76_replication/original.json",
+      "benchmarks/studies/defradb/rust76_replication/qualification.json"
+    ],
+    "cases": [],
+    "scope": "Start two local Rust76 nodes in each of the four original/substituted writer and replica directions. Compare three replicated documents and both Unicode-filtered pages before and after an update against the original complete state. Each wall clock includes both nodes, their HTTP and P2P work, convergence and shutdown.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/defradb/rust76_replication/run.py"
+      ]
+    }
+  }
+]

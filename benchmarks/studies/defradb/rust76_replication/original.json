@@ -1,0 +1,50 @@
+{
+  "replicated_create": [
+    {
+      "_docID": "bae-607a0b27-f500-5257-ad25-d2cecd1a24a6",
+      "label": "plain",
+      "seq": 1
+    },
+    {
+      "_docID": "bae-a0e15248-d5b7-5b0e-8b15-a7d42aeb022e",
+      "label": "é_one",
+      "seq": 2
+    },
+    {
+      "_docID": "bae-d2baed34-02f2-5481-9b44-b953965a673d",
+      "label": "É_two",
+      "seq": 3
+    }
+  ],
+  "page_before_update": [
+    {
+      "_docID": "bae-d2baed34-02f2-5481-9b44-b953965a673d",
+      "label": "É_two",
+      "seq": 3
+    }
+  ],
+  "replicated_update": [
+    {
+      "_docID": "bae-607a0b27-f500-5257-ad25-d2cecd1a24a6",
+      "label": "É_new",
+      "seq": 1
+    },
+    {
+      "_docID": "bae-a0e15248-d5b7-5b0e-8b15-a7d42aeb022e",
+      "label": "é_one",
+      "seq": 2
+    },
+    {
+      "_docID": "bae-d2baed34-02f2-5481-9b44-b953965a673d",
+      "label": "É_two",
+      "seq": 3
+    }
+  ],
+  "page_after_update": [
+    {
+      "_docID": "bae-a0e15248-d5b7-5b0e-8b15-a7d42aeb022e",
+      "label": "é_one",
+      "seq": 2
+    }
+  ]
+}

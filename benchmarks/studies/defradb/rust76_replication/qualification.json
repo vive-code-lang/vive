@@ -1,0 +1,170 @@
+{
+  "study": "defradb-rust76-http-replication",
+  "original": {
+    "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "vive_revision": "c76bca19f514173bc23c586e69dd2cda792f1247",
+    "operator": "ports/defradb/tests/http_replication.py",
+    "original_output_bytes": 1023,
+    "fresh_restored_four_directions_equal": true,
+    "outer_seconds": 7.025
+  },
+  "restored_programs": {
+    "setup": "prepared original executables",
+    "outer_seconds": 6.876,
+    "programs": {
+      "original": {
+        "bytes": 294217464,
+        "version": {
+          "version": "0.5.0",
+          "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+          "commitDate": "2026-10-25",
+          "httpAPI": "v0",
+          "docIdVersions": "1",
+          "netProtocol": "/defra/0.0.1",
+          "rust": "1.98 linux/x86_64",
+          "goCompat": {
+            "commit": "53f0e76a3",
+            "branch": "develop",
+            "tag": ""
+          }
+        }
+      },
+      "candidate": {
+        "bytes": 294221600,
+        "version": {
+          "version": "0.5.0",
+          "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+          "commitDate": "2026-10-25",
+          "httpAPI": "v0",
+          "docIdVersions": "1",
+          "netProtocol": "/defra/0.0.1",
+          "rust": "1.98 linux/x86_64",
+          "goCompat": {
+            "commit": "53f0e76a3",
+            "branch": "develop",
+            "tag": ""
+          }
+        }
+      }
+    },
+    "marker": "all_four_replication_directions_verified",
+    "directions": [
+      {
+        "writer": "original",
+        "replica": "original",
+        "wall_ns": 1720200826,
+        "frame": "original.json"
+      },
+      {
+        "writer": "candidate",
+        "replica": "candidate",
+        "wall_ns": 1656462380,
+        "frame": "original.json"
+      },
+      {
+        "writer": "original",
+        "replica": "candidate",
+        "wall_ns": 1551999821,
+        "frame": "original.json"
+      },
+      {
+        "writer": "candidate",
+        "replica": "original",
+        "wall_ns": 1649610636,
+        "frame": "original.json"
+      }
+    ]
+  },
+  "source_built_programs": {
+    "setup": "prepared programs built from the public revisions",
+    "outer_seconds": 6.149,
+    "build": {
+      "vive_revision": "c76bca19f514173bc23c586e69dd2cda792f1247",
+      "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+      "cargo_argv": [
+        "build",
+        "--locked",
+        "--profile",
+        "super-dev",
+        "-p",
+        "cli",
+        "--bin",
+        "defra"
+      ],
+      "cargo_version": "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "issuer": "supplied c76 nativeRust",
+      "phase_seconds": {
+        "original": 600.5712277041748,
+        "nine_exports_and_five_patches": 0.043686782009899616,
+        "candidate": 101.79195692203939
+      }
+    },
+    "programs": {
+      "original": {
+        "bytes": 294185112,
+        "version": {
+          "version": "0.5.0",
+          "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+          "commitDate": "2026-10-25",
+          "httpAPI": "v0",
+          "docIdVersions": "1",
+          "netProtocol": "/defra/0.0.1",
+          "rust": "1.98 linux/x86_64",
+          "goCompat": {
+            "commit": "53f0e76a3",
+            "branch": "develop",
+            "tag": ""
+          }
+        }
+      },
+      "candidate": {
+        "bytes": 294189376,
+        "version": {
+          "version": "0.5.0",
+          "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+          "commitDate": "2026-10-25",
+          "httpAPI": "v0",
+          "docIdVersions": "1",
+          "netProtocol": "/defra/0.0.1",
+          "rust": "1.98 linux/x86_64",
+          "goCompat": {
+            "commit": "53f0e76a3",
+            "branch": "develop",
+            "tag": ""
+          }
+        }
+      }
+    },
+    "marker": "all_four_replication_directions_verified",
+    "directions": [
+      {
+        "writer": "original",
+        "replica": "original",
+        "wall_ns": 1442943829,
+        "frame": "original.json"
+      },
+      {
+        "writer": "candidate",
+        "replica": "candidate",
+        "wall_ns": 1456344650,
+        "frame": "original.json"
+      },
+      {
+        "writer": "original",
+        "replica": "candidate",
+        "wall_ns": 1511518804,
+        "frame": "original.json"
+      },
+      {
+        "writer": "candidate",
+        "replica": "original",
+        "wall_ns": 1509726117,
+        "frame": "original.json"
+      }
+    ]
+  },
+  "linked_toolchains": {
+    "physical_elf_comments_for_all_four": "rustc 1.99.1 (58cf8f9c3), LLD 23.1.1",
+    "advertised_application_value_for_all_four": "1.98 linux/x86_64"
+  }
+}
