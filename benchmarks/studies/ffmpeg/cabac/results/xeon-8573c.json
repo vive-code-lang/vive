@@ -1,0 +1,3959 @@
+{
+  "cpu": 64,
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "builds": {
+    "after-unification": {
+      "provider": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "compiler": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_skip_end",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ],
+      "exports": 26
+    },
+    "before-quad": {
+      "provider": "63b648c8df8648dd9fff2f022a440d62accb7741",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    },
+    "before-refs": {
+      "provider": "963716c37c570b90c78bd8c7607e93a4c8485baf",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    },
+    "before-unification": {
+      "provider": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "compiler": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_skip_end",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ],
+      "exports": 26
+    },
+    "native-flags": {
+      "provider": "0265a797a3965b03053c63759185339eec383220",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ],
+      "native_syntax_family": "flags"
+    },
+    "native-motion": {
+      "provider": "0265a797a3965b03053c63759185339eec383220",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ],
+      "native_syntax_family": "motion"
+    },
+    "native-pattern": {
+      "provider": "0265a797a3965b03053c63759185339eec383220",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ],
+      "native_syntax_family": "pattern"
+    },
+    "native-pred": {
+      "provider": "0265a797a3965b03053c63759185339eec383220",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ],
+      "native_syntax_family": "pred"
+    },
+    "native-types": {
+      "provider": "0265a797a3965b03053c63759185339eec383220",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ],
+      "native_syntax_family": "types"
+    },
+    "packed": {
+      "provider": "a69ad9762ce8030808a55847612ad185b9e528ae",
+      "compiler": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    },
+    "quad": {
+      "provider": "0265a797a3965b03053c63759185339eec383220",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    },
+    "refs": {
+      "provider": "ecbf4e3bec87742bf5392ef6db4ae67d7b7e8437",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    },
+    "scalar": {
+      "provider": "dbb2e804fcccb894b0f4d0675f441a5f0fb8a44f",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    },
+    "skip": {
+      "provider": "64e5a98896fdab3aab95f3f80d5d27d2247bc098",
+      "compiler": "4081eca7fed8e5b7f8f96590e96a0a6f006ee3b6",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_quad",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_skip_end",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    },
+    "stock": {
+      "provider": null,
+      "compiler": null,
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": []
+    },
+    "unpacked": {
+      "provider": "7e787d09c22f0dc1cc80d37329d2045256b34990",
+      "compiler": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+      "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+      "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+      "cabac_object_imports": [
+        "vive_h264_cabac_init",
+        "vive_h264_cabac_pcm",
+        "vive_h264_cabac_residual",
+        "vive_h264_cabac_start",
+        "vive_h264_cabac_syntax"
+      ]
+    }
+  },
+  "qualifications": {
+    "720p-first6": {
+      "frames": 6,
+      "complete_raw_bytes": 8294400,
+      "arms": {
+        "after-unification": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 10133,
+              "vive_h264_cabac_skip_end": 18000,
+              "vive_h264_cabac_syntax": 78531,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 2933,
+              "skipped": 15059,
+              "skipped_slice_end": 8
+            }
+          }
+        },
+        "before-quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 96531,
+              "vive_h264_cabac_residual": 41132,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "before-unification": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 10133,
+              "vive_h264_cabac_skip_end": 18000,
+              "vive_h264_cabac_syntax": 78531,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 2933,
+              "skipped": 15059,
+              "skipped_slice_end": 8
+            }
+          }
+        },
+        "native-flags": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 73552,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "native-motion": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 85612,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 0,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 0,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "native-pattern": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 84065,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 0,
+              "chroma_pattern": 0,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "native-pred": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 64595,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 0,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "native-types": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 78300,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 0,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "packed": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 96531,
+              "vive_h264_cabac_residual": 41132,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 967,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 12,
+              "vive_h264_cabac_end": 21600,
+              "vive_h264_cabac_syntax": 71167,
+              "vive_h264_cabac_residual": 31845,
+              "vive_h264_cabac_start": 12,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 13448,
+              "luma_pattern": 4526,
+              "chroma_pattern": 4526,
+              "chroma_prediction": 4160,
+              "intra_macroblock_type": 4160,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 3272,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 3935
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 96531,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "scalar": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 96531,
+              "vive_h264_cabac_residual": 41132,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "skip": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 10133,
+              "vive_h264_cabac_skip_end": 18000,
+              "vive_h264_cabac_syntax": 78531,
+              "vive_h264_cabac_quad": 7669,
+              "vive_h264_cabac_residual": 10456,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 14,
+              "vive_h264_cabac_refs": 14,
+              "vive_h264_cabac_mark": 12,
+              "vive_h264_dpb_slide": 3,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 4,
+              "vive_h264_ref_default": 36,
+              "vive_h264_ref_modify": 14,
+              "vive_h264_mmco_command": 2,
+              "vive_h264_mmco_finish": 6,
+              "vive_h264_ref_swap": 4,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 14,
+              "vive_h264_direct_colocated": 4,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 2933,
+              "skipped": 15059,
+              "skipped_slice_end": 8
+            }
+          }
+        },
+        "stock": {
+          "luma_per_decode": 967
+        },
+        "unpacked": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 14,
+              "vive_h264_cabac_end": 25200,
+              "vive_h264_cabac_syntax": 135815,
+              "vive_h264_cabac_residual": 23632,
+              "vive_h264_cabac_start": 14,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 24176,
+              "luma_pattern": 6233,
+              "chroma_pattern": 6233,
+              "chroma_prediction": 7760,
+              "intra_macroblock_type": 7760,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 4979,
+              "coded_block_flag": 39284,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 6250
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 967,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 12,
+              "vive_h264_cabac_end": 21600,
+              "vive_h264_cabac_syntax": 101524,
+              "vive_h264_cabac_residual": 19118,
+              "vive_h264_cabac_start": 12,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 8266,
+              "intra_prediction": 13448,
+              "luma_pattern": 4526,
+              "chroma_pattern": 4526,
+              "chroma_prediction": 4160,
+              "intra_macroblock_type": 4160,
+              "p_submacroblock_type": 1012,
+              "b_submacroblock_type": 276,
+              "reference_index": 2653,
+              "skip_flag": 18000,
+              "field_flag": 0,
+              "transform_size": 3272,
+              "coded_block_flag": 30357,
+              "p_macroblock_type": 1899,
+              "b_macroblock_type": 1034,
+              "qp_delta": 3935
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        }
+      }
+    },
+    "baseline": {
+      "frames": 48,
+      "complete_raw_bytes": 4423680,
+      "arms": {
+        "packed": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 0,
+              "vive_h264_cabac_end": 0,
+              "vive_h264_cabac_syntax": 0,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 0,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 0,
+              "intra_prediction": 0,
+              "luma_pattern": 0,
+              "chroma_pattern": 0,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 0,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 6774,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 0,
+              "vive_h264_cabac_end": 0,
+              "vive_h264_cabac_syntax": 0,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 0,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 0,
+              "intra_prediction": 0,
+              "luma_pattern": 0,
+              "chroma_pattern": 0,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 0,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 0,
+              "vive_h264_cabac_end": 0,
+              "vive_h264_cabac_syntax": 0,
+              "vive_h264_cabac_quad": 0,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 0,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 0,
+              "vive_h264_cabac_refs": 0,
+              "vive_h264_cabac_mark": 0,
+              "vive_h264_dpb_slide": 0,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 0,
+              "vive_h264_ref_default": 0,
+              "vive_h264_ref_modify": 0,
+              "vive_h264_mmco_command": 0,
+              "vive_h264_mmco_finish": 0,
+              "vive_h264_ref_swap": 0,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 0,
+              "vive_h264_direct_colocated": 0,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 0,
+              "intra_prediction": 0,
+              "luma_pattern": 0,
+              "chroma_pattern": 0,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 0,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "skip": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 0,
+              "vive_h264_cabac_end": 0,
+              "vive_h264_cabac_skip_end": 0,
+              "vive_h264_cabac_syntax": 0,
+              "vive_h264_cabac_quad": 0,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 0,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 0,
+              "vive_h264_cabac_refs": 0,
+              "vive_h264_cabac_mark": 0,
+              "vive_h264_dpb_slide": 0,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 0,
+              "vive_h264_ref_default": 0,
+              "vive_h264_ref_modify": 0,
+              "vive_h264_mmco_command": 0,
+              "vive_h264_mmco_finish": 0,
+              "vive_h264_ref_swap": 0,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 0,
+              "vive_h264_direct_colmap": 0,
+              "vive_h264_direct_ids": 0,
+              "vive_h264_direct_colocated": 0,
+              "vive_h264_direct_cache": 0
+            },
+            "syntax": {
+              "motion_difference": 0,
+              "intra_prediction": 0,
+              "luma_pattern": 0,
+              "chroma_pattern": 0,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 0,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "stock": {
+          "luma_per_decode": 6774
+        },
+        "unpacked": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 0,
+              "vive_h264_cabac_end": 0,
+              "vive_h264_cabac_syntax": 0,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 0,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 0,
+              "intra_prediction": 0,
+              "luma_pattern": 0,
+              "chroma_pattern": 0,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 0,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 6774,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 0,
+              "vive_h264_cabac_end": 0,
+              "vive_h264_cabac_syntax": 0,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 0,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 0,
+              "intra_prediction": 0,
+              "luma_pattern": 0,
+              "chroma_pattern": 0,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 0,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 0,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        }
+      }
+    },
+    "dc-8": {
+      "frames": 2,
+      "complete_raw_bytes": 18432,
+      "arms": {
+        "packed": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 96,
+              "vive_h264_cabac_end": 96,
+              "vive_h264_cabac_syntax": 384,
+              "vive_h264_cabac_residual": 192,
+              "vive_h264_cabac_start": 144,
+              "vive_h264_cabac_pcm": 48
+            },
+            "syntax": {
+              "motion_difference": 96,
+              "intra_prediction": 0,
+              "luma_pattern": 48,
+              "chroma_pattern": 48,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 48,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 48,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 48,
+              "b_macroblock_type": 0,
+              "qp_delta": 48
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 60,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 48,
+              "vive_h264_cabac_end": 48,
+              "vive_h264_cabac_syntax": 192,
+              "vive_h264_cabac_residual": 96,
+              "vive_h264_cabac_start": 72,
+              "vive_h264_cabac_pcm": 24
+            },
+            "syntax": {
+              "motion_difference": 48,
+              "intra_prediction": 0,
+              "luma_pattern": 24,
+              "chroma_pattern": 24,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 24,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 24,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 24,
+              "b_macroblock_type": 0,
+              "qp_delta": 24
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "stock": {
+          "luma_per_decode": 60
+        },
+        "unpacked": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 96,
+              "vive_h264_cabac_end": 96,
+              "vive_h264_cabac_syntax": 576,
+              "vive_h264_cabac_residual": 48,
+              "vive_h264_cabac_start": 144,
+              "vive_h264_cabac_pcm": 48
+            },
+            "syntax": {
+              "motion_difference": 96,
+              "intra_prediction": 0,
+              "luma_pattern": 48,
+              "chroma_pattern": 48,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 48,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 48,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 192,
+              "p_macroblock_type": 48,
+              "b_macroblock_type": 0,
+              "qp_delta": 48
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 60,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 48,
+              "vive_h264_cabac_end": 48,
+              "vive_h264_cabac_syntax": 288,
+              "vive_h264_cabac_residual": 24,
+              "vive_h264_cabac_start": 72,
+              "vive_h264_cabac_pcm": 24
+            },
+            "syntax": {
+              "motion_difference": 48,
+              "intra_prediction": 0,
+              "luma_pattern": 24,
+              "chroma_pattern": 24,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 24,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 0,
+              "skip_flag": 24,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 96,
+              "p_macroblock_type": 24,
+              "b_macroblock_type": 0,
+              "qp_delta": 24
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        }
+      }
+    },
+    "mbaff-samples-tff": {
+      "frames": 21,
+      "complete_raw_bytes": 387072,
+      "arms": {
+        "before-refs": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 6984,
+              "vive_h264_cabac_residual": 8123,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44
+            },
+            "syntax": {
+              "motion_difference": 1872,
+              "intra_prediction": 1136,
+              "luma_pattern": 501,
+              "chroma_pattern": 501,
+              "chroma_prediction": 98,
+              "intra_macroblock_type": 98,
+              "p_submacroblock_type": 92,
+              "b_submacroblock_type": 288,
+              "reference_index": 528,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 166,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 6984,
+              "vive_h264_cabac_quad": 1739,
+              "vive_h264_cabac_residual": 1167,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66,
+              "vive_h264_direct_scales": 54,
+              "vive_h264_direct_colmap": 108,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 132
+            },
+            "syntax": {
+              "motion_difference": 1872,
+              "intra_prediction": 1136,
+              "luma_pattern": 501,
+              "chroma_pattern": 501,
+              "chroma_prediction": 98,
+              "intra_macroblock_type": 98,
+              "p_submacroblock_type": 92,
+              "b_submacroblock_type": 288,
+              "reference_index": 528,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 166,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "refs": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 6984,
+              "vive_h264_cabac_residual": 8123,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66
+            },
+            "syntax": {
+              "motion_difference": 1872,
+              "intra_prediction": 1136,
+              "luma_pattern": 501,
+              "chroma_pattern": 501,
+              "chroma_prediction": 98,
+              "intra_macroblock_type": 98,
+              "p_submacroblock_type": 92,
+              "b_submacroblock_type": 288,
+              "reference_index": 528,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 166,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "skip": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_skip_end": 0,
+              "vive_h264_cabac_syntax": 6984,
+              "vive_h264_cabac_quad": 1739,
+              "vive_h264_cabac_residual": 1167,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66,
+              "vive_h264_direct_scales": 54,
+              "vive_h264_direct_colmap": 108,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 132
+            },
+            "syntax": {
+              "motion_difference": 1872,
+              "intra_prediction": 1136,
+              "luma_pattern": 501,
+              "chroma_pattern": 501,
+              "chroma_prediction": 98,
+              "intra_macroblock_type": 98,
+              "p_submacroblock_type": 92,
+              "b_submacroblock_type": 288,
+              "reference_index": 528,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 166,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "stock": {}
+      }
+    },
+    "pb1-420": {
+      "frames": 21,
+      "complete_raw_bytes": 387072,
+      "arms": {
+        "before-quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 528,
+              "vive_h264_cabac_syntax": 6205,
+              "vive_h264_cabac_residual": 7366,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 24,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 18,
+              "vive_h264_direct_colmap": 36,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 134
+            },
+            "syntax": {
+              "motion_difference": 1674,
+              "intra_prediction": 1040,
+              "luma_pattern": 501,
+              "chroma_pattern": 501,
+              "chroma_prediction": 92,
+              "intra_macroblock_type": 92,
+              "p_submacroblock_type": 108,
+              "b_submacroblock_type": 228,
+              "reference_index": 404,
+              "skip_flag": 456,
+              "field_flag": 0,
+              "transform_size": 125,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 528,
+              "vive_h264_cabac_syntax": 6205,
+              "vive_h264_cabac_quad": 1545,
+              "vive_h264_cabac_residual": 1186,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 24,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 18,
+              "vive_h264_direct_colmap": 36,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 134
+            },
+            "syntax": {
+              "motion_difference": 1674,
+              "intra_prediction": 1040,
+              "luma_pattern": 501,
+              "chroma_pattern": 501,
+              "chroma_prediction": 92,
+              "intra_macroblock_type": 92,
+              "p_submacroblock_type": 108,
+              "b_submacroblock_type": 228,
+              "reference_index": 404,
+              "skip_flag": 456,
+              "field_flag": 0,
+              "transform_size": 125,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "scalar": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 528,
+              "vive_h264_cabac_syntax": 6205,
+              "vive_h264_cabac_residual": 7366,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 24,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 0,
+              "vive_h264_direct_scales": 18,
+              "vive_h264_direct_colmap": 36,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 134
+            },
+            "syntax": {
+              "motion_difference": 1674,
+              "intra_prediction": 1040,
+              "luma_pattern": 501,
+              "chroma_pattern": 501,
+              "chroma_prediction": 92,
+              "intra_macroblock_type": 92,
+              "p_submacroblock_type": 108,
+              "b_submacroblock_type": 228,
+              "reference_index": 404,
+              "skip_flag": 456,
+              "field_flag": 0,
+              "transform_size": 125,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "stock": {}
+      }
+    },
+    "pb2-422-field": {
+      "frames": 21,
+      "complete_raw_bytes": 1032192,
+      "arms": {
+        "after-unification": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_skip_end": 0,
+              "vive_h264_cabac_syntax": 7100,
+              "vive_h264_cabac_quad": 2820,
+              "vive_h264_cabac_residual": 1200,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66,
+              "vive_h264_direct_scales": 54,
+              "vive_h264_direct_colmap": 108,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 126
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 1044,
+              "luma_pattern": 497,
+              "chroma_pattern": 497,
+              "chroma_prediction": 97,
+              "intra_macroblock_type": 97,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 176,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "before-quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 7100,
+              "vive_h264_cabac_residual": 12480,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66,
+              "vive_h264_direct_scales": 54,
+              "vive_h264_direct_colmap": 108,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 126
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 1044,
+              "luma_pattern": 497,
+              "chroma_pattern": 497,
+              "chroma_prediction": 97,
+              "intra_macroblock_type": 97,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 176,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "before-unification": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_skip_end": 0,
+              "vive_h264_cabac_syntax": 7100,
+              "vive_h264_cabac_quad": 2820,
+              "vive_h264_cabac_residual": 1200,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66,
+              "vive_h264_direct_scales": 54,
+              "vive_h264_direct_colmap": 108,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 126
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 1044,
+              "luma_pattern": 497,
+              "chroma_pattern": 497,
+              "chroma_prediction": 97,
+              "intra_macroblock_type": 97,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 176,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "packed": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 7100,
+              "vive_h264_cabac_residual": 12480,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 1044,
+              "luma_pattern": 497,
+              "chroma_pattern": 497,
+              "chroma_prediction": 97,
+              "intra_macroblock_type": 97,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 176,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 3535,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 42,
+              "vive_h264_cabac_end": 252,
+              "vive_h264_cabac_syntax": 6693,
+              "vive_h264_cabac_residual": 11657,
+              "vive_h264_cabac_start": 42,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 772,
+              "luma_pattern": 480,
+              "chroma_pattern": 480,
+              "chroma_prediction": 73,
+              "intra_macroblock_type": 73,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 252,
+              "transform_size": 159,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 504
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "quad": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 7100,
+              "vive_h264_cabac_quad": 2820,
+              "vive_h264_cabac_residual": 1200,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66,
+              "vive_h264_direct_scales": 54,
+              "vive_h264_direct_colmap": 108,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 126
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 1044,
+              "luma_pattern": 497,
+              "chroma_pattern": 497,
+              "chroma_prediction": 97,
+              "intra_macroblock_type": 97,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 176,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "scalar": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 7100,
+              "vive_h264_cabac_residual": 12480,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 44,
+              "vive_h264_cabac_refs": 44,
+              "vive_h264_cabac_mark": 26,
+              "vive_h264_dpb_slide": 7,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 28,
+              "vive_h264_ref_default": 144,
+              "vive_h264_ref_modify": 18,
+              "vive_h264_mmco_command": 6,
+              "vive_h264_mmco_finish": 13,
+              "vive_h264_ref_swap": 28,
+              "vive_h264_ref_mbaff": 66,
+              "vive_h264_direct_scales": 54,
+              "vive_h264_direct_colmap": 108,
+              "vive_h264_direct_ids": 66,
+              "vive_h264_direct_colocated": 28,
+              "vive_h264_direct_cache": 126
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 1044,
+              "luma_pattern": 497,
+              "chroma_pattern": 497,
+              "chroma_prediction": 97,
+              "intra_macroblock_type": 97,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 176,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "stock": {
+          "luma_per_decode": 3535
+        },
+        "unpacked": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 44,
+              "vive_h264_cabac_end": 264,
+              "vive_h264_cabac_syntax": 19467,
+              "vive_h264_cabac_residual": 12055,
+              "vive_h264_cabac_start": 44,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 1044,
+              "luma_pattern": 497,
+              "chroma_pattern": 497,
+              "chroma_prediction": 97,
+              "intra_macroblock_type": 97,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 264,
+              "transform_size": 176,
+              "coded_block_flag": 12367,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 528
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          },
+          "luma_per_decode": 3535,
+          "preloaded": {
+            "providers": {
+              "vive_h264_cabac_init": 42,
+              "vive_h264_cabac_end": 252,
+              "vive_h264_cabac_syntax": 18237,
+              "vive_h264_cabac_residual": 11232,
+              "vive_h264_cabac_start": 42,
+              "vive_h264_cabac_pcm": 0
+            },
+            "syntax": {
+              "motion_difference": 1968,
+              "intra_prediction": 772,
+              "luma_pattern": 480,
+              "chroma_pattern": 480,
+              "chroma_prediction": 73,
+              "intra_macroblock_type": 73,
+              "p_submacroblock_type": 100,
+              "b_submacroblock_type": 332,
+              "reference_index": 588,
+              "skip_flag": 456,
+              "field_flag": 252,
+              "transform_size": 159,
+              "coded_block_flag": 11544,
+              "p_macroblock_type": 120,
+              "b_macroblock_type": 336,
+              "qp_delta": 504
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        }
+      }
+    },
+    "ref-long": {
+      "frames": 3,
+      "complete_raw_bytes": 27648,
+      "arms": {
+        "before-refs": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 48,
+              "vive_h264_cabac_end": 48,
+              "vive_h264_cabac_syntax": 300,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 48,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 48,
+              "vive_h264_cabac_refs": 48
+            },
+            "syntax": {
+              "motion_difference": 96,
+              "intra_prediction": 0,
+              "luma_pattern": 48,
+              "chroma_pattern": 48,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 12,
+              "skip_flag": 48,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 48,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "refs": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 48,
+              "vive_h264_cabac_end": 48,
+              "vive_h264_cabac_syntax": 300,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 48,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 48,
+              "vive_h264_cabac_refs": 48,
+              "vive_h264_cabac_mark": 0,
+              "vive_h264_dpb_slide": 0,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 48,
+              "vive_h264_ref_default": 192,
+              "vive_h264_ref_modify": 120,
+              "vive_h264_mmco_command": 0,
+              "vive_h264_mmco_finish": 0,
+              "vive_h264_ref_swap": 48,
+              "vive_h264_ref_mbaff": 0
+            },
+            "syntax": {
+              "motion_difference": 96,
+              "intra_prediction": 0,
+              "luma_pattern": 48,
+              "chroma_pattern": 48,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 12,
+              "skip_flag": 48,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 48,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "stock": {}
+      }
+    },
+    "ref-short": {
+      "frames": 3,
+      "complete_raw_bytes": 27648,
+      "arms": {
+        "before-refs": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 48,
+              "vive_h264_cabac_end": 48,
+              "vive_h264_cabac_syntax": 300,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 48,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 48,
+              "vive_h264_cabac_refs": 48
+            },
+            "syntax": {
+              "motion_difference": 96,
+              "intra_prediction": 0,
+              "luma_pattern": 48,
+              "chroma_pattern": 48,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 12,
+              "skip_flag": 48,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 48,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "refs": {
+          "process": {
+            "providers": {
+              "vive_h264_cabac_init": 48,
+              "vive_h264_cabac_end": 48,
+              "vive_h264_cabac_syntax": 300,
+              "vive_h264_cabac_residual": 0,
+              "vive_h264_cabac_start": 48,
+              "vive_h264_cabac_pcm": 0,
+              "vive_h264_cabac_header": 48,
+              "vive_h264_cabac_refs": 48,
+              "vive_h264_cabac_mark": 0,
+              "vive_h264_dpb_slide": 0,
+              "vive_h264_dpb_targets": 0,
+              "vive_h264_dpb_picture": 0,
+              "vive_h264_ref_order": 48,
+              "vive_h264_ref_default": 192,
+              "vive_h264_ref_modify": 120,
+              "vive_h264_mmco_command": 0,
+              "vive_h264_mmco_finish": 0,
+              "vive_h264_ref_swap": 48,
+              "vive_h264_ref_mbaff": 0
+            },
+            "syntax": {
+              "motion_difference": 96,
+              "intra_prediction": 0,
+              "luma_pattern": 48,
+              "chroma_pattern": 48,
+              "chroma_prediction": 0,
+              "intra_macroblock_type": 0,
+              "p_submacroblock_type": 0,
+              "b_submacroblock_type": 0,
+              "reference_index": 12,
+              "skip_flag": 48,
+              "field_flag": 0,
+              "transform_size": 0,
+              "coded_block_flag": 0,
+              "p_macroblock_type": 0,
+              "b_macroblock_type": 48,
+              "qp_delta": 0
+            },
+            "skip_outcomes": {
+              "coded": 0,
+              "skipped": 0,
+              "skipped_slice_end": 0
+            }
+          }
+        },
+        "stock": {}
+      }
+    }
+  },
+  "studies": {
+    "packed": {
+      "dc-8": {
+        "interval": "preloaded",
+        "repeats": 114,
+        "summary": {
+          "stock": {
+            "wall_ns": 9652174.5,
+            "frames_per_second": 23621.620185171745,
+            "paired_wall_over_stock": 1.0
+          },
+          "unpacked": {
+            "wall_ns": 12151644.0,
+            "frames_per_second": 18762.89331715116,
+            "paired_wall_over_stock": 1.2599870195473923,
+            "syntax_calls_per_second": {
+              "motion_difference": 450309.43961162784,
+              "luma_pattern": 225154.71980581392,
+              "chroma_pattern": 225154.71980581392,
+              "intra_macroblock_type": 225154.71980581392,
+              "skip_flag": 225154.71980581392,
+              "coded_block_flag": 900618.8792232557,
+              "p_macroblock_type": 225154.71980581392,
+              "qp_delta": 225154.71980581392
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 450309.43961162784,
+              "vive_h264_cabac_end": 450309.43961162784,
+              "vive_h264_cabac_syntax": 2701856.6376697673,
+              "vive_h264_cabac_residual": 225154.71980581392,
+              "vive_h264_cabac_start": 675464.1594174418,
+              "vive_h264_cabac_pcm": 225154.71980581392
+            }
+          },
+          "packed": {
+            "wall_ns": 9431490.5,
+            "frames_per_second": 24174.333844687644,
+            "paired_wall_over_stock": 0.9766095788760045,
+            "syntax_calls_per_second": {
+              "motion_difference": 580184.0122725035,
+              "luma_pattern": 290092.00613625173,
+              "chroma_pattern": 290092.00613625173,
+              "intra_macroblock_type": 290092.00613625173,
+              "skip_flag": 290092.00613625173,
+              "p_macroblock_type": 290092.00613625173,
+              "qp_delta": 290092.00613625173
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 580184.0122725035,
+              "vive_h264_cabac_end": 580184.0122725035,
+              "vive_h264_cabac_syntax": 2320736.049090014,
+              "vive_h264_cabac_residual": 1160368.024545007,
+              "vive_h264_cabac_start": 870276.0184087552,
+              "vive_h264_cabac_pcm": 290092.00613625173
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.7747864371414799,
+        "groups_recorded": 18
+      },
+      "pb2-422-field": {
+        "interval": "preloaded",
+        "repeats": 2,
+        "summary": {
+          "stock": {
+            "wall_ns": 21972776.5,
+            "frames_per_second": 1911.4562058190506,
+            "paired_wall_over_stock": 1.0
+          },
+          "unpacked": {
+            "wall_ns": 22683577.0,
+            "frames_per_second": 1851.5598311500871,
+            "paired_wall_over_stock": 1.0316121170849013,
+            "syntax_calls_per_second": {
+              "motion_difference": 173517.60703349387,
+              "intra_prediction": 68066.86617370797,
+              "luma_pattern": 42321.36756914485,
+              "chroma_pattern": 42321.36756914485,
+              "chroma_prediction": 6436.374651140779,
+              "intra_macroblock_type": 6436.374651140779,
+              "p_submacroblock_type": 8816.951576905178,
+              "b_submacroblock_type": 29272.279235325186,
+              "reference_index": 51843.67527220244,
+              "skip_flag": 40205.299190687605,
+              "field_flag": 22218.717973801045,
+              "transform_size": 14018.953007279231,
+              "coded_block_flag": 1017828.8900379336,
+              "p_macroblock_type": 10580.341892286213,
+              "b_macroblock_type": 29624.957298401394,
+              "qp_delta": 44437.43594760209
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 3703.1196623001742,
+              "vive_h264_cabac_end": 22218.717973801045,
+              "vive_h264_cabac_syntax": 1607947.4590801971,
+              "vive_h264_cabac_residual": 990320.0011179895,
+              "vive_h264_cabac_start": 3703.1196623001742
+            }
+          },
+          "packed": {
+            "wall_ns": 22192908.0,
+            "frames_per_second": 1892.4964677905214,
+            "paired_wall_over_stock": 1.009418426414312,
+            "syntax_calls_per_second": {
+              "motion_difference": 177353.9546957974,
+              "intra_prediction": 69571.7749111563,
+              "luma_pattern": 43257.0621209262,
+              "chroma_pattern": 43257.0621209262,
+              "chroma_prediction": 6578.678197557526,
+              "intra_macroblock_type": 6578.678197557526,
+              "p_submacroblock_type": 9011.887941859624,
+              "b_submacroblock_type": 29919.467966973956,
+              "reference_index": 52989.90109813459,
+              "skip_flag": 41094.20901487989,
+              "field_flag": 22709.957613486255,
+              "transform_size": 14328.901827556803,
+              "p_macroblock_type": 10814.26553023155,
+              "b_macroblock_type": 30279.943484648342,
+              "qp_delta": 45419.91522697251
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 3784.9929355810427,
+              "vive_h264_cabac_end": 22709.957613486255,
+              "vive_h264_cabac_syntax": 603165.6599486647,
+              "vive_h264_cabac_residual": 1050515.7773825766,
+              "vive_h264_cabac_start": 3784.9929355810427
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.9785757753563844,
+        "groups_recorded": 18
+      },
+      "720p-first6": {
+        "interval": "preloaded",
+        "repeats": 2,
+        "summary": {
+          "stock": {
+            "wall_ns": 23405965.0,
+            "frames_per_second": 512.6898207358679,
+            "paired_wall_over_stock": 1.0
+          },
+          "unpacked": {
+            "wall_ns": 30787986.0,
+            "frames_per_second": 389.7624222643209,
+            "paired_wall_over_stock": 1.3151968613910654,
+            "syntax_calls_per_second": {
+              "motion_difference": 536962.6970728127,
+              "intra_prediction": 873587.5091017645,
+              "luma_pattern": 294010.78719471936,
+              "chroma_pattern": 294010.78719471936,
+              "chroma_prediction": 270235.2794365958,
+              "intra_macroblock_type": 270235.2794365958,
+              "p_submacroblock_type": 65739.92855524879,
+              "b_submacroblock_type": 17929.07142415876,
+              "reference_index": 172339.95104454053,
+              "skip_flag": 1169287.2667929626,
+              "transform_size": 212550.44094147632,
+              "coded_block_flag": 1972002.9754463313,
+              "p_macroblock_type": 123359.80664665755,
+              "b_macroblock_type": 67169.05743688463,
+              "qp_delta": 255619.18860168377
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 779.5248445286418,
+              "vive_h264_cabac_end": 1403144.720151555,
+              "vive_h264_cabac_syntax": 6595040.026327152,
+              "vive_h264_cabac_residual": 1241912.9981415477,
+              "vive_h264_cabac_start": 779.5248445286418
+            }
+          },
+          "packed": {
+            "wall_ns": 30770323.0,
+            "frames_per_second": 389.9861564664108,
+            "paired_wall_over_stock": 1.31421566641483,
+            "syntax_calls_per_second": {
+              "motion_difference": 537270.9282252253,
+              "intra_prediction": 874088.9720267154,
+              "luma_pattern": 294179.55736116256,
+              "chroma_pattern": 294179.55736116256,
+              "chroma_prediction": 270390.4018167115,
+              "intra_macroblock_type": 270390.4018167115,
+              "p_submacroblock_type": 65777.66505733463,
+              "b_submacroblock_type": 17939.3631974549,
+              "reference_index": 172438.87885089798,
+              "skip_flag": 1169958.4693992324,
+              "transform_size": 212672.4506596827,
+              "p_macroblock_type": 123430.61852161902,
+              "b_macroblock_type": 67207.61429771147,
+              "qp_delta": 255765.9209492211
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 779.9723129328216,
+              "vive_h264_cabac_end": 1403950.163279079,
+              "vive_h264_cabac_syntax": 4625690.799540843,
+              "vive_h264_cabac_residual": 2069851.5254454755,
+              "vive_h264_cabac_start": 779.9723129328216
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.9989984330639988,
+        "groups_recorded": 18
+      },
+      "baseline": {
+        "interval": "preloaded",
+        "repeats": 3,
+        "summary": {
+          "stock": {
+            "wall_ns": 22967008.5,
+            "frames_per_second": 6269.863138684343,
+            "paired_wall_over_stock": 1.0
+          },
+          "unpacked": {
+            "wall_ns": 23010211.0,
+            "frames_per_second": 6258.091244795626,
+            "paired_wall_over_stock": 1.0016429377809737,
+            "syntax_calls_per_second": {},
+            "provider_calls_per_second": {}
+          },
+          "packed": {
+            "wall_ns": 22999818.0,
+            "frames_per_second": 6260.919108142509,
+            "paired_wall_over_stock": 1.0014963532140677,
+            "syntax_calls_per_second": {},
+            "provider_calls_per_second": {}
+          }
+        },
+        "paired_candidate_over_previous": 0.9996872071119092,
+        "groups_recorded": 18
+      }
+    },
+    "references": {
+      "ref-short": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 2360146.0,
+            "child_cpu_ns": 2202500.0,
+            "frames_per_second": 1271.107804347697,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-refs": {
+            "wall_ns": 2367042.5,
+            "child_cpu_ns": 2199500.0,
+            "frames_per_second": 1267.4043664192764,
+            "paired_wall_over_stock": 0.9981564264749607,
+            "syntax_calls_per_second": {
+              "motion_difference": 40556.93972541684,
+              "luma_pattern": 20278.46986270842,
+              "chroma_pattern": 20278.46986270842,
+              "reference_index": 5069.617465677105,
+              "skip_flag": 20278.46986270842,
+              "b_macroblock_type": 20278.46986270842
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 20278.46986270842,
+              "vive_h264_cabac_end": 20278.46986270842,
+              "vive_h264_cabac_syntax": 126740.43664192765,
+              "vive_h264_cabac_start": 20278.46986270842,
+              "vive_h264_cabac_header": 20278.46986270842,
+              "vive_h264_cabac_refs": 20278.46986270842
+            }
+          },
+          "refs": {
+            "wall_ns": 2393088.0,
+            "child_cpu_ns": 2221500.0,
+            "frames_per_second": 1253.6103979460847,
+            "paired_wall_over_stock": 1.005125348765791,
+            "syntax_calls_per_second": {
+              "motion_difference": 40115.53273427471,
+              "luma_pattern": 20057.766367137356,
+              "chroma_pattern": 20057.766367137356,
+              "reference_index": 5014.441591784339,
+              "skip_flag": 20057.766367137356,
+              "b_macroblock_type": 20057.766367137356
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 20057.766367137356,
+              "vive_h264_cabac_end": 20057.766367137356,
+              "vive_h264_cabac_syntax": 125361.03979460847,
+              "vive_h264_cabac_start": 20057.766367137356,
+              "vive_h264_cabac_header": 20057.766367137356,
+              "vive_h264_cabac_refs": 20057.766367137356,
+              "vive_h264_ref_order": 20057.766367137356,
+              "vive_h264_ref_default": 80231.06546854942,
+              "vive_h264_ref_modify": 50144.415917843384,
+              "vive_h264_ref_swap": 20057.766367137356
+            }
+          }
+        },
+        "paired_candidate_over_previous": 1.0044483237677047,
+        "groups_recorded": 18
+      },
+      "ref-long": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 2337787.5,
+            "child_cpu_ns": 2181000.0,
+            "frames_per_second": 1283.2646252065254,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-refs": {
+            "wall_ns": 2345990.0,
+            "child_cpu_ns": 2180500.0,
+            "frames_per_second": 1278.7778294025125,
+            "paired_wall_over_stock": 1.0072211794559567,
+            "syntax_calls_per_second": {
+              "motion_difference": 40920.8905408804,
+              "luma_pattern": 20460.4452704402,
+              "chroma_pattern": 20460.4452704402,
+              "reference_index": 5115.11131761005,
+              "skip_flag": 20460.4452704402,
+              "b_macroblock_type": 20460.4452704402
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 20460.4452704402,
+              "vive_h264_cabac_end": 20460.4452704402,
+              "vive_h264_cabac_syntax": 127877.78294025124,
+              "vive_h264_cabac_start": 20460.4452704402,
+              "vive_h264_cabac_header": 20460.4452704402,
+              "vive_h264_cabac_refs": 20460.4452704402
+            }
+          },
+          "refs": {
+            "wall_ns": 2351772.0,
+            "child_cpu_ns": 2190000.0,
+            "frames_per_second": 1275.6338624662594,
+            "paired_wall_over_stock": 1.0053492724334747,
+            "syntax_calls_per_second": {
+              "motion_difference": 40820.2835989203,
+              "luma_pattern": 20410.14179946015,
+              "chroma_pattern": 20410.14179946015,
+              "reference_index": 5102.535449865038,
+              "skip_flag": 20410.14179946015,
+              "b_macroblock_type": 20410.14179946015
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 20410.14179946015,
+              "vive_h264_cabac_end": 20410.14179946015,
+              "vive_h264_cabac_syntax": 127563.38624662595,
+              "vive_h264_cabac_start": 20410.14179946015,
+              "vive_h264_cabac_header": 20410.14179946015,
+              "vive_h264_cabac_refs": 20410.14179946015,
+              "vive_h264_ref_order": 20410.14179946015,
+              "vive_h264_ref_default": 81640.5671978406,
+              "vive_h264_ref_modify": 51025.35449865038,
+              "vive_h264_ref_swap": 20410.14179946015
+            }
+          }
+        },
+        "paired_candidate_over_previous": 1.0016378805084465,
+        "groups_recorded": 18
+      },
+      "mbaff-samples-tff": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 6650438.5,
+            "child_cpu_ns": 6463000.0,
+            "frames_per_second": 3157.6865194678517,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-refs": {
+            "wall_ns": 7480990.0,
+            "child_cpu_ns": 7257000.0,
+            "frames_per_second": 2807.1151010761946,
+            "paired_wall_over_stock": 1.1236141209878312,
+            "syntax_calls_per_second": {
+              "motion_difference": 250234.2604387922,
+              "intra_prediction": 151851.5597534551,
+              "luma_pattern": 66969.74598281778,
+              "chroma_pattern": 66969.74598281778,
+              "chroma_prediction": 13099.870471688908,
+              "intra_macroblock_type": 13099.870471688908,
+              "p_submacroblock_type": 12297.837585667137,
+              "b_submacroblock_type": 38497.57852904496,
+              "reference_index": 70578.89396991575,
+              "skip_flag": 60954.49933765451,
+              "field_flag": 35289.446984957875,
+              "transform_size": 22189.576513268967,
+              "p_macroblock_type": 16040.657720435396,
+              "b_macroblock_type": 44913.841617219114,
+              "qp_delta": 70578.89396991575
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 5881.5744974929785,
+              "vive_h264_cabac_end": 35289.446984957875,
+              "vive_h264_cabac_syntax": 933566.2793293401,
+              "vive_h264_cabac_residual": 1085818.855525806,
+              "vive_h264_cabac_start": 5881.5744974929785,
+              "vive_h264_cabac_header": 5881.5744974929785,
+              "vive_h264_cabac_refs": 5881.5744974929785
+            }
+          },
+          "refs": {
+            "wall_ns": 7482267.5,
+            "child_cpu_ns": 7295500.0,
+            "frames_per_second": 2806.6358226299712,
+            "paired_wall_over_stock": 1.123280419980021,
+            "syntax_calls_per_second": {
+              "motion_difference": 250191.53618872887,
+              "intra_prediction": 151825.63307179272,
+              "luma_pattern": 66958.31176845789,
+              "chroma_pattern": 66958.31176845789,
+              "chroma_prediction": 13097.633838939866,
+              "intra_macroblock_type": 13097.633838939866,
+              "p_submacroblock_type": 12295.737889617018,
+              "b_submacroblock_type": 38491.00556749675,
+              "reference_index": 70566.8435404107,
+              "skip_flag": 60944.09214853652,
+              "field_flag": 35283.42177020535,
+              "transform_size": 22185.787931265488,
+              "p_macroblock_type": 16037.918986456978,
+              "b_macroblock_type": 44906.17316207954,
+              "qp_delta": 70566.8435404107
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 5880.570295034226,
+              "vive_h264_cabac_end": 35283.42177020535,
+              "vive_h264_cabac_syntax": 933406.8850117961,
+              "vive_h264_cabac_residual": 1085633.4660582503,
+              "vive_h264_cabac_start": 5880.570295034226,
+              "vive_h264_cabac_header": 5880.570295034226,
+              "vive_h264_cabac_refs": 5880.570295034226,
+              "vive_h264_cabac_mark": 3474.8824470656787,
+              "vive_h264_dpb_slide": 935.5452742099905,
+              "vive_h264_ref_order": 3742.181096839962,
+              "vive_h264_ref_default": 19245.502783748376,
+              "vive_h264_ref_modify": 2405.687847968547,
+              "vive_h264_mmco_command": 801.895949322849,
+              "vive_h264_mmco_finish": 1737.4412235328393,
+              "vive_h264_ref_swap": 3742.181096839962,
+              "vive_h264_ref_mbaff": 8820.855442551338
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.9998291394064265,
+        "groups_recorded": 18
+      }
+    },
+    "residual": {
+      "pb1-420": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 6250205.5,
+            "child_cpu_ns": 6077500.0,
+            "frames_per_second": 3359.8895268323577,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-quad": {
+            "wall_ns": 6992617.5,
+            "child_cpu_ns": 6830500.0,
+            "frames_per_second": 3003.16726890896,
+            "paired_wall_over_stock": 1.1201224398514442,
+            "syntax_calls_per_second": {
+              "motion_difference": 239395.33372159995,
+              "intra_prediction": 148728.2837935866,
+              "luma_pattern": 71646.99055825661,
+              "chroma_pattern": 71646.99055825661,
+              "chroma_prediction": 13156.732797124967,
+              "intra_macroblock_type": 13156.732797124967,
+              "p_submacroblock_type": 15444.860240103222,
+              "b_submacroblock_type": 32605.816062440135,
+              "reference_index": 57775.21793520094,
+              "skip_flag": 65211.63212488027,
+              "transform_size": 17875.995648267617,
+              "p_macroblock_type": 17160.955822336913,
+              "b_macroblock_type": 48050.67630254336,
+              "qp_delta": 75508.20561828242
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 6292.350468190201,
+              "vive_h264_cabac_end": 75508.20561828242,
+              "vive_h264_cabac_syntax": 887364.4239800046,
+              "vive_h264_cabac_residual": 1053396.6715611143,
+              "vive_h264_cabac_start": 6292.350468190201,
+              "vive_h264_cabac_header": 6292.350468190201,
+              "vive_h264_cabac_refs": 6292.350468190201,
+              "vive_h264_cabac_mark": 3718.207094839665,
+              "vive_h264_dpb_slide": 1001.0557563029867,
+              "vive_h264_ref_order": 4004.2230252119466,
+              "vive_h264_ref_default": 20593.1469868043,
+              "vive_h264_ref_modify": 3432.191164467383,
+              "vive_h264_mmco_command": 858.0477911168457,
+              "vive_h264_mmco_finish": 1859.1035474198325,
+              "vive_h264_ref_swap": 4004.2230252119466,
+              "vive_h264_direct_scales": 2574.1433733505373,
+              "vive_h264_direct_colmap": 5148.286746701075,
+              "vive_h264_direct_ids": 9438.525702285302,
+              "vive_h264_direct_colocated": 4004.2230252119466,
+              "vive_h264_direct_cache": 19163.067334942887
+            }
+          },
+          "scalar": {
+            "wall_ns": 6898346.5,
+            "child_cpu_ns": 6674500.0,
+            "frames_per_second": 3044.207767759999,
+            "paired_wall_over_stock": 1.0997345342907963,
+            "syntax_calls_per_second": {
+              "motion_difference": 242666.8477728685,
+              "intra_prediction": 150760.76564144756,
+              "luma_pattern": 72626.09960227426,
+              "chroma_pattern": 72626.09960227426,
+              "chroma_prediction": 13336.5292682819,
+              "intra_macroblock_type": 13336.5292682819,
+              "p_submacroblock_type": 15655.925662765709,
+              "b_submacroblock_type": 33051.39862139428,
+              "reference_index": 58564.75896071617,
+              "skip_flag": 66102.79724278855,
+              "transform_size": 18120.284331904757,
+              "p_macroblock_type": 17395.472958628565,
+              "b_macroblock_type": 48707.324284159986,
+              "qp_delta": 76540.08101796568
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 6378.340084830474,
+              "vive_h264_cabac_end": 76540.08101796568,
+              "vive_h264_cabac_syntax": 899490.9142357521,
+              "vive_h264_cabac_residual": 1067792.1151104835,
+              "vive_h264_cabac_start": 6378.340084830474,
+              "vive_h264_cabac_header": 6378.340084830474,
+              "vive_h264_cabac_refs": 6378.340084830474,
+              "vive_h264_cabac_mark": 3769.0191410361895,
+              "vive_h264_dpb_slide": 1014.7359225866663,
+              "vive_h264_ref_order": 4058.9436903466653,
+              "vive_h264_ref_default": 20874.56755035428,
+              "vive_h264_ref_modify": 3479.094591725713,
+              "vive_h264_mmco_command": 869.7736479314283,
+              "vive_h264_mmco_finish": 1884.5095705180947,
+              "vive_h264_ref_swap": 4058.9436903466653,
+              "vive_h264_direct_scales": 2609.320943794285,
+              "vive_h264_direct_colmap": 5218.64188758857,
+              "vive_h264_direct_ids": 9567.51012724571,
+              "vive_h264_direct_colocated": 4058.9436903466653,
+              "vive_h264_direct_cache": 19424.9448038019
+            }
+          },
+          "quad": {
+            "wall_ns": 6623897.5,
+            "child_cpu_ns": 6406000.0,
+            "frames_per_second": 3170.3389130040127,
+            "paired_wall_over_stock": 1.06494822017215,
+            "syntax_calls_per_second": {
+              "motion_difference": 252721.3019223199,
+              "intra_prediction": 157007.26045353207,
+              "luma_pattern": 75635.22835309574,
+              "chroma_pattern": 75635.22835309574,
+              "chroma_prediction": 13889.103809350914,
+              "intra_macroblock_type": 13889.103809350914,
+              "p_submacroblock_type": 16304.600124020639,
+              "b_submacroblock_type": 34420.82248404357,
+              "reference_index": 60991.281945410534,
+              "skip_flag": 68841.64496808714,
+              "transform_size": 18871.06495835722,
+              "p_macroblock_type": 18116.22236002293,
+              "b_macroblock_type": 50725.422608064204,
+              "qp_delta": 79711.3783841009
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 6642.614865341741,
+              "vive_h264_cabac_end": 79711.3783841009,
+              "vive_h264_cabac_syntax": 936759.6645328524,
+              "vive_h264_cabac_quad": 233246.36288529524,
+              "vive_h264_cabac_residual": 179048.6643248933,
+              "vive_h264_cabac_start": 6642.614865341741,
+              "vive_h264_cabac_header": 6642.614865341741,
+              "vive_h264_cabac_refs": 6642.614865341741,
+              "vive_h264_cabac_mark": 3925.181511338302,
+              "vive_h264_dpb_slide": 1056.7796376680044,
+              "vive_h264_ref_order": 4227.118550672018,
+              "vive_h264_ref_default": 21739.466832027516,
+              "vive_h264_ref_modify": 3623.244472004586,
+              "vive_h264_mmco_command": 905.8111180011465,
+              "vive_h264_mmco_finish": 1962.590755669151,
+              "vive_h264_ref_swap": 4227.118550672018,
+              "vive_h264_direct_scales": 2717.4333540034395,
+              "vive_h264_direct_colmap": 5434.866708006879,
+              "vive_h264_direct_ids": 9963.922298012612,
+              "vive_h264_direct_colocated": 4227.118550672018,
+              "vive_h264_direct_cache": 20229.78163535894
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.9592685248311645,
+        "groups_recorded": 12
+      },
+      "pb2-422-field": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 14939791.5,
+            "child_cpu_ns": 14740500.0,
+            "frames_per_second": 1405.6421068526959,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-quad": {
+            "wall_ns": 15070899.0,
+            "child_cpu_ns": 14856000.0,
+            "frames_per_second": 1393.413889907961,
+            "paired_wall_over_stock": 1.0091422128984773,
+            "syntax_calls_per_second": {
+              "motion_difference": 130582.78739708892,
+              "intra_prediction": 69272.57624113864,
+              "luma_pattern": 32977.46206115508,
+              "chroma_pattern": 32977.46206115508,
+              "chroma_prediction": 6436.2451105272485,
+              "intra_macroblock_type": 6436.2451105272485,
+              "p_submacroblock_type": 6635.304237656957,
+              "b_submacroblock_type": 22029.2100690211,
+              "reference_index": 39015.58891742291,
+              "skip_flag": 30256.987323715726,
+              "field_flag": 17517.20318741437,
+              "transform_size": 11678.135458276245,
+              "p_macroblock_type": 7962.365085188349,
+              "b_macroblock_type": 22294.622238527376,
+              "qp_delta": 35034.40637482874
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 2919.5338645690613,
+              "vive_h264_cabac_end": 17517.20318741437,
+              "vive_h264_cabac_syntax": 471106.600873644,
+              "vive_h264_cabac_residual": 828085.9688595883,
+              "vive_h264_cabac_start": 2919.5338645690613,
+              "vive_h264_cabac_header": 2919.5338645690613,
+              "vive_h264_cabac_refs": 2919.5338645690613,
+              "vive_h264_cabac_mark": 1725.179101790809,
+              "vive_h264_dpb_slide": 464.471296635987,
+              "vive_h264_ref_order": 1857.885186543948,
+              "vive_h264_ref_default": 9554.838102226018,
+              "vive_h264_ref_modify": 1194.3547627782523,
+              "vive_h264_mmco_command": 398.1182542594174,
+              "vive_h264_mmco_finish": 862.5895508954045,
+              "vive_h264_ref_swap": 1857.885186543948,
+              "vive_h264_ref_mbaff": 4379.300796853592,
+              "vive_h264_direct_scales": 3583.0642883347573,
+              "vive_h264_direct_colmap": 7166.128576669515,
+              "vive_h264_direct_ids": 4379.300796853592,
+              "vive_h264_direct_colocated": 1857.885186543948,
+              "vive_h264_direct_cache": 8360.483339447766
+            }
+          },
+          "scalar": {
+            "wall_ns": 14320057.0,
+            "child_cpu_ns": 14109000.0,
+            "frames_per_second": 1466.47460970302,
+            "paired_wall_over_stock": 0.9594748969297342,
+            "syntax_calls_per_second": {
+              "motion_difference": 137429.62056645445,
+              "intra_prediction": 72904.73773952157,
+              "luma_pattern": 34706.56576297148,
+              "chroma_pattern": 34706.56576297148,
+              "chroma_prediction": 6773.716054342521,
+              "intra_macroblock_type": 6773.716054342521,
+              "p_submacroblock_type": 6983.212427157238,
+              "b_submacroblock_type": 23184.26525816203,
+              "reference_index": 41061.28907168456,
+              "skip_flag": 31843.448667837005,
+              "field_flag": 18435.68080769511,
+              "transform_size": 12290.453871796739,
+              "p_macroblock_type": 8379.854912588686,
+              "b_macroblock_type": 23463.59375524832,
+              "qp_delta": 36871.36161539022
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 3072.6134679491847,
+              "vive_h264_cabac_end": 18435.68080769511,
+              "vive_h264_cabac_syntax": 495808.0823281639,
+              "vive_h264_cabac_residual": 871504.9109092234,
+              "vive_h264_cabac_start": 3072.6134679491847,
+              "vive_h264_cabac_header": 3072.6134679491847,
+              "vive_h264_cabac_refs": 3072.6134679491847,
+              "vive_h264_cabac_mark": 1815.635231060882,
+              "vive_h264_dpb_slide": 488.82486990100665,
+              "vive_h264_ref_order": 1955.2994796040266,
+              "vive_h264_ref_default": 10055.825895106424,
+              "vive_h264_ref_modify": 1256.978236888303,
+              "vive_h264_mmco_command": 418.9927456294343,
+              "vive_h264_mmco_finish": 907.817615530441,
+              "vive_h264_ref_swap": 1955.2994796040266,
+              "vive_h264_ref_mbaff": 4608.920201923777,
+              "vive_h264_direct_scales": 3770.934710664909,
+              "vive_h264_direct_colmap": 7541.869421329818,
+              "vive_h264_direct_ids": 4608.920201923777,
+              "vive_h264_direct_colocated": 1955.2994796040266,
+              "vive_h264_direct_cache": 8798.847658218121
+            }
+          },
+          "quad": {
+            "wall_ns": 13468577.5,
+            "child_cpu_ns": 13269000.0,
+            "frames_per_second": 1559.1847023191572,
+            "paired_wall_over_stock": 0.9010141348080556,
+            "syntax_calls_per_second": {
+              "motion_difference": 146117.880674481,
+              "intra_prediction": 77513.7537724381,
+              "luma_pattern": 36900.704621553385,
+              "chroma_pattern": 36900.704621553385,
+              "chroma_prediction": 7201.948386902774,
+              "intra_macroblock_type": 7201.948386902774,
+              "p_submacroblock_type": 7424.689058662653,
+              "b_submacroblock_type": 24649.96767476001,
+              "reference_index": 43657.1716649364,
+              "skip_flag": 33856.5821075017,
+              "field_flag": 19601.179114869406,
+              "transform_size": 13067.452743246271,
+              "p_macroblock_type": 8909.626870395185,
+              "b_macroblock_type": 24946.955237106515,
+              "qp_delta": 39202.35822973881
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 3266.8631858115677,
+              "vive_h264_cabac_end": 19601.179114869406,
+              "vive_h264_cabac_syntax": 527152.9231650484,
+              "vive_h264_cabac_quad": 209376.23145428684,
+              "vive_h264_cabac_residual": 89096.26870395184,
+              "vive_h264_cabac_start": 3266.8631858115677,
+              "vive_h264_cabac_header": 3266.8631858115677,
+              "vive_h264_cabac_refs": 3266.8631858115677,
+              "vive_h264_cabac_mark": 1930.4191552522898,
+              "vive_h264_dpb_slide": 519.7282341063858,
+              "vive_h264_ref_order": 2078.912936425543,
+              "vive_h264_ref_default": 10691.55224447422,
+              "vive_h264_ref_modify": 1336.4440305592775,
+              "vive_h264_mmco_command": 445.4813435197592,
+              "vive_h264_mmco_finish": 965.2095776261449,
+              "vive_h264_ref_swap": 2078.912936425543,
+              "vive_h264_ref_mbaff": 4900.294778717352,
+              "vive_h264_direct_scales": 4009.332091677833,
+              "vive_h264_direct_colmap": 8018.664183355666,
+              "vive_h264_direct_ids": 4900.294778717352,
+              "vive_h264_direct_colocated": 2078.912936425543,
+              "vive_h264_direct_cache": 9355.108213914944
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.9411594212067016,
+        "groups_recorded": 12
+      },
+      "720p-first6": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 23093180.5,
+            "child_cpu_ns": 22887000.0,
+            "frames_per_second": 259.81696198148194,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-quad": {
+            "wall_ns": 27817242.5,
+            "child_cpu_ns": 27600500.0,
+            "frames_per_second": 215.69355769178054,
+            "paired_wall_over_stock": 1.2041843597351711,
+            "syntax_calls_per_second": {
+              "motion_difference": 297153.82464670966,
+              "intra_prediction": 869101.2417927478,
+              "luma_pattern": 224069.65751547803,
+              "chroma_pattern": 224069.65751547803,
+              "chroma_prediction": 278963.66794803616,
+              "intra_macroblock_type": 278963.66794803616,
+              "p_submacroblock_type": 36380.31339734698,
+              "b_submacroblock_type": 9921.903653821904,
+              "reference_index": 95372.50142604896,
+              "skip_flag": 647080.6730753416,
+              "transform_size": 178989.7039578959,
+              "p_macroblock_type": 68267.01100944854,
+              "b_macroblock_type": 37171.18977555018,
+              "qp_delta": 224680.7892622714
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 503.2849679474879,
+              "vive_h264_cabac_end": 905912.9423054783,
+              "vive_h264_cabac_syntax": 3470185.802924211,
+              "vive_h264_cabac_residual": 1478651.2358297196,
+              "vive_h264_cabac_start": 503.2849679474879,
+              "vive_h264_cabac_header": 503.2849679474879,
+              "vive_h264_cabac_refs": 503.2849679474879,
+              "vive_h264_cabac_mark": 431.3871153835611,
+              "vive_h264_dpb_slide": 107.84677884589027,
+              "vive_h264_ref_order": 143.7957051278537,
+              "vive_h264_ref_default": 1294.1613461506831,
+              "vive_h264_ref_modify": 503.2849679474879,
+              "vive_h264_mmco_command": 71.89785256392685,
+              "vive_h264_mmco_finish": 215.69355769178054,
+              "vive_h264_ref_swap": 143.7957051278537,
+              "vive_h264_direct_ids": 503.2849679474879,
+              "vive_h264_direct_colocated": 143.7957051278537
+            }
+          },
+          "scalar": {
+            "wall_ns": 26976832.0,
+            "child_cpu_ns": 26721000.0,
+            "frames_per_second": 222.41306911056122,
+            "paired_wall_over_stock": 1.1899305220289529,
+            "syntax_calls_per_second": {
+              "motion_difference": 306411.07154464984,
+              "intra_prediction": 896176.3931361547,
+              "luma_pattern": 231050.10996102134,
+              "chroma_pattern": 231050.10996102134,
+              "chroma_prediction": 287654.2360496592,
+              "intra_macroblock_type": 287654.2360496592,
+              "p_submacroblock_type": 37513.67098998133,
+              "b_submacroblock_type": 10231.001179085817,
+              "reference_index": 98343.64539171982,
+              "skip_flag": 667239.2073316837,
+              "transform_size": 184565.77851691406,
+              "p_macroblock_type": 70393.73637349263,
+              "b_macroblock_type": 38329.185576720054,
+              "qp_delta": 231680.28032350127
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 518.9638279246428,
+              "vive_h264_cabac_end": 934134.8902643571,
+              "vive_h264_cabac_syntax": 3578292.6623852644,
+              "vive_h264_cabac_residual": 1524715.7264426006,
+              "vive_h264_cabac_start": 518.9638279246428,
+              "vive_h264_cabac_header": 518.9638279246428,
+              "vive_h264_cabac_refs": 518.9638279246428,
+              "vive_h264_cabac_mark": 444.82613822112245,
+              "vive_h264_dpb_slide": 111.20653455528061,
+              "vive_h264_ref_order": 148.27537940704082,
+              "vive_h264_ref_default": 1334.4784146633674,
+              "vive_h264_ref_modify": 518.9638279246428,
+              "vive_h264_mmco_command": 74.13768970352041,
+              "vive_h264_mmco_finish": 222.41306911056122,
+              "vive_h264_ref_swap": 148.27537940704082,
+              "vive_h264_direct_ids": 518.9638279246428,
+              "vive_h264_direct_colocated": 148.27537940704082
+            }
+          },
+          "quad": {
+            "wall_ns": 26517612.5,
+            "child_cpu_ns": 26266000.0,
+            "frames_per_second": 226.264713687931,
+            "paired_wall_over_stock": 1.1488345564281388,
+            "syntax_calls_per_second": {
+              "motion_difference": 311717.3538907396,
+              "intra_prediction": 911695.9530199033,
+              "luma_pattern": 235051.32673614565,
+              "chroma_pattern": 235051.32673614565,
+              "chroma_prediction": 292635.69636972406,
+              "intra_macroblock_type": 292635.69636972406,
+              "p_submacroblock_type": 38163.31504203103,
+              "b_submacroblock_type": 10408.176829644826,
+              "reference_index": 100046.71423568015,
+              "skip_flag": 678794.141063793,
+              "transform_size": 187762.00157536808,
+              "p_macroblock_type": 71612.78188223016,
+              "b_macroblock_type": 38992.952325553444,
+              "qp_delta": 235692.4100915948
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 527.9509986051723,
+              "vive_h264_cabac_end": 950311.7974893101,
+              "vive_h264_cabac_syntax": 3640259.846168278,
+              "vive_h264_cabac_quad": 289204.0148787905,
+              "vive_h264_cabac_residual": 394303.9743868344,
+              "vive_h264_cabac_start": 527.9509986051723,
+              "vive_h264_cabac_header": 527.9509986051723,
+              "vive_h264_cabac_refs": 527.9509986051723,
+              "vive_h264_cabac_mark": 452.529427375862,
+              "vive_h264_dpb_slide": 113.1323568439655,
+              "vive_h264_ref_order": 150.84314245862066,
+              "vive_h264_ref_default": 1357.588282127586,
+              "vive_h264_ref_modify": 527.9509986051723,
+              "vive_h264_mmco_command": 75.42157122931033,
+              "vive_h264_mmco_finish": 226.264713687931,
+              "vive_h264_ref_swap": 150.84314245862066,
+              "vive_h264_direct_ids": 527.9509986051723,
+              "vive_h264_direct_colocated": 150.84314245862066
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.9633231213491492,
+        "groups_recorded": 12
+      }
+    },
+    "skip": {
+      "720p-first6": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 22385481.5,
+            "child_cpu_ns": 22152500.0,
+            "frames_per_second": 268.0308663452247,
+            "paired_wall_over_stock": 1.0
+          },
+          "quad": {
+            "wall_ns": 26465421.5,
+            "child_cpu_ns": 26217000.0,
+            "frames_per_second": 226.71091786692307,
+            "paired_wall_over_stock": 1.1505980479738256,
+            "syntax_calls_per_second": {
+              "motion_difference": 312332.0745146643,
+              "intra_prediction": 913493.8583917887,
+              "luma_pattern": 235514.85851075524,
+              "chroma_pattern": 235514.85851075524,
+              "chroma_prediction": 293212.78710788715,
+              "intra_macroblock_type": 293212.78710788715,
+              "p_submacroblock_type": 38238.574813554354,
+              "b_submacroblock_type": 10428.70222187846,
+              "reference_index": 100244.0108501578,
+              "skip_flag": 680132.7536007692,
+              "transform_size": 188132.27667656832,
+              "p_macroblock_type": 71754.00550488115,
+              "b_macroblock_type": 39069.84817906641,
+              "qp_delta": 236157.20611137818
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 528.9921416894871,
+              "vive_h264_cabac_end": 952185.8550410768,
+              "vive_h264_cabac_syntax": 3647438.6021019914,
+              "vive_h264_cabac_quad": 289774.3381869055,
+              "vive_h264_cabac_residual": 395081.5595360912,
+              "vive_h264_cabac_start": 528.9921416894871,
+              "vive_h264_cabac_header": 528.9921416894871,
+              "vive_h264_cabac_refs": 528.9921416894871,
+              "vive_h264_cabac_mark": 453.42183573384614,
+              "vive_h264_dpb_slide": 113.35545893346153,
+              "vive_h264_ref_order": 151.14061191128204,
+              "vive_h264_ref_default": 1360.2655072015384,
+              "vive_h264_ref_modify": 528.9921416894871,
+              "vive_h264_mmco_command": 75.57030595564102,
+              "vive_h264_mmco_finish": 226.71091786692307,
+              "vive_h264_ref_swap": 151.14061191128204,
+              "vive_h264_direct_ids": 528.9921416894871,
+              "vive_h264_direct_colocated": 151.14061191128204
+            }
+          },
+          "skip": {
+            "wall_ns": 26390267.0,
+            "child_cpu_ns": 26144000.0,
+            "frames_per_second": 227.3565477757387,
+            "paired_wall_over_stock": 1.1471941703061168,
+            "syntax_calls_per_second": {
+              "motion_difference": 313221.53731904266,
+              "intra_prediction": 916095.3165043765,
+              "luma_pattern": 236185.56038102988,
+              "chroma_pattern": 236185.56038102988,
+              "chroma_prediction": 294047.80178995535,
+              "intra_macroblock_type": 294047.80178995535,
+              "p_submacroblock_type": 38347.47105817459,
+              "b_submacroblock_type": 10458.40119768398,
+              "reference_index": 100529.48687483913,
+              "transform_size": 188668.0418959005,
+              "p_macroblock_type": 71958.3473710213,
+              "b_macroblock_type": 39181.1117333523,
+              "qp_delta": 236829.73726639446
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 530.4986114767236,
+              "vive_h264_cabac_end": 383967.31643526,
+              "vive_h264_cabac_skip_end": 682069.643327216,
+              "vive_h264_cabac_syntax": 2975756.1755627557,
+              "vive_h264_cabac_quad": 290599.5608153567,
+              "vive_h264_cabac_residual": 396206.6772571873,
+              "vive_h264_cabac_start": 530.4986114767236,
+              "vive_h264_cabac_header": 530.4986114767236,
+              "vive_h264_cabac_refs": 530.4986114767236,
+              "vive_h264_cabac_mark": 454.7130955514774,
+              "vive_h264_dpb_slide": 113.67827388786935,
+              "vive_h264_ref_order": 151.57103185049246,
+              "vive_h264_ref_default": 1364.1392866544322,
+              "vive_h264_ref_modify": 530.4986114767236,
+              "vive_h264_mmco_command": 75.78551592524623,
+              "vive_h264_mmco_finish": 227.3565477757387,
+              "vive_h264_ref_swap": 151.57103185049246,
+              "vive_h264_direct_ids": 530.4986114767236,
+              "vive_h264_direct_colocated": 151.57103185049246
+            }
+          }
+        },
+        "paired_candidate_over_previous": 0.998027009310357,
+        "groups_recorded": 18
+      },
+      "mbaff-samples-tff": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 6641741.5,
+            "child_cpu_ns": 6473000.0,
+            "frames_per_second": 3161.8213385751314,
+            "paired_wall_over_stock": 1.0
+          },
+          "quad": {
+            "wall_ns": 7007427.5,
+            "child_cpu_ns": 6836500.0,
+            "frames_per_second": 2996.8201597519205,
+            "paired_wall_over_stock": 1.052186626923993,
+            "syntax_calls_per_second": {
+              "motion_difference": 267145.11138359975,
+              "intra_prediction": 162113.7000703896,
+              "luma_pattern": 71495.56666836725,
+              "chroma_pattern": 71495.56666836725,
+              "chroma_prediction": 13985.160745508962,
+              "intra_macroblock_type": 13985.160745508962,
+              "p_submacroblock_type": 13128.92641415127,
+              "b_submacroblock_type": 41099.24790516919,
+              "reference_index": 75348.62115947685,
+              "skip_flag": 65073.80918318456,
+              "field_flag": 37674.31057973843,
+              "transform_size": 23689.149834229465,
+              "p_macroblock_type": 17124.68662715383,
+              "b_macroblock_type": 47949.12255603073,
+              "qp_delta": 75348.62115947685
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 6279.051763289738,
+              "vive_h264_cabac_end": 37674.31057973843,
+              "vive_h264_cabac_syntax": 996656.7617003529,
+              "vive_h264_cabac_quad": 248165.25037183758,
+              "vive_h264_cabac_residual": 166537.577449071,
+              "vive_h264_cabac_start": 6279.051763289738,
+              "vive_h264_cabac_header": 6279.051763289738,
+              "vive_h264_cabac_refs": 6279.051763289738,
+              "vive_h264_cabac_mark": 3710.348769216663,
+              "vive_h264_dpb_slide": 998.9400532506402,
+              "vive_h264_ref_order": 3995.7602130025607,
+              "vive_h264_ref_default": 20549.623952584596,
+              "vive_h264_ref_modify": 2568.7029940730745,
+              "vive_h264_mmco_command": 856.2343313576915,
+              "vive_h264_mmco_finish": 1855.1743846083316,
+              "vive_h264_ref_swap": 3995.7602130025607,
+              "vive_h264_ref_mbaff": 9418.577644934607,
+              "vive_h264_direct_scales": 7706.108982219223,
+              "vive_h264_direct_colmap": 15412.217964438447,
+              "vive_h264_direct_ids": 9418.577644934607,
+              "vive_h264_direct_colocated": 3995.7602130025607,
+              "vive_h264_direct_cache": 18837.155289869213
+            }
+          },
+          "skip": {
+            "wall_ns": 7104801.0,
+            "child_cpu_ns": 6876500.0,
+            "frames_per_second": 2955.747810529809,
+            "paired_wall_over_stock": 1.0681224129392617,
+            "syntax_calls_per_second": {
+              "motion_difference": 263483.8048243716,
+              "intra_prediction": 159891.88156008872,
+              "luma_pattern": 70515.69776549688,
+              "chroma_pattern": 70515.69776549688,
+              "chroma_prediction": 13793.489782472443,
+              "intra_macroblock_type": 13793.489782472443,
+              "p_submacroblock_type": 12948.990408035355,
+              "b_submacroblock_type": 40535.96997298024,
+              "reference_index": 74315.94495046377,
+              "skip_flag": 64181.952457218715,
+              "field_flag": 37157.97247523189,
+              "transform_size": 23364.482692759444,
+              "p_macroblock_type": 16889.987488741768,
+              "b_macroblock_type": 47291.96496847695,
+              "qp_delta": 74315.94495046377
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 6192.995412538648,
+              "vive_h264_cabac_end": 37157.97247523189,
+              "vive_h264_cabac_syntax": 982997.2718447709,
+              "vive_h264_cabac_quad": 244764.06869101612,
+              "vive_h264_cabac_residual": 164255.1283280137,
+              "vive_h264_cabac_start": 6192.995412538648,
+              "vive_h264_cabac_header": 6192.995412538648,
+              "vive_h264_cabac_refs": 6192.995412538648,
+              "vive_h264_cabac_mark": 3659.4972892273827,
+              "vive_h264_dpb_slide": 985.2492701766031,
+              "vive_h264_ref_order": 3940.9970807064124,
+              "vive_h264_ref_default": 20267.98498649012,
+              "vive_h264_ref_modify": 2533.498123311265,
+              "vive_h264_mmco_command": 844.4993744370884,
+              "vive_h264_mmco_finish": 1829.7486446136913,
+              "vive_h264_ref_swap": 3940.9970807064124,
+              "vive_h264_ref_mbaff": 9289.493118807972,
+              "vive_h264_direct_scales": 7600.4943699337955,
+              "vive_h264_direct_colmap": 15200.988739867591,
+              "vive_h264_direct_ids": 9289.493118807972,
+              "vive_h264_direct_colocated": 3940.9970807064124,
+              "vive_h264_direct_cache": 18578.986237615944
+            }
+          }
+        },
+        "paired_candidate_over_previous": 1.0097646509965488,
+        "groups_recorded": 18
+      },
+      "baseline": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 13678096.5,
+            "child_cpu_ns": 13449000.0,
+            "frames_per_second": 3509.2602249150677,
+            "paired_wall_over_stock": 1.0
+          },
+          "quad": {
+            "wall_ns": 13715563.0,
+            "child_cpu_ns": 13473500.0,
+            "frames_per_second": 3499.6740563985595,
+            "paired_wall_over_stock": 1.0034965102605677,
+            "syntax_calls_per_second": {},
+            "provider_calls_per_second": {}
+          },
+          "skip": {
+            "wall_ns": 13694903.5,
+            "child_cpu_ns": 13468500.0,
+            "frames_per_second": 3504.953503323335,
+            "paired_wall_over_stock": 1.000978089528063,
+            "syntax_calls_per_second": {},
+            "provider_calls_per_second": {}
+          }
+        },
+        "paired_candidate_over_previous": 0.9993518045817469,
+        "groups_recorded": 18
+      }
+    },
+    "syntax": {
+      "720p-first6": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 22251694.0,
+            "child_cpu_ns": 22018500.0,
+            "frames_per_second": 269.6423921702321,
+            "paired_wall_over_stock": 1.0,
+            "paired_wall_over_checked_reference": 0.8405765812914348
+          },
+          "quad": {
+            "wall_ns": 26577719.0,
+            "child_cpu_ns": 26330000.0,
+            "frames_per_second": 225.75300762266318,
+            "paired_wall_over_stock": 1.189666391677259,
+            "paired_wall_over_checked_reference": 1.0,
+            "syntax_calls_per_second": {
+              "motion_difference": 311012.39350148896,
+              "intra_prediction": 909634.1187142509,
+              "luma_pattern": 234519.7494186766,
+              "chroma_pattern": 234519.7494186766,
+              "chroma_prediction": 291973.8898586444,
+              "intra_macroblock_type": 291973.8898586444,
+              "p_submacroblock_type": 38077.007285689186,
+              "b_submacroblock_type": 10384.638350642506,
+              "reference_index": 99820.45487048756,
+              "skip_flag": 677259.0228679895,
+              "transform_size": 187337.37082553998,
+              "p_macroblock_type": 71450.8269125729,
+              "b_macroblock_type": 38904.76831363895,
+              "qp_delta": 235159.38294027414
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 526.7570177862141,
+              "vive_h264_cabac_end": 948162.6320151853,
+              "vive_h264_cabac_syntax": 3632027.2631372167,
+              "vive_h264_cabac_quad": 288549.96924303396,
+              "vive_h264_cabac_residual": 393412.24128376105,
+              "vive_h264_cabac_start": 526.7570177862141,
+              "vive_h264_cabac_header": 526.7570177862141,
+              "vive_h264_cabac_refs": 526.7570177862141,
+              "vive_h264_cabac_mark": 451.50601524532635,
+              "vive_h264_dpb_slide": 112.87650381133159,
+              "vive_h264_ref_order": 150.50200508177545,
+              "vive_h264_ref_default": 1354.518045735979,
+              "vive_h264_ref_modify": 526.7570177862141,
+              "vive_h264_mmco_command": 75.25100254088773,
+              "vive_h264_mmco_finish": 225.75300762266318,
+              "vive_h264_ref_swap": 150.50200508177545,
+              "vive_h264_direct_ids": 526.7570177862141,
+              "vive_h264_direct_colocated": 150.50200508177545
+            }
+          },
+          "native-flags": {
+            "wall_ns": 26210261.0,
+            "child_cpu_ns": 25967000.0,
+            "frames_per_second": 228.91797987055526,
+            "paired_wall_over_stock": 1.1736297807869827,
+            "paired_wall_over_checked_reference": 0.98560840891203,
+            "syntax_calls_per_second": {
+              "motion_difference": 315372.670268335,
+              "intra_prediction": 922386.8468917573,
+              "luma_pattern": 237807.62808886182,
+              "chroma_pattern": 237807.62808886182,
+              "chroma_prediction": 296067.25396591815,
+              "intra_macroblock_type": 296067.25396591815,
+              "p_submacroblock_type": 38610.83260483365,
+              "b_submacroblock_type": 10530.227074045542,
+              "reference_index": 101219.90009943051,
+              "p_macroblock_type": 72452.54062903074,
+              "b_macroblock_type": 39450.198531025686,
+              "qp_delta": 238456.2290318284
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 534.1419530312955,
+              "vive_h264_cabac_end": 961455.5154563321,
+              "vive_h264_cabac_syntax": 2806229.2092398466,
+              "vive_h264_cabac_quad": 292595.3312712147,
+              "vive_h264_cabac_residual": 398927.73292108765,
+              "vive_h264_cabac_start": 534.1419530312955,
+              "vive_h264_cabac_header": 534.1419530312955,
+              "vive_h264_cabac_refs": 534.1419530312955,
+              "vive_h264_cabac_mark": 457.8359597411105,
+              "vive_h264_dpb_slide": 114.45898993527763,
+              "vive_h264_ref_order": 152.61198658037017,
+              "vive_h264_ref_default": 1373.5078792233317,
+              "vive_h264_ref_modify": 534.1419530312955,
+              "vive_h264_mmco_command": 76.30599329018509,
+              "vive_h264_mmco_finish": 228.91797987055526,
+              "vive_h264_ref_swap": 152.61198658037017,
+              "vive_h264_direct_ids": 534.1419530312955,
+              "vive_h264_direct_colocated": 152.61198658037017
+            }
+          },
+          "native-motion": {
+            "wall_ns": 26344786.5,
+            "child_cpu_ns": 26096500.0,
+            "frames_per_second": 227.74904628663438,
+            "paired_wall_over_stock": 1.1543962968774708,
+            "paired_wall_over_checked_reference": 0.9902633479308174,
+            "syntax_calls_per_second": {
+              "intra_prediction": 917676.823837612,
+              "luma_pattern": 236593.300917432,
+              "chroma_pattern": 236593.300917432,
+              "chroma_prediction": 294555.43319738045,
+              "intra_macroblock_type": 294555.43319738045,
+              "p_submacroblock_type": 38413.672473679,
+              "b_submacroblock_type": 10476.45612918518,
+              "skip_flag": 683247.1388599031,
+              "transform_size": 188993.75024352543,
+              "p_macroblock_type": 72082.57314971977,
+              "b_macroblock_type": 39248.752310063326,
+              "qp_delta": 237238.5898819108
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 531.4144413354802,
+              "vive_h264_cabac_end": 956545.9944038644,
+              "vive_h264_cabac_syntax": 3249675.225115224,
+              "vive_h264_cabac_quad": 291101.2393286998,
+              "vive_h264_cabac_residual": 396890.6713288415,
+              "vive_h264_cabac_start": 531.4144413354802,
+              "vive_h264_cabac_header": 531.4144413354802,
+              "vive_h264_cabac_refs": 531.4144413354802,
+              "vive_h264_cabac_mark": 455.49809257326876,
+              "vive_h264_dpb_slide": 113.87452314331719,
+              "vive_h264_ref_order": 151.8326975244229,
+              "vive_h264_ref_default": 1366.4942777198062,
+              "vive_h264_ref_modify": 531.4144413354802,
+              "vive_h264_mmco_command": 75.91634876221146,
+              "vive_h264_mmco_finish": 227.74904628663438,
+              "vive_h264_ref_swap": 151.8326975244229,
+              "vive_h264_direct_ids": 531.4144413354802,
+              "vive_h264_direct_colocated": 151.8326975244229
+            }
+          },
+          "native-pattern": {
+            "wall_ns": 26299875.0,
+            "child_cpu_ns": 26060000.0,
+            "frames_per_second": 228.1379664352017,
+            "paired_wall_over_stock": 1.1442506879264176,
+            "paired_wall_over_checked_reference": 0.9900556644937761,
+            "syntax_calls_per_second": {
+              "motion_difference": 314298.07175889617,
+              "intra_prediction": 919243.9127562393,
+              "chroma_prediction": 295058.4365895275,
+              "intra_macroblock_type": 295058.4365895275,
+              "p_submacroblock_type": 38479.27033873735,
+              "b_submacroblock_type": 10494.346456019277,
+              "reference_index": 100875.004158765,
+              "skip_flag": 684413.899305605,
+              "transform_size": 189316.48914681154,
+              "p_macroblock_type": 72205.66637674133,
+              "b_macroblock_type": 39315.776215666425,
+              "qp_delta": 237643.7150366684
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 532.3219216821373,
+              "vive_h264_cabac_end": 958179.459027847,
+              "vive_h264_cabac_syntax": 3196403.024729205,
+              "vive_h264_cabac_quad": 291598.34409859363,
+              "vive_h264_cabac_residual": 397568.4295077448,
+              "vive_h264_cabac_start": 532.3219216821373,
+              "vive_h264_cabac_header": 532.3219216821373,
+              "vive_h264_cabac_refs": 532.3219216821373,
+              "vive_h264_cabac_mark": 456.2759328704034,
+              "vive_h264_dpb_slide": 114.06898321760085,
+              "vive_h264_ref_order": 152.09197762346778,
+              "vive_h264_ref_default": 1368.82779861121,
+              "vive_h264_ref_modify": 532.3219216821373,
+              "vive_h264_mmco_command": 76.04598881173389,
+              "vive_h264_mmco_finish": 228.1379664352017,
+              "vive_h264_ref_swap": 152.09197762346778,
+              "vive_h264_direct_ids": 532.3219216821373,
+              "vive_h264_direct_colocated": 152.09197762346778
+            }
+          },
+          "native-pred": {
+            "wall_ns": 26003846.0,
+            "child_cpu_ns": 25762500.0,
+            "frames_per_second": 230.73509972332556,
+            "paired_wall_over_stock": 1.1322023546148126,
+            "paired_wall_over_checked_reference": 0.9780009471164165,
+            "syntax_calls_per_second": {
+              "motion_difference": 317876.05571883486,
+              "luma_pattern": 239695.31276258136,
+              "chroma_pattern": 239695.31276258136,
+              "intra_macroblock_type": 298417.3956421677,
+              "p_submacroblock_type": 38917.32015333424,
+              "b_submacroblock_type": 10613.814587272976,
+              "reference_index": 102023.36992766379,
+              "skip_flag": 692205.2991699767,
+              "transform_size": 191471.67692040632,
+              "p_macroblock_type": 73027.65906243255,
+              "b_macroblock_type": 39763.348852319774,
+              "qp_delta": 240349.06221179746
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 538.3818993544263,
+              "vive_h264_cabac_end": 969087.4188379673,
+              "vive_h264_cabac_syntax": 2484055.627771369,
+              "vive_h264_cabac_quad": 294917.91329636396,
+              "vive_h264_cabac_residual": 402094.36711784865,
+              "vive_h264_cabac_start": 538.3818993544263,
+              "vive_h264_cabac_header": 538.3818993544263,
+              "vive_h264_cabac_refs": 538.3818993544263,
+              "vive_h264_cabac_mark": 461.4701994466511,
+              "vive_h264_dpb_slide": 115.36754986166278,
+              "vive_h264_ref_order": 153.82339981555037,
+              "vive_h264_ref_default": 1384.4105983399534,
+              "vive_h264_ref_modify": 538.3818993544263,
+              "vive_h264_mmco_command": 76.91169990777519,
+              "vive_h264_mmco_finish": 230.73509972332556,
+              "vive_h264_ref_swap": 153.82339981555037,
+              "vive_h264_direct_ids": 538.3818993544263,
+              "vive_h264_direct_colocated": 153.82339981555037
+            }
+          },
+          "native-types": {
+            "wall_ns": 26198137.0,
+            "child_cpu_ns": 25950500.0,
+            "frames_per_second": 229.02391876185703,
+            "paired_wall_over_stock": 1.136232157774569,
+            "paired_wall_over_checked_reference": 0.985031798851254,
+            "syntax_calls_per_second": {
+              "motion_difference": 315518.61874758505,
+              "intra_prediction": 922813.7099977758,
+              "luma_pattern": 237917.68094044246,
+              "chroma_pattern": 237917.68094044246,
+              "chroma_prediction": 296204.26826533506,
+              "reference_index": 101266.74274586778,
+              "skip_flag": 687071.756285571,
+              "transform_size": 190051.68191921434
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 534.3891437776664,
+              "vive_h264_cabac_end": 961900.4587997994,
+              "vive_h264_cabac_syntax": 2988762.139842234,
+              "vive_h264_cabac_quad": 292730.73883078026,
+              "vive_h264_cabac_residual": 399112.3490956628,
+              "vive_h264_cabac_start": 534.3891437776664,
+              "vive_h264_cabac_header": 534.3891437776664,
+              "vive_h264_cabac_refs": 534.3891437776664,
+              "vive_h264_cabac_mark": 458.04783752371407,
+              "vive_h264_dpb_slide": 114.51195938092852,
+              "vive_h264_ref_order": 152.68261250790468,
+              "vive_h264_ref_default": 1374.143512571142,
+              "vive_h264_ref_modify": 534.3891437776664,
+              "vive_h264_mmco_command": 76.34130625395234,
+              "vive_h264_mmco_finish": 229.02391876185703,
+              "vive_h264_ref_swap": 152.68261250790468,
+              "vive_h264_direct_ids": 534.3891437776664,
+              "vive_h264_direct_colocated": 152.68261250790468
+            }
+          }
+        },
+        "groups_recorded": 42
+      }
+    },
+    "unification": {
+      "720p-first6": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 22570973.0,
+            "child_cpu_ns": 22343500.0,
+            "frames_per_second": 265.8281501643726,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-unification": {
+            "wall_ns": 25174255.5,
+            "child_cpu_ns": 24940000.0,
+            "frames_per_second": 238.33872664079382,
+            "paired_wall_over_stock": 1.0896093262117543,
+            "syntax_calls_per_second": {
+              "motion_difference": 328351.3190688003,
+              "intra_prediction": 960346.1758779719,
+              "luma_pattern": 247594.21385867798,
+              "chroma_pattern": 247594.21385867798,
+              "chroma_prediction": 308251.41978876,
+              "intra_macroblock_type": 308251.41978876,
+              "p_submacroblock_type": 40199.798560080555,
+              "b_submacroblock_type": 10963.581425476516,
+              "reference_index": 105385.44029633766,
+              "transform_size": 197781.41999075207,
+              "p_macroblock_type": 75434.20698181125,
+              "b_macroblock_type": 41073.70722443014,
+              "qp_delta": 248269.50691749356
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 556.1236954951855,
+              "vive_h264_cabac_end": 402514.38617519394,
+              "vive_h264_cabac_skip_end": 715016.1799223814,
+              "vive_h264_cabac_syntax": 3119496.42363803,
+              "vive_h264_cabac_quad": 304636.6157680413,
+              "vive_h264_cabac_residual": 415344.95429269003,
+              "vive_h264_cabac_start": 556.1236954951855,
+              "vive_h264_cabac_header": 556.1236954951855,
+              "vive_h264_cabac_refs": 556.1236954951855,
+              "vive_h264_cabac_mark": 476.67745328158765,
+              "vive_h264_dpb_slide": 119.16936332039691,
+              "vive_h264_ref_order": 158.89248442719588,
+              "vive_h264_ref_default": 1430.032359844763,
+              "vive_h264_ref_modify": 556.1236954951855,
+              "vive_h264_mmco_command": 79.44624221359794,
+              "vive_h264_mmco_finish": 238.33872664079382,
+              "vive_h264_ref_swap": 158.89248442719588,
+              "vive_h264_direct_ids": 556.1236954951855,
+              "vive_h264_direct_colocated": 158.89248442719588
+            }
+          },
+          "after-unification": {
+            "wall_ns": 24363544.0,
+            "child_cpu_ns": 24139000.0,
+            "frames_per_second": 246.26959033546186,
+            "paired_wall_over_stock": 1.0872486809707174,
+            "syntax_calls_per_second": {
+              "motion_difference": 339277.40561882127,
+              "intra_prediction": 992302.269325021,
+              "luma_pattern": 255833.0594268223,
+              "chroma_pattern": 255833.0594268223,
+              "chroma_prediction": 318508.67016719736,
+              "intra_macroblock_type": 318508.67016719736,
+              "p_submacroblock_type": 41537.4709032479,
+              "b_submacroblock_type": 11328.401155431246,
+              "reference_index": 108892.20385999672,
+              "transform_size": 204362.71504671077,
+              "p_macroblock_type": 77944.32534117368,
+              "b_macroblock_type": 42440.459401144595,
+              "qp_delta": 256530.8232661061
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 574.6290441160777,
+              "vive_h264_cabac_end": 415908.29314487247,
+              "vive_h264_cabac_skip_end": 738808.7710063856,
+              "vive_h264_cabac_syntax": 3223299.5331056924,
+              "vive_h264_cabac_quad": 314773.58138044283,
+              "vive_h264_cabac_residual": 429165.8060912649,
+              "vive_h264_cabac_start": 574.6290441160777,
+              "vive_h264_cabac_header": 574.6290441160777,
+              "vive_h264_cabac_refs": 574.6290441160777,
+              "vive_h264_cabac_mark": 492.5391806709237,
+              "vive_h264_dpb_slide": 123.13479516773093,
+              "vive_h264_ref_order": 164.1797268903079,
+              "vive_h264_ref_default": 1477.617542012771,
+              "vive_h264_ref_modify": 574.6290441160777,
+              "vive_h264_mmco_command": 82.08986344515395,
+              "vive_h264_mmco_finish": 246.26959033546186,
+              "vive_h264_ref_swap": 164.1797268903079,
+              "vive_h264_direct_ids": 574.6290441160777,
+              "vive_h264_direct_colocated": 164.1797268903079
+            }
+          }
+        },
+        "paired_candidate_over_previous": 1.0002219628904263,
+        "groups_recorded": 18
+      },
+      "pb2-422-field": {
+        "interval": "process",
+        "repeats": 1,
+        "summary": {
+          "stock": {
+            "wall_ns": 14916936.0,
+            "child_cpu_ns": 14709000.0,
+            "frames_per_second": 1407.7958100778872,
+            "paired_wall_over_stock": 1.0
+          },
+          "before-unification": {
+            "wall_ns": 12836491.0,
+            "child_cpu_ns": 12618500.0,
+            "frames_per_second": 1635.9611049468272,
+            "paired_wall_over_stock": 0.8581773732728575,
+            "syntax_calls_per_second": {
+              "motion_difference": 153312.9264064455,
+              "intra_prediction": 81330.63778878511,
+              "luma_pattern": 38717.74615040824,
+              "chroma_pattern": 38717.74615040824,
+              "chroma_prediction": 7556.5822466591535,
+              "intra_macroblock_type": 7556.5822466591535,
+              "p_submacroblock_type": 7790.2909759372715,
+              "b_submacroblock_type": 25863.766040111743,
+              "reference_index": 45806.91093851116,
+              "skip_flag": 35523.72685027396,
+              "field_flag": 20566.368176474396,
+              "transform_size": 13710.9121176496,
+              "p_macroblock_type": 9348.349171124726,
+              "b_macroblock_type": 26175.377679149235,
+              "qp_delta": 41132.73635294879
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 3427.7280294124,
+              "vive_h264_cabac_end": 20566.368176474396,
+              "vive_h264_cabac_syntax": 553110.6592915463,
+              "vive_h264_cabac_quad": 219686.20552143105,
+              "vive_h264_cabac_residual": 93483.49171124726,
+              "vive_h264_cabac_start": 3427.7280294124,
+              "vive_h264_cabac_header": 3427.7280294124,
+              "vive_h264_cabac_refs": 3427.7280294124,
+              "vive_h264_cabac_mark": 2025.4756537436906,
+              "vive_h264_dpb_slide": 545.320368315609,
+              "vive_h264_ref_order": 2181.281473262436,
+              "vive_h264_ref_default": 11218.019005349672,
+              "vive_h264_ref_modify": 1402.252375668709,
+              "vive_h264_mmco_command": 467.4174585562363,
+              "vive_h264_mmco_finish": 1012.7378268718453,
+              "vive_h264_ref_swap": 2181.281473262436,
+              "vive_h264_ref_mbaff": 5141.592044118599,
+              "vive_h264_direct_scales": 4206.757127006127,
+              "vive_h264_direct_colmap": 8413.514254012254,
+              "vive_h264_direct_ids": 5141.592044118599,
+              "vive_h264_direct_colocated": 2181.281473262436,
+              "vive_h264_direct_cache": 9815.766629680962
+            }
+          },
+          "after-unification": {
+            "wall_ns": 12836551.5,
+            "child_cpu_ns": 12633500.0,
+            "frames_per_second": 1635.9533944922825,
+            "paired_wall_over_stock": 0.860162969194873,
+            "syntax_calls_per_second": {
+              "motion_difference": 153312.20382670534,
+              "intra_prediction": 81330.2544690449,
+              "luma_pattern": 38717.563669650684,
+              "chroma_pattern": 38717.563669650684,
+              "chroma_prediction": 7556.5466317024475,
+              "intra_macroblock_type": 7556.5466317024475,
+              "p_submacroblock_type": 7790.254259487059,
+              "b_submacroblock_type": 25863.64414149704,
+              "reference_index": 45806.69504578391,
+              "skip_flag": 35523.559423260995,
+              "field_flag": 20566.27124504584,
+              "transform_size": 13710.847496697224,
+              "p_macroblock_type": 9348.305111384472,
+              "b_macroblock_type": 26175.25431187652,
+              "qp_delta": 41132.54249009168
+            },
+            "provider_calls_per_second": {
+              "vive_h264_cabac_init": 3427.711874174306,
+              "vive_h264_cabac_end": 20566.27124504584,
+              "vive_h264_cabac_syntax": 553108.0524235812,
+              "vive_h264_cabac_quad": 219685.17011753508,
+              "vive_h264_cabac_residual": 93483.05111384472,
+              "vive_h264_cabac_start": 3427.711874174306,
+              "vive_h264_cabac_header": 3427.711874174306,
+              "vive_h264_cabac_refs": 3427.711874174306,
+              "vive_h264_cabac_mark": 2025.4661074666355,
+              "vive_h264_dpb_slide": 545.3177981640941,
+              "vive_h264_ref_order": 2181.2711926563766,
+              "vive_h264_ref_default": 11217.966133661366,
+              "vive_h264_ref_modify": 1402.2457667076708,
+              "vive_h264_mmco_command": 467.4152555692236,
+              "vive_h264_mmco_finish": 1012.7330537333178,
+              "vive_h264_ref_swap": 2181.2711926563766,
+              "vive_h264_ref_mbaff": 5141.56781126146,
+              "vive_h264_direct_scales": 4206.737300123013,
+              "vive_h264_direct_colmap": 8413.474600246025,
+              "vive_h264_direct_ids": 5141.56781126146,
+              "vive_h264_direct_colocated": 2181.2711926563766,
+              "vive_h264_direct_cache": 9815.720366953696
+            }
+          }
+        },
+        "paired_candidate_over_previous": 1.0002192967661456,
+        "groups_recorded": 18
+      }
+    }
+  },
+  "qualify_s": 1.7787002054974437,
+  "sibling_ticks": {
+    "65": [
+      0,
+      0,
+      0,
+      2334,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "elapsed_s": 25.1134989047423,
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "default_replay_s": 9.401764132082462,
+  "target_ms": 20,
+  "rounds": 3,
+  "raw_groups": "xeon-8573c-groups.jsonl",
+  "cold_preparation": {
+    "elapsed_s": 547.61,
+    "logical_cpus": 8,
+    "inputs": "portable Git source trees and FFmpeg 8.1.1 archive",
+    "built": "both pinned Core compilers, nine full decoder versions and five syntax switches",
+    "fresh_default_replay_s": 9.682
+  }
+}
