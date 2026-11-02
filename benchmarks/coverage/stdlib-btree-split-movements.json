@@ -1,0 +1,13 @@
+[
+  {
+    "id": "stdlib-btree-split-construction-movements",
+    "source": "benchmarks/studies/stdlib/btree_split_movements/source/movements.tsv",
+    "title": "Packed B-tree construction exchanges and comparisons",
+    "metrics": ["leaf exchanges", "directory exchanges", "leaf insert calls", "directory insert calls", "leaf comparisons", "directory comparisons", "leaf moves on construction split", "complete ordered return"],
+    "cases": [],
+    "evidence": ["benchmarks/studies/stdlib/btree_split_movements/README.md", "benchmarks/studies/stdlib/btree_split_movements/source/movements.tsv", "benchmarks/studies/stdlib/btree_split_movements/source/symbols.json", "benchmarks/studies/stdlib/btree_split_movements/qualification-linux.json", "benchmarks/studies/stdlib/btree_split_movements/measurements-linux.json.gz", "benchmarks/studies/stdlib/btree_split_representations/source/sources.json"],
+    "scope": "Three packed leaf capacities, two payloads and the seven original counters on successful checked constructor operations. The original recorded 180 independent frames at five sizes with three insertion orders and both drain orders. Counting ends at the public split. The full owning and word returns include both map drains and independent Rust and Clang++ controls. The normal selection uses descending words and permuted owners at 1,024 entries.",
+    "replay": {"cwd": ".", "argv": ["python3", "benchmarks/studies/stdlib/btree_split_movements/run.py"]},
+    "requires": "Linux x86-64, Clang and Clang++ 18, Rust 1.88 and Lean 4.19, or prepared checked construction observers and language control products."
+  }
+]

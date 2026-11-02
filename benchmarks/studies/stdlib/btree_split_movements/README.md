@@ -1,0 +1,15 @@
+# Packed B-tree construction movements
+
+This study reissues the original word and owning maps with leaf capacities 16, 32 and 64. It uses each compiler's checked procedure graph to locate the insertion and move specializations, then counts completed leaf and directory exchanges, successful insertions, key comparisons and payload moves during a leaf split. Counting stops when the public arbitrary-key split begins. The caller still consumes both resulting maps and verifies every key and value through its complete ordered return. The historical Rust and independent Clang++ controls verify that same return. [Original per-input fields](source/movements.tsv) · [Original specialization bindings](source/symbols.json) · [Checked source revisions](../btree_split_representations/source/sources.json)
+
+```sh
+./benchmarks/bench study stdlib-btree-split-construction-movements
+./benchmarks/bench study stdlib-btree-split-construction-movements -- --full
+./benchmarks/bench study stdlib-btree-split-construction-movements -- --regrade
+```
+
+The ordinary command exercises descending words and permuted owners at 1,024 entries under the original issuer and both shipping issuers. `--full` uses the original 180 records across 64, 1,024, 4,096, 16,384 and 65,536 entries, three insertion orders, both drain orders, two payload layouts and three capacities. `--products DIR` reuses the checked source exports and controls from the split representation study. `--movement-products DIR` reuses the compiled counter programs. The source build requires Lean 4.19, Clang/Clang++ 18 and Rust 1.88 on Linux x86-64.
+
+All six source-built original counter units and complete ELF images matched the physically held products byte for byte. The six held images also reproduced their complete original stdout over all 180 rows. The historical, b5 and c601 source builds each reproduced all 1,260 original counters, with 120 independent Rust and Clang++ outcomes across the two payloads. The complete per-arm records identify which values were measured by the checked instrumentation. [Machine and original image qualification](qualification-linux.json) · [Observed source, controls and results](measurements-linux.json.gz)
+
+At 65,536 descending word keys, 16-entry leaves caused 8,386,560 directory exchanges and 491,520 payload exchanges. With 32-entry leaves these became 2,096,128 and 1,015,808. With 64-entry leaves they became 523,776 and 2,064,384. Ascending keys caused zero exchanges at all three capacities. The permuted 64-entry case performed 187,535 directory exchanges, 1,659,171 payload exchanges and 32,768 payload moves when construction split a leaf. These measurements explain why smaller leaf capacity can make descending construction more expensive in the historical flat-directory design. The separate four-panel study measures guest instructions and owner rollback for the original split. [Instruction and ownership studies](../btree_split_representations/README.md) · [Interior split investigation](https://github.com/vive-code-lang/vive/issues/247)
