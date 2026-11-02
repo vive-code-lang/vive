@@ -35,16 +35,16 @@ def run(argv, **kwargs):
     subprocess.run([str(arg) for arg in argv], check=True, **kwargs)
 
 
+@cache
 def source_tree(cache_dir, revision):
     dest = cache_dir / "inputs" / revision
     dest.mkdir(parents=True, exist_ok=True)
     with (dest / "sources.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not (dest / "complete").is_file():
-            graphs = data("source-graphs")
-            for name, blob in graphs["sources"][revision].items():
+        graphs = data("source-graphs")
+        for name, blob in graphs["sources"][revision].items():
+            if not (dest / name).is_file():
                 put(dest, name, graphs["git_blobs"][blob])
-            put(dest, "complete", revision + "\n")
     return dest
 
 

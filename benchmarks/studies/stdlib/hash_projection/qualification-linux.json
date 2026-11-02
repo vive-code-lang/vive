@@ -130,5 +130,20 @@
       "changed": 0,
       "seconds": 0.6
     }
-  ]
+  ],
+  "c78_projection": {
+    "source": "5e75d225b8a06f390a58b9e3b693db16eec5ea22",
+    "issuer": "5e75d225b8a06f390a58b9e3b693db16eec5ea22",
+    "runtime": {
+      "baseline_runtime": "5e75d225b8a06f390a58b9e3b693db16eec5ea22",
+      "trial_runtime": "574e2bf4c8aceb245d5110a38052e28d165e3f57"
+    },
+    "original_marked_runs": 54,
+    "source_reissued_runs": 54,
+    "matched_all_returned_frames": true,
+    "changed_guest_marks": [],
+    "matching_original_checked_exports": 4,
+    "matching_original_checked_provider_text_sections": 4,
+    "evidence": "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-c78.json.gz"
+  }
 }

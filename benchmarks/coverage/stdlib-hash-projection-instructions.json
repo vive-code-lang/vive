@@ -11,9 +11,10 @@
     "evidence": [
       "benchmarks/studies/stdlib/hash_projection/originals.json.gz",
       "benchmarks/studies/stdlib/hash_projection/qualification-linux.json",
-      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-instructions.json.gz"
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-instructions.json.gz",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-projection-c78.json.gz"
     ],
-    "scope": "The original two-cursor key and value clients traverse exact dense, sparse, empty, singleton and partial map fixtures, using the recorded checked, Rust and Clang++ roles. The source catalog preserves 1052 historical marked observations and the original dynamic link dependencies.",
+    "scope": "The original two-cursor key and value clients traverse exact dense, sparse, empty, singleton and partial map fixtures, using the recorded checked, Rust and Clang++ roles. The source catalog preserves 1,106 historical marked observations, including the separate 54-observation C78 source checkpoint and the original dynamic link dependencies.",
     "replay": {
       "cwd": ".",
       "argv": [
