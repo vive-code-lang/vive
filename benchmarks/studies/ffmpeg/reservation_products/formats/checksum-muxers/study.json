@@ -1,5 +1,6 @@
 {
   "id": "checksum-muxers",
+  "title": "Registered FFmpeg checksum muxers",
   "scope": "Six FFmpeg checksum muxers over the original one-minute AVI. File-input and kernel-stdin process time, registered resident header/packet/trailer time, and complete output bytes are measured independently.",
   "default_jobs": [
     "archive-framehash-file"
