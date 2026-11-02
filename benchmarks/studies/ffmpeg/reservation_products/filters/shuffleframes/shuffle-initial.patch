@@ -1,0 +1,845 @@
+--- a/core/std/ascii.vive
++++ b/core/std/ascii.vive
+@@ -16,7 +16,9 @@
+   return ok
+ end
+ 
+-private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
++# Read consecutive decimal digits. On overflow the cursor still advances
++# over every digit, and the value stays at the caller's upper bound.
++proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+   locals pos:word size:word c:word digit:word max_prefix:word last_digit:word n:word large:word
+   bytes.len size src
+   divmod max_prefix last_digit limit 10 ?
+@@ -33,8 +35,7 @@
+ decimal: mul n n 10
+   add n n digit
+   jump advance
+-clamp: eq saturate 0 -> refuse capped
+-capped: set n limit
++clamp: set n limit
+   set large 1
+ advance: add pos pos 1
+   jump loop
+@@ -43,18 +44,4 @@
+   set value n
+   set overflow large
+   return ok
+-refuse: return err
+ end
+-
+-# Consume the entire decimal field and report whether its value exceeded limit.
+-proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
+-  call ascii_scan_uint src at limit 1 next value overflow ?
+-  return ok
+-end
+-
+-# Refuse at the first overflowing digit, leaving both outputs vacant.
+-proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
+-  locals overflow?:word
+-  call ascii_scan_uint src at limit 0 next value overflow ?
+-  return ok
+-end
+--- a/core/std/ascii_signed.vive
++++ b/core/std/ascii_signed.vive
+@@ -1,7 +1,8 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+ import ascii.vive
+ 
+-private proc ascii_radix_digit in byte:word value:word ok = err =
++# Map an ASCII digit or letter to its value in radix 2 through 36.
++proc ascii_radix_digit in byte:word value:word ok = err =
+   locals digit:word folded:word
+   sub digit byte 48
+   lt digit 10 -> decimal letter
+--- a/core/std/owned_vector.vive
++++ b/core/std/owned_vector.vive
+@@ -1,5 +1,4 @@
+ import storage
+-import compaction.vive
+ 
+ # The backing buffer knows which prefix is initialized. This library chooses
+ # the public operations and growth policy; moving an item never copies its payload.
+@@ -13,63 +12,22 @@
+   return err
+ end
+ 
+-# Geometric growth from an empty allocation starts at four. A doubled
+-# capacity outside the word range lets bulk requests try their exact total.
+-private proc vector_growth in cap:word next?:word ok = next err =
+-  eq cap 0 -> first double
+-first:
+-  set next 4
+-  return ok
+-double:
+-  le cap 9223372036854775807 else refused
+-  add next cap cap
+-  return ok
+-refused:
+-  return err
+-end
+-
+ private proc vector_room<T> in vec:Vector<T> ok = err =
+   locals len:word cap:word next:word
+   buffer.len len vec
+   buffer.capacity cap vec
+-  lt len cap -> done grow
+-grow:
+-  call vector_growth cap next else refused
+-  buffer.reserve vec next else refused
+-done:
+-  return ok
+-refused:
+-  return err
+-end
+-
+-# Reserve room for additional elements without changing the live prefix.
+-proc vector_reserve<T> in vec:Vector<T> additional:word ok = err =
+-  locals len:word cap:word required:word next:word
+-  buffer.len len vec
+-  add required len additional
+-  le len required else refused
+-  buffer.capacity cap vec
+-  le required cap -> done grow
+-grow:
+-  call vector_growth cap next -> choose exact
+-choose:
+-  le required next -> reserve exact
+-exact:
+-  set next required
++  lt len cap -> done full
++full:
++  eq cap 0 -> first double
++first:
++  set next 4
++  jump reserve
++double:
++  le cap 9223372036854775807 else refused
++  add next cap cap
+ reserve:
+   buffer.reserve vec next else refused
+ done:
+-  return ok
+-refused:
+-  return err
+-end
+-
+-proc vector_reserve_exact<T> in vec:Vector<T> additional:word ok = err =
+-  locals len:word required:word
+-  buffer.len len vec
+-  add required len additional
+-  le len required else refused
+-  buffer.reserve vec required else refused
+   return ok
+ refused:
+   return err
+@@ -115,20 +73,22 @@
+   return err
+ end
+ 
+-# Open one vacancy at the requested element, then carry each unread owner
+-# directly into that vacancy through the ordinary compaction library.
++# Carry the tail backward through the suffix. Each exchange writes one
++# resident; the final carried value is the requested element.
+ proc vector_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
+-  locals len:word cur:compact<T>
++  locals len:word pos:word
+   buffer.len len vec
+   lt index len else absent
+-  compact.open cur vec index else absent
+-  compact.next cur item -> finish restore
+-finish:
+-  call compact_finish<T> cur vec -> done done
++  buffer.take vec item -> ready absent
++ready:
++  sub pos len 1
++shift:
++  lt index pos else done
++  sub pos pos 1
++  # pos is below the shortened length; either edge retains the carried item.
++  buffer.exchange vec pos item -> shift shift
+ done:
+   return ok
+-restore:
+-  compact.close vec cur -> absent restore
+ absent:
+   return err
+ end
+@@ -155,29 +115,6 @@
+ 
+ proc vector_len<T> in vec:Vector<T> size?:word ok vec size err vec
+   buffer.len size vec
+-  return ok
+-end
+-
+-# Keep the prefix in its original allocation and dispose of the suffix in order.
+-# A position beyond the initialized prefix leaves the vector unchanged.
+-proc vector_truncate<T> in vec:Vector<T> length:word ok = err =
+-  locals cur:compact<T> item:T
+-  compact.open cur vec length else done
+-next:
+-  compact.next cur item else close
+-  drop item
+-  jump next
+-close:
+-  compact.close vec cur -> done next
+-done:
+-  return ok
+-end
+-
+-proc vector_clear<T> in vec:Vector<T> ok = err =
+-  locals zero:word
+-  set zero 0
+-  call vector_truncate<T> vec zero -> done done
+-done:
+   return ok
+ end
+ 
+--- a/core/std/structural_keys.vive
++++ b/core/std/structural_keys.vive
+@@ -105,79 +105,9 @@
+   return ok
+ end
+ 
+-# Both hash modes call these stages in order. The compiler binds fold_word
+-# to the owning or borrowed fold for the concrete key type.
+-private proc structural_hash_pipeline in key:word result:word ok = err =
+-  call hash_seed result -> fold fold
+-fold:
+-  call fold_word key result -> finish finish
+-finish:
+-  call hash_finish result -> done done
+-done:
+-  return ok
+-end
+-
+ # Three-way order: less = 0, equal = 1, greater = 2.
+ proc compare_word in left:word right:word order:word ok = err =
+   value.cmp order left right
+-  return ok
+-end
+-
+-# Octet keys widen exactly. Owning and borrowed operations feed the same
+-# word fold, equality and ordering used by the existing structural keys.
+-proc fold_u8 in key:u8 state:word ok = err =
+-  locals value:word
+-  u8.to_word value key
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc fold_ref_u8 in key:ref<u8> state:word ok = err =
+-  locals byte:u8 value:word
+-  ref.u8 byte key
+-  u8.to_word value byte
+-  call fold_word value state ?
+-  return ok
+-end
+-
+-proc equal_u8 in left:u8 right:u8 ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call equal_word a b ?
+-  return ok
+-end
+-
+-proc compare_u8 in left:u8 right:u8 order:word ok = err =
+-  locals a:word b:word
+-  u8.to_word a left
+-  u8.to_word b right
+-  call compare_word a b order ?
+-  return ok
+-end
+-
+-proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call equal_word a b -> same different
+-same:
+-  set order 1
+-  return ok
+-different:
+-  set order 0
+-  return ok
+-end
+-
+-proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
+-  locals x:u8 y:u8 a:word b:word
+-  ref.u8 x left
+-  ref.u8 y right
+-  u8.to_word a x
+-  u8.to_word b y
+-  call compare_word a b order ?
+   return ok
+ end
+ 
+@@ -232,7 +162,7 @@
+   add i i 1
+   jump next
+ different:
+-  select.lt order a b 0 2
++  value.cmp order a b
+   return ok
+ lengths:
+   ref.len n left
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/shuffleframes/build.py
+@@ -0,0 +1,21 @@
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports
++
++HERE = Path(__file__).resolve().parent
++FRAMES = ('shuffle_accept', 'shuffle_clear')
++MAPPING = ('shuffle_count', 'shuffle_mapping')
++ROOTS = (*FRAMES, *MAPPING)
++
++
++def library(out, native, cc, runtime):
++    include = out / 'include'
++    include.mkdir(parents=True, exist_ok=True)
++    for header in ('vive_shuffleframes.h', 'shuffle_adapter.h'):
++        copyfile(HERE / header, include / header)
++    copyfile(HERE.parent.parent / 'subtitles/subtitle_scan_status.h', include / 'subtitle_scan_status.h')
++    source = HERE / 'frames.vive'
++    return archive_exports(out, native, runtime, cc, 'include/vive_shuffleframes.h',
++                           'libvive_shuffleframes.a', [(source, FRAMES, (source,)),
++                           (HERE / 'mapping.vive', MAPPING, ())])
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/shuffleframes/ffmpeg.patch
+@@ -0,0 +1,84 @@
++--- a/configure
+++++ b/configure
++@@ -247,4 +247,5 @@
++   --enable-libklvanc       enable Kernel Labs VANC processing [no]
++   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
+++  --enable-libvive-shuffleframes     enable checked software frame reordering [no]
++   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
++   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
++@@ -2059,4 +2060,5 @@
++     libklvanc
++     libkvazaar
+++    libvive_shuffleframes
++     liblc3
++     liblcevc_dec
++@@ -7285,4 +7287,6 @@
++ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
++ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+++enabled libvive_shuffleframes       && { require libvive_shuffleframes vive_shuffleframes.h "vive_shuffle_count" -lvive_shuffleframes;
+++                               avfilter_extralibs="$avfilter_extralibs libvive_shuffleframes_extralibs"; }
++ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
++ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
++--- a/libavfilter/vf_shuffleframes.c
+++++ b/libavfilter/vf_shuffleframes.c
++@@ -37,9 +37,16 @@
++     int in_frames;
++     int nb_frames;
++ } ShuffleFramesContext;
+++#if CONFIG_LIBVIVE_SHUFFLEFRAMES
+++#include "shuffle_adapter.h"
+++#endif
+++
++ 
++ static av_cold int init(AVFilterContext *ctx)
++ {
+++#if CONFIG_LIBVIVE_SHUFFLEFRAMES
+++    return shuffle_init(ctx);
+++#else
++     ShuffleFramesContext *s = ctx->priv;
++     char *mapping, *saveptr = NULL, *p;
++     int n, nb_items;
++@@ -78,12 +85,21 @@
++     s->nb_frames = nb_items;
++     av_free(mapping);
++     return 0;
+++#endif
++ }
++ 
++ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
++ {
++     AVFilterContext    *ctx = inlink->dst;
++     ShuffleFramesContext *s = ctx->priv;
+++#if CONFIG_LIBVIVE_SHUFFLEFRAMES
+++    uint64_t queued, result;
+++    if (!vive_shuffle_accept((uintptr_t)ctx, (uintptr_t)frame, s->in_frames,
+++                             s->nb_frames, AVERROR(ENOMEM), AVERROR(EINVAL), &queued, &result))
+++        return AVERROR(EINVAL);
+++    s->in_frames = queued;
+++    return (int64_t)result;
+++#else
++     int ret = 0;
++ 
++     if (s->in_frames < s->nb_frames) {
++@@ -114,16 +130,21 @@
++     }
++ 
++     return ret;
+++#endif
++ }
++ 
++ static av_cold void uninit(AVFilterContext *ctx)
++ {
++     ShuffleFramesContext *s = ctx->priv;
++ 
+++#if CONFIG_LIBVIVE_SHUFFLEFRAMES
+++    vive_shuffle_clear((uintptr_t)ctx, s->in_frames);
+++#else
++     while (s->in_frames > 0) {
++         s->in_frames--;
++         av_frame_free(&s->frames[s->in_frames]);
++     }
+++#endif
++ 
++     av_freep(&s->frames);
++     av_freep(&s->map);
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/shuffleframes/frames.vive
+@@ -0,0 +1,125 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg ShuffleFrames, Copyright (c) 2015 Paul B Mahol.
++import ../../../../core/std/owned_vector.vive
++
++resource ShuffleFrame address:word pts:word
++
++private foreign trusted nounwind proc store c ff_vive_shuffle_store in job:word slot:word raw:word ok = err =
++private foreign trusted nounwind proc take c ff_vive_shuffle_take in job:word slot:word raw?:word pts?:word ok = raw pts err =
++private foreign trusted nounwind proc lookup c ff_vive_shuffle_mapping in job:word slot:word value?:word ok = value err =
++private foreign trusted nounwind proc clone c ff_vive_shuffle_clone in raw:word copy?:word ok = copy err =
++private foreign trusted nounwind proc publish c ff_vive_shuffle_publish in job:word raw:word pts:word result?:word ok = result err =
++private foreign trusted nounwind proc release c ff_vive_shuffle_release in raw:word ok = err =
++
++private proc free_frame in frame:ShuffleFrame ok - err -
++  locals address:word pts:word
++  unpack frame address pts
++  call release address -> done done
++done: return ok
++end
++
++# Slots already taken from the FFmpeg context are empty. This also releases
++# an incomplete group when the graph closes or the vector allocation fails.
++proc shuffle_clear in job:word count:word ok = err =
++  locals i:word raw?:word pts?:word frame:ShuffleFrame
++  set i count
++row: eq i 0 -> done prior
++prior: sub i i 1
++  call take job i raw pts else row
++  pack frame raw pts
++  call free_frame frame -> row row
++done: return ok
++end
++
++private proc clear_group in group:Vector<ShuffleFrame> ok - err -
++  locals frame:ShuffleFrame
++pop: call vector_pop<ShuffleFrame> group frame else empty
++  call free_frame frame -> pop pop
++empty: call vector_release_empty<ShuffleFrame> group -> done pop
++done: return ok
++end
++
++private proc submit_owned in frame:ShuffleFrame job:word ret?:word ok job ret err job
++  locals address:word stamp:word
++  unpack frame address stamp
++  call publish job address stamp ret ?
++  return ok
++end
++
++# A duplicate mapping clones the selected frame but takes its timestamp from
++# the original input at the output position. Both loans end before publication.
++private proc emit in group:Vector<ShuffleFrame> job:word source:word dest:word ret?:word ok = ret err =
++  locals source_frame:ref<ShuffleFrame> dest_frame:ref<ShuffleFrame> field:ref<word> raw:word pts:word copied?:word output:ShuffleFrame
++  buffer.borrow source_frame group source else failed
++  ref.field field source_frame address
++  ref.word raw field
++  drop field
++  drop source_frame
++  buffer.borrow dest_frame group dest else failed
++  ref.field field dest_frame pts
++  ref.word pts field
++  drop field
++  drop dest_frame
++  call clone raw copied else failed
++  pack output copied pts
++  call submit_owned output job ret ?
++  return ok
++failed: return err
++end
++
++# The vector owns the entire group while clones can still be requested.
++# Success, downstream refusal, and clone refusal all settle its references.
++private proc shuffle_group in job:word count:word nomem:word invalid:word ret?:word ok = ret err =
++  locals group:Vector<ShuffleFrame> frame:ShuffleFrame i:word raw?:word pts?:word mapped?:word next?:word code:word
++  call vector_init<ShuffleFrame> group count else alloc
++  set i 0
++load: lt i count else first
++  call take job i raw pts else invalid_group
++  pack frame raw pts
++  call vector_push<ShuffleFrame> group frame else push_failed
++  add i i 1
++  jump load
++first: set i 0
++  set code 0
++output: lt i count else finish
++  call lookup job i mapped else invalid_group
++  lt mapped count -> send skip
++send: call emit group job mapped i next else clone_failed
++  set code next
++  drop next
++skip: drop mapped
++  add i i 1
++  jump output
++push_failed: call free_frame frame -> clone_failed clone_failed
++clone_failed: set code nomem
++  jump finish
++invalid_group: set code invalid
++finish: call clear_group group -> clean clean
++clean: call shuffle_clear job count -> done done
++alloc: set code nomem
++  call shuffle_clear job count -> done done
++done: set ret code
++  return ok
++end
++
++proc shuffle_accept in job:word input:word current:word count:word nomem:word invalid:word queued?:word ret?:word ok = queued ret err =
++  locals frame:ShuffleFrame raw:word stamp:word next:word
++  set raw input
++  set stamp 0
++  pack frame raw stamp
++  lt current count else refused
++  unpack frame raw stamp
++  call store job current raw ?
++  add next current 1
++  eq next count -> full buffered
++buffered: set queued next
++  set ret 0
++  return ok
++full: call shuffle_group job count nomem invalid ret ?
++  set queued 0
++  return ok
++refused: call free_frame frame -> bad bad
++bad: set queued current
++  set ret invalid
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/shuffleframes/mapping.vive
+@@ -0,0 +1,80 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../subtitles/scan_long.vive
++
++# FFmpeg counts every space or bar as a field boundary, including consecutive
++# delimiters. av_strtok then skips empty tokens, so those lists are refused.
++private proc delimiter in c:word yes:word ok = err =
++  eq c 32 -> found pipe
++pipe: eq c 124 -> found missing
++found: set yes 1
++  return ok
++missing: set yes 0
++  return ok
++end
++
++proc shuffle_count in text:bytes items?:word ok = items err =
++  locals n:word pos:word count:word c:word sep:word
++  bytes.len n text
++  set pos 0
++  set count 1
++  set sep 0
++scan: lt pos n else done
++  bytes.load c text pos ?
++  call delimiter c sep ?
++  add count count sep
++  le count 0x7fffffff ?
++  add pos pos 1
++  jump scan
++done: set items count
++  return ok
++end
++
++# The index is signed int even when scanf uses a wider intermediate long.
++# A nonnumeric field and an out-of-range index produce different native logs.
++proc shuffle_mapping in text:bytes table:mutbytes count:word bits:word big:word issue?:word bad?:word effect?:word ok = issue bad effect err =
++  locals n:word pos:word i:word first:word len:word scan:word value:word state:word c:word sep:word off:word low:word
++  bytes.len n text
++  set pos 0
++  set i 0
++  set sep 0
++  set state 0
++next: lt i count else complete
++skip: lt pos n else absent
++  bytes.load c text pos ?
++  call delimiter c sep ?
++  eq sep 0 -> token advance
++advance: add pos pos 1
++  jump skip
++token: set first pos
++end_token: add pos pos 1
++  lt pos n else parse
++  bytes.load c text pos ?
++  call delimiter c sep ?
++  eq sep 0 -> end_token parse
++parse: sub len pos first
++  set scan 0
++  set value 0
++  call subtitle_scan_i32 text[first,len] scan bits 0 state value else absent
++  eq value 0xffffffffffffffff -> write positive
++positive: lt value count else range
++write: shl off i 2
++  and low value 0xffffffff
++  eq big 0 -> little large
++little: bytes.write table off u32le low ?
++  jump stored
++large: bytes.write table off u32be low ?
++stored: add i i 1
++  jump next
++complete: set issue 0
++  set bad 0
++  set effect state
++  return ok
++absent: set issue 1
++  set bad 0
++  set effect state
++  return ok
++range: set issue 2
++  set bad value
++  set effect state
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/shuffleframes/shuffle_adapter.h
+@@ -0,0 +1,83 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "vive_shuffleframes.h"
++
++bool ff_vive_shuffle_store(uint64_t job, uint64_t slot, uint64_t raw)
++{
++    AVFilterContext *ctx = (void *)(uintptr_t)job;
++    ShuffleFramesContext *s = ctx->priv;
++    s->frames[slot] = (void *)(uintptr_t)raw;
++    return true;
++}
++
++bool ff_vive_shuffle_take(uint64_t job, uint64_t slot, uint64_t *raw, uint64_t *pts)
++{
++    AVFilterContext *ctx = (void *)(uintptr_t)job;
++    ShuffleFramesContext *s = ctx->priv;
++    AVFrame *frame = s->frames[slot];
++    if (!frame)
++        return false;
++    s->frames[slot] = NULL;
++    *pts = frame->pts;
++    *raw = (uintptr_t)frame;
++    return true;
++}
++
++bool ff_vive_shuffle_mapping(uint64_t job, uint64_t slot, uint64_t *value)
++{
++    AVFilterContext *ctx = (void *)(uintptr_t)job;
++    ShuffleFramesContext *s = ctx->priv;
++    *value = s->map[slot];
++    return true;
++}
++
++bool ff_vive_shuffle_clone(uint64_t raw, uint64_t *copy)
++{
++    AVFrame *out = av_frame_clone((void *)(uintptr_t)raw);
++    if (!out)
++        return false;
++    *copy = (uintptr_t)out;
++    return true;
++}
++
++bool ff_vive_shuffle_publish(uint64_t job, uint64_t raw, uint64_t pts, uint64_t *result)
++{
++    AVFilterContext *ctx = (void *)(uintptr_t)job;
++    AVFrame *frame = (void *)(uintptr_t)raw;
++    frame->pts = pts;
++    *result = ff_filter_frame(ctx->outputs[0], frame);
++    return true;
++}
++
++bool ff_vive_shuffle_release(uint64_t raw)
++{
++    AVFrame *frame = (void *)(uintptr_t)raw;
++    av_frame_free(&frame);
++    return true;
++}
++
++#include "subtitle_scan_status.h"
++
++static int shuffle_init(AVFilterContext *ctx)
++{
++    ShuffleFramesContext *s = ctx->priv;
++    const uint8_t *text = (const uint8_t *)s->mapping;
++    const size_t length = strlen(s->mapping);
++    uint64_t count, problem, bad, effect;
++
++    if (!vive_shuffle_count(text, length, &count))
++        return AVERROR(EINVAL);
++    s->frames = av_calloc(count, sizeof(*s->frames));
++    s->map = av_calloc(count, sizeof(*s->map));
++    if (!s->frames || !s->map)
++        return AVERROR(ENOMEM);
++    if (!vive_shuffle_mapping(text, length, (uint8_t *)s->map, count * sizeof(*s->map),
++                              count, sizeof(long) * CHAR_BIT, HAVE_BIGENDIAN, &problem, &bad, &effect))
++        return AVERROR(EINVAL);
++    subtitle_scan_status(effect);
++    if (problem == 2)
++        av_log(ctx, AV_LOG_ERROR, "Index %d out of range: [-1, %d].\n", (int)bad, (int)count - 1);
++    if (problem)
++        return AVERROR(EINVAL);
++    s->nb_frames = count;
++    return 0;
++}
+--- /dev/null
++++ b/ports/ffmpeg/avfilter/shuffleframes/vive_shuffleframes.h
+@@ -0,0 +1,19 @@
++#ifndef VIVE_SHUFFLEFRAMES_H
++#define VIVE_SHUFFLEFRAMES_H
++#include <stdbool.h>
++#include <stdint.h>
++#include <stddef.h>
++
++bool vive_shuffle_count(const uint8_t *, size_t, uint64_t *);
++bool vive_shuffle_mapping(const uint8_t *, size_t, uint8_t *, size_t, uint64_t,
++                          uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_shuffle_accept(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
++                         uint64_t, uint64_t *, uint64_t *);
++bool vive_shuffle_clear(uint64_t, uint64_t);
++bool ff_vive_shuffle_store(uint64_t, uint64_t, uint64_t);
++bool ff_vive_shuffle_take(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_shuffle_mapping(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_shuffle_clone(uint64_t, uint64_t *);
++bool ff_vive_shuffle_publish(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool ff_vive_shuffle_release(uint64_t);
++#endif
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,33 +2,28 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+     for name in ('values.h', 'allocation.h'):
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/subtitles/scan_long.vive
+@@ -0,0 +1,70 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import scan.vive
++
++# strtol saturates to the platform's signed long, even when a later %d
++# conversion narrows that value again to a C int.
++private proc sub_long_bound in number:word over:word bits:word value:word large:word ok = err =
++  locals sign:word
++  set value number
++  set large over
++  eq bits 32 else done
++  shr sign number 63
++  eq sign 0 -> positive negative
++positive: le number 0x7fffffff -> done high
++high: set value 0x7fffffff
++  jump range
++negative: le 0xffffffff80000000 number -> done low
++low: set value 0xffffffff80000000
++range: set large 1
++done: return ok
++end
++
++# Plain strtol has no scanf EOF side effect. A missing conversion returns
++# zero, keeps errno, and leaves its cursor at start.
++proc subtitle_strtol in text:bytes start:word radix:word bits:word next:word value:word large:word ok = err =
++  locals end?:word n?:word overflow?:word
++  call ascii_signed text start radix end n overflow ?
++  set next end
++  call sub_long_bound n overflow bits value large ?
++  return ok
++end
++
++proc subtitle_strtol_decimal in text:bytes start:word bits:word next:word value:word large:word ok = err =
++  call subtitle_strtol text start 10 bits next value large ?
++  return ok
++end
++
++proc subtitle_scan_i32 in text:bytes pos:word bits:word continues:word state:word value:word ok = err =
++  locals previous:word n:word narrowed:word large:word c:word
++  set previous state
++  set n 0
++  set narrowed 0
++  set large 0
++  call subtitle_scan_decimal text pos 1 0 continues state n ?
++  call sub_long_bound n 0 bits narrowed large ?
++  sext value narrowed 32
++  eq large 0 -> done check_end
++check_end: eq continues 0 -> range following
++following: bytes.load c text pos else cache
++  eq c 0 -> cache range
++cache: set state previous
++  return ok
++range: set state 2
++done: return ok
++end
++
++# scanf's field width starts after leading whitespace and includes the sign.
++proc subtitle_scan_width_i32 in text:bytes pos:word limit:word bits:word state:word value:word ok = err =
++  locals start:word n:word room:word last:word count:word
++  eq limit 0 -> whole bounded
++bounded: set start pos
++  call ascii_skip_space text pos start ?
++  bytes.len n text
++  sub room n start
++  select.lt count room limit room limit
++  add last start count
++  call subtitle_scan_i32 text[0,last] pos bits 1 state value ?
++  return ok
++whole: call subtitle_scan_i32 text pos bits 1 state value ?
++  return ok
++end

@@ -1,0 +1,21 @@
+--- a/ports/ffmpeg/avfilter/shuffleframes/frames.vive
++++ b/ports/ffmpeg/avfilter/shuffleframes/frames.vive
+@@ -90,12 +90,13 @@
+ skip: drop mapped
+   add i i 1
+   jump output
+-push_failed: call free_frame frame -> clone_failed clone_failed
++push_failed: call free_frame frame -> load_failed load_failed
++load_failed: set code nomem
++  jump pending
++invalid_group: set code invalid
++pending: call shuffle_clear job count -> finish finish
+ clone_failed: set code nomem
+-  jump finish
+-invalid_group: set code invalid
+-finish: call clear_group group -> clean clean
+-clean: call shuffle_clear job count -> done done
++finish: call clear_group group -> done done
+ alloc: set code nomem
+   call shuffle_clear job count -> done done
+ done: set ret code

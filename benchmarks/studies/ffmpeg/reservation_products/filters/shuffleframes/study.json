@@ -1,0 +1,158 @@
+{
+  "id": "shuffleframes",
+  "title": "Registered ShuffleFrames group ownership",
+  "scope": "Four original format, size and mapping combinations exercise frame reordering, duplicate output and dropped input. Each clock starts after graph configuration and warm-up. Separate proof commands retain each output frame, its timestamp and input owner tag.",
+  "compiler": "compiler",
+  "sources": {
+    "initial": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "72543bcad73867d497cb00f925514816239920cf",
+      "files": [
+        "core/std/ascii.vive",
+        "core/std/ascii_signed.vive",
+        "core/std/ascii_unsigned.vive",
+        "core/std/owned_vector.vive",
+        "core/std/structural_keys.vive",
+        "ports/ffmpeg/avfilter/shuffleframes/build.py",
+        "ports/ffmpeg/avfilter/shuffleframes/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/shuffleframes/frames.vive",
+        "ports/ffmpeg/avfilter/shuffleframes/mapping.vive",
+        "ports/ffmpeg/avfilter/shuffleframes/shuffle_adapter.h",
+        "ports/ffmpeg/avfilter/shuffleframes/vive_shuffleframes.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/subtitles/scan.vive",
+        "ports/ffmpeg/subtitles/scan_long.vive",
+        "ports/ffmpeg/subtitles/subtitle_scan_status.h"
+      ],
+      "patch": "shuffle-initial.patch"
+    },
+    "selected": {
+      "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+      "revision": "745f2cb197e3446e2316a14d8c0510d794b7b6ca",
+      "files": [
+        "core/std/ascii.vive",
+        "core/std/ascii_signed.vive",
+        "core/std/ascii_unsigned.vive",
+        "core/std/owned_vector.vive",
+        "core/std/structural_keys.vive",
+        "ports/ffmpeg/avfilter/shuffleframes/build.py",
+        "ports/ffmpeg/avfilter/shuffleframes/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/shuffleframes/frames.vive",
+        "ports/ffmpeg/avfilter/shuffleframes/mapping.vive",
+        "ports/ffmpeg/avfilter/shuffleframes/shuffle_adapter.h",
+        "ports/ffmpeg/avfilter/shuffleframes/vive_shuffleframes.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/subtitles/scan.vive",
+        "ports/ffmpeg/subtitles/scan_long.vive",
+        "ports/ffmpeg/subtitles/subtitle_scan_status.h"
+      ],
+      "patch": "shuffle-reserved.patch"
+    },
+    "compiler": {
+      "issuer": "7d8a0f66"
+    }
+  },
+  "default_jobs": [
+    "official-thread-yuv-swap"
+  ],
+  "arms": {
+    "official-stock": "official/stock/bench",
+    "official-stock-proof": "official/stock/proof",
+    "official-stock-owners": "official/stock/owners",
+    "official-base": "official/base/bench",
+    "official-base-proof": "official/base/proof",
+    "official-base-owners": "official/base/owners",
+    "official-release": "official/release/bench",
+    "official-release-proof": "official/release/proof",
+    "official-release-owners": "official/release/owners",
+    "official-reserve": "official/reserve/bench",
+    "official-reserve-proof": "official/reserve/proof",
+    "official-reserve-owners": "official/reserve/owners",
+    "git-stock": "git/stock/bench",
+    "git-stock-proof": "git/stock/proof",
+    "git-stock-owners": "git/stock/owners",
+    "git-base": "git/base/bench",
+    "git-base-proof": "git/base/proof",
+    "git-base-owners": "git/base/owners",
+    "git-release": "git/release/bench",
+    "git-release-proof": "git/release/proof",
+    "git-release-owners": "git/release/owners",
+    "git-reserve": "git/reserve/bench",
+    "git-reserve-proof": "git/reserve/proof",
+    "git-reserve-owners": "git/reserve/owners"
+  },
+  "registered": {
+    "package": "avfilter/shuffleframes",
+    "module": "avfilter.shuffleframes.build",
+    "members": [
+      "libavfilter/vf_shuffleframes"
+    ],
+    "actors": {
+      "stock": {
+        "source": "initial",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_SHUFFLEFRAMES": 0
+        }
+      },
+      "base": {
+        "source": "initial",
+        "provider": true,
+        "patches": [
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SHUFFLEFRAMES": 1
+        }
+      },
+      "release": {
+        "source": "initial",
+        "provider": true,
+        "patches": [
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SHUFFLEFRAMES": 1
+        },
+        "project_patches": [
+          "release-group.patch"
+        ]
+      },
+      "reserve": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SHUFFLEFRAMES": 1
+        },
+        "project_patches": [
+          "reserved-group.patch"
+        ]
+      }
+    },
+    "clients": {
+      "bench": {
+        "file": "bench.c"
+      },
+      "proof": {
+        "file": "bench.c",
+        "flags": [
+          "-DVIVE_FILTER_PROOF"
+        ]
+      },
+      "owners": {
+        "file": "owners.c",
+        "link_flags": [
+          "-Wl,--wrap=av_frame_clone",
+          "-Wl,--wrap=ff_filter_frame"
+        ]
+      }
+    }
+  },
+  "default_counters": [
+    "official-thread-yuv-swap"
+  ]
+}

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "ffmpeg-port-shuffleframes",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/historical-linux.json.gz",
+    "title": "Registered ShuffleFrames group ownership",
+    "metrics": [
+      "thread_cpu_ns_per_group",
+      "wall_ns_per_group",
+      "guest_instructions_per_group",
+      "output_frames",
+      "complete_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/README.md"
+    ],
+    "cases": [],
+    "scope": "Four original format, size and mapping combinations exercise frame reordering, duplicate output and dropped input. Each clock starts after graph configuration and warm-up. Separate proof commands retain each output frame, its timestamp and input owner tag.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-shuffleframes"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-shuffleframes-guest",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/historical-linux.json.gz",
+    "title": "Registered ShuffleFrames guest instruction counts",
+    "metrics": [
+      "guest_instructions_per_group",
+      "frame_clone_calls",
+      "frame_submit_calls"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/historical-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/README.md"
+    ],
+    "cases": [],
+    "scope": "Four already-configured frame groups under the original client Callgrind toggles. The group, input and output counts remain outside the measured region.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/guest.py",
+        "shuffleframes"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-shuffleframes-ownership",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/historical-linux.json.gz frame ownership traces",
+    "title": "ShuffleFrames registered clone, submit and disposal histories",
+    "metrics": [
+      "complete owner, output, and refusal traces"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/owners.c",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/ownership.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/qualified-linux.json.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/README.md"
+    ],
+    "cases": [],
+    "scope": "Exercise the original registered AVFilter graph. Compare each frame tag, raster, timestamp, return code and disposal observation with its original complete trace. The default runs duplicate/drop, clone refusal and submit refusal across four arms. Select --all for 165 graph histories per arm. This study checks behavior without measuring elapsed time.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/filters/shuffleframes/owners.py"
+      ]
+    }
+  }
+]
