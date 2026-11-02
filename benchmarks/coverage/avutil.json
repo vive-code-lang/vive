@@ -55,7 +55,10 @@
         "benchmarks/studies/avutil/replay.py",
         "fifo"
       ]
-    }
+    },
+    "studies": [
+      "avutil-cli-audio-fifo"
+    ]
   },
   {
     "id": "avutil-audio-fifo-command",
@@ -84,7 +87,10 @@
         "benchmarks/studies/avutil/replay.py",
         "audio_fifo"
       ]
-    }
+    },
+    "studies": [
+      "avutil-cli-audio-fifo"
+    ]
   },
   {
     "id": "avutil-buffer-lifetime",
@@ -148,7 +154,10 @@
         "benchmarks/studies/avutil/replay.py",
         "buffer"
       ]
-    }
+    },
+    "studies": [
+      "avutil-cli-buffer-mask"
+    ]
   },
   {
     "id": "avutil-frame-stage",
@@ -239,7 +248,10 @@
         "benchmarks/studies/avutil/registered.py",
         "pool"
       ]
-    }
+    },
+    "studies": [
+      "avutil-cli-frame-pool"
+    ]
   },
   {
     "id": "avutil-pool-callbacks",
@@ -348,7 +360,10 @@
         "benchmarks/studies/avutil/registered.py",
         "combined"
       ]
-    }
+    },
+    "studies": [
+      "avutil-cli-frame-pool"
+    ]
   },
   {
     "id": "avutil-channel-public",
@@ -408,7 +423,10 @@
         "benchmarks/studies/avutil/replay.py",
         "channel_layout"
       ]
-    }
+    },
+    "studies": [
+      "avutil-cli-channelmap"
+    ]
   },
   {
     "id": "avutil-sample-public",
@@ -477,7 +495,10 @@
         "benchmarks/studies/avutil/replay.py",
         "samplefmt"
       ]
-    }
+    },
+    "studies": [
+      "avutil-cli-sample-placement"
+    ]
   },
   {
     "id": "avutil-cli-audio-fifo",
@@ -494,7 +515,8 @@
     "evidence": [
       "benchmarks/studies/avutil/evidence/audio_fifo/timing-samples.tsv.gz",
       "benchmarks/studies/avutil/evidence/audio_fifo/linux-timing.json.gz",
-      "benchmarks/studies/avutil/commands.py"
+      "benchmarks/studies/avutil/commands.py",
+      "benchmarks/studies/avutil/evidence/commands-linux-2026-11-02/fifo.json.gz"
     ],
     "cases": [
       "avutil-fifo-s16-97",
@@ -529,7 +551,8 @@
     "evidence": [
       "benchmarks/studies/avutil/evidence/buffer/timing-samples.tsv.gz",
       "benchmarks/studies/avutil/evidence/buffer/linux-timing.json.gz",
-      "benchmarks/studies/avutil/commands.py"
+      "benchmarks/studies/avutil/commands.py",
+      "benchmarks/studies/avutil/evidence/commands-linux-2026-11-02/buffer.json.gz"
     ],
     "cases": [
       "avutil-buffer-mask-gated",
@@ -565,7 +588,8 @@
       "benchmarks/studies/avutil/evidence/buffer_pool/local-stages-samples.tsv.gz",
       "benchmarks/studies/avutil/evidence/buffer_pool/local-commands-samples.tsv.gz",
       "benchmarks/studies/avutil/evidence/buffer_pool/local-exports-timing.json.gz",
-      "benchmarks/studies/avutil/commands.py"
+      "benchmarks/studies/avutil/commands.py",
+      "benchmarks/studies/avutil/evidence/commands-linux-2026-11-02/frame-pool.json.gz"
     ],
     "cases": [
       "avutil-frame-unref-empty",
@@ -607,7 +631,8 @@
     ],
     "evidence": [
       "benchmarks/studies/avutil/evidence/channel_layout/linux-names-timing.json.gz",
-      "benchmarks/studies/avutil/commands.py"
+      "benchmarks/studies/avutil/commands.py",
+      "benchmarks/studies/avutil/evidence/commands-linux-2026-11-02/channels.json.gz"
     ],
     "cases": [
       "avutil-channel-parse-known",
@@ -648,7 +673,8 @@
       "benchmarks/studies/avutil/evidence/samplefmt/residual-samples.tsv.gz",
       "benchmarks/studies/avutil/evidence/samplefmt/linux-timing.json.gz",
       "benchmarks/studies/avutil/evidence/samplefmt/residual-linux.json.gz",
-      "benchmarks/studies/avutil/commands.py"
+      "benchmarks/studies/avutil/commands.py",
+      "benchmarks/studies/avutil/evidence/commands-linux-2026-11-02/samplefmt.json.gz"
     ],
     "cases": [
       "avutil-sample-format-layout",
