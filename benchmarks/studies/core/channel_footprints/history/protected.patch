@@ -1,0 +1,666 @@
+diff --git a/core/Vive/Values/Check.lean b/core/Vive/Values/Check.lean
+index 5d0da104f..66521b687 100644
+--- a/core/Vive/Values/Check.lean
++++ b/core/Vive/Values/Check.lean
+@@ -2,7 +2,7 @@ import Vive.Values.ByteMap
+ import Vive.Values.Check.Resolve
+ import Vive.Values.ExclusiveSlices
+ import Vive.Values.ScalarInputs
+-import Vive.Values.Disposal
++import Vive.Values.Parallel
+ import Vive.Values.TableCheck
+ import Vive.Values.VacantSuffix
+ 
+@@ -97,6 +97,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live
+   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
+   let unchanged := fun (success : Result Live) => do return (← success, s)
+   match op with
++  | .joinStart => pure (s, s)
+   | .scalar dst op => unchanged do fresh dst; op.inputs.forM need; pure (mark s dst true)
+   | .set dst a | .countZeros _ dst a => unchanged do fresh dst; word a; pure (mark s dst true)
+   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
+@@ -363,6 +364,7 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
+   ScalarInputs.checkCalls checked p.procs
+   finiteNativeInstantiations checked
+   checkDisposal checked
++  Parallel.check checked
+   checkTables checked
+   return finish (authored.getD scope) checked
+ 
+diff --git a/core/Vive/Values/Check/Resolve.lean b/core/Vive/Values/Check/Resolve.lean
+index 4d1ebe6ac..e52705013 100644
+--- a/core/Vive/Values/Check/Resolve.lean
++++ b/core/Vive/Values/Check/Resolve.lean
+@@ -533,6 +533,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
+   if let name :: target :: args := words then
+     if name.startsWith "fp." then return ← resolveScalar d name target args
+   match words with
++  | ["parallel dispatch"] => return .joinStart
+   | ["set", x, a] => return .set (← dst x) (← w a)
+   | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
+   | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
+diff --git a/core/Vive/Values/IR.lean b/core/Vive/Values/IR.lean
+index 3bbc82c64..154ce7f42 100644
+--- a/core/Vive/Values/IR.lean
++++ b/core/Vive/Values/IR.lean
+@@ -115,6 +115,8 @@ structure Record where
+   isResource : Bool := false
+   isHostOwned : Bool := false
+   hostBinding : Option HostOwnedBinding := none
++  /-- The declaring module permits this sealed value to cross a worker boundary. -/
++  mobile : Bool := false
+   /-- Fields clients may project through a shared reference to a private record. -/
+   readableFields : List String := []
+   /-- An owned local record can require an exact shared view for its lifetime. -/
+@@ -281,6 +283,8 @@ structure Proc where
+   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
+       of foreign unwinding are trusted assumptions, not a checked body. -/
+   foreignSymbol : Option String := none
++  /-- The trusted provider can run concurrently and returns to its caller on either exit. -/
++  threadSafeForeign : Bool := false
+   /-- Its sole type parameter ranges over the two IEEE precisions. -/
+   floatFamily : Bool := false
+   deriving Repr, Inhabited
+@@ -378,6 +382,8 @@ def ScalarInstr.arithmetic : ScalarInstr → Bool
+   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
+ 
+ inductive Op where
++  /-- Dispatch admission for an elaborated pair of checked, disjoint worker calls. -/
++  | joinStart
+   | scalar (dst : Nat) (instr : ScalarInstr)
+   | set (dst : Nat) (a : Arg)
+   | countZeros (side : BitEnd) (dst : Nat) (value : Arg)
+@@ -430,7 +436,7 @@ def Op.mayFail : Op → Bool
+   | .compactOpen _ _ (.lit n) => n != 0
+   | .compactOpen _ _ (.reg _) => true
+   | .scalar _ (.fromBits .binary32 _) => true
+-  | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
++  | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
+   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index c3026f979..5b6761d27 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -175,6 +175,31 @@ private def scalarExpression (e : Emitter) (op : ScalarInstr) : String := Id.run
+     let fn := if p == .binary32 then "fmaf(" else "fma("
+     return bits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
+ 
++private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
++  procName e.layout.namePrefix e.names e.proc.decl.name ++ "_joined_" ++ toString pc
++
++private def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
++  let name := e.joinName s.gate
++  let fields ← s.left.slots.zipIdx.mapM fun (i,j) => do
++    return "  " ++ e.layout.ctype (← e.typeAt i) ++ " *s" ++ toString j ++ ";"
++  let args := s.left.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
++  let invoke := procName e.layout.namePrefix e.names s.left.name ++ "(" ++ String.intercalate ", " args ++ ")"
++  return String.intercalate "\n" (["typedef struct {"] ++ fields ++ ["  bool ok;", "} " ++ name ++ "_frame;",
++    "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
++    "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
++    "  frame->ok = " ++ invoke ++ ";", "  return NULL;", "}"])
++
++private def Emitter.joined (e : Emitter) (s : Parallel.Site) : Statement :=
++  let name := e.joinName s.gate
++  let pointers := fun (arm : Parallel.Arm) => arm.slots.map fun i => "&(" ++ e.place i ++ ")"
++  let fields := String.intercalate ", " (pointers s.left ++ ["false"])
++  let right := procName e.layout.namePrefix e.names s.right.name ++ "(" ++ String.intercalate ", " (pointers s.right) ++ ")"
++  Statement.join "\n" ["{", "  " ++ name ++ "_frame frame = { " ++ fields ++ " };", "  pthread_t thread;",
++    "  if (pthread_create(&thread, NULL, " ++ name ++ ", &frame)) " ++ go s.unstarted,
++    "  bool right_ok = " ++ right ++ ";", "  if (pthread_join(thread, NULL)) abort();",
++    "  if (frame.ok) { " ++ cond "right_ok" s.both s.leftOnly ++ " }",
++    "  " ++ cond "right_ok" s.rightOnly s.neither, "}"]
++
+ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
+     (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool)
+     (precheckedByte : Bool := false) : Result Statement := do
+@@ -218,6 +243,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+     if writes.isEmpty then return guarded (a y ++ " != 0") ""
+     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+       guarded "d != 0" (String.intercalate " " writes) ++ " }"
++  | .joinStart => return e.joined (← Parallel.site e.proc pc)
+   | .cmp f x y =>
+     let test := a x ++ cmpExpr f ++ a y
+     if let some choice := LiteralBranches.find? e.proc yes no then
+@@ -477,6 +503,9 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
+ 
+ private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
+   if symbol == base then return true
++  if (Parallel.gates w.proc).any (fun pc =>
++    let name := base ++ "_joined_" ++ toString pc
++    symbol == name || symbol == name ++ "_frame") then return true
+   if symbol == base ++ "_full" then return w.stores.isSome
+   let fast := symbol == base ++ "_range"
+   let fallback := symbol == base ++ "_checked"
+@@ -491,6 +520,8 @@ private def checkForeignSymbols (p : Checked) (namePrefix : String) (names : Lis
+   let mut shapes : List (String × List Foreign.Param) := []
+   for proc in p.procs do
+     if let some symbol := proc.decl.foreignSymbol then
++      if symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
++        throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
+       if symbol == exported then
+         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+       if fpEnvironment && fpRuntimeSymbol symbol then
+@@ -708,9 +739,11 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr ×
+     loop.fields.any fun field =>
+       !e.byteFits field.pc field.view field.index field.layout.bytes &&
+       !(field.layout == .u8 && ranges.admits hot field.pc field.view field.index)
++  let joined ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
+   let mut body := #[]
+   let mut next := 0
+   for (ins,i) in code do
++    if joined.any (fun s => s.inside i) then continue
+     let stmt : Statement ← match ins with
+       | .ret ok => pure (Statement.text (if ok then "return true;" else "return false;"))
+       | .fault => e.faultJump plans i []
+@@ -863,13 +896,19 @@ private def emitWorkers (p : Checked) (layout : Layout) (names faulty : List Str
+     selected == some e.proc.decl.name && e.proc.decl.foreignSymbol.isNone)
+   let declarations := emitters.flatMap fun e =>
+     [prototype e ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
+-  let definitions ← emitters.mapM fun e => e.emit p (prototype e)
++  let definitions ← emitters.mapM fun e => do
++    let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
++    let body ← e.emit p (prototype e)
++    if sites.isEmpty then return body
++    let helpers ← sites.mapM e.joinTrampoline
++    return String.intercalate "\n\n" (helpers ++ [body])
+   return String.intercalate "\n" declarations :: definitions
+ 
+ /-- Shared checked worker emission for the separately admitted owning profile.
+     The wrapper supplies its distinct entry-status protocol. -/
+ def emitOwningWorker (p : Checked) (layout : Layout) (symbol wrapper : String) (byteInputs : ByteInputs.Index) : Result String := do
+   unless (← p.faultingProcs).isEmpty do throw "owning worker rejects reachable Fault"
++  if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
+   if p.procs.any (·.decl.foreignSymbol.isSome) then throw "owning worker rejects foreign leaves"
+   let names := p.procs.map (·.decl.name)
+   let (widths, _, fpEnvironment) ← exportUses p
+@@ -917,11 +956,13 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
+   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+   let layout := { layout with namePrefix }
+   let byteInputs := ByteInputs.index (ByteInputs.build p)
++  let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign
+   let wrapper ← Native.HostABI.exportWrapper layout decl symbol (Native.procName namePrefix names proc)
+-    (faulty.contains proc) fixedReads fpEnvironment (byteInputs[proc]?.getD [])
++    (faulty.contains proc) fixedReads fpEnvironment (byteInputs[proc]?.getD []) concurrent
+   let types ← layout.emit p
+   let sections ← Native.emitWorkers p layout names faulty fpEnvironment workers byteInputs inlineRoot
+   let header := if embedded then [] else [Native.exportHeader fpEnvironment]
++  let header := if concurrent then header ++ ["#include <pthread.h>"] else header
+   let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
+   let wrapper := (if embedded then "static inline " else "") ++ wrapper
+   let code := String.intercalate "\n\n"
+diff --git a/core/Vive/Values/Native/HostABI.lean b/core/Vive/Values/Native/HostABI.lean
+index bdb03d38e..23179cbee 100644
+--- a/core/Vive/Values/Native/HostABI.lean
++++ b/core/Vive/Values/Native/HostABI.lean
+@@ -92,7 +92,7 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+ 
+ /-- Emit the host checks and publish result words after a successful call. -/
+ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String)
+-    (mayFault fixedReads fpEnvironment : Bool) (valueBytes : List Nat) : Result String := do
++    (mayFault fixedReads fpEnvironment : Bool) (valueBytes : List Nat) (protectCancellation : Bool := false) : Result String := do
+   let entry := proc.decl
+   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
+   let outputs ← entry.hostEntryResults
+@@ -110,10 +110,14 @@ def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String
+   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
+   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
+   let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
++  let finish := if protectCancellation then
++    String.intercalate "\n" (["  int prior;", "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &prior)) return false;",
++      "  bool ok = !(" ++ failed ++ ");", "  if (ok) {"] ++ stores.map ("  " ++ ·) ++
++      ["  }", "  if (pthread_setcancelstate(prior, NULL)) abort();", "  return ok;", "}"])
++    else "  if (" ++ failed ++ ") return false;\n" ++ String.intercalate "\n" stores ++ "\n  return true;\n}"
+   return "bool " ++ symbol ++ "(" ++ cParameters (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
+     String.intercalate "\n" ((if fpEnvironment then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
+-    "  if (" ++ failed ++ ") return false;\n" ++
+-    String.intercalate "\n" stores ++ "\n  return true;\n}"
++    finish
+ 
+ end HostABI
+ 
+diff --git a/core/Vive/Values/Native/Workers.lean b/core/Vive/Values/Native/Workers.lean
+index cf59d8721..48a696b5a 100644
+--- a/core/Vive/Values/Native/Workers.lean
++++ b/core/Vive/Values/Native/Workers.lean
+@@ -1,3 +1,4 @@
++import Vive.Values.Parallel
+ import Vive.Values.CLayout
+ import Vive.Values.ReferenceHistory
+ import Vive.Values.RemainingPlan
+@@ -51,7 +52,8 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
+     let cursors := CursorBounds.select w.proc
+     let groups := FixedGroups.Preflight.analyze w.proc
+     let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity p w.proc
+-    let low := LowWord.select w.proc
++    let joined := Parallel.hasGate w.proc
++    let low := if joined then [] else LowWord.select w.proc
+     ({ layout, names, faulty, fpEnvironment, byteInputs, proc := w.proc,
+        valueBytes := byteInputs[w.proc.decl.name]?.getD [], remaining := Remaining.analyze w.proc,
+        fixedBytes := FixedBytes.analyze w.proc, fixedGroups := if arity then groups else [],
+@@ -59,7 +61,7 @@ def Emitter.plan (p : Checked) (layout : Layout) (names faulty : List String)
+        signedProducts := SignedProduct.analyze w.proc, ranges := w.ranges, stores := w.stores,
+        direct := direct.getD w.proc.decl.name [],
+        narrowWords := if arity then narrow else [],
+-       lowWords := low, recordFields := RecordFields.select p w.proc low,
++       lowWords := low, recordFields := if joined then none else RecordFields.select p w.proc low,
+        strips := StripLoop.select w.proc low,
+        cursors := if arity then cursors else [],
+        vacancies := CursorVacancy.select w.proc } : Emitter)
+diff --git a/core/Vive/Values/Parallel.lean b/core/Vive/Values/Parallel.lean
+new file mode 100644
+index 000000000..e7795cd25
+--- /dev/null
++++ b/core/Vive/Values/Parallel.lean
+@@ -0,0 +1,103 @@
++-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import Vive.Values.Disposal
++
++namespace Vive.Values.Parallel
++
++structure Arm where
++  name : String
++  slots : List Nat
++
++structure Site where
++  gate : Nat
++  left : Arm
++  right : Arm
++  leftPC : Nat
++  rightYes : Nat
++  rightNo : Nat
++  both : Nat
++  leftOnly : Nat
++  rightOnly : Nat
++  neither : Nat
++  unstarted : Nat
++  separate : (left.slots ++ right.slots).Nodup
++
++def Site.inside (s : Site) (pc : Nat) : Bool :=
++  pc == s.leftPC || pc == s.rightYes || pc == s.rightNo
++
++def Site.continuation (s : Site) (left right : Bool) : Nat :=
++  if left then (if right then s.both else s.leftOnly) else (if right then s.rightOnly else s.neither)
++
++private def callAt (q : CheckedProc) (pc : Nat) : Result (String × List Ty × List Nat × Nat × Nat) := do
++  let some (.step (.call name types slots []) yes no) := q.code[pc]?
++    | throw "parallel workers must be named procedures with whole, exclusive arguments"
++  return (name, types, slots, yes, no)
++
++/-- Read the ordinary call checker’s four worker exit edges and the separate dispatch edge. -/
++def site (q : CheckedProc) (pc : Nat) : Result Site := do
++  let some (.step .joinStart leftPC unstarted) := q.code[pc]? | throw "expected parallel dispatch"
++  let (left, _, xs, ry, rn) ← callAt q leftPC
++  let (right, ts, ys, both, leftOnly) ← callAt q ry
++  let (again, us, zs, rightOnly, neither) ← callAt q rn
++  unless right == again && ts == us && ys == zs do throw "parallel exits disagree on the right worker"
++  unless [pc, leftPC, ry, rn].Nodup do throw "parallel dispatch overlaps a worker entry"
++  if [leftPC, ry, rn].contains 0 then throw "parallel worker call overlaps procedure entry"
++  let s : Site ← if h : (xs ++ ys).Nodup then
++    pure ⟨pc, ⟨left, xs⟩, ⟨right, ys⟩, leftPC, ry, rn, both, leftOnly, rightOnly, neither, unstarted, h⟩
++    else throw "parallel workers require disjoint actual slots"
++  if [both,leftOnly,rightOnly,neither,unstarted].any s.inside then throw "parallel exit reenters a private worker call"
++  for (ins, i) in q.code.toList.zipIdx do
++    if i != pc && i != leftPC && (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1) then
++      throw "parallel worker call has an outside predecessor"
++  return s
++
++partial def mobile (rs : List Record) : Ty → Bool
++  | .word | .fp _ | .owner => true
++  | .buf t | .slots t => mobile rs t
++  | .named name args => (rs.find? (·.name == name)).any fun r =>
++    (r.mobile || (!r.isPrivate && !r.isResource)) && !r.isHostOwned &&
++      r.anchor.isNone && r.pairedFields.isNone &&
++      (r.fieldsAt args).all (fun f => mobile rs f.ty)
++  | _ => false
++
++def hasGate (q : CheckedProc) : Bool := q.code.any fun
++  | .step .joinStart .. => true
++  | _ => false
++
++def gates (q : CheckedProc) : List Nat := if !hasGate q then [] else
++  q.code.toList.zipIdx.filterMap fun (ins,pc) => match ins with
++    | .step .joinStart .. => some pc
++    | _ => none
++
++private def checkWorker (p : Checked) (excluded : List String) (arm : Arm) : Result Unit := do
++  unless (p.findProc? arm.name).isSome do throw s!"unknown parallel worker '{arm.name}'"
++  if excluded.contains arm.name then
++    throw s!"parallel worker '{arm.name}' can fault or reach a foreign provider without the threadsafe contract"
++
++/-- The closure includes nested calls. Captures and results must be mobile even if
++    a given ordinary exit leaves that slot vacant. Only the declaring module can open a resource. -/
++def check (p : Checked) : Result Unit := do
++  unless p.procs.any hasGate do return ()
++  let mut excluded := (← p.faultingProcs) ++ (p.procs.filter fun q =>
++    q.decl.foreignSymbol.isSome && !q.decl.threadSafeForeign).map (·.decl.name)
++  for _ in [:p.procs.length] do
++    let before := excluded.length
++    for q in p.procs do
++      if !excluded.contains q.decl.name && q.code.any (fun
++        | .step (.call name ..) .. => excluded.contains name
++        | _ => false) then excluded := q.decl.name :: excluded
++    if excluded.length == before then break
++  for q in p.procs do
++    for pc in gates q do
++      let location := (q.decl.body[pc]?.map (·.location)).getD q.decl.location
++      let checked : Result Unit := do
++        let s ← site q pc
++        for arm in [s.left, s.right] do
++          checkWorker p excluded arm
++          for i in arm.slots do
++            let some a := q.decl.slots[i]? | throw "parallel slot outside caller frame"
++            unless mobile p.records a.ty do throw s!"parallel slot '{a.name}' of type '{a.ty.spelling}' is not mobile"
++      match checked with
++      | .error m => throw s!"{location}: {m}"
++      | .ok () => pure ()
++
++end Vive.Values.Parallel
+diff --git a/core/Vive/Values/Reference/Operations.lean b/core/Vive/Values/Reference/Operations.lean
+index fa7d8ef3d..cca7b1409 100644
+--- a/core/Vive/Values/Reference/Operations.lean
++++ b/core/Vive/Values/Reference/Operations.lean
+@@ -12,6 +12,8 @@ namespace Vive.Values
+ structure RunPolicy where
+   maxElements : Nat := 1048576
+   denyAttempt : Option Nat := none
++  /-- The serial reference schedule can exercise the original, untouched dispatch failure. -/
++  admitParallel : Bool := true
+ 
+ namespace Reference
+ 
+@@ -179,6 +181,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
+     let d ← readArg slots b
+     if d == 0 then return ⟨false, slots, mem⟩
+     return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
++  | .joinStart => return ⟨policy.admitParallel, slots, mem⟩
+   | .cmp fn a b => do return ⟨fn.eval (← readArg slots a) (← readArg slots b), slots, mem⟩
+   | .lookup index table => do
+     let i := (← readArg slots (.reg index)).toNat
+diff --git a/core/Vive/Values/Syntax.lean b/core/Vive/Values/Syntax.lean
+index 00f81c688..1cc9be905 100644
+--- a/core/Vive/Values/Syntax.lean
++++ b/core/Vive/Values/Syntax.lean
+@@ -107,19 +107,21 @@ private structure RecordSource where
+   isPrivate : Bool
+   isResource : Bool
+   isHostOwned : Bool
++  mobile : Bool
+ 
+ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
+   let (isPrivate, words) := match ln.words with
+     | "private" :: ws => (true, ws)
+     | ws => (false, ws)
+-  let kind :: raw :: fields := words | throw "expected a record or resource declaration"
++  let mobile := words.head? == some "mobile"
++  let kind :: raw :: fields := (if mobile then words.drop 1 else words) | throw "expected a record or resource declaration"
+   let isResource := kind == "resource"
+   let isHostOwned := kind == "opaque"
+   let (name, params) ← declaredName raw
+   discard <| typeName name
+   if isHostOwned && (!params.isEmpty || !fields.isEmpty) then
+     throw "an opaque host type is concrete and has no source fields"
+-  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned⟩
++  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, mobile⟩
+ 
+ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+   let (anchor, anchorField, pairedFields, tokens) ← match r.fields with
+@@ -147,7 +149,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
+   distinct "record field" (fields.toList.map (·.name))
+   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned,
+-           readableFields := readable.toList, anchor, anchorField, pairedFields }
++           readableFields := readable.toList, anchor, anchorField, pairedFields, mobile := r.mobile }
+ 
+ private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
+   if let command :: target :: _ := ln.words then
+@@ -156,8 +158,26 @@ private def instruction (resolve : Resolve) (params : List String) (ln : Line) :
+     return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
+   return ln
+ 
++/-- The ordinary call checker sees all four pairs of worker exits and untouched dispatch refusal.
++    Internal labels contain a space and cannot be targeted by source. -/
++private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : List String) : Result Proc := do
++  let (left, tail) ← clause "|" words
++  let (right, exits) ← clause "->" tail
++  let [both, leftOnly, rightOnly, neither, unstarted] := exits
++    | throw "parallel requires both, left-only, right-only, neither and unstarted labels"
++  if left.isEmpty || right.isEmpty then throw "parallel requires two named workers"
++  let start := p.body.size
++  let hidden := fun (suffix : String) => s!"parallel {start} {suffix}"
++  let labels := [(hidden "left", start+1), (hidden "left yes", start+2), (hidden "left no", start+3)]
++  let calls := [["parallel dispatch", "->", hidden "left", unstarted],
++    ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
++    ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
++  let lines ← calls.mapM fun ws => instruction resolve p.params {ln with words := ws}
++  return {p with body := p.body ++ lines.toArray, labels := p.labels ++ labels}
++
+ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
+   match ln.words with
++  | "parallel" :: rest => appendParallel resolve p ln rest
+   | "tabulate" :: config =>
+     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
+     unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
+@@ -178,6 +198,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc
+       if p.labels.any (fun l => l.1 == label) then throw s!"duplicate label '{label}' in {p.name}"
+       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
+       if rest.isEmpty then return p
++      if let "parallel" :: ws := rest then return ← appendParallel resolve p ln ws
+       return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
+     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
+     return { p with body := p.body.push (← instruction resolve p.params ln) }
+@@ -193,6 +214,7 @@ private structure RawProc where
+   mapArgs : Option (List String) := none
+   tableWidth : Option WordWidth := none
+   foreignSymbol : Option String := none
++  threadSafeForeign : Bool := false
+   deriving Inhabited
+ 
+ private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
+@@ -247,13 +269,16 @@ private def parseFile (path : String) (source : String) : Result Source := do
+         unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
+           throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
+       | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records ++ [ln] }
+-      | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
++      | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
++      | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
+       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
+       | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }
+       | "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln false args] }
+       | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln true args] }
+       | "table" :: args => current := some (← problemAt loc (rawTable ln false args))
+       | "private" :: "table" :: args => current := some (← problemAt loc (rawTable ln true args))
++      | "private" :: "foreign" :: "trusted" :: "threadsafe" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
++        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol, threadSafeForeign := true }] }
+       | "private" :: "foreign" :: "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
+         doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol }] }
+       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
+@@ -300,7 +325,7 @@ private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Resu
+   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
+   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
+   if let some symbol := raw.foreignSymbol then
+-    return { p with foreignSymbol := some symbol }
++    return { p with foreignSymbol := some symbol, threadSafeForeign := raw.threadSafeForeign }
+   for ln in raw.body do p ← problemAt ln.location (appendLine resolve p ln)
+   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
+   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
+diff --git a/core/Vive/Values/TableCheck.lean b/core/Vive/Values/TableCheck.lean
+index 964927d8c..b6df4cfcf 100644
+--- a/core/Vive/Values/TableCheck.lean
++++ b/core/Vive/Values/TableCheck.lean
+@@ -1,4 +1,4 @@
+-import Vive.Values.Instantiation
++import Vive.Values.Parallel
+ 
+ namespace Vive.Values
+ 
+@@ -21,6 +21,9 @@ def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Res
+       let ty := slot.ty.subst bindings
+       unless ty == .word do
+         throw s!"tabulate reaches '{name}' with non-word slot '{slot.name}': {ty.spelling}"
++    if Parallel.hasGate proc then
++      if (← proc.reachable).any (fun | (.step .joinStart .., _) => true | _ => false) then
++        throw s!"tabulate cannot evaluate runtime parallel dispatch in '{name}'"
+     -- Later source calls have diagnostic priority when multiple helpers are impure.
+     return (← proc.calleesAt bindings).reverse
+ 
+diff --git a/core/runtime/owned_channel.c b/core/runtime/owned_channel.c
+new file mode 100644
+index 000000000..f068866fc
+--- /dev/null
++++ b/core/runtime/owned_channel.c
+@@ -0,0 +1,84 @@
++/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
++#include "values.h"
++#include <pthread.h>
++
++/* Each open endpoint owns one reference. Its unique source owner excludes a
++   concurrent close on that same endpoint. All state shared by the ends is locked. */
++typedef struct {
++    pthread_mutex_t lock;
++    pthread_cond_t changed;
++    bool sender, receiver, full;
++    vv_buffer message;
++} buffer_channel;
++
++static buffer_channel *channel_from(uint64_t id) {
++    return (buffer_channel *)(uintptr_t)id;
++}
++
++bool vv_owned_channel_new(uint64_t *id) {
++    buffer_channel *q = calloc(1, sizeof *q);
++    if (!q) return false;
++    if (pthread_mutex_init(&q->lock, NULL)) { free(q); return false; }
++    if (pthread_cond_init(&q->changed, NULL)) {
++        pthread_mutex_destroy(&q->lock);
++        free(q);
++        return false;
++    }
++    q->sender = q->receiver = true;
++    *id = (uint64_t)(uintptr_t)q;
++    return true;
++}
++
++bool vv_owned_channel_send(uint64_t id, vv_buffer data, uint64_t wait) {
++    buffer_channel *q = channel_from(id);
++    pthread_mutex_lock(&q->lock);
++    while (wait && q->full && q->receiver)
++        pthread_cond_wait(&q->changed, &q->lock);
++    bool accepted = q->receiver && !q->full;
++    if (accepted) {
++        q->message = data;
++        q->full = true;
++        pthread_cond_signal(&q->changed);
++    }
++    pthread_mutex_unlock(&q->lock);
++    return accepted;
++}
++
++bool vv_owned_channel_receive(uint64_t id, vv_buffer *data, uint64_t wait) {
++    buffer_channel *q = channel_from(id);
++    pthread_mutex_lock(&q->lock);
++    while (wait && !q->full && q->sender)
++        pthread_cond_wait(&q->changed, &q->lock);
++    bool accepted = q->full;
++    if (accepted) {
++        *data = q->message;
++        q->message = (vv_buffer){0};
++        q->full = false;
++        pthread_cond_signal(&q->changed);
++    }
++    pthread_mutex_unlock(&q->lock);
++    return accepted;
++}
++
++static bool end_channel(uint64_t id, bool sending) {
++    buffer_channel *q = channel_from(id);
++    pthread_mutex_lock(&q->lock);
++    if (!sending && q->full) {
++        pthread_mutex_unlock(&q->lock);
++        return false;
++    }
++    if (sending) q->sender = false;
++    else q->receiver = false;
++    bool last = !q->sender && !q->receiver;
++    pthread_cond_signal(&q->changed);
++    pthread_mutex_unlock(&q->lock);
++    if (last) {
++        pthread_cond_destroy(&q->changed);
++        pthread_mutex_destroy(&q->lock);
++        free(q);
++    }
++    return true;
++}
++
++bool vv_owned_channel_end_send(uint64_t id) { return end_channel(id, true); }
++bool vv_owned_channel_end_receive(uint64_t id) { return end_channel(id, false); }
+diff --git a/core/std/owned_channel.vive b/core/std/owned_channel.vive
+new file mode 100644
+index 000000000..96f669cb1
+--- /dev/null
++++ b/core/std/owned_channel.vive
+@@ -0,0 +1,63 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++mobile resource BufferSender id:word
++mobile resource BufferReceiver id:word
++
++private foreign trusted threadsafe nounwind proc channel_new_raw c vv_owned_channel_new in id?:word ok id err -
++private foreign trusted threadsafe nounwind proc channel_send_raw c vv_owned_channel_send in id:word data:buffer<word> wait:word ok id wait err =
++private foreign trusted threadsafe nounwind proc channel_receive_raw c vv_owned_channel_receive in id:word data?:buffer<word> wait:word ok = data err =
++private foreign trusted threadsafe nounwind proc channel_end_send_raw c vv_owned_channel_end_send in id:word ok = err =
++private foreign trusted threadsafe nounwind proc channel_end_receive_raw c vv_owned_channel_end_receive in id:word ok = err =
++
++proc buffer_channel in tx?:BufferSender rx?:BufferReceiver ok tx rx err -
++  locals id:word other:word
++  call channel_new_raw id ?
++  set other id
++  pack tx id
++  pack rx other
++  return ok
++end
++
++proc buffer_send in tx:BufferSender data:buffer<word> wait:word ok tx wait err =
++  locals id:word
++  unpack tx id
++  call channel_send_raw id data wait else refused
++  pack tx id
++  return ok
++refused:
++  pack tx id
++  return err
++end
++
++proc buffer_receive in rx:BufferReceiver data?:buffer<word> wait:word ok = data err =
++  locals id:word
++  unpack rx id
++  call channel_receive_raw id data wait else refused
++  pack rx id
++  return ok
++refused:
++  pack rx id
++  return err
++end
++
++proc buffer_sender_close in tx:BufferSender ok - err tx
++  locals id:word
++  unpack tx id
++  call channel_end_send_raw id else refused
++  return ok
++refused:
++  pack tx id
++  return err
++end
++
++# A queued buffer must be received before the receiver can be retired.
++proc buffer_receiver_close in rx:BufferReceiver ok - err rx
++  locals id:word
++  unpack rx id
++  call channel_end_receive_raw id else refused
++  return ok
++refused:
++  pack rx id
++  return err
++end

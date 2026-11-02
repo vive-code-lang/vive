@@ -1,0 +1,174 @@
+[
+  {
+    "id": "core-owned-channel-footprints",
+    "source": "Core capacity-one channel owned-channel",
+    "title": "Nominal and phase-erased owned channel products",
+    "metrics": [
+      "generated object file bytes",
+      "generated object .text* bytes",
+      "stripped pthread executable file bytes",
+      "stripped pthread executable .text bytes",
+      "checked two-word handoffs"
+    ],
+    "evidence": [
+      "7248d3c4281880aa5342c5dde389692683e76004:core/bench/concurrency/owned-channel/results/footprint.tsv",
+      "benchmarks/studies/core/channel_footprints/history/protected.patch",
+      "benchmarks/studies/core/channel_footprints/history/session.patch",
+      "937caf9bca0533c90a8807eb7d3e062b3854484a:core/bench/concurrency/owned-channel/README.md"
+    ],
+    "cases": [],
+    "scope": "Reissue the original 6a02edfb session with its 73bde444 protected compiler and execute the real capacity-one provider for typed and erased phases at Clang O3/Oz. Full mode adds the before/after unification issuers.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18",
+      "GNU binutils",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/channel_footprints/run.py",
+        "owned-channel"
+      ]
+    }
+  },
+  {
+    "id": "core-typed-wire-footprints",
+    "source": "Core capacity-one channel typed-wire",
+    "title": "Word-only typed-wire library products",
+    "metrics": [
+      "generated object file bytes",
+      "generated object .text* bytes",
+      "stripped pthread executable file bytes",
+      "stripped pthread executable .text bytes",
+      "checked two-word handoffs"
+    ],
+    "evidence": [
+      "7248d3c4281880aa5342c5dde389692683e76004:core/bench/concurrency/typed-wire/word-footprint.tsv",
+      "b728584090b75bf14b57a75e95706a3f4c767c56:core/bench/concurrency/owned-channel/footprint.py",
+      "7248d3c4281880aa5342c5dde389692683e76004:core/bench/concurrency/typed-wire/README.md"
+    ],
+    "cases": [],
+    "scope": "Rebuild the word-only typed and erased session at the actual b7285840 heterogeneous-library issuer, then run the three original boundary handoffs and the joined pthread audit. Full mode adds b5df8260c and c6014b6e7 on the same source.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18",
+      "GNU binutils",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/channel_footprints/run.py",
+        "typed-wire"
+      ]
+    }
+  },
+  {
+    "id": "core-wire-choice-products",
+    "source": "Core capacity-one channel wire-choice",
+    "title": "Data-only channel images before and after binary choice",
+    "metrics": [
+      "stripped provider executable file bytes",
+      "stripped provider executable text bytes",
+      "queue bytes",
+      "resident slot offset and bytes",
+      "data-only send/receive exit status"
+    ],
+    "evidence": [
+      "904a86cbce6aad56e3f085dc07ca733155024442:core/bench/concurrency/wire-choice/results.json",
+      "904a86cbce6aad56e3f085dc07ca733155024442:core/bench/concurrency/wire-choice/size-data.c",
+      "benchmarks/studies/core/channel_footprints/layout.c"
+    ],
+    "cases": [],
+    "scope": "Link the 07792f6d and 9650898d Linux pthread providers to the original data-only C client at Clang O3/Oz. Measure the actual internal queue/slot layout with the original C observer. Full mode adds providers at the two unification revisions.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18",
+      "GNU binutils",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/channel_footprints/run.py",
+        "wire-choice"
+      ]
+    }
+  },
+  {
+    "id": "core-owned-channel-field-projections",
+    "source": "Core capacity-one channel field-projections",
+    "title": "Projection of sender and message fields in generated send wrappers",
+    "metrics": [
+      "complete object .text* bytes",
+      "vive_protocol symbol bytes",
+      "joined producer symbol bytes",
+      "checked original resource histories"
+    ],
+    "evidence": [
+      "7248d3c4281880aa5342c5dde389692683e76004:core/bench/concurrency/owned-channel/results/field-projections.tsv",
+      "benchmarks/studies/core/channel_footprints/history/protected.patch",
+      "benchmarks/studies/core/channel_footprints/history/session.patch",
+      "937caf9bca0533c90a8807eb7d3e062b3854484a:core/bench/concurrency/owned-channel/README.md",
+      "937caf9bca0533c90a8807eb7d3e062b3854484a:core/bench/concurrency/owned-channel/projection.py"
+    ],
+    "cases": [],
+    "scope": "Reapply the original sender-only, message-only and combined C field substitutions to the 73bde444/6a02edfb typed channel. Each original/sender/message/both object is built at O3 and Oz; its O3 audit executes the original 114 joined and refused histories.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18",
+      "GNU binutils",
+      "Git history",
+      "Lean/Lake 4.19.0 for cold issuers"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/channel_footprints/run.py",
+        "field-projections"
+      ]
+    }
+  },
+  {
+    "id": "core-typed-wire-delegation-products",
+    "source": "Core typed-wire delegation size and paired image identity",
+    "title": "Delegation of a live receiver with protocol and element-only queues",
+    "metrics": [
+      "complete relocatable object text bytes",
+      "linked executable text bytes",
+      "stripped executable file bytes",
+      "paired stripped-image equality",
+      "45 checked handoff calls per optimized compiler"
+    ],
+    "evidence": [
+      "662d51a4ddcf48327cd3d418e3178bcb5a644c3d:core/bench/concurrency/typed-wire/delegation_size.py",
+      "662d51a4ddcf48327cd3d418e3178bcb5a644c3d:core/bench/concurrency/typed-wire/delegation-size.tsv",
+      "fcbb98ebb370106cf458c018dfef99f32fb312b5:core/bench/concurrency/typed-wire/delegation-size.tsv"
+    ],
+    "cases": [],
+    "scope": "Rebuild the actual two-queue delegated-receiver root with the original 1881f4d78 issuer and compare the protocol/element-only generated units at GCC 13 and Clang 18 O2/Os. Run the original 24 physical histories, including 21 immediate retries, and the linked seed checks. Full mode adds both selected unification issuers.",
+    "requires": [
+      "Linux x86-64",
+      "GCC 13",
+      "Clang 18",
+      "GNU binutils",
+      "Lean/Lake 4.19.0 for cold issuers",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/channel_footprints/run.py",
+        "delegation"
+      ]
+    }
+  }
+]
