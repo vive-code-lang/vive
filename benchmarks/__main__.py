@@ -46,7 +46,9 @@ def diagnose(directory, name, objdump):
         output = command([objdump, "-dr", obj])
         asm[arm] = [line for line in output.splitlines(keepends=True) if str(obj) not in line]
         (dest / f"{arm}.asm").write_text("".join(asm[arm]))
+    artifacts = "Disassembly"
     if "before" in asm:
+        artifacts = "Disassembly and before/after diffs"
         for filename, before, after in [
             ("assembly.diff", asm["before"], asm["after"]),
             ("generated-c.diff", (sources / "before.c").read_text().splitlines(keepends=True),
@@ -54,7 +56,7 @@ def diagnose(directory, name, objdump):
         ]:
             (dest / filename).write_text("".join(difflib.unified_diff(before, after, "before", "after")))
     print(f"Generated sources: {sources}\nNative compile commands: {Path(product['driver']).parent / 'commands.json'}")
-    print(f"Disassembly and before/after diffs: {dest}")
+    print(f"{artifacts}: {dest}")
     if (directory / "results.json").is_file():
         results = read(directory / "results.json")
         if name in results["results"]:
