@@ -1,0 +1,166 @@
+import ../core/std/btree.vive
+import ../core/bench/shared-iteration/rows.vive
+
+private proc make_resident in rank:word val side:word item?:owner ok = item err =
+  locals id:word guard:word
+  mul id rank 4
+  add id id side
+  xor guard id 90
+  owner.from item id guard ?
+  return ok
+end
+
+private proc build_map in n:word reserve:word prune:word table?:BTreeMap<owner,owner> ok = table err =
+  locals key:owner value:owner removed:KeyValue<owner,owner> i:word flag:word
+  call btree_init<owner,owner> table reserve ?
+  set i 0
+fill:
+  lt i n else filled
+  call make_resident i 1 key else bad
+  call make_resident i 2 value else bad_key
+  call btree_try_insert<owner,owner> table key value else bad_pair
+  add i i 1
+  jump fill
+filled:
+  eq prune 0 -> done prune_start
+prune_start:
+  set i 0
+prune_loop:
+  lt i n else done
+  and flag i 3
+  eq flag 0 -> keep remove
+remove:
+  call make_resident i 1 key else bad
+  call btree_take<owner,owner> table key removed else bad_key
+  drop key
+  drop removed
+keep:
+  add i i 1
+  jump prune_loop
+bad_pair:
+  drop value
+bad_key:
+  drop key
+bad:
+  drop table
+  return err
+done:
+  return ok
+end
+
+private proc remaining in iter:BTreeIntoProjection<owner,owner,BTreeValues> count?:word ok = count err =
+  locals view:ref<BTreeIntoProjection<owner,owner,BTreeValues>>
+  ref.local view iter
+  call btree_into_projection_len<owner,owner,BTreeValues> view count else failed
+  drop view
+  return ok
+failed:
+  drop view
+  return err
+end
+
+private proc project in iter:BTreeIntoProjection<owner,owner,BTreeValues> pattern:word index:word item?:owner ok = item err =
+  locals bit:word
+  shr bit pattern index
+  and bit bit 1
+  eq bit 0 -> front back
+front:
+  call btree_into_values_next<owner,owner> iter item ?
+  return ok
+back:
+  call btree_into_values_next_back<owner,owner> iter item ?
+  return ok
+end
+
+private proc emit in out:mutbytes rows:word item:owner left:word ok = err =
+  locals pos:word view:ref<owner>
+  mul pos rows 24
+  ref.local view item
+  call write_owner out pos view left else refused
+  drop view
+  add rows rows 1
+  return ok
+refused:
+  drop view
+  return err
+end
+
+# If an early empty release refuses, the cursor still owns all unread pairs.
+private proc close_projection in iter:BTreeIntoProjection<owner,owner,BTreeValues> val mode:word ok mode err mode
+  locals pairs:BTreeIntoIter<owner,owner>
+  eq mode 1 -> try_empty ordinary
+try_empty:
+  call btree_into_projection_release_empty<owner,owner,BTreeValues> iter -> done ordinary
+ordinary:
+  eq mode 2 -> pairs regular
+pairs:
+  call btree_into_projection_pairs<owner,owner,BTreeValues> iter pairs -> settle regular
+settle:
+  call btree_into_drop<owner,owner> pairs -> done done
+  return ok
+regular:
+  call btree_into_projection_drop<owner,owner,BTreeValues> iter -> done done
+done:
+  return ok
+end
+
+private proc emit_step in iter:BTreeIntoProjection<owner,owner,BTreeValues> out:mutbytes count:word item:owner ok = err =
+  locals left:word
+  call remaining iter left ?
+  call emit out count item left ?
+  return ok
+end
+
+private proc consume_table in table:BTreeMap<owner,owner> pattern:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok pattern limit mode out rows left held err pattern limit mode out
+  locals iter:BTreeIntoProjection<owner,owner,BTreeValues> first:owner item:owner count:word available:word keep:word
+  call btree_into_values<owner,owner> table iter else refused
+  set count 0
+  eq limit 0 -> no_first start
+start:
+  call project iter pattern count first else no_first
+  call emit_step iter out count first else bad_first
+more:
+  lt count limit else with_first
+  call project iter pattern count item else with_first
+  call emit_step iter out count item else bad_item
+  drop item
+  jump more
+with_first:
+  call remaining iter available else bad_first
+  call close_projection iter mode -> read read
+read:
+  owner.load keep first 0 else bad_held
+  drop first
+  jump finish
+no_first:
+  call remaining iter available else bad
+  call close_projection iter mode -> empty empty
+empty:
+  set keep 0xffffffffffffffff
+finish:
+  move count rows
+  move available left
+  move keep held
+  return ok
+bad_item:
+  drop item
+bad_first:
+  drop first
+bad:
+  call close_projection iter mode -> failed failed
+bad_held:
+  drop first
+  return err
+failed:
+  return err
+refused:
+  drop table
+  return err
+end
+
+proc projection_history in n:word reserve:word prune:word pattern:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
+  locals table:BTreeMap<owner,owner>
+  call build_map n reserve prune table ?
+  call consume_table table pattern limit mode out rows left held ?
+  return ok
+end

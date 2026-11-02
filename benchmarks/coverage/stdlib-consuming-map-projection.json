@@ -1,0 +1,53 @@
+[
+  {
+    "id": "stdlib-consuming-map-projection-instructions",
+    "source": "944b4e84a0e7462f7184e2c0cd27b1e77e4a32bc:core/std/owned_hash_map.vive",
+    "title": "Consuming projections of prebuilt owning hash and B-tree maps",
+    "metrics": [
+      "marked guest instructions for complete consuming projection",
+      "returned owner payloads and remaining iterator lengths"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/consuming_map_projection/inputs/graphs.json.gz",
+      "benchmarks/studies/stdlib/consuming_map_projection/inputs/originals.json.gz",
+      "benchmarks/studies/stdlib/consuming_map_projection/inputs/driver.c",
+      "benchmarks/studies/stdlib/consuming_map_projection/inputs/stock.rs",
+      "benchmarks/studies/stdlib/consuming_map_projection/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Four original source checkpoints, two map representations, key and value projections, nine input shapes and actual checked/Rust clients give 288 marked calls. Construction and frame printing are outside the marker. Transferring the table, writing projected residents, dropping unvisited contents and backing, and releasing the held owner happen inside it.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/consuming_map_projection/run.py",
+        "history"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-c78-consuming-map-projection-instructions",
+    "source": "e36015d24806318690ede6b5c388a10c59be2477:core/std/owned_hash_map.vive",
+    "title": "C78 qualification of the complete consuming map projections",
+    "metrics": [
+      "marked guest instructions for complete consuming projection",
+      "returned owner payloads and remaining iterator lengths"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/consuming_map_projection/inputs/graphs.json.gz",
+      "benchmarks/studies/stdlib/consuming_map_projection/inputs/originals.json.gz",
+      "benchmarks/studies/stdlib/consuming_map_projection/inputs/driver.c",
+      "benchmarks/studies/stdlib/consuming_map_projection/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "The independent C78 checkpoint contributes 72 original checked and Rust marks. All 72 counts match the isolated and positive C77 checkpoints. The C78 source and issuer are retained as a separate qualification.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/consuming_map_projection/run.py",
+        "c78"
+      ]
+    }
+  }
+]
