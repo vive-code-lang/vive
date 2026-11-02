@@ -16,7 +16,20 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/cyuv-row-packing/qualification.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/cyuv-row-packing.json.gz"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "Compare the original scalar and packed checked CYUV/Aura v1 rows in the registered decoder, the release external archive and the locally co-compiled Git callback. Both real AVI films retain their packet histories and complete file/stdin output. First-frame guest events mark the registered avcodec_send_packet and external vive_cyuv_row separately.",
+    "requires": [
+      "FFmpeg 8.1.1 release and Git sources, Clang 18, Lean 4.19.0 and Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-cyuv-row-packing"
+      ]
+    },
+    "workloads": [
       "cyuv-resident",
       "cyuv-file",
       "cyuv-pipe",
@@ -31,18 +44,6 @@
       "aura-first-external-row",
       "aura-four-packet-send",
       "aura-four-packet-external-row"
-    ],
-    "scope": "Compare the original scalar and packed checked CYUV/Aura v1 rows in the registered decoder, the release external archive and the locally co-compiled Git callback. Both real AVI films retain their packet histories and complete file/stdin output. First-frame guest events mark the registered avcodec_send_packet and external vive_cyuv_row separately.",
-    "requires": [
-      "FFmpeg 8.1.1 release and Git sources, Clang 18, Lean 4.19.0 and Valgrind Callgrind"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-cyuv-row-packing"
-      ]
-    }
+    ]
   }
 ]

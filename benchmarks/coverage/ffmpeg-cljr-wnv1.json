@@ -20,20 +20,7 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/cljr-codec.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/qualification-cljr-wnv1.json"
     ],
-    "cases": [
-      "decode-resident",
-      "decode-file",
-      "decode-pipe",
-      "encode0-resident",
-      "encode0-file",
-      "encode0-pipe",
-      "encode1-resident",
-      "encode1-file",
-      "encode1-pipe",
-      "encode2-resident",
-      "encode2-file",
-      "encode2-pipe"
-    ],
+    "cases": [],
     "scope": "36 real CLJR frames and the short final packet. Compare the real AVCodec send/receive decode and three dither modes, then the complete FFTools file/pipe decode and encoded packets. Preserve the independently decoded YUV411P and each encoded wire.",
     "requires": [
       "FFmpeg release and Git 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -46,7 +33,21 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-cljr-codec"
       ]
-    }
+    },
+    "workloads": [
+      "decode-resident",
+      "decode-file",
+      "decode-pipe",
+      "encode0-resident",
+      "encode0-file",
+      "encode0-pipe",
+      "encode1-resident",
+      "encode1-file",
+      "encode1-pipe",
+      "encode2-resident",
+      "encode2-file",
+      "encode2-pipe"
+    ]
   },
   {
     "id": "ffmpeg-port-wnv1-readers",
@@ -69,11 +70,7 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/wnv1-readers.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/qualification-cljr-wnv1.json"
     ],
-    "cases": [
-      "movie-resident",
-      "movie-file",
-      "movie-pipe"
-    ],
+    "cases": [],
     "scope": "Decode all 86 real WNV1 packets and 3,302,400 active YUV422P bytes through the registered decoder and complete file/stdin FFTools. Stock, individual and grouped readers keep the same selected Aura2 component within each source origin. The original stock and grouped FFmpeg products retain symbols, while the individual-reader program is stripped. The separate matched-strip study removes that placement difference.",
     "requires": [
       "FFmpeg release and Git 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -86,7 +83,12 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-wnv1-readers"
       ]
-    }
+    },
+    "workloads": [
+      "movie-resident",
+      "movie-file",
+      "movie-pipe"
+    ]
   },
   {
     "id": "ffmpeg-port-wnv1-stripped",
@@ -109,10 +111,7 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-r013/wnv1-stripped.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/qualification-cljr-wnv1.json"
     ],
-    "cases": [
-      "movie-file",
-      "movie-pipe"
-    ],
+    "cases": [],
     "scope": "All six ordinary release/Git native, individual and grouped FFmpeg programs use the same upstream strip policy. Two fresh children per arm decode the complete real 86-frame movie from file or stdin.",
     "requires": [
       "FFmpeg release and Git 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -125,6 +124,10 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-wnv1-stripped"
       ]
-    }
+    },
+    "workloads": [
+      "movie-file",
+      "movie-pipe"
+    ]
   }
 ]

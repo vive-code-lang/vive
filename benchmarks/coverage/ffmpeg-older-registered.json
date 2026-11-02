@@ -18,15 +18,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/rawcodec-row-strategies/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/rawcodec-row-strategies.json.gz"
     ],
-    "cases": [
-      "31x17-rgb24",
-      "320x180-rgb24",
-      "320x180-yuyv422",
-      "320x180-rgba64be",
-      "1280x720-rgb24",
-      "1280x720-yuyv422",
-      "1280x720-rgba64be"
-    ],
+    "cases": [],
     "scope": "Four original row strategies on seven three-frame geometries. Open and copy into aligned AVFrames before the measured registered send/receive/packet-unref loop. Verify all three complete packets against an independent format transform.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -39,7 +31,16 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-rawcodec-row-strategies"
       ]
-    }
+    },
+    "workloads": [
+      "31x17-rgb24",
+      "320x180-rgb24",
+      "320x180-yuyv422",
+      "320x180-rgba64be",
+      "1280x720-rgb24",
+      "1280x720-yuyv422",
+      "1280x720-rgba64be"
+    ]
   },
   {
     "id": "ffmpeg-port-alias-pix-byte-fill",
@@ -58,7 +59,21 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/alias-pix-byte-fill/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/alias-pix-byte-fill.json.gz"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "Forty original decoder/encoder cells compare stock, repaired C, the prior checked source and the shared byte-fill change. Four decode cells additionally compare the decoder-local implementation.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build alias-pix-byte-fill --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-alias-pix-byte-fill"
+      ]
+    },
+    "workloads": [
       "dec-first",
       "enc-first",
       "dec-firstgray",
@@ -103,20 +118,7 @@
       "local-dec-firstgray",
       "local-dec-run-1-513",
       "local-dec-run-3-513"
-    ],
-    "scope": "Forty original decoder/encoder cells compare stock, repaired C, the prior checked source and the shared byte-fill change. Four decode cells additionally compare the decoder-local implementation.",
-    "requires": [
-      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
-      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build alias-pix-byte-fill --archive ARCHIVE --cc clang-18"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-alias-pix-byte-fill"
-      ]
-    }
+    ]
   },
   {
     "id": "ffmpeg-port-vcr1-byte-lowering",
@@ -140,18 +142,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-byte-lowering/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/vcr1-byte-lowering.json.gz"
     ],
-    "cases": [
-      "eight-pixel-resident",
-      "eight-pixel-file",
-      "eight-pixel-stdin",
-      "eight-pixel-guest-vcr1_decode_frame",
-      "eight-pixel-guest-vive_vcr1_row",
-      "vector-add-resident",
-      "vector-add-file",
-      "vector-add-stdin",
-      "vector-add-guest-vcr1_decode_frame",
-      "vector-add-guest-vive_vcr1_row"
-    ],
+    "cases": [],
     "scope": "Compare the phase scan, checked eight-pixel prefix and one-member Clang vector addition with the original registered guest markers. Whole and resident clocks are fresh bounded controls. Two deliberate luma markers qualify the resident, file and stdin routes.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -164,7 +155,19 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-vcr1-byte-lowering"
       ]
-    }
+    },
+    "workloads": [
+      "eight-pixel-resident",
+      "eight-pixel-file",
+      "eight-pixel-stdin",
+      "eight-pixel-guest-vcr1_decode_frame",
+      "eight-pixel-guest-vive_vcr1_row",
+      "vector-add-resident",
+      "vector-add-file",
+      "vector-add-stdin",
+      "vector-add-guest-vcr1_decode_frame",
+      "vector-add-guest-vive_vcr1_row"
+    ]
   },
   {
     "id": "ffmpeg-port-netpbm-controller",
@@ -185,18 +188,7 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/netpbm-controller.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/netpbm-controller/original-counts.json"
     ],
-    "cases": [
-      "small",
-      "lena",
-      "yuv",
-      "pam",
-      "pfm",
-      "phm",
-      "ascii",
-      "binary",
-      "file",
-      "stdin"
-    ],
+    "cases": [],
     "scope": "Six AVCodec decoders, two AVParser streams and twelve complete PPM FFmpeg children per transport. Compare stock, independent C and checked Vive on each FFmpeg 8.1.1 origin.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -209,7 +201,19 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-netpbm-controller"
       ]
-    }
+    },
+    "workloads": [
+      "small",
+      "lena",
+      "yuv",
+      "pam",
+      "pfm",
+      "phm",
+      "ascii",
+      "binary",
+      "file",
+      "stdin"
+    ]
   },
   {
     "id": "ffmpeg-port-rawvideo-callback",
@@ -231,17 +235,7 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/rawvideo-callback.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/rawvideo-callback/original-instructions.json"
     ],
-    "cases": [
-      "31x17-rgb24",
-      "31x17-yuyv422",
-      "31x17-rgba64be",
-      "320x180-rgb24",
-      "320x180-yuyv422",
-      "320x180-rgba64be",
-      "1280x720-rgb24",
-      "1280x720-yuyv422",
-      "1280x720-rgba64be"
-    ],
+    "cases": [],
     "scope": "Measure raw_encode and its callees on three original r210 frames at each of nine size/format pairs. The original custom-allocator client separately qualifies 104 direct and public calls on four packet formats.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -254,7 +248,18 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-rawvideo-callback"
       ]
-    }
+    },
+    "workloads": [
+      "31x17-rgb24",
+      "31x17-yuyv422",
+      "31x17-rgba64be",
+      "320x180-rgb24",
+      "320x180-yuyv422",
+      "320x180-rgba64be",
+      "1280x720-rgb24",
+      "1280x720-yuyv422",
+      "1280x720-rgba64be"
+    ]
   },
   {
     "id": "ffmpeg-port-rawvideo-encoder",
@@ -276,15 +281,7 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/rawvideo-encoder.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/rawvideo-encoder/original-counts.json"
     ],
-    "cases": [
-      "31x17-rgb24",
-      "320x180-rgb24",
-      "320x180-yuyv422",
-      "320x180-rgba64be",
-      "1280x720-rgb24",
-      "1280x720-yuyv422",
-      "1280x720-rgba64be"
-    ],
+    "cases": [],
     "scope": "R38 selected and previous encoder plus stock. Open and copy into aligned AVFrames before the measured registered send/receive/packet-unref loop. Verify all three complete packets against an independent format transform.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -297,7 +294,16 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-rawvideo-encoder"
       ]
-    }
+    },
+    "workloads": [
+      "31x17-rgb24",
+      "320x180-rgb24",
+      "320x180-yuyv422",
+      "320x180-rgba64be",
+      "1280x720-rgb24",
+      "1280x720-yuyv422",
+      "1280x720-rgba64be"
+    ]
   },
   {
     "id": "ffmpeg-port-vcr1-four-row",
@@ -321,15 +327,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-four-row/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/vcr1-four-row.json.gz"
     ],
-    "cases": [
-      "film-resident",
-      "film-file",
-      "film-stdin",
-      "film-guest-vcr1_decode_frame",
-      "film-guest-vive_vcr1_row",
-      "film-guest-vive_vcr1_band",
-      "film-guest-vive_vcr1_band_start"
-    ],
+    "cases": [],
     "scope": "Compare the R39 released checked row and the proposed four-row source against native decode on the complete 128-packet film. Count the two original released entries and three band entries separately.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -342,7 +340,16 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-vcr1-four-row"
       ]
-    }
+    },
+    "workloads": [
+      "film-resident",
+      "film-file",
+      "film-stdin",
+      "film-guest-vcr1_decode_frame",
+      "film-guest-vive_vcr1_row",
+      "film-guest-vive_vcr1_band",
+      "film-guest-vive_vcr1_band_start"
+    ]
   },
   {
     "id": "ffmpeg-port-vcr1-decode",
@@ -366,7 +373,21 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/vcr1-decode/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/vcr1-decode.json.gz"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "Decode all 128 real packets through three original scalar, pair-table, phase and carry/store cohorts. The guest jobs observe the marked decoder or checked row in a one-pass resident. Verify every active YUV410P byte.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build vcr1-decode --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-vcr1-decode"
+      ]
+    },
+    "workloads": [
       "scalar-pair-resident",
       "scalar-pair-file",
       "scalar-pair-stdin",
@@ -383,20 +404,7 @@
       "carry-store-stdin",
       "carry-store-guest-vcr1_decode_frame",
       "carry-store-guest-vive_vcr1_row"
-    ],
-    "scope": "Decode all 128 real packets through three original scalar, pair-table, phase and carry/store cohorts. The guest jobs observe the marked decoder or checked row in a one-pass resident. Verify every active YUV410P byte.",
-    "requires": [
-      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
-      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build vcr1-decode --archive ARCHIVE --cc clang-18"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-vcr1-decode"
-      ]
-    }
+    ]
   },
   {
     "id": "ffmpeg-port-cyuv-stride",
@@ -421,7 +429,21 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/cyuv-stride.json.gz",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/cyuv-stride-restored.json.gz"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "Twenty seeded, independently decoded packets run in shared or separate AVFrames. Compare stock FFmpeg, checked C, exact parent and shipping Rust, and the independent C++ disjointness routine. The qualified wrapper separately counts plane and equal-pitch disjointness calls.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cyuv-stride --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-cyuv-stride"
+      ]
+    },
+    "workloads": [
       "cycles-cyuv-raw-8x2-separate",
       "cycles-cyuv-raw-8x2-shared",
       "runs-cyuv-raw-8x2-separate",
@@ -502,20 +524,7 @@
       "cycles-aura-planar-4x4096-shared",
       "runs-aura-planar-4x4096-separate",
       "runs-aura-planar-4x4096-shared"
-    ],
-    "scope": "Twenty seeded, independently decoded packets run in shared or separate AVFrames. Compare stock FFmpeg, checked C, exact parent and shipping Rust, and the independent C++ disjointness routine. The qualified wrapper separately counts plane and equal-pitch disjointness calls.",
-    "requires": [
-      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
-      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cyuv-stride --archive ARCHIVE --cc clang-18"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-cyuv-stride"
-      ]
-    }
+    ]
   },
   {
     "id": "ffmpeg-port-cyuv-films",
@@ -537,14 +546,7 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/cyuv-films.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/cyuv-films/profile.py"
     ],
-    "cases": [
-      "cyuv-resident",
-      "cyuv-file",
-      "cyuv-stdin",
-      "aura-resident",
-      "aura-file",
-      "aura-stdin"
-    ],
+    "cases": [],
     "scope": "Eight passes over all 150 CYUV packets and 25 Aura packets including the one truncated tail, plus complete file and pipe processes with independent pixels.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -557,7 +559,15 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-cyuv-films"
       ]
-    }
+    },
+    "workloads": [
+      "cyuv-resident",
+      "cyuv-file",
+      "cyuv-stdin",
+      "aura-resident",
+      "aura-file",
+      "aura-stdin"
+    ]
   },
   {
     "id": "ffmpeg-port-loco-films",
@@ -576,14 +586,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/loco-films/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/loco-films.json.gz"
     ],
-    "cases": [
-      "rgb-resident",
-      "rgb-file",
-      "rgb-stdin",
-      "yuv-resident",
-      "yuv-file",
-      "yuv-stdin"
-    ],
+    "cases": [],
     "scope": "Two real LOCO movies, 32 registered passes and complete file/stdin decode. Verify all active planes against an independent adaptive Rice decoder.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -596,7 +599,15 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-loco-films"
       ]
-    }
+    },
+    "workloads": [
+      "rgb-resident",
+      "rgb-file",
+      "rgb-stdin",
+      "yuv-resident",
+      "yuv-file",
+      "yuv-stdin"
+    ]
   },
   {
     "id": "ffmpeg-port-alias-pix",
@@ -615,7 +626,21 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/alias-pix/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/alias-pix.json.gz"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "Six original Callgrind callback regions and complete file/stdin decode and re-encode on both real FATE images. Check every pixel or packet byte.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build alias-pix --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-alias-pix"
+      ]
+    },
+    "workloads": [
       "dec-first",
       "dec-firstgray",
       "enc-first",
@@ -630,19 +655,6 @@
       "firstgray-decode-stdin",
       "firstgray-encode-file",
       "firstgray-encode-stdin"
-    ],
-    "scope": "Six original Callgrind callback regions and complete file/stdin decode and re-encode on both real FATE images. Check every pixel or packet byte.",
-    "requires": [
-      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
-      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build alias-pix --archive ARCHIVE --cc clang-18"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-alias-pix"
-      ]
-    }
+    ]
   }
 ]

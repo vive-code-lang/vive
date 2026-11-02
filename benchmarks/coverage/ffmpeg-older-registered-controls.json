@@ -22,7 +22,21 @@
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/cyuv-stride-allocator-original.json.gz",
       "benchmarks/studies/ffmpeg/reservation_products/images/cyuv-stride-allocator/schedule.py"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "A custom AVFrame allocator sets the luma and Cr pitch to 256 bytes and the Cb pitch to 256 times 1, 3, 17, 97 or 257. Six interleaved policies and a separate five-product comparison decode original seeded CYUV packets. Independent CYUV and Aura qualification counts actual unequal-pitch calls and verifies every byte.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cyuv-stride-allocator --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-cyuv-stride-allocator"
+      ]
+    },
+    "workloads": [
       "paired-cyuv-planar-4x4096-pitch-1",
       "paired-cyuv-planar-4x4096-pitch-17",
       "paired-cyuv-planar-4x4096-pitch-257",
@@ -45,20 +59,7 @@
       "direct-cyuv-planar-4x4096-pitch-97",
       "direct-cyuv-planar-4x512-pitch-257",
       "direct-cyuv-raw-4x512-pitch-97"
-    ],
-    "scope": "A custom AVFrame allocator sets the luma and Cr pitch to 256 bytes and the Cb pitch to 256 times 1, 3, 17, 97 or 257. Six interleaved policies and a separate five-product comparison decode original seeded CYUV packets. Independent CYUV and Aura qualification counts actual unequal-pitch calls and verifies every byte.",
-    "requires": [
-      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
-      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cyuv-stride-allocator --archive ARCHIVE --cc clang-18"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-cyuv-stride-allocator"
-      ]
-    }
+    ]
   },
   {
     "id": "ffmpeg-port-cyuv-stride-paired",
@@ -81,7 +82,21 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/cyuv-stride-paired/original-counts.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/cyuv-stride-paired-restored.json.gz"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "One FFmpeg registration and plane object load four disjointness providers. Interleaved parent, parent-B, shipping, shipping-B, C++ and checked C run on the same AVFrame geometry, packet and complete pixel oracle. The B controls use identical function pointers.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cyuv-stride-paired --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-cyuv-stride-paired"
+      ]
+    },
+    "workloads": [
       "cycles-cyuv-raw-8x8-separate",
       "cycles-cyuv-raw-8x8-shared",
       "runs-cyuv-raw-8x8-separate",
@@ -106,20 +121,7 @@
       "cycles-cyuv-planar-4x4096-shared",
       "runs-cyuv-planar-4x4096-separate",
       "runs-cyuv-planar-4x4096-shared"
-    ],
-    "scope": "One FFmpeg registration and plane object load four disjointness providers. Interleaved parent, parent-B, shipping, shipping-B, C++ and checked C run on the same AVFrame geometry, packet and complete pixel oracle. The B controls use identical function pointers.",
-    "requires": [
-      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
-      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build cyuv-stride-paired --archive ARCHIVE --cc clang-18"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-cyuv-stride-paired"
-      ]
-    }
+    ]
   },
   {
     "id": "ffmpeg-port-loco-predictors",
@@ -143,7 +145,21 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/loco-predictors/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/loco-predictors.json.gz"
     ],
-    "cases": [
+    "cases": [],
+    "scope": "Compare the original source programs for each of three LOCO changes on both real FATE movies. Time registered decode and complete file/stdin commands and count the original marked send/receive region with exclusive guest function costs.",
+    "requires": [
+      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
+      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build loco-predictors --archive ARCHIVE --cc clang-18"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-loco-predictors"
+      ]
+    },
+    "workloads": [
       "rice-window-rgb-resident",
       "rice-window-rgb-file",
       "rice-window-rgb-stdin",
@@ -168,20 +184,7 @@
       "median-predictor-yuv-file",
       "median-predictor-yuv-stdin",
       "median-predictor-yuv-guest-branches"
-    ],
-    "scope": "Compare the original source programs for each of three LOCO changes on both real FATE movies. Time registered decode and complete file/stdin commands and count the original marked send/receive region with exclusive guest function costs.",
-    "requires": [
-      "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
-      "benchmarks/studies/ffmpeg/reservation_products/prepare.py build loco-predictors --archive ARCHIVE --cc clang-18"
-    ],
-    "replay": {
-      "cwd": ".",
-      "argv": [
-        "python3",
-        "benchmarks/studies/ffmpeg/run.py",
-        "port-loco-predictors"
-      ]
-    }
+    ]
   },
   {
     "id": "ffmpeg-port-rpza-encoder",
@@ -200,10 +203,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/rpza-encoder/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/rpza-encoder.json.gz"
     ],
-    "cases": [
-      "film-default",
-      "film-palette"
-    ],
+    "cases": [],
     "scope": "Run the two original encoder option sets on all 146 real RPZA movie frames. Verify the complete seekable MOV and the original packet count before measuring whole-child wall and CPU.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -216,7 +216,11 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-rpza-encoder"
       ]
-    }
+    },
+    "workloads": [
+      "film-default",
+      "film-palette"
+    ]
   },
   {
     "id": "ffmpeg-port-smc-encoder",
@@ -236,11 +240,7 @@
       "benchmarks/studies/ffmpeg/reservation_products/images/smc-encoder/study.json",
       "benchmarks/results/2026-11-02-history/evidence/ffmpeg/registered-older/smc-encoder.json.gz"
     ],
-    "cases": [
-      "film-file",
-      "film-file-guest",
-      "film-faststart-stdin"
-    ],
+    "cases": [],
     "scope": "Time complete seekable-file and faststart-stdin MOV encodes and measure the registered smc_encode_frame callback on all 120 real film frames. Verify every encoded packet and every decoded RGB byte.",
     "requires": [
       "FFmpeg 8.1.1 source, Lean 4.19.0 and Clang 18 on Linux",
@@ -253,6 +253,11 @@
         "benchmarks/studies/ffmpeg/run.py",
         "port-smc-encoder"
       ]
-    }
+    },
+    "workloads": [
+      "film-file",
+      "film-file-guest",
+      "film-faststart-stdin"
+    ]
   }
 ]

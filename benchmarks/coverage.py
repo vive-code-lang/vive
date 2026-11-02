@@ -49,7 +49,7 @@ def lookup(rows, query, without_executable):
     if query:
         pattern = "*" + query.lower() + "*"
         rows = [row for row in rows if any(fnmatchcase(value.lower(), pattern) for value in
-                [row["id"], row["title"], row["source"], *row["cases"], *linked_studies(row)])]
+                [row["id"], row["title"], row["source"], *row["cases"], *row.get("workloads", ()), *linked_studies(row)])]
     if without_executable:
         rows = [row for row in rows if not row["cases"] and not linked_studies(row)]
     return rows
@@ -62,6 +62,8 @@ def describe(rows, details):
             print("  Metrics: " + ", ".join(row["metrics"]))
             if row["cases"]:
                 print("  Native cases: " + ", ".join(row["cases"]))
+            if row.get("workloads"):
+                print("  Study workloads: " + ", ".join(row["workloads"]))
             for name in linked_studies(row):
                 print(f'  Bounded study: ./benchmarks/bench study {name}')
         return
