@@ -4,8 +4,10 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 
 from phase import count
+from timings import direct
 
 HERE = Path(__file__).resolve().parent
 VALUES = (0, 1, 37, 1 << 32, (1 << 63) + 7, (1 << 64) - 1)
@@ -66,11 +68,16 @@ def validate(core, env, directory, unified, slot):
                 emitted_bytes={unit.stem.removesuffix("-" + slot): unit.stat().st_size for unit in units})
 
 
-def measure(core, env, directory, size, unified):
+def measure(core, env, directory, size, unified, breakdown=False):
     native = core / ".lake/build/bin/nativeC"
     source = input_file(f"aliases-{size}.vive", directory, unified)
     stem = f"scale-{size}"
-    code, ir = count([native, "export", source, "drive0", "vive_drive"], directory, stem, env, cwd=core)
+    command = [native, "export", source, "drive0", "vive_drive"]
+    timing = {}
+    code, ir = count(command, directory, stem, env, cwd=core, timing=timing)
+    if breakdown:
+        timing["direct_process_seconds"] = direct(command, env, core, code)
+    check_start = time.perf_counter()
     expected = (HERE / "inputs/original-drive.c").read_bytes()
     if unified:
         expected = expected.replace(b'#include "values.h"', b'#include "vive_core.h"')
@@ -88,4 +95,5 @@ def measure(core, env, directory, size, unified):
         output = word(1234)
         if not drive(value, ctypes.byref(output)) or output.value != value:
             raise ValueError((size, value, output.value))
-    return dict(records=size, ir=ir, export_bytes=len(code), native_calls=len(VALUES))
+    timing["compile_and_check_export_seconds"] = time.perf_counter() - check_start
+    return dict(records=size, ir=ir, export_bytes=len(code), native_calls=len(VALUES), timing=timing)

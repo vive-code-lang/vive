@@ -6,6 +6,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import time
 
 HERE = Path(__file__).resolve().parent
 
@@ -67,14 +68,17 @@ def prepared(family, role, core, toolchain, env, cache, output, unified):
     return output / "phase"
 
 
-def count(argv, directory, stem, env, marked=False, cwd=None):
+def count(argv, directory, stem, env, marked=False, cwd=None, timing=None):
     tape = directory / (stem + ".callgrind")
     log = directory / (stem + ".log")
     command = ["valgrind", "--tool=callgrind", "--cache-sim=no", "--branch-sim=no"]
     if marked:
         command.append("--instr-atstart=no")
     command.extend(["--callgrind-out-file=" + str(tape), "--log-file=" + str(log), *argv])
+    start = time.perf_counter()
     observed = subprocess.run(command, cwd=cwd, env=env, check=True, stdout=subprocess.PIPE).stdout
+    if timing is not None:
+        timing["callgrind_process_seconds"] = time.perf_counter() - start
     field = "totals" if marked else "summary"
     result = int(re.search(rf"^{field}: (\d+)$", tape.read_text(), re.M).group(1))
     collected = int(re.search(r"Collected\s+: ([0-9,]+)", log.read_text()).group(1).replace(",", ""))

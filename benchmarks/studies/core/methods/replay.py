@@ -1,5 +1,8 @@
 """Replay the original marked method procedures, whole nominal exports and compiler ELF measurements."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -14,6 +17,7 @@ sys.path.insert(0, str(HERE.parent / "footprints"))
 from objects import ROOT, issuer_source
 from phase import count, prepared
 from exports import environment, measure, validate
+from timings import direct, physical_cpus, startup
 
 REVISIONS = json.loads((HERE / "issuers.json").read_text())
 FAST = {"names": {("repeated", 64)}, "traversal": {("fan", 16)}}
@@ -54,77 +58,154 @@ def compiler_size(core, native, family, unified):
     return result
 
 
-def collect(args, directory):
+@dataclass(frozen=True)
+class Job:
+    cohort: str
+    slot: str
+    role: str
+    region: str
+    original: dict
+
+
+def schedule(args):
     original = json.loads((HERE / args.family / "original.json").read_text())
-    groups = list(original.items())
+    groups = list(original.items()) if "historical" in args.cohorts else []
+    if args.role:
+        groups = [(name, pair) for name, pair in groups if any(row["role"] == args.role for row in pair.values())]
     if args.profile == "bounded":
         groups = groups[-1:]
-    scheduled = groups if "historical" in args.cohorts else []
-    reference = next(iter(original.values()))
     if "shipping" in args.cohorts:
-        scheduled.append(("shipping", {slot: dict(source, role=role) for (slot, source), role in
-                                       zip(reference.items(), ("before", "after"))}))
+        parent, candidate = next(iter(original.values())).values()
+        groups.append(("shipping", {"parent": dict(parent, role="before"), "candidate": dict(candidate, role="after")}))
+    jobs = []
+    for name, pair in groups:
+        for slot, source in pair.items():
+            for old in source["marked"]:
+                shape = old["mode"], old["n"]
+                if (args.case == shape or (not args.case and
+                        (args.profile == "original" or shape in FAST[args.family]))):
+                    jobs.append(Job(name, slot, source["role"], "marked", old))
+        for size in (1, 16, 64, 128):
+            if args.case and args.case != ("export", size):
+                continue
+            if not args.case and args.profile == "bounded" and size != 16:
+                continue
+            # The historical compiler producer reversed the two arms at widths 16 and 128.
+            slots = ("candidate", "parent") if size in (16, 128) else ("parent", "candidate")
+            for slot in slots:
+                source = pair[slot]
+                old = next(row for row in source["whole"] if row["records"] == size)
+                jobs.append(Job(name, slot, source["role"], "whole", old))
+    if args.role:
+        jobs = [job for job in jobs if job.role == args.role]
+    if not jobs:
+        raise ValueError("no selected input and issuer in this study")
+    return jobs
+
+
+def collect(args, directory):
+    jobs = schedule(args)
+    roles = list(dict.fromkeys(job.role for job in jobs))
     toolchain = args.lean_sysroot or Path(subprocess.check_output(["lean", "--print-prefix"],
                                                                   cwd=args.repo / "core", text=True).strip())
-    roles = {}
-    rows = []
-    for cohort, pair in scheduled:
-        for slot, archived in pair.items():
-            role = archived["role"]
-            role_dir = directory / role
-            role_dir.mkdir(parents=True, exist_ok=True)
-            core, native, env = sdk(role, args, toolchain)
-            unified = role == "after"
-            native_env = environment(core)
-            if role not in roles:
-                roles[role] = dict(revision=REVISIONS[role], footprint=compiler_size(core, native, args.family, unified),
-                                   checks=validate(core, native_env, role_dir, unified, slot))
-                if args.family != "disposal":
-                    executable = prepared(args.family, role, core, toolchain, env, args.cache, role_dir, unified)
-                    if args.family == "traversal":
-                        from traversal.grid import check_grid
-                        grid = role_dir / "grid.tsv"
-                        with grid.open("wb") as output:
-                            subprocess.run([executable, "grid", "3"], env=env, stdout=output, check=True)
-                        roles[role]["graph_grid"] = check_grid(grid)
-            output = directory / cohort / slot
-            output.mkdir(parents=True, exist_ok=True)
-            for old in archived["marked"]:
-                shape = old["mode"], old["n"]
-                if args.profile == "bounded" and shape not in FAST[args.family]:
-                    continue
-                observed, ir = count([role_dir / "phase", shape[0], str(shape[1])],
-                                     output, f"{shape[0]}-{shape[1]}", env, marked=True)
-                result = observed.decode().strip()
-                if result != old["result"]:
-                    raise ValueError((cohort, role, shape, result, old["result"]))
-                rows.append(dict(cohort=cohort, slot=slot, role=role, region="marked", mode=shape[0],
-                                 size=shape[1], ir=ir, result=result,
-                                 original_ir=old["ir"] if cohort != "shipping" else None))
-            for old in archived["whole"]:
-                size = old["records"]
-                if args.profile == "bounded" and size != 16:
-                    continue
-                observed = measure(core, native_env, output, size, unified)
-                rows.append(dict(cohort=cohort, slot=slot, role=role, region="whole", **observed,
-                                 original_ir=old["ir"] if cohort != "shipping" else None))
-        if cohort != "shipping":
-            for size in (1, 16, 64, 128) if args.profile == "original" else (16,):
-                parent = (directory / cohort / "parent" / f"scale-{size}.c").read_bytes()
-                candidate = (directory / cohort / "candidate" / f"scale-{size}.c").read_bytes()
-                if parent != candidate or len(candidate) != 784:
-                    raise ValueError(f"{cohort} at {size}: historical 784-byte export differs")
-    result = dict(study=args.family, profile=args.profile, roles=roles, observations=rows)
+    cpus = physical_cpus()
+    workers = min(args.jobs or (1 if args.profile == "original" else 4), len(cpus), len(roles))
+
+    def prepare(role):
+        start = time.perf_counter()
+        core, native, env = sdk(role, args, toolchain)
+        native_env = environment(core)
+        role_dir = directory / role
+        role_dir.mkdir(parents=True, exist_ok=True)
+        unified = role == "after"
+        selected = [job for job in jobs if job.role == role]
+        timed = {}
+        timed["sdk_seconds"] = time.perf_counter() - start
+        start = time.perf_counter()
+        footprint = compiler_size(core, native, args.family, unified) if not args.case else {"nativeC": native.stat().st_size}
+        timed["footprint_seconds"] = time.perf_counter() - start
+        meta = dict(revision=REVISIONS[role], footprint=footprint, preparation=timed)
+        if not args.case:
+            start = time.perf_counter()
+            meta["checks"] = validate(core, native_env, role_dir, unified, selected[0].slot)
+            timed["resource_checks_seconds"] = time.perf_counter() - start
+        has_marks = any(job.region == "marked" for job in selected)
+        if has_marks:
+            start = time.perf_counter()
+            executable = prepared(args.family, role, core, toolchain, env, args.cache, role_dir, unified)
+            timed["probe_preparation_seconds"] = time.perf_counter() - start
+            if args.family == "traversal" and not args.case:
+                from traversal.grid import check_grid
+                start = time.perf_counter()
+                grid = role_dir / "grid.tsv"
+                with grid.open("wb") as output:
+                    subprocess.run([executable, "grid", "3"], env=env, stdout=output, check=True)
+                meta["graph_grid"] = check_grid(grid)
+                timed["grid_seconds"] = time.perf_counter() - start
+        if args.breakdown:
+            calibrations = {}
+            if has_marks:
+                calibrations["marked"] = startup(role_dir / "phase", env, None, role_dir, marked=True)
+            if any(job.region == "whole" for job in selected):
+                calibrations["whole"] = startup(native, native_env, core, role_dir, marked=False)
+            meta["no_work_startup"] = calibrations
+        return role, (core, env, native_env, role_dir, meta)
+
+    def observe(job):
+        core, env, native_env, role_dir, _ = products[job.role]
+        output = directory / job.cohort / job.slot
+        output.mkdir(parents=True, exist_ok=True)
+        old = job.original
+        if job.region == "whole":
+            row = measure(core, native_env, output, old["records"], job.role == "after", args.breakdown)
+        else:
+            mode, size = old["mode"], old["n"]
+            command = [role_dir / "phase", mode, str(size)]
+            timing = {}
+            observed, ir = count(command, output, f"{mode}-{size}", env, marked=True, timing=timing)
+            if observed.decode().strip() != old["result"]:
+                raise ValueError((job.cohort, job.role, mode, size, observed, old["result"]))
+            if args.breakdown:
+                timing["direct_process_seconds"] = direct(command, env, None, observed)
+            row = dict(mode=mode, size=size, ir=ir, result=old["result"], timing=timing)
+        return dict(cohort=job.cohort, slot=job.slot, role=job.role, region=job.region,
+                    original_ir=old["ir"] if job.cohort != "shipping" else None, **row)
+
+    with ExitStack() as stack:
+        run = map
+        if workers > 1:
+            available = iter(cpus[:workers])
+            pool = stack.enter_context(ThreadPoolExecutor(workers,
+                initializer=lambda: os.sched_setaffinity(0, {next(available)})))
+            run = pool.map
+        start = time.perf_counter()
+        products = dict(run(prepare, roles))
+        prepare_seconds = time.perf_counter() - start
+        start = time.perf_counter()
+        rows = list(run(observe, jobs))
+        observe_seconds = time.perf_counter() - start
+    result = dict(study=args.family, profile=args.profile, roles={role: products[role][-1] for role in roles},
+                  observations=rows, jobs=workers, preparation_wall_seconds=prepare_seconds,
+                  observation_wall_seconds=observe_seconds)
     if args.image_map:
         from images import compare
         result["compiler_images"] = compare({role: sdk(role, args, toolchain)[0] for role in ("before", "after")})
     return result
 
 
+def case_key(value):
+    name, size = value.split(":")
+    return name, int(size)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("family", choices=("names", "disposal", "traversal"))
     p.add_argument("--profile", choices=("bounded", "original"), default="bounded")
+    p.add_argument("--jobs", type=int, help="independent workers; bounded uses up to four physical cores, original uses one")
+    p.add_argument("--role", choices=tuple(REVISIONS), help="measure one real issuer")
+    p.add_argument("--case", type=case_key, help="one recorded operation and size, such as repeated:64, fan:16 or export:16")
+    p.add_argument("--breakdown", action="store_true", help="also time the direct selected programs and no-work Callgrind starts")
     p.add_argument("--cohorts", choices=("historical", "shipping"), nargs="+", default=["historical", "shipping"])
     p.add_argument("--repo", type=Path, default=ROOT)
     p.add_argument("--cache", type=Path, default=ROOT / ".research-cache/benchmarks/core-methods")

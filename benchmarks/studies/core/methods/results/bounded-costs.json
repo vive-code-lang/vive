@@ -1,0 +1,45 @@
+{
+  "host": "Xeon Platinum 8573C",
+  "studies": {
+    "names": {
+      "serial_wall_seconds": 19.199790224432945,
+      "parallel_wall_seconds": 6.347059863619506,
+      "physical_workers": 4,
+      "preparation_seconds": 1.6415840340778232,
+      "export_abi_verification_seconds": 0.2515111714601517,
+      "counted_process_seconds": 17.27422553766519,
+      "no_work_tool_overhead_seconds": 13.013708528131247,
+      "unprofiled_selected_process_seconds": 0.04776789341121912,
+      "single_role_seconds": 2.2532305996865034,
+      "counts": 8,
+      "sequential_full_counters": 128
+    },
+    "disposal": {
+      "serial_wall_seconds": 12.118869449011981,
+      "parallel_wall_seconds": 3.29267146717757,
+      "physical_workers": 4,
+      "preparation_seconds": 1.3267568536102772,
+      "export_abi_verification_seconds": 0.2460712008178234,
+      "counted_process_seconds": 10.528579998761415,
+      "no_work_tool_overhead_seconds": 9.202394388616085,
+      "unprofiled_selected_process_seconds": 0.028842116706073284,
+      "single_role_seconds": 3.049194480292499,
+      "counts": 4,
+      "sequential_full_counters": 24
+    },
+    "traversal": {
+      "serial_wall_seconds": 18.634420849382877,
+      "parallel_wall_seconds": 6.074391463771462,
+      "physical_workers": 4,
+      "preparation_seconds": 1.5700066592544317,
+      "export_abi_verification_seconds": 0.2464698040857911,
+      "counted_process_seconds": 16.78554328996688,
+      "no_work_tool_overhead_seconds": 13.50425839331001,
+      "unprofiled_selected_process_seconds": 0.046306829899549484,
+      "single_role_seconds": 2.0439691161736846,
+      "counts": 8,
+      "sequential_full_counters": 76
+    }
+  },
+  "scope": "Clean normal serial and parallel CLI runs. Separate direct and no-work process launches use the identical prepared executable and environment. All full serial counters follow the original producer order."
+}
