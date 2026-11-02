@@ -1,0 +1,206 @@
+[
+  {
+    "id": "stdlib-vector-extend-within-instructions",
+    "components": [
+      "stdlib"
+    ],
+    "source": "462e9907155407a0828016bda2a0b975daa15cf3:core/bench/vector-extend-within/results/instructions.tsv",
+    "title": "Original word and owner Vec extension callers",
+    "metrics": [
+      "guest instructions",
+      "marked operation instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "core/bench/vector-extend-within/results/instructions.tsv",
+      "benchmarks/studies/stdlib/sequence_regions/sources.json",
+      "benchmarks/studies/stdlib/sequence_regions/results/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Each actual language or source treatment runs a complete collection call and an independently marked extension operation. The original compiler, source, functional digest and whole-call edge are recorded. The default selects 4,096-resident input and --all executes the full original edition.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18 and Rust 1.88.0",
+      "Lean 4.19.0 lake",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sequence_regions/replay.py",
+        "extend-within"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scalar-vector-hybrid-instructions",
+    "components": [
+      "stdlib"
+    ],
+    "source": "ac634168376b017eda8e866065b0c9d6532ca2b5:core/bench/scalar-extend/results/hybrid-instructions.tsv",
+    "title": "Original hybrid scalar word-vector extension",
+    "metrics": [
+      "guest instructions",
+      "marked operation instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "core/bench/scalar-extend/results/hybrid-instructions.tsv",
+      "benchmarks/studies/stdlib/sequence_regions/sources.json",
+      "benchmarks/studies/stdlib/sequence_regions/results/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Each actual language or source treatment runs a complete collection call and an independently marked extension operation. The original compiler, source, functional digest and whole-call edge are recorded. The default selects 4,096-resident input and --all executes the full original edition.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18 and Rust 1.88.0",
+      "Lean 4.19.0 lake",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sequence_regions/replay.py",
+        "scalar-hybrid"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-scalar-vector-release-instructions",
+    "components": [
+      "stdlib"
+    ],
+    "source": "ac634168376b017eda8e866065b0c9d6532ca2b5:core/bench/scalar-extend/results/release-instructions.tsv",
+    "title": "Installed scalar word-vector extension and matched C++ growth control",
+    "metrics": [
+      "guest instructions",
+      "marked operation instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "core/bench/scalar-extend/results/release-instructions.tsv",
+      "benchmarks/studies/stdlib/sequence_regions/sources.json",
+      "benchmarks/studies/stdlib/sequence_regions/results/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Each actual language or source treatment runs a complete collection call and an independently marked extension operation. The original compiler, source, functional digest and whole-call edge are recorded. The default selects 4,096-resident input and --all executes the full original edition.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18 and Rust 1.88.0",
+      "Lean 4.19.0 lake",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sequence_regions/replay.py",
+        "scalar-release"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-sequence-resize-generic-instructions",
+    "components": [
+      "stdlib"
+    ],
+    "source": "c1c8c8b289582a3de2f7e0af803fa390a6e9f369:core/bench/sequence-resize/results/generic-instructions.tsv",
+    "title": "Original generic Vec and deque resize lifecycles",
+    "metrics": [
+      "guest instructions",
+      "marked operation instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "core/bench/sequence-resize/results/generic-instructions.tsv",
+      "benchmarks/studies/stdlib/sequence_regions/sources.json",
+      "benchmarks/studies/stdlib/sequence_regions/results/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Each actual language or source treatment runs a complete collection call and an independently marked resize operation. The original compiler, source, functional digest and whole-call edge are recorded. The default selects 4,096-resident input and --all executes the full original edition.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18 and Rust 1.88.0",
+      "Lean 4.19.0 lake",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sequence_regions/replay.py",
+        "resize-generic"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-sequence-resize-owning-instructions",
+    "components": [
+      "stdlib"
+    ],
+    "source": "462e9907155407a0828016bda2a0b975daa15cf3:core/bench/sequence-resize/results/generic-instructions.tsv",
+    "title": "Corrected two-word owning Vec and deque resize controls",
+    "metrics": [
+      "guest instructions",
+      "marked operation instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "core/bench/sequence-resize/results/generic-instructions.tsv",
+      "benchmarks/studies/stdlib/sequence_regions/sources.json",
+      "benchmarks/studies/stdlib/sequence_regions/results/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Each actual language or source treatment runs a complete collection call and an independently marked resize operation. The original compiler, source, functional digest and whole-call edge are recorded. The default selects 4,096-resident input and --all executes the full original edition.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18 and Rust 1.88.0",
+      "Lean 4.19.0 lake",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sequence_regions/replay.py",
+        "resize-owners"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-sequence-resize-word-instructions",
+    "components": [
+      "stdlib"
+    ],
+    "source": "462e9907155407a0828016bda2a0b975daa15cf3:core/bench/sequence-resize/results/word-instructions.tsv",
+    "title": "Direct repeated-word Vec and deque resize lifecycles",
+    "metrics": [
+      "guest instructions",
+      "marked operation instructions",
+      "inclusive caller edge"
+    ],
+    "evidence": [
+      "core/bench/sequence-resize/results/word-instructions.tsv",
+      "benchmarks/studies/stdlib/sequence_regions/sources.json",
+      "benchmarks/studies/stdlib/sequence_regions/results/qualification-linux.json"
+    ],
+    "cases": [],
+    "scope": "Each actual language or source treatment runs a complete collection call and an independently marked resize operation. The original compiler, source, functional digest and whole-call edge are recorded. The default selects 4,096-resident input and --all executes the full original edition.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18 and Rust 1.88.0",
+      "Lean 4.19.0 lake",
+      "Valgrind Callgrind"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sequence_regions/replay.py",
+        "resize-words"
+      ]
+    }
+  }
+]

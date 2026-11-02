@@ -1,0 +1,158 @@
+{
+  "host": "Intel Xeon Platinum 8573C, Linux x86-64",
+  "compiler_profiles": [
+    "Clang/Clang++ 18.1.3",
+    "Rust 1.88.0",
+    "Lean 4.19.0"
+  ],
+  "six_original_git_editions": 6,
+  "primary_source_issued_fields": 1032,
+  "four_archived_program_sets_reopened_fields": 812,
+  "repeated_word_fields_in_corrected_owner_table": 192,
+  "supplemental_earlier_within_fields": 140,
+  "editions": {
+    "extend-within": {
+      "selector": "stdlib-vector-extend-within-instructions",
+      "normal_bounded_elapsed_ns": 3065982721,
+      "bounded": {
+        "original_values_observed": 14,
+        "whole_matches": 7,
+        "region_matches": 7,
+        "matched_inclusive_edges": 7
+      },
+      "source-built": {
+        "original_values_observed": 140,
+        "whole_matches": 70,
+        "region_matches": 70,
+        "matched_inclusive_edges": 70
+      },
+      "supplied": {
+        "original_values_observed": 140,
+        "whole_matches": 70,
+        "region_matches": 70,
+        "matched_inclusive_edges": 70
+      }
+    },
+    "resize-generic": {
+      "selector": "stdlib-sequence-resize-generic-instructions",
+      "normal_bounded_elapsed_ns": 2704892645,
+      "bounded": {
+        "original_values_observed": 12,
+        "whole_matches": 6,
+        "region_matches": 6,
+        "matched_inclusive_edges": 6
+      },
+      "source-built": {
+        "original_values_observed": 384,
+        "whole_matches": 192,
+        "region_matches": 192,
+        "matched_inclusive_edges": 192
+      },
+      "supplied": {
+        "original_values_observed": 384,
+        "whole_matches": 192,
+        "region_matches": 192,
+        "matched_inclusive_edges": 192
+      }
+    },
+    "resize-owners": {
+      "selector": "stdlib-sequence-resize-owning-instructions",
+      "normal_bounded_elapsed_ns": 1461190272,
+      "bounded": {
+        "original_values_observed": 6,
+        "whole_matches": 3,
+        "region_matches": 3,
+        "matched_inclusive_edges": 3
+      },
+      "source-built": {
+        "original_values_observed": 192,
+        "whole_matches": 96,
+        "region_matches": 96,
+        "matched_inclusive_edges": 96
+      },
+      "supplied": {
+        "original_values_observed": 192,
+        "whole_matches": 96,
+        "region_matches": 96,
+        "matched_inclusive_edges": 96
+      }
+    },
+    "resize-words": {
+      "selector": "stdlib-sequence-resize-word-instructions",
+      "normal_bounded_elapsed_ns": 1371604178,
+      "bounded": {
+        "original_values_observed": 6,
+        "whole_matches": 3,
+        "region_matches": 3,
+        "matched_inclusive_edges": 3
+      },
+      "source-built": {
+        "original_values_observed": 96,
+        "whole_matches": 48,
+        "region_matches": 48,
+        "matched_inclusive_edges": 48
+      },
+      "supplied": {
+        "original_values_observed": 96,
+        "whole_matches": 48,
+        "region_matches": 48,
+        "matched_inclusive_edges": 48
+      }
+    },
+    "scalar-hybrid": {
+      "selector": "stdlib-scalar-vector-hybrid-instructions",
+      "normal_bounded_elapsed_ns": 2075102668,
+      "bounded": {
+        "original_values_observed": 10,
+        "whole_matches": 5,
+        "region_matches": 5,
+        "matched_inclusive_edges": 5
+      },
+      "source-built": {
+        "original_values_observed": 100,
+        "whole_matches": 50,
+        "region_matches": 50,
+        "matched_inclusive_edges": 50
+      }
+    },
+    "scalar-release": {
+      "selector": "stdlib-scalar-vector-release-instructions",
+      "normal_bounded_elapsed_ns": 2551313315,
+      "bounded": {
+        "original_values_observed": 12,
+        "whole_matches": 6,
+        "region_matches": 6,
+        "matched_inclusive_edges": 6
+      },
+      "source-built": {
+        "original_values_observed": 120,
+        "whole_matches": 60,
+        "region_matches": 60,
+        "matched_inclusive_edges": 60
+      }
+    },
+    "extend-within-first": {
+      "selector": "stdlib-vector-extend-within-instructions",
+      "normal_bounded_elapsed_ns": 3043876194,
+      "bounded": {
+        "original_values_observed": 14,
+        "whole_matches": 7,
+        "region_matches": 7,
+        "matched_inclusive_edges": 7
+      },
+      "source-built": {
+        "original_values_observed": 140,
+        "whole_matches": 70,
+        "region_matches": 70,
+        "matched_inclusive_edges": 70
+      },
+      "supplied": {
+        "original_values_observed": 140,
+        "whole_matches": 70,
+        "region_matches": 70,
+        "matched_inclusive_edges": 70
+      }
+    }
+  },
+  "scope": "Each whole checked or independent language export and its independently toggled inner operation use the original caller, complete digest and marked worker. The enclosing call edge equals the independently observed region for every input. The earlier word/owner source is a separate original execution. The corrected generic resize publication reuses its earlier word rows."
+}
