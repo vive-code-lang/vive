@@ -9,18 +9,19 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 
 HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
+import packed_r20
+
 ROOT=HERE.parents[3]
 PARENT="d55f078423b121121dad9055ffafced5c793c565"
 EXPANDED="d0dc43a132237f5e4e5fdbc09028576dcf06d705"
 FINAL="2aac4550ca338d91d7e4d24c40473aa6f55547e5"
 SNAPSHOT="c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
 COHORT="2850ab0bd2615e3a9698b2d3042686fa9da6ba8e"
-FLAGS=["--disable-everything","--disable-autodetect","--disable-doc","--disable-debug","--disable-ffplay",
-       "--disable-ffprobe","--enable-ffmpeg","--enable-protocol=file,pipe","--enable-demuxer=rawvideo",
-       "--enable-decoder=rawvideo","--enable-encoder=rawvideo","--enable-muxer=rawvideo",
-       "--enable-filter=extractplanes,alphaextract,buffer,buffersink,scale,format,null"]
+FLAGS=packed_r20.FLAGS
 
 
 def stage(path):
@@ -30,6 +31,7 @@ def stage(path):
     row=subprocess.check_output(["git","-C",ROOT,"show",f"{SNAPSHOT}:core/bench/packed-lanes/packed-row.vive"],text=True)
     original=row.replace("import ../../std/byte_ranges.vive","import ../../../../core/std/byte_ranges.vive")
     (path/"alternate-map.vive").write_text(original)
+    packed_r20.stage(ROOT,path/"r20",SNAPSHOT)
 
 
 def command(argv,cwd=None):
@@ -58,14 +60,6 @@ def emit(issuer,source,name,out):
         subprocess.run([issuer/".lake/build/bin/nativeC","export",source,name,"vive_"+name],stdout=stream,check=True)
 
 
-def scalar_control(original):
-    # Recover the generic checked loops from the retained alternate row. The historical shipping source has its own receipt.
-    start=original.index("private proc select_byte")
-    proc=original.index("proc extract_packed")
-    generic=original.index("generic: mul src component unit")
-    return original[:start]+original[proc:original.index("\n",proc)+1]+"  locals src:word dst:word i:word value:word\n  "+original[generic+len("generic: "):]
-
-
 def hints(code,options):
     needle="for (size_t i = 0; i < last; ++i) out[i] = lane[i *"
     if code.count(needle)!=3:
@@ -89,61 +83,61 @@ def qualify_row(cc,directory):
     return {"full_rows":1,"short_input_prefix":1,"short_output_prefix":1}
 
 
-def link_products(build,link,libfilter,row,driver,dest):
+def link_products(build,link,row,driver,checker,dest):
     dest.mkdir(parents=True,exist_ok=True)
     argv=list(link)
-    lib=next(i for i,a in enumerate(argv) if a in ("-lavfilter","libavfilter/libavfilter.a"))
     if row is not None:
-        argv[lib:lib+1]=[str(libfilter),str(row)]
+        if "-lvive_extractplanes" not in argv:
+            raise ValueError("configured R20 FFmpeg link omitted the checked ExtractPlanes archive")
+        argv=[str(row) if arg=="-lvive_extractplanes" else arg for arg in argv]
     command(output_name(argv.copy(),dest/"ffmpeg"),build)
     resident=[a for a in argv if not (a.startswith("fftools/") and a.endswith(".o"))]
     resident.insert(1,str(driver))
-    command(output_name(resident,dest/"resident"),build)
+    command(output_name(resident.copy(),dest/"resident"),build)
+    resident[resident.index(str(driver))]=str(checker)
+    command(output_name(resident,dest/"qualify-resident"),build)
     return {"ffmpeg":sizes(dest/"ffmpeg"),"resident":sizes(dest/"resident")}
 
 
 def build(a):
-    cache=a.cache;source=a.ffmpeg_source;build=cache/"native-build"
+    cache=a.cache;source=a.ffmpeg_source;build=cache/"stock-r20"
     build.mkdir(parents=True,exist_ok=True)
     if not (build/"ffmpeg").is_file():
-        command([source/"configure","--cc="+a.cc,*FLAGS],build)
+        command([source/"configure",*FLAGS,"--cc="+a.cc],build)
         command(["make",f"-j{a.jobs}","ffmpeg"],build)
-    if not (a.sources/"alternate-map.vive").is_file():
+    if not (a.sources/"r20").is_dir():
         stage(a.sources)
     native=cache/"native";native.mkdir(exist_ok=True)
     link=make_line(build,"ffmpeg_g","libavfilter/libavfilter.a"," -o ffmpeg_g ")
-    driver=cache/"resident.o"
-    command([a.cc,"-std=c11","-O2","-I",build,"-I",source,"-c",HERE/"packed_resident.c","-o",driver])
-    native_sizes=link_products(build,link,None,None,driver,native)
-    patched=cache/"registration";(patched/"libavfilter").mkdir(parents=True,exist_ok=True)
-    filter_source=patched/"libavfilter/vf_extractplanes.c"
-    shutil.copyfile(source/"libavfilter/vf_extractplanes.c",filter_source)
-    command(["patch","-s","-p1","-i",HERE/"controls/extractplanes.patch"],patched)
-    original="libavfilter/vf_extractplanes.o"
-    compile_row=make_line(build,original,"src/libavfilter/vf_extractplanes.c"," -o "+original+" ")
-    # The FFmpeg makefile can use an absolute or src-relative source argument.
-    input_no=next(i for i,v in enumerate(compile_row) if v.endswith("/vf_extractplanes.c"))
-    compile_row[input_no]=str(filter_source)
-    if "-MF" in compile_row:
-        compile_row[compile_row.index("-MF")+1]=str(patched/"vf_extractplanes.d")
-    compile_row.insert(1,"-I"+str(source/"libavfilter"))
-    filter_obj=patched/"vf_extractplanes.o"
-    command(output_name(compile_row,filter_obj),build)
-    filter_lib=patched/"libavfilter.a"
-    shutil.copyfile(build/"libavfilter/libavfilter.a",filter_lib)
-    command(["ar","rcs",filter_lib,filter_obj])
+    original_source=a.sources/"r20"
+    port_source=original_source/"ports/ffmpeg/avfilter/extractplanes"
+    driver=cache/"resident.o";checker=cache/"qualify-resident.o"
+    for unit, destination in ((port_source/"resident.c",driver),(HERE/"packed_resident.c",checker)):
+        command([a.cc,"-std=c11","-O2","-I",build,"-I",source,"-c",unit,"-o",destination])
+    native_sizes=link_products(build,link,None,driver,checker,native)
+    original_archive=packed_r20.provider(original_source,a.provider_core,a.cc,cache/"r20-provider")
+    checked_source=cache/"checked-source"
+    checked=cache/"checked-r20";checked.mkdir(exist_ok=True)
+    if not (checked_source/"configure").is_file():
+        shutil.copytree(source,checked_source,symlinks=True)
+        command(["git","apply",port_source/"ffmpeg.patch"],checked_source)
+    if not (checked/"ffmpeg").is_file():
+        command([checked_source/"configure",*FLAGS,"--cc="+a.cc,"--enable-libvive-extractplanes",
+                 "--extra-cflags=-I"+str(original_archive.parent),
+                 "--extra-ldflags=-L"+str(original_archive.parent)],checked)
+        command(["make",f"-j{a.jobs}","ffmpeg"],checked)
+    checked_link=make_line(checked,"ffmpeg_g","libavfilter/libavfilter.a"," -o ffmpeg_g ")
 
     layout=cache/"source-layout"
     port=layout/"ports/ffmpeg/avfilter/extractplanes";port.mkdir(parents=True,exist_ok=True)
     (layout/"core").mkdir(exist_ok=True)
     std=layout/"core/std"
-    if not std.exists():std.symlink_to(a.parent/"std",target_is_directory=True)
+    if not std.exists():std.symlink_to(original_source/"core/std",target_is_directory=True)
     alt=port/"rows.vive";alt.write_bytes((a.sources/"alternate-map.vive").read_bytes())
-    shipping=port/"scalar.vive";shipping.write_text(scalar_control(alt.read_text()))
+    shipping=port/"shipping.vive";shutil.copyfile(port_source/"rows.vive",shipping)
     emitted=cache/"emitted";emitted.mkdir(exist_ok=True)
     issuers={"base":a.parent,"expanded":a.expanded,"final":a.final}
     for key,issuer in issuers.items():emit(issuer,alt,"extract_packed",emitted/(key+".c"))
-    emit(a.parent,alt,"extract_planar",emitted/"planar.c")
     emit(a.parent,shipping,"extract_packed",emitted/"shipping-base.c")
     emit(a.final,shipping,"extract_packed",emitted/"shipping-final.c")
     expanded=(emitted/"expanded.c").read_text()
@@ -159,18 +153,18 @@ def build(a):
                 roles+=["unroll","interleave","vectorize","unroll-interleave","shipping-base","shipping-final"]
             for role in roles:
                 directory=cache/"sizes"/Path(cc).name/option[1:]/role;directory.mkdir(parents=True,exist_ok=True)
-                packed=directory/"extract_packed.o";planar=directory/"extract_planar.o"
+                packed=directory/"extract_packed.o"
                 opts=[cc,"-std=c11","-fPIC",option,"-I",a.parent/"runtime","-c"]
                 row_c=directory/"extract_packed.c"
                 shutil.copyfile(emitted/(role+".c"),row_c)
                 command([*opts,row_c,"-o",packed])
-                command([*opts,emitted/"planar.c","-o",planar])
-                archive=directory/"libvive_extractplanes.a";command(["ar","rcs",archive,packed,planar])
+                archive=directory/"libvive_extractplanes.a";shutil.copyfile(original_archive,archive)
+                command(["ar","rcs",archive,packed])
                 result={"row_object":sizes(packed),"row_archive_bytes":archive.stat().st_size,
                         "emitted_c_bytes":(emitted/(role+".c")).stat().st_size}
                 result["row_checks"]=qualify_row(cc,directory)
                 if role in ("base","expanded","final","compact","shipping-base","shipping-final"):
-                    result.update(link_products(build,link,filter_lib,archive,driver,directory))
+                    result.update(link_products(checked,checked_link,archive,driver,checker,directory))
                 compiled[f"{Path(cc).name}/{option}/{role}"]=result
     for name,role in (("base","base"),("selected","expanded"),("compact","compact"),
                       ("shipping-base","shipping-base"),("shipping-final","shipping-final")):
@@ -193,9 +187,9 @@ def build(a):
         "generated_C":(emitted/"shipping-base.c").read_bytes()==(emitted/"shipping-final.c").read_bytes(),
         **{n:(folder/"shipping-base"/n).read_bytes()==(folder/"shipping-final"/n).read_bytes()
            for n in ("extract_packed.o","libvive_extractplanes.a","ffmpeg","resident")}}
-    (cache/"products.json").write_text(json.dumps({"source_revisions":{"parent":PARENT,"expanded":EXPANDED,"final":FINAL},
-        "ffmpeg":"239f2c733de417201d7ad3b3b8b0d9b63285b2b1","port":"public n8.1.1 graph with a reconstructed row registration",
-        "alternate_bytes":alt.stat().st_size,"scalar_control_source":"retained generic body of alternate-map",
+    (cache/"products.json").write_text(json.dumps({"source_revisions":{"parent":PARENT,"expanded":EXPANDED,"final":FINAL,"registered":packed_r20.R20,"alternate":packed_r20.ALTERNATE},
+        "ffmpeg":"239f2c733de417201d7ad3b3b8b0d9b63285b2b1","port":"original 918b registration and resident loop on n8.1.1, with three-output RGB graph selection",
+        "alternate_bytes":alt.stat().st_size,"scalar_control_source":"918b011b:ports/ffmpeg/avfilter/extractplanes/rows.vive",
         "clang":subprocess.check_output([a.cc,"--version"],text=True).splitlines()[0],
         "gcc":subprocess.check_output([a.gcc,"--version"],text=True).splitlines()[0],
         "configure":FLAGS,"native":native_sizes,"controls":compiled,"equal_products":equality},indent=2)+"\n")
@@ -227,7 +221,7 @@ def main():
     p.add_argument("--cache",type=Path,default=Path(os.environ.get("VIVE_VIDEO_PACKED","/tmp/vive-video-products/packed")))
     p.add_argument("--output",type=Path)
     p.add_argument("--ffmpeg-source",type=Path)
-    for role in ("parent","expanded","final"):
+    for role in ("parent","expanded","final","provider-core"):
         p.add_argument("--"+role,type=Path,help="matching historical Core source/runtime and nativeC build")
     p.add_argument("--cc",default="clang")
     p.add_argument("--gcc",default="gcc")
@@ -239,7 +233,7 @@ def main():
         else:print(data,end="")
         return
     if a.mode=="stage":stage(a.sources);return
-    for name in ("cache","ffmpeg_source","parent","expanded","final"):
+    for name in ("cache","ffmpeg_source","parent","expanded","final","provider_core"):
         value=getattr(a,name)
         if value is None:p.error("build requires --"+name.replace("_","-"))
         setattr(a,name,value.resolve())

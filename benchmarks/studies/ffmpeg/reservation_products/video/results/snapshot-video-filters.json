@@ -1,0 +1,121 @@
+{
+  "stack": {
+    "public": {
+      "seeds": [
+        8911,
+        31891
+      ],
+      "shapes": 12,
+      "arms": [
+        "stock",
+        "previous",
+        "before",
+        "after"
+      ],
+      "groups": 192,
+      "rejected": 0,
+      "child_samples": 768,
+      "marked_profiles": 48,
+      "actual_graph_cpu_ns": 1870803000,
+      "actual_graph_wall_ns": 1873860569
+    },
+    "original": {
+      "seeds": [
+        8911,
+        31891
+      ],
+      "shapes": 12,
+      "arms": [
+        "stock",
+        "component",
+        "rectangular",
+        "envelope",
+        "vive"
+      ],
+      "groups": 192,
+      "rejected": 2,
+      "child_samples": 970,
+      "marked_profiles": 60,
+      "actual_graph_cpu_ns": 2318465200,
+      "actual_graph_wall_ns": 2322213464
+    }
+  },
+  "tile": {
+    "public": {
+      "seeds": [
+        8911,
+        31891
+      ],
+      "shapes": 6,
+      "arms": [
+        "stock",
+        "previous",
+        "before",
+        "after"
+      ],
+      "groups": 96,
+      "rejected": 0,
+      "child_samples": 384,
+      "marked_profiles": 24,
+      "actual_graph_cpu_ns": 119389600,
+      "actual_graph_wall_ns": 120718387
+    },
+    "original": {
+      "seeds": [
+        8911,
+        31891
+      ],
+      "shapes": 6,
+      "arms": [
+        "stock",
+        "frame",
+        "access"
+      ],
+      "groups": 96,
+      "rejected": 2,
+      "child_samples": 294,
+      "marked_profiles": 18,
+      "actual_graph_cpu_ns": 91700600,
+      "actual_graph_wall_ns": 92206835
+    }
+  },
+  "untile": {
+    "public": {
+      "seeds": [
+        8911,
+        31891
+      ],
+      "shapes": 8,
+      "arms": [
+        "stock",
+        "previous",
+        "before",
+        "after"
+      ],
+      "groups": 128,
+      "rejected": 2,
+      "child_samples": 520,
+      "marked_profiles": 32,
+      "actual_graph_cpu_ns": 26375200,
+      "actual_graph_wall_ns": 27073700
+    },
+    "original": {
+      "seeds": [
+        8911,
+        31891
+      ],
+      "shapes": 8,
+      "arms": [
+        "stock",
+        "selected",
+        "cached"
+      ],
+      "groups": 128,
+      "rejected": 0,
+      "child_samples": 384,
+      "marked_profiles": 24,
+      "actual_graph_cpu_ns": 19777000,
+      "actual_graph_wall_ns": 20212692
+    }
+  }
+}

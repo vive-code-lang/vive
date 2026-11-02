@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2013 Paul B Mahol
+import ../../../../core/std/strided_disjoint.vive
+
+resource PlaneFrame address:word
+private foreign trusted nounwind proc state c ff_vive_extract_status in job:word i:word code?:word ok = code err =
+private foreign trusted nounwind proc backward c ff_vive_extract_backward in job:word code:word ok = err =
+private foreign trusted nounwind proc take c ff_vive_extract_take in job:word raw?:word code?:word ok = raw code err =
+private foreign trusted nounwind proc ack c ff_vive_extract_ack in job:word set?:word code?:word pts?:word ok = set code pts err =
+private foreign trusted nounwind proc forward_status c ff_vive_extract_forward_status in job:word i:word code:word pts:word ok = err =
+private foreign trusted nounwind proc wanted c ff_vive_extract_wanted in job:word i:word yes?:word ok = yes err =
+private foreign trusted nounwind proc request c ff_vive_extract_request in job:word ok = err =
+private foreign trusted nounwind proc allocate c ff_vive_extract_new in job:word index:word raw?:word ok = raw err =
+private foreign trusted nounwind proc properties c ff_vive_extract_properties in dst:word source:word code?:word ok = code err =
+private foreign trusted nounwind proc alpha_range c ff_vive_extract_range in dst:word ok = err =
+private foreign trusted nounwind proc layout c ff_vive_extract_project in job:word index:word plane?:word height?:word packed?:word components?:word ok = plane height packed components err =
+private foreign trusted nounwind proc view c ff_vive_extract_view in job:word index:word low?:word width?:word rows?:word pitch?:word ok = low width rows pitch err =
+private foreign trusted nounwind proc packed_row c ff_vive_extract_copy_packed in job:word i:word plane:word y:word ok = err =
+private foreign trusted nounwind proc planar_row c ff_vive_extract_copy_planar in job:word i:word plane:word y:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_extract_free in raw:word ok = err =
+private foreign trusted nounwind proc publish c ff_vive_extract_send in job:word i:word raw:word code?:word ok = code err =
+
+private proc destroy in frame:PlaneFrame ok - err -
+  locals raw:word
+  unpack frame raw
+  call release raw -> done done
+done: return ok
+end
+
+private proc send in frame:PlaneFrame job:word i:word code?:word ok job i code err job i
+  locals raw:word
+  unpack frame raw
+  call publish job i raw code ?
+  return ok
+end
+
+# A compact, read-only source may have overlapping rows. Its occupied range
+# is then contiguous. Previous output rows remain live in their native FIFOs.
+private proc separate in job:word dst:word other:word ok = err =
+  locals a?:word aw?:word an?:word ap?:word b?:word bw?:word bn?:word bp?:word kind?:word tail:word
+  call view job dst a aw an ap ?
+  call view job other b bw bn bp ?
+  eq bw 0 -> done span
+span: lt bp bw -> compact regular
+compact: sub tail bn 1
+  mul tail tail bp
+  add bw bw tail
+  set bn 1
+regular: call byte_rows_relation a aw an ap b bw bn bp kind ?
+  lt kind 2 ?
+done: return ok
+end
+
+private proc produce in job:word source:word i:word nomem:word invalid:word code?:word ok = code err =
+  locals dst?:word raw:word frame:PlaneFrame plane?:word height?:word packed?:word components?:word channel:word ret?:word limit:word j:word y:word
+  call allocate job i dst else exhausted
+  set raw dst
+  pack frame raw
+  call properties dst source ret else bad_view
+  eq ret 0 else bad_properties
+  call layout job i plane height packed components else bad_view
+  eq plane 3 -> alpha check
+alpha: call alpha_range dst else bad_view
+check: add limit i 4
+  set j 0
+loop: lt j limit else pixels
+  call separate job limit j else bad_view
+  add j j 1
+  jump loop
+pixels: set y 0
+  eq packed 0 -> planar select_channel
+# YA stores luma and alpha in two consecutive sample slots. The AVOption
+# still calls alpha plane 3 for full-range metadata and output-pad ordering.
+select_channel: set channel plane
+  eq plane 3 -> opacity packed_pixels
+opacity: select.eq channel components 2 1 plane
+  jump packed_pixels
+planar: lt y height else sent
+  call planar_row job i plane y else bad_view
+  add y y 1
+  jump planar
+packed_pixels: lt y height else sent
+  call packed_row job i channel y else bad_view
+  add y y 1
+  jump packed_pixels
+sent: call send frame job i code ?
+  return ok
+bad_properties: set code ret
+  jump discard
+bad_view: set code invalid
+discard: call destroy frame -> done done
+exhausted: set code nomem
+done: return ok
+end
+
+proc extract_activate in job:word outputs:word nomem:word invalid:word idle:word result?:word ok = result err =
+  locals i:word code?:word raw?:word count?:word has?:word pts?:word want?:word ret?:word token:word input:PlaneFrame negative:word
+  set i 0
+back: lt i outputs else consume
+  call state job i code ?
+  eq code 0 else upstream
+  drop code
+  add i i 1
+  jump back
+upstream: call backward job code ?
+  jump success
+consume: call take job raw count ?
+  shr negative count 63
+  eq negative 0 else failed_take
+  eq count 0 -> acknowledge received
+received: set token raw
+  pack input token
+  set i 0
+outlet: lt i outputs else consumed
+  call state job i code else invalid_release
+  eq code 0 -> active next_output
+active: call produce job raw i nomem invalid ret else invalid_release
+  shr negative ret 63
+  eq negative 0 else drop_failed
+  drop ret
+next_output: drop code
+  add i i 1
+  jump outlet
+drop_failed: set result ret
+  jump release_error
+invalid_release: set result invalid
+release_error: call destroy input -> finish finish
+consumed: call destroy input -> acknowledge acknowledge
+acknowledge: call ack job has code pts ?
+  eq has 0 -> demand forward
+forward: set i 0
+statuses: lt i outputs else success
+  call state job i ret ?
+  eq ret 0 -> set_status next_status
+set_status: call forward_status job i code pts ?
+next_status: drop ret
+  add i i 1
+  jump statuses
+demand: set i 0
+want: lt i outputs else pending
+  call wanted job i want ?
+  eq want 0 else pull
+  drop want
+  add i i 1
+  jump want
+pull: call request job ?
+success: set result 0
+  return ok
+failed_take: set result count
+  return ok
+pending: set result idle
+finish: return ok
+end

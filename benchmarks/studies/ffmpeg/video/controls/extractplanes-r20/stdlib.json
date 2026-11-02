@@ -1,0 +1,14 @@
+{
+  "2acadc8afec46f5652308fcd0ba526beaf5a7028": [
+    "core/std/strided_disjoint.vive",
+    "core/std/byte_copy.vive"
+  ],
+  "d55f078423b121121dad9055ffafced5c793c565": [
+    "core/std/strided_range.vive",
+    "core/std/byte_ranges.vive",
+    "core/std/byte_io.vive"
+  ],
+  "1272d69792b7dc4f387d8b3349351f36af80b697": [
+    "ports/ffmpeg/avutil/local_exports.py"
+  ]
+}

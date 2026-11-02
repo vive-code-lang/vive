@@ -27,11 +27,12 @@ def call(argv, cwd=None):
     subprocess.run(argv, cwd=cwd, check=True)
 
 
-def base(args,expanded=False):
-    directory = args.cache / ('historical/video-expanded-base' if expanded else 'historical/video-base')
+def base(args,expanded=False,extra_flags=(),profile=None):
+    name='video-'+profile+'-base' if extra_flags else 'video-expanded-base' if expanded else 'video-base'
+    directory=args.cache/'historical'/name
     directory.mkdir(parents=True, exist_ok=True)
     source = args.tools.get('ffmpeg-source', directory / 'source')
-    build = args.tools.get('ffmpeg-extra-build' if expanded else 'ffmpeg-build', directory / 'build')
+    build = directory/'build' if extra_flags else args.tools.get('ffmpeg-extra-build' if expanded else 'ffmpeg-build', directory/'build')
     with (directory / 'build.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not (source / 'configure').is_file():
@@ -40,7 +41,7 @@ def base(args,expanded=False):
         if not (build / 'ffmpeg').is_file():
             build.mkdir(parents=True, exist_ok=True)
             extra=['--enable-decoder=dnxhd,v210,v210x,vp6,vp6f,vp6a,vp9','--enable-encoder=dnxhd,v210','--enable-demuxer=dnxhd,v210,v210x,avi,flv,ea','--enable-muxer=dnxhd,avi','--enable-parser=dnxhd,prores,vp9'] if expanded else []
-            call([source / 'configure','--cc='+args.cc,*FLAGS,*extra],build)
+            call([source / 'configure','--cc='+args.cc,*FLAGS,*extra,*extra_flags],build)
             call(['make',f'-j{args.jobs}','ffmpeg'],build)
     return source,build
 
@@ -73,8 +74,8 @@ def compile_unit(build,source,name,unit,output,includes,defines=(),library='liba
     argv[next(i for i,a in enumerate(argv) if a.endswith('/'+library+'/'+name+'.c'))]=str(unit)
     argv[1:1]=['-I'+str(source/library),*['-I'+str(x) for x in includes],
                *['-D'+(x if '=' in x else x+'=1') for x in defines]]
-    if name=='dnxhdenc' and 'CONFIG_LIBVIVE_DNXHD' in defines:
-        argv[1:1]=['-include',str(unit.parent/'dnxhddata.h')]
+    if 'CONFIG_LIBVIVE_DNXHD' in defines and (name=='dnxhdenc' or library=='libavformat'):
+        argv[1:1]=['-I'+str(source/'libavcodec'),'-include',str(includes[0]/'dnxhddata.h')]
     for flag,path in [('-o',output),('-MT',output),('-MF',output.with_suffix('.d'))]:
         if flag in argv:argv[argv.index(flag)+1]=str(path)
     call(argv,build)
@@ -99,7 +100,7 @@ def apply(overlay,patch,targets,headers=(),format_targets=()):
 
 
 def build(study,args):
-    upstream,compiled=base(args,study.manifest.get('expanded_upstream',False));linker=recipe(compiled,'ffmpeg_g','libavcodec/libavcodec.a')
+    upstream,compiled=base(args,study.manifest.get('expanded_upstream',False),study.manifest.get('extra_upstream_flags',()),study.id);linker=recipe(compiled,'ffmpeg_g','libavcodec/libavcodec.a')
     out=study.output(args.cache);out.mkdir(parents=True,exist_ok=True)
     spec=study.manifest; targets=spec['codec_objects']
     for arm in args.arm or spec['arms']:
@@ -117,6 +118,8 @@ def build(study,args):
             for f in formats:shutil.copyfile(upstream/'libavformat'/(f+'.c'),overlay/'libavformat'/(f+'.c'))
         checked=issuer_role in REVISIONS;includes=[overlay/'libavcodec',study.directory,HERE/'prores-family'];libraries=[];defines=[]
         if study.id=='h264-deblock':apply(overlay,study.directory/'consumer.patch',targets)
+        if arm!='stock':
+            for correction in spec.get('upstream_repairs',()):apply(overlay,source/correction,targets,headers,formats)
         for name,macro in packages.items():
             location=source/'ports/ffmpeg'/module_name(name).replace('.', '/')
             if arm!='stock':

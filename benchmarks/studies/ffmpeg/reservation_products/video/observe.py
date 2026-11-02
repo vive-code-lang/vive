@@ -16,7 +16,6 @@ sys.path.insert(0,str(FFMPEG))
 from model import Job
 from run import Products,execute
 from reservation_products import Study
-from reservation_products.video.receiver import jobs
 sys.path.insert(0,str(FFMPEG/'video'))
 from host import activity,host,idle_enough,ticks
 
@@ -25,7 +24,7 @@ def observe(study,products,folder,args):
     metadata=host(args.cpu,args.cc)
     if args.cpu is not None:os.sched_setaffinity(0,{args.cpu})
     records=[]
-    for job in jobs(study,products,folder):
+    for job in study.driver().jobs(study,products,folder):
         arms=list(job.commands);reference=None;qualified={};files={}
         sources={path:path.read_bytes() for path in set((job.stdin_files or {}).values())}
         inputs={arm:sources[path] for arm,path in (job.stdin_files or {}).items()}

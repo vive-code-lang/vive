@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+
+proc extract_planar in pixels:bytes grayscale:mutbytes ok = err =
+  locals copied?:word
+  call byte_copy pixels grayscale copied ?
+  drop copied
+  return ok
+end
+
+# Source and destination are exactly one active row. Copy sample bytes unchanged
+# for both byte orders, including IEEE floating point samples.
+proc extract_packed in pixels:bytes grayscale:mutbytes count:word step:word unit:word component:word ok = err =
+  locals src:word dst:word i:word value:word
+  mul src component unit
+  set dst 0
+  set i 0
+  eq unit 1 -> next8 half
+half: eq unit 2 -> next16 wide
+wide: eq unit 4 else refused
+next32: lt i count else done
+  bytes.read value pixels src u32le ?
+  bytes.write grayscale dst u32le value ?
+  add src src step
+  add dst dst 4
+  add i i 1
+  jump next32
+next16: lt i count else done
+  bytes.read value pixels src u16le ?
+  bytes.write grayscale dst u16le value ?
+  add src src step
+  add dst dst 2
+  add i i 1
+  jump next16
+next8: lt i count else done
+  bytes.load value pixels src ?
+  bytes.store grayscale dst value ?
+  add src src step
+  add dst dst 1
+  add i i 1
+  jump next8
+done: return ok
+refused: return err
+end

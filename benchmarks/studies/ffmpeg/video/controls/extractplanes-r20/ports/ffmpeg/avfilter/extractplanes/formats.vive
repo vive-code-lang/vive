@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2013 Paul B Mahol
+import control.vive
+
+resource ExtractPad address:word
+private foreign trusted nounwind proc candidate c ff_vive_extract_candidate in ctx:word index:word depth?:word be?:word ok = depth be err =
+private foreign trusted nounwind proc link_input c ff_vive_extract_formats_input in ctx:word be:word code?:word ok = code err =
+private foreign trusted nounwind proc link_alpha c ff_vive_extract_formats_alpha in ctx:word code?:word ok = code err =
+private foreign trusted nounwind proc link_output c ff_vive_extract_formats_output in ctx:word index:word token:word code?:word ok = code err =
+
+proc extract_query in ctx:word inputs:word attached:word outputs:word again:word code?:word ok = code err =
+  locals depth?:word be?:word next_depth?:word next_be?:word ret?:word gray?:word i:word
+  eq inputs 0 -> retry first
+first: set i 0
+  call candidate ctx i depth be ?
+  eq attached 0 -> install scan
+install: call link_input ctx be ret ?
+  eq ret 0 else failure
+  drop ret
+scan: set i 1
+next: lt i inputs else resolved
+  call candidate ctx i next_depth next_be ?
+  eq next_depth depth else retry
+  eq next_be be else retry
+  drop next_depth
+  drop next_be
+  add i i 1
+  jump next
+resolved: call extract_gray depth be gray ?
+  call link_alpha ctx ret ?
+  eq ret 0 else failure
+  drop ret
+  set i 0
+output: lt i outputs else done
+  call link_output ctx i gray ret ?
+  eq ret 0 else failure
+  drop ret
+  add i i 1
+  jump output
+done: set code 0
+  return ok
+retry: set code again
+  return ok
+failure: set code ret
+  return ok
+end
+
+private foreign trusted nounwind proc alpha_map c ff_vive_extract_alpha_init in ctx:word mask:word index:word ok = err =
+private foreign trusted nounwind proc name c ff_vive_extract_name in ctx:word address?:word ok = address err =
+private foreign trusted nounwind proc append c ff_vive_extract_append in ctx:word plane:word address:word status?:word ok = status err =
+
+# FFmpeg takes the allocated pad name on success and append failure alike.
+private proc publish_pad in pad:ExtractPad ctx:word plane:word status?:word ok ctx plane status err ctx plane
+  locals address:word
+  unpack pad address
+  call append ctx plane address status ?
+  return ok
+end
+
+proc extract_init in ctx:word alpha:word requested:word nomem:word status?:word ok = status err =
+  locals plane:word mask?:word bit:word address?:word raw:word pad:ExtractPad ret?:word
+  eq alpha 0 -> dynamic fixed
+fixed: call alpha_map ctx 8 3 ?
+  jump done
+dynamic: call extract_mask requested mask ?
+  set plane 0
+next: lt plane 4 else done
+  shl bit 1 plane
+  and bit bit mask
+  eq bit 0 -> advance create
+create: call name ctx address else unavailable
+  set raw address
+  pack pad raw
+  call publish_pad pad ctx plane ret ?
+  eq ret 0 else error
+  drop ret
+  drop address
+advance: add plane plane 1
+  jump next
+done: set status 0
+  return ok
+unavailable: set status nomem
+  return ok
+error: set status ret
+  return ok
+end
+
+private foreign trusted nounwind proc layout c ff_vive_extract_layout in ctx:word unit:word step:word packed:word ret?:word ok = ret err =
+private foreign trusted nounwind proc rgba c ff_vive_extract_rgba in ctx:word map?:word ok = map err =
+private foreign trusted nounwind proc map_at c ff_vive_extract_map in ctx:word slot:word old?:word ok = old err =
+private foreign trusted nounwind proc set_map c ff_vive_extract_set_map in ctx:word slot:word physical:word ok = err =
+private foreign trusted nounwind proc explain c ff_vive_extract_unavailable in ctx:word ok = err =
+
+proc extract_input in ctx:word requested:word rgb:word alpha:word count:word planar:word depth:word bits:word invalid:word result?:word ok = result err =
+  locals allowed?:word unit?:word step?:word packed?:word ret?:word map?:word old?:word i:word shifted:word
+  call extract_config requested rgb alpha count planar depth bits allowed unit step packed ?
+  eq allowed 0 -> denied install
+install: call layout ctx unit step packed ret ?
+  eq ret 0 else error
+  eq rgb 0 -> done remap
+remap: call rgba ctx map ?
+  set i 0
+next: lt i 4 else done
+  call map_at ctx i old ?
+  mul shifted old 8
+  shr shifted map shifted
+  and shifted shifted 255
+  call set_map ctx i shifted ?
+  drop old
+  add i i 1
+  jump next
+done: set result 0
+  return ok
+error: set result ret
+  return ok
+denied: call explain ctx ?
+  set result invalid
+  return ok
+end

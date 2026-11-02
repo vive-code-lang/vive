@@ -1,0 +1,26 @@
+{
+  "g36": {
+    "frames": 133,
+    "captured": 103
+  },
+  "potter": {
+    "frames": 247,
+    "captured": 572
+  },
+  "flash": {
+    "frames": 174,
+    "captured": 122
+  },
+  "gondor": {
+    "frames": 320,
+    "captured": 74
+  },
+  "casino": {
+    "frames": 2342,
+    "captured": 5057
+  },
+  "alpha": {
+    "frames": 93,
+    "captured": 298
+  }
+}

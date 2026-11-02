@@ -1,0 +1,18 @@
+--- a/ports/ffmpeg/avfilter/extractplanes/resident.c
++++ b/ports/ffmpeg/avfilter/extractplanes/resident.c
+@@ -20,13 +20,13 @@
+     enum AVPixelFormat fmt=av_get_pix_fmt(argv[3]);
+     const AVPixFmtDescriptor *d=av_pix_fmt_desc_get(fmt);
+     int single=!strcmp(argv[4],"alphaextract"), rgb=!!(d->flags&AV_PIX_FMT_FLAG_RGB);
+-    int outs=single ? 1 : 4;
++    int outs=single ? 1 : d->nb_components;
+     AVFilterGraph *g=avfilter_graph_alloc();av_assert0(g);g->nb_threads=1;
+     AVFilterContext *src,*extract,*sinks[4];char args[160];
+     snprintf(args,sizeof(args),"video_size=%dx%d:pix_fmt=%d:time_base=1/25:alpha_mode=straight:range=%d",
+              w,h,fmt,AVCOL_RANGE_JPEG);
+     av_assert0(!avfilter_graph_create_filter(&src,avfilter_get_by_name("buffer"),"src",args,NULL,g));
+-    av_assert0(!avfilter_graph_create_filter(&extract,avfilter_get_by_name(argv[4]),"e",single ? NULL : rgb ? "r+g+b+a":"y+u+v+a",NULL,g));
++    av_assert0(!avfilter_graph_create_filter(&extract,avfilter_get_by_name(argv[4]),"e",single ? NULL : rgb ? (outs==4 ? "r+g+b+a" : "r+g+b") : (outs==4 ? "y+u+v+a" : "y+u+v"),NULL,g));
+     av_assert0(!avfilter_link(src,0,extract,0));
+     for(int k=0;k<outs;k++) {
+         char name[16];snprintf(name,sizeof(name),"sink%d",k);
