@@ -1,13 +1,10 @@
 """Compare warmed complete H.264 decoding with identical packets on one CPU."""
 import argparse
 import datetime
-import itertools
 import json
 import os
 from pathlib import Path
 import platform
-import random
-import statistics
 import subprocess
 import sys
 
@@ -15,9 +12,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from h264_idct_bench import client
 
-def timed(exe, stream, repeats):
-    ns, frames, sample = map(int, subprocess.check_output([exe, "decode", stream, str(repeats)], text=True).split())
-    return ns, frames, sample
+sys.path.insert(0, str(HERE.parents[1]))
+from benchmarks.studies.ffmpeg.h264_intra.clock import measure, summarize
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -43,38 +40,13 @@ def main():
     arms = {name: work / name for name in builds}
     for name, build in builds.items():
         client(build.resolve(), arms[name], args.cc)
-    names = args.cases
-    rng = random.Random(264)
-    permutations = list(itertools.permutations(arms))
-    if args.pairs % len(permutations):
-        p.error("--pairs must include a whole set of balanced arm orders")
-    orders = {n: permutations * (args.pairs // len(permutations)) for n in names}
-    for batch in orders.values():
-        rng.shuffle(batch)
-    rows = []
+    streams = {name: args.streams / (name + ".h264") for name in args.cases}
     start = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    for i in range(args.pairs):
-        cases = list(names)
-        rng.shuffle(cases)
-        for n in cases:
-            stream = args.streams / (n + ".h264")
-            order = orders[n][i]
-            values = {a: timed(arms[a], stream, args.repeats) for a in order}
-            assert all(v[1:] == values["stock"][1:] for v in values.values())
-            rows.append(dict(pair=i, stream=n, order=order, frames=values["stock"][1],
-                             sample=values["stock"][2], ns={a: v[0] for a,v in values.items()}))
-    summary = {}
-    for n in names:
-        obs = [r for r in rows if r["stream"] == n]
-        summary[n] = dict(fps={a: statistics.median(r["frames"]*1e9/r["ns"][a] for r in obs)
-                               for a in arms})
-        for name in builds:
-            if name == "vive":
-                continue
-            ratios = [r["ns"]["vive"] / r["ns"][name] for r in obs]
-            q1, _, q3 = statistics.quantiles(ratios, n=4, method="inclusive")
-            summary[n]["vive_over_" + name] = statistics.median(ratios)
-            summary[n]["iqr" if name == "stock" else "iqr_" + name] = [q1, q3]
+    try:
+        rows = measure(arms, streams, args.pairs, args.repeats)
+    except ValueError as exc:
+        p.error(str(exc))
+    summary = summarize(rows, streams, arms)
     output = dict(started_utc=start, finished_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                   system=platform.platform(), cc=subprocess.check_output([args.cc,"--version"], text=True).splitlines()[0],
                   cpu=args.cpu, repeats=args.repeats, pairs=args.pairs, summary=summary, rows=rows)

@@ -1,0 +1,142 @@
+[
+  {
+    "id": "ffmpeg-h264-intra-luma16",
+    "source": "a3450f281dc4d3d6af05f7723dbfa68ba23f35e4:ports/ffmpeg/upstream/h264_pred16_f89.json",
+    "title": "Resident H.264 decoding with 7 checked intra-prediction callbacks",
+    "metrics": [
+      "preloaded AVCodec decode/flush/frame-release ns",
+      "decoded frames/s",
+      "same-round ratios and inclusive IQR",
+      "complete decoded pixels",
+      "ordered predictor callbacks"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/h264_pred16_f89.json",
+      "ports/ffmpeg/upstream/h264_pred16_results.json",
+      "benchmarks/studies/ffmpeg/h264_intra/study.json",
+      "benchmarks/studies/ffmpeg/h264_intra/original-traces.json.gz"
+    ],
+    "cases": [],
+    "scope": "One original intra16-8 stream, one warm and one timed playback per process, with every original arm order. --full runs the original 5 streams, 12 paired rounds and 12 timed playbacks. --all-streams also checks the original 14-stream corpus. --comparison unification holds the selected port and FFmpeg decoder fixed across the two frozen Vive compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/h264_intra/run.py",
+        "7"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-intra-spatial",
+    "source": "a3450f281dc4d3d6af05f7723dbfa68ba23f35e4:ports/ffmpeg/h264_pred.vive",
+    "title": "Resident H.264 decoding with 19 checked intra-prediction callbacks",
+    "metrics": [
+      "preloaded AVCodec decode/flush/frame-release ns",
+      "decoded frames/s",
+      "same-round ratios and inclusive IQR",
+      "complete decoded pixels",
+      "ordered predictor callbacks"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/h264_pred_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_results.json",
+      "benchmarks/studies/ffmpeg/h264_intra/study.json",
+      "benchmarks/studies/ffmpeg/h264_intra/original-traces.json.gz"
+    ],
+    "cases": [],
+    "scope": "One original intra16-8 stream, one warm and one timed playback per process, with every original arm order. --full runs the original 5 streams, 12 paired rounds and 12 timed playbacks. --all-streams also checks the original 14-stream corpus. --comparison unification holds the selected port and FFmpeg decoder fixed across the two frozen Vive compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/h264_intra/run.py",
+        "19"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-intra-chroma",
+    "source": "aa71387e02945b96e03722c5195cac6fbb98bafa:ports/ffmpeg/h264_pred.vive",
+    "title": "Resident H.264 decoding with 30 checked intra-prediction callbacks",
+    "metrics": [
+      "preloaded AVCodec decode/flush/frame-release ns",
+      "decoded frames/s",
+      "same-round ratios and inclusive IQR",
+      "complete decoded pixels",
+      "ordered predictor callbacks"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/h264_pred_chroma_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_chroma_results.json",
+      "benchmarks/studies/ffmpeg/h264_intra/study.json",
+      "benchmarks/studies/ffmpeg/h264_intra/original-traces.json.gz"
+    ],
+    "cases": [],
+    "scope": "One original yuv422p stream, one warm and one timed playback per process, with every original arm order. --full runs the original 7 streams, 12 paired rounds and 12 timed playbacks. --all-streams also checks the original 18-stream corpus. --comparison unification holds the selected port and FFmpeg decoder fixed across the two frozen Vive compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/h264_intra/run.py",
+        "30"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-intra-filtered",
+    "source": "67e8a8a26e5c7ca92d057cc48ee171bac5a9032b:ports/ffmpeg/h264_pred.vive",
+    "title": "Resident H.264 decoding with 42 checked intra-prediction callbacks",
+    "metrics": [
+      "preloaded AVCodec decode/flush/frame-release ns",
+      "decoded frames/s",
+      "same-round ratios and inclusive IQR",
+      "complete decoded pixels",
+      "ordered predictor callbacks"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/h264_pred_filtered_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_filtered_results.json",
+      "benchmarks/studies/ffmpeg/h264_intra/study.json",
+      "benchmarks/studies/ffmpeg/h264_intra/original-traces.json.gz"
+    ],
+    "cases": [],
+    "scope": "One original high stream, one warm and one timed playback per process, with every original arm order. --full runs the original 7 streams, 12 paired rounds and 12 timed playbacks. --all-streams also checks the original 18-stream corpus. --comparison unification holds the selected port and FFmpeg decoder fixed across the two frozen Vive compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/h264_intra/run.py",
+        "42"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-h264-intra-lossless",
+    "source": "188ec40946f4e6b2810e66eab5af884b1ef7efb6:ports/ffmpeg/h264_pred.vive",
+    "title": "Resident H.264 decoding with 52 checked intra-prediction callbacks",
+    "metrics": [
+      "preloaded AVCodec decode/flush/frame-release ns",
+      "decoded frames/s",
+      "same-round ratios and inclusive IQR",
+      "complete decoded pixels",
+      "ordered predictor callbacks"
+    ],
+    "evidence": [
+      "ports/ffmpeg/upstream/h264_pred_lossless_f89.json",
+      "ports/ffmpeg/upstream/h264_pred_lossless_results.json",
+      "benchmarks/studies/ffmpeg/h264_intra/study.json",
+      "benchmarks/studies/ffmpeg/h264_intra/original-traces.json.gz"
+    ],
+    "cases": [],
+    "scope": "One original lossless-422-x264-164 stream, one warm and one timed playback per process, with every original arm order. --full runs the original 7 streams, 12 paired rounds and 12 timed playbacks. --all-streams also checks the original 20-stream corpus. --comparison unification holds the selected port and FFmpeg decoder fixed across the two frozen Vive compilers.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/h264_intra/run.py",
+        "52"
+      ]
+    }
+  }
+]

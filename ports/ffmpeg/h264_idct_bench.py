@@ -29,13 +29,13 @@ def text(*args, **kwargs):
     return subprocess.check_output(args, text=True, **kwargs).strip()
 
 
-def client(build, dest, cc):
+def client(build, dest, cc, *, source=None, link_objects=()):
     obj = dest.with_suffix(".o")
     subprocess.run([cc, "-O3", "-std=c11", "-I", build, "-I", build / "src",
-                    "-c", HERE / "h264_idct_bench.c", "-o", obj], check=True)
+                    "-c", source or HERE / "h264_idct_bench.c", "-o", obj], check=True)
     cmd = [arg for arg in link_line(build) if not (arg.startswith("fftools/") and arg.endswith(".o"))]
     i = cmd.index("ffmpeg_g")
-    cmd[i:i+1] = [str(dest), str(obj)]
+    cmd[i:i+1] = [str(dest), str(obj), *map(str, link_objects)]
     subprocess.run(cmd, cwd=build, check=True)
 
 

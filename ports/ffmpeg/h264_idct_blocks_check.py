@@ -84,7 +84,7 @@ def generated(encoder, tmp, pixfmt, profile, interlaced=False, lossless=False):
     return stream, width * height + 2 * chroma_width * chroma_height, count
 
 
-def with_depth(stream, depth):
+def with_depth(stream, depth, *, input_depth=10):
     # Preserve every CAVLC slice from the 10-bit encoder. This fixture uses
     # ordinary residual macroblocks and no inline PCM. Re-author only SPS
     # profile/bit depths to exercise the decoder's 9-, 12- and 14-bit paths.
@@ -109,7 +109,7 @@ def with_depth(stream, depth):
         take_ue()  # seq_parameter_set_id
         assert take_ue() == 1  # 4:2:0
         prefix = bits[8:pos]
-        assert take_ue() == take_ue() == 2
+        assert take_ue() == take_ue() == input_depth - 8
         bits = f"{244:08b}" + prefix + ue(depth - 8) * 2 + bits[pos:]
         escaped = bytearray([nal[0]])
         zeros = 0

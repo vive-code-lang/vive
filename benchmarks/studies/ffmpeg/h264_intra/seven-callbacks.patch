@@ -1,0 +1,449 @@
+--- a/ports/ffmpeg/h264_pred.vive
++++ b/ports/ffmpeg/h264_pred.vive
+@@ -65,8 +65,8 @@
+   return ok
+ end
+ 
+-# Fill or copy one predicted row. A four-byte row uses one u32; all longer
+-# rows are whole u64 elements. Packed accesses allow unaligned addresses.
++# Fill or copy one predicted row. The two possible short rows fit a u32;
++# every other case is a whole number of unaligned-safe u64 elements.
+ private proc pred_row in plane:mutbytes dest:word top:word width:word pattern:word copy:word ok = err =
+   locals pos:word src:word off:word v:word
+   set pos dest
+@@ -173,18 +173,23 @@
+   return ok
+ end
+ 
+-private table pred_edges u8
+-  # Basic modes 0..6, then six directional 4x4 modes.
+-  1 2 3 7 2 1 0   1 7 7 7 1 2
+-end
+-
+-private proc pred_layout in plane:bytes origin:word stride:word depth:word side:word edges:word u?:word t?:word l?:word ok = u t l err =
+-  locals unit:word width:word bit:word need:word pitch:word n:word top:word left:word limit:word
++# Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
++# origin is the offset of the first destination sample in the admitted plane.
++proc h264_pred_square in plane:mutbytes origin:word stride:word depth:word side:word mode:word out?:word ok = out err =
++  locals unit:word width:word bit:word need:word pitch:word n:word top:word left:word limit:word value:word a:word b:word shift:word pattern:word repeat:word at:word row:word copy:word pixel_step:word
+   lt 14 depth -> failed depth_mask
+ depth_mask:
+   shl bit 1 depth
+   and bit bit 0x5700
+-  eq bit 0 -> failed dimensions
++  eq bit 0 -> failed size
++size:
++  eq side 16 -> mode_check four
++four:
++  eq side 4 -> small_mode failed
++small_mode:
++  eq mode 3 -> failed mode_check
++mode_check:
++  lt 6 mode -> failed dimensions
+ dimensions:
+   select.eq unit depth 8 1 2
+   mul width side unit
+@@ -197,9 +202,10 @@
+   eq bit 0 -> output failed
+ output:
+   call pred_rows plane origin stride side width ?
++  shl bit 1 mode
+   set top origin
+   set left origin
+-  and need edges 1
++  and need bit 0x2d
+   eq need 0 -> left_edge top_edge
+ top_edge:
+   lt stride 0x8000000000000000 -> top_positive top_negative
+@@ -216,43 +222,18 @@
+ down:
+   add top origin pitch
+ corner:
+-  and need edges 4
+-  eq need 0 -> left_edge require_corner
++  eq mode 3 -> require_corner left_edge
+ require_corner:
+   lt top unit -> failed left_edge
+ left_edge:
+-  and need edges 2
+-  eq need 0 -> admitted check_left
++  and need bit 0x1e
++  eq need 0 -> choose check_left
+ check_left:
+   lt origin unit -> failed left_rows
+ left_rows:
+   sub left origin unit
+   call pred_rows plane left stride side unit ?
+-admitted:
+-  set u unit
+-  set t top
+-  set l left
+-  return ok
+-failed:
+-  return err
+-end
+-
+-# Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
+-# origin is the offset of the first destination sample in the admitted plane.
+-proc h264_pred_square in plane:mutbytes origin:word stride:word depth:word side:word mode:word out?:word ok = out err =
+-  locals unit:word width:word bit:word top:word left:word value:word a:word b:word shift:word pattern:word repeat:word at:word row:word copy:word pixel_step:word
+-  eq side 16 -> mode_check four
+-four:
+-  eq side 4 -> small_mode failed
+-small_mode:
+-  eq mode 3 -> failed mode_check
+-mode_check:
+-  lt 6 mode -> failed dimensions
+-dimensions:
+-  set bit mode
+-  call pred_edges bit ?
+-  call pred_layout plane origin stride depth side bit unit top left ?
+-  mul width side unit
++choose:
+   eq mode 3 -> planar basic
+ planar:
+   call pred_plane16 plane origin top left stride unit depth ?
+@@ -315,187 +296,3 @@
+ failed:
+   return err
+ end
+-
+-# Each entry is the first index of an edge filter. A set bit 4 selects
+-# (a+b+1)/2; otherwise use (a+2*b+c+2)/4. The edge order is left[3..0],
+-# top-left, top[0..3], top-right[0..3]. Horizontal modes transpose the edges.
+-private table dir4_taps u8
+-  # down-left
+-  5 6 7 8
+-  6 7 8 9
+-  7 8 9 10
+-  8 9 10 11
+-  # down-right
+-  3 4 5 6
+-  2 3 4 5
+-  1 2 3 4
+-  0 1 2 3
+-  # vertical-right
+-  20 21 22 23
+-  3 4 5 6
+-  2 20 21 22
+-  1 3 4 5
+-  # horizontal-down
+-  20 3 2 1
+-  21 4 20 3
+-  22 5 21 4
+-  23 6 22 5
+-  # vertical-left
+-  21 22 23 24
+-  5 6 7 8
+-  22 23 24 25
+-  6 7 8 9
+-  # horizontal-up
+-  21 5 22 6
+-  22 6 23 7
+-  23 7 24 8
+-  24 8 25 9
+-end
+-
+-private proc edge4 in primary:word secondary:word extra:word corner:word index:word bits:word mask:word value?:word ok = value err =
+-  locals packed:word lane:word shift:word
+-  lt index 4 -> west middle
+-west:
+-  set packed secondary
+-  sub lane 3 index
+-  jump extract
+-middle:
+-  eq index 4 -> pivot north
+-pivot:
+-  set value corner
+-  return ok
+-north:
+-  lt index 9 -> first rest
+-first:
+-  set packed primary
+-  sub lane index 5
+-  jump extract
+-rest:
+-  set packed extra
+-  sub lane index 9
+-  select.lt lane 3 lane 3 lane
+-extract:
+-  mul shift lane bits
+-  shr value packed shift
+-  and value value mask
+-  return ok
+-end
+-
+-private proc directional_pixel in primary:word secondary:word extra:word corner:word recipe:word bits:word mask:word val?:word ok = val err =
+-  locals index:word a:word b:word c:word
+-  and index recipe 15
+-  call edge4 primary secondary extra corner index bits mask a ?
+-  add index index 1
+-  call edge4 primary secondary extra corner index bits mask b ?
+-  lt recipe 16 -> three two
+-two:
+-  add a a b
+-  add a a 1
+-  shr val a 1
+-  return ok
+-three:
+-  add index index 1
+-  call edge4 primary secondary extra corner index bits mask c ?
+-  add a a c
+-  mul b b 2
+-  add a a b
+-  add a a 2
+-  shr val a 2
+-  return ok
+-end
+-
+-# FFmpeg may point right at the picture or at a four-sample fallback.
+-# Its fixed native-endian representation is passed by value after copying.
+-proc h264_pred_direction4 in plane:mutbytes origin:word stride:word depth:word mode:word right:word out?:word ok = out err =
+-  locals unit:word top:word left:word edges:word side:word bits:word mask:word topbits:word leftbits:word corner:word pos:word step:word v:word i:word branch:word primary:word secondary:word extra:word index:word row:word col:word at:word recipe:word
+-  lt mode 7 -> failed high
+-high:
+-  lt 12 mode -> failed load
+-load:
+-  set side 4
+-  set edges mode
+-  call pred_edges edges ?
+-  call pred_layout plane origin stride depth side edges unit top left ?
+-  mul bits unit 8
+-  select.eq mask unit 1 0xff 0xffff
+-  set topbits 0
+-  set leftbits 0
+-  set corner 0
+-  and branch edges 4
+-  eq branch 0 -> top_edge corner_edge
+-corner_edge:
+-  sub pos top unit
+-  drop corner
+-  call pred_read plane pos unit corner ?
+-top_edge:
+-  and branch edges 1
+-  eq branch 0 -> left_edge read_top
+-read_top:
+-  eq unit 1 -> packed4 packed8
+-packed4:
+-  bytes.read topbits plane top u32le ?
+-  jump left_edge
+-packed8:
+-  bytes.read topbits plane top u64le ?
+-left_edge:
+-  and branch edges 2
+-  eq branch 0 -> orient read_left
+-read_left:
+-  set i 0
+-  set pos left
+-  set step 0
+-gather:
+-  call pred_read plane pos unit v ?
+-  shl v v step
+-  add leftbits leftbits v
+-  drop v
+-  add pos pos stride
+-  add step step bits
+-  add i i 1
+-  lt i side -> gather orient
+-orient:
+-  set primary topbits
+-  set secondary leftbits
+-  set extra right
+-  eq mode 10 -> transpose other
+-other:
+-  eq mode 12 -> transpose start
+-transpose:
+-  set primary leftbits
+-  set secondary topbits
+-  eq mode 12 -> extend start
+-extend:
+-  mul step bits 3
+-  shr v leftbits step
+-  and v v mask
+-  select.eq step unit 1 0x01010101 0x0001000100010001
+-  mul extra v step
+-  drop v
+-start:
+-  sub index mode 7
+-  mul index index 16
+-  set row 0
+-  set pos origin
+-line:
+-  set at pos
+-  set col 0
+-pixel:
+-  set recipe index
+-  call dir4_taps recipe ?
+-  call directional_pixel primary secondary extra corner recipe bits mask v ?
+-  call pred_write plane at unit v ?
+-  drop v
+-  add at at unit
+-  add index index 1
+-  add col col 1
+-  lt col side -> pixel next
+-next:
+-  add pos pos stride
+-  add row row 1
+-  lt row side -> line done
+-done:
+-  set out 16
+-  return ok
+-failed:
+-  return err
+-end
+--- a/ports/ffmpeg/upstream/h264_pred.h
++++ b/ports/ffmpeg/upstream/h264_pred.h
+@@ -5,6 +5,4 @@
+ #include <stdint.h>
+ typedef bool ViveH264Pred(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+ ViveH264Pred vive_h264_pred_square;
+-typedef bool ViveH264Direction(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+-ViveH264Direction vive_h264_pred_direction4;
+ #endif
+--- a/ports/ffmpeg/upstream/h264_pred_adapter.h
++++ b/ports/ffmpeg/upstream/h264_pred_adapter.h
+@@ -1,52 +1,31 @@
+ #include "h264_pred.h"
+-#include <string.h>
+ 
+ /* Describe the plane from its lowest addressed byte. Unavailable neighbors
+  * do not contribute to the span, including the top-left of ordinary DC. */
+-static void vive_predict(uint8_t *dst, const uint8_t *right,
+-                         ptrdiff_t stride, unsigned depth, unsigned side, unsigned mode)
++static void vive_predict(uint8_t *dst, ptrdiff_t stride, unsigned depth,
++                         unsigned side, unsigned mode)
+ {
+-    /* top, left, corner; mode numbering belongs to the checked port. */
+-    static const uint8_t neighbors[] = {1,2,3,7,2,1,0,1,7,7,7,1,2};
+-    const unsigned edges = neighbors[mode];
+     const ptrdiff_t unit = 1 + (depth > 8), width = side * unit;
+     const ptrdiff_t last = (side - 1) * stride;
+     ptrdiff_t lo = FFMIN(0, last), hi = FFMAX(0, last) + width;
+-    if (edges & 2)
++    if ((1U << mode) & 0x1e)
+         lo -= unit;
+-    if (edges & 1) {
+-        lo = FFMIN(lo, -stride - ((edges & 4) ? unit : 0));
++    if ((1U << mode) & 0x2d) {
++        lo = FFMIN(lo, -stride - (mode == 3 ? unit : 0));
+         hi = FFMAX(hi, -stride + width);
+     }
+     uint64_t samples;
+-    if (mode < 7) {
+-        av_assert0(vive_h264_pred_square(dst + lo, (size_t)(hi - lo), (uint64_t)-lo,
+-                                        (uint64_t)stride, depth, side, mode, &samples));
+-    } else {
+-        uint64_t packed = 0;
+-        /* FFmpeg may supply a separate four-sample fallback or a pointer into
+-         * the plane. Copy its native bytes once before borrowing the plane. */
+-        if (mode == 7 || mode == 11)
+-            (memcpy)(&packed, right, 4 * unit);
+-        av_assert0(vive_h264_pred_direction4(dst + lo, (size_t)(hi - lo), (uint64_t)-lo,
+-                                            (uint64_t)stride, depth, mode, packed, &samples));
+-    }
++    av_assert0(vive_h264_pred_square(dst + lo, (size_t)(hi - lo), (uint64_t)-lo,
++                                    (uint64_t)stride, depth, side, mode, &samples));
+ }
+ 
+ #define VIVE_PRED16(D, MODE)                                                       \
+ static void vive_pred16_ ## D ## _ ## MODE(uint8_t *d, ptrdiff_t s)                \
+-{ vive_predict(d, NULL, s, D, 16, MODE); }
+-#define VIVE_PRED4(D, MODE)                                                         \
+-static void vive_pred4_ ## D ## _ ## MODE(uint8_t *d, const uint8_t *right, ptrdiff_t s) \
+-{ vive_predict(d, right, s, D, 4, MODE); }
++{ vive_predict(d, s, D, 16, MODE); }
+ #define VIVE_PRED_DEPTH(D)                     \
+     VIVE_PRED16(D, 0) VIVE_PRED16(D, 1)        \
+     VIVE_PRED16(D, 2) VIVE_PRED16(D, 3)        \
+-    VIVE_PRED16(D, 4) VIVE_PRED16(D, 5) VIVE_PRED16(D, 6) \
+-    VIVE_PRED4(D, 0) VIVE_PRED4(D, 1) VIVE_PRED4(D, 2)     \
+-    VIVE_PRED4(D, 4) VIVE_PRED4(D, 5) VIVE_PRED4(D, 6)     \
+-    VIVE_PRED4(D, 7) VIVE_PRED4(D, 8) VIVE_PRED4(D, 9)     \
+-    VIVE_PRED4(D, 10) VIVE_PRED4(D, 11) VIVE_PRED4(D, 12)
++    VIVE_PRED16(D, 4) VIVE_PRED16(D, 5) VIVE_PRED16(D, 6)
+ VIVE_PRED_DEPTH(8)
+ VIVE_PRED_DEPTH(9)
+ VIVE_PRED_DEPTH(10)
+@@ -64,18 +43,6 @@
+         h->pred16x16[LEFT_DC_PRED8x8] = vive_pred16_ ## D ## _4;               \
+         h->pred16x16[TOP_DC_PRED8x8] = vive_pred16_ ## D ## _5;                \
+         h->pred16x16[DC_128_PRED8x8] = vive_pred16_ ## D ## _6;                \
+-        h->pred4x4[VERT_PRED] = vive_pred4_ ## D ## _0; \
+-        h->pred4x4[HOR_PRED] = vive_pred4_ ## D ## _1; \
+-        h->pred4x4[DC_PRED] = vive_pred4_ ## D ## _2; \
+-        h->pred4x4[LEFT_DC_PRED] = vive_pred4_ ## D ## _4; \
+-        h->pred4x4[TOP_DC_PRED] = vive_pred4_ ## D ## _5; \
+-        h->pred4x4[DC_128_PRED] = vive_pred4_ ## D ## _6; \
+-        h->pred4x4[DIAG_DOWN_LEFT_PRED] = vive_pred4_ ## D ## _7; \
+-        h->pred4x4[DIAG_DOWN_RIGHT_PRED] = vive_pred4_ ## D ## _8; \
+-        h->pred4x4[VERT_RIGHT_PRED] = vive_pred4_ ## D ## _9; \
+-        h->pred4x4[HOR_DOWN_PRED] = vive_pred4_ ## D ## _10; \
+-        h->pred4x4[VERT_LEFT_PRED] = vive_pred4_ ## D ## _11; \
+-        h->pred4x4[HOR_UP_PRED] = vive_pred4_ ## D ## _12; \
+         break
+     switch (depth) {
+         INSTALL(8);
+@@ -87,5 +54,4 @@
+ #undef INSTALL
+ }
+ #undef VIVE_PRED_DEPTH
+-#undef VIVE_PRED4
+ #undef VIVE_PRED16
+--- a/ports/ffmpeg/upstream/h264_pred.patch
++++ b/ports/ffmpeg/upstream/h264_pred.patch
+@@ -16,12 +16,11 @@
+      rkmpp
+  "
+  
+-@@ -7366,6 +7368,9 @@
++@@ -7366,6 +7368,8 @@
+  enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
+  enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+  enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
+-+enabled libvive_h264_pred && { require libvive_h264_pred h264_pred.h vive_h264_pred_square -lvive_h264_pred &&
+-+                               require libvive_h264_pred h264_pred.h vive_h264_pred_direction4 -lvive_h264_pred || die "ERROR: libvive_h264_pred not found";
+++enabled libvive_h264_pred && { require libvive_h264_pred h264_pred.h vive_h264_pred_square -lvive_h264_pred || die "ERROR: libvive_h264_pred not found";
+ +                               avcodec_extralibs="$avcodec_extralibs libvive_h264_pred_extralibs"; }
+  enabled libshine          && require_pkg_config libshine shine shine/layer3.h shine_encode_buffer
+  enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+--- a/ports/ffmpeg/upstream/h264_pred_capture.c
++++ b/ports/ffmpeg/upstream/h264_pred_capture.c
+@@ -4,33 +4,17 @@
+ #include <stdlib.h>
+ ViveH264Pred vive_traced_h264_pred_square;
+ 
+-ViveH264Direction vive_traced_h264_pred_direction4;
+-
+-static void record(uint64_t depth, uint64_t side, uint64_t mode)
++bool vive_h264_pred_square(uint8_t *p, size_t n, uint64_t origin, uint64_t stride,
++                           uint64_t depth, uint64_t side, uint64_t mode, uint64_t *out)
+ {
+     static FILE *file;
++    if (!vive_traced_h264_pred_square(p, n, origin, stride, depth, side, mode, out) ||
++        *out != side * side)
++        abort();
+     uint8_t event[] = {depth, side, mode};
+     if (!file)
+         file = fopen(getenv("VIVE_H264_PRED_TRACE"), "wb");
+     if (!file || fwrite(event, sizeof(event), 1, file) != 1)
+         abort();
+-}
+-
+-bool vive_h264_pred_square(uint8_t *p, size_t n, uint64_t origin, uint64_t stride,
+-                           uint64_t depth, uint64_t side, uint64_t mode, uint64_t *out)
+-{
+-    if (!vive_traced_h264_pred_square(p, n, origin, stride, depth, side, mode, out) ||
+-        *out != side * side)
+-        abort();
+-    record(depth, side, mode);
+     return true;
+ }
+-
+-bool vive_h264_pred_direction4(uint8_t *p, size_t n, uint64_t origin, uint64_t stride,
+-                               uint64_t depth, uint64_t mode, uint64_t right, uint64_t *out)
+-{
+-    if (!vive_traced_h264_pred_direction4(p, n, origin, stride, depth, mode, right, out) || *out != 16)
+-        abort();
+-    record(depth, 4, mode);
+-    return true;
+-}

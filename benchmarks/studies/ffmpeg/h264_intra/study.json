@@ -1,0 +1,367 @@
+{
+  "compiler": "9791ff06a823d48a2da45a1c500b3bc279f325f6",
+  "linux_runtime": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
+  "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "source_files": [
+    "ports/ffmpeg/h264_pred.vive",
+    "ports/ffmpeg/upstream/h264_pred.h",
+    "ports/ffmpeg/upstream/h264_pred_adapter.h",
+    "ports/ffmpeg/upstream/h264_pred.patch",
+    "ports/ffmpeg/upstream/h264_pred_capture.c"
+  ],
+  "stages": {
+    "7": {
+      "source": "a3450f281dc4d3d6af05f7723dbfa68ba23f35e4",
+      "callbacks": 7,
+      "previous": null,
+      "exports": [
+        "h264_pred_square"
+      ],
+      "default_case": "intra16-8",
+      "timing": "ports/ffmpeg/upstream/h264_pred16_f89.json",
+      "functional": "ports/ffmpeg/upstream/h264_pred16_results.json",
+      "full_cases": [
+        "baseline",
+        "high",
+        "high10",
+        "intra16-8",
+        "intra16-10"
+      ],
+      "all_streams": [
+        "baseline",
+        "high",
+        "high10",
+        "yuv422p",
+        "yuv422p10le-field",
+        "yuv444p",
+        "yuv444p10le",
+        "yuv420p-lossless",
+        "yuv444p10le-lossless",
+        "cavlc-sps-9",
+        "cavlc-sps-12",
+        "cavlc-sps-14",
+        "intra16-8",
+        "intra16-10"
+      ],
+      "patch": "seven-callbacks.patch",
+      "event_bytes": 3
+    },
+    "19": {
+      "source": "a3450f281dc4d3d6af05f7723dbfa68ba23f35e4",
+      "callbacks": 19,
+      "previous": null,
+      "exports": [
+        "h264_pred_square",
+        "h264_pred_direction4"
+      ],
+      "default_case": "intra16-8",
+      "timing": "ports/ffmpeg/upstream/h264_pred_f89.json",
+      "functional": "ports/ffmpeg/upstream/h264_pred_results.json",
+      "full_cases": [
+        "baseline",
+        "high",
+        "high10",
+        "intra16-8",
+        "intra16-10"
+      ],
+      "all_streams": [
+        "baseline",
+        "high",
+        "high10",
+        "yuv422p",
+        "yuv422p10le-field",
+        "yuv444p",
+        "yuv444p10le",
+        "yuv420p-lossless",
+        "yuv444p10le-lossless",
+        "cavlc-sps-9",
+        "cavlc-sps-12",
+        "cavlc-sps-14",
+        "intra16-8",
+        "intra16-10"
+      ],
+      "event_bytes": 3
+    },
+    "30": {
+      "source": "aa71387e02945b96e03722c5195cac6fbb98bafa",
+      "callbacks": 30,
+      "previous": 19,
+      "exports": [
+        "h264_pred_square",
+        "h264_pred_direction4",
+        "h264_pred_chroma"
+      ],
+      "default_case": "yuv422p",
+      "timing": "ports/ffmpeg/upstream/h264_pred_chroma_f89.json",
+      "functional": "ports/ffmpeg/upstream/h264_pred_chroma_results.json",
+      "full_cases": [
+        "baseline",
+        "high",
+        "high10",
+        "intra16-8",
+        "intra16-10",
+        "yuv422p",
+        "yuv422p10le-field"
+      ],
+      "all_streams": [
+        "baseline",
+        "high",
+        "high10",
+        "yuv422p",
+        "yuv422p10le-field",
+        "yuv444p",
+        "yuv444p10le",
+        "yuv420p-lossless",
+        "yuv444p10le-lossless",
+        "cavlc-sps-9",
+        "cavlc-sps-12",
+        "cavlc-sps-14",
+        "intra16-8",
+        "intra16-10",
+        "mbaff420-left",
+        "mbaff420-top",
+        "mbaff422-lower",
+        "mbaff422-upper"
+      ],
+      "event_bytes": 3
+    },
+    "42": {
+      "source": "67e8a8a26e5c7ca92d057cc48ee171bac5a9032b",
+      "callbacks": 42,
+      "previous": 30,
+      "exports": [
+        "h264_pred_square",
+        "h264_pred_direction4",
+        "h264_pred_chroma",
+        "h264_pred_luma8"
+      ],
+      "default_case": "high",
+      "timing": "ports/ffmpeg/upstream/h264_pred_filtered_f89.json",
+      "functional": "ports/ffmpeg/upstream/h264_pred_filtered_results.json",
+      "full_cases": [
+        "baseline",
+        "high",
+        "high10",
+        "intra16-8",
+        "intra16-10",
+        "yuv422p",
+        "yuv422p10le-field"
+      ],
+      "all_streams": [
+        "baseline",
+        "high",
+        "high10",
+        "yuv422p",
+        "yuv422p10le-field",
+        "yuv444p",
+        "yuv444p10le",
+        "yuv420p-lossless",
+        "yuv444p10le-lossless",
+        "cavlc-sps-9",
+        "cavlc-sps-12",
+        "cavlc-sps-14",
+        "intra16-8",
+        "intra16-10",
+        "mbaff420-left",
+        "mbaff420-top",
+        "mbaff422-lower",
+        "mbaff422-upper"
+      ],
+      "event_bytes": 3
+    },
+    "52": {
+      "source": "188ec40946f4e6b2810e66eab5af884b1ef7efb6",
+      "callbacks": 52,
+      "previous": 42,
+      "exports": [
+        "h264_pred_square",
+        "h264_pred_direction4",
+        "h264_pred_chroma",
+        "h264_pred_luma8",
+        "h264_pred_add",
+        "h264_pred_add_group"
+      ],
+      "default_case": "lossless-422-x264-164",
+      "timing": "ports/ffmpeg/upstream/h264_pred_lossless_f89.json",
+      "functional": "ports/ffmpeg/upstream/h264_pred_lossless_results.json",
+      "full_cases": [
+        "baseline",
+        "high",
+        "high10",
+        "yuv420p-lossless",
+        "yuv444p10le-lossless",
+        "lossless-420-x264-142",
+        "lossless-422-x264-164"
+      ],
+      "all_streams": [
+        "baseline",
+        "high",
+        "high10",
+        "yuv422p",
+        "yuv422p10le-field",
+        "yuv444p",
+        "yuv444p10le",
+        "yuv420p-lossless",
+        "yuv444p10le-lossless",
+        "cavlc-sps-9",
+        "cavlc-sps-12",
+        "cavlc-sps-14",
+        "intra16-8",
+        "intra16-10",
+        "mbaff420-left",
+        "mbaff420-top",
+        "mbaff422-lower",
+        "mbaff422-upper",
+        "lossless-420-x264-142",
+        "lossless-422-x264-164"
+      ],
+      "event_bytes": 3
+    }
+  },
+  "inputs": {
+    "baseline": {
+      "path": "ports/ffmpeg/results/h264-idct/streams/baseline.h264",
+      "encoded_bytes": 223327,
+      "frames": 48,
+      "format": "yuv420p",
+      "raw_bytes": 4423680
+    },
+    "high": {
+      "path": "ports/ffmpeg/results/h264-idct/streams/high.h264",
+      "encoded_bytes": 73009,
+      "frames": 48,
+      "format": "yuv420p",
+      "raw_bytes": 4423680
+    },
+    "high10": {
+      "path": "ports/ffmpeg/results/h264-idct/streams/high10.h264",
+      "encoded_bytes": 153971,
+      "frames": 48,
+      "format": "yuv420p10le",
+      "raw_bytes": 8847360
+    },
+    "yuv422p": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/yuv422p.h264",
+      "encoded_bytes": 19778,
+      "frames": 20,
+      "format": "yuv422p",
+      "raw_bytes": 307200
+    },
+    "yuv422p10le-field": {
+      "path": "ports/ffmpeg/h264_entropy/fixtures/yuv422p10le-field.h264",
+      "encoded_bytes": 20249,
+      "frames": 20,
+      "format": "yuv422p10le",
+      "raw_bytes": 614400
+    },
+    "yuv444p": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/yuv444p.h264",
+      "encoded_bytes": 16424,
+      "frames": 20,
+      "format": "yuv444p",
+      "raw_bytes": 460800
+    },
+    "yuv444p10le": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/yuv444p10le.h264",
+      "encoded_bytes": 15565,
+      "frames": 20,
+      "format": "yuv444p10le",
+      "raw_bytes": 921600
+    },
+    "yuv420p-lossless": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/yuv420p-lossless.h264",
+      "encoded_bytes": 95672,
+      "frames": 20,
+      "format": "yuv420p",
+      "raw_bytes": 230400
+    },
+    "yuv444p10le-lossless": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/yuv444p10le-lossless.h264",
+      "encoded_bytes": 273581,
+      "frames": 20,
+      "format": "yuv444p10le",
+      "raw_bytes": 921600
+    },
+    "cavlc-sps-9": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/cavlc-sps-9.h264",
+      "encoded_bytes": 12928,
+      "frames": 20,
+      "format": "yuv420p9le",
+      "raw_bytes": 460800
+    },
+    "cavlc-sps-12": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/cavlc-sps-9.h264",
+      "encoded_bytes": 12932,
+      "frames": 20,
+      "format": "yuv420p12le",
+      "raw_bytes": 460800,
+      "sps_depth": 12
+    },
+    "cavlc-sps-14": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/cavlc-sps-9.h264",
+      "encoded_bytes": 12932,
+      "frames": 20,
+      "format": "yuv420p14le",
+      "raw_bytes": 460800,
+      "sps_depth": 14
+    },
+    "intra16-8": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/intra16-8.h264",
+      "encoded_bytes": 12089,
+      "frames": 16,
+      "format": "yuv420p",
+      "raw_bytes": 344064
+    },
+    "intra16-10": {
+      "path": "benchmarks/studies/ffmpeg/h264_intra/fixtures/intra16-10.h264",
+      "encoded_bytes": 12107,
+      "frames": 16,
+      "format": "yuv420p10le",
+      "raw_bytes": 688128
+    },
+    "mbaff420-left": {
+      "path": "ports/ffmpeg/h264_pred_streams/mbaff420-left.h264",
+      "encoded_bytes": 17193,
+      "frames": 3,
+      "format": "yuv420p",
+      "raw_bytes": 92160
+    },
+    "mbaff420-top": {
+      "path": "ports/ffmpeg/h264_pred_streams/mbaff420-top.h264",
+      "encoded_bytes": 17365,
+      "frames": 3,
+      "format": "yuv420p",
+      "raw_bytes": 92160
+    },
+    "mbaff422-lower": {
+      "path": "ports/ffmpeg/h264_pred_streams/mbaff422-lower.h264",
+      "encoded_bytes": 25184,
+      "frames": 3,
+      "format": "yuv422p10le",
+      "raw_bytes": 245760
+    },
+    "mbaff422-upper": {
+      "path": "ports/ffmpeg/h264_pred_streams/mbaff422-upper.h264",
+      "encoded_bytes": 22520,
+      "frames": 3,
+      "format": "yuv422p10le",
+      "raw_bytes": 245760
+    },
+    "lossless-420-x264-142": {
+      "path": "ports/ffmpeg/h264_pred_streams/lossless-420-x264-142.h264",
+      "encoded_bytes": 28622,
+      "frames": 8,
+      "format": "yuv420p",
+      "raw_bytes": 92160
+    },
+    "lossless-422-x264-164": {
+      "path": "ports/ffmpeg/h264_pred_streams/lossless-422-x264-164.h264",
+      "encoded_bytes": 41214,
+      "frames": 8,
+      "format": "yuv422p",
+      "raw_bytes": 122880
+    }
+  }
+}

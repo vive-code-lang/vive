@@ -330,9 +330,14 @@
       "h264-intra-chroma420",
       "h264-intra-chroma422"
     ],
-    "scope": "The 4×4 and 16×16 square predictor, all six directional 4×4 modes, both chroma plane geometries, filtered 8×8, and unfiltered/filtered directional lossless addition run as separate blocks. Stock FFmpeg predicts the captured 4×4 and chroma pixels; lossless checks include cleared coefficients. The registered cohorts also measure grouped callbacks, other modes, full streams and architecture-specific dispatch.",
+    "scope": "Native kernels exercise 4×4, 8×8 and 16×16 prediction and lossless reconstruction against Clang++ and Rust. The five registered studies separately run the original resident FFmpeg AVCodec client on complete streams, with 7, 19, 30, 42 and 52 predictor callbacks. They compare complete pixels and ordered callback events before timing.",
     "studies": [
-      "ffmpeg-command-h264-lossless"
+      "ffmpeg-command-h264-lossless",
+      "ffmpeg-h264-intra-luma16",
+      "ffmpeg-h264-intra-spatial",
+      "ffmpeg-h264-intra-chroma",
+      "ffmpeg-h264-intra-filtered",
+      "ffmpeg-h264-intra-lossless"
     ]
   },
   {
