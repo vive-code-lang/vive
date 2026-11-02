@@ -74,14 +74,15 @@ def describe(rows, details):
 
 def study(rows, name, extra):
     catalog = {row["id"]: row for row in records() if row.get("replay")}
-    runnable = {key: catalog[key] for row in rows for key in linked_studies(row)}
+    names = dict.fromkeys(key for row in rows for key in linked_studies(row))
     if not name:
-        for key, row in runnable.items():
+        for key in names:
+            row = catalog[key]
             print(f'{key}\t{", ".join(row["metrics"])}\t{row["title"]}')
         return
-    if name not in runnable:
+    if name not in names or name not in catalog:
         raise ValueError(f"no bounded study named {name!r}. Run ./benchmarks/bench study to list them")
-    command = runnable[name]["replay"]
+    command = catalog[name]["replay"]
     argv = list(command["argv"])
     if argv[0] == "python3":
         argv[0] = sys.executable

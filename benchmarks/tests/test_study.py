@@ -20,4 +20,5 @@ class StudyImports(unittest.TestCase):
             row = {"id": "fixture", "replay": {"cwd": ".", "argv": ["python3", str(receiver)]}}
             with patch.dict(os.environ, {"PYTHONSAFEPATH": "1", "PYTHONPATH": str(ambient)}):
                 with patch("benchmarks.coverage.records", return_value=[row]):
-                    study([row], "fixture", [])
+                    in_progress = {"id": "unrelated", "studies": ["pending-export"]}
+                    study([row, in_progress], "fixture", [])
