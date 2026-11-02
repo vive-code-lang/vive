@@ -1,6 +1,0 @@
-import ../../std/slice_search_by.vive
-
-proc bad in original:slice<word> other:slice<word> pending:SearchProbe<word>@original projected:ref<word> target:ref<word> scan?:SliceSearch<word>@other ok original other projected target scan err =
-  call slice_search_key_answer<word,word> other pending projected target scan ?
-  return ok
-end

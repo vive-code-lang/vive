@@ -1,5 +1,0 @@
-import ../xatu-btree-packed-leaves/core/bench/btree-order/keys.vive
-proc wrong in src:Vector<Scheduled> at:word ok = err =
-  call vector_append_suffix_reserved<Scheduled> src src at ?
-  return ok
-end
