@@ -1,0 +1,26 @@
+[
+  {
+    "id": "core-rust-stride-geometry",
+    "source": "26f1f3b4fd253c54be180c4d8cdabe94140d2aae:core/Vive/Values/RustStridePairs.lean",
+    "title": "Historical Rust lowering for finite byte grids",
+    "metrics": [
+      "native nanoseconds per grid relation",
+      "complete classification"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_history/strides/README.md",
+      "benchmarks/studies/core/scoped_history/strides/original-geometry.json.gz",
+      "benchmarks/studies/core/scoped_history/strides/RESULTS.md",
+      "benchmarks/studies/core/scoped_history/strides/geometry-results.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/scoped_history/strides/geometry.py"
+      ]
+    },
+    "scope": "Eleven exact coordinate families, three historical Rust emitters, the original periodic Clang C++ control and generic/native compilation. The two extreme extents use the final run-skipping issuer and the periodic control.",
+    "cases": []
+  }
+]
