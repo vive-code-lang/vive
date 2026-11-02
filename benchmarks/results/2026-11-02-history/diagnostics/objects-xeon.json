@@ -1,0 +1,2182 @@
+{
+  "suite_revision": "4d6d3a51776bf1dd6ceb1562a39873acda751c71",
+  "workload_dirty": false,
+  "compilers": {
+    "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+    "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd"
+  },
+  "object_format": "elf64-x86-64",
+  "objdump": "Ubuntu LLVM version 18.1.3",
+  "runtime_differences": [
+    "code",
+    "data",
+    "relocations",
+    "symbol_offsets"
+  ],
+  "kernel_counts": {
+    "changed_kernel": 57,
+    "identical": 388
+  },
+  "case_counts": {
+    "changed_kernel": 222,
+    "identical": 1411
+  },
+  "kernels": {
+    "audio_aes3": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "audio_amr_pitch": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "audio_convert": {
+      "cases": 12,
+      "classification": "identical"
+    },
+    "audio_disc": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "audio_fir": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "audio_fir_contiguous": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "audio_flac_plan": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "audio_flac_rice": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "audio_flac_stereo": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "audio_ima": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "audio_lpc": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "audio_mace": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "audio_mp3_alias": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "audio_mp3_dct": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "audio_mp3_fixed": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "audio_mp3_granule": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "audio_mp3_short": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "audio_mp3_window": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "audio_pcm_endian": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "audio_pcm_maps": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "audio_volume": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "audio_wv_clip": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "audio_wv_encode": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "audio_wv_entropy": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "audio_wv_predict": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "compact": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ],
+      "runtime_imports": {
+        "before": [
+          "vive_allocate",
+          "vive_init",
+          "vive_release"
+        ],
+        "after": [
+          "vive_allocation_allowed",
+          "vive_init",
+          "vive_issue"
+        ]
+      }
+    },
+    "db_block_sha256": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "db_cbor_head": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "db_doc_key": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "db_head_compose": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "db_lww_field": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "db_ordering": {
+      "cases": 3,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ],
+      "runtime_imports": {
+        "before": [
+          "vive_allocate",
+          "vive_init",
+          "vive_release"
+        ],
+        "after": [
+          "vive_allocation_allowed",
+          "vive_init",
+          "vive_issue"
+        ]
+      }
+    },
+    "db_rank": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "db_regolith_match": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "defradb_cursor": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "defradb_limit": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "ff_avutil_buffer": {
+      "cases": 9,
+      "classification": "identical"
+    },
+    "ff_avutil_channels_parse": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "ff_avutil_channels_text": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "ff_avutil_fifo": {
+      "cases": 6,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "ff_avutil_frame_unref": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "ff_avutil_pool_return": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "ff_avutil_sample_bytes": {
+      "cases": 5,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "ff_avutil_sample_layout": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_aiff": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_amr_magic": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_amr_nb": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_amr_parser": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "format_amr_wb": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_avc": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_channel": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_chunks": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_cookie": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_fields": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_fixed": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_frames": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_index": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_caf_info": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_caf_pakt": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_caf_seek": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_chomp": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_cue": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_daud": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_disc": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_ebml": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "format_gif": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_hevc": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_imx": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "format_jfif": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "format_jfif_header": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "format_mjpega": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_mov_channel": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_mov_group": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_mpeg4": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_nal": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "format_ogg_flac": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_packet_read": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_pcm_packet": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_raw_probe_chunk": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_rawvideo": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "format_realtext_probe": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_rechunk": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "format_rf64": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "format_shell": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_subviewer": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "format_subviewer_probe": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_vorbis_packet": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_vvc": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "format_webp": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "ivf": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "key_compare": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "mkv_fifo": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "mkv_frame": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "mkv_laces": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "opt_ascii": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "opt_branch": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_byte_sum": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_copy": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "opt_count": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_ebml": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "opt_equal": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "opt_fill": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_fma": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_fold": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_mirror": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ],
+      "runtime_imports": {
+        "before": [
+          "vive_allocate",
+          "vive_init",
+          "vive_release"
+        ],
+        "after": [
+          "vive_allocation_allowed",
+          "vive_init",
+          "vive_issue"
+        ]
+      }
+    },
+    "opt_narrow": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_order": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "opt_pcm": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "opt_prefix": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ],
+      "runtime_imports": {
+        "before": [
+          "vive_allocate",
+          "vive_init",
+          "vive_release"
+        ],
+        "after": [
+          "vive_allocation_allowed",
+          "vive_init",
+          "vive_issue"
+        ]
+      }
+    },
+    "opt_saved": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ],
+      "runtime_imports": {
+        "before": [
+          "vive_allocate",
+          "vive_init",
+          "vive_release"
+        ],
+        "after": [
+          "vive_allocation_allowed",
+          "vive_init",
+          "vive_issue"
+        ]
+      }
+    },
+    "opt_split": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "opt_stores": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_strip": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_transform": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ],
+      "runtime_imports": {
+        "before": [
+          "vive_allocate",
+          "vive_init",
+          "vive_release"
+        ],
+        "after": [
+          "vive_allocation_allowed",
+          "vive_init",
+          "vive_issue"
+        ]
+      }
+    },
+    "opt_weave": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "opt_window": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "opt_word_order": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "opt_xor": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "png": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "runtime_boxed_owner": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "runtime_boxed_word": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "runtime_choice": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "runtime_copy_entry": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ],
+      "runtime_imports": {
+        "before": [
+          "vive_allocate",
+          "vive_grow",
+          "vive_init",
+          "vive_release"
+        ],
+        "after": [
+          "vive_allocation_allowed",
+          "vive_init",
+          "vive_issue"
+        ]
+      }
+    },
+    "runtime_delegate": {
+      "cases": 1,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "runtime_record_swap": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "runtime_sort": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_btree_algebra": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_borrowed": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_bounds": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_bulk": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_btree_clear": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_entry": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_fork": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "std_btree_into": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_ordered": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_packed_bounds": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_btree_priority": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_btree_ranges": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_relations": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_btree_retain": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_hash_algebra": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_hash_borrowed_map": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_hash_borrowed_set": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_hash_clear_interval_map_owner": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_clear_interval_map_word": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_clear_interval_set_owner": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_hash_clear_interval_set_word": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_disjoint": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_drain_map_owner": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_drain_map_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_drain_set_owner": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_drain_set_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_entry_hits": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_entry_misses": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_iter_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_iter_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_map_filter_owner": {
+      "cases": 12,
+      "classification": "identical"
+    },
+    "std_hash_map_filter_word": {
+      "cases": 12,
+      "classification": "identical"
+    },
+    "std_hash_mut_owner": {
+      "cases": 16,
+      "classification": "identical"
+    },
+    "std_hash_mut_word": {
+      "cases": 16,
+      "classification": "identical"
+    },
+    "std_hash_owned_deque": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_hash_owned_map": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_hash_owned_set": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_hash_policy": {
+      "cases": 10,
+      "classification": "identical"
+    },
+    "std_hash_policy_churn": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_hash_replace_owner": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_hash_replace_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_residents": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_resize_map_owner": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_resize_map_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_resize_set_owner": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_resize_set_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_hash_set_filter_owner": {
+      "cases": 13,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_hash_set_filter_thin": {
+      "cases": 3,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_hash_set_filter_word": {
+      "cases": 13,
+      "classification": "identical"
+    },
+    "std_hash_set_owners_scan": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code"
+      ]
+    },
+    "std_hash_set_words_scan": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_hash_shuffled_set": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_hash_slots_map": {
+      "cases": 10,
+      "classification": "identical"
+    },
+    "std_hash_slots_set": {
+      "cases": 10,
+      "classification": "identical"
+    },
+    "std_hash_storage_map_owner": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_hash_storage_map_word": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_hash_storage_set_owner": {
+      "cases": 6,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_hash_storage_set_word": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_primitive_ascii_prefix": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_primitive_base64_decode": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_primitive_base64_encode": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_bit_fields": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_primitive_byte_aliases": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_primitive_byte_copy": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "std_primitive_byte_fill": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_primitive_byte_find": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_primitive_byte_move": {
+      "cases": 5,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "std_primitive_byte_windows": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_division_dead": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_primitive_division_limited": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_primitive_division_record": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_extract": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_primitive_frame_scan": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_primitive_masked_rotate": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_primitive_number_float": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_primitive_number_negative": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_primitive_number_positive": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_primitive_octets_append": {
+      "cases": 5,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "std_primitive_octets_collections": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_primitive_octets_search": {
+      "cases": 8,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_primitive_octets_seek": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code"
+      ]
+    },
+    "std_primitive_packed_index": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_packed_map_borrow": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_packed_map_copy": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_packed_pair": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_packed_set_borrow": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_packed_set_copy": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_packed_write": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_primitive_periodic": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_primitive_span_binary": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_span_lower": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_span_mixed": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_primitive_span_results": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_primitive_span_upper": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_swap16": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "data",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_primitive_utf16": {
+      "cases": 12,
+      "classification": "identical"
+    },
+    "std_primitive_utf8_borrow": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_primitive_utf8_edges": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "std_primitive_utf8_from_bytes": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_primitive_utf8_iter": {
+      "cases": 5,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "std_primitive_utf8_mutation": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_primitive_utf8_owned": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "std_primitive_utf8_scan": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_primitive_utf8_search": {
+      "cases": 15,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_primitive_utf8_view": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "std_primitive_utf8_words": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "std_queue_append_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_append_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_bounded_fifo": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_dense_ring": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_queue_deque_contiguous": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_queue_deque_drain_owner": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_queue_deque_drain_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_queue_deque_exact_owner": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_queue_deque_exact_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_queue_deque_filter_owner": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_deque_filter_word": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_deque_index_shifts_owner": {
+      "cases": 11,
+      "classification": "identical"
+    },
+    "std_queue_deque_index_shifts_word": {
+      "cases": 11,
+      "classification": "identical"
+    },
+    "std_queue_deque_mutable": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_deque_mutable_runs": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_deque_projected_search_owner": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_deque_projected_search_word": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_deque_range_owner": {
+      "cases": 16,
+      "classification": "identical"
+    },
+    "std_queue_deque_range_word": {
+      "cases": 16,
+      "classification": "identical"
+    },
+    "std_queue_deque_resident_swap_owner": {
+      "cases": 12,
+      "classification": "identical"
+    },
+    "std_queue_deque_resident_swap_word": {
+      "cases": 12,
+      "classification": "identical"
+    },
+    "std_queue_deque_search_owner": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_deque_search_word": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_deque_swap_owner": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_deque_swap_word": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_deque_transfer_owner": {
+      "cases": 10,
+      "classification": "identical"
+    },
+    "std_queue_deque_transfer_word": {
+      "cases": 10,
+      "classification": "identical"
+    },
+    "std_queue_deque_truncate_owner": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_deque_truncate_word": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_fifo_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_fifo_ring_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_fifo_ring_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_fifo_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_flat_rank": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_heap_build_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_build_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_drain_owner": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_heap_drain_word": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_heap_incremental_owner": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_incremental_word": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_iterator": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_online": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_queue_heap_owner": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_heap_peek": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_heap_placement_adopt_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_placement_adopt_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_placement_combined_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_placement_combined_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_placement_geometric_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_placement_geometric_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_retain_owner": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_heap_retain_word": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_heap_sorted_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_sorted_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_heap_word": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "std_queue_list_clear": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_queue_list_ends": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_queue_list_extract": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_queue_list_iterate": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_queue_list_transfer": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_queue_priority": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_queue_ring_owners": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_ring_words": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_rotate_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_rotate_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_sparse_growth": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_queue_wrap_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_queue_wrap_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_bound_ascending": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_bound_descending": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_bound_select": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_slice_cached_words": {
+      "cases": 6,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations"
+      ]
+    },
+    "std_slice_chunks_owner": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_chunks_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_slice_clone_owners": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_clone_words": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_copy_f32": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_copy_f64": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_copy_word": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_disjoint": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_edit_owners": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_edit_words": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_equal_owner": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_equal_word": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_extrema": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_slice_fill_owners": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_fill_replace": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_slice_fill_words": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_iter_owner": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_iter_word": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_slice_join_generic": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_join_words": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_match_lifecycle_owner": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_match_lifecycle_word": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_match_owner": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_match_word": {
+      "cases": 7,
+      "classification": "identical"
+    },
+    "std_slice_mutable_chunks": {
+      "cases": 10,
+      "classification": "identical"
+    },
+    "std_slice_mutable_split": {
+      "cases": 11,
+      "classification": "identical"
+    },
+    "std_slice_projected_owners": {
+      "cases": 3,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_slice_ranges_owner": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_ranges_word": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_reverse_owners": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_reverse_words": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_rotate_owners": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_rotate_words": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_search": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_select_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_select_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_settled_owners": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets"
+      ]
+    },
+    "std_slice_sort_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_sort_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_split_owner": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_slice_split_word": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "std_slice_stable": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_slice_stable_residents": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_slice_wide_keys": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_vector_back_fixed": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_vector_clone_borrowed_owner": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_clone_borrowed_word": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_vector_clone_cursor_owner": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_cursor_owner": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_cursor_word": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_cut_owner": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_cut_word": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_dedup_by": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_dedup_owners": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_dedup_words": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_deque_reads": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_vector_drain_owner": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_drain_word": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_extend_owner": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_extend_word": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_extract_if": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_finish_owners": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_finish_words": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_flatten": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_iter_owners": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_iter_words": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_linked_extract": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_list_reads": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_ordered_edits": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_vector_owned": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code"
+      ]
+    },
+    "std_vector_pop_if": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "std_vector_resize_with": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_scalar_bits": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_search_owners": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_vector_search_words": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "std_vector_seed_deque_owner": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_seed_deque_word": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_seed_vector_owner": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_seed_vector_word": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_shrink_deque_owner": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_vector_shrink_deque_word": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_vector_shrink_heap_owner": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_vector_shrink_heap_word": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_vector_shrink_vector_owner": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_vector_shrink_vector_word": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_vector_splice": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "std_vector_swap_edits": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "std_vector_transfer_owner": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "std_vector_transfer_word": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "surface_av1_header": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_backptr": {
+      "cases": 7,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "video_cabac_refs": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_cabac_residual": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_cabac_skip": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_chroma": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_cyuv": {
+      "cases": 3,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "video_fieldorder": {
+      "cases": 5,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "video_hflip": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "video_idct_dc": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_idct_full": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_intra_edges": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "video_intra_spatial": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_intra_square": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_jls_golomb": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_jls_parameters": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_jls_regular_decode": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_jls_regular_encode": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_jls_sample": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_jls_state": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_jpeg_marker": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_jpeg_restart": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_jpeg_scan": {
+      "cases": 3,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "video_luma": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "video_nal_bits": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_nal_unpack": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_png_adam7": {
+      "cases": 4,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "video_png_filters": {
+      "cases": 3,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "video_png_noisy": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "symbol_offsets",
+        "imports"
+      ]
+    },
+    "video_qoi_decode": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_qoi_encode": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_qtrle": {
+      "cases": 5,
+      "classification": "identical"
+    },
+    "video_swap_windows": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_swscale_packed": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "video_swscale_planar": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_swscale_resize": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "video_transpose": {
+      "cases": 4,
+      "classification": "identical"
+    },
+    "video_vflip": {
+      "cases": 2,
+      "classification": "changed_kernel",
+      "kernel_differences": [
+        "code",
+        "relocations",
+        "imports"
+      ]
+    },
+    "video_vflip_view": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_vp8_coeff": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_vp8_edge": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_vp8_filter": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_vp8_model": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_vp8_modes": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_vp8_motion": {
+      "cases": 6,
+      "classification": "identical"
+    },
+    "video_vp8_mv": {
+      "cases": 3,
+      "classification": "identical"
+    },
+    "video_vp8_packet": {
+      "cases": 2,
+      "classification": "identical"
+    },
+    "video_vp8_range_bit": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_vp8_range_cache": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_vp8_range_span": {
+      "cases": 1,
+      "classification": "identical"
+    },
+    "video_vp8_transform": {
+      "cases": 8,
+      "classification": "identical"
+    },
+    "wavpack": {
+      "cases": 1,
+      "classification": "identical"
+    }
+  }
+}

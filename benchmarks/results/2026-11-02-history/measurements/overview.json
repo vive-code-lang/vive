@@ -1,0 +1,150 @@
+{
+  "suite_revision": "4d6d3a51776bf1dd6ceb1562a39873acda751c71",
+  "kernels": 445,
+  "cases": 1633,
+  "minimum_paired_effect": 0.05,
+  "groups": {
+    "core/optimizer": {
+      "kernels": 25,
+      "cases": 35
+    },
+    "core/runtime": {
+      "kernels": 7,
+      "cases": 20
+    },
+    "ports/defradb": {
+      "kernels": 11,
+      "cases": 23
+    },
+    "ports/ffmpeg/audio": {
+      "kernels": 26,
+      "cases": 77
+    },
+    "ports/ffmpeg/avutil": {
+      "kernels": 8,
+      "cases": 32
+    },
+    "ports/ffmpeg/formats": {
+      "kernels": 49,
+      "cases": 81
+    },
+    "ports/ffmpeg/swscale": {
+      "kernels": 3,
+      "cases": 10
+    },
+    "ports/ffmpeg/video": {
+      "kernels": 48,
+      "cases": 134
+    },
+    "stdlib/hash": {
+      "kernels": 43,
+      "cases": 288
+    },
+    "stdlib/ordered": {
+      "kernels": 14,
+      "cases": 30
+    },
+    "stdlib/primitives": {
+      "kernels": 49,
+      "cases": 187
+    },
+    "stdlib/queues": {
+      "kernels": 68,
+      "cases": 416
+    },
+    "stdlib/slices": {
+      "kernels": 48,
+      "cases": 172
+    },
+    "stdlib/vectors": {
+      "kernels": 45,
+      "cases": 127
+    },
+    "surface": {
+      "kernels": 1,
+      "cases": 1
+    }
+  },
+  "cohorts": {
+    "m5-20261102": {
+      "cpu": "Apple M5 Max",
+      "blocks": 8,
+      "arm_observations": 52256,
+      "sum_case_seconds": 162.02012860600001,
+      "median_case_ms": 90.362083,
+      "p95_case_ms": 186.37369199999998,
+      "max_case_ms": 637.150042,
+      "slowest_case": "caf-info-long-value"
+    },
+    "m5-7112026": {
+      "cpu": "Apple M5 Max",
+      "blocks": 8,
+      "arm_observations": 52256,
+      "sum_case_seconds": 175.08772183600001,
+      "median_case_ms": 93.315,
+      "p95_case_ms": 208.29167479999995,
+      "max_case_ms": 1075.935792,
+      "slowest_case": "runtime-record-sort-descending-256"
+    },
+    "xeon-20261102": {
+      "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "blocks": 8,
+      "arm_observations": 52256,
+      "sum_case_seconds": 140.260985178,
+      "median_case_ms": 74.94701,
+      "p95_case_ms": 170.6819932,
+      "max_case_ms": 773.993294,
+      "slowest_case": "caf-info-long-value"
+    },
+    "xeon-7112026": {
+      "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "blocks": 8,
+      "arm_observations": 52256,
+      "sum_case_seconds": 140.63620723900002,
+      "median_case_ms": 75.242948,
+      "p95_case_ms": 173.19039039999998,
+      "max_case_ms": 786.124567,
+      "slowest_case": "caf-info-long-key"
+    }
+  },
+  "comparisons": {
+    "m5": {
+      "before": {
+        "unresolved": 1595,
+        "faster": 16,
+        "slower": 19,
+        "mixed": 3
+      },
+      "cpp": {
+        "faster": 724,
+        "unresolved": 589,
+        "slower": 320
+      },
+      "rust": {
+        "faster": 420,
+        "unresolved": 714,
+        "slower": 498,
+        "mixed": 1
+      }
+    },
+    "xeon": {
+      "before": {
+        "unresolved": 1554,
+        "slower": 53,
+        "faster": 24,
+        "mixed": 2
+      },
+      "cpp": {
+        "faster": 783,
+        "slower": 551,
+        "unresolved": 298,
+        "mixed": 1
+      },
+      "rust": {
+        "faster": 531,
+        "slower": 688,
+        "unresolved": 414
+      }
+    }
+  }
+}
