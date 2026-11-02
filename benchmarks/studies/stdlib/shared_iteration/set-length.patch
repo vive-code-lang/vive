@@ -1,0 +1,22 @@
+diff --git a/core/bench/shared-iteration/perf/set.vive b/core/bench/shared-iteration/perf/set.vive
+--- a/core/bench/shared-iteration/perf/set.vive
++++ b/core/bench/shared-iteration/perf/set.vive
+@@ -12,15 +12,16 @@
+ private proc typed in view:ref<HashSet<word>> h:word ok = err =
+   locals it:HashSetIter<word>@view k:ref<word> left:word
+   call set_iter<word> view it ?
++  call set_iter_len<word> view it left else bad
+ next:
+   call set_iter_next<word> view it k else done
+-  call set_iter_len<word> view it left else bad
++  sub left left 1
+   call observe k left h -> release release
+ release:
+   drop k
+-  drop left
+   jump next
+ done:
++  drop left
+   drop it
+   return ok
+ bad:

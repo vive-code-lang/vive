@@ -1,0 +1,132 @@
+[
+  {
+    "id": "shared-iteration-historical-lifecycle",
+    "source": "9f7891289084efab5205666c4592653ba8e50d23:core/bench/shared-iteration/README.md",
+    "title": "Original shared iterator, raw traversal and Rust collection lifecycles",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/shared_iteration/README.md",
+      "benchmarks/studies/stdlib/shared_iteration/RESULTS.md",
+      "benchmarks/studies/stdlib/shared_iteration/original.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/qualification.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/sources.json",
+      "core/bench/shared-iteration/perf/clock.rs"
+    ],
+    "cases": [
+      "hash-slot-map-checked-dense-16-pass",
+      "hash-slot-map-checked-sparse-16-pass",
+      "hash-slot-set-checked-dense-16-pass",
+      "hash-slot-set-checked-sparse-16-pass"
+    ],
+    "scope": "Construct, optionally quarter-rotate the deque or reserve eightfold and erase three quarters of a map/set, scan zero/one/sixteen times, then destroy. The six original layouts use 64, 4,096 and 65,536 inserted words. The historical study pairs typed and raw Core traversal with the original Rust 1.88 collections. Its archived replay retains the nine-block order, calibrated repeats and six confirmation cells.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/shared_iteration/run.py",
+        "historical"
+      ]
+    }
+  },
+  {
+    "id": "shared-iteration-frozen-lifecycle",
+    "source": "9f7891289084efab5205666c4592653ba8e50d23:core/bench/shared-iteration/README.md",
+    "title": "Shared deque, map and set lifecycles before and after Core unification",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/shared_iteration/README.md",
+      "benchmarks/studies/stdlib/shared_iteration/RESULTS.md",
+      "benchmarks/studies/stdlib/shared_iteration/original.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/qualification.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/sources.json",
+      "core/bench/shared-iteration/perf/clock.rs"
+    ],
+    "cases": [
+      "hash-slot-map-checked-dense-16-pass",
+      "hash-slot-map-checked-sparse-16-pass",
+      "hash-slot-set-checked-dense-16-pass",
+      "hash-slot-set-checked-sparse-16-pass"
+    ],
+    "scope": "Construct, optionally quarter-rotate the deque or reserve eightfold and erase three quarters of a map/set, scan zero/one/sixteen times, then destroy. The six original layouts use 64, 4,096 and 65,536 inserted words. The frozen study holds the actual library and Rust clock fixed across both issuers and adds std::deque, std::unordered_map and std::unordered_set built with Clang C++.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/shared_iteration/run.py",
+        "frozen"
+      ]
+    }
+  },
+  {
+    "id": "shared-iteration-integrated-lifecycle",
+    "source": "9f7891289084efab5205666c4592653ba8e50d23:core/bench/shared-iteration/README.md",
+    "title": "Integrated stdlib shared iterators across both frozen compilers",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/shared_iteration/README.md",
+      "benchmarks/studies/stdlib/shared_iteration/RESULTS.md",
+      "benchmarks/studies/stdlib/shared_iteration/original.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/qualification.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/sources.json",
+      "core/bench/shared-iteration/perf/clock.rs",
+      "benchmarks/studies/stdlib/shared_iteration/set-length.patch"
+    ],
+    "cases": [
+      "hash-slot-map-checked-dense-16-pass",
+      "hash-slot-map-checked-sparse-16-pass",
+      "hash-slot-set-checked-dense-16-pass",
+      "hash-slot-set-checked-sparse-16-pass"
+    ],
+    "scope": "Run the three original byte-identical outer procedures with the public b5 stdlib, before and after unification. Compare checked and raw traversal with the original Rust collections and Clang C++ controls across all six geometries. Each bounded arm receives the same number of complete lifecycles.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/shared_iteration/run.py",
+        "frozen",
+        "--library",
+        "integrated"
+      ]
+    }
+  },
+  {
+    "id": "shared-iteration-map-cursor-control",
+    "source": "9f7891289084efab5205666c4592653ba8e50d23:core/bench/shared-iteration/README.md",
+    "title": "Grouped occupancy masks versus checked slot search in shared map iteration",
+    "metrics": [
+      "elapsed-time",
+      "instructions"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/shared_iteration/README.md",
+      "benchmarks/studies/stdlib/shared_iteration/RESULTS.md",
+      "benchmarks/studies/stdlib/shared_iteration/original.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/qualification.json.gz",
+      "benchmarks/studies/stdlib/shared_iteration/sources.json",
+      "core/bench/shared-iteration/perf/clock.rs",
+      "benchmarks/studies/stdlib/shared_iteration/map-scan.patch"
+    ],
+    "cases": [
+      "hash-slot-map-checked-dense-16-pass",
+      "hash-slot-map-checked-sparse-16-pass"
+    ],
+    "scope": "Hold the public b5 map storage, three-word cursor, exact remaining count, Rust clock, Clang 18 and c601 issuer fixed. Replace only map_iter_next with a checked call to the existing map_scan_next scanner. Compare the grouped cursor, checked scanner cursor, ordinary raw traversal, Rust and Clang C++.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/shared_iteration/run.py",
+        "cursor"
+      ]
+    }
+  }
+]
