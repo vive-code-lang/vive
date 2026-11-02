@@ -1,0 +1,193 @@
+host	case	unit	baseline	direction	seed_20261102_median	seed_20261102_lo95	seed_20261102_hi95	seed_7112026_median	seed_7112026_lo95	seed_7112026_hi95
+m5	btree-retain-region-map-half	input resident	before	unresolved	1.003876	0.966556	1.033686	1.000947	0.975899	1.045622
+m5	btree-split-midpoint	lifecycle	before	unresolved	0.998978	0.963625	1.072271	0.990280	0.928180	1.014108
+m5	compact-mixed	payload word	before	unresolved	0.993303	0.940958	1.065996	0.999112	0.951222	1.177697
+m5	core-activation-frames-32	complete recursive call	before	unresolved	0.951598	0.764176	0.997858	0.983461	0.935161	1.130281
+m5	core-activation-frames-33	complete recursive call	before	unresolved	1.019101	0.946963	1.066886	1.000157	0.887198	1.075355
+m5	core-record-root-partial-16-fit	record scan	before	unresolved	1.017758	0.980697	1.046334	0.998395	0.914776	1.116065
+m5	core-record-root-partial-16-short-second	record scan	before	unresolved	0.995675	0.946051	1.016622	0.994216	0.940642	1.028471
+m5	db-docid-v5-stored-journal	stored seed	before	unresolved	0.998645	0.979898	1.010219	0.995976	0.991924	1.013566
+m5	defradb-docid-early	DocID comparison	before	unresolved	0.942527	0.825123	1.021736	1.018617	0.915279	1.127395
+m5	defradb-docid-late	DocID comparison	before	unresolved	0.964179	0.926884	0.985824	1.023987	0.881833	1.085656
+m5	defradb-lww-genesis-fields	field block	before	unresolved	0.953520	0.886033	0.992708	0.966024	0.937424	0.994716
+m5	defradb-ordering-sixteen	index decision	before	unresolved	1.038290	0.980856	1.159112	1.034699	0.976219	1.069279
+m5	defradb-regolith-overlap	copied byte	before	unresolved	1.007720	0.996631	1.033077	1.003232	0.975923	1.021255
+m5	defradb-sha256-parent	hashed byte	before	unresolved	1.024144	0.996776	1.077757	0.986827	0.971952	1.010326
+m5	h264-nal-plan-escaped	NAL	before	unresolved	0.847729	0.769549	0.999302	0.998949	0.755339	1.458391
+m5	hash-map-iter-owners-consume-sparse	lifecycle	before	unresolved	1.034626	0.990469	1.141653	0.999303	0.847388	1.028270
+m5	hash-map-owned-grow	lifecycle	before	unresolved	0.984577	0.893928	1.079302	0.985948	0.807467	1.039942
+m5	hash-set-owned-grow-4096	lifecycle	before	unresolved	0.929117	0.850966	1.031655	0.936881	0.868493	1.085913
+m5	hash-set-owned-reserved-4096	lifecycle	before	unresolved	1.028144	0.991089	1.136477	0.986840	0.906456	1.010670
+m5	heap-owner-build-pop	input resident	before	unresolved	0.990638	0.780753	1.144574	1.021179	0.919350	1.089059
+m5	mkv-packet-fifo	packet	before	unresolved	0.994164	0.921228	1.070568	0.980305	0.730321	1.049762
+m5	opt-byte-range-sum	byte	before	unresolved	1.011948	0.971813	1.038606	1.002561	0.990349	1.007125
+m5	pcm-s16le-copy	sample	before	unresolved	1.029732	1.002419	1.059367	1.012554	0.961617	1.062678
+m5	png-paeth	byte	before	unresolved	0.995211	0.985187	1.013142	0.997412	0.876078	1.029437
+m5	std-slice-ranges-word-overlap-right	transferred element	before	unresolved	0.999995	0.949987	1.023535	1.024260	0.971899	1.079712
+m5	stdlib-utf8-owned-mixed	input byte	before	unresolved	1.024393	0.956783	1.067964	1.013943	0.946152	1.104214
+m5	surface-av1-header	header	before	unresolved	1.014595	0.964905	1.037015	0.992223	0.889540	1.039630
+m5	swscale-planar-yuv420-rgb0	output pixel	before	unresolved	1.005091	0.989876	1.025969	0.997325	0.989181	1.038336
+m5	vector-owned-grow	input element	before	unresolved	0.999087	0.885748	1.083349	1.006357	0.962103	1.045354
+m5	vector-owned-reserved	input element	before	unresolved	1.002932	0.986653	1.009206	0.990685	0.926800	1.167729
+m5	wavpack-sign	bit read	before	unresolved	1.001812	0.949986	1.034790	1.010401	0.982724	1.025622
+m5	wrap-words-head-quarter	input resident	before	unresolved	0.992287	0.912260	1.048574	0.996423	0.977041	1.018325
+m5	btree-retain-region-map-half	input resident	cpp	faster	0.381268	0.368693	0.393633	0.390222	0.262650	0.435266
+m5	btree-split-midpoint	lifecycle	cpp	faster	0.423060	0.397297	0.460321	0.414951	0.410848	0.451800
+m5	compact-mixed	payload word	cpp	faster	0.786543	0.757817	0.797936	0.755784	0.653100	0.913298
+m5	core-activation-frames-32	complete recursive call	cpp	unresolved	0.963885	0.834479	0.980526	0.957986	0.854638	0.986885
+m5	core-activation-frames-33	complete recursive call	cpp	unresolved	0.998065	0.873309	1.082918	0.987304	0.877320	1.032051
+m5	core-record-root-partial-16-fit	record scan	cpp	slower	1.216934	1.181653	1.243753	1.158814	1.133306	1.269457
+m5	core-record-root-partial-16-short-second	record scan	cpp	unresolved	1.229604	1.153341	1.281476	1.217348	0.694270	1.239839
+m5	db-docid-v5-stored-journal	stored seed	cpp	faster	0.752002	0.737501	0.768209	0.750424	0.638779	0.770909
+m5	defradb-docid-early	DocID comparison	cpp	faster	0.777585	0.695626	0.789349	0.780469	0.753436	0.832022
+m5	defradb-docid-late	DocID comparison	cpp	unresolved	0.972043	0.945132	1.030820	1.012242	0.952828	1.091716
+m5	defradb-lww-genesis-fields	field block	cpp	unresolved	0.938350	0.910121	1.000038	0.963258	0.883983	1.026405
+m5	defradb-ordering-sixteen	index decision	cpp	slower	1.132214	1.059980	1.268964	1.126592	1.094865	1.146993
+m5	defradb-regolith-overlap	copied byte	cpp	unresolved	1.015446	0.856808	1.036549	0.932703	0.838213	1.026014
+m5	defradb-sha256-parent	hashed byte	cpp	unresolved	0.942904	0.829479	1.025896	0.933361	0.816991	0.946275
+m5	h264-nal-plan-escaped	NAL	cpp	faster	0.514149	0.473676	0.581923	0.605068	0.500488	0.874203
+m5	hash-map-iter-owners-consume-sparse	lifecycle	cpp	faster	0.611311	0.423072	0.638373	0.545244	0.389450	0.595471
+m5	hash-map-owned-grow	lifecycle	cpp	faster	0.817645	0.723899	0.893810	0.847668	0.778016	0.907811
+m5	hash-set-owned-grow-4096	lifecycle	cpp	faster	0.572372	0.508767	0.656516	0.619319	0.583380	0.687142
+m5	hash-set-owned-reserved-4096	lifecycle	cpp	faster	0.658804	0.607315	0.703058	0.637915	0.611167	0.664777
+m5	heap-owner-build-pop	input resident	cpp	unresolved	0.908456	0.852793	1.064227	1.008276	0.946084	1.050121
+m5	mkv-packet-fifo	packet	cpp	unresolved	1.066653	0.906059	1.150365	0.988985	0.920459	1.191348
+m5	opt-byte-range-sum	byte	cpp	unresolved	0.992099	0.985716	1.033645	1.002828	0.990462	1.085949
+m5	pcm-s16le-copy	sample	cpp	unresolved	0.990477	0.944536	1.020383	0.986415	0.963780	1.011869
+m5	png-paeth	byte	cpp	slower	1.146451	1.125394	1.160795	1.151042	1.131170	1.189650
+m5	std-slice-ranges-word-overlap-right	transferred element	cpp	unresolved	0.967275	0.909985	0.999719	0.966674	0.906441	1.059340
+m5	stdlib-utf8-owned-mixed	input byte	cpp	slower	1.335672	1.260267	1.384225	1.336778	1.239518	1.459184
+m5	surface-av1-header	header	cpp	slower	1.801265	1.534186	1.840587	1.761834	1.504702	1.961167
+m5	swscale-planar-yuv420-rgb0	output pixel	cpp	slower	1.093495	1.078678	1.130070	1.095791	1.082951	1.110861
+m5	vector-owned-grow	input element	cpp	faster	0.888941	0.667256	0.952414	0.881398	0.817540	0.929749
+m5	vector-owned-reserved	input element	cpp	unresolved	0.802901	0.774302	0.809217	0.911335	0.862117	1.111921
+m5	wavpack-sign	bit read	cpp	slower	1.559891	1.425279	1.624512	1.557477	1.519627	1.572055
+m5	wrap-words-head-quarter	input resident	cpp	slower	1.597305	1.246304	1.799651	1.778846	1.749453	1.812372
+m5	btree-retain-region-map-half	input resident	rust	faster	0.381872	0.371339	0.395956	0.371184	0.357292	0.379561
+m5	btree-split-midpoint	lifecycle	rust	faster	0.839327	0.791238	0.887247	0.841376	0.819316	0.861110
+m5	compact-mixed	payload word	rust	faster	0.778544	0.759105	0.798266	0.760527	0.616644	0.897078
+m5	core-activation-frames-32	complete recursive call	rust	unresolved	0.934955	0.824326	1.012055	0.969343	0.910917	1.092305
+m5	core-activation-frames-33	complete recursive call	rust	unresolved	1.019408	0.858701	1.089842	1.002740	0.875300	1.040863
+m5	core-record-root-partial-16-fit	record scan	rust	slower	1.202199	1.154728	1.242681	1.125132	1.097039	1.244050
+m5	core-record-root-partial-16-short-second	record scan	rust	slower	1.200241	1.166076	1.247360	1.198461	1.153518	1.217594
+m5	db-docid-v5-stored-journal	stored seed	rust	slower	1.054064	1.038922	1.080537	1.069539	1.030627	1.098791
+m5	defradb-docid-early	DocID comparison	rust	faster	0.799382	0.443351	0.839212	0.819169	0.798443	0.878718
+m5	defradb-docid-late	DocID comparison	rust	slower	1.054091	1.002983	1.113217	1.087742	1.013706	1.142231
+m5	defradb-lww-genesis-fields	field block	rust	slower	1.132510	1.089550	1.202632	1.158502	1.092145	1.262660
+m5	defradb-ordering-sixteen	index decision	rust	slower	1.270788	1.221605	1.431195	1.258890	1.174495	1.361715
+m5	defradb-regolith-overlap	copied byte	rust	unresolved	1.031076	0.858473	1.046672	0.992692	0.851301	1.044001
+m5	defradb-sha256-parent	hashed byte	rust	unresolved	0.980579	0.900951	1.008940	0.957248	0.822969	0.983201
+m5	h264-nal-plan-escaped	NAL	rust	faster	0.137085	0.132950	0.149231	0.168195	0.136256	0.237819
+m5	hash-map-iter-owners-consume-sparse	lifecycle	rust	unresolved	1.142501	1.113812	1.322376	1.128286	0.902547	1.238390
+m5	hash-map-owned-grow	lifecycle	rust	unresolved	1.039910	0.882348	1.045177	1.100590	1.018157	1.339114
+m5	hash-set-owned-grow-4096	lifecycle	rust	unresolved	0.904974	0.830352	0.937387	0.873341	0.793136	1.023387
+m5	hash-set-owned-reserved-4096	lifecycle	rust	unresolved	1.108330	0.990221	1.247672	1.072029	1.003095	1.141367
+m5	heap-owner-build-pop	input resident	rust	slower	1.078509	1.019610	1.216587	1.118601	1.012397	1.250732
+m5	mkv-packet-fifo	packet	rust	unresolved	1.007405	0.937350	1.176570	1.000520	0.926012	1.388149
+m5	opt-byte-range-sum	byte	rust	slower	2.557270	2.268060	2.874422	2.405454	2.354629	2.542492
+m5	pcm-s16le-copy	sample	rust	unresolved	0.985268	0.924054	1.044427	0.982417	0.956507	1.033052
+m5	png-paeth	byte	rust	slower	1.146337	1.024411	1.167399	1.155097	1.103987	1.173429
+m5	std-slice-ranges-word-overlap-right	transferred element	rust	unresolved	0.969595	0.853757	1.024001	0.935231	0.854514	0.991451
+m5	stdlib-utf8-owned-mixed	input byte	rust	slower	1.827089	1.603924	2.041614	2.007530	1.794789	2.177312
+m5	surface-av1-header	header	rust	slower	1.813914	1.505925	1.947600	1.894230	1.603130	1.950869
+m5	swscale-planar-yuv420-rgb0	output pixel	rust	slower	1.689546	1.668224	1.705758	1.697192	1.648805	1.743034
+m5	vector-owned-grow	input element	rust	unresolved	0.947585	0.866215	1.001827	0.924554	0.893478	0.989395
+m5	vector-owned-reserved	input element	rust	unresolved	0.967658	0.956842	0.984680	0.967176	0.861732	1.140270
+m5	wavpack-sign	bit read	rust	slower	1.563243	1.543755	1.611291	1.546152	1.476050	1.570284
+m5	wrap-words-head-quarter	input resident	rust	slower	2.462519	2.064375	2.532271	2.327283	2.233532	2.585341
+xeon	btree-retain-region-map-half	input resident	before	unresolved	1.002233	1.000839	1.050727	1.000828	0.992627	1.007743
+xeon	btree-split-midpoint	lifecycle	before	unresolved	1.011293	0.981097	1.140263	1.001769	0.965283	1.114487
+xeon	compact-mixed	payload word	before	unresolved	1.098575	1.081821	1.127230	1.110035	0.837217	1.121300
+xeon	core-activation-frames-32	complete recursive call	before	unresolved	1.003121	0.989282	1.016085	0.982481	0.975428	0.999862
+xeon	core-activation-frames-33	complete recursive call	before	unresolved	1.017251	0.879576	1.035206	1.000015	0.981390	1.024940
+xeon	core-record-root-partial-16-fit	record scan	before	unresolved	0.999225	0.902820	1.108266	0.996294	0.894140	1.007533
+xeon	core-record-root-partial-16-short-second	record scan	before	unresolved	0.962229	0.932090	1.086955	1.005698	0.930058	1.273441
+xeon	db-docid-v5-stored-journal	stored seed	before	unresolved	0.998076	0.973732	1.050301	0.999733	0.965426	1.001843
+xeon	defradb-docid-early	DocID comparison	before	unresolved	1.022629	0.936731	1.109507	0.990466	0.916331	1.106062
+xeon	defradb-docid-late	DocID comparison	before	unresolved	0.992251	0.908012	1.059537	0.998125	0.935241	1.056113
+xeon	defradb-lww-genesis-fields	field block	before	slower	1.116660	1.039184	1.143672	1.139353	1.057232	1.165910
+xeon	defradb-ordering-sixteen	index decision	before	faster	0.660658	0.567188	0.792678	0.663574	0.653790	0.788211
+xeon	defradb-regolith-overlap	copied byte	before	unresolved	1.000710	0.991861	1.008661	1.004810	0.993537	1.081326
+xeon	defradb-sha256-parent	hashed byte	before	unresolved	1.001617	0.991722	1.007273	0.999287	0.992942	1.024510
+xeon	h264-nal-plan-escaped	NAL	before	unresolved	0.990628	0.977652	1.019735	0.999923	0.979629	1.031448
+xeon	hash-map-iter-owners-consume-sparse	lifecycle	before	unresolved	1.014611	0.978375	1.085809	0.999351	0.848116	1.040468
+xeon	hash-map-owned-grow	lifecycle	before	unresolved	0.992679	0.968711	1.006024	1.016498	0.897527	1.151372
+xeon	hash-set-owned-grow-4096	lifecycle	before	unresolved	1.001685	0.967227	1.032159	0.976317	0.957584	1.020125
+xeon	hash-set-owned-reserved-4096	lifecycle	before	unresolved	1.006009	0.964771	1.019575	1.002750	0.995842	1.010784
+xeon	heap-owner-build-pop	input resident	before	unresolved	0.993282	0.977937	1.000311	0.993039	0.982546	1.013267
+xeon	mkv-packet-fifo	packet	before	unresolved	1.003008	0.951811	1.088846	0.970858	0.899866	1.005714
+xeon	opt-byte-range-sum	byte	before	unresolved	0.999990	0.968740	1.008626	1.000003	0.991000	1.015569
+xeon	pcm-s16le-copy	sample	before	slower	37.956313	37.264524	40.899803	37.962898	36.366916	38.945995
+xeon	png-paeth	byte	before	unresolved	1.003366	0.913874	1.012051	0.993966	0.917663	1.002334
+xeon	std-slice-ranges-word-overlap-right	transferred element	before	unresolved	0.996137	0.984825	1.016666	1.006150	0.990065	1.167319
+xeon	stdlib-utf8-owned-mixed	input byte	before	unresolved	1.017083	1.008217	1.044786	1.021945	1.015383	1.048152
+xeon	surface-av1-header	header	before	unresolved	1.000330	0.988997	1.015107	0.999947	0.987515	1.020128
+xeon	swscale-planar-yuv420-rgb0	output pixel	before	unresolved	0.998705	0.994037	1.056203	1.000213	0.943601	1.007097
+xeon	vector-owned-grow	input element	before	unresolved	1.008660	0.997417	1.122580	0.995122	0.909112	1.030307
+xeon	vector-owned-reserved	input element	before	unresolved	1.009176	0.986661	1.024689	1.006880	0.976363	1.026360
+xeon	wavpack-sign	bit read	before	unresolved	1.054518	0.954744	1.082398	0.997952	0.918663	1.015164
+xeon	wrap-words-head-quarter	input resident	before	unresolved	1.021505	1.002135	1.050762	0.976946	0.903985	0.995310
+xeon	btree-retain-region-map-half	input resident	cpp	faster	0.758388	0.737924	0.806991	0.768139	0.750200	0.780703
+xeon	btree-split-midpoint	lifecycle	cpp	faster	0.472975	0.465250	0.530967	0.471944	0.466205	0.628103
+xeon	compact-mixed	payload word	cpp	faster	0.516558	0.441196	0.560255	0.512251	0.448365	0.550461
+xeon	core-activation-frames-32	complete recursive call	cpp	faster	0.688028	0.626654	0.704097	0.686153	0.665257	0.716611
+xeon	core-activation-frames-33	complete recursive call	cpp	faster	0.697246	0.680095	0.729190	0.699955	0.682470	0.719383
+xeon	core-record-root-partial-16-fit	record scan	cpp	unresolved	0.969788	0.870687	1.151117	0.975160	0.890626	1.006659
+xeon	core-record-root-partial-16-short-second	record scan	cpp	unresolved	1.164984	0.947735	1.211983	1.148860	1.048815	1.422338
+xeon	db-docid-v5-stored-journal	stored seed	cpp	faster	0.337567	0.313190	0.338202	0.336677	0.333373	0.338550
+xeon	defradb-docid-early	DocID comparison	cpp	faster	0.818931	0.713409	0.962159	0.809232	0.757776	0.827965
+xeon	defradb-docid-late	DocID comparison	cpp	slower	1.346910	1.267660	1.436150	1.369667	1.248263	1.439744
+xeon	defradb-lww-genesis-fields	field block	cpp	slower	1.406056	1.183625	1.445706	1.366253	1.204096	1.399893
+xeon	defradb-ordering-sixteen	index decision	cpp	slower	1.110163	1.100185	1.139584	1.119392	1.009567	1.138211
+xeon	defradb-regolith-overlap	copied byte	cpp	faster	0.565022	0.560858	0.593700	0.567733	0.562669	0.612719
+xeon	defradb-sha256-parent	hashed byte	cpp	unresolved	1.009214	0.907000	1.015725	1.008523	0.998453	1.033333
+xeon	h264-nal-plan-escaped	NAL	cpp	slower	1.227938	1.183128	1.238526	1.230673	1.216446	1.256261
+xeon	hash-map-iter-owners-consume-sparse	lifecycle	cpp	faster	0.683801	0.661989	0.730481	0.608124	0.564003	0.699143
+xeon	hash-map-owned-grow	lifecycle	cpp	faster	0.809436	0.801175	0.826367	0.813884	0.688596	0.932600
+xeon	hash-set-owned-grow-4096	lifecycle	cpp	faster	0.456245	0.420146	0.481528	0.452061	0.422857	0.472777
+xeon	hash-set-owned-reserved-4096	lifecycle	cpp	faster	0.487425	0.480640	0.495245	0.486754	0.477568	0.498332
+xeon	heap-owner-build-pop	input resident	cpp	unresolved	1.005867	0.968834	1.026170	1.017764	0.975498	1.048585
+xeon	mkv-packet-fifo	packet	cpp	unresolved	1.069158	0.968975	1.140942	1.030897	0.983880	1.084670
+xeon	opt-byte-range-sum	byte	cpp	unresolved	1.000021	0.992035	1.008631	1.000014	0.990766	1.015526
+xeon	pcm-s16le-copy	sample	cpp	slower	37.832251	37.319975	38.000724	37.800575	37.349601	37.968531
+xeon	png-paeth	byte	cpp	slower	1.200080	1.163024	1.271055	1.204440	1.193927	1.220944
+xeon	std-slice-ranges-word-overlap-right	transferred element	cpp	unresolved	0.964872	0.939578	0.973450	0.977093	0.953087	1.145451
+xeon	stdlib-utf8-owned-mixed	input byte	cpp	slower	2.022306	1.811572	2.096468	2.056330	2.002717	2.128723
+xeon	surface-av1-header	header	cpp	faster	0.944206	0.942974	0.956332	0.945082	0.936612	0.971892
+xeon	swscale-planar-yuv420-rgb0	output pixel	cpp	slower	1.233975	1.223875	1.302047	1.234097	1.226496	1.241521
+xeon	vector-owned-grow	input element	cpp	unresolved	0.897009	0.858087	1.003143	0.886747	0.873329	0.924715
+xeon	vector-owned-reserved	input element	cpp	slower	1.279594	1.192658	1.318759	1.274958	1.249928	1.342669
+xeon	wavpack-sign	bit read	cpp	slower	1.130314	1.073696	1.182870	1.078838	1.063308	1.090000
+xeon	wrap-words-head-quarter	input resident	cpp	unresolved	1.074533	0.941568	1.302881	1.063682	0.973920	1.154508
+xeon	btree-retain-region-map-half	input resident	rust	faster	0.623505	0.599018	0.654181	0.619948	0.607691	0.630008
+xeon	btree-split-midpoint	lifecycle	rust	unresolved	0.913893	0.902137	1.041888	0.920717	0.805268	1.216547
+xeon	compact-mixed	payload word	rust	unresolved	1.040296	1.030152	1.052063	1.046704	1.031816	1.069385
+xeon	core-activation-frames-32	complete recursive call	rust	faster	0.822990	0.804642	0.838837	0.826943	0.802404	0.838869
+xeon	core-activation-frames-33	complete recursive call	rust	faster	0.811144	0.773105	0.828477	0.816485	0.766284	0.831095
+xeon	core-record-root-partial-16-fit	record scan	rust	unresolved	1.151114	0.991152	1.342094	1.135891	1.051238	1.173673
+xeon	core-record-root-partial-16-short-second	record scan	rust	slower	1.174026	1.081153	1.222523	1.197747	1.134596	1.432422
+xeon	db-docid-v5-stored-journal	stored seed	rust	faster	0.319522	0.298628	0.335997	0.317889	0.315073	0.319323
+xeon	defradb-docid-early	DocID comparison	rust	unresolved	0.937236	0.856064	1.090481	0.951983	0.897887	1.001008
+xeon	defradb-docid-late	DocID comparison	rust	slower	1.438630	1.330165	1.500790	1.467525	1.399361	1.528239
+xeon	defradb-lww-genesis-fields	field block	rust	slower	1.327598	1.215721	1.466292	1.281159	1.253666	1.337362
+xeon	defradb-ordering-sixteen	index decision	rust	slower	1.302895	1.123521	1.388347	1.329035	1.289869	1.358458
+xeon	defradb-regolith-overlap	copied byte	rust	faster	0.644018	0.566748	0.676289	0.584776	0.567592	0.682283
+xeon	defradb-sha256-parent	hashed byte	rust	unresolved	1.007093	0.997657	1.012594	1.008969	0.906539	1.034179
+xeon	h264-nal-plan-escaped	NAL	rust	faster	0.202305	0.199999	0.204765	0.202436	0.200463	0.207380
+xeon	hash-map-iter-owners-consume-sparse	lifecycle	rust	unresolved	1.211132	1.186909	1.337812	1.130799	0.944603	1.239891
+xeon	hash-map-owned-grow	lifecycle	rust	unresolved	0.918976	0.915784	0.931768	0.923430	0.900254	1.075015
+xeon	hash-set-owned-grow-4096	lifecycle	rust	faster	0.850528	0.824343	0.859170	0.841782	0.818683	0.866590
+xeon	hash-set-owned-reserved-4096	lifecycle	rust	slower	1.160625	1.098778	1.174414	1.169560	1.142916	1.187454
+xeon	heap-owner-build-pop	input resident	rust	slower	1.301509	1.288752	1.322745	1.295802	1.282654	1.356783
+xeon	mkv-packet-fifo	packet	rust	unresolved	1.083002	0.930116	1.179428	0.786119	0.726835	0.814393
+xeon	opt-byte-range-sum	byte	rust	unresolved	0.969423	0.840176	0.998404	0.960876	0.881813	0.970608
+xeon	pcm-s16le-copy	sample	rust	slower	37.284100	36.708882	37.438483	38.120415	37.570549	38.309820
+xeon	png-paeth	byte	rust	slower	1.361607	1.292949	1.382404	1.364332	1.339451	1.376547
+xeon	std-slice-ranges-word-overlap-right	transferred element	rust	unresolved	0.986335	0.950951	0.993669	0.994889	0.803940	1.005502
+xeon	stdlib-utf8-owned-mixed	input byte	rust	slower	1.735001	1.544312	1.941684	1.765094	1.647068	1.980802
+xeon	surface-av1-header	header	rust	faster	0.801497	0.727567	0.814795	0.804293	0.729535	0.822121
+xeon	swscale-planar-yuv420-rgb0	output pixel	rust	slower	2.007398	1.906068	2.192377	2.000164	1.916088	2.048294
+xeon	vector-owned-grow	input element	rust	slower	1.090386	1.074615	1.205787	1.074703	1.027502	1.130386
+xeon	vector-owned-reserved	input element	rust	slower	1.356439	1.312985	1.390108	1.335305	1.146938	1.387592
+xeon	wavpack-sign	bit read	rust	slower	1.456437	1.378079	1.514917	1.389980	1.375751	1.401655
+xeon	wrap-words-head-quarter	input resident	rust	slower	1.212595	1.187862	1.239050	1.274608	1.262134	1.296376
