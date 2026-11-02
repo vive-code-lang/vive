@@ -13,6 +13,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from benchmarks.tokenizer import load_tokenizer, select_environment
 from benchmarks.studies.ffmpeg.prepare import stage_snapshot
 from benchmarks.studies.ffmpeg.export_artifacts.compiler import tools
 from benchmarks.studies.ffmpeg.export_artifacts.run import compile_object, emit
@@ -136,7 +137,10 @@ def main():
     parser.add_argument("--lake", default="lake")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--artifacts", type=Path)
+    parser.add_argument("--tokenizer-env", type=Path, default=os.environ.get("VIVE_BENCH_TOKEN_ENV"))
     args = parser.parse_args()
+    select_environment(args.tokenizer_env)
+    load_tokenizer()
     names = [*WORKLOADS, "encode"] if args.all else [args.workload]
     compilers = {rev: issuer(args, rev) for rev in dict.fromkeys(
         ENCODER_COMPILER if name == "encode" else RESOURCE_COMPILER for name in names)}
