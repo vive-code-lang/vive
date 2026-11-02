@@ -157,15 +157,17 @@ def main():
                     name = row["stream"]
                     if row["frames"] != repeats * STUDY["inputs"][name]["frames"] or row["sample"] != repeats * original_samples[name]:
                         raise ValueError(f"The original resident frame count or pixel observation changed for {name}")
+                candidate = {"original": "vive", "specialize": "specialized"}.get(args.comparison, "after")
                 result.update(pairs=pairs,repeats=repeats,seed=args.seed,rows=rows,cohort_wall_ns=wall_ns,
-                              summary=summarize(rows,names,clients,"vive" if args.comparison=="original" else "after"))
+                              summary=summarize(rows,names,clients,candidate))
             result.update(arms={a:json.loads((v/"build.json").read_text()) for a,v in prepared.items()},
                           cpu=args.cpu,finished_utc=datetime.now(timezone.utc).isoformat())
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(result,indent=2)+"\n")
         print(json.dumps({"output":str(args.output),"stage_callbacks":args.stage,
-                          "intervals":sum(len(r["ns"])for r in result.get("rows",[]))}))
+                          "intervals":sum(len(r["ns"])for r in result.get("rows",[])),
+                          "instruction_profiles":sum(len(v) for v in result.get("instructions",{}).get("rows",{}).values())}))
     else:
         print(json.dumps(result,indent=2))
 

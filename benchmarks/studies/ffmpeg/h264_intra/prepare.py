@@ -195,6 +195,15 @@ def product(args, build, upstream, count, role):
 
 def products(args, count):
     stage = STUDY["stages"][str(count)]
+    build, upstream = sdk(args)
+    if args.comparison == "specialize":
+        from benchmarks.studies.ffmpeg.h264_intra.specialize import build_pair
+        selected = product(args, build, upstream, count, "after")
+        source = sources(args.repo, args.cache, count) / "ports/ffmpeg"
+        core = compiler(args, "after").resolve().parents[3]
+        variants = build_pair(build, upstream, selected, source, core, stage["exports"], args.cc,
+                              args.cache / "products" / (str(count) + "-specialization"), args.llvm_link)
+        return {"stock": product(args, build, upstream, count, "stock"), **variants}
     roles = {"stock": (count, "stock")}
     if args.comparison == "original":
         roles["vive"] = count, "historical"
@@ -204,7 +213,6 @@ def products(args, count):
         roles.update(before=(count, "before"), after=(count, "after"))
     else:
         roles.update(portable=(count, "portable"), after=(count, "after"))
-    build, upstream = sdk(args)
     prepared = {name: product(args, build, upstream, n, role) for name, (n, role) in roles.items()}
     if args.comparison in ("portable", "instructions"):
         for arm, folder in prepared.items():
@@ -224,7 +232,9 @@ def options(parser):
     parser.add_argument("--archive", type=Path, help="pinned FFmpeg n8.1.1 source archive")
     parser.add_argument("--stock-sdk", type=Path, help="matching configured FFmpeg H.264 SDK with its source link")
     parser.add_argument("--issuer", action="append", default=[], metavar="ROLE=PATH", help="prepared historical/before/after nativeC")
-    parser.add_argument("--comparison", choices=("original", "unification", "portable", "instructions"), default="original")
+    parser.add_argument("--comparison", choices=("original", "unification", "portable", "instructions", "specialize"),
+                        default="original")
+    parser.add_argument("--llvm-link", help="LLVM linker matching Clang for the specialization comparison")
     parser.add_argument("--lake")
     parser.add_argument("--cc", default=os.environ.get("CC", shutil.which("clang") or "clang"))
     parser.add_argument("--jobs", "-j", type=int, default=4)
