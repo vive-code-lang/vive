@@ -82,7 +82,7 @@ def main():
         for text, error in mistakes:
             source.write_text(text)
             invoke("declarations", source, error=error)
-        subprocess.run(["lake", "env", "lean", "--run", "bench/byte-views/named_fields.lean"], cwd=CORE, check=True)
+        subprocess.run(["lake", "env", "lean", "--run", Path(__file__).with_suffix(".lean")], cwd=CORE, check=True)
         print(f"named byte fields: imported query and Clang-source equality, {len(invalid) + len(mistakes)} refusals")
 
 

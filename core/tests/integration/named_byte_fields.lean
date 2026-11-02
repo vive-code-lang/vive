@@ -8,7 +8,7 @@ private def program (named : Bool) : IO Checked := do
   let first := if named then "Packet.first" else "1 u16be"
   let last := if named then "Packet.last" else "4 u24le"
   let header := if named then "bytefields Packet 7 first:u16be@1 last:u24le@4\n" else ""
-  let source := + header ++
+  let source := header ++
     "proc update in view:mutbytes a:word b:word ok = err =\n" ++
     s!"  bytes.write view {first} a ?\nnext: bytes.write view {last} b ?\n  return ok\nend\n"
   IO.ofExcept (Vive.Compiler.fromFiles {texts := [("fixture.vive", source)]})
