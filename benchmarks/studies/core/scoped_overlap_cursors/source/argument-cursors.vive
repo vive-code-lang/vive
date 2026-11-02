@@ -1,0 +1,27 @@
+import storage
+
+proc copy_between in buf:mutbytes i:word stop:word j:word side:word read?:word written?:word value?:word status?:word ok = read written value status err =
+  locals byte:word
+  set byte 51
+  set status 0
+  eq side 0 -> header store
+header:
+  lt i stop -> load done
+load:
+  bytes.load byte buf i else read_short
+store:
+  bytes.store buf j byte else write_short
+  add j j 1
+  add i i 1
+  jump header
+read_short:
+  set status 1
+  jump done
+write_short:
+  set status 2
+done:
+  set read i
+  set written j
+  set value byte
+  return ok
+end

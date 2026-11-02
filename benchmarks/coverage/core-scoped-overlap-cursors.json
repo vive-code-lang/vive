@@ -1,0 +1,64 @@
+[
+  {
+    "id": "core-periodic-overlap-copy-instructions",
+    "source": "benchmarks/studies/core/scoped_overlap_cursors/source/periodic-matrix.vive",
+    "title": "Periodic overlapping byte-copy instructions across checked and native controls",
+    "metrics": [
+      "marked guest instructions",
+      "instructions per complete checked frame"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_overlap_cursors/original.json.gz",
+      "benchmarks/studies/core/scoped_overlap_cursors/source/driver.c",
+      "benchmarks/studies/core/scoped_overlap_cursors/products.py",
+      "benchmarks/studies/core/scoped_overlap_cursors/run.py",
+      "benchmarks/studies/core/scoped_overlap_cursors/README.md",
+      "benchmarks/studies/core/scoped_overlap_cursors/qualification-linux.json",
+      "benchmarks/studies/core/scoped_overlap_cursors/fresh-observations-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "All 13 held, selected, C++ and Rust images perform 32 verified copies at 8,192 bytes and distance 15. Full runs the original 48 geometries through each image.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_overlap_cursors/run.py",
+        "periodic"
+      ]
+    }
+  },
+  {
+    "id": "core-mutable-cursor-copy-instructions",
+    "source": "benchmarks/studies/core/scoped_overlap_cursors/source/argument-cursors.vive",
+    "title": "Mutable argument-cursor byte-copy instructions at the original checked ABI",
+    "metrics": [
+      "marked guest instructions",
+      "instructions per complete checked frame"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/scoped_overlap_cursors/original.json.gz",
+      "benchmarks/studies/core/scoped_overlap_cursors/source/driver.c",
+      "benchmarks/studies/core/scoped_overlap_cursors/products.py",
+      "benchmarks/studies/core/scoped_overlap_cursors/run.py",
+      "benchmarks/studies/core/scoped_overlap_cursors/README.md",
+      "benchmarks/studies/core/scoped_overlap_cursors/qualification-linux.json",
+      "benchmarks/studies/core/scoped_overlap_cursors/fresh-observations-linux.json.gz"
+    ],
+    "cases": [],
+    "scope": "Four held, broad, tuned Rust and tuned C++ images perform 32 verified copies each through a fixed executable name. Full runs both original role orders over 14 geometries.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/core/scoped_overlap_cursors/run.py",
+        "mutable"
+      ]
+    }
+  }
+]

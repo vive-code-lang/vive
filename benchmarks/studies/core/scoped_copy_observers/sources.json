@@ -130,6 +130,29 @@
         "projected-region",
         "projected-cutoff"
       ]
+    },
+    "periodic-held": {
+      "revision": "e43ad3bf3df68ea3dff38fec207a661375df1ccb",
+      "base": "61aac706fb09b54631d505be012205e9511eef9e",
+      "patches": [],
+      "marker_source": "e43ad3bf"
+    },
+    "mutable-held": {
+      "revision": "61f8d4610ae0bd6dc6a454c1799236d50e1ae513",
+      "base": "2ad74a87afa945bea05b9b49b5594b41efdd9770",
+      "patches": [
+        "mutable-prefix-proof"
+      ],
+      "marker_source": "f13ca28b"
+    },
+    "mutable-broad": {
+      "revision": "7b11e43b634610b3539b7a0cd8843b22dfd9329e",
+      "base": "2ad74a87afa945bea05b9b49b5594b41efdd9770",
+      "patches": [
+        "mutable-prefix-proof",
+        "mutable-argument-broad"
+      ],
+      "marker_source": "f13ca28b"
     }
   },
   "exports": {

@@ -1,0 +1,145 @@
+import storage
+
+proc copy_between in buf:mutbytes first:word stop:word dst:word side:word read?:word written?:word value?:word status?:word ok = read written value status err =
+  locals i:word j:word byte:word
+  set i first
+  set j dst
+  set byte 51
+  set status 0
+  eq side 0 -> header store
+header:
+  lt i stop -> load done
+load:
+  bytes.load byte buf i else read_short
+store:
+  bytes.store buf j byte else write_short
+  add j j 1
+  add i i 1
+  jump header
+read_short:
+  set status 1
+  jump done
+write_short:
+  set status 2
+done:
+  set read i
+  set written j
+  set value byte
+  return ok
+end
+
+proc copy_distinct in src:bytes buf:mutbytes first:word stop:word dst:word side:word read?:word written?:word value?:word status?:word ok = read written value status err =
+  locals i:word j:word byte:word
+  set i first
+  set j dst
+  set byte 51
+  set status 0
+  eq side 0 -> header store
+header:
+  lt i stop -> load done
+load:
+  bytes.load byte src i else read_short
+store:
+  bytes.store buf j byte else write_short
+  add j j 1
+  add i i 1
+  jump header
+read_short:
+  set status 1
+  jump done
+write_short:
+  set status 2
+done:
+  set read i
+  set written j
+  set value byte
+  return ok
+end
+
+proc copy_bounded in src:bytes buf:mutbytes first:word stop:word dst:word side:word read?:word written?:word value?:word status?:word ok = read written value status err =
+  locals i:word j:word byte:word
+  set i first
+  set j dst
+  set byte 51
+  set status 0
+  eq side 0 -> header store
+header:
+  lt i stop -> load done
+load:
+  bytes.load byte src i else read_short
+store:
+  bytes.store buf j byte else write_short
+  add j j 1
+  add i i 1
+  lt j stop -> header full
+full:
+  set status 3
+  jump done
+read_short:
+  set status 1
+  jump done
+write_short:
+  set status 2
+done:
+  set read i
+  set written j
+  set value byte
+  return ok
+end
+
+proc copy_observed in buf:mutbytes first:word stop:word dst:word side:word read?:word written?:word value?:word status?:word ok = read written value status err =
+  locals i:word j:word byte:word
+  set i first
+  set j dst
+  set byte 51
+  set status 0
+  eq side 0 -> header store
+header:
+  lt i stop -> load done
+load:
+  bytes.load byte buf i else read_short
+store:
+  bytes.store buf j byte else write_short
+  xor byte byte 0x55
+  add j j 1
+  add i i 1
+  jump header
+read_short:
+  set status 1
+  jump done
+write_short:
+  set status 2
+done:
+  set read i
+  set written j
+  set value byte
+  return ok
+end
+
+proc copy_reverse_updates in src:bytes buf:mutbytes first:word stop:word dst:word side:word read?:word written?:word value?:word status?:word ok = read written value status err =
+  locals i:word j:word byte:word
+  set i first
+  set j dst
+  set byte 51
+  set status 0
+  eq side 0 -> header store
+header:
+  lt i stop -> load done
+load:
+  bytes.load byte src i else read_short
+store:
+  bytes.store buf j byte else write_short
+  add i i 1
+  add j j 1
+  jump header
+read_short:
+  set status 1
+  jump done
+write_short:
+  set status 2
+done:
+  set read i
+  set written j
+  set value byte
+  return ok
+end
