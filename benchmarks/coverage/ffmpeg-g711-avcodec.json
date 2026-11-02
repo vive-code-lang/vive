@@ -196,10 +196,11 @@
       "46e7f1c01:ports/ffmpeg/results/mac-codec-original/profile.json",
       "46e7f1c01:ports/ffmpeg/results/mac-codec-tabulated/profile.json",
       "benchmarks/studies/ffmpeg/g711_codec/MEASUREMENTS.md",
-      "benchmarks/studies/ffmpeg/g711_codec/evidence/m5-pc-samples.json.gz"
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/m5-pc-samples.json.gz",
+      "benchmarks/studies/ffmpeg/g711_codec/evidence/m5-pc-scopes.json.gz"
     ],
     "cases": [],
-    "scope": "Use the macOS sample program for one second at one-millisecond intervals on the original \u03bc-law encoder and decoder with 4,096-sample packets. Capture stock and checked actors separately for the arithmetic and lookup-table cohorts. Each observed process drains its complete registered AVCodec workload.",
+    "scope": "The macOS default samples the stock and checked arithmetic \u03bc-law decoder for one second each using 4,096-sample packets. --all-profiles preserves all eight original stock/checked arithmetic and lookup-table encode/decode samples. Each role checks the complete independent codec output and reports the main-thread count, top leaf and leaf count. Elapsed codec clocks are separate observations.",
     "replay": {
       "cwd": ".",
       "argv": [

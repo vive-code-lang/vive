@@ -41,12 +41,12 @@ def invoke(actor, case, cycles, directory, output=None):
     return {"nanoseconds": elapsed, "packets": packets, "samples": samples}
 
 
-def verify(actors, directory):
+def verify(actors, directory, cases=CASES):
     expected = inputs(directory)
     verified = {}
     for name, actor in actors.items():
         count = 0
-        for case in CASES:
+        for case in cases:
             destination = directory / (name + ".output")
             invoke(actor, case, 0, directory, destination)
             reference = expected[case[:2]]
@@ -54,7 +54,7 @@ def verify(actors, directory):
                 raise ValueError(f"{name} {case} differs from the independently expanded G.711 domain")
             count += len(reference)
             destination.unlink()
-        verified[name] = {"cases": len(CASES), "samples": FRAMES * len(CASES), "bytes": count}
+        verified[name] = {"cases": len(cases), "samples": FRAMES * len(cases), "bytes": count}
     return verified
 
 
@@ -177,12 +177,14 @@ def read_sample(path):
 def profiles(args, work):
     if sys.platform != "darwin":
         raise ValueError("the original PC observer uses macOS sample")
-    actors = product_actors(args, ("stock", "arithmetic", "table"))
-    verified = verify(actors, work)
+    treatments = ("arithmetic", "table") if args.all_profiles else ("arithmetic",)
+    directions = ("encode", "decode") if args.all_profiles else ("decode",)
+    actors = product_actors(args, ("stock", *treatments))
+    verified = verify(actors, work, CASES if args.all_profiles else (("decode", "mulaw", 4096),))
     observations = []
-    for treatment in ("arithmetic", "table"):
+    for treatment in treatments:
         for role in ("stock", treatment):
-            for direction in ("encode", "decode"):
+            for direction in directions:
                 case = (direction, "mulaw", 4096)
                 probe = invoke(actors[role], case, 32, work)
                 cycles = max(32, int(2.8e9 * 32 / probe["nanoseconds"]))
@@ -207,6 +209,8 @@ def main():
     parser.add_argument("action", choices=("clock", "history", "profile"))
     parser.add_argument("role", nargs="?", choices=("arithmetic", "table", "map", "checked"))
     parser.add_argument("--repo", type=Path, default=ROOT)
+    parser.add_argument("--all-profiles", action="store_true",
+                        help="collect all eight original macOS arithmetic and table codec profiles")
     parser.add_argument("--cache", type=Path, default=Path(os.environ.get("VIVE_FFMPEG_CACHE", tempfile.gettempdir())))
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--blocks", type=int, default=2)

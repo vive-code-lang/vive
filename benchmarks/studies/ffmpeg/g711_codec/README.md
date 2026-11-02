@@ -20,12 +20,16 @@ The short selector keeps the full input and all eight cells, using two balanced 
 
 The first product run stages its public Core and FFmpeg sources, builds Lean 4.19's `nativeC`, exports four codec workers and links the original caller to libavcodec and libavutil. With the original M5 cache, `python3 benchmarks/studies/ffmpeg/g711_codec/build.py --original-m5-cache PATH --cache /tmp/g711` selects the retained resident executables and verifies that all three stock copies are identical. A preloaded codeload archive for FFmpeg commit `239f2c73` can be supplied with `--archive PATH`. For a Linux clock, `--cpu N --idle-sibling` pins the child to one logical CPU and records every paired attempt, admitting pairs with zero busy ticks on its physical sibling. The original Apple M5 Max comparison used one codec thread. The three retained stock M5 programs are byte-identical.
 
-The original one-second macOS profiles use 4,096-sample μ-law packets, with separate stock and candidate samples for arithmetic and lookup-table encode and decode. The profile selector captures all eight main-thread sample counts and top leaf symbols, and retains the complete text profiles with `--artifacts DIR`. These samples observe a running resident codec process independently of the paired clocks.
+The macOS profile selector samples stock and checked arithmetic μ-law decoding with 4,096-sample packets. Each process runs the complete verified input, and Apple’s `sample` records its main-thread samples and top leaf symbol for one second. Pass `--all-profiles` to collect the original eight samples across arithmetic and lookup-table encoding and decoding. `--artifacts DIR` retains each text profile. The paired clock selectors measure elapsed time separately.
 
 ```sh
 ./benchmarks/bench study ffmpeg-g711-avcodec-pc-samples --cache /tmp/g711 \
   --artifacts /tmp/g711-macos-samples
+./benchmarks/bench study ffmpeg-g711-avcodec-pc-samples --cache /tmp/g711 \
+  --all-profiles --artifacts /tmp/g711-macos-all
 ```
+
+On the Apple M5 Max, the two-profile command took 6.0 s and verified 655,360 decoded bytes per actor. The eight-profile command took 24.0 s. These times include the sampler's startup and collection windows. [Sample counts and output sizes](evidence/m5-pc-scopes.json.gz)
 
 The archival selector reconstructs 24 paired medians, interquartile ranges and rates from the 768 stored timing rows. Its original Apple M5 Max 4,096-sample medians were as follows. [Arithmetic rows](https://github.com/vive-code-lang/vive/tree/46e7f1c018e7021d0f1e0019b6db8d8b330768a9/ports/ffmpeg/results/mac-codec-original) · [Table rows](https://github.com/vive-code-lang/vive/tree/46e7f1c018e7021d0f1e0019b6db8d8b330768a9/ports/ffmpeg/results/mac-codec-tabulated) · [Historical map rows](https://github.com/vive-code-lang/vive/tree/46e7f1c018e7021d0f1e0019b6db8d8b330768a9/ports/ffmpeg/results/mac-codec-map)
 
