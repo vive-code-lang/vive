@@ -35,6 +35,15 @@ Each entry pools 48 observations from two independent 24-block cohorts on the sa
 
 On M5, the IVF packet-header export has the same 32-bit and unaligned 64-bit field loads on all four arms. Both Vive revisions produced identical object instructions. Its timings cluster around Rust and are faster than the C++ control on both hosts. The corpus covers the fixed header and leaves packet allocation, payload handling and I/O to the port. [IVF input history](../../cases/ivf/README.md)
 
+### GitHub handoff
+
+| Workstream | Open issues |
+|---|---|
+| Compaction | [#81 Preserve the bounds proof](https://github.com/vive-code-lang/vive/issues/81) · [#82 Recover Xeon loop throughput](https://github.com/vive-code-lang/vive/issues/82) |
+| PNG | [#83 Fuse the Up pass](https://github.com/vive-code-lang/vive/issues/83) · [#84 Use four predictor lanes for Paeth](https://github.com/vive-code-lang/vive/issues/84) |
+| DefraDB | [#85 Reduce policy-frame admission cost](https://github.com/vive-code-lang/vive/issues/85) · [#86 Accelerate full-length DocID comparisons on Xeon](https://github.com/vive-code-lang/vive/issues/86) |
+| WavPack | [#33 One-bit reader evidence](https://github.com/vive-code-lang/vive/issues/33#issuecomment-6571348989) · [#35 Full-decoder follow-up](https://github.com/vive-code-lang/vive/issues/35#issuecomment-6571349342) |
+
 ## Scope and reproduction
 
 The before compiler is the parent of the first shared checked-IR commit. The after compiler is the published whole-tree unification audit. The workload sources were held fixed at `6e92cd451`. Every arm used its own native toolchain and the same corpus, driver and clock on a given host. Vive C and the independent C++ controls used the same Clang optimization and CPU flags. [Before](https://github.com/vive-code-lang/vive/commit/b5df8260c36f9208b1617c1a51c9fc84aace0bed) · [First shared IR](https://github.com/vive-code-lang/vive/commit/61e25c504) · [After](https://github.com/vive-code-lang/vive/commit/36e7c6ace874c240f31e1272ac0de68084c01165) · [Case sources and historical evidence](https://github.com/vive-code-lang/vive/tree/6e92cd45124011e862b62a848b76a017cd55b48d/benchmarks/cases)
