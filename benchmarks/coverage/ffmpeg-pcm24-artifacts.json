@@ -1,0 +1,24 @@
+[
+  {
+    "id": "ffmpeg-pcm24-registered-artifacts",
+    "title": "PCM24 export archive, registered codec objects and linked FFmpeg size",
+    "source": "ports/ffmpeg/results/pcm24/upstream-benchmark.json",
+    "metrics": ["archive_file_bytes", "archive_member_file_bytes", "archive_member_text_bytes", "pcm_object_file_bytes", "pcm_text_bytes", "ffmpeg_file_bytes"],
+    "scope": "The original two-way FFmpeg 8.1.1 signed big-endian PCM24 build, with the checked SDK-macro decode and encode exports issued by 88f4d5bec. Measures archive members, the registered stock and checked pcm.o translation units and both complete command executables.",
+    "cases": [],
+    "evidence": [
+      "ports/ffmpeg/upstream/pcm24.md",
+      "ports/ffmpeg/results/pcm24/upstream-benchmark.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio/pcm24-artifacts/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio/pcm24-artifacts/qualification.json"
+    ],
+    "command": {
+      "cwd": ".",
+      "argv": ["python3", "ports/ffmpeg/upstream/pcm24_bench.py", "--out", "/tmp/pcm24-timing"]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": ["python3", "benchmarks/studies/ffmpeg/reservation_products/audio/pcm24-artifacts/run.py"]
+    }
+  }
+]
