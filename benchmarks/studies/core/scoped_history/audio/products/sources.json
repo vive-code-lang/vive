@@ -1,0 +1,38 @@
+{
+  "application": "88de1b37b458de2a187369d6408ecef02823075b",
+  "affine": "a0559ad92ca021b372a21837f83d87053c74d618",
+  "select_store": "5e77e205fd491573c9dcd21180d434f1df58991b",
+  "affine_parent": "6831863e557bcaa68890cad62dad6c41690e518c",
+  "issuer_operands": [
+    {
+      "file": "ports/defradb/cid_text/encode.vive",
+      "root": "encode"
+    },
+    {
+      "file": "ports/ffmpeg/avfilter/testsrc/rows.vive",
+      "root": "allyuv_row"
+    },
+    {
+      "file": "ports/ffmpeg/swscale/image.vive",
+      "root": "sws_image_lanes"
+    },
+    {
+      "file": "ports/defradb/block_sha256/digest.vive",
+      "root": "block_sha256"
+    },
+    {
+      "file": "ports/defradb/docid_v5/uuid.vive",
+      "root": "docid_v5"
+    },
+    {
+      "file": "ports/defradb/natural_rest/reply.vive",
+      "root": "rest_mutation_reply"
+    },
+    {
+      "file": "ports/ffmpeg/swscale/image.vive",
+      "root": "sws_row_bytes"
+    }
+  ],
+  "public_compiler_base": "57226074dfa62f2e4939db2f5d5390127c83d2c6",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+}
