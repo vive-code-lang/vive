@@ -40,7 +40,7 @@ def run(argv, **kwargs):
     return result.stdout
 
 
-def source(role, out, compiler, packet_sources):
+def source(role, out, core, packet_sources):
     for directory, names in (("ports/ffmpeg/webp", DECODER_FILES), ("core/runtime", RUNTIME_HEADERS)):
         (out / directory).mkdir(parents=True)
         for name in names:
@@ -72,7 +72,7 @@ def source(role, out, compiler, packet_sources):
 
     for name in RUNTIME_HEADERS:
         (webp / name).write_bytes((out / "core/runtime" / name).read_bytes())
-    explicit_storage = "import storage" in (compiler.parents[3] / "std/bit_reader.vive").read_text().splitlines()
+    explicit_storage = "import storage" in (core / "std/bit_reader.vive").read_text().splitlines()
     if not explicit_storage:
         for module in webp.glob("*.vive"):
             lines = module.read_bytes().splitlines(keepends=True)
@@ -82,7 +82,7 @@ def source(role, out, compiler, packet_sources):
 
 def ffmpeg_flags(build, work):
     config = work / "ffmpeg-flags.mk"
-    variables = ("CC", "CPPFLAGS", "CFLAGS", "LDFLAGS", "EXTRALIBS-avcodec", "EXTRALIBS-avutil")
+    variables = ("CC", "CPPFLAGS", "CFLAGS", "LDFLAGS", "EXTRALIBS-avcodec", "EXTRALIBS-swresample", "EXTRALIBS-avutil")
     config.write_text("include ffbuild/config.mak\nflags:\n" + "".join(
         "\t@printf '%s\\n' \"$(" + variable + ")\"\n" for variable in variables))
     lines = run(["make", "-s", "-f", config, "flags"], cwd=build).decode().splitlines()
@@ -114,6 +114,11 @@ def prepare(args, roles, directory):
     includes = ["-I", build, "-I", ffsource]
     libraries = [build / "libavcodec/libavcodec.a", build / "libavutil/libavutil.a",
                  *flags["EXTRALIBS-avcodec"], *flags["EXTRALIBS-avutil"]]
+    resampler = build / "libswresample/libswresample.a"
+    if resampler.is_file():
+        # A full FFmpeg build links its built-in Opus decoder against swresample.
+        libraries.insert(1, resampler)
+        libraries.extend(flags["EXTRALIBS-swresample"])
     client = directory / "client.o"
     run([args.cc, "-std=c11", "-O3", *includes, "-c", HERE / "client.c", "-o", client])
     packet_sources = stage_ffmpeg_sources(ROOT, directory / "sources", "vp8")
@@ -128,7 +133,7 @@ def prepare(args, roles, directory):
         objects = []
         if role != "stock":
             out = directory / (role + "-objects"); out.mkdir()
-            webp, vp8 = source(role, out, args.compiler, packet_sources)
+            webp, vp8 = source(role, out, args.core, packet_sources)
             required = {symbol.removeprefix("vive_") for symbol in re.findall(r"\b(vive_webp_\w+)\(", (webp / "decode.c").read_text())}
             required.add("webp_vp8l_header")
             for module in webp.glob("*.vive"):
@@ -138,7 +143,7 @@ def prepare(args, roles, directory):
                     required.remove(name)
                     unit, obj = out / (name + ".c"), out / (name + ".o")
                     unit.write_bytes(run([args.compiler, "export", module, name, "vive_" + name]))
-                    run([args.cc, "-std=c11", "-O3", "-I", args.compiler.parents[3] / "runtime", "-c", unit, "-o", obj])
+                    run([args.cc, "-std=c11", "-O3", "-I", args.core / "runtime", "-c", unit, "-o", obj])
                     objects.append(obj)
             if required:
                 raise ValueError(("unresolved archived decoder roots", role, sorted(required)))
@@ -155,7 +160,7 @@ def prepare(args, roles, directory):
                 run([args.cc, "-std=c11", "-O3", "-D__wrap_vive_webp_restore_predict=vive_webp_restore_predict",
                      "-c", probe, "-o", observed])
                 run([args.cc, "-std=c11", "-O3", "-Dvive_webp_restore_predict=__real_vive_webp_restore_predict",
-                     "-I", args.compiler.parents[3] / "runtime", "-c", out / "webp_restore_predict.c", "-o", real])
+                     "-I", args.core / "runtime", "-c", out / "webp_restore_predict.c", "-o", real])
                 others = [obj for obj in objects if obj != out / "webp_restore_predict.o"]
                 run([args.cc, *flags["LDFLAGS"], "-o", directory / "predict-modes", client,
                      observed, real, *others, *libraries], cwd=build)
@@ -167,7 +172,8 @@ def prepare(args, roles, directory):
             assert all(name in symbols for name in (b"webp_decode_argb_frame", b"vive_webp_pixels", b"vive_webp_vp8l_header"))
     (directory / "build.json").write_text(json.dumps({"roles": roles, "revisions": REVISIONS,
         "source_base": SOURCE_BASE, "packet_source": PACKET_SOURCE,
-        "ffmpeg": "8.1.1", "compiler": str(args.compiler), "stock_build": str(build), "ffmpeg_flags": flags}, indent=2) + "\n")
+        "ffmpeg": "8.1.1", "compiler": str(args.compiler), "core": str(args.core),
+        "stock_build": str(build), "ffmpeg_flags": flags}, indent=2) + "\n")
 
 
 def fixtures(family, args, work):
@@ -265,6 +271,7 @@ def main():
     p.add_argument("family", choices=(*ROLES, "all"))
     native = ROOT / "core/.lake/build/bin/nativeC"
     p.add_argument("--compiler", type=Path, default=os.getenv("NATIVE_C", native if native.is_file() else common / "core/.lake/build/bin/nativeC"))
+    p.add_argument("--core", type=Path, help="matching Core source and runtime when nativeC is installed separately")
     p.add_argument("--stock-build", type=Path, default=os.getenv("VIVE_WEBP_FFMPEG_BUILD", reference / "stock"))
     p.add_argument("--ffmpeg-source", type=Path, default=os.getenv("VIVE_WEBP_FFMPEG_SOURCE"),
                    help="pinned FFmpeg 8.1.1 source when separate from the stock build's src link")
@@ -281,6 +288,7 @@ def main():
     build_group.add_argument("--prepare", type=Path, help="prepare clients in a new directory and exit")
     build_group.add_argument("--prepared", type=Path, help="reuse clients from an explicit preparation")
     a = p.parse_args()
+    a.core = (a.core or a.compiler.absolute().parent.parent.parent.parent).resolve()
     a.compiler = a.compiler.resolve()
     if (a.blocks is not None and a.blocks < 0) or a.calls < 1 or a.jobs < 1:
         p.error("blocks must be nonnegative and calls and jobs positive")

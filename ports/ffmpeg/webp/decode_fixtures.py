@@ -2,9 +2,17 @@
 from collections import Counter
 import struct
 
-from check import riff, riff_chunk
-
 ORDER = (17,18,0,1,2,3,4,5,16,6,7,8,9,10,11,12,13,14,15)
+
+
+def riff_chunk(kind, body, pad=0):
+    padding = bytes([pad]) if len(body) & 1 else b''
+    return kind + struct.pack('<I', len(body)) + body + padding
+
+
+def riff(chunks):
+    body = b'WEBP' + b''.join(chunks)
+    return b'RIFF' + struct.pack('<I', len(body)) + body
 
 
 class Bits:

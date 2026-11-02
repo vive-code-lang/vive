@@ -27,6 +27,7 @@ The defaults use the primary checkout's retained `.research-cache/ffmpeg/webp-lo
 | Option or environment variable | Input |
 | --- | --- |
 | `--compiler` or `NATIVE_C` | Checked Core `nativeC` executable |
+| `--core` | Matching Core checkout containing `std/bit_reader.vive` and the runtime headers, when the compiler is installed separately |
 | `--ffmpeg-source` or `VIVE_WEBP_FFMPEG_SOURCE` | FFmpeg 8.1.1 source at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` |
 | `--stock-build` or `VIVE_WEBP_FFMPEG_BUILD` | Configured FFmpeg build with WebP registration and static libavcodec/libavutil. When archives are absent, preparation builds a minimal WebP codec from the supplied source with `--jobs` workers |
 | `--ffmpeg` or `VIVE_WEBP_FFMPEG` | Independent stock FFmpeg 8.1.1 CLI with WebP input and ARGB rawvideo output |

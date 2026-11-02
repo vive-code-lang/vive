@@ -15,6 +15,7 @@ import PIL
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from build import ROOT, build
+from decode_fixtures import riff, riff_chunk
 # prepare.py imports the upstream builder under its generic module name. Keep
 # its fixture names here without importing that program into our build process.
 FATE=('rgb_lossless.webp','rgb_lena_lossless.webp','rgba_lossless.webp','dual_transform.webp')
@@ -45,15 +46,6 @@ def stock_rgba(exe,path=None,data=None):
 def independent(data):
     with Image.open(io.BytesIO(data)) as image:
         return image.convert('RGBA').tobytes()
-
-
-def riff_chunk(kind,body,pad=0):
-    return kind+struct.pack('<I',len(body))+body+(bytes([pad]) if len(body)&1 else b'')
-
-
-def riff(chunks):
-    body=b'WEBP'+b''.join(chunks)
-    return b'RIFF'+struct.pack('<I',len(body))+body
 
 
 def extension(w,h,flags):
