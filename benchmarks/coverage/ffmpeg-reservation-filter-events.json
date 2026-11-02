@@ -133,5 +133,31 @@
         "port-lumakey"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-asetrate",
+    "source": "work/2026-10-29/ffmpeg-port-f89-ffmpeg-port/payloads/asetrate-4358c580",
+    "title": "FFmpeg registered asetrate audio callback",
+    "metrics": [
+      "registered_filter_frame_Ir",
+      "PCM_timestamps_refused_transfer_release"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/filters/asetrate/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/asetrate/driver.py",
+      "4358c580ee7898d1aed9a980808a326f4766a80f:ports/ffmpeg/avfilter/asetrate/asetrate.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/events.md",
+      "benchmarks/studies/ffmpeg/reservation_products/filters/qualification-events-linux.json"
+    ],
+    "cases": [],
+    "scope": "The original five registered filter_frame calls cover exact and scaled timestamps, a missing timestamp, a reset, and refused output transfer. The source-specific stock behavior for missing/reset is checked against its archived complete transcript.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-asetrate"
+      ]
+    }
   }
 ]
