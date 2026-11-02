@@ -33,18 +33,6 @@ private theorem width_fits (n : Nat) : n < 2^(width n) := by
   · simp [width,zero]
   · simpa [width,zero] using (Nat.lt_log2_self (n := n))
 
-private theorem literal_left (cmp : Cmp) (k v : UInt64) :
-    v.toNat ≤ upper cmp true (cmp.eval k v) k.toNat := by
-  have bound := v.toNat_lt
-  cases edge : cmp.eval k v <;> cases cmp <;>
-    simp_all [IR.Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
-
-private theorem literal_right (cmp : Cmp) (k v : UInt64) :
-    v.toNat ≤ upper cmp false (cmp.eval v k) k.toNat := by
-  have bound := v.toNat_lt
-  cases edge : cmp.eval v k <;> cases cmp <;>
-    simp_all [IR.Cmp.eval,upper,wordMax,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;> omega
-
 private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
     (rb : readArg s b = .ok y) : (fn.eval x y).toNat ≤ binBound facts fn a b := by
   have hx := arg_bound valid ra
@@ -128,13 +116,13 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       change Except.ok k = Except.ok x at left
       cases left
       rw [same, Range.seen right, edge]
-      exact Nat.le_min.mpr ⟨arg_bound valid right,literal_left ..⟩
+      exact Nat.le_min.mpr ⟨arg_bound valid right,IR.WordRelation.upper_sound (IR.WordRelation.flip_sound (cmp.edge_sound _ _)) y.toNat_lt⟩
     case reg.lit j k =>
       obtain ⟨rfl,rfl⟩ := chosen
       change Except.ok k = Except.ok y at right
       cases right
       rw [same, Range.seen left, edge]
-      exact Nat.le_min.mpr ⟨arg_bound valid left,literal_right ..⟩
+      exact Nat.le_min.mpr ⟨arg_bound valid left,IR.WordRelation.upper_sound (cmp.edge_sound _ _) x.toNat_lt⟩
   case set d a =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
     obtain ⟨x,read,done⟩ := bind_ok raw

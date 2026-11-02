@@ -7,7 +7,8 @@ namespace Vive.Core.Remaining
 open Vive.Core.Remaining (intersect)
 
 private def access : Instr → Option (Nat × Nat × Nat)
-  | .step (.byteLoad _ view (.reg i) layout) .. | .step (.byteStore view (.reg i) _ layout) .. =>
+  | .step (.byteLoad _ view (.reg i) layout) .. | .step (.byteStore view (.reg i) _ layout) ..
+  | .step (.octetLoad _ view (.reg i) layout) .. =>
     some (view,i,layout.bytes)
   | _ => none
 
@@ -32,45 +33,51 @@ private def reachableLimits (links : Std.HashMap Nat (List Nat)) (seeds : List N
   return reached
 
 def analyze (p : CheckedProc) : Plan p := Id.run do
-  unless p.code.any (fun ins => (access ins).any fun (_, _, width) => 1 < width) do return []
-  let mut uses := #[]
-  let mut subs : Std.HashMap Nat (List (Nat × Nat)) := {}
+  let mut uses : Std.HashMap (Nat × Nat) (List (Nat × Nat)) := {}
+  let mut subs : Std.HashMap Nat (Std.HashSet (Nat × Nat)) := {}
   let mut measured : Std.HashMap Nat (List Nat) := {}
   let mut links : Std.HashMap Nat (List Nat) := {}
-  let mut tests : Std.HashSet (Nat × Nat) := {}
+  let mut tests : Std.HashMap Nat Nat := {}
+  unless p.code.any (fun ins => (access ins).isSome) do return []
   for pc in [:p.code.size] do
     let ins := p.code[pc]!
-    if let some (view,i,w) := access ins then uses := uses.push (pc,view,i,w)
+    if let some (view,i,w) := access ins then
+      uses := uses.alter (view,i) fun prev => (pc,w) :: prev.getD []
     match ins with
     | .step (.bin .sub rem (.reg n) (.reg i)) .. =>
-      subs := subs.insert i ((rem,n) :: subs.getD i [])
+      subs := subs.alter i fun prev => (prev.getD {}).insert (rem,n)
     | .step (.len n view) .. => measured := measured.alter view fun prev => n :: prev.getD []
     | .step (.set dst (.reg src)) .. => links := links.alter src fun prev => dst :: prev.getD []
-    | .step (.cmp .lt (.reg a) (.reg b)) .. =>
+    | .step (.cmp _ (.reg a) (.reg b)) .. =>
       links := links.alter a fun prev => b :: prev.getD []
       links := links.alter b fun prev => a :: prev.getD []
-    | .step (.cmp .le (.lit k) (.reg rem)) .. | .step (.cmp .lt (.reg rem) (.lit k)) .. =>
-      tests := tests.insert (rem,k.toNat)
+    | .step (.cmp cmp a b) .. =>
+      let candidate := match a, b with
+        | .lit k, .reg slot => some (slot,k,true)
+        | .reg slot, .lit k => some (slot,k,false)
+        | _, _ => none
+      if let some (slot,k,left) := candidate then
+        let lower := fun taken => (if left then (cmp.edge taken).flip else cmp.edge taken).lowerBound k.toNat
+        let bound := max (lower true) (lower false)
+        tests := tests.alter slot fun prev => max (prev.getD 0) bound
     | _ => pure ()
-  if uses.isEmpty || subs.isEmpty || tests.isEmpty then return []
+  if subs.isEmpty || tests.isEmpty || measured.isEmpty then return []
   let mut limits : Std.HashMap Nat (Std.HashSet Nat) := {}
-  for (_,view,_,width) in uses do
-    if width > 1 && !limits.contains view then
-      limits := limits.insert view (reachableLimits links (measured.getD view []) p.decl.slots.length)
-  let mut rules : List Rule := []
-  for (_,view,i,width) in uses do
-    if width > 1 then
-      for (rem,n) in subs.getD i [] do
-        if (limits[view]?).any (·.contains n) && tests.contains (rem,width) then
-          rules := rules.insert ⟨view,i,n,rem,width⟩
-  return rules.filterMap fun r => do
-    if h : [r.view,r.index,r.limit,r.room].Nodup then
-      match closed : Analysis.forward p.code.size {} intersect (r.edges p) with
-      | some table =>
-        let c : Certificate p := ⟨r,h,table,closed⟩
-        guard <| uses.any fun (pc,v,i,w) => c.admits pc v i w
-        return c
-      | none => none
-    else none
+  let mut plans := []
+  for ((view,i),sites) in uses.toList do
+    let some differences := subs[i]? | continue
+    let some seeds := measured[view]? | continue
+    unless limits.contains view do
+      limits := limits.insert view (reachableLimits links seeds p.decl.slots.length)
+    for (rem,n) in differences do
+      let r : Rule := ⟨view,i,n,rem⟩
+      unless (limits.get! view).contains n && sites.any (fun (_,w) => w ≤ tests.getD rem 0) do continue
+      if h : [view,i,n,rem].Nodup then
+        match closed : Analysis.forward p.code.size {} intersect (r.edges p) with
+        | some table =>
+          let c : Certificate p := ⟨r,h,table,closed⟩
+          if sites.any (fun (pc,w) => c.admits pc view i w) then plans := c :: plans
+        | none => pure ()
+  return plans
 
 end Vive.Core.Remaining

@@ -1,3 +1,4 @@
+import Vive.Core.IR.Comparison
 import Vive.Core.ByteMargins
 import Vive.Core.RangeFacts
 
@@ -20,14 +21,6 @@ def preserve (view : Nat) (op : Op) (ok : Bool) (f : Facts) : Facts :=
     ⟨f.minimum,f.room.filter stable,f.lower.filter stable⟩
   else {}
 
-/-- The minimum value of a word on one edge of an unsigned literal comparison. -/
-def threshold (cmp : Cmp) (literalLeft ok : Bool) (k : Nat) : Nat :=
-  match cmp,literalLeft,ok with
-  | .eq,_,true | .le,true,true | .lt,false,false => k
-  | .lt,true,true | .le,false,false => k+1
-  | .eq,_,false => if k == 0 then 1 else 0
-  | _,_,_ => 0
-
 def observe (f : Facts) (slot n : Nat) : Facts :=
   let minimum := (f.room.lookup slot).elim f.minimum fun room => max f.minimum (n + room)
   if n == 0 then {f with minimum} else
@@ -44,8 +37,8 @@ def transfer (view : Nat) (op : Op) (ok : Bool) (f : Facts) : Facts :=
   | .bin .sub d (.reg j) (.lit width) =>
     if d == view || width.toNat > (f.lower.lookup j).getD 0 then next
     else (f.room.lookup j).elim next fun k => assignRoom next d (k + width.toNat)
-  | .cmp cmp (.lit k) (.reg j) => observe next j (threshold cmp true ok k.toNat)
-  | .cmp cmp (.reg j) (.lit k) => observe next j (threshold cmp false ok k.toNat)
+  | .cmp cmp (.lit k) (.reg j) => observe next j ((cmp.edge ok).flip.lowerBound k.toNat)
+  | .cmp cmp (.reg j) (.lit k) => observe next j ((cmp.edge ok).lowerBound k.toNat)
   | _ => next
 
 end Vive.Core.FixedBytes

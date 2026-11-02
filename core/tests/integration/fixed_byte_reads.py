@@ -187,10 +187,23 @@ def mixed_accesses():
             yield name, before, index, value, out, bytes(after)
 
 
+    data = bytes(range(24))
+    for size, index, mode in itertools.product((4, 8, 11, 12, 16, 24), (0, 1, 4, MAX), (0, 1, 2)):
+        room = size - index
+        entered = room >= 12 if mode == 0 else room == 8
+        width = 8 if mode == 2 else 4
+        field = data[index+4:index+4+width]
+        out = int.from_bytes(field, "little") if entered and 4+width <= room else None
+        yield "record_margin", data[:size], index, mode, out, data[:size]
+        width = (2, 4, 8)[mode]
+        out = int.from_bytes(data[index:index+width], "little") if width <= room else None
+        yield "record_field", data[:size], index, mode, out, data[:size]
+
+
 def rust_readers(core, work, fixture):
     exporter = core / ".lake/build/bin/nativeRust"
     modules = []
-    for name in ("kept", "retained", "changed", "joined"):
+    for name in ("kept", "retained", "changed", "joined", "record_margin", "record_field"):
         rust = subprocess.check_output([exporter, "export", fixture, name], text=True)
         modules.append(f"mod {name} {{\n{rust}\n}}")
     calls = []

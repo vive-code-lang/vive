@@ -1,43 +1,44 @@
 import Vive.Core.RangeFacts
+import Vive.Analysis.Distance
 
 /-! Facts and certificates for accesses guarded by a remaining-length test. -/
 namespace Vive.Core.Remaining
+
+open Vive.Analysis (Distance)
 
 structure Rule where
   view : Nat
   index : Nat
   limit : Nat
   room : Nat
-  width : Nat
-  deriving DecidableEq, Inhabited
+  deriving DecidableEq, Hashable, Inhabited
 
 structure Facts where
   cap : Bool := false
-  ordered : Bool := false
   room : Bool := false
-  wide : Bool := false
-  one : Bool := false
+  distance : Distance := .unknown
   deriving DecidableEq, Inhabited
 
 protected def join (x y : Facts) : Facts :=
-  ⟨x.cap && y.cap, x.ordered && y.ordered, x.room && y.room, x.wide && y.wide, x.one && y.one⟩
+  ⟨x.cap && y.cap, x.room && y.room, x.distance.join y.distance⟩
 
 protected def Rule.cursor (r : Rule) : Range.Rule := ⟨r.view,r.index,r.limit⟩
 protected def Rule.margin (r : Rule) : Range.Rule := ⟨r.view,r.room,r.limit⟩
 
 protected def preserve (f : Facts) (i rem : Range.Effect) : Facts :=
   let stable := i.sameIndex && i.sameLimit
-  ⟨i.measured || (i.sameLength && i.sameLimit && f.cap), stable && f.ordered,
-   stable && rem.sameIndex && f.room, stable && f.wide, i.compared || (stable && f.one)⟩
+  let kept := if stable then f.distance else .unknown
+  ⟨i.measured || (i.sameLength && i.sameLimit && f.cap), stable && rem.sameIndex && f.room,
+   kept⟩
 
 protected inductive Action (r : Rule) : Op → Bool → Type where
   | zero (ok) : Remaining.Action r (.set r.index (.lit 0)) ok
   | difference (ok) : Remaining.Action r (.bin .sub r.room (.reg r.limit) (.reg r.index)) ok
   | bump (k ok) : Remaining.Action r (.bin .add r.index (.reg r.index) (.lit k)) ok
-  | atLeast (k) (width : k.toNat = r.width) : Remaining.Action r (.cmp .le (.lit k) (.reg r.room)) true
-  | notBelow (k) (width : k.toNat = r.width) : Remaining.Action r (.cmp .lt (.reg r.room) (.lit k)) false
-  | unequal : Remaining.Action r (.cmp .eq (.reg r.index) (.reg r.limit)) false
-  | ordered : Remaining.Action r (.cmp .le (.reg r.index) (.reg r.limit)) true
+  | literalLeft (cmp k ok) : Remaining.Action r (.cmp cmp (.lit k) (.reg r.room)) ok
+  | literalRight (cmp k ok) : Remaining.Action r (.cmp cmp (.reg r.room) (.lit k)) ok
+  | cursorLeft (cmp ok) : Remaining.Action r (.cmp cmp (.reg r.index) (.reg r.limit)) ok
+  | cursorRight (cmp ok) : Remaining.Action r (.cmp cmp (.reg r.limit) (.reg r.index)) ok
   | keep {op ok} : Remaining.Action r op ok
 
 open Vive.Core.Remaining (Action join preserve)
@@ -48,22 +49,27 @@ protected def Rule.action (r : Rule) : (op : Op) → (ok : Bool) → Action r op
     if h : d = r.room ∧ n = r.limit ∧ i = r.index then by rcases h with ⟨rfl,rfl,rfl⟩; exact .difference ok else .keep
   | .bin .add d (.reg i) (.lit k), ok =>
     if h : d = r.index ∧ i = r.index then by rcases h with ⟨rfl,hs⟩; subst i; exact .bump k ok else .keep
-  | .cmp .le (.lit k) (.reg rem), true =>
-    if h : k.toNat = r.width ∧ rem = r.room then by rcases h with ⟨hw,rfl⟩; exact .atLeast k hw else .keep
-  | .cmp .lt (.reg rem) (.lit k), false =>
-    if h : k.toNat = r.width ∧ rem = r.room then by rcases h with ⟨hw,rfl⟩; exact .notBelow k hw else .keep
-  | .cmp .eq (.reg i) (.reg n), false =>
-    if h : i = r.index ∧ n = r.limit then by rcases h with ⟨rfl,rfl⟩; exact .unequal else .keep
-  | .cmp .le (.reg i) (.reg n), true =>
-    if h : i = r.index ∧ n = r.limit then by rcases h with ⟨rfl,rfl⟩; exact .ordered else .keep
+  | .cmp cmp (.lit k) (.reg rem), ok =>
+    if h : rem = r.room then h ▸ Action.literalLeft cmp k ok else .keep
+  | .cmp cmp (.reg rem) (.lit k), ok =>
+    if h : rem = r.room then h ▸ Action.literalRight cmp k ok else .keep
+  | .cmp cmp (.reg i) (.reg n), ok =>
+    if h : i = r.index ∧ n = r.limit then by rcases h with ⟨rfl,rfl⟩; exact .cursorLeft cmp ok
+    else if h : i = r.limit ∧ n = r.index then by rcases h with ⟨rfl,rfl⟩; exact .cursorRight cmp ok
+    else .keep
   | _, _ => .keep
 
+def Facts.observe (base f : Facts) (minimum : Nat) : Facts :=
+  if f.room then {base with distance := base.distance.strengthen minimum} else base
+
 protected def Action.apply (r : Rule) (base f : Facts) {op ok} : Action r op ok → Facts
-  | .zero _ | .ordered => {base with ordered := true}
-  | .difference _ => {base with room := f.ordered}
-  | .bump k _ => {base with ordered := (k.toNat == r.width && f.wide) || (k == 1 && f.one)}
-  | .atLeast .. | .notBelow .. => {base with wide := base.wide || f.room}
-  | .unequal => {base with one := base.one || f.ordered}
+  | .zero _ => {base with distance := base.distance.strengthen 0}
+  | .difference _ => {base with room := f.distance.admits 0}
+  | .bump k _ => {base with distance := f.distance.consume k.toNat}
+  | .literalLeft cmp k ok => base.observe f ((cmp.edge ok).flip.lowerBound k.toNat)
+  | .literalRight cmp k ok => base.observe f ((cmp.edge ok).lowerBound k.toNat)
+  | .cursorLeft cmp ok => {base with distance := base.distance.assume (cmp.edge ok)}
+  | .cursorRight cmp ok => {base with distance := base.distance.assume (cmp.edge ok).flip}
   | .keep => base
 
 protected def Rule.transfer (r : Rule) (op : Op) (ok : Bool) (f : Facts) : Facts :=
@@ -78,14 +84,17 @@ protected def keptBounds (view : Nat) (bounds : List Nat) (ok : Bool) (op : Op) 
 
 open Vive.Core.Remaining (keptBounds)
 
+protected def inherit (bounds kept : List Nat) (rel : IR.WordRelation) (a b : Nat) : List Nat :=
+  if rel.impliesLE && bounds.contains b then kept.insert a else kept
+
 protected def boundedAfter (view : Nat) (bounds : List Nat) (ok : Bool) (op : Op) : List Nat :=
   let kept := keptBounds view bounds ok op
   match op with
   | .len d src => if src == view && d != view then kept.insert d else kept
   | .set d (.reg src) => if d != view && bounds.contains src then kept.insert d else kept
-  | .cmp .lt (.reg a) (.reg b) =>
-    if ok then (if bounds.contains b then kept.insert a else kept)
-    else (if bounds.contains a then kept.insert b else kept)
+  | .cmp cmp (.reg a) (.reg b) =>
+    let rel := cmp.edge ok
+    Remaining.inherit bounds (Remaining.inherit bounds kept rel a b) rel.flip b a
   | _ => kept
 
 protected def zeroAssigned (index : Nat) : Op → Bool
@@ -110,7 +119,7 @@ open Vive.Core.Remaining (intersect boundedAfter)
 
 protected def Rule.refresh (r : Rule) (f : Observations) : Facts :=
   { f.remaining with cap := f.remaining.cap || f.bounded.contains r.limit,
-                     ordered := f.remaining.ordered || f.cursorZero }
+                     distance := if f.cursorZero then f.remaining.distance.strengthen 0 else f.remaining.distance }
 
 protected def Rule.normalize (r : Rule) (f : Observations) : Observations :=
   { f with remaining := r.refresh f }
@@ -133,7 +142,7 @@ structure Certificate (proc : CheckedProc) where
 protected def Certificate.admits (c : Certificate proc) (pc view index width : Nat) :=
   view == c.rule.view && index == c.rule.index && (c.table[pc]?).join.any fun observations =>
     let f := c.rule.refresh observations
-    f.cap && ((width == c.rule.width && f.wide) || (width == 1 && f.one))
+    f.cap && f.distance.admits width
 
 abbrev Plan (proc : CheckedProc) := List (Certificate proc)
 

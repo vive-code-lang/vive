@@ -1,4 +1,5 @@
 import Vive.Core.RangeFacts
+import Vive.Core.IR.Comparison
 
 /-! Propagate inclusive unsigned bounds through the checked CFG. Both indexed
     reads and narrow stores can use what every incoming path proves. -/
@@ -20,12 +21,6 @@ def width (n : Nat) := if n = 0 then 0 else n.log2 + 1
 def argBound (facts : Bounds) : Arg → Nat
   | .lit k => k.toNat
   | .reg i => decode (facts[i]?.getD 0)
-
-def upper (cmp : Cmp) (literalLeft ok : Bool) (k : Nat) : Nat :=
-  match cmp,literalLeft,ok with
-  | .eq,_,true | .le,false,true | .lt,true,false => k
-  | .lt,false,true | .le,true,false => k-1
-  | _,_,_ => wordMax
 
 def binBound (facts : Bounds) (fn : Bin) (a b : Arg) : Nat :=
   let x := argBound facts a
@@ -58,8 +53,8 @@ def selectsMin (cmp : Cmp) (x y yes no : Arg) : Bool :=
     when the instruction's write summary says they survive that edge. -/
 def learned (facts : Bounds) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
   match op with
-  | .cmp cmp (.lit k) (.reg j) => some (j,min (argBound facts (.reg j)) (upper cmp true ok k.toNat))
-  | .cmp cmp (.reg j) (.lit k) => some (j,min (argBound facts (.reg j)) (upper cmp false ok k.toNat))
+  | .cmp cmp (.lit k) (.reg j) => some (j,min (argBound facts (.reg j)) ((cmp.edge ok).flip.upperBound k.toNat))
+  | .cmp cmp (.reg j) (.lit k) => some (j,min (argBound facts (.reg j)) ((cmp.edge ok).upperBound k.toNat))
   | .set d a => some (d,argBound facts a)
   | .bin fn d a b => some (d,binBound facts fn a b)
   | .select cmp d x y yes no =>

@@ -62,3 +62,52 @@ proc banked in input:word out?:word ok = out err =
   restore out saved ?
   return ok
 end
+
+# The weaker incoming guard promises eight bytes. Spending four leaves
+# a four-byte read safe; an eight-byte read still needs its refusal edge.
+proc record_margin in data:bytes index:word mode:word out?:word ok = out err =
+  locals limit:word room:word
+  bytes.len limit data
+  lt limit index -> refuse ordered
+ordered:
+  sub room limit index
+  eq mode 0 -> strict exact
+strict:
+  lt 11 room -> consume refuse
+exact:
+  eq room 8 -> consume refuse
+consume:
+  add index index 4
+  eq mode 2 -> wide narrow
+wide:
+  bytes.read out data index u64le ?
+  return ok
+narrow:
+  bytes.read out data index u32le ?
+  return ok
+refuse:
+  return err
+end
+
+# A tagged record selects a field width at one dynamic offset.
+proc record_field in data:bytes index:word tag:word out?:word ok = out err =
+  locals limit:word room:word
+  bytes.len limit data
+  le index limit ?
+  sub room limit index
+  eq tag 0 -> short next
+next:
+  eq tag 1 -> medium long
+short:
+  le 2 room ?
+  bytes.read out data index u16le ?
+  return ok
+medium:
+  le 4 room ?
+  bytes.read out data index u32le ?
+  return ok
+long:
+  le 8 room ?
+  bytes.read out data index u64le ?
+  return ok
+end

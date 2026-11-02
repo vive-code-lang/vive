@@ -16,6 +16,7 @@ def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a Core fixture")
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
-                        ("widths",[false,true,true,false]), ("owner_reads",[false,true])] do
+                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
+                        ("record_field",[true,true,true])] do
     let decisions ← IO.ofExcept (bounds source name)
     unless decisions == wanted do throw (IO.userError s!"{name}: {decisions}, expected {wanted}")

@@ -57,48 +57,6 @@ private theorem observe_sound (fit : Valid view f s) (bound : n ≤ Range.word s
   · exact ⟨minimum,fit.room,fit.lower⟩
   · exact ⟨minimum,fit.room,Margins.write_valid fit.lower (Nat.max_le.mpr ⟨bound,known_lower fit j⟩)⟩
 
-private theorem equal_threshold (k v : UInt64) (side ok : Bool) (same : ok = true ↔ k = v) :
-    threshold .eq side ok k.toNat ≤ v.toNat := by
-  cases ok with
-  | true => simp [threshold,same.mp rfl]
-  | false =>
-    have different : k ≠ v := fun eq => Bool.noConfusion (same.mpr eq)
-    by_cases zero : k.toNat = 0
-    · have positive : 0 < v.toNat := Nat.pos_of_ne_zero fun h => different (UInt64.toNat_inj.mp (zero.trans h.symm))
-      simpa [threshold,zero] using positive
-    · simp [threshold,zero]
-
-private theorem literal_left (cmp : Cmp) (k v : UInt64) :
-    threshold cmp true (cmp.eval k v) k.toNat ≤ v.toNat := by
-  cases cmp with
-  | eq => exact equal_threshold k v true _ beq_iff_eq
-  | lt =>
-    by_cases h : k < v
-    · simpa [IR.Cmp.eval,threshold,h] using (UInt64.lt_iff_toNat_lt.mp h)
-    · simp [IR.Cmp.eval,threshold,h]
-  | le =>
-    by_cases h : k ≤ v
-    · simpa [IR.Cmp.eval,threshold,h] using (UInt64.le_iff_toNat_le.mp h)
-    · simp [IR.Cmp.eval,threshold,h]
-
-private theorem literal_right (cmp : Cmp) (k v : UInt64) :
-    threshold cmp false (cmp.eval v k) k.toNat ≤ v.toNat := by
-  cases cmp with
-  | eq => exact equal_threshold k v false _ (by
-      change (v == k) = true ↔ k = v
-      rw [beq_iff_eq]
-      exact eq_comm)
-  | lt =>
-    by_cases h : v < k
-    · simp [IR.Cmp.eval,threshold,h]
-    · have ordered : k.toNat ≤ v.toNat := Nat.le_of_not_gt (fun lt => h (UInt64.lt_iff_toNat_lt.mpr lt))
-      simpa [IR.Cmp.eval,threshold,h] using ordered
-  | le =>
-    by_cases h : v ≤ k
-    · simp [IR.Cmp.eval,threshold,h]
-    · have ordered : k.toNat < v.toNat := Nat.lt_of_not_ge (fun le => h (UInt64.le_iff_toNat_le.mpr le))
-      simpa [IR.Cmp.eval,threshold,h] using ordered
-
 private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .ok out) :
     Valid view (transfer view op out.ok f) out.slots := by
   have keep := preserve_sound fit (fun j => Range.run_permits (⟨view,j,j⟩ : Range.Rule) raw)
@@ -167,13 +125,13 @@ private theorem operation (fit : Valid view f s) (raw : runOp policy s m op = .o
       change Except.ok k = Except.ok x at left
       injection left with eq
       rw [same,Range.seen right,edge,← eq]
-      exact literal_left cmp k y
+      exact IR.WordRelation.lower_sound (IR.WordRelation.flip_sound (cmp.edge_sound k y))
     case reg.lit j k =>
       apply observe_sound keep
       change Except.ok k = Except.ok y at right
       injection right with eq
       rw [same,Range.seen left,edge,← eq]
-      exact literal_right cmp k x
+      exact IR.WordRelation.lower_sound (cmp.edge_sound x k)
   | _ => exact keep
 
 private theorem call_preserves (fit : Valid view f s) (same : ∀ i, i ∉ args → t[i]? = s[i]?) :

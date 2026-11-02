@@ -9,15 +9,12 @@ open Reference
 
 private structure Valid (r : Rule) (f : Facts) (s : Slots) : Prop where
   cap : f.cap = true → Range.word s r.limit ≤ Range.extent s r.view
-  ordered : f.ordered = true → Range.word s r.index ≤ Range.word s r.limit
   room : f.room = true → Range.word s r.index + Range.word s r.room ≤ Range.word s r.limit
-  wide : f.wide = true → Range.word s r.index + r.width ≤ Range.word s r.limit
-  one : f.one = true → Range.word s r.index < Range.word s r.limit
+  distance : f.distance.holds (Range.word s r.index) (Range.word s r.limit)
 
 private theorem join_right (h : Valid r b s) : Valid r (join a b) s :=
-  ⟨fun v => h.cap (Bool.and_eq_true_iff.mp v).2, fun v => h.ordered (Bool.and_eq_true_iff.mp v).2,
-   fun v => h.room (Bool.and_eq_true_iff.mp v).2, fun v => h.wide (Bool.and_eq_true_iff.mp v).2,
-   fun v => h.one (Bool.and_eq_true_iff.mp v).2⟩
+  ⟨fun v => h.cap (Bool.and_eq_true_iff.mp v).2, fun v => h.room (Bool.and_eq_true_iff.mp v).2,
+   Analysis.Distance.join_right h.distance⟩
 
 private theorem preserve_sound (h : Valid r f s)
     (hx : i.permits (Range.project r.cursor s) (Range.project r.cursor t))
@@ -34,25 +31,19 @@ private theorem preserve_sound (h : Valid r f s)
       rw [limit n, extent e]
       exact h.cap old
   · intro v
-    obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp v).imp_left Bool.and_eq_true_iff.mp
-    rw [index x,limit n]
-    exact h.ordered old
-  · intro v
     obtain ⟨inner,old⟩ := Bool.and_eq_true_iff.mp v
     obtain ⟨pair,left⟩ := Bool.and_eq_true_iff.mp inner
     obtain ⟨x,n⟩ := Bool.and_eq_true_iff.mp pair
     rw [index x,margin left,limit n]
     exact h.room old
-  · intro v
-    obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp v).imp_left Bool.and_eq_true_iff.mp
-    rw [index x,limit n]
-    exact h.wide old
-  · intro v
-    rcases Bool.or_eq_true_iff.mp v with fresh | keep
-    · exact compared fresh
-    · obtain ⟨⟨x,n⟩,old⟩ := (Bool.and_eq_true_iff.mp keep).imp_left Bool.and_eq_true_iff.mp
-      rw [index x,limit n]
-      exact h.one old
+  · let kept := if i.sameIndex && i.sameLimit then f.distance else Analysis.Distance.unknown
+    have stable : kept.holds (Range.word t r.index) (Range.word t r.limit) := by
+      dsimp only [kept]; split
+      · rename_i same
+        obtain ⟨x,n⟩ := Bool.and_eq_true_iff.mp same
+        simpa [index x,limit n] using h.distance
+      · exact Or.inl rfl
+    exact stable
 
 private theorem word_after {s : Slots} (w : UInt64) (different : d ≠ i) :
     Range.word (s.set! d (some (.word w))) i = Range.word s i :=
@@ -90,6 +81,15 @@ private theorem kept_operation (h : Bounded view bounds s) (raw : runOp policy s
       rw [idx sameIdx,len sameLen]
       exact h j old
 
+private theorem inherit_sound {rel : IR.WordRelation} (h : Bounded view bounds s) (keep : Bounded view kept s)
+    (edge : rel.holds (Range.word s a) (Range.word s b)) :
+    Bounded view (Remaining.inherit bounds kept rel a b) s := by
+  unfold Remaining.inherit; split
+  · rename_i hit
+    obtain ⟨ordered,member⟩ := Bool.and_eq_true_iff.mp hit
+    exact bounded_insert keep (Nat.le_trans (IR.WordRelation.le_of_edge edge ordered) (h b (List.contains_iff_mem.mp member)))
+  · exact keep
+
 private theorem bounded_operation (h : Bounded view bounds s) (raw : runOp policy s m op = .ok out) :
     Bounded view (boundedAfter view bounds out.ok op) out.slots := by
   have keep := kept_operation h raw
@@ -124,29 +124,14 @@ private theorem bounded_operation (h : Bounded view bounds s) (raw : runOp polic
         exact Nat.le_trans (Range.set_word_le d _) (by simpa [Range.seen read] using h src (List.contains_iff_mem.mp source))
       · exact keep
   | cmp fn a b =>
-    cases fn <;> cases a <;> cases b <;> try exact keep
+    cases a <;> cases b <;> try exact keep
     rename_i a b
     obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values raw
-    simp only [boundedAfter]
-    cases taken : out.ok
-    · simp only [Bool.false_eq_true,if_false]
-      split
-      · rename_i used
-        apply bounded_insert keep
-        have order : ¬x < y := of_decide_eq_false (result.symm.trans taken)
-        have le := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp order)
-        rw [same,Range.seen ry]
-        exact Nat.le_trans le (by simpa [Range.seen rx] using h a (List.contains_iff_mem.mp used))
-      · exact keep
-    · simp only [if_true]
-      split
-      · rename_i used
-        apply bounded_insert keep
-        have lt : x < y := of_decide_eq_true (result.symm.trans taken)
-        rw [same,Range.seen rx]
-        exact Nat.le_trans (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp lt))
-          (by simpa [Range.seen ry] using h b (List.contains_iff_mem.mp used))
-      · exact keep
+    rw [same] at keep ⊢
+    have edge : (fn.edge out.ok).holds (Range.word s a) (Range.word s b) := by
+      rw [Range.seen rx,Range.seen ry,result]
+      exact fn.edge_sound x y
+    exact inherit_sound h (inherit_sound h keep edge) (IR.WordRelation.flip_sound edge)
   | _ => exact keep
 
 private theorem bounded_call (h : Bounded view bounds s)
@@ -202,16 +187,17 @@ private structure Observed (r : Rule) (f : Observations) (s : Slots) : Prop wher
   cursorZero : f.cursorZero = true → Range.word s r.index = 0
 
 private theorem refresh_sound (h : Observed r f s) : Valid r (r.refresh f) s := by
-  refine ⟨?_,?_,h.remaining.room,h.remaining.wide,h.remaining.one⟩
+  refine ⟨?_,h.remaining.room,?_⟩
   · intro hit
     rcases Bool.or_eq_true_iff.mp hit with old | fresh
     · exact h.remaining.cap old
     · exact h.bounded _ (List.contains_iff_mem.mp fresh)
-  · intro hit
-    rcases Bool.or_eq_true_iff.mp hit with old | zero
-    · exact h.remaining.ordered old
-    · rw [h.cursorZero zero]
-      exact Nat.zero_le _
+  · change (if f.cursorZero then f.remaining.distance.strengthen 0 else f.remaining.distance).holds _ _
+    split
+    · apply Analysis.Distance.strengthen_sound h.remaining.distance
+      rw [h.cursorZero (by assumption)]
+      simp
+    · exact h.remaining.distance
 
 private theorem intersect_right (h : Observed r b s) : Observed r (intersect a b) s := by
   refine ⟨join_right h.remaining,?_,fun hit => h.cursorZero (Bool.and_eq_true_iff.mp hit).2⟩
@@ -227,20 +213,29 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
   have ineq : r.index ≠ r.limit := by simp [List.nodup_cons] at distinct; exact distinct.2.1.1
   have roomIndex : r.room ≠ r.index := by simp [List.nodup_cons] at distinct; exact Ne.symm distinct.2.1.2
   have roomLimit : r.room ≠ r.limit := by simp [List.nodup_cons] at distinct; exact Ne.symm distinct.2.2
+  have observe {k : Nat} (same : out.slots = s) (bound : k ≤ Range.word s r.room) :
+      Valid r (base.observe f k) out.slots := by
+    unfold Facts.observe; split
+    · refine ⟨keep.cap,keep.room,Analysis.Distance.strengthen_sound keep.distance ?_⟩
+      rw [same]
+      have room := h.room (by assumption)
+      omega
+    · exact keep
   cases which with
   | keep => exact keep
   | zero =>
-    refine ⟨keep.cap,fun _ => ?_,keep.room,keep.wide,keep.one⟩
+    refine ⟨keep.cap,keep.room,Analysis.Distance.strengthen_sound keep.distance ?_⟩
     obtain ⟨v,read,done⟩ := bind_ok ran
     change Except.ok 0 = _ at read
     cases read; cases done
-    exact Nat.le_trans (Range.set_word_le (s := s) r.index 0) (Nat.zero_le _)
+    simpa using Nat.le_trans (Range.set_word_le (s := s) r.index 0) (Nat.zero_le (Range.word _ r.limit))
   | difference =>
-    refine ⟨keep.cap,keep.ordered,fun checked => ?_,keep.wide,keep.one⟩
+    refine ⟨keep.cap,fun checked => ?_,keep.distance⟩
     obtain ⟨n,rn,more⟩ := bind_ok ran
     obtain ⟨i,ri,done⟩ := bind_ok more
     cases done
-    have ordered := h.ordered checked
+    have ordered := Analysis.Distance.admits_sound h.distance checked
+    simp only [Nat.add_zero] at ordered
     have wi := Range.seen ri; have wn := Range.seen rn
     rw [wi,wn] at ordered
     have dv := Range.set_word_le (s := s) r.room ((.sub : Bin).eval n i)
@@ -250,67 +245,37 @@ private theorem action_sound (r : Rule) (distinct : [r.view,r.index,r.limit,r.ro
     change i.toNat + Range.word (s.set! r.room (some (.word ((.sub : Bin).eval n i)))) r.room ≤ n.toNat
     omega
   | bump k _ =>
-    refine ⟨keep.cap,fun checked => ?_,keep.room,keep.wide,keep.one⟩
+    refine ⟨keep.cap,keep.room,?_⟩
     obtain ⟨i,ri,more⟩ := bind_ok ran
     obtain ⟨added,rk,done⟩ := bind_ok more
     change Except.ok k = _ at rk
     cases rk; cases done
-    have wi := Range.seen ri
-    have bound : i.toNat + k.toNat ≤ Range.word s r.limit := by
-      rcases Bool.or_eq_true_iff.mp checked with hit | hit
-      · obtain ⟨width,old⟩ := Bool.and_eq_true_iff.mp hit
-        rw [beq_iff_eq.mp width,← wi]
-        exact h.wide old
-      · obtain ⟨one,old⟩ := Bool.and_eq_true_iff.mp hit
-        have same := beq_iff_eq.mp one
-        have lt := h.one old
-        rw [same]
-        change i.toNat + 1 ≤ _
-        omega
     rw [word_after _ ineq]
-    apply Nat.le_trans (Range.set_word_le (s := s) r.index ((.add : Bin).eval i k))
-    simp only [IR.Bin.eval,UInt64.toNat_add]
-    exact Nat.le_trans (Nat.mod_le ..) bound
-  | atLeast k eq =>
+    apply Analysis.Distance.consume_sound h.distance
+    rw [Range.seen ri]
+    exact Nat.le_trans (Range.set_word_le (s := s) r.index ((.add : Bin).eval i k)) (Nat.mod_le ..)
+  | literalLeft cmp k ok =>
     obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
     change Except.ok k = _ at rx; cases rx
-    have cmp : k.toNat ≤ y.toNat := UInt64.le_iff_toNat_le.mp (of_decide_eq_true (taken ▸ result.symm))
-    refine ⟨keep.cap,keep.ordered,keep.room,fun good => ?_,keep.one⟩
-    rcases Bool.or_eq_true_iff.mp good with old | enough
-    · exact keep.wide old
-    · rw [same,← eq]
-      have margin := h.room enough
-      rw [Range.seen ry] at margin
-      omega
-  | notBelow k eq =>
+    apply observe same
+    rw [Range.seen ry,← taken, result]
+    exact IR.WordRelation.lower_sound (IR.WordRelation.flip_sound (cmp.edge_sound k y))
+  | literalRight cmp k ok =>
     obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
     change Except.ok k = _ at ry; cases ry
-    have cmp : ¬x < k := of_decide_eq_false (taken ▸ result.symm)
-    have ord := UInt64.le_iff_toNat_le.mp (UInt64.not_lt.mp cmp)
-    refine ⟨keep.cap,keep.ordered,keep.room,fun good => ?_,keep.one⟩
-    rcases Bool.or_eq_true_iff.mp good with old | enough
-    · exact keep.wide old
-    · rw [same,← eq]
-      have margin := h.room enough
-      rw [Range.seen rx] at margin
-      omega
-  | unequal =>
+    apply observe same
+    rw [Range.seen rx,← taken, result]
+    exact IR.WordRelation.lower_sound (cmp.edge_sound x k)
+  | cursorLeft cmp ok =>
     obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
-    have test : (x == y) = false := result.symm.trans taken
-    have ne : x.toNat ≠ y.toNat := fun e => (beq_eq_false_iff_ne.mp test) (UInt64.toNat_inj.mp e)
-    refine ⟨keep.cap,keep.ordered,keep.room,keep.wide,fun good => ?_⟩
-    rcases Bool.or_eq_true_iff.mp good with old | order
-    · exact keep.one old
-    · have le := h.ordered order
-      rw [same,Range.seen rx,Range.seen ry]
-      rw [Range.seen rx,Range.seen ry] at le
-      omega
-  | ordered =>
+    refine ⟨keep.cap,keep.room,Analysis.Distance.assume_sound keep.distance ?_⟩
+    rw [same,Range.seen rx,Range.seen ry,← taken,result]
+    exact cmp.edge_sound x y
+  | cursorRight cmp ok =>
     obtain ⟨same,x,y,rx,ry,result⟩ := Range.cmp_values ran
-    have le : x ≤ y := of_decide_eq_true (result.symm.trans taken)
-    refine ⟨keep.cap,fun _ => ?_,keep.room,keep.wide,keep.one⟩
-    rw [same,Range.seen rx,Range.seen ry]
-    exact UInt64.le_iff_toNat_le.mp le
+    refine ⟨keep.cap,keep.room,Analysis.Distance.assume_sound keep.distance ?_⟩
+    rw [same,Range.seen rx,Range.seen ry,← taken,result]
+    exact IR.WordRelation.flip_sound (cmp.edge_sound x y)
 
 private theorem operation (distinct : [r.view,r.index,r.limit,r.room].Nodup)
     (h : Valid r f s) (raw : runOp policy s m op = .ok out) :
@@ -354,17 +319,14 @@ private theorem edge_valid (c : Certificate p) (fit : Observed c.rule f s)
 
 private theorem Certificate.extent (c : Certificate p) (trace : History prog policy p start pc s)
     (admit : c.admits pc view i width = true) : Range.word s i + width ≤ Range.extent s view := by
-  have init : Observed c.rule {} start := ⟨by constructor <;> simp,by simp [Bounded],by simp⟩
+  have init : Observed c.rule {} start := ⟨by constructor <;> simp [Analysis.Distance.holds,Analysis.Distance.unknown],by simp [Bounded],by simp⟩
   obtain ⟨facts,found,h⟩ := Analysis.facts_on_visit c.closed init
     (fun eq v => beq_iff_eq.mp eq ▸ intersect_right v) (fun v e => edge_valid c v e) (Range.history_visit trace)
   change (c.table[pc]?).join = some facts at found
   have h := refresh_sound h
   simp only [Certificate.admits,found,Option.any_some,Bool.and_eq_true_iff,Bool.or_eq_true_iff,beq_iff_eq] at admit
-  obtain ⟨⟨rfl,rfl⟩,cap,wide | one⟩ := admit
-  · obtain ⟨rfl,v⟩ := wide
-    exact Nat.le_trans (h.wide v) (h.cap cap)
-  · obtain ⟨rfl,v⟩ := one
-    exact Nat.le_trans (h.one v) (h.cap cap)
+  obtain ⟨⟨rfl,rfl⟩,cap,fit⟩ := admit
+  exact Nat.le_trans (Analysis.Distance.admits_sound h.distance fit) (h.cap cap)
 
 /-- Every dynamically indexed read or write admitted by this plan fits the
     real borrowed byte view at that reference-machine instruction. -/
