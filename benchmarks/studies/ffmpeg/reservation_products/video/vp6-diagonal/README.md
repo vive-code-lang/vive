@@ -27,3 +27,5 @@ python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py build vp6-diag
 ```
 
 Use `--input alpha=ALPHA.pkt --input ea-second=EA.pkt --input casino-avi=CASINO.pkt` with the original-client selectors for the public source-built clients. The stock `registered dump MOVIE TAPE` operation writes the original packet format. Use `--original DIR` for the restored programs and their tapes. The guest observer requires Linux, Callgrind and the actual x86 SSE2 dispatch for its named default arm. [Public input locations](../additional.py)
+
+A clean stage of public `0a4ac8a31` with this source manifest reproduced all 55 previously qualified input files. Five freshly linked products matched every byte of the 144 captured blocks under both CPU dispatch modes and all 12 held frames from each of the EA and alpha packet tapes. The receipt separates 51 original Git inputs from four public build-adapter inputs. [Public source and decoder qualification](../results/vp6-diagonal-public-source.json.gz)

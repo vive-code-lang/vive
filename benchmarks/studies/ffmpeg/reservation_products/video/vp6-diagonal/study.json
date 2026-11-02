@@ -43,7 +43,29 @@
         "ports/ffmpeg/vp6/vp6_header_host.h",
         "ports/ffmpeg/vp6/vp6_header_roots.h"
       ],
-      "directory": "source"
+      "directory": "source",
+      "source_files": {
+        "core/std/byte_copy.vive": "../vp6/source/core/std/byte_copy.vive",
+        "core/std/byte_io.vive": "../vp6/source/core/std/byte_io.vive",
+        "core/std/signed_arithmetic.vive": "../vp6/source/core/std/signed_arithmetic.vive",
+        "ports/ffmpeg/vp6/build.py": "../vp6/source/ports/ffmpeg/vp6/build.py",
+        "ports/ffmpeg/vp6/ffmpeg.patch": "../vp6/source/ports/ffmpeg/vp6/ffmpeg.patch",
+        "ports/ffmpeg/vp6/header.vive": "../vp6/source/ports/ffmpeg/vp6/header.vive",
+        "ports/ffmpeg/vp6/models/filter.vive": "../vp6/source/ports/ffmpeg/vp6/models/filter.vive",
+        "ports/ffmpeg/vp6/models/huff_coefficients.vive": "../vp6/source/ports/ffmpeg/vp6/models/huff_coefficients.vive",
+        "ports/ffmpeg/vp6/models/huffman.vive": "../vp6/source/ports/ffmpeg/vp6/models/huffman.vive",
+        "ports/ffmpeg/vp6/models/models.vive": "../vp6/source/ports/ffmpeg/vp6/models/models.vive",
+        "ports/ffmpeg/vp6/models/range_coefficients.vive": "../vp6/source/ports/ffmpeg/vp6/models/range_coefficients.vive",
+        "ports/ffmpeg/vp6/models/tables.vive": "../vp6/source/ports/ffmpeg/vp6/models/tables.vive",
+        "ports/ffmpeg/vp6/models/vp6_coeff_callbacks.h": "../vp6/source/ports/ffmpeg/vp6/models/vp6_coeff_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_huffman_callbacks.h": "../vp6/source/ports/ffmpeg/vp6/models/vp6_huffman_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_model_callbacks.h": "../vp6/source/ports/ffmpeg/vp6/models/vp6_model_callbacks.h",
+        "ports/ffmpeg/vp6/models/vp6_models_roots.h": "../vp6/source/ports/ffmpeg/vp6/models/vp6_models_roots.h",
+        "ports/ffmpeg/vp6/models/vp6_range_callbacks.h": "../vp6/source/ports/ffmpeg/vp6/models/vp6_range_callbacks.h",
+        "ports/ffmpeg/vp6/vive_vp6_header.h": "../vp6/source/ports/ffmpeg/vp6/vive_vp6_header.h",
+        "ports/ffmpeg/vp6/vp6_header_host.h": "../vp6/source/ports/ffmpeg/vp6/vp6_header_host.h",
+        "ports/ffmpeg/vp6/vp6_header_roots.h": "../vp6/source/ports/ffmpeg/vp6/vp6_header_roots.h"
+      }
     },
     "previous": {
       "base": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
