@@ -1,0 +1,69 @@
+[
+  {
+    "id": "core-collection-linked-text",
+    "source": "Core optimizer collections artifact studies",
+    "title": "Linked collection executable text and partially linked application objects",
+    "metrics": [
+      "ELF executable .text bytes",
+      "partially linked Vive application .text* bytes",
+      "collection status and digest"
+    ],
+    "evidence": [
+      "1d605edd47085bfbc591518c01d7737f20ef982f:core/bench/optimizer/results/collections-linux.json"
+    ],
+    "cases": [],
+    "scope": "Rebuild each original linked vector, deque, map and reserved collection executable with its actual runtime and Clang++ or Rust standard library. Run a checked 32-item vector by default. Full mode checks five applications at 32 and 65,536 items and injected allocation refusal for every Vive provider.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18",
+      "Rust (original 1.95.0)",
+      "GNU binutils",
+      "Lean/Lake 4.19.0 for cold issuers",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/optimizer_sizes/run.py",
+        "collections"
+      ]
+    }
+  },
+  {
+    "id": "core-loop-version-symbols",
+    "source": "Core optimizer loop-version artifact studies",
+    "title": "Linked transform and copied-frame symbol sizes across loop-versioning issuers",
+    "metrics": [
+      "linked transform symbol bytes",
+      "linked vive_transform_frame symbol bytes",
+      "static vpaddq instructions",
+      "checked status and writes"
+    ],
+    "evidence": [
+      "da86b8bc61b15a63e041ed46b67ca467d4cdcb83:core/bench/optimizer/loop-version/results/transform-linux.json",
+      "09ef167b8eec884b686c9dd011f504b0ec8494de:core/bench/optimizer/loop-version/results/header/transform-linux.json",
+      "09ef167b8eec884b686c9dd011f504b0ec8494de:core/bench/optimizer/loop-version/results/header/frame-linux.json",
+      "4ec333d99eb191275547d7dae24803d2435b059e:core/bench/optimizer/loop-version/results/comparisons/transform-eq-linux.json",
+      "4ec333d99eb191275547d7dae24803d2435b059e:core/bench/optimizer/loop-version/results/comparisons/frame-eq-linux.json"
+    ],
+    "cases": [],
+    "scope": "Rebuild the original raw transform and copied-frame executables for the initial, normalized-header and equality-header compiler pairs. Observe linked symbol sizes with GNU nm and check every original untimed history. The default replays the first transform panel; full mode restores five panels and 24 historical extents.",
+    "requires": [
+      "Linux x86-64",
+      "Clang 18",
+      "Rust (original 1.95.0)",
+      "GNU binutils",
+      "Lean/Lake 4.19.0 for cold issuers",
+      "Git history"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/optimizer_sizes/run.py",
+        "loop-version"
+      ]
+    }
+  }
+]
