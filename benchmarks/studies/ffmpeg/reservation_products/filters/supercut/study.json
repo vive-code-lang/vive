@@ -1,0 +1,158 @@
+{
+  "id": "supercut",
+  "title": "Registered high-order band filters and coefficient refusal",
+  "scope": "The original 0.25-second chorusnoise command counts the whole process and each named coefficient, math and section function. The nine-root checked issuer and forced refusal are compared with the prior eight-root and native registrations. Every F64 output byte is checked.",
+  "default_jobs": [
+    "git-asuperpass-fltp-n1024"
+  ],
+  "arms": {
+    "git-stock": "git/stock/ffmpeg",
+    "git-prior": "git/prior/ffmpeg",
+    "git-selected": "git/selected/ffmpeg",
+    "git-denied": "git/denied/ffmpeg",
+    "official-stock": "official/stock/ffmpeg",
+    "official-prior": "official/prior/ffmpeg",
+    "official-selected": "official/selected/ffmpeg",
+    "official-denied": "official/denied/ffmpeg"
+  },
+  "sources": {
+    "selected": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "f28358bc7c1fe2d6d8012272fe2206823ff8c0bf",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "ports/ffmpeg/avfilter/biquads/finite.vive",
+        "ports/ffmpeg/avfilter/biquads/sample_io.vive",
+        "ports/ffmpeg/avfilter/supercut/admission.c",
+        "ports/ffmpeg/avfilter/supercut/band_pair.vive",
+        "ports/ffmpeg/avfilter/supercut/build.py",
+        "ports/ffmpeg/avfilter/supercut/cascade.vive",
+        "ports/ffmpeg/avfilter/supercut/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/supercut/frames.vive",
+        "ports/ffmpeg/avfilter/supercut/poles.vive",
+        "ports/ffmpeg/avfilter/supercut/single_cutoff.vive",
+        "ports/ffmpeg/avfilter/supercut/supercut.h",
+        "ports/ffmpeg/avfilter/supercut/supercut_adapter.h",
+        "ports/ffmpeg/avfilter/supercut/supercut_frame_io.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/projects/blackframe-final-shared-01.patch",
+        "../sources/projects/ffplay-first-shared-09.patch",
+        "../sources/projects/ffplay-first-shared-10.patch",
+        "../sources/projects/ffplay-first-shared-11.patch",
+        "../sources/projects/moving-shared-16.patch",
+        "../sources/projects/supercut.patch",
+        "../sources/projects/imports-01.patch"
+      ]
+    },
+    "prior": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "d82303691e479b6f0f55edb81155d60d17cb75c4",
+      "files": [
+        "core/runtime/allocation.h",
+        "core/runtime/channel.h",
+        "core/runtime/ieee.h",
+        "core/runtime/publication.h",
+        "core/runtime/runtime.c",
+        "core/runtime/runtime.h",
+        "core/runtime/transaction.h",
+        "core/runtime/values.h",
+        "core/std/byte_io.vive",
+        "core/std/ieee_bits.vive",
+        "ports/ffmpeg/avfilter/biquads/finite.vive",
+        "ports/ffmpeg/avfilter/biquads/sample_io.vive",
+        "ports/ffmpeg/avfilter/supercut/build.py",
+        "ports/ffmpeg/avfilter/supercut/cascade.vive",
+        "ports/ffmpeg/avfilter/supercut/ffmpeg.patch",
+        "ports/ffmpeg/avfilter/supercut/frames.vive",
+        "ports/ffmpeg/avfilter/supercut/poles.vive",
+        "ports/ffmpeg/avfilter/supercut/single_cutoff.vive",
+        "ports/ffmpeg/avfilter/supercut/supercut.h",
+        "ports/ffmpeg/avfilter/supercut/supercut_adapter.h",
+        "ports/ffmpeg/avfilter/supercut/supercut_frame_io.h",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/bsf/annexb_build.py",
+        "ports/ffmpeg/upstream/build.py"
+      ],
+      "patches": [
+        "../sources/aggregate/adelay-shared-00.patch",
+        "../sources/aggregate/negate-shared-16.patch",
+        "../sources/aggregate/supercut-prior.patch"
+      ]
+    },
+    "issuer": {
+      "issuer": "0a98cf40"
+    }
+  },
+  "compiler": "issuer",
+  "registered": {
+    "package": "avfilter/supercut",
+    "module": "avfilter.supercut.build",
+    "members": [
+      "libavfilter/af_asupercut"
+    ],
+    "actors": {
+      "stock": {
+        "source": "selected",
+        "provider": false,
+        "patches": [],
+        "defines": {
+          "CONFIG_LIBVIVE_SUPERCUT": 0
+        }
+      },
+      "prior": {
+        "source": "prior",
+        "provider": true,
+        "patches": [
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SUPERCUT": 1
+        }
+      },
+      "selected": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SUPERCUT": 1
+        }
+      },
+      "denied": {
+        "source": "selected",
+        "provider": true,
+        "patches": [
+          "ffmpeg.patch"
+        ],
+        "defines": {
+          "CONFIG_LIBVIVE_SUPERCUT": 1
+        },
+        "link_sources": [
+          "deny.c"
+        ],
+        "link_flags": [
+          "-Wl,--wrap=vive_supercut_band_pair"
+        ]
+      }
+    },
+    "clients": {
+      "ffmpeg": {}
+    }
+  }
+}
