@@ -36,6 +36,20 @@ Changing only the checked scalar encoder to the current library implementation r
 
 Guest instructions use a separate x86-64-v3 build so Callgrind can execute the code. Allocator calls use the stock native build with a glibc observer in another process. Each observer covers one prepared operation. Fixture construction, checking and process startup are outside the marked interval. [Counter implementation](../../studies/stdlib/text/)
 
+## Issue coverage
+
+Each of the 484 repeat comparisons links to its investigation in the [paired screen](evidence/stdlib/text/paired-screen.json.gz). The counts below preserve the host, shape and baseline of each observation.
+
+| Investigation | Comparisons | GitHub issue |
+| --- | ---: | --- |
+| Pre/post text query clocks | 14 | [#176](https://github.com/vive-code-lang/vive/issues/176) |
+| ASCII conversion and copy | 58 | [#177](https://github.com/vive-code-lang/vive/issues/177) |
+| Short ASCII queries | 9 | [#178](https://github.com/vive-code-lang/vive/issues/178) |
+| Indexed UTF-8 edits | 44 | [#179](https://github.com/vive-code-lang/vive/issues/179) |
+| UTF-8 range edits | 57 | [#180](https://github.com/vive-code-lang/vive/issues/180) |
+| Borrowed UTF-8 traversal | 232 | [#134](https://github.com/vive-code-lang/vive/issues/134) |
+| UTF-16 conversion | 70 | [#139](https://github.com/vive-code-lang/vive/issues/139) |
+
 ## Replay
 
 ```sh
