@@ -1,0 +1,585 @@
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Peek one to eight MSB-first bits. If the view ends inside the field,
+ # the error arm returns its available prefix padded with low zeroes.
+ proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+@@ -119,14 +121,18 @@
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -1,16 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+-
+-private proc byte_match_mask in src:bytes pos:word pattern:word mask:word ok = err =
+-  locals lanes:word
+-  bytes.read lanes src pos u64le ?
+-  xor lanes lanes pattern
+-  # Subtraction can flag a higher neighbor. The first flagged lane always matches.
+-  sub mask lanes 0x0101010101010101
+-  xor lanes lanes 0xffffffffffffffff
+-  and mask mask lanes
+-  and mask mask 0x8080808080808080
+-  return ok
+-end
++import storage
+ 
+ # Find the first byte equal to value at or after start, or return the length.
+ proc byte_find in src:bytes start:word value:word at?:word ok = at err =
+@@ -47,6 +36,31 @@
+   return ok
+ end
+ 
++# Find three big-endian bytes. Like byte_find, return the length if absent.
++proc byte_find_u24be in src:bytes start:word value:word at?:word ok = at err =
++  locals n:word room:word tail:word prefix:word seek:word hit?:word first:word pair:word
++  bytes.len n src
++  lt start n else absent
++  sub room n start
++  lt room 3 -> absent width
++width: lt value 0x1000000 else absent
++  and tail value 255
++  shr prefix value 8
++  add seek start 2
++find: call byte_find src seek tail hit ?
++  lt hit n else absent
++  sub first hit 2
++  bytes.read pair src first u16be ?
++  eq pair prefix -> found advance
++advance: add seek hit 1
++  drop hit
++  jump find
++found: set at first
++  return ok
++absent: set at n
++  return ok
++end
++
+ # Return the length after removing trailing copies of value.
+ proc byte_trim_end in src:bytes value:word used?:word ok = used err =
+   locals n:word pos:word repeated:word lanes:word count:word
+@@ -74,3 +88,44 @@
+ done: set used n
+   return ok
+ end
++
++# Count strict unsigned byte comparisons eight at a time. Setting each lane's
++# high bit before subtraction keeps a borrow from reaching the next byte.
++proc byte_count_below in src:bytes threshold:word count?:word ok = count err =
++  locals n:word at:word room:word lanes:word low:word pattern:word group:word sum:word byte:word inc:word total:word
++  bytes.len n src
++  lt threshold 256 else every
++  and low threshold 127
++  mul pattern low 0x0101010101010101
++  set total 0
++  set at 0
++block: sub room n at
++  le 8 room else tail
++  bytes.read lanes src at u64le ?
++  or low lanes 0x8080808080808080
++  sub low low pattern
++  # A low threshold accepts only low input lanes whose difference lost its
++  # high bit. A high threshold also accepts every low input lane.
++  lt threshold 128 -> lower upper
++lower: or group low lanes
++  jump bits
++upper: and group low lanes
++bits: xor group group 0x8080808080808080
++  and group group 0x8080808080808080
++  shr group group 7
++  mul sum group 0x0101010101010101
++  shr sum sum 56
++  add total total sum
++  add at at 8
++  jump block
++tail: lt at n else done
++  bytes.load byte src at ?
++  select.lt inc byte threshold 1 0
++  add total total inc
++  add at at 1
++  jump tail
++done: set count total
++  return ok
++every: set count n
++  return ok
++end
+--- a/core/std/leb128.vive
++++ b/core/std/leb128.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Write the shortest unsigned 32-bit LEB128 representation. A short buffer
+ # retains the groups that fit. The next position is published on success.
+ proc uleb32_write in dst:mutbytes offset:word value:word next?:word ok = next err =
+@@ -19,3 +21,51 @@
+   add next at 1
+   return ok
+ end
++
++# Read unsigned 32-bit LEB128 across byte windows. The caller sets the maximum
++# number of groups, including any zero padding. Report the cursor, count and
++# partial value even when the first overflowing or unterminated byte is consumed.
++# State is 0 for more input, 1 for a complete value and 2 for invalid input.
++proc uleb32_read_window in src:bytes at:word groups:word partial:word limit:word next?:word count?:word value?:word state?:word ok = next count value state err =
++  locals n:word pos:word seen:word acc:word byte:word low:word shift:word part:word result:word
++  bytes.len n src
++  set pos at
++  set seen groups
++  set acc partial
++read:
++  lt pos n -> group more
++group:
++  bytes.load byte src pos ?
++  add pos pos 1
++  and low byte 127
++  lt seen 4 -> accumulate high
++high:
++  eq seen 4 -> nibble pad
++nibble:
++  lt low 16 -> accumulate invalid
++pad:
++  eq low 0 -> finish invalid
++accumulate:
++  mul shift seen 7
++  shl part low shift
++  or acc acc part
++finish:
++  add seen seen 1
++  lt byte 128 -> complete continued
++continued:
++  lt seen limit -> read invalid
++more:
++  set result 0
++  jump publish
++complete:
++  set result 1
++  jump publish
++invalid:
++  set result 2
++publish:
++  set next pos
++  set count seen
++  set value acc
++  set state result
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/av1_obu/annexb_packet.vive
+@@ -0,0 +1,71 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/leb128.vive
++
++# Continue the temporal (0), frame (1) or OBU (2) length from the last
++# AVIO window. A ready OBU (3) and an invalid length (4) both return exact
++# consumption. Keep the temporal and frame counters FFmpeg exposes on failure.
++proc av1_annexb_packet_header in input:bytes phase:word groups:word prefix:word temporal:word frame:word used?:word next_phase?:word digits?:word length?:word temporal_left?:word frame_left?:word ok = used next_phase digits length temporal_left frame_left err =
++  locals pos:word stage:word seen:word value:word tu:word fu:word stop?:word count?:word parsed?:word status?:word total:word
++  set pos 0
++  set stage phase
++  set seen groups
++  set value prefix
++  set tu temporal
++  set fu frame
++field:
++  call uleb32_read_window input pos seen value 8 stop count parsed status ?
++  set pos stop
++  set seen count
++  set value parsed
++  drop stop
++  drop count
++  drop parsed
++  eq stage 0 -> store_temporal check_frame
++store_temporal:
++  set tu value
++  jump status
++check_frame:
++  eq stage 1 -> store_frame status
++store_frame:
++  set fu value
++status:
++  eq status 2 -> bad check_complete
++check_complete:
++  eq status 0 -> publish completed
++completed:
++  drop status
++  eq stage 0 -> temporal_done bounded
++temporal_done:
++  eq fu 0 -> expect_frame expect_obu
++expect_frame:
++  set stage 1
++  jump fresh
++bounded:
++  add total value seen
++  eq stage 1 -> frame_done obu_done
++frame_done:
++  le total tu -> debit_frame bad
++debit_frame:
++  sub tu tu seen
++expect_obu:
++  set stage 2
++fresh:
++  set seen 0
++  set value 0
++  jump field
++obu_done:
++  le total fu -> ready bad
++ready:
++  set stage 3
++  jump publish
++bad:
++  set stage 4
++publish:
++  set used pos
++  set next_phase stage
++  set digits seen
++  set length value
++  set temporal_left tu
++  set frame_left fu
++  return ok
++end
+--- a/ports/ffmpeg/av1_obu/av1_obu_adapter.h
++++ b/ports/ffmpeg/av1_obu/av1_obu_adapter.h
+@@ -8,6 +8,7 @@
+ #include "av1_obu_vive.h"
+ #include "value-results/vive_av1_obu_header_value.h"
+ #include "value-results/vive_av1_sized_obu_header.h"
++#include "value-results/vive_av1_annexb_packet_header.h"
+ #include "value-results/vive_av1_obu_payload_bits.h"
+ #include "value-results/vive_av1_obu_filter_next.h"
+ #include "value-results/vive_av1_obu_filter_plan.h"
+--- a/ports/ffmpeg/av1_obu/build.py
++++ b/ports/ffmpeg/av1_obu/build.py
+@@ -20,11 +20,12 @@
+               (HERE / 'sequence.vive', ('av1_config_record', 'av1_config_prefix'), ()),
+               (HERE / 'payload.vive', ('av1_sequence_payload',), ()),
+               (HERE / 'select.vive', ('av1_sequence_unit',), ()),
++              (HERE / 'annexb_packet.vive', ('av1_annexb_packet_header',), ()),
+               (HERE / 'probe.vive', ('av1_obu_probe', 'av1_annexb_probe'), ()),
+               (HERE / 'write.vive', ('av1_config_next', 'av1_config_header'), ())]
+     options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
+                    value_roots=('av1_obu_header_value', 'av1_sized_obu_header', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload',
+-                                'av1_config_next', 'av1_config_header', 'av1_sequence_unit'))
++                                'av1_config_next', 'av1_config_header', 'av1_sequence_unit', 'av1_annexb_packet_header'))
+     if local_exports:
+         embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
+     return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a',
+--- a/ports/ffmpeg/av1_obu/ffmpeg.patch
++++ b/ports/ffmpeg/av1_obu/ffmpeg.patch
+@@ -324,14 +324,14 @@
+  
+  static int av1_read_header(AVFormatContext *s)
+  {
+-@@ -147,6 +149,7 @@
+-     return i;
+- }
++@@ -125,6 +127,7 @@
++ 
++ #if CONFIG_AV1_DEMUXER
+  
+ +#if !CONFIG_LIBVIVE_AV1_OBU
+- static int read_obu(const uint8_t *buf, int size, int64_t *obu_size, int *type)
+- {
+-     int start_pos, temporal_id, spatial_id;
++ static int leb(AVIOContext *pb, uint32_t *len, int eof) {
++     int more, i = 0;
++     *len = 0;
+ @@ -159,9 +162,13 @@
+  
+      return 0;
+@@ -354,7 +354,68 @@
+  }
+  
+  static int annexb_read_packet(AVFormatContext *s, AVPacket *pkt)
+-@@ -310,6 +318,14 @@
++@@ -235,6 +243,52 @@
++         goto end;
++     }
++ 
+++#if CONFIG_LIBVIVE_AV1_OBU
+++    enum { TEMPORAL, FRAME, OBU, READY, INVALID };
+++    unsigned phase = !c->temporal_unit_size ? TEMPORAL : !c->frame_unit_size ? FRAME : OBU;
+++    unsigned groups = 0, value = 0;
+++
+++    if (phase == TEMPORAL)
+++        c->pos = avio_tell(s->pb);
+++
+++    for (;;) {
+++        AVIOContext *pb = s->pb;
+++        const uint8_t *data = pb->buf_ptr;
+++        size_t size = pb->buf_end - pb->buf_ptr;
+++        int buffered = size && !pb->error && !pb->eof_reached;
+++        uint8_t byte;
+++        struct vive_av1_annexb_packet_header_result r;
+++
+++        if (!buffered) {
+++            byte = avio_r8(pb);
+++            if (pb->error || pb->eof_reached) {
+++                ret = pb->error ? pb->error : phase == TEMPORAL && !groups ? AVERROR_EOF : AVERROR_INVALIDDATA;
+++                if (phase == TEMPORAL && ret == AVERROR_EOF)
+++                    goto end;
+++                return ret;
+++            }
+++            data = &byte;
+++            size = 1;
+++        }
+++
+++        r = vive_av1_annexb_packet_header(data, size, phase, groups, value,
+++                                          c->temporal_unit_size, c->frame_unit_size);
+++        if (buffered)
+++            pb->buf_ptr += r.out_used;
+++        c->temporal_unit_size = r.out_temporal_left;
+++        c->frame_unit_size    = r.out_frame_left;
+++        phase  = r.out_next_phase;
+++        groups = r.out_digits;
+++        value  = r.out_length;
+++        if (!r.ok || phase == INVALID)
+++            return AVERROR_INVALIDDATA;
+++        if (phase == READY) {
+++            obu_unit_size = value;
+++            len = groups;
+++            break;
+++        }
+++    }
+++#else
++     if (!c->temporal_unit_size) {
++         c->pos = avio_tell(s->pb);
++         len = leb(s->pb, &c->temporal_unit_size, 1);
++@@ -256,6 +310,7 @@
++         return len;
++     if (((int64_t)obu_unit_size + len) > c->frame_unit_size)
++         return AVERROR_INVALIDDATA;
+++#endif
++ 
++     ret = av_get_packet(s->pb, pkt, obu_unit_size);
++     if (ret < 0)
++@@ -310,6 +365,14 @@
+  //see c27c7b49dc for more details
+  static int read_obu_with_size(const uint8_t *buf, int buf_size, int64_t *obu_size, int *type)
+  {
+@@ -369,7 +430,7 @@
+      GetBitContext gb;
+      int ret, extension_flag, start_pos;
+      int64_t size;
+-@@ -346,10 +362,14 @@
++@@ -346,10 +409,14 @@
+      if (size > INT_MAX)
+          return AVERROR_INVALIDDATA;
+      return size;
+@@ -384,7 +445,7 @@
+      int64_t obu_size;
+      int seq = 0;
+      int ret, type, cnt;
+-@@ -370,6 +390,7 @@
++@@ -370,6 +437,7 @@
+              return ret;
+      }
+      return 0;
+@@ -392,7 +453,7 @@
+  }
+  
+  static int obu_get_packet(AVFormatContext *s, AVPacket *pkt)
+-@@ -386,7 +407,9 @@
++@@ -386,7 +454,9 @@
+      if (size < 0)
+          return size;
+  
+--- a/ports/ffmpeg/av1_obu/filter.vive
++++ b/ports/ffmpeg/av1_obu/filter.vive
+@@ -1,23 +1,31 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import ./header.vive
++
++# Temporal delimiters, redundant frame headers, tile lists and padding have kind bits 2, 7, 8 and 15.
++private proc filtered_unit in input:bytes width:word excluded:word ok = err =
++  locals width_new?:word start?:word payload?:word kind?:word temporal?:word spatial?:word
++  call av1_obu_header input width_new start payload kind temporal spatial ?
++  set width width_new
++  shr excluded 0x8184 kind
++  and excluded excluded 1
++  return ok
++end
+ 
+ # Skip excluded units and return the end and start of the next retained unit.
+ # Equal positions mean the entire remaining input can be skipped.
+ proc av1_obu_filter_next in input:bytes total?:word start?:word ok = total start err =
+-  locals n:word pos:word remaining:word width?:word kind?:word excluded:word
++  locals n:word pos:word remaining:word width:word excluded:word
+   bytes.len n input
+   set pos 0
++  set width 0
++  set excluded 0
+ scan: eq pos n -> empty header
+ header:
+   sub remaining n pos
+-  call av1_obu_header input[pos,remaining] width _ _ kind _ _ ?
+-  shr excluded 0x8184 kind
+-  and excluded excluded 1
++  call filtered_unit input[pos,remaining] width excluded ?
+   eq excluded 0 -> retained advance
+ advance:
+   add pos pos width
+-  drop width
+-  drop kind
+   jump scan
+ retained:
+   set start pos
+--- a/ports/ffmpeg/av1_obu/header.vive
++++ b/ports/ffmpeg/av1_obu/header.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ # The AV1 size field contains at most eight seven-bit groups. The eighth
+ # contributes its payload bits even when its continuation bit is set.
+--- a/ports/ffmpeg/av1_obu/select.vive
++++ b/ports/ffmpeg/av1_obu/select.vive
+@@ -1,26 +1,36 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import ./header.vive
++
++private proc obu_span in input:bytes width:word lead:word body:word kind:word ok = err =
++  locals span?:word start?:word size?:word tag?:word temporal?:word spatial?:word
++  call av1_obu_header input span start size tag temporal spatial ?
++  set width span
++  set lead start
++  set body size
++  set kind tag
++  return ok
++end
+ 
+ # Find the first requested configuration OBU. An empty payload or a
+ # forbidden kind is invalid. Exhaustion returns the input length in both positions.
+ proc av1_select_config_obu in input:bytes kinds:word forbidden:word end?:word begin?:word payload_at?:word payload_bytes?:word tag?:word ok = end begin payload_at payload_bytes tag err =
+-  locals n:word pos:word room:word width?:word lead?:word body?:word kind?:word flag:word keep:word
++  locals n:word pos:word room:word width:word lead:word body:word kind:word flag:word keep:word
+   bytes.len n input
+   set pos 0
++  set width 0
++  set lead 0
++  set body 0
++  set kind 0
+ scan:
+   eq pos n -> empty unit
+ unit:
+   sub room n pos
+-  call av1_obu_header input[pos,room] width lead body kind _ _ ?
++  call obu_span input[pos,room] width lead body kind ?
+   shl flag 1 kind
+   and keep kinds flag
+   eq keep 0 -> skipped found
+ skipped:
+   add pos pos width
+-  drop width
+-  drop lead
+-  drop body
+-  drop kind
+   jump scan
+ found:
+   and keep forbidden flag
+@@ -42,6 +52,7 @@
+ end
+ 
+ proc av1_sequence_unit in input:bytes payload_at?:word payload_bytes?:word ok = payload_at payload_bytes err =
+-  call av1_select_config_obu input 0x2 0 _ _ payload_at payload_bytes _ ?
++  locals end?:word begin?:word kind?:word
++  call av1_select_config_obu input 0x2 0 end begin payload_at payload_bytes kind ?
+   return ok
+ end
+--- a/ports/ffmpeg/av1_obu/sequence.vive
++++ b/ports/ffmpeg/av1_obu/sequence.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
+ 
+ # The writer already has the first octet and the remaining size.
+ proc av1_config_prefix in octet:word available:word ok = err =
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,5 +1,6 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+ import tempfile
+@@ -28,11 +29,9 @@
+ 
+ 
+ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++                  *, procedures=None, value_roots=(), inline_private=()):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+@@ -43,8 +42,18 @@
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
++        if source in inline_private:
++            command.append('--inline-private')
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/native_exports.py
++++ b/ports/ffmpeg/native_exports.py
+@@ -36,12 +36,5 @@
+                     (staging / (symbol + ".h")).replace(header)
+                 else:
+                     header.unlink(missing_ok=True)
+-                provider = staging / (symbol + ".providers.h")
+-                public = out / "provider-headers" / (symbol + ".h")
+-                if provider.exists():
+-                    public.parent.mkdir(exist_ok=True)
+-                    provider.replace(public)
+-                else:
+-                    public.unlink(missing_ok=True)
+                 generated.append(path)
+     return generated

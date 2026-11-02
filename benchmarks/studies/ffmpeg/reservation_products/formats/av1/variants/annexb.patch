@@ -1,0 +1,151 @@
+--- a/ports/ffmpeg/av1_obu/av1_obu_adapter.h
++++ b/ports/ffmpeg/av1_obu/av1_obu_adapter.h
+@@ -7,7 +7,6 @@
+ #else
+ #include "av1_obu_vive.h"
+ #include "value-results/vive_av1_obu_header_value.h"
+-#include "value-results/vive_av1_sized_obu_header.h"
+ #include "value-results/vive_av1_annexb_packet_header.h"
+ #include "value-results/vive_av1_obu_payload_bits.h"
+ #include "value-results/vive_av1_obu_filter_next.h"
+--- a/ports/ffmpeg/av1_obu/build.py
++++ b/ports/ffmpeg/av1_obu/build.py
+@@ -14,7 +14,7 @@
+     shutil.copyfile(HERE / header, out / header)
+     shutil.copyfile(HERE / adapter.name, adapter)
+     filters = ('av1_obu_filter_next', 'av1_obu_filter_plan')
+-    groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value', 'av1_sized_obu_header'), ()),
++    groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value'), ()),
+               (HERE / 'bits.vive', ('av1_obu_payload_bits',), ()),
+               (HERE / 'filter.vive', filters, ()),
+               (HERE / 'sequence.vive', ('av1_config_record', 'av1_config_prefix'), ()),
+@@ -24,7 +24,7 @@
+               (HERE / 'probe.vive', ('av1_obu_probe', 'av1_annexb_probe'), ()),
+               (HERE / 'write.vive', ('av1_config_next', 'av1_config_header'), ())]
+     options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
+-                   value_roots=('av1_obu_header_value', 'av1_sized_obu_header', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload',
++                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload',
+                                 'av1_config_next', 'av1_config_header', 'av1_sequence_unit', 'av1_annexb_packet_header'))
+     if local_exports:
+         embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
+--- a/ports/ffmpeg/av1_obu/ffmpeg.patch
++++ b/ports/ffmpeg/av1_obu/ffmpeg.patch
+@@ -415,27 +415,7 @@
+  
+      ret = av_get_packet(s->pb, pkt, obu_unit_size);
+      if (ret < 0)
+-@@ -310,6 +365,14 @@
+- //see c27c7b49dc for more details
+- static int read_obu_with_size(const uint8_t *buf, int buf_size, int64_t *obu_size, int *type)
+- {
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    struct vive_av1_sized_obu_header_result header = vive_av1_sized_obu_header(buf, buf_size);
+-+    if (!header.ok)
+-+        return AVERROR_INVALIDDATA;
+-+    *obu_size = header.out_payload;
+-+    *type = header.out_kind;
+-+    return header.out_span;
+-+#else
+-     GetBitContext gb;
+-     int ret, extension_flag, start_pos;
+-     int64_t size;
+-@@ -346,10 +409,14 @@
+-     if (size > INT_MAX)
+-         return AVERROR_INVALIDDATA;
+-     return size;
+-+#endif
+- }
++@@ -350,6 +405,9 @@
+  
+  static int obu_probe(const AVProbeData *p)
+  {
+@@ -445,7 +425,7 @@
+      int64_t obu_size;
+      int seq = 0;
+      int ret, type, cnt;
+-@@ -370,6 +437,7 @@
++@@ -370,6 +428,7 @@
+              return ret;
+      }
+      return 0;
+@@ -453,13 +433,3 @@
+  }
+  
+  static int obu_get_packet(AVFormatContext *s, AVPacket *pkt)
+-@@ -386,7 +454,9 @@
+-     if (size < 0)
+-         return size;
+- 
+-+#if !CONFIG_LIBVIVE_AV1_OBU
+-     memset(header + size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+-+#endif
+-     len = read_obu_with_size(header, size, &obu_size, &type);
+-     if (len < 0) {
+-         av_log(c, AV_LOG_ERROR, "Failed to read obu\n");
+--- a/ports/ffmpeg/av1_obu/header.vive
++++ b/ports/ffmpeg/av1_obu/header.vive
+@@ -72,28 +72,3 @@
+   return ok
+ end
+ 
+-
+-# A raw packet or probe may contain only the header. Its declared span
+-# includes the payload even when that payload has yet to arrive.
+-proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
+-  locals header?:word flags:word pos:word start?:word size?:word total:word
+-  bytes.load header input 0 ?
+-  and flags header 0x82
+-  eq flags 2 ?
+-  and flags header 4
+-  eq flags 0 -> ordinary extended
+-ordinary:
+-  set pos 1
+-  jump length
+-extended:
+-  set pos 2
+-length:
+-  call av1_obu_payload_size input pos size start ?
+-  add total start size
+-  le total 0x7fffffff ?
+-  set span total
+-  set payload size
+-  shr kind header 3
+-  and kind kind 15
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/probe.vive
++++ b/ports/ffmpeg/av1_obu/probe.vive
+@@ -25,14 +25,27 @@
+   return ok
+ end
+ 
++# Raw OBU probing may recognize a frame from its complete header even when
++# the probe buffer ends before its payload.
+ private proc probe_sized_obu in input:bytes at:word end:word size:word kind:word ok = err =
+-  locals n:word room:word span?:word body?:word tag?:word
+-  bytes.len n input
+-  sub room n at
+-  call av1_sized_obu_header input[at,room] span body tag ?
+-  add end at span
++  locals header?:word flags:word pos:word start?:word body?:word span:word
++  bytes.load header input at ?
++  and flags header 0x82
++  eq flags 2 ?
++  and flags header 4
++  add pos at 1
++  eq flags 0 -> length extension
++extension:
++  add pos pos 1
++length:
++  call av1_obu_payload_size input pos body start ?
++  sub span start at
++  add span span body
++  le span 0x7fffffff ?
++  add end start body
+   set size body
+-  set kind tag
++  shr kind header 3
++  and kind kind 15
+   return ok
+ end
+ 

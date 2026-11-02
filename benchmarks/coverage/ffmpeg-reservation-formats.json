@@ -1,0 +1,145 @@
+[
+  {
+    "id": "ffmpeg-port-av1-format-probes",
+    "source": "9ff32dd7bf5ac5a02936758daffaf9c9e260d897:ports/ffmpeg/av1_obu/probe.vive",
+    "title": "Registered AV1 raw OBU probe on six original streams",
+    "metrics": [
+      "registered_probe_wall_ns",
+      "registered_probe_process_cpu_ns",
+      "scores"
+    ],
+    "evidence": [
+      "9ff32dd7bf5ac5a02936758daffaf9c9e260d897:ports/ffmpeg/av1_obu/probe.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/media.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/av1-format-probes-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Six original streams drive the registered OBU probe at 2 KiB and full extent. The archive timed native and checked registered probes on official/Git sources in built-in/DVD configurations. This replay links the two real formats to independent smaller SDKs, uses the full six score outputs and measures the same callback loop. Annex B probe correctness is separately checked by the original issuer.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-av1-formats",
+        "--job",
+        "official-probe-first-2KiB",
+        "--job",
+        "official-probe-whole",
+        "--job",
+        "git-probe-first-2KiB",
+        "--job",
+        "git-probe-whole"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-av1-annexb-packets",
+    "source": "36edd34d9b53909f23cf6d16aee58860dae98abc:ports/ffmpeg/av1_obu/annexb_packet.vive",
+    "title": "Registered AV1 Annex B packet callbacks with 7-byte and 4,096-byte pulls",
+    "metrics": [
+      "registered_packet_wall_ns",
+      "registered_packet_process_cpu_ns",
+      "packets",
+      "payload_bytes"
+    ],
+    "evidence": [
+      "36edd34d9b53909f23cf6d16aee58860dae98abc:ports/ffmpeg/av1_obu/annexb_packet.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/media.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/av1-annexb-packets-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original clock opens all readers before measuring registered read_packet through EOF. Twelve complete Annex B streams produce 320 packets per traversal. Native, prior checked probes and selected checked Annex B headers run in independent official and Git SDKs. Qualification compares every packet and field plus the callback trace for a whole R210 film.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-av1-formats",
+        "--job",
+        "official-annex-7",
+        "--job",
+        "official-annex-4096",
+        "--job",
+        "git-annex-7",
+        "--job",
+        "git-annex-4096"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-av1-raw-packets",
+    "source": "29088934c10e83a39e24a62ce7138dbabbda2bf0:ports/ffmpeg/av1_obu/header.vive",
+    "title": "Registered raw OBU open/read/close on seekable and fragmented AVIO",
+    "metrics": [
+      "registered_open_read_close_wall_ns",
+      "registered_open_read_close_process_cpu_ns",
+      "packets",
+      "payload_bytes"
+    ],
+    "evidence": [
+      "29088934c10e83a39e24a62ce7138dbabbda2bf0:ports/ffmpeg/av1_obu/header.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/media.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/av1-raw-packets-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "Native, prior and selected external checked header products open and drain six full elementary streams, producing 160 packets. The 32,768-byte seekable and 997-byte unseekable AVIO schedules reproduce the original clock. Every output packet, timestamp, flag, position, time base and EOF is compared separately.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-av1-formats",
+        "--job",
+        "official-raw-file",
+        "--job",
+        "official-raw-pipe",
+        "--job",
+        "git-raw-file",
+        "--job",
+        "git-raw-pipe"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-av1-sequence-reader",
+    "source": "8f7d742b62937d9ef673a33b91a795986eba5950:ports/ffmpeg/av1_obu/payload.vive",
+    "title": "FFmpeg AV1 sequence fields and buffered packet filtering",
+    "metrics": [
+      "sequence_wall_ns",
+      "buffered_filter_wall_ns",
+      "field_statuses",
+      "packet_outputs"
+    ],
+    "evidence": [
+      "8f7d742b62937d9ef673a33b91a795986eba5950:ports/ffmpeg/av1_obu/payload.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/media.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/observe.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/av1/av1-sequence-reader-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original internal FFmpeg APIs process eight timed sequence records or nine buffered-filter records. Independent qualification compares 145 field records and 90 packet outcomes, including partial outputs, allocation disposition, offsets and complete filtered bytes. Stock, external checked and caller-local checked use two independent upstream source distributions.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-av1-formats",
+        "--job",
+        "official-sequence-fields",
+        "--job",
+        "official-filter-packets",
+        "--job",
+        "git-sequence-fields",
+        "--job",
+        "git-filter-packets"
+      ]
+    }
+  }
+]

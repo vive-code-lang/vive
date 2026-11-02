@@ -1,0 +1,386 @@
+--- a/core/std/leb128.vive
++++ /dev/null
+@@ -1,71 +0,0 @@
+-import storage
+-
+-# Write the shortest unsigned 32-bit LEB128 representation. A short buffer
+-# retains the groups that fit. The next position is published on success.
+-proc uleb32_write in dst:mutbytes offset:word value:word next?:word ok = next err =
+-  locals at:word remaining:word byte:word
+-  le value 0xffffffff ?
+-  set at offset
+-  set remaining value
+-group:
+-  and byte remaining 0x7f
+-  lt remaining 0x80 -> last continuation
+-continuation:
+-  or byte byte 0x80
+-  bytes.store dst at byte ?
+-  add at at 1
+-  shr remaining remaining 7
+-  jump group
+-last:
+-  bytes.store dst at byte ?
+-  add next at 1
+-  return ok
+-end
+-
+-# Read unsigned 32-bit LEB128 across byte windows. The caller sets the maximum
+-# number of groups, including any zero padding. Report the cursor, count and
+-# partial value even when the first overflowing or unterminated byte is consumed.
+-# State is 0 for more input, 1 for a complete value and 2 for invalid input.
+-proc uleb32_read_window in src:bytes at:word groups:word partial:word limit:word next?:word count?:word value?:word state?:word ok = next count value state err =
+-  locals n:word pos:word seen:word acc:word byte:word low:word shift:word part:word result:word
+-  bytes.len n src
+-  set pos at
+-  set seen groups
+-  set acc partial
+-read:
+-  lt pos n -> group more
+-group:
+-  bytes.load byte src pos ?
+-  add pos pos 1
+-  and low byte 127
+-  lt seen 4 -> accumulate high
+-high:
+-  eq seen 4 -> nibble pad
+-nibble:
+-  lt low 16 -> accumulate invalid
+-pad:
+-  eq low 0 -> finish invalid
+-accumulate:
+-  mul shift seen 7
+-  shl part low shift
+-  or acc acc part
+-finish:
+-  add seen seen 1
+-  lt byte 128 -> complete continued
+-continued:
+-  lt seen limit -> read invalid
+-more:
+-  set result 0
+-  jump publish
+-complete:
+-  set result 1
+-  jump publish
+-invalid:
+-  set result 2
+-publish:
+-  set next pos
+-  set count seen
+-  set value acc
+-  set state result
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/annexb_packet.vive
++++ /dev/null
+@@ -1,71 +0,0 @@
+-# SPDX-License-Identifier: LGPL-2.1-or-later
+-import ../../../core/std/leb128.vive
+-
+-# Continue the temporal (0), frame (1) or OBU (2) length from the last
+-# AVIO window. A ready OBU (3) and an invalid length (4) both return exact
+-# consumption. Keep the temporal and frame counters FFmpeg exposes on failure.
+-proc av1_annexb_packet_header in input:bytes phase:word groups:word prefix:word temporal:word frame:word used?:word next_phase?:word digits?:word length?:word temporal_left?:word frame_left?:word ok = used next_phase digits length temporal_left frame_left err =
+-  locals pos:word stage:word seen:word value:word tu:word fu:word stop?:word count?:word parsed?:word status?:word total:word
+-  set pos 0
+-  set stage phase
+-  set seen groups
+-  set value prefix
+-  set tu temporal
+-  set fu frame
+-field:
+-  call uleb32_read_window input pos seen value 8 stop count parsed status ?
+-  set pos stop
+-  set seen count
+-  set value parsed
+-  drop stop
+-  drop count
+-  drop parsed
+-  eq stage 0 -> store_temporal check_frame
+-store_temporal:
+-  set tu value
+-  jump status
+-check_frame:
+-  eq stage 1 -> store_frame status
+-store_frame:
+-  set fu value
+-status:
+-  eq status 2 -> bad check_complete
+-check_complete:
+-  eq status 0 -> publish completed
+-completed:
+-  drop status
+-  eq stage 0 -> temporal_done bounded
+-temporal_done:
+-  eq fu 0 -> expect_frame expect_obu
+-expect_frame:
+-  set stage 1
+-  jump fresh
+-bounded:
+-  add total value seen
+-  eq stage 1 -> frame_done obu_done
+-frame_done:
+-  le total tu -> debit_frame bad
+-debit_frame:
+-  sub tu tu seen
+-expect_obu:
+-  set stage 2
+-fresh:
+-  set seen 0
+-  set value 0
+-  jump field
+-obu_done:
+-  le total fu -> ready bad
+-ready:
+-  set stage 3
+-  jump publish
+-bad:
+-  set stage 4
+-publish:
+-  set used pos
+-  set next_phase stage
+-  set digits seen
+-  set length value
+-  set temporal_left tu
+-  set frame_left fu
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/av1_obu_adapter.h
++++ b/ports/ffmpeg/av1_obu/av1_obu_adapter.h
+@@ -7,8 +7,6 @@
+ #else
+ #include "av1_obu_vive.h"
+ #include "value-results/vive_av1_obu_header_value.h"
+-#include "value-results/vive_av1_sized_obu_header.h"
+-#include "value-results/vive_av1_annexb_packet_header.h"
+ #include "value-results/vive_av1_obu_payload_bits.h"
+ #include "value-results/vive_av1_obu_filter_next.h"
+ #include "value-results/vive_av1_obu_filter_plan.h"
+--- a/ports/ffmpeg/av1_obu/build.py
++++ b/ports/ffmpeg/av1_obu/build.py
+@@ -14,18 +14,17 @@
+     shutil.copyfile(HERE / header, out / header)
+     shutil.copyfile(HERE / adapter.name, adapter)
+     filters = ('av1_obu_filter_next', 'av1_obu_filter_plan')
+-    groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value', 'av1_sized_obu_header'), ()),
++    groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value'), ()),
+               (HERE / 'bits.vive', ('av1_obu_payload_bits',), ()),
+               (HERE / 'filter.vive', filters, ()),
+               (HERE / 'sequence.vive', ('av1_config_record', 'av1_config_prefix'), ()),
+               (HERE / 'payload.vive', ('av1_sequence_payload',), ()),
+               (HERE / 'select.vive', ('av1_sequence_unit',), ()),
+-              (HERE / 'annexb_packet.vive', ('av1_annexb_packet_header',), ()),
+               (HERE / 'probe.vive', ('av1_obu_probe', 'av1_annexb_probe'), ()),
+               (HERE / 'write.vive', ('av1_config_next', 'av1_config_header'), ())]
+     options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
+-                   value_roots=('av1_obu_header_value', 'av1_sized_obu_header', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload',
+-                                'av1_config_next', 'av1_config_header', 'av1_sequence_unit', 'av1_annexb_packet_header'))
++                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload',
++                                'av1_config_next', 'av1_config_header', 'av1_sequence_unit'))
+     if local_exports:
+         embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
+     return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a',
+--- a/ports/ffmpeg/av1_obu/ffmpeg.patch
++++ b/ports/ffmpeg/av1_obu/ffmpeg.patch
+@@ -324,14 +324,14 @@
+  
+  static int av1_read_header(AVFormatContext *s)
+  {
+-@@ -125,6 +127,7 @@
+- 
+- #if CONFIG_AV1_DEMUXER
++@@ -147,6 +149,7 @@
++     return i;
++ }
+  
+ +#if !CONFIG_LIBVIVE_AV1_OBU
+- static int leb(AVIOContext *pb, uint32_t *len, int eof) {
+-     int more, i = 0;
+-     *len = 0;
++ static int read_obu(const uint8_t *buf, int size, int64_t *obu_size, int *type)
++ {
++     int start_pos, temporal_id, spatial_id;
+ @@ -159,9 +162,13 @@
+  
+      return 0;
+@@ -354,88 +354,7 @@
+  }
+  
+  static int annexb_read_packet(AVFormatContext *s, AVPacket *pkt)
+-@@ -235,6 +243,52 @@
+-         goto end;
+-     }
+- 
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    enum { TEMPORAL, FRAME, OBU, READY, INVALID };
+-+    unsigned phase = !c->temporal_unit_size ? TEMPORAL : !c->frame_unit_size ? FRAME : OBU;
+-+    unsigned groups = 0, value = 0;
+-+
+-+    if (phase == TEMPORAL)
+-+        c->pos = avio_tell(s->pb);
+-+
+-+    for (;;) {
+-+        AVIOContext *pb = s->pb;
+-+        const uint8_t *data = pb->buf_ptr;
+-+        size_t size = pb->buf_end - pb->buf_ptr;
+-+        int buffered = size && !pb->error && !pb->eof_reached;
+-+        uint8_t byte;
+-+        struct vive_av1_annexb_packet_header_result r;
+-+
+-+        if (!buffered) {
+-+            byte = avio_r8(pb);
+-+            if (pb->error || pb->eof_reached) {
+-+                ret = pb->error ? pb->error : phase == TEMPORAL && !groups ? AVERROR_EOF : AVERROR_INVALIDDATA;
+-+                if (phase == TEMPORAL && ret == AVERROR_EOF)
+-+                    goto end;
+-+                return ret;
+-+            }
+-+            data = &byte;
+-+            size = 1;
+-+        }
+-+
+-+        r = vive_av1_annexb_packet_header(data, size, phase, groups, value,
+-+                                          c->temporal_unit_size, c->frame_unit_size);
+-+        if (buffered)
+-+            pb->buf_ptr += r.out_used;
+-+        c->temporal_unit_size = r.out_temporal_left;
+-+        c->frame_unit_size    = r.out_frame_left;
+-+        phase  = r.out_next_phase;
+-+        groups = r.out_digits;
+-+        value  = r.out_length;
+-+        if (!r.ok || phase == INVALID)
+-+            return AVERROR_INVALIDDATA;
+-+        if (phase == READY) {
+-+            obu_unit_size = value;
+-+            len = groups;
+-+            break;
+-+        }
+-+    }
+-+#else
+-     if (!c->temporal_unit_size) {
+-         c->pos = avio_tell(s->pb);
+-         len = leb(s->pb, &c->temporal_unit_size, 1);
+-@@ -256,6 +310,7 @@
+-         return len;
+-     if (((int64_t)obu_unit_size + len) > c->frame_unit_size)
+-         return AVERROR_INVALIDDATA;
+-+#endif
+- 
+-     ret = av_get_packet(s->pb, pkt, obu_unit_size);
+-     if (ret < 0)
+-@@ -310,6 +365,14 @@
+- //see c27c7b49dc for more details
+- static int read_obu_with_size(const uint8_t *buf, int buf_size, int64_t *obu_size, int *type)
+- {
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    struct vive_av1_sized_obu_header_result header = vive_av1_sized_obu_header(buf, buf_size);
+-+    if (!header.ok)
+-+        return AVERROR_INVALIDDATA;
+-+    *obu_size = header.out_payload;
+-+    *type = header.out_kind;
+-+    return header.out_span;
+-+#else
+-     GetBitContext gb;
+-     int ret, extension_flag, start_pos;
+-     int64_t size;
+-@@ -346,10 +409,14 @@
+-     if (size > INT_MAX)
+-         return AVERROR_INVALIDDATA;
+-     return size;
+-+#endif
+- }
++@@ -350,6 +358,9 @@
+  
+  static int obu_probe(const AVProbeData *p)
+  {
+@@ -445,7 +364,7 @@
+      int64_t obu_size;
+      int seq = 0;
+      int ret, type, cnt;
+-@@ -370,6 +437,7 @@
++@@ -370,6 +381,7 @@
+              return ret;
+      }
+      return 0;
+@@ -453,13 +372,3 @@
+  }
+  
+  static int obu_get_packet(AVFormatContext *s, AVPacket *pkt)
+-@@ -386,7 +454,9 @@
+-     if (size < 0)
+-         return size;
+- 
+-+#if !CONFIG_LIBVIVE_AV1_OBU
+-     memset(header + size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+-+#endif
+-     len = read_obu_with_size(header, size, &obu_size, &type);
+-     if (len < 0) {
+-         av_log(c, AV_LOG_ERROR, "Failed to read obu\n");
+--- a/ports/ffmpeg/av1_obu/header.vive
++++ b/ports/ffmpeg/av1_obu/header.vive
+@@ -72,28 +72,3 @@
+   return ok
+ end
+ 
+-
+-# A raw packet or probe may contain only the header. Its declared span
+-# includes the payload even when that payload has yet to arrive.
+-proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
+-  locals header?:word flags:word pos:word start?:word size?:word total:word
+-  bytes.load header input 0 ?
+-  and flags header 0x82
+-  eq flags 2 ?
+-  and flags header 4
+-  eq flags 0 -> ordinary extended
+-ordinary:
+-  set pos 1
+-  jump length
+-extended:
+-  set pos 2
+-length:
+-  call av1_obu_payload_size input pos size start ?
+-  add total start size
+-  le total 0x7fffffff ?
+-  set span total
+-  set payload size
+-  shr kind header 3
+-  and kind kind 15
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/probe.vive
++++ b/ports/ffmpeg/av1_obu/probe.vive
+@@ -25,14 +25,27 @@
+   return ok
+ end
+ 
++# Raw OBU probing may recognize a frame from its complete header even when
++# the probe buffer ends before its payload.
+ private proc probe_sized_obu in input:bytes at:word end:word size:word kind:word ok = err =
+-  locals n:word room:word span?:word body?:word tag?:word
+-  bytes.len n input
+-  sub room n at
+-  call av1_sized_obu_header input[at,room] span body tag ?
+-  add end at span
++  locals header?:word flags:word pos:word start?:word body?:word span:word
++  bytes.load header input at ?
++  and flags header 0x82
++  eq flags 2 ?
++  and flags header 4
++  add pos at 1
++  eq flags 0 -> length extension
++extension:
++  add pos pos 1
++length:
++  call av1_obu_payload_size input pos body start ?
++  sub span start at
++  add span span body
++  le span 0x7fffffff ?
++  add end start body
+   set size body
+-  set kind tag
++  shr kind header 3
++  and kind kind 15
+   return ok
+ end
+ 

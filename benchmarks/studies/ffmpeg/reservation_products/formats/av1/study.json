@@ -1,0 +1,50 @@
+{
+  "id": "av1-formats",
+  "title": "Registered AV1 probe, Annex B and OBU packet readers, sequence and buffered filter",
+  "scope": "Six real AV1 streams run through FFmpeg\u2019s registered raw and Annex B formats and internal sequence/filter entry points. Probe, packet, sequence and filter clocks preserve each original timer boundary. The products link the original stock and checked implementations against two independently configured upstream source distributions.",
+  "sources": {
+    "port": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "d7f61edbef875611da54a4601a4d0314a295f95c",
+      "files": [
+        "core/std/bit_reader.vive",
+        "core/std/byte_search.vive",
+        "core/std/leb128.vive",
+        "ports/ffmpeg/av1_obu/annexb_packet.vive",
+        "ports/ffmpeg/av1_obu/av1_obu_adapter.h",
+        "ports/ffmpeg/av1_obu/av1_obu_vive.h",
+        "ports/ffmpeg/av1_obu/bits.vive",
+        "ports/ffmpeg/av1_obu/build.py",
+        "ports/ffmpeg/av1_obu/ffmpeg.patch",
+        "ports/ffmpeg/av1_obu/filter.vive",
+        "ports/ffmpeg/av1_obu/header.vive",
+        "ports/ffmpeg/av1_obu/payload.vive",
+        "ports/ffmpeg/av1_obu/probe.vive",
+        "ports/ffmpeg/av1_obu/select.vive",
+        "ports/ffmpeg/av1_obu/sequence.vive",
+        "ports/ffmpeg/av1_obu/write.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py",
+        "ports/ffmpeg/native_exports.py"
+      ],
+      "patch": "port.patch"
+    },
+    "issuer": {
+      "issuer": "ff407853"
+    }
+  },
+  "compiler": "issuer",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "variants": {
+    "joined": "d7f61edbef875611da54a4601a4d0314a295f95c",
+    "probe": "9ff32dd7bf5ac5a02936758daffaf9c9e260d897",
+    "annexb": "36edd34d9b53909f23cf6d16aee58860dae98abc",
+    "raw": "29088934c10e83a39e24a62ce7138dbabbda2bf0",
+    "sequence": "8f7d742b62937d9ef673a33b91a795986eba5950"
+  },
+  "arms": {
+    "stock": "git/stock/probe",
+    "selected": "git/probe-external/probe"
+  },
+  "inputs": {}
+}

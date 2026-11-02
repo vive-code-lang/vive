@@ -1,0 +1,1180 @@
+--- a/core/std/bit_reader.vive
++++ /dev/null
+@@ -1,241 +0,0 @@
+-import storage
+-
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
+-
+-# Read from the high bit of each byte first. Commit the cursor only after the
+-# whole field fits. A zero-width field is valid at the end of the input.
+-proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
+-  le width 64 else failed
+-  sub room 0xffffffffffffffff width
+-  le pos room else failed
+-  set cur pos
+-  set acc 0
+-  set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
+-empty:
+-  bytes.len n src
+-  shr at pos 3
+-  lt at n -> done boundary
+-boundary:
+-  eq at n else failed
+-  and bit pos 7
+-  eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+-next:
+-  shr at cur 3
+-  bytes.load octet src at else failed
+-  and bit cur 7
+-  sub take 8 bit
+-  le take left -> whole tail
+-tail:
+-  sub shift take left
+-  shr octet octet shift
+-  set take left
+-whole:
+-  shl mask 1 take
+-  sub mask mask 1
+-  and octet octet mask
+-  shl acc acc take
+-  add acc acc octet
+-  add cur cur take
+-  sub left left take
+-  eq left 0 -> done next
+-done:
+-  set pos cur
+-  set value acc
+-  return ok
+-failed:
+-  return err
+-end
+-
+-# Read one field within a logical substream. The containing byte may also hold
+-# padding or another field. Refusal preserves the bit cursor, including when
+-# the supplied physical view ends before the logical limit.
+-proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word ok = value err =
+-  locals room:word
+-  le pos limit ?
+-  sub room limit pos
+-  le width room ?
+-  call bits_read src pos width value ?
+-  return ok
+-end
+-
+-# A signed field is sign-extended to a word. Zero bits produce zero.
+-proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word bit:word sign:word
+-  call bits_read src pos width raw else failed
+-  eq width 0 -> done extend
+-extend:
+-  sub bit width 1
+-  shl sign 1 bit
+-  xor raw raw sign
+-  sub raw raw sign
+-done:
+-  set value raw
+-  return ok
+-failed:
+-  return err
+-end
+-
+-# Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
+-# the terminating one; ready=0 commits all available zeros and permits another
+-# call after more bytes arrive. Exceeding maximum leaves both inputs intact.
+-proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok src pos maximum zeros ready err src pos maximum zeros
+-  locals at:word n:word stop:word last:word room:word limit:word octet:word used:word mask:word word:word leading:word bit:word delta:word
+-  le zeros maximum else failed
+-  bytes.len n src
+-  shr at pos 3
+-  lt at n else short
+-  lt pos 0xffffffffffffffff else failed
+-
+-  # last is the final bit where a one can be consumed without wrapping.
+-  sub room maximum zeros
+-  sub limit 0xfffffffffffffffe pos
+-  le room limit -> quota position
+-quota:
+-  add last pos room
+-  jump physical
+-position:
+-  set last 0xfffffffffffffffe
+-physical:
+-  shr stop last 3
+-  add stop stop 1
+-  le stop n -> head clipped
+-clipped:
+-  set stop n
+-head:
+-  bytes.load octet src at else failed
+-  and used pos 7
+-  shr mask 255 used
+-  and octet octet mask
+-  eq octet 0 -> next_byte in_octet
+-next_byte:
+-  add at at 1
+-scan:
+-  sub delta stop at
+-  le 8 delta -> block tail
+-block:
+-  bytes.read word src at u64be else failed
+-  eq word 0 -> next_block in_word
+-next_block:
+-  add at at 8
+-  jump scan
+-tail:
+-  eq at stop -> exhausted tail_byte
+-tail_byte:
+-  bytes.load octet src at else failed
+-  eq octet 0 -> next_byte in_octet
+-in_octet:
+-  clz leading octet
+-  sub leading leading 56
+-  jump found
+-in_word:
+-  clz leading word
+-found:
+-  shl bit at 3
+-  add bit bit leading
+-  le bit last else failed
+-  sub delta bit pos
+-  add zeros zeros delta
+-  add pos bit 1
+-  set ready 1
+-  return ok
+-exhausted:
+-  le n 0x1fffffffffffffff else failed
+-  shl bit n 3
+-  sub delta bit pos
+-  le delta room else failed
+-  set pos bit
+-  add zeros zeros delta
+-short:
+-  set ready 0
+-  return ok
+-failed:
+-  return err
+-end
+-
+-# The complete-input reader leaves its cursor intact when the prefix is
+-# unterminated or longer than maximum.
+-proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok src pos maximum value err src pos maximum
+-  locals cur:word zeros:word ready:word
+-  set cur pos
+-  set zeros 0
+-  call bits_unary_continue src cur maximum zeros ready else failed
+-  eq ready 1 else failed
+-  set pos cur
+-  set value zeros
+-  return ok
+-failed:
+-  return err
+-end
+-
+-proc bits_unary in src:bytes pos:word value?:word ok src pos value err src pos
+-  locals maximum:word
+-  set maximum 0xffffffffffffffff
+-  call bits_unary_bounded src pos maximum value -> done failed
+-done:
+-  return ok
+-failed:
+-  return err
+-end
+--- a/core/std/byte_search.vive
++++ b/core/std/byte_search.vive
+@@ -88,44 +88,3 @@
+ done: set used n
+   return ok
+ end
+-
+-# Count strict unsigned byte comparisons eight at a time. Setting each lane's
+-# high bit before subtraction keeps a borrow from reaching the next byte.
+-proc byte_count_below in src:bytes threshold:word count?:word ok = count err =
+-  locals n:word at:word room:word lanes:word low:word pattern:word group:word sum:word byte:word inc:word total:word
+-  bytes.len n src
+-  lt threshold 256 else every
+-  and low threshold 127
+-  mul pattern low 0x0101010101010101
+-  set total 0
+-  set at 0
+-block: sub room n at
+-  le 8 room else tail
+-  bytes.read lanes src at u64le ?
+-  or low lanes 0x8080808080808080
+-  sub low low pattern
+-  # A low threshold accepts only low input lanes whose difference lost its
+-  # high bit. A high threshold also accepts every low input lane.
+-  lt threshold 128 -> lower upper
+-lower: or group low lanes
+-  jump bits
+-upper: and group low lanes
+-bits: xor group group 0x8080808080808080
+-  and group group 0x8080808080808080
+-  shr group group 7
+-  mul sum group 0x0101010101010101
+-  shr sum sum 56
+-  add total total sum
+-  add at at 8
+-  jump block
+-tail: lt at n else done
+-  bytes.load byte src at ?
+-  select.lt inc byte threshold 1 0
+-  add total total inc
+-  add at at 1
+-  jump tail
+-done: set count total
+-  return ok
+-every: set count n
+-  return ok
+-end
+--- a/core/std/leb128.vive
++++ /dev/null
+@@ -1,71 +0,0 @@
+-import storage
+-
+-# Write the shortest unsigned 32-bit LEB128 representation. A short buffer
+-# retains the groups that fit. The next position is published on success.
+-proc uleb32_write in dst:mutbytes offset:word value:word next?:word ok = next err =
+-  locals at:word remaining:word byte:word
+-  le value 0xffffffff ?
+-  set at offset
+-  set remaining value
+-group:
+-  and byte remaining 0x7f
+-  lt remaining 0x80 -> last continuation
+-continuation:
+-  or byte byte 0x80
+-  bytes.store dst at byte ?
+-  add at at 1
+-  shr remaining remaining 7
+-  jump group
+-last:
+-  bytes.store dst at byte ?
+-  add next at 1
+-  return ok
+-end
+-
+-# Read unsigned 32-bit LEB128 across byte windows. The caller sets the maximum
+-# number of groups, including any zero padding. Report the cursor, count and
+-# partial value even when the first overflowing or unterminated byte is consumed.
+-# State is 0 for more input, 1 for a complete value and 2 for invalid input.
+-proc uleb32_read_window in src:bytes at:word groups:word partial:word limit:word next?:word count?:word value?:word state?:word ok = next count value state err =
+-  locals n:word pos:word seen:word acc:word byte:word low:word shift:word part:word result:word
+-  bytes.len n src
+-  set pos at
+-  set seen groups
+-  set acc partial
+-read:
+-  lt pos n -> group more
+-group:
+-  bytes.load byte src pos ?
+-  add pos pos 1
+-  and low byte 127
+-  lt seen 4 -> accumulate high
+-high:
+-  eq seen 4 -> nibble pad
+-nibble:
+-  lt low 16 -> accumulate invalid
+-pad:
+-  eq low 0 -> finish invalid
+-accumulate:
+-  mul shift seen 7
+-  shl part low shift
+-  or acc acc part
+-finish:
+-  add seen seen 1
+-  lt byte 128 -> complete continued
+-continued:
+-  lt seen limit -> read invalid
+-more:
+-  set result 0
+-  jump publish
+-complete:
+-  set result 1
+-  jump publish
+-invalid:
+-  set result 2
+-publish:
+-  set next pos
+-  set count seen
+-  set value acc
+-  set state result
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/annexb_packet.vive
++++ /dev/null
+@@ -1,71 +0,0 @@
+-# SPDX-License-Identifier: LGPL-2.1-or-later
+-import ../../../core/std/leb128.vive
+-
+-# Continue the temporal (0), frame (1) or OBU (2) length from the last
+-# AVIO window. A ready OBU (3) and an invalid length (4) both return exact
+-# consumption. Keep the temporal and frame counters FFmpeg exposes on failure.
+-proc av1_annexb_packet_header in input:bytes phase:word groups:word prefix:word temporal:word frame:word used?:word next_phase?:word digits?:word length?:word temporal_left?:word frame_left?:word ok = used next_phase digits length temporal_left frame_left err =
+-  locals pos:word stage:word seen:word value:word tu:word fu:word stop?:word count?:word parsed?:word status?:word total:word
+-  set pos 0
+-  set stage phase
+-  set seen groups
+-  set value prefix
+-  set tu temporal
+-  set fu frame
+-field:
+-  call uleb32_read_window input pos seen value 8 stop count parsed status ?
+-  set pos stop
+-  set seen count
+-  set value parsed
+-  drop stop
+-  drop count
+-  drop parsed
+-  eq stage 0 -> store_temporal check_frame
+-store_temporal:
+-  set tu value
+-  jump status
+-check_frame:
+-  eq stage 1 -> store_frame status
+-store_frame:
+-  set fu value
+-status:
+-  eq status 2 -> bad check_complete
+-check_complete:
+-  eq status 0 -> publish completed
+-completed:
+-  drop status
+-  eq stage 0 -> temporal_done bounded
+-temporal_done:
+-  eq fu 0 -> expect_frame expect_obu
+-expect_frame:
+-  set stage 1
+-  jump fresh
+-bounded:
+-  add total value seen
+-  eq stage 1 -> frame_done obu_done
+-frame_done:
+-  le total tu -> debit_frame bad
+-debit_frame:
+-  sub tu tu seen
+-expect_obu:
+-  set stage 2
+-fresh:
+-  set seen 0
+-  set value 0
+-  jump field
+-obu_done:
+-  le total fu -> ready bad
+-ready:
+-  set stage 3
+-  jump publish
+-bad:
+-  set stage 4
+-publish:
+-  set used pos
+-  set next_phase stage
+-  set digits seen
+-  set length value
+-  set temporal_left tu
+-  set frame_left fu
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/av1_obu_adapter.h
++++ b/ports/ffmpeg/av1_obu/av1_obu_adapter.h
+@@ -5,18 +5,12 @@
+ #ifdef VIVE_AV1_OBU_LOCAL
+ #include VIVE_AV1_OBU_LOCAL
+ #else
+-#include "av1_obu_vive.h"
+ #include "value-results/vive_av1_obu_header_value.h"
+-#include "value-results/vive_av1_sized_obu_header.h"
+-#include "value-results/vive_av1_annexb_packet_header.h"
+ #include "value-results/vive_av1_obu_payload_bits.h"
+ #include "value-results/vive_av1_obu_filter_next.h"
+ #include "value-results/vive_av1_obu_filter_plan.h"
+ #include "value-results/vive_av1_config_record.h"
+ #include "value-results/vive_av1_sequence_payload.h"
+-#include "value-results/vive_av1_sequence_unit.h"
+-#include "value-results/vive_av1_config_next.h"
+-#include "value-results/vive_av1_config_header.h"
+ #endif
+ 
+ static inline int parse_obu_header(const uint8_t *data, int length,
+--- a/ports/ffmpeg/av1_obu/av1_obu_vive.h
++++ b/ports/ffmpeg/av1_obu/av1_obu_vive.h
+@@ -7,9 +7,6 @@
+ #include <stdint.h>
+ 
+ #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+-bool vive_av1_obu_probe(const uint8_t *, size_t);
+-bool vive_av1_annexb_probe(const uint8_t *, size_t);
+-bool vive_av1_config_prefix(uint64_t, uint64_t);
+ bool vive_av1_obu_header(const uint8_t *, size_t, uint64_t *, uint64_t *,
+                          uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+ #endif
+--- a/ports/ffmpeg/av1_obu/build.py
++++ b/ports/ffmpeg/av1_obu/build.py
+@@ -14,18 +14,13 @@
+     shutil.copyfile(HERE / header, out / header)
+     shutil.copyfile(HERE / adapter.name, adapter)
+     filters = ('av1_obu_filter_next', 'av1_obu_filter_plan')
+-    groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value', 'av1_sized_obu_header'), ()),
++    groups = [(HERE / 'header.vive', ('av1_obu_header', 'av1_obu_header_value'), ()),
+               (HERE / 'bits.vive', ('av1_obu_payload_bits',), ()),
+               (HERE / 'filter.vive', filters, ()),
+-              (HERE / 'sequence.vive', ('av1_config_record', 'av1_config_prefix'), ()),
+-              (HERE / 'payload.vive', ('av1_sequence_payload',), ()),
+-              (HERE / 'select.vive', ('av1_sequence_unit',), ()),
+-              (HERE / 'annexb_packet.vive', ('av1_annexb_packet_header',), ()),
+-              (HERE / 'probe.vive', ('av1_obu_probe', 'av1_annexb_probe'), ()),
+-              (HERE / 'write.vive', ('av1_config_next', 'av1_config_header'), ())]
++              (HERE / 'sequence.vive', ('av1_config_record',), ()),
++              (HERE / 'payload.vive', ('av1_sequence_payload',), ())]
+     options = dict(procedures={'av1_obu_header_value': 'av1_obu_header'},
+-                   value_roots=('av1_obu_header_value', 'av1_sized_obu_header', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload',
+-                                'av1_config_next', 'av1_config_header', 'av1_sequence_unit', 'av1_annexb_packet_header'))
++                   value_roots=('av1_obu_header_value', 'av1_obu_payload_bits', *filters, 'av1_config_record', 'av1_sequence_payload'))
+     if local_exports:
+         embed_exports(adapter, native, core / 'runtime', 'VIVE_AV1_OBU_LOCAL', header, groups, **options)
+     return archive_exports(out, native, core / 'runtime', cc, header, 'libvive_av1_obu.a',
+--- a/ports/ffmpeg/av1_obu/ffmpeg.patch
++++ b/ports/ffmpeg/av1_obu/ffmpeg.patch
+@@ -12,12 +12,10 @@
+ +    libvive_av1_obu
+      gmp
+      libaribb24
+-@@ -7359,4 +7361,7 @@
++@@ -7359,4 +7361,5 @@
+  enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
+  enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+-+enabled libvive_av1_obu && { require libvive_av1_obu av1_obu_vive.h vive_av1_obu_header -lvive_av1_obu;
+-+                          avcodec_extralibs="$avcodec_extralibs libvive_av1_obu_extralibs";
+-+                          avformat_extralibs="$avformat_extralibs libvive_av1_obu_extralibs"; }
+++enabled libvive_av1_obu && require libvive_av1_obu av1_obu_vive.h vive_av1_obu_header -lvive_av1_obu
+  enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+  enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
+ --- a/libavcodec/av1_parse.h
+@@ -155,311 +153,17 @@
+ +#endif
+  
+          size -= 4;
+-@@ -373,4 +441,14 @@
+-     }
+- 
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    if (size > 0) {
+-+        struct vive_av1_sequence_unit_result unit = vive_av1_sequence_unit(buf, size);
+-+        if (!unit.ok)
+-+            return AVERROR_INVALIDDATA;
+-+        if (unit.out_payload_bytes)
+-+            return parse_sequence_header(seq, buf + unit.out_payload_at,
+-+                                         unit.out_payload_bytes, size - unit.out_payload_at);
+-+    }
+-+#else
+-     while (size > 0) {
+-         int64_t obu_size;
+-@@ -386,5 +464,5 @@
++@@ -386,5 +454,5 @@
+                  return AVERROR_INVALIDDATA;
+  
+ -            return parse_sequence_header(seq, buf + start_pos, obu_size);
+ +            return parse_sequence_header(seq, buf + start_pos, obu_size, size - start_pos);
+          default:
+              break;
+-@@ -394,38 +472,47 @@
+-     }
+- 
+-+#endif
+-+
+-     return is_av1c ? 0 : AVERROR_INVALIDDATA;
+- }
+- 
+--int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
+--                       int write_seq_header)
+-+static av_noinline int write_config_obus(AVIOContext *pb, const uint8_t *buf, int size,
+-+                                         int write_seq_header)
+- {
+-     AVIOContext *meta_pb;
+-     AV1SequenceParameters seq_params;
+-+#if !CONFIG_LIBVIVE_AV1_OBU
+-     PutBitContext pbc;
+-+#endif
+-     uint8_t header[4], *meta;
+-     const uint8_t *seq;
+-     int ret, nb_seq = 0, seq_size, meta_size;
+- 
+--    if (size <= 0)
+--        return AVERROR_INVALIDDATA;
+--
+--    if (buf[0] & 0x80) {
+--        // first bit is nonzero, the passed data does not consist purely of
+--        // OBUs. Expect that the data is already in AV1CodecConfigurationRecord
+--        // format.
+--        int config_record_version = buf[0] & 0x7f;
+--        if (config_record_version != 1 || size < 4) {
+--            return AVERROR_INVALIDDATA;
+--        }
+--
+--        avio_write(pb, buf, size);
+--
+--        return 0;
+--    }
+--
+-     ret = avio_open_dyn_buf(&meta_pb);
+-     if (ret < 0)
+-         return ret;
+- 
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    while (size > 0) {
+-+        struct vive_av1_config_next_result unit = vive_av1_config_next(buf, size, nb_seq);
+-+        if (!unit.ok) {
+-+            ret = AVERROR_INVALIDDATA;
+-+            goto fail;
+-+        }
+-+        if (unit.out_sequence) {
+-+            ret = parse_sequence_header(&seq_params, buf + unit.out_payload_at,
+-+                                        unit.out_payload_bytes, size - unit.out_payload_at);
+-+            if (ret < 0)
+-+                goto fail;
+-+            nb_seq = 1;
+-+            seq = buf + unit.out_begin;
+-+            seq_size = unit.out_end - unit.out_begin;
+-+        } else if (unit.out_begin < unit.out_end) {
+-+            avio_write(meta_pb, buf + unit.out_begin, unit.out_end - unit.out_begin);
+-+        }
+-+        size -= unit.out_end;
+-+        buf += unit.out_end;
+-+    }
+-+#else
+-     while (size > 0) {
+-         int64_t obu_size;
+-@@ -445,5 +532,5 @@
++@@ -445,5 +513,5 @@
+                  goto fail;
+              }
+ -            ret = parse_sequence_header(&seq_params, buf + start_pos, obu_size);
+ +            ret = parse_sequence_header(&seq_params, buf + start_pos, obu_size, size - start_pos);
+              if (ret < 0)
+                  goto fail;
+-@@ -465,4 +552,5 @@
+-         buf  += len;
+-     }
+-+#endif
+- 
+-     if (!nb_seq) {
+-@@ -471,4 +559,11 @@
+-     }
+- 
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    struct vive_av1_config_header_result record = vive_av1_config_header(
+-+        seq_params.profile, seq_params.level, seq_params.tier, seq_params.bitdepth,
+-+        seq_params.monochrome, seq_params.chroma_subsampling_x,
+-+        seq_params.chroma_subsampling_y, seq_params.chroma_sample_position);
+-+    AV_WB32(header, record.out_header);
+-+#else
+-     init_put_bits(&pbc, header, sizeof(header));
+- 
+-@@ -486,4 +581,5 @@
+-     put_bits(&pbc, 8, 0); // padding
+-     flush_put_bits(&pbc);
+-+#endif
+- 
+-     avio_write(pb, header, sizeof(header));
+-@@ -501,2 +597,30 @@
+-     return ret;
+- }
+-+
+-+int ff_isom_write_av1c(AVIOContext *pb, const uint8_t *buf, int size,
+-+                       int write_seq_header)
+-+{
+-+    if (size <= 0)
+-+        return AVERROR_INVALIDDATA;
+-+
+-+    if (buf[0] & 0x80) {
+-+        // first bit is nonzero, the passed data does not consist purely of
+-+        // OBUs. Expect that the data is already in AV1CodecConfigurationRecord
+-+        // format.
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+        if (!vive_av1_config_prefix(buf[0], size))
+-+            return AVERROR_INVALIDDATA;
+-+#else
+-+        int config_record_version = buf[0] & 0x7f;
+-+        if (config_record_version != 1 || size < 4) {
+-+            return AVERROR_INVALIDDATA;
+-+        }
+-+#endif
+-+
+-+        avio_write(pb, buf, size);
+-+
+-+        return 0;
+-+    }
+-+
+-+    return write_config_obus(pb, buf, size, write_seq_header);
+-+}
+---- a/libavformat/av1dec.c
+-+++ b/libavformat/av1dec.c
+-@@ -40,6 +40,7 @@
+- } AV1DemuxContext;
+- 
+- //return < 0 if we need more data
+-+#if !CONFIG_LIBVIVE_AV1_OBU
+- static int get_score(int type, int *seq)
+- {
+-     switch (type) {
+-@@ -57,6 +58,7 @@
+-     }
+-     return 0;
+- }
+-+#endif
+- 
+- static int av1_read_header(AVFormatContext *s)
+- {
+-@@ -125,6 +127,7 @@
+- 
+- #if CONFIG_AV1_DEMUXER
+- 
+-+#if !CONFIG_LIBVIVE_AV1_OBU
+- static int leb(AVIOContext *pb, uint32_t *len, int eof) {
+-     int more, i = 0;
+-     *len = 0;
+-@@ -159,9 +162,13 @@
+- 
+-     return 0;
+- }
+-+#endif
+- 
+- static int annexb_probe(const AVProbeData *p)
+- {
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    return vive_av1_annexb_probe(p->buf, p->buf_size) ? AVPROBE_SCORE_EXTENSION + 1 : 0;
+-+#else
+-     FFIOContext ctx;
+-     AVIOContext *const pb = &ctx.pub;
+-     int64_t obu_size;
+-@@ -219,6 +226,7 @@
+-     } while (frame_unit_size);
+- 
+-     return 0;
+-+#endif
+- }
+- 
+- static int annexb_read_packet(AVFormatContext *s, AVPacket *pkt)
+-@@ -235,6 +243,52 @@
+-         goto end;
+-     }
+- 
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    enum { TEMPORAL, FRAME, OBU, READY, INVALID };
+-+    unsigned phase = !c->temporal_unit_size ? TEMPORAL : !c->frame_unit_size ? FRAME : OBU;
+-+    unsigned groups = 0, value = 0;
+-+
+-+    if (phase == TEMPORAL)
+-+        c->pos = avio_tell(s->pb);
+-+
+-+    for (;;) {
+-+        AVIOContext *pb = s->pb;
+-+        const uint8_t *data = pb->buf_ptr;
+-+        size_t size = pb->buf_end - pb->buf_ptr;
+-+        int buffered = size && !pb->error && !pb->eof_reached;
+-+        uint8_t byte;
+-+        struct vive_av1_annexb_packet_header_result r;
+-+
+-+        if (!buffered) {
+-+            byte = avio_r8(pb);
+-+            if (pb->error || pb->eof_reached) {
+-+                ret = pb->error ? pb->error : phase == TEMPORAL && !groups ? AVERROR_EOF : AVERROR_INVALIDDATA;
+-+                if (phase == TEMPORAL && ret == AVERROR_EOF)
+-+                    goto end;
+-+                return ret;
+-+            }
+-+            data = &byte;
+-+            size = 1;
+-+        }
+-+
+-+        r = vive_av1_annexb_packet_header(data, size, phase, groups, value,
+-+                                          c->temporal_unit_size, c->frame_unit_size);
+-+        if (buffered)
+-+            pb->buf_ptr += r.out_used;
+-+        c->temporal_unit_size = r.out_temporal_left;
+-+        c->frame_unit_size    = r.out_frame_left;
+-+        phase  = r.out_next_phase;
+-+        groups = r.out_digits;
+-+        value  = r.out_length;
+-+        if (!r.ok || phase == INVALID)
+-+            return AVERROR_INVALIDDATA;
+-+        if (phase == READY) {
+-+            obu_unit_size = value;
+-+            len = groups;
+-+            break;
+-+        }
+-+    }
+-+#else
+-     if (!c->temporal_unit_size) {
+-         c->pos = avio_tell(s->pb);
+-         len = leb(s->pb, &c->temporal_unit_size, 1);
+-@@ -256,6 +310,7 @@
+-         return len;
+-     if (((int64_t)obu_unit_size + len) > c->frame_unit_size)
+-         return AVERROR_INVALIDDATA;
+-+#endif
+- 
+-     ret = av_get_packet(s->pb, pkt, obu_unit_size);
+-     if (ret < 0)
+-@@ -310,6 +365,14 @@
+- //see c27c7b49dc for more details
+- static int read_obu_with_size(const uint8_t *buf, int buf_size, int64_t *obu_size, int *type)
+- {
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    struct vive_av1_sized_obu_header_result header = vive_av1_sized_obu_header(buf, buf_size);
+-+    if (!header.ok)
+-+        return AVERROR_INVALIDDATA;
+-+    *obu_size = header.out_payload;
+-+    *type = header.out_kind;
+-+    return header.out_span;
+-+#else
+-     GetBitContext gb;
+-     int ret, extension_flag, start_pos;
+-     int64_t size;
+-@@ -346,10 +409,14 @@
+-     if (size > INT_MAX)
+-         return AVERROR_INVALIDDATA;
+-     return size;
+-+#endif
+- }
+- 
+- static int obu_probe(const AVProbeData *p)
+- {
+-+#if CONFIG_LIBVIVE_AV1_OBU
+-+    return vive_av1_obu_probe(p->buf, p->buf_size) ? AVPROBE_SCORE_EXTENSION + 1 : 0;
+-+#else
+-     int64_t obu_size;
+-     int seq = 0;
+-     int ret, type, cnt;
+-@@ -370,6 +437,7 @@
+-             return ret;
+-     }
+-     return 0;
+-+#endif
+- }
+- 
+- static int obu_get_packet(AVFormatContext *s, AVPacket *pkt)
+-@@ -386,7 +454,9 @@
+-     if (size < 0)
+-         return size;
+- 
+-+#if !CONFIG_LIBVIVE_AV1_OBU
+-     memset(header + size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
+-+#endif
+-     len = read_obu_with_size(header, size, &obu_size, &type);
+-     if (len < 0) {
+-         av_log(c, AV_LOG_ERROR, "Failed to read obu\n");
+--- a/ports/ffmpeg/av1_obu/header.vive
++++ b/ports/ffmpeg/av1_obu/header.vive
+@@ -3,7 +3,7 @@
+ 
+ # The AV1 size field contains at most eight seven-bit groups. The eighth
+ # contributes its payload bits even when its continuation bit is set.
+-proc av1_obu_payload_size in input:bytes at:word value?:word next?:word ok = value next err =
++private proc obu_payload_size in input:bytes at:word value?:word next?:word ok = value next err =
+   locals pos:word shift:word octet?:word digit:word acc:word
+   bytes.load octet input at ?
+   add pos at 1
+@@ -57,7 +57,7 @@
+   set total n
+   jump fields
+ sized:
+-  call av1_obu_payload_size input pos size after ?
++  call obu_payload_size input pos size after ?
+   sub room n after
+   le size room ?
+   set start after
+@@ -72,28 +72,3 @@
+   return ok
+ end
+ 
+-
+-# A raw packet or probe may contain only the header. Its declared span
+-# includes the payload even when that payload has yet to arrive.
+-proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
+-  locals header?:word flags:word pos:word start?:word size?:word total:word
+-  bytes.load header input 0 ?
+-  and flags header 0x82
+-  eq flags 2 ?
+-  and flags header 4
+-  eq flags 0 -> ordinary extended
+-ordinary:
+-  set pos 1
+-  jump length
+-extended:
+-  set pos 2
+-length:
+-  call av1_obu_payload_size input pos size start ?
+-  add total start size
+-  le total 0x7fffffff ?
+-  set span total
+-  set payload size
+-  shr kind header 3
+-  and kind kind 15
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/payload.vive
++++ b/ports/ffmpeg/av1_obu/payload.vive
+@@ -1,5 +1,5 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+-import ../../../core/std/bit_reader.vive
++import storage
+ 
+ # FFmpeg's sequence reader advances at most eight bits past the logical end.
+ # A containing packet may already hold another OBU after this one.
+@@ -9,12 +9,36 @@
+   return ok
+ end
+ 
+-# FFmpeg consumes the padded value on both complete and truncated fields.
++# Sequence fields use one to eight bits. Read at most two octets and supply
++# zeroes beyond the physical view, as FFmpeg does for its input padding.
+ private proc av1_field in src:bytes pos:word cap:word width:word value:word ok = err =
+-  locals field:word
+-  call bits_peek_u8 src pos width field else advance
++  locals at:word offset:word window:word shift:word mask:word
++  shr at pos 3
++  and offset pos 7
++  eq width 1 -> bit field
++bit:
++  bytes.load window src at else zero
++  sub shift 7 offset
++  shr value window shift
++  and value value 1
++  jump advance
++field:
++  bytes.read window src at u16be else last
++  jump extract
++last:
++  bytes.load window src at else zero
++  shl window window 8
++extract:
++  sub shift 16 offset
++  sub shift shift width
++  shr value window shift
++  shl mask 1 width
++  sub mask mask 1
++  and value value mask
++  jump advance
++zero:
++  set value 0
+ advance:
+-  set value field
+   call av1_advance pos cap width ?
+   return ok
+ end
+--- a/ports/ffmpeg/av1_obu/probe.vive
++++ /dev/null
+@@ -1,126 +0,0 @@
+-# SPDX-License-Identifier: LGPL-2.1-or-later
+-import ./header.vive
+-
+-# A sequence header followed by a frame identifies the stream. Metadata and
+-# padding may occur between them.
+-private proc probe_kind in kind:word sequence:word found:word ok = err =
+-  eq kind 1 -> header check_frame
+-header:
+-  set sequence 1
+-  jump more
+-check_frame:
+-  eq kind 3 -> frame full_frame
+-full_frame:
+-  eq kind 6 -> frame metadata
+-frame:
+-  eq sequence 1 ?
+-  set found 1
+-  return ok
+-metadata:
+-  eq kind 5 -> more padding
+-padding:
+-  eq kind 15 ?
+-more:
+-  set found 0
+-  return ok
+-end
+-
+-private proc probe_sized_obu in input:bytes at:word end:word size:word kind:word ok = err =
+-  locals n:word room:word span?:word body?:word tag?:word
+-  bytes.len n input
+-  sub room n at
+-  call av1_sized_obu_header input[at,room] span body tag ?
+-  add end at span
+-  set size body
+-  set kind tag
+-  return ok
+-end
+-
+-proc av1_obu_probe in input:bytes ok = err =
+-  locals n:word pos:word next:word size:word kind:word sequence:word found:word
+-  set pos 0
+-  set next 0
+-  set size 0
+-  set kind 0
+-  set found 0
+-  call probe_sized_obu input 0 pos size kind ?
+-  eq kind 2 ?
+-  eq size 0 ?
+-  set sequence 0
+-  bytes.len n input
+-loop:
+-  lt pos n ?
+-  call probe_sized_obu input pos next size kind ?
+-  set pos next
+-  lt 0 size ?
+-  call probe_kind kind sequence found ?
+-  eq found 1 -> matched loop
+-matched:
+-  return ok
+-end
+-
+-# Annex B has an outer, strictly terminated 32-bit length in addition to the
+-# optional payload size inside the OBU.
+-private proc annex_length in input:bytes at:word value:word next:word ok = err =
+-  locals last:word octet?:word length?:word after?:word
+-  call av1_obu_payload_size input at length after ?
+-  le length 0xffffffff ?
+-  sub last after 1
+-  bytes.load octet input last ?
+-  lt octet 0x80 ?
+-  set value length
+-  set next after
+-  return ok
+-end
+-
+-private proc annex_unit in input:bytes kind:word size:word ok = err =
+-  locals total?:word start?:word body?:word tag?:word temporal?:word spatial?:word
+-  call av1_obu_header input total start body tag temporal spatial ?
+-  set kind tag
+-  set size body
+-  return ok
+-end
+-
+-proc av1_annexb_probe in input:bytes ok = err =
+-  locals temporal:word frame:word unit:word pos:word next:word count:word kind:word size:word sequence:word found:word
+-  set temporal 0
+-  set frame 0
+-  set unit 0
+-  set pos 0
+-  set next 0
+-  set found 0
+-  call annex_length input 0 temporal pos ?
+-  call annex_length input pos frame next ?
+-  sub count next pos
+-  add count count frame
+-  le count temporal ?
+-  set pos next
+-  call annex_length input pos unit next ?
+-  sub count next pos
+-  add count count unit
+-  lt count frame ?
+-  sub frame frame count
+-  set kind 0
+-  set size 0
+-  call annex_unit input[next,unit] kind size ?
+-  eq kind 2 ?
+-  eq size 0 ?
+-  add pos next unit
+-  set sequence 0
+-loop:
+-  call annex_length input pos unit next ?
+-  sub count next pos
+-  add count count unit
+-  le count frame ?
+-  call annex_unit input[next,unit] kind size ?
+-  call probe_kind kind sequence found ?
+-  eq found 1 -> matched more
+-more:
+-  add pos next unit
+-  # The upstream scanner subtracts the unit length plus its -1 continuation result.
+-  sub frame frame unit
+-  add frame frame 1
+-  jump loop
+-matched:
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/select.vive
++++ /dev/null
+@@ -1,58 +0,0 @@
+-# SPDX-License-Identifier: LGPL-2.1-or-later
+-import ./header.vive
+-
+-private proc obu_span in input:bytes width:word lead:word body:word kind:word ok = err =
+-  locals span?:word start?:word size?:word tag?:word temporal?:word spatial?:word
+-  call av1_obu_header input span start size tag temporal spatial ?
+-  set width span
+-  set lead start
+-  set body size
+-  set kind tag
+-  return ok
+-end
+-
+-# Find the first requested configuration OBU. An empty payload or a
+-# forbidden kind is invalid. Exhaustion returns the input length in both positions.
+-proc av1_select_config_obu in input:bytes kinds:word forbidden:word end?:word begin?:word payload_at?:word payload_bytes?:word tag?:word ok = end begin payload_at payload_bytes tag err =
+-  locals n:word pos:word room:word width:word lead:word body:word kind:word flag:word keep:word
+-  bytes.len n input
+-  set pos 0
+-  set width 0
+-  set lead 0
+-  set body 0
+-  set kind 0
+-scan:
+-  eq pos n -> empty unit
+-unit:
+-  sub room n pos
+-  call obu_span input[pos,room] width lead body kind ?
+-  shl flag 1 kind
+-  and keep kinds flag
+-  eq keep 0 -> skipped found
+-skipped:
+-  add pos pos width
+-  jump scan
+-found:
+-  and keep forbidden flag
+-  eq keep 0 ?
+-  lt 0 body ?
+-  set begin pos
+-  add end pos width
+-  add payload_at pos lead
+-  set payload_bytes body
+-  set tag kind
+-  return ok
+-empty:
+-  set end n
+-  set begin n
+-  set payload_at n
+-  set payload_bytes 0
+-  set tag 0
+-  return ok
+-end
+-
+-proc av1_sequence_unit in input:bytes payload_at?:word payload_bytes?:word ok = payload_at payload_bytes err =
+-  locals end?:word begin?:word kind?:word
+-  call av1_select_config_obu input 0x2 0 end begin payload_at payload_bytes kind ?
+-  return ok
+-end
+--- a/ports/ffmpeg/av1_obu/sequence.vive
++++ b/ports/ffmpeg/av1_obu/sequence.vive
+@@ -1,20 +1,14 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ import storage
+-
+-# The writer already has the first octet and the remaining size.
+-proc av1_config_prefix in octet:word available:word ok = err =
+-  le 4 available ?
+-  eq octet 0x81 ?
+-  return ok
+-end
+ 
+ # AV1CodecConfigurationRecord. The fourth byte is present even though these
+ # sequence parameters do not use its initial-presentation-delay fields.
+ proc av1_config_record in src:bytes profile?:word level?:word tier?:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word ok = profile level tier depth mono chroma_x chroma_y position err =
+   locals size:word syntax:word flags:word version:word high:word twelve:word
+   bytes.len size src
++  le 4 size ?
+   bytes.load version src 0 ?
+-  call av1_config_prefix version size ?
++  eq version 0x81 ?
+   bytes.load syntax src 1 ?
+   bytes.load flags src 2 ?
+   shr profile syntax 5
+--- a/ports/ffmpeg/av1_obu/write.vive
++++ /dev/null
+@@ -1,35 +0,0 @@
+-# SPDX-License-Identifier: LGPL-2.1-or-later
+-import ./select.vive
+-
+-# Return the next sequence or metadata OBU, preserving their order.
+-proc av1_config_next in input:bytes seen:word end?:word begin?:word payload_at?:word payload_bytes?:word sequence?:word ok = end begin payload_at payload_bytes sequence err =
+-  locals kind?:word forbidden:word
+-  select.eq forbidden seen 0 0 0x2
+-  call av1_select_config_obu input 0x22 forbidden end begin payload_at payload_bytes kind ?
+-  select.eq sequence kind 1 1 0
+-  return ok
+-end
+-
+-# Pack fields supplied by the checked sequence reader into an AV1CodecConfigurationRecord.
+-proc av1_config_header in profile:word level:word tier:word depth:word mono:word chroma_x:word chroma_y:word position:word header?:word ok = header err =
+-  locals syntax:word flags:word bit:word
+-  shl syntax profile 5
+-  or syntax syntax level
+-  shl syntax syntax 16
+-  shl flags tier 7
+-  select.lt bit 8 depth 0x40 0
+-  or flags flags bit
+-  select.eq bit depth 12 0x20 0
+-  or flags flags bit
+-  shl bit mono 4
+-  or flags flags bit
+-  shl bit chroma_x 3
+-  or flags flags bit
+-  shl bit chroma_y 2
+-  or flags flags bit
+-  or flags flags position
+-  shl flags flags 8
+-  or syntax syntax flags
+-  or header syntax 0x81000000
+-  return ok
+-end
