@@ -6,7 +6,8 @@ import tempfile
 CORE = Path(__file__).resolve().parents[2]
 RENDERER = CORE / ".lake/build/bin/nativeRust"
 
-SOURCE = """proc nested in data:owner count:word result i j ok data:owner count:word result:word err data:owner count:word result:word
+SOURCE = """proc nested in data:owner val count:word result?:word ok = result err = result
+  locals i:word j:word
   set result 0
   set i 0
   set j 0

@@ -92,7 +92,7 @@ end
     run([vive, "check", entry])
     rejected = subprocess.run([native, "export", entry, "bad", "vive_bad"],
                               text=True, capture_output=True, timeout=10)
-    assert rejected.returncode == 1 and "word or borrowed word/byte views" in rejected.stderr
+    assert rejected.returncode == 1 and "concrete scalar results and scalar or borrowed inputs" in rejected.stderr
     return len(cases) + 3
 
 

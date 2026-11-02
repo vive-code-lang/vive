@@ -107,7 +107,7 @@ end
         run(f.stem + '-check', [check, 'check', f], 1, crossed)
         run(f.stem + '-export', [native, 'export', f, 'right_first', 'vive_bad'], 1, crossed)
     run('host-escape', [native, 'export', source, 'inverted_view', 'vive_escape'], 1,
-        'word or borrowed word/byte views')
+        'concrete scalar results and scalar or borrowed inputs')
 
     for profile, flags in [('optimized', ['-O3']), ('sanitized', ['-O1', '-g',
                             '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:

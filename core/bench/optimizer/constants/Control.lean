@@ -16,7 +16,7 @@ def main : IO Unit := do
   let plan ← IO.ofExcept (Optimizer.run graph "main")
   let caller ← IO.ofExcept (plan.graph.entry "main")
   let mask ← IO.ofExcept caller.reachableMask
-  let some (.jump target) := caller.code[pc]? | throw (IO.userError "comparison was retained")
+  let .jump target := caller.code[pc]! | throw (IO.userError "comparison was retained")
   unless target == yes && !mask[no]! do throw (IO.userError "dead arm is reachable")
   let adjust ← IO.ofExcept (plan.graph.entry "adjust")
   for expected in ([8,10] : List UInt64) do
