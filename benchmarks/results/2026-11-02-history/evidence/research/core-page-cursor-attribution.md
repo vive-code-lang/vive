@@ -23,3 +23,5 @@ The current and disabled-prefix workers each occupy 262 text bytes. The bounded 
 | partial-dst | 19,577 | 24,705 | 8,422 | 6,373 |
 
 M5 pre/post relocatable objects are byte-identical. Xeon pre/post worker text and marked counts also match. The repeatable Xeon/Rust gap belongs to the current loop shape on both Vive revisions. The [two-host stock results](core-page-cursors.md) and [historical replay](core-page-cursor-history.md) retain the distinct execution boundaries.
+
+The wide-page and partial-destination results are tracked together. [Issue #237](https://github.com/vive-code-lang/vive/issues/237)

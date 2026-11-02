@@ -34,3 +34,5 @@ The full MP3 job needs FATE `mpegaudio/extra_overread.mp3`. Supply `--sample FIL
 `--conformance` checks all 4,020 original machine and adversarial tapes under Clang and GCC. It separately exercises 1,080 private cursor histories under the original parent and selected lowerings, including 73 faults after a completed lap. The 542 zero-offset histories also check the public wrapper’s status, returned words, mutated bytes and guards.
 
 The [marked counter](counters.py) runs the stock shared libraries directly, outside setup and output checking. The [matched comparison](matched.py) links current, historical and manual worker bodies behind one current admission wrapper. It can vary code placement in 16-byte steps and checks all eight tapes before sampling each image.
+
+The two selected Xeon/Rust gaps use the same checked complete-record prefix and partial-write exit. [Issue #237](https://github.com/vive-code-lang/vive/issues/237)
