@@ -1,0 +1,2108 @@
+--- a/core/runtime/runtime.h
++++ b/core/runtime/runtime.h
+@@ -39,40 +39,20 @@
+ /* Both offsets may equal the end for an empty copy. Subtract after testing
+    the offset so a wrapping sum cannot pass the check. The emitter supplies
+    disjoint as a constant from the checked owners and ranges. */
+-static inline bool vive_copy_cells(uint64_t *dst, uint64_t dst_len, uint64_t d,
+-                                   const uint64_t *src, uint64_t src_len, uint64_t s,
+-                                   uint64_t n, bool disjoint) {
+-    if (d > dst_len || n > dst_len - d || s > src_len || n > src_len - s)
++static inline bool vive_copy(struct vive_row *dst, uint64_t d,
++                             const struct vive_row *src, uint64_t s, uint64_t n,
++                             bool disjoint) {
++    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
++        s > src->v.owner.length || n > src->v.owner.length - s)
+         return false;
+     if (n) {
+-        if (disjoint) memcpy(dst + d, src + s, n * sizeof *dst);
+-        else memmove(dst + d, src + s, n * sizeof *dst);
++        uint64_t *to = dst->v.owner.cells + d;
++        const uint64_t *from = src->v.owner.cells + s;
++        if (disjoint) memcpy(to, from, n * sizeof *to);
++        else memmove(to, from, n * sizeof *to);
+     }
+     return true;
+ }
+-
+-static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+-                             const struct vive_row *src, uint64_t s, uint64_t n,
+-                             bool disjoint) {
+-    return vive_copy_cells(dst->v.owner.cells, dst->v.owner.length, d,
+-                           src->v.owner.cells, src->v.owner.length, s, n, disjoint);
+-}
+-
+-static inline void vive_swap_banks(struct vive_row *a, struct vive_row *b) {
+-    struct vive_row tmp = *a;
+-    *a = *b;
+-    *b = tmp;
+-}
+-
+-#if VIVE_OBSERVE
+-void vive_record_receipt(uint64_t bank, uint64_t epoch);
+-void vive_collect_receipts(struct vive_row *rows, size_t count);
+-#endif
+-bool vive_heap_enabled(void);
+-bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
+-void vive_issue(struct vive_row *row);
+-void vive_retire(struct vive_row *row);
+-void vive_init_private(struct vive_row *rows, size_t count);
+ 
+ void vive_init(struct vive_row *rows, size_t count);
+ void vive_dispose(struct vive_row *rows, size_t count);
+--- /dev/null
++++ b/core/runtime/values.h
+@@ -0,0 +1,410 @@
++#ifndef VIVE_VALUES_H
++#define VIVE_VALUES_H
++
++#include <stdbool.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include "allocation.h"
++
++/* A fixed-size memcpy can use a host word when its byte order is known. */
++#ifdef __has_builtin
++#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
++#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
++#endif
++#endif
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++#define VV_LITTLE_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_BIG_WORD VV_SWAP_WORD
++#endif
++#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#define VV_BIG_WORD(bits, value) (value)
++#ifdef VV_SWAP_WORD
++#define VV_LITTLE_WORD VV_SWAP_WORD
++#endif
++#endif
++
++static inline uint64_t vv_clz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_clzll(word) - (sizeof(unsigned long long) * CHAR_BIT - 64);
++#else
++    uint64_t count = 0;
++    while (!(word & (UINT64_C(1) << 63))) {
++        word <<= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_ctz64(uint64_t word) {
++    if (!word) return 64;
++#if !defined(VV_PORTABLE_BITCOUNT) && (defined(__GNUC__) || defined(__clang__))
++    return __builtin_ctzll(word);
++#else
++    uint64_t count = 0;
++    while (!(word & 1)) {
++        word >>= 1;
++        ++count;
++    }
++    return count;
++#endif
++}
++
++static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
++#ifdef __clang__
++    return __builtin_unpredictable(test) ? yes : no;
++#else
++    return test ? yes : no;
++#endif
++}
++
++/* Untimed tests can supply allocators with the same signatures as libc. */
++#ifndef VV_MALLOC
++#define VV_MALLOC malloc
++#endif
++#ifndef VV_CALLOC
++#define VV_CALLOC calloc
++#endif
++#ifndef VV_REALLOC
++#define VV_REALLOC realloc
++#endif
++#ifndef VV_FREE
++#define VV_FREE free
++#endif
++
++typedef struct vv_owner {
++    uint64_t *data;
++    size_t len;
++} vv_owner;
++
++typedef struct vv_span {
++    const uint64_t *data;
++    size_t len;
++} vv_span;
++
++typedef struct vv_slice {
++    const void *data;
++    size_t len;
++} vv_slice;
++
++typedef struct vv_bytes {
++    const uint8_t *data;
++    size_t len;
++} vv_bytes;
++
++typedef struct vv_mutbytes {
++    uint8_t *data;
++    size_t len;
++} vv_mutbytes;
++
++/* The host supplies live objects of the declared extent. Check the flat
++   address ranges before entering Vive, without forming past-the-end pointers. */
++static inline bool vv_byte_range_valid(const void *data, size_t len) {
++    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
++}
++
++/* Word spans use element counts internally and byte extents for host alias checks. */
++static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
++    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
++        return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* The leading reads require element last. The word count is
++   between last + 1 and the largest count convertible to a byte extent. */
++static inline bool vv_word_span_required(const uint64_t *data, size_t count,
++                                         uint64_t last, size_t *bytes) {
++    const size_t limit = SIZE_MAX / sizeof *data;
++    if (last >= limit) return false;
++    const size_t first = (size_t)last + 1;
++    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
++    *bytes = count * sizeof *data;
++    return true;
++}
++
++/* Each view is validated before a call runs. For nonempty valid ranges, the
++   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
++   A width too large for uintptr_t makes overlap unavoidable. */
++static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
++                                          const void *b, size_t m) {
++    if (!n || !m) return false;
++    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
++    uintptr_t tail = m - 1, width = n + tail;
++    return width < n || y + tail - x < width;
++}
++
++/* The source and destination have disjoint live ranges. Two end copies cover
++   small lengths without reading or writing beyond either view. */
++static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
++    if (n > 16) { (memcpy)(dst, src, n); return; }
++    if (n >= 8) { (memcpy)(dst, src, 8); (memcpy)(dst + n - 8, src + n - 8, 8); return; }
++    if (n >= 4) { (memcpy)(dst, src, 4); (memcpy)(dst + n - 4, src + n - 4, 4); return; }
++    if (n >= 2) { (memcpy)(dst, src, 2); (memcpy)(dst + n - 2, src + n - 2, 2); return; }
++    if (n == 1) *dst = *src;
++}
++
++/* The checked map supplies disjoint, equal-length views of complete fields.
++   Small reverse maps can use SSSE3 on supported x86 processors. */
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++/* Three 16-byte outputs reverse sixteen packed three-byte elements without
++   speculative reads. Each output selects lanes from two adjacent source
++   vectors. The starts and masks are constant in each instantiation. */
++#if defined(__clang__) || __GNUC__ >= 12
++typedef uint8_t vv_reverse_vec16 __attribute__((vector_size(16)));
++#define VV_REV3_SOURCE(p) ((15 - (p) / 3) * 3 + (p) % 3)
++#define VV_REV3_BASE(b) ((b) == 0 ? 16 : (b) == 1 ? 15 : 0)
++#define VV_REV3_INDEX(b, n) (VV_REV3_SOURCE(16 * (b) + (n)) - VV_REV3_BASE(b))
++#define VV_REVERSE_TRIPLES(b) do { \
++    vv_reverse_vec16 a, c, group; \
++    (memcpy)(&a, start + VV_REV3_BASE(b), 16); \
++    (memcpy)(&c, start + VV_REV3_BASE(b) + 16, 16); \
++    group = __builtin_shufflevector(a, c, \
++        VV_REV3_INDEX(b, 0), VV_REV3_INDEX(b, 1), VV_REV3_INDEX(b, 2), VV_REV3_INDEX(b, 3), \
++        VV_REV3_INDEX(b, 4), VV_REV3_INDEX(b, 5), VV_REV3_INDEX(b, 6), VV_REV3_INDEX(b, 7), \
++        VV_REV3_INDEX(b, 8), VV_REV3_INDEX(b, 9), VV_REV3_INDEX(b,10), VV_REV3_INDEX(b,11), \
++        VV_REV3_INDEX(b,12), VV_REV3_INDEX(b,13), VV_REV3_INDEX(b,14), VV_REV3_INDEX(b,15)); \
++    (memcpy)(dst + i + 16 * (b), &group, 16); \
++} while (0)
++#endif
++static __attribute__((target("ssse3"))) void vv_reverse_small_ssse3(
++        uint8_t *__restrict__ dst, const uint8_t *__restrict__ src, size_t n, size_t width) {
++    if (width == 1) {
++        for (size_t i = 0; i < n; ++i)
++            dst[i] = src[n - 1 - i];
++    } else if (width == 2) {
++        for (size_t i = 0; i < n; i += 2)
++            (memcpy)(dst + i, src + (n - i - 2), 2);
++    } else {
++        size_t i = 0;
++#ifdef VV_REVERSE_TRIPLES
++        for (; n - i >= 48; i += 48) {
++            const uint8_t *start = src + n - i - 48;
++            VV_REVERSE_TRIPLES(0);
++            VV_REVERSE_TRIPLES(1);
++            VV_REVERSE_TRIPLES(2);
++        }
++#endif
++        for (; i < n; i += 3)
++            (memcpy)(dst + i, src + (n - i - 3), 3);
++    }
++}
++#undef VV_REVERSE_TRIPLES
++#undef VV_REV3_SOURCE
++#undef VV_REV3_BASE
++#undef VV_REV3_INDEX
++#endif
++
++static inline bool vv_reverse_small(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
++#if (defined(__x86_64__) || defined(__i386__)) && (defined(__clang__) || defined(__GNUC__))
++    if (__builtin_cpu_supports("ssse3")) {
++        vv_reverse_small_ssse3(dst, src, n, width);
++        return true;
++    }
++#else
++    (void)dst; (void)src; (void)n; (void)width;
++#endif
++    return false;
++}
++
++static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
++                                uint64_t start, uint64_t count) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? data + start : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
++                                 uint64_t start, uint64_t count, size_t stride) {
++    if (start > len || count > len - start) return false;
++    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
++    out->len = (size_t)count;
++    return true;
++}
++
++typedef struct vv_buffer {
++    void *data;
++    size_t len, cap;
++} vv_buffer;
++
++/* New owners have zeroed words. A successful empty owner needs no storage. */
++static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    uint64_t *data = words
++        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
++    if (words && !data) return false;
++    out->data = data;
++    out->len = (size_t)words;
++    return true;
++}
++
++/* Copy all initializer words before publishing the owner. */
++static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
++    uint64_t *data = NULL;
++    if (count) {
++        if (count > SIZE_MAX / sizeof(*data)) return false;
++        size_t bytes = count * sizeof(*data);
++        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
++        if (!data) return false;
++        memcpy(data, words, bytes);
++    }
++    out->data = data;
++    out->len = count;
++    return true;
++}
++
++static inline void vv_owner_drop(vv_owner *owner) {
++    VV_FREE(owner->data);
++    owner->data = NULL;
++    owner->len = 0;
++}
++
++/* Grow an initialized word owner in place logically. Failed growth leaves
++   the old allocation live; only the newly exposed words are zeroed. */
++static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
++    if (words <= owner->len) return true;
++    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
++    size_t n = (size_t)words;
++    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
++    if (!data) return false;
++    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
++    owner->data = data;
++    owner->len = n;
++    return true;
++}
++
++/* The checked element operations maintain len; reserve changes only capacity.
++   Bytes beyond len are uninitialized and must never be read or dropped. */
++static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
++    if (count <= buf->cap) return true;
++    if (count > SIZE_MAX / elem_size) return false;
++    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
++    if (!data) return false;
++    buf->data = data;
++    buf->cap = (size_t)count;
++    return true;
++}
++
++static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
++    vv_buffer buf = {NULL, 0, 0};
++    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
++    *out = buf;
++    return true;
++}
++
++/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
++   transfer custody of the same backing allocation without growing it. */
++typedef struct {
++    vv_buffer storage;
++    size_t kept;
++    size_t read;
++} vv_compact;
++
++/* The caller has already dropped the initialized prefix. */
++static inline void vv_buffer_free(vv_buffer *buf) {
++    VV_FREE(buf->data);
++    buf->data = NULL;
++    buf->len = buf->cap = 0;
++}
++
++typedef struct vv_slots {
++    void *data;
++    unsigned char *used;
++    size_t len, cap;
++} vv_slots;
++
++/* Only the flags need initialization. The element array comes first so it
++   keeps the allocator's alignment; the byte flags need no extra padding. */
++static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
++    if (count <= slots->cap) return true;
++    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
++    size_t n = (size_t)count, old = slots->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    if (!data) return false;
++    unsigned char *used = data + n * elem_size;
++    memmove(used, data + old * elem_size, old);
++    memset(used + old, 0, n - old);
++    slots->data = data;
++    slots->used = used;
++    slots->cap = n;
++    return true;
++}
++
++static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
++    vv_slots slots = {NULL, NULL, 0, 0};
++    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
++    *out = slots;
++    return true;
++}
++
++static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
++    return i < s->cap && s->used[i];
++}
++
++/* Return the first occupied index in [start, limit), or the caller's limit.
++   The occupancy bytes are 0 or 1, separate from the element storage. */
++static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
++    uint64_t end = limit < s->cap ? limit : s->cap;
++    if (start >= end) return limit;
++    if (s->used[start]) return start;
++#ifdef VV_LITTLE_WORD
++    while (end - start >= sizeof(uint64_t)) {
++        uint64_t word;
++        memcpy(&word, s->used + start, sizeof(word));
++        if (word) return start + vv_ctz64(VV_LITTLE_WORD(64, word)) / 8;
++        start += sizeof(word);
++    }
++#endif
++    while (start < end && !s->used[start]) ++start;
++    return start < end ? start : limit;
++}
++
++/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
++static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
++    if (start >= s->cap) return 0;
++    uint64_t n = s->cap - start;
++    if (n > 64) n = 64;
++    const unsigned char *used = s->used + start;
++    uint64_t mask = 0, i = 0;
++#ifdef VV_LITTLE_WORD
++    for (; i + 8 <= n; i += 8) {
++        uint64_t word;
++        memcpy(&word, used + i, sizeof(word));
++        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
++        mask |= byte << i;
++    }
++#endif
++    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
++    return mask;
++}
++
++static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
++    return i < s->cap && !s->used[i];
++}
++
++/* Generated typed moves call these after checking the source or destination. */
++static inline void vv_slots_occupy(vv_slots *s, size_t i) {
++    s->used[i] = 1;
++    ++s->len;
++}
++
++static inline void vv_slots_vacate(vv_slots *s, size_t i) {
++    s->used[i] = 0;
++    --s->len;
++}
++
++/* The caller has already dropped every occupied element. */
++static inline void vv_slots_free(vv_slots *s) {
++    VV_FREE(s->data);
++    s->data = NULL;
++    s->used = NULL;
++    s->len = s->cap = 0;
++}
++
++#endif
+--- a/core/std/bit_packer.vive
++++ b/core/std/bit_packer.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # The accumulator owns up to 31 pending low bits and the index of the next
+ # whole output word. Finishing or cancelling consumes it.
+--- /dev/null
++++ b/core/std/bit_packer_be.vive
+@@ -0,0 +1,132 @@
++# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Cache bits in wire order until a complete 32-bit word is ready to store.
++# The first and last bytes retain bits outside the written interval.
++resource BEBitWriter next:word cache:word held:word
++
++proc bits_be_begin in dst:mutbytes start:word writer?:BEBitWriter ok dst start writer err dst start
++  locals next:word cache:word held:word size:word shift:word
++  shr next start 3
++  and held start 7
++  bytes.len size dst
++  le next size ?
++  set cache 0
++  eq held 0 -> ready prefix
++prefix:
++  bytes.load cache dst next ?
++  sub shift 8 held
++  shr cache cache shift
++ready:
++  pack writer next cache held
++  return ok
++end
++
++# Check the whole new field, including its pending tail, before the first store.
++# Appending up to 64 bits may emit two full words. Refusal leaves both intact.
++proc bits_be_append in dst:mutbytes writer:BEBitWriter width:word value:word ok dst writer width value err dst writer width value
++  locals next:word cache:word held:word size:word total:word bytes:word limit:word mask:word field:word joined:word high:word
++  unpack writer next cache held
++  le held 31 else invalid
++  le width 64 else invalid
++  add total held width
++  sub limit 0xffffffffffffffff total
++  shr limit limit 3
++  le next limit else invalid
++  bytes.len size dst
++  le next size else invalid
++  sub size size next
++  add bytes total 7
++  shr bytes bytes 3
++  le bytes size else invalid
++  lt total 32 -> short flush
++short:
++  shl mask 1 width
++  sub mask mask 1
++  and field value mask
++  shl joined cache width
++  or joined joined field
++  jump keep
++flush:
++  sub bytes 32 held
++  sub total total 32
++  shr field value total
++  shl mask 1 bytes
++  sub mask mask 1
++  and field field mask
++  shl high cache bytes
++  or high high field
++  bytes.write dst next u32be high else invalid
++  add next next 4
++  lt total 32 -> tail another
++another:
++  sub total total 32
++  shr high value total
++  and high high 0xffffffff
++  bytes.write dst next u32be high else invalid
++  add next next 4
++tail:
++  shl mask 1 total
++  sub mask mask 1
++  and joined value mask
++keep:
++  set cache joined
++  set held total
++  pack writer next cache held
++  return ok
++invalid:
++  pack writer next cache held
++  return err
++end
++
++# Consume the writer, commit its pending octets, and return the exact bit end.
++# A shorter supplied view can be retried with the original buffer.
++proc bits_be_finish in dst:mutbytes writer:BEBitWriter end?:word ok dst end err dst writer
++  locals next:word cache:word held:word size:word left:word count:word limit:word pos:word shift:word value:word mask:word tail:word
++  unpack writer next cache held
++  le held 31 else invalid
++  sub limit 0xffffffffffffffff held
++  shr limit limit 3
++  le next limit else invalid
++  bytes.len size dst
++  le next size else invalid
++  sub left size next
++  add count held 7
++  shr count count 3
++  le count left else invalid
++  shl pos next 3
++  add pos pos held
++loop:
++  le 8 held -> octet partial
++octet:
++  sub held held 8
++  shr value cache held
++  and value value 255
++  bytes.store dst next value else invalid
++  add next next 1
++  jump loop
++partial:
++  eq held 0 -> done merge
++merge:
++  sub shift 8 held
++  shl mask 1 shift
++  sub mask mask 1
++  bytes.load tail dst next else invalid
++  and tail tail mask
++  shl value cache shift
++  or value value tail
++  and value value 255
++  bytes.store dst next value else invalid
++done:
++  set end pos
++  return ok
++invalid:
++  pack writer next cache held
++  return err
++end
++
++proc bits_be_cancel in writer:BEBitWriter ok - err -
++  locals next:word cache:word held:word
++  unpack writer next cache held
++  return ok
++end
+--- a/core/std/bit_reader.vive
++++ b/core/std/bit_reader.vive
+@@ -1,70 +1,16 @@
+-# Peek one to eight MSB-first bits. If the view ends inside the field,
+-# the error arm returns its available prefix padded with low zeroes.
+-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
+-  locals at:word offset:word window:word need:word shift:word mask:word complete:word
+-  lt 0 width else missing
+-  le width 8 else missing
+-  shr at pos 3
+-  and offset pos 7
+-  eq width 1 -> bit field
+-bit:
+-  bytes.load window src at else missing
+-  sub shift 7 offset
+-  shr value window shift
+-  and value value 1
+-  return ok
+-field:
+-  add need offset width
+-  set complete 1
+-  bytes.read window src at u16be else last
+-  jump extract
+-last:
+-  bytes.load window src at else missing
+-  shl window window 8
+-  select.le complete need 8 1 0
+-extract:
+-  sub shift 16 need
+-  shr value window shift
+-  shl mask 1 width
+-  sub mask mask 1
+-  and value value mask
+-  eq complete 1 -> full partial
+-full:
+-  return ok
+-missing:
+-  set value 0
+-partial:
+-  return err
+-end
++import storage
+ 
+ # Read from the high bit of each byte first. Commit the cursor only after the
+ # whole field fits. A zero-width field is valid at the end of the input.
+ proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word small_value:word
++  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+   le width 64 else failed
+   sub room 0xffffffffffffffff width
+   le pos room else failed
+   set cur pos
+   set acc 0
+   set left width
+-  eq left 0 -> empty window
+-window:
+-  # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
+-  shr at pos 3
+-  bytes.len n src
+-  le 8 n else fallback
+-  sub room n 8
+-  select.lt at room at room at
+-  shl shift at 3
+-  sub bit pos shift
+-  add room width bit
+-  le room 64 else fallback
+-  bytes.read octet src at u64be else fallback
+-  shl octet octet bit
+-  sub shift 64 width
+-  shr value octet shift
+-  add pos pos width
+-  return ok
++  eq left 0 -> empty next
+ empty:
+   bytes.len n src
+   shr at pos 3
+@@ -73,13 +19,6 @@
+   eq at n else failed
+   and bit pos 7
+   eq bit 0 -> done failed
+-fallback:
+-  le width 8 -> small next
+-small:
+-  call bits_peek_u8 src pos width small_value else failed
+-  set value small_value
+-  add pos pos width
+-  return ok
+ next:
+   shr at cur 3
+   bytes.load octet src at else failed
+@@ -119,14 +58,18 @@
+   return ok
+ end
+ 
+-# Move the field's sign bit to bit 63 and shift it back arithmetically.
+-# A successful zero-width read already has value zero.
++# A signed field is sign-extended to a word. Zero bits produce zero.
+ proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+-  locals raw:word shift:word
++  locals raw:word bit:word sign:word
+   call bits_read src pos width raw else failed
+-  sub shift 64 width
+-  shl raw raw shift
+-  sar value raw shift 64
++  eq width 0 -> done extend
++extend:
++  sub bit width 1
++  shl sign 1 bit
++  xor raw raw sign
++  sub raw raw sign
++done:
++  set value raw
+   return ok
+ failed:
+   return err
+--- a/core/std/bit_reader_le.vive
++++ b/core/std/bit_reader_le.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Read the least significant bit of each octet first. Refusals preserve pos.
+ proc bits_read_le in src:bytes pos:word width:word value?:word ok = value err =
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -78,3 +80,20 @@
+ network: bytes.write dst offset u16be bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/signed_arithmetic.vive
++++ b/core/std/signed_arithmetic.vive
+@@ -1,4 +1,14 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
++
++# Unsigned magnitude, including 2^63 for the smallest signed 64-bit word.
++proc i64_magnitude in value:word magnitude?:word ok = magnitude err =
++  locals mask:word
++  sar mask value 63 64
++  xor magnitude value mask
++  sub magnitude magnitude mask
++  return ok
++end
+ 
+ # A sum of different signs always fits. With equal signs, the sum must keep
+ # that sign. Leave the output vacant when the mathematical sum overflows i64.
+@@ -26,6 +36,22 @@
+   return ok
+ end
+ 
++# Clamp subtraction to the signed word range. Only opposite signs can overflow.
++proc i64_saturating_sub in a:word b:word out?:word ok = out err =
++  locals value:word opposite:word changed:word sign:word
++  sub value a b
++  xor opposite a b
++  xor changed a value
++  and changed changed opposite
++  shr changed changed 63
++  eq changed 0 -> exact clamp
++clamp: shr sign a 63
++  add out 0x7fffffffffffffff sign
++  return ok
++exact: set out value
++  return ok
++end
++
+ # Sign-extend the low width bits of any word. A zero-width field is zero.
+ proc word_sign_extend in value:word width:word out?:word ok = out err =
+   locals shift:word shifted:word
+@@ -41,31 +67,48 @@
+   return ok
+ end
+ 
+-# Clamp a signed word to inclusive bounds. Reversed bounds return err.
+-proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
+-  locals low:word high:word key:word
+-  xor low lower 0x8000000000000000
+-  xor high upper 0x8000000000000000
+-  le low high ?
+-  xor key value 0x8000000000000000
+-  select.lt out high key upper value
+-  xor key out 0x8000000000000000
+-  select.lt out key low lower out
++# Compare signed machine words without consuming either input.
++proc i64_lt in left:word right:word ok = err =
++  locals a:word b:word
++  xor a left 0x8000000000000000
++  xor b right 0x8000000000000000
++  lt a b ?
+   return ok
+ end
+ 
+-# Clamp subtraction to the signed word range. Only opposite signs can overflow.
+-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
+-  locals value:word opposite:word changed:word sign:word
+-  sub value a b
+-  xor opposite a b
+-  xor changed a value
+-  and changed changed opposite
+-  shr changed changed 63
+-  eq changed 0 -> exact clamp
+-clamp: shr sign a 63
+-  add out 0x7fffffffffffffff sign
++# Compare elapsed time with an unsigned duration across the entire signed clock range.
++proc i64_elapsed_lt in current:word start:word duration:word ok = err =
++  locals elapsed:word
++  call i64_lt current start -> before forward
++forward: sub elapsed current start
++  lt elapsed duration ?
++before: return ok
++end
++
++# Time left until start + duration, clipped to [0, INT64_MAX]. The endpoints
++# can span more than a signed word and the duration itself can be negative.
++proc i64_duration_remaining in current:word start:word duration:word left?:word ok = left err =
++  locals distance:word magnitude:word room:word
++  call i64_lt current start -> earlier later
++later: call i64_lt duration 0 -> zero elapsed
++elapsed: sub distance current start
++  le duration distance -> zero subtract
++subtract: sub left duration distance
+   return ok
+-exact: set out value
++earlier: sub distance start current
++  call i64_lt duration 0 -> negative positive
++positive: sub room 0x7fffffffffffffff duration
++  le distance room -> sum high
++sum: add left distance duration
++  return ok
++negative: sub magnitude 0 duration
++  le distance magnitude -> zero difference
++difference: sub distance distance magnitude
++  le distance 0x7fffffffffffffff -> exact high
++exact: set left distance
++  return ok
++high: set left 0x7fffffffffffffff
++  return ok
++zero: set left 0
+   return ok
+ end
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+--- /dev/null
++++ b/ports/ffmpeg/adpcm/math.vive
+@@ -0,0 +1,68 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++table adpcm_adapt u16
++  230 230 230 230 307 409 512 614 768 614 512 409 307 230 230 230
++end
++
++# Microsoft adaptation and filter coefficients from FFmpeg n8.1.1
++# libavcodec/adpcm_data.c, with the coefficients already divided by four.
++table ms_first u8
++  64 128 0 48 60 115 98
++end
++table ms_second u8
++  0 192 0 16 0 204 198
++end
++
++proc adpcm_clip_signed in value:word lower:word upper:word ok = err =
++  locals key:word low:word high:word
++  xor key value 0x8000000000000000
++  xor low lower 0x8000000000000000
++  xor high upper 0x8000000000000000
++  select.lt value key low lower value
++  select.lt value high key upper value
++  return ok
++end
++
++proc adpcm_store_pcm in dst:mutbytes at:word sample:word big:word ok = err =
++  locals value:word
++  and value sample 0xffff
++  eq big 0 -> little network
++little: bytes.write dst at u16le value ?
++  return ok
++network: bytes.write dst at u16be value ?
++  return ok
++end
++
++# Mono stores consecutive nibbles of each byte in one channel. Stereo stores
++# the high nibble in the left channel and the low nibble in the right.
++proc adpcm_nibble in src:bytes base:word ordinal:word paired:word channel:word nibble?:word ok = nibble err =
++  locals at:word bit:word shift:word value:word
++  eq paired 0 -> mono stereo
++mono: shr at ordinal 1
++  and bit ordinal 1
++  jump fetch
++stereo: set at ordinal
++  set bit channel
++fetch: add at at base
++  bytes.read value src at u8 ?
++  select.eq shift bit 0 4 0
++  shr nibble value shift
++  and nibble nibble 15
++  return ok
++end
++
++proc adpcm_store_pair in dst:mutbytes offset:word left:word right:word big:word ok = err =
++  locals lo:word hi:word value:word
++  and lo left 0xffff
++  and hi right 0xffff
++  eq big 0 -> little network
++little: shl hi hi 16
++  or value hi lo
++  bytes.write dst offset u32le value ?
++  return ok
++network: shl lo lo 16
++  or value lo hi
++  bytes.write dst offset u32be value ?
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -2,36 +2,31 @@
+ from pathlib import Path
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
++    for name in ('values.h', 'allocation.h'):
+         shutil.copyfile(runtime / name, directory / name)
+ 
+     command = [native, 'export-local', '--host-prototypes']
+@@ -39,7 +34,8 @@
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+--- /dev/null
++++ b/ports/ffmpeg/g726/arithmetic.vive
+@@ -0,0 +1,100 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/signed_arithmetic.vive
++import ../adpcm/math.vive
++import tables.vive
++
++# G.726's predictor multiplies two logarithmic values, each with a sign,
++# binary exponent and six fraction bits. Zero has a mantissa of 32.
++proc g726_float in value:word ok = err =
++  locals magnitude?:word exponent:word mantissa:word sign:word leading:word
++  shr sign value 63
++  call i64_magnitude value magnitude ?
++  clz leading magnitude
++  sub exponent 64 leading
++  shl mantissa magnitude 6
++  shr mantissa mantissa exponent
++  select.eq mantissa magnitude 0 32 mantissa
++  shl value sign 11
++  shl exponent exponent 6
++  or value value exponent
++  or value value mantissa
++  drop magnitude
++  return ok
++end
++
++proc g726_multiply in left:word right:word result?:word ok = result err =
++  locals a:word b:word sign:word exponent:word shift:word val:word neg:word
++  xor sign left right
++  shr sign sign 11
++  and a left 63
++  and b right 63
++  mul val a b
++  add val val 48
++  shr val val 4
++  shr a left 6
++  and a a 31
++  shr b right 6
++  and b b 31
++  add exponent a b
++  le exponent 19 -> down up
++up: sub shift exponent 19
++  shl val val shift
++  jump signed
++down: sub shift 19 exponent
++  shr val val shift
++signed:
++  sub neg 0 val
++  select.eq val sign 0 val neg
++  sext result val 16
++  return ok
++end
++
++proc g726_sign in value:word ok = err =
++  sar value value 63 64
++  or value value 1
++  return ok
++end
++
++# Paragraph 4.2.2. FFmpeg uses the upper code for zero at all but 16 kbit/s.
++proc g726_quantize in difference:word y:word width:word code?:word ok = code err =
++  locals d?:word sign:word exp:word temp:word dln:word half:word i:word at:word threshold:word key:word mask:word neg:word
++  shr sign difference 63
++  call i64_magnitude difference d ?
++  clz exp d
++  sub exp 63 exp
++  select.eq exp d 0 0 exp
++  shl temp d 7
++  shr temp temp exp
++  and temp temp 127
++  shl dln exp 7
++  add dln dln temp
++  sar temp y 2 64
++  sub dln dln temp
++  xor dln dln 0x8000000000000000
++  sub half width 1
++  shl half 1 half
++  sub at half 2
++  set i 0
++scan:
++  set threshold at
++  call g726_threshold threshold ?
++  sext threshold threshold 32
++  xor key threshold 0x8000000000000000
++  lt key dln -> advance found
++advance:
++  add i i 1
++  add at at 1
++  jump scan
++found:
++  xor neg i 0xffffffffffffffff
++  select.eq i sign 0 i neg
++  eq width 2 -> finish zero_code
++zero_code:
++  select.eq i i 0 255 i
++finish:
++  shl mask half 1
++  sub mask mask 1
++  and code i mask
++  drop d
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g726/build.py
+@@ -0,0 +1,21 @@
++"""Build the registered G.726 predictor, framing and FFmpeg ownership callbacks."""
++from pathlib import Path
++from shutil import copyfile
++
++from avutil.local_exports import archive_exports
++
++HERE = Path(__file__).resolve().parent
++
++
++def library(out, native, cc, runtime, source=HERE):
++    out.mkdir(parents=True, exist_ok=True)
++    header = "g726_exports.h"
++    copyfile(source / header, out / header)
++    frames = source / "frames.vive"
++    groups = (
++        (source / "config.vive", ("g726_open_decode", "g726_open_encode"), ()),
++        (source / "history.vive", ("g726_reset",), ()),
++        (source / "samples.vive", ("g726_decode_samples", "g726_encode_samples"), ()),
++        (frames, ("g726_transfer",), (str(frames),)),
++    )
++    return archive_exports(out, native, runtime, cc, header, "libvive_g726.a", groups)
+--- /dev/null
++++ b/ports/ffmpeg/g726/config.vive
+@@ -0,0 +1,94 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import ../../../core/std/signed_divmod.vive
++import history.vive
++
++# FFmpeg names the right-justified registration g726le in both directions.
++proc g726_little_order in name:bytes little?:word ok = little err =
++  locals n:word key:word
++  bytes.len n name
++  eq n 6 -> first original
++first:
++  bytes.read key name 0 u32be ?
++  eq key 0x67373236 -> suffix original
++suffix:
++  bytes.read key name 4 u16be ?
++  select.eq little key 0x6c65 1 0
++  return ok
++original:
++  set little 0
++  return ok
++end
++
++table g726_frame_size u16
++  4096 2736 2048 1640
++end
++
++# Reasons distinguish stock diagnostics. On a rejected bit width, the decoder
++# has already selected mono; rejecting multiple channels leaves the layout as is.
++proc g726_open_decode in name:bytes channels:word width:word rate:word reason?:word little?:word new_rate?:word ok = reason little new_rate err =
++  locals end?:word
++  call g726_little_order name end ?
++  move end little
++  set new_rate rate
++  lt 1 channels -> multi mono
++multi:
++  set reason 1
++  return ok
++mono:
++  le 2 width else bad_width
++  le width 5 else bad_width
++  select.eq new_rate rate 0 8000 rate
++  set reason 0
++  return ok
++bad_width:
++  set reason 2
++  return ok
++end
++
++proc g726_open_encode in name:bytes channels:word rate:word compliance:word bitrate:word option:word reason?:word little?:word width?:word target?:word samples?:word ok = reason little width target samples err =
++  locals end?:word half:word rounded:word q?:word rem?:word width_value:word index:word key:word why:word new_target:word
++  call g726_little_order name end ?
++  set width_value 0
++  set new_target 0
++  set index 0
++  # FF_COMPLIANCE_UNOFFICIAL is -1. FFmpeg rejects non-8kHz rates at
++  # normal or stricter compliance before validating mono.
++  shr key compliance 63
++  eq key 1 -> positive_rate restricted
++restricted:
++  eq rate 8000 else wrong_standard
++positive_rate:
++  call i64_lt 0 rate else bad_rate
++  eq channels 1 else multi
++  set width_value option
++  eq bitrate 0 -> clip round_rate
++round_rate:
++  shr half rate 1
++  add rounded bitrate half
++  call signed_divmod rounded rate q rem ?
++  set width_value q
++  drop q
++  drop rem
++clip:
++  call adpcm_clip_signed width_value 2 5 ?
++  sub index width_value 2
++  call g726_frame_size index ?
++  mul new_target width_value rate
++  set why 0
++  jump finish
++wrong_standard:
++  set why 1
++  jump finish
++bad_rate:
++  set why 2
++  jump finish
++multi:
++  set why 3
++finish:
++  move end little
++  set width width_value
++  set target new_target
++  set samples index
++  set reason why
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g726/frames.vive
+@@ -0,0 +1,86 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++# The job owns the newly allocated AVFrame planes or encoded packet from
++# reserve until it publishes them or releases them on a failed projection.
++resource G726Output handle:word
++
++private foreign trusted nounwind proc reserve c ff_vive_g726_reserve in job:word amount:word rc?:word ok = rc err =
++private foreign trusted nounwind proc convert c ff_vive_g726_convert in job:word samples:word output_bytes:word ok = err =
++private foreign trusted nounwind proc split_warning c ff_vive_g726_split_warning in job:word ok = err =
++private foreign trusted nounwind proc publish c ff_vive_g726_publish in job:word ok = err =
++private foreign trusted nounwind proc discard c ff_vive_g726_discard in job:word ok = err =
++
++private proc g726_fill in output:G726Output samples:word output_bytes:word ok = err =
++  locals job:word
++  unpack output job
++  call convert job samples output_bytes else failed
++  pack output job
++  return ok
++failed:
++  pack output job
++  return err
++end
++
++private proc g726_commit in output:G726Output ok - err -
++  locals job:word
++  unpack output job
++  call publish job -> done done
++done: return ok
++end
++
++private proc g726_cancel in output:G726Output ok - err -
++  locals job:word
++  unpack output job
++  call discard job -> done done
++done: return ok
++end
++
++proc g726_transfer in job:word encode:word input:word backing:word width:word invalid:word status?:word ok = status err =
++  locals samples:word bits:word remainder:word output_bytes:word reserve_size:word needed:word rc?:word holder:word output:G726Output
++  le 2 width else bad
++  le width 5 else bad
++  eq encode 0 -> decode pack_codes
++decode:
++  le input 268435455 else bad
++  le input backing else bad
++  shl bits input 3
++  divmod samples remainder bits width else bad
++  shl output_bytes samples 1
++  set reserve_size samples
++  jump prepare
++pack_codes:
++  # FFmpeg's byte-count calculation is an int.
++  le input 0x7fffffff else bad
++  mul bits input width
++  le bits 2147483640 else bad
++  shl needed input 1
++  le needed backing else bad
++  set samples input
++  add output_bytes bits 7
++  shr output_bytes output_bytes 3
++  set reserve_size output_bytes
++  set remainder 0
++prepare:
++  call reserve job reserve_size rc else bad
++  eq rc 0 else allocation_error
++  set holder job
++  pack output holder
++  call g726_fill output samples output_bytes else cancel
++  eq remainder 0 -> commit warn
++warn:
++  call split_warning job -> commit commit
++commit:
++  call g726_commit output -> ready ready
++ready:
++  select.eq status encode 0 input 0
++  return ok
++cancel:
++  call g726_cancel output -> bad bad
++bad:
++  set status invalid
++  return ok
++allocation_error:
++  set status rc
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g726/g726_exports.h
+@@ -0,0 +1,25 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#ifndef VIVE_G726_EXPORTS_H
++#define VIVE_G726_EXPORTS_H
++#include <stdbool.h>
++#include <stdint.h>
++#include <stddef.h>
++
++bool vive_g726_open_decode(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
++                           uint64_t *, uint64_t *, uint64_t *);
++bool vive_g726_open_encode(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
++                           uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *,
++                           uint64_t *, uint64_t *);
++bool vive_g726_reset(uint8_t *, size_t);
++bool vive_g726_decode_samples(uint8_t *, size_t, const uint8_t *, size_t,
++                              uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_g726_encode_samples(uint8_t *, size_t, const uint8_t *, size_t,
++                              uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool vive_g726_transfer(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++
++bool ff_vive_g726_reserve(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_g726_convert(uint64_t, uint64_t, uint64_t);
++bool ff_vive_g726_split_warning(uint64_t);
++bool ff_vive_g726_publish(uint64_t);
++bool ff_vive_g726_discard(uint64_t);
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/g726/g726_registered.h
+@@ -0,0 +1,174 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <g726_exports.h>
++
++typedef struct G726Context {
++    const AVClass *class;
++    int code_size;
++    int little_endian;
++    uint8_t predictor[108];
++} G726Context;
++
++typedef struct G726Transfer {
++    AVCodecContext *ctx;
++    AVFrame *out_frame;
++    AVPacket *out_packet;
++    const uint8_t *input;
++    size_t input_size;
++    int *got_output;
++} G726Transfer;
++
++static size_t g726_capacity(const AVBufferRef *ref, const uint8_t *p)
++{
++    const uintptr_t offset = (uintptr_t)p - (uintptr_t)ref->data;
++    return p && offset <= ref->size ? ref->size - offset : 0;
++}
++
++bool ff_vive_g726_reserve(uint64_t raw, uint64_t amount, uint64_t *status)
++{
++    G726Transfer *job = (void *)(uintptr_t)raw;
++    if (job->out_frame) {
++        job->out_frame->nb_samples = amount;
++        *status = ff_get_buffer(job->ctx, job->out_frame, 0);
++    } else {
++        *status = ff_get_encode_buffer(job->ctx, job->out_packet, amount, 0);
++    }
++    return true;
++}
++
++bool ff_vive_g726_convert(uint64_t raw, uint64_t samples, uint64_t bytes)
++{
++    G726Transfer *job = (void *)(uintptr_t)raw;
++    G726Context *s = job->ctx->priv_data;
++    if (job->out_frame) {
++        uint8_t *p = job->out_frame->data[0];
++        AVBufferRef *ref = av_frame_get_plane_buffer(job->out_frame, 0);
++        size_t size = ref ? g726_capacity(ref, p) : 0;
++        return vive_g726_decode_samples(s->predictor, sizeof(s->predictor),
++                                        job->input, job->input_size,
++                                        p, FFMIN(size, bytes), samples, s->code_size,
++                                        s->little_endian, AV_HAVE_BIGENDIAN);
++    } else {
++        uint8_t *p = job->out_packet->data;
++        AVBufferRef *ref = job->out_packet->buf;
++        size_t size = ref ? g726_capacity(ref, p) : 0;
++        return vive_g726_encode_samples(s->predictor, sizeof(s->predictor),
++                                        job->input, job->input_size,
++                                        p, FFMIN(size, bytes), samples, s->code_size,
++                                        s->little_endian, AV_HAVE_BIGENDIAN);
++    }
++}
++
++bool ff_vive_g726_split_warning(uint64_t raw)
++{
++    G726Transfer *job = (void *)(uintptr_t)raw;
++    av_log(job->ctx, AV_LOG_ERROR, "Frame invalidly split, missing parser?\n");
++    return true;
++}
++
++bool ff_vive_g726_publish(uint64_t raw)
++{
++    G726Transfer *job = (void *)(uintptr_t)raw;
++    *job->got_output = 1;
++    return true;
++}
++
++bool ff_vive_g726_discard(uint64_t raw)
++{
++    G726Transfer *job = (void *)(uintptr_t)raw;
++    if (job->out_frame)
++        av_frame_unref(job->out_frame);
++    else
++        av_packet_unref(job->out_packet);
++    return true;
++}
++
++#if CONFIG_ADPCM_G726_ENCODER || CONFIG_ADPCM_G726LE_ENCODER
++static av_cold int g726_encode_init(AVCodecContext *ctx)
++{
++    G726Context *s = ctx->priv_data;
++    const char *name = ctx->codec->name;
++    uint64_t reason, little, width, bitrate, samples;
++    if (!vive_g726_open_encode((const uint8_t *)name, strlen(name), ctx->ch_layout.nb_channels,
++                               ctx->sample_rate, ctx->strict_std_compliance, ctx->bit_rate,
++                               s->code_size, &reason, &little, &width, &bitrate, &samples))
++        return AVERROR_EXTERNAL;
++    s->little_endian = little;
++    switch (reason) {
++    case 1:
++        av_log(ctx, AV_LOG_ERROR, "Sample rates other than 8kHz are not "
++               "allowed when the compliance level is higher than unofficial. "
++               "Resample or reduce the compliance level.\n");
++        return AVERROR(EINVAL);
++    case 2:
++        av_log(ctx, AV_LOG_ERROR, "Invalid sample rate %d\n", ctx->sample_rate);
++        return AVERROR(EINVAL);
++    case 3:
++        av_log(ctx, AV_LOG_ERROR, "Only mono is supported\n");
++        return AVERROR(EINVAL);
++    }
++    s->code_size = ctx->bits_per_coded_sample = width;
++    ctx->bit_rate = bitrate;
++    ctx->frame_size = samples;
++    return vive_g726_reset(s->predictor, sizeof(s->predictor)) ? 0 : AVERROR_EXTERNAL;
++}
++
++static int g726_encode_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *frame,
++                             int *got_packet)
++{
++    G726Context *s = ctx->priv_data;
++    const uint8_t *input = frame->data[0];
++    AVBufferRef *input_owner = av_frame_get_plane_buffer(frame, 0);
++    const size_t needed = (size_t)frame->nb_samples * 2;
++    const size_t size = input_owner ? g726_capacity(input_owner, input) :
++                        (input && frame->linesize[0] > 0 ? (size_t)frame->linesize[0] : 0);
++    G726Transfer job = { ctx, NULL, pkt, input, FFMIN(needed, size), got_packet };
++    uint64_t status;
++    return vive_g726_transfer((uintptr_t)&job, 1, frame->nb_samples, job.input_size,
++                              s->code_size, AVERROR_INVALIDDATA, &status) ?
++           (int)status : AVERROR_EXTERNAL;
++}
++#endif
++
++#if CONFIG_ADPCM_G726_DECODER || CONFIG_ADPCM_G726LE_DECODER
++static av_cold int g726_decode_init(AVCodecContext *ctx)
++{
++    G726Context *s = ctx->priv_data;
++    const char *name = ctx->codec->name;
++    uint64_t reason, little, rate;
++    if (!vive_g726_open_decode((const uint8_t *)name, strlen(name), ctx->ch_layout.nb_channels,
++                               ctx->bits_per_coded_sample, ctx->sample_rate, &reason, &little, &rate))
++        return AVERROR_EXTERNAL;
++    if (reason == 1) {
++        avpriv_request_sample(ctx, "Decoding more than one channel");
++        return AVERROR_PATCHWELCOME;
++    }
++    av_channel_layout_uninit(&ctx->ch_layout);
++    ctx->ch_layout = (AVChannelLayout)AV_CHANNEL_LAYOUT_MONO;
++    s->little_endian = little;
++    s->code_size = ctx->bits_per_coded_sample;
++    if (reason) {
++        av_log(ctx, AV_LOG_ERROR, "Invalid number of bits %d\n", s->code_size);
++        return AVERROR(EINVAL);
++    }
++    ctx->sample_fmt = AV_SAMPLE_FMT_S16;
++    ctx->sample_rate = rate;
++    return vive_g726_reset(s->predictor, sizeof(s->predictor)) ? 0 : AVERROR_EXTERNAL;
++}
++
++static int g726_decode_frame(AVCodecContext *ctx, AVFrame *frame, int *got_frame, AVPacket *pkt)
++{
++    G726Context *s = ctx->priv_data;
++    size_t size = pkt->size > 0 ? pkt->size : 0;
++    size_t available = pkt->buf ? g726_capacity(pkt->buf, pkt->data) : (pkt->data ? size : 0);
++    G726Transfer job = { ctx, frame, NULL, pkt->data, FFMIN(available, size), got_frame };
++    uint64_t status;
++    return vive_g726_transfer((uintptr_t)&job, 0, pkt->size, job.input_size, s->code_size,
++                              AVERROR_INVALIDDATA, &status) ? (int)status : AVERROR_EXTERNAL;
++}
++
++static void g726_decode_flush(AVCodecContext *ctx)
++{
++    G726Context *s = ctx->priv_data;
++    vive_g726_reset(s->predictor, sizeof(s->predictor));
++}
++#endif
+--- /dev/null
++++ b/ports/ffmpeg/g726/history.vive
+@@ -0,0 +1,98 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import arithmetic.vive
++
++# The six zero predictor coefficients precede the two poles. The following
++# eight words hold the six past differences and two reconstructed samples in
++# Float11. Signed scalar state begins at byte 64; all slots have four bytes.
++proc g726_load in state:mutbytes offset:word value?:word ok = value err =
++  bytes.read value state offset u32le ?
++  sext value value 32
++  return ok
++end
++
++proc g726_store in state:mutbytes offset:word value:word ok = err =
++  locals bits:word
++  and bits value 0xffffffff
++  bytes.write state offset u32le bits ?
++  return ok
++end
++
++# The standard reset initializes magnitudes and adaptation. A decoder flush
++# preserves the other registers, including the sign/exponent of old samples.
++proc g726_reset in state:mutbytes ok = err =
++  locals n:word offset:word packed:word
++  bytes.len n state
++  le 108 n ?
++  set offset 32
++delay:
++  bytes.read packed state offset u32le ?
++  and packed packed 0xffffffc0
++  or packed packed 32
++  bytes.write state offset u32le packed ?
++  add offset offset 4
++  lt offset 64 -> delay scale
++scale:
++  bytes.write state 64 u32le 1 ?
++  bytes.write state 68 u32le 1 ?
++  bytes.write state 76 u32le 544 ?
++  bytes.write state 80 u32le 34816 ?
++  bytes.write state 104 u32le 544 ?
++  return ok
++end
++
++# Reconstruct the next zero estimate from six differences, then add the two
++# pole terms. Keeping this order preserves the intermediate SEZ value.
++proc g726_estimate in state:mutbytes ok = err =
++  locals offset:word delay:word coeff:word packed:word product?:word total:word
++  set total 0
++  set offset 0
++tap:
++  bytes.read coeff state offset u32le ?
++  sext coeff coeff 32
++  sar coeff coeff 2 64
++  call g726_float coeff ?
++  add delay offset 32
++  bytes.read packed state delay u32le ?
++  call g726_multiply coeff packed product ?
++  add total total product
++  drop product
++  add offset offset 4
++  eq offset 24 -> zero_sum end_test
++zero_sum:
++  sar coeff total 1 64
++  call g726_store state 100 coeff ?
++end_test:
++  lt offset 32 -> tap save
++save:
++  sar total total 1 64
++  call g726_store state 96 total ?
++  return ok
++end
++
++proc g726_delays in state:mutbytes signal:word difference:word sign:word pk:word ok = err =
++  locals offset:word last:word v:word
++  bytes.read v state 64 u32le ?
++  bytes.write state 68 u32le v ?
++  select.eq v pk 0 1 pk
++  call g726_store state 64 v ?
++  bytes.read v state 56 u32le ?
++  bytes.write state 60 u32le v ?
++  set v signal
++  call g726_float v ?
++  bytes.write state 56 u32le v ?
++  set offset 52
++slide:
++  sub last offset 4
++  bytes.read v state last u32le ?
++  bytes.write state offset u32le v ?
++  set offset last
++  lt 32 offset -> slide newest
++newest:
++  set v difference
++  call g726_float v ?
++  and v v 2047
++  shl last sign 11
++  or v v last
++  bytes.write state 32 u32le v ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g726/predictor.vive
+@@ -0,0 +1,235 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import history.vive
++
++# A rapid change in a detected tone clears all eight predictor coefficients.
++private proc g726_transition in state:mutbytes magnitude:word tr?:word ok = tr err =
++  locals yl:word tone:word exponent:word threshold:word value:word
++  bytes.read yl state 80 u32le ?
++  bytes.read tone state 92 u32le ?
++  shr exponent yl 15
++  lt 9 exponent -> saturated dynamic
++saturated:
++  set threshold 31744
++  jump compare
++dynamic:
++  shr threshold yl 10
++  and threshold threshold 31
++  or threshold threshold 32
++  shl threshold threshold exponent
++compare:
++  mul threshold threshold 3
++  shr threshold threshold 2
++  xor threshold threshold 0x8000000000000000
++  xor value magnitude 0x8000000000000000
++  select.lt tr threshold value 1 0
++  select.eq tr tone 1 tr 0
++  return ok
++end
++
++private proc g726_predict in state:mutbytes pk:word difference:word tr:word ok = err =
++  locals a0?:word a1?:word p0?:word p1?:word next:word temp:word hi:word lo:word offset:word delay:word b:word past:word direction:word
++  eq tr 0 -> update clear
++clear:
++  bytes.write state 0 u64le 0 ?
++  bytes.write state 8 u64le 0 ?
++  bytes.write state 16 u64le 0 ?
++  bytes.write state 24 u64le 0 ?
++  return ok
++update:
++  call g726_load state 24 a0 ?
++  call g726_load state 28 a1 ?
++  call g726_load state 64 p0 ?
++  call g726_load state 68 p1 ?
++  mul temp a0 p0
++  mul temp temp pk
++  sub temp 0 temp
++  sar temp temp 5 64
++  call adpcm_clip_signed temp 0xffffffffffffff00 255 ?
++  mul next pk p1
++  shl next next 7
++  add next next temp
++  sar temp a1 7 64
++  sub next next temp
++  add a1 a1 next
++  call adpcm_clip_signed a1 0xffffffffffffd000 12288 ?
++  call g726_store state 28 a1 ?
++  mul next pk p0
++  mul next next 192
++  sar temp a0 8 64
++  sub next next temp
++  add a0 a0 next
++  sub hi 15360 a1
++  sub lo 0 hi
++  call adpcm_clip_signed a0 lo hi ?
++  call g726_store state 24 a0 ?
++  drop a0
++  drop a1
++  drop p0
++  drop p1
++  set direction difference
++  call g726_sign direction ?
++  select.eq direction difference 0 0 direction
++  shl direction direction 7
++  set offset 0
++zero_tap:
++  bytes.read b state offset u32le ?
++  sext b b 32
++  add delay offset 32
++  bytes.read past state delay u32le ?
++  shr past past 11
++  sub temp 0 direction
++  select.eq next past 0 direction temp
++  sar temp b 8 64
++  sub next next temp
++  add b b next
++  call g726_store state offset b ?
++  add offset offset 4
++  lt offset 24 -> zero_tap done
++done: return ok
++end
++
++# Update speed and long/short scale averages before deriving Y for the next code.
++private proc g726_adapt in state:mutbytes index:word tr:word ok = err =
++  locals a1?:word tone:word speed:word w:word ap?:word dms?:word dml?:word y?:word yl?:word yu:word t:word dev?:word al:word
++  call g726_load state 28 a1 ?
++  xor t a1 0x8000000000000000
++  select.lt tone t 0x7fffffffffffd200 1 0
++  drop a1
++  bytes.write state 92 u32le tone ?
++  set speed index
++  call g726_speed speed ?
++  shl speed speed 4
++  call g726_load state 84 dms ?
++  sub t 0 dms
++  sar t t 5 64
++  add dms dms t
++  add dms dms speed
++  call g726_store state 84 dms ?
++  call g726_load state 88 dml ?
++  sub t 0 dml
++  sar t t 7 64
++  add dml dml t
++  add dml dml speed
++  call g726_store state 88 dml ?
++  call g726_load state 72 ap ?
++  call g726_load state 104 y ?
++  eq tr 0 -> smooth reset_ap
++reset_ap:
++  set ap 256
++  jump scale
++smooth:
++  sub t 0 ap
++  sar t t 4 64
++  add ap ap t
++  le y 1535 -> accelerate test_tone
++test_tone:
++  eq tone 0 -> deviation accelerate
++deviation:
++  shl t dms 2
++  sub t t dml
++  call i64_magnitude t dev ?
++  shr t dml 3
++  lt dev t -> steady faster
++steady:
++  drop dev
++  jump scale
++faster:
++  drop dev
++accelerate:
++  add ap ap 32
++scale:
++  drop dms
++  drop dml
++  call g726_store state 72 ap ?
++  set w index
++  call g726_weight w ?
++  sext w w 16
++  sub t 0 y
++  sar t t 5 64
++  add yu y w
++  add yu yu t
++  call adpcm_clip_signed yu 544 5120 ?
++  bytes.write state 76 u32le yu ?
++  call g726_load state 80 yl ?
++  sub t 0 yl
++  sar t t 6 64
++  add yl yl t
++  add yl yl yu
++  call g726_store state 80 yl ?
++  shr al ap 2
++  select.lt al ap 256 al 64
++  shr t yl 6
++  sub t yu t
++  mul t t al
++  add t t yl
++  sar t t 6 64
++  call g726_store state 104 t ?
++  drop yl
++  drop y
++  drop ap
++  return ok
++end
++
++proc g726_decode_code in state:mutbytes width:word code:word sample?:word ok = sample err =
++  locals index?:word y?:word magnitude:word exp:word diff:word sign:word tr?:word se?:word sez?:word reconstructed:word pk:word
++  call g726_index code width index ?
++  call g726_load state 104 y ?
++  shr y y 2
++  set magnitude index
++  call g726_inverse magnitude ?
++  sext magnitude magnitude 16
++  add magnitude magnitude y
++  drop y
++  shr exp magnitude 7
++  and exp exp 15
++  and diff magnitude 127
++  add diff diff 128
++  shl diff diff exp
++  shr diff diff 7
++  sext diff diff 16
++  shr sign magnitude 63
++  select.eq diff sign 0 diff 0
++  call g726_transition state diff tr ?
++  sub sign width 1
++  shr sign code sign
++  sub magnitude 0 diff
++  select.eq diff sign 0 diff magnitude
++  call g726_load state 96 se ?
++  add reconstructed se diff
++  sext reconstructed reconstructed 16
++  drop se
++  call g726_load state 100 sez ?
++  add sez sez diff
++  set pk sez
++  call g726_sign pk ?
++  select.eq pk sez 0 0 pk
++  drop sez
++  call g726_predict state pk diff tr ?
++  call g726_delays state reconstructed diff sign pk ?
++  call g726_adapt state index tr ?
++  drop tr
++  drop index
++  call g726_estimate state ?
++  shl reconstructed reconstructed 2
++  call adpcm_clip_signed reconstructed 0xffffffffffff0001 65535 ?
++  sext sample reconstructed 16
++  return ok
++end
++
++proc g726_encode_code in state:mutbytes width:word sample:word code?:word ok = code err =
++  locals se?:word y?:word encoded?:word decoded?:word correction:word
++  call g726_load state 96 se ?
++  call g726_load state 104 y ?
++  shr correction sample 63
++  mul correction correction 3
++  add sample sample correction
++  sar sample sample 2 64
++  sub sample sample se
++  drop se
++  call g726_quantize sample y width encoded ?
++  drop y
++  call g726_decode_code state width encoded decoded ?
++  drop decoded
++  move encoded code
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g726/registered.patch
+@@ -0,0 +1,55 @@
++--- a/configure
+++++ b/configure
++@@ -202,4 +202,5 @@
++   --disable-bzlib          disable bzlib [autodetect]
++   --enable-cairo           enable cairo [no]
+++  --enable-libvive-g726    use checked G.726 ADPCM coding [no]
++   --disable-coreimage      disable Apple CoreImage framework [autodetect]
++   --enable-chromaprint     enable audio fingerprinting with chromaprint [no]
++@@ -2029,4 +2030,5 @@
++     $EXTERNAL_LIBRARY_GPLV3_LIST
++     cairo
+++    libvive_g726
++     chromaprint
++     gcrypt
++@@ -7468,4 +7470,6 @@
++                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
++                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
+++enabled libvive_g726 && { require libvive_g726 g726_exports.h vive_g726_reset -lvive_g726;
+++                          avcodec_extralibs="$avcodec_extralibs libvive_g726_extralibs"; }
++ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
++                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
++--- a/libavcodec/g726.c
+++++ b/libavcodec/g726.c
++@@ -36,4 +36,8 @@
++ #include "put_bits.h"
++ 
+++#if CONFIG_LIBVIVE_G726
+++#include <g726_registered.h>
+++#else
+++
++ /**
++  * G.726 11-bit float.
++@@ -298,5 +302,8 @@
++ }
++ 
+++#endif
+++
++ #if CONFIG_ADPCM_G726_ENCODER || CONFIG_ADPCM_G726LE_ENCODER
+++#if !CONFIG_LIBVIVE_G726
++ static int16_t g726_encode(G726Context* c, int16_t sig)
++ {
++@@ -379,4 +386,6 @@
++     return 0;
++ }
+++
+++#endif
++ 
++ #define OFFSET(x) offsetof(G726Context, x)
++@@ -434,5 +443,5 @@
++ #endif
++ 
++-#if CONFIG_ADPCM_G726_DECODER || CONFIG_ADPCM_G726LE_DECODER
+++#if (CONFIG_ADPCM_G726_DECODER || CONFIG_ADPCM_G726LE_DECODER) && !CONFIG_LIBVIVE_G726
++ static av_cold int g726_decode_init(AVCodecContext *avctx)
++ {
+--- /dev/null
++++ b/ports/ffmpeg/g726/samples.vive
+@@ -0,0 +1,120 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import predictor.vive
++import ../../../core/std/byte_io.vive
++import ../../../core/std/bit_reader.vive
++import ../../../core/std/bit_reader_le.vive
++import ../../../core/std/bit_packer.vive
++import ../../../core/std/bit_packer_be.vive
++
++proc g726_decode_samples in state:mutbytes src:bytes dst:mutbytes samples:word width:word little:word big:word ok = err =
++  locals n:word pcm_bytes:word bits:word pos:word at:word count:word code?:word value?:word
++  le 2 width ?
++  le width 5 ?
++  le samples 0x7fffffff ?
++  bytes.len n state
++  le 108 n ?
++  shl pcm_bytes samples 1
++  bytes.len n dst
++  le pcm_bytes n ?
++  mul bits samples width
++  add bits bits 7
++  shr bits bits 3
++  bytes.len n src
++  le bits n ?
++  set pos 0
++  set at 0
++  set count samples
++  eq count 0 -> done next
++next:
++  eq little 0 -> network lsb
++network:
++  call bits_read src pos width code ?
++  jump sample
++lsb:
++  call bits_read_le src pos width code ?
++sample:
++  call g726_decode_code state width code value ?
++  call write_i16_order dst at value big ?
++  drop value
++  drop code
++  add at at 2
++  sub count count 1
++  eq count 0 -> done next
++done: return ok
++end
++
++private proc encode_lsb in state:mutbytes src:bytes dst:mutbytes count:word width:word big:word ok = err =
++  locals writer?:LEBitWriter at:word value?:word code?:word used?:word
++  set at 0
++  call bits_le_begin 0 writer ?
++  eq count 0 -> finish next
++next:
++  call read_i16_order src at big value else cancel
++  call g726_encode_code state width value code else cancel
++  call bits_le_append dst writer width code else cancel
++  drop value
++  drop code
++  add at at 2
++  sub count count 1
++  eq count 0 -> finish next
++finish:
++  call bits_le_finish dst writer used else cancel
++  drop used
++  return ok
++cancel:
++  call bits_le_cancel writer -> bad bad
++bad: return err
++end
++
++private proc encode_msb in state:mutbytes src:bytes dst:mutbytes count:word width:word big:word ok = err =
++  locals writer?:BEBitWriter at:word value?:word code?:word end?:word
++  set at 0
++  call bits_be_begin dst 0 writer ?
++  eq count 0 -> finish next
++next:
++  call read_i16_order src at big value else cancel
++  call g726_encode_code state width value code else cancel
++  call bits_be_append dst writer width code else cancel
++  drop value
++  drop code
++  add at at 2
++  sub count count 1
++  eq count 0 -> finish next
++finish:
++  call bits_be_finish dst writer end else cancel
++  drop end
++  return ok
++cancel:
++  call bits_be_cancel writer -> bad bad
++bad: return err
++end
++
++proc g726_encode_samples in state:mutbytes src:bytes dst:mutbytes samples:word width:word little:word big:word ok = err =
++  locals n:word used:word bits:word remainder:word
++  le 2 width ?
++  le width 5 ?
++  le samples 0x7fffffff ?
++  bytes.len n state
++  le 108 n ?
++  shl used samples 1
++  bytes.len n src
++  le used n ?
++  mul bits samples width
++  add used bits 7
++  shr used used 3
++  bytes.len n dst
++  le used n ?
++  eq little 0 -> msb lsb
++lsb:
++  call encode_lsb state src dst samples width big ?
++  return ok
++msb:
++  and remainder bits 7
++  eq remainder 0 -> network pad
++pad:
++  sub used used 1
++  bytes.store dst used 0 ?
++network:
++  call encode_msb state src dst samples width big ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/g726/tables.vive
+@@ -0,0 +1,50 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg 8.1.1 g726.c, G.726 quantizer tables for 16 through 40 kbit/s.
++import storage
++
++# Each row begins at (1 << (width - 1)) - 2.
++table g726_threshold u32
++  260 2147483647
++  7 217 330 2147483647
++  0xffffff83 79 177 245 299 348 399 2147483647
++  0xffffff86 0xfffffff0 67 138 197 249 297 338 377 412 444 474 501 527 552 2147483647
++end
++
++# Each row begins at (1 << (width - 1)) - 2.
++table g726_inverse u16
++  116 365
++  0x8000 135 273 373
++  0x8000 4 135 213 273 323 373 425
++  0x8000 0xffbe 28 104 169 224 274 318 358 395 429 459 488 514 539 566
++end
++
++# Each row begins at (1 << (width - 1)) - 2.
++table g726_weight u16
++  0xffea 439
++  0xfffc 30 137 582
++  0xfff4 18 41 64 112 198 355 1122
++  14 14 24 39 40 41 58 100 141 179 219 280 358 440 529 696
++end
++
++# Each row begins at (1 << (width - 1)) - 2.
++table g726_speed u8
++  0 7
++  0 1 2 7
++  0 0 0 1 1 1 3 7
++  0 0 0 0 0 1 1 1 1 1 2 3 4 5 6 6
++end
++
++# The signed half of a quantizer is reflected about the top code.
++proc g726_index in code:word width:word index?:word ok = index err =
++  locals half:word mask:word sign:word mag:word base:word
++  sub half width 1
++  shl half 1 half
++  shl mask half 1
++  sub mask mask 1
++  and sign code half
++  xor mag code mask
++  select.eq mag sign 0 code mag
++  sub base half 2
++  add index base mag
++  return ok
++end

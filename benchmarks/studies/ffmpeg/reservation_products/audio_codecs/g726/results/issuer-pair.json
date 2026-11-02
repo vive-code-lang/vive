@@ -1,0 +1,420 @@
+{
+  "cpu": "Intel Xeon Platinum 8573C",
+  "system": "Linux x86-64",
+  "upstream": "FFmpeg 8.1.1 release and Git n8.1.1",
+  "source_provider": "stock-compatible",
+  "historical_provider_revision": "af336e9c4327fa712392543a2b2b5bd434ce10a9",
+  "historical_issuer": "9b503186",
+  "before_revision": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after_revision": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "source_edits": {
+    "before-unification": {},
+    "after-unification": {
+      "obsolete_storage_imports": 10
+    }
+  },
+  "cohort_cpu_affinity": {
+    "a": 90,
+    "b": 92
+  },
+  "cohort_seconds": {
+    "a": 13.685,
+    "b": 13.646999999999998
+  },
+  "prepared_source_issuance_and_link_seconds": 16.28,
+  "qualified_jobs": 6,
+  "qualified_arm_outputs_across_cohorts": 60,
+  "timed_observations": 320,
+  "jobs": {
+    "official-sequence-g726-encode-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 32,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 8192,
+        "stock-compatible": 8192,
+        "before-unification": 8192,
+        "after-unification": 8192,
+        "historical-o3": 8192
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 3226140,
+            "stock-compatible": 5065353,
+            "before-unification": 5123414,
+            "after-unification": 5074608,
+            "historical-o3": 5053241
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.570097,
+            "before-unification": 1.588094,
+            "after-unification": 1.572966,
+            "historical-o3": 1.566343
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.569465,
+            "before-unification": 1.588094,
+            "after-unification": 1.57546,
+            "historical-o3": 1.559923
+          },
+          "paired_post_over_pre": 0.987998
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 3230602,
+            "stock-compatible": 5056026,
+            "before-unification": 5087931,
+            "after-unification": 5093706,
+            "historical-o3": 5063824
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.565041,
+            "before-unification": 1.574917,
+            "after-unification": 1.576705,
+            "historical-o3": 1.567455
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.566917,
+            "before-unification": 1.566409,
+            "after-unification": 1.579998,
+            "historical-o3": 1.560954
+          },
+          "paired_post_over_pre": 0.996962
+        }
+      }
+    },
+    "official-sequence-g726-decode-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 32,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32768,
+        "stock-compatible": 32768,
+        "before-unification": 32768,
+        "after-unification": 32768,
+        "historical-o3": 32768
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 2438685,
+            "stock-compatible": 4163512,
+            "before-unification": 4344747,
+            "after-unification": 4327388,
+            "historical-o3": 4402066
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.707277,
+            "before-unification": 1.781594,
+            "after-unification": 1.774476,
+            "historical-o3": 1.805098
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.708703,
+            "before-unification": 1.781594,
+            "after-unification": 1.77478,
+            "historical-o3": 1.806603
+          },
+          "paired_post_over_pre": 0.996818
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 2421473,
+            "stock-compatible": 4124683,
+            "before-unification": 4332428,
+            "after-unification": 4339927,
+            "historical-o3": 4400265
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.703378,
+            "before-unification": 1.78917,
+            "after-unification": 1.792267,
+            "historical-o3": 1.817185
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.702706,
+            "before-unification": 1.785493,
+            "after-unification": 1.794007,
+            "historical-o3": 1.818949
+          },
+          "paired_post_over_pre": 0.999742
+        }
+      }
+    },
+    "git-sequence-g726-encode-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 32,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 8192,
+        "stock-compatible": 8192,
+        "before-unification": 8192,
+        "after-unification": 8192,
+        "historical-o3": 8192
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 3221516,
+            "stock-compatible": 5056548,
+            "before-unification": 5093934,
+            "after-unification": 5118870,
+            "historical-o3": 5019520
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.569618,
+            "before-unification": 1.581223,
+            "after-unification": 1.588963,
+            "historical-o3": 1.558124
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.570258,
+            "before-unification": 1.581223,
+            "after-unification": 1.588422,
+            "historical-o3": 1.559001
+          },
+          "paired_post_over_pre": 0.997862
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 3224659,
+            "stock-compatible": 5060418,
+            "before-unification": 5109288,
+            "after-unification": 5081573,
+            "historical-o3": 5055288
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.569288,
+            "before-unification": 1.584443,
+            "after-unification": 1.575848,
+            "historical-o3": 1.567697
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.568228,
+            "before-unification": 1.575163,
+            "after-unification": 1.575216,
+            "historical-o3": 1.570021
+          },
+          "paired_post_over_pre": 0.998119
+        }
+      }
+    },
+    "git-sequence-g726-decode-resident-issuers": {
+      "metric": "operation_ns",
+      "reference": "native",
+      "units": 32,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32768,
+        "stock-compatible": 32768,
+        "before-unification": 32768,
+        "after-unification": 32768,
+        "historical-o3": 32768
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 7,
+          "median": {
+            "native": 2417449,
+            "stock-compatible": 4117930,
+            "before-unification": 4342803,
+            "after-unification": 4335763,
+            "historical-o3": 4401948
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.70342,
+            "before-unification": 1.79644,
+            "after-unification": 1.793528,
+            "historical-o3": 1.820906
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.705091,
+            "before-unification": 1.796484,
+            "after-unification": 1.792216,
+            "historical-o3": 1.820041
+          },
+          "paired_post_over_pre": 1.002882
+        },
+        "b": {
+          "rounds": 7,
+          "median": {
+            "native": 2417489,
+            "stock-compatible": 4119206,
+            "before-unification": 4341297,
+            "after-unification": 4333392,
+            "historical-o3": 4401012
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.703919,
+            "before-unification": 1.795788,
+            "after-unification": 1.792518,
+            "historical-o3": 1.820489
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.703919,
+            "before-unification": 1.786799,
+            "after-unification": 1.793785,
+            "historical-o3": 1.821396
+          },
+          "paired_post_over_pre": 1.000422
+        }
+      }
+    },
+    "official-sequence-g726-decode-instructions-issuers": {
+      "metric": "guest_instructions",
+      "reference": "native",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32768,
+        "stock-compatible": 32768,
+        "before-unification": 32768,
+        "after-unification": 32768,
+        "historical-o3": 32768
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 2,
+          "median": {
+            "native": 10917739.0,
+            "stock-compatible": 14076931.0,
+            "before-unification": 13508330.0,
+            "after-unification": 13508330.0,
+            "historical-o3": 13994827.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_post_over_pre": 1.0
+        },
+        "b": {
+          "rounds": 2,
+          "median": {
+            "native": 10917739.0,
+            "stock-compatible": 14076931.0,
+            "before-unification": 13508330.0,
+            "after-unification": 13508330.0,
+            "historical-o3": 13994827.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_post_over_pre": 1.0
+        }
+      }
+    },
+    "git-sequence-g726-decode-instructions-issuers": {
+      "metric": "guest_instructions",
+      "reference": "native",
+      "units": 8,
+      "unit": "packet",
+      "output_bytes": {
+        "native": 32768,
+        "stock-compatible": 32768,
+        "before-unification": 32768,
+        "after-unification": 32768,
+        "historical-o3": 32768
+      },
+      "cohorts": {
+        "a": {
+          "rounds": 2,
+          "median": {
+            "native": 10917739.0,
+            "stock-compatible": 14076931.0,
+            "before-unification": 13508330.0,
+            "after-unification": 13508330.0,
+            "historical-o3": 13994827.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_post_over_pre": 1.0
+        },
+        "b": {
+          "rounds": 2,
+          "median": {
+            "native": 10917739.0,
+            "stock-compatible": 14076931.0,
+            "before-unification": 13508330.0,
+            "after-unification": 13508330.0,
+            "historical-o3": 13994827.0
+          },
+          "ratio_of_medians_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_ratio_to_reference": {
+            "native": 1.0,
+            "stock-compatible": 1.289363,
+            "before-unification": 1.237283,
+            "after-unification": 1.237283,
+            "historical-o3": 1.281843
+          },
+          "paired_post_over_pre": 1.0
+        }
+      }
+    }
+  }
+}

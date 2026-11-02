@@ -162,5 +162,68 @@
         "port-g722"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-g726",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/study.json",
+    "title": "G.726 registered encode and decode on ITU-T Appendix II codes and speech",
+    "metrics": [
+      "registered_codec_instructions",
+      "resident_elapsed_ns",
+      "resident_cpu_ns",
+      "complete_output_bytes",
+      "matched_pre_post_ratio",
+      "historical_clang_o3_ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/results/samples.jsonl.gz",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/ISSUER_COMPARISON.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/issuer_pair.py",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/results/issuer-pair.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726/results/issuer-pair-samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Preserve the original stock-compatible G.726 and G.726LE send/receive instruction and resident-clock observations. Compare complete signed PCM and wire for one packet or all eight packets of the published sequence.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-g726"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-port-g726-format",
+    "source": "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726-format/study.json",
+    "title": "Raw G.726 demuxer packet custody on the original Axis radio recording",
+    "metrics": [
+      "held_packet_bytes",
+      "header_and_read_outcomes",
+      "process_wall_ns",
+      "process_cpu_ns",
+      "complete_recording_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726-format/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726-format/README.md",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726-format/results/historical.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726-format/results/xeon-8573c.json",
+      "benchmarks/studies/ffmpeg/reservation_products/audio_codecs/g726-format/results/samples.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Exercise the two original G.726 AVFormat demuxers and three packet ownership implementations on held packets, short and failing AVIO, refused stream allocation, and the complete 202,800-byte Axis radio recording over file and stdin. The original qualification counted functional process outcomes. New command clocks include setup and result collection.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-g726-format"
+      ]
+    }
   }
 ]
