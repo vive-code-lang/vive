@@ -35,3 +35,5 @@ The source packet retains eight original Git trees. It shares unchanged files an
 | deferred | `2390f8431e3d` | `a8b76574db9a` |
 
 [Original and fresh measurements](../../../results/2026-11-02-history/evidence/stdlib/ordered-retain-interventions.md)
+
+The measured cursor and visit-state work in prepared ordered-set retain is tracked in [issue #250](https://github.com/vive-code-lang/vive/issues/250).

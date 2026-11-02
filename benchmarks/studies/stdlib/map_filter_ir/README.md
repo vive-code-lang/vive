@@ -71,3 +71,5 @@ python3 -I -S benchmarks/studies/stdlib/map_filter_ir/probe_slots.py --cache /tm
 Choose an available Linux CPU with an observable SMT sibling for the clock.
 The raw measurements and linked-address comparisons accompany the source
 qualification. [Numeric evidence](../../../results/2026-11-02-history/evidence/stdlib/map-filter-instructions.json.gz)
+
+The measured vacant-bucket work in the owning keep-all filter is tracked in [issue #251](https://github.com/vive-code-lang/vive/issues/251).
