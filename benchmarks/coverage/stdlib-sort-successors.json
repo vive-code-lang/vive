@@ -1,0 +1,80 @@
+[
+  {
+    "id": "stdlib-sort-successor-record",
+    "source": "benchmarks/studies/stdlib/sort_successors/README.md",
+    "title": "Run-aware checked record sorting and its previous heap path",
+    "metrics": [
+      "sort region elapsed nanoseconds",
+      "paired operation ratios",
+      "complete sorted output",
+      "checked refusals and retained residents",
+      "physical calls to the linked FFmpeg comparator"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_successors/original-observations.json.gz",
+      "benchmarks/studies/stdlib/sort_successors/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/sort_successors/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/sort_successors/compare_calls.c",
+      "benchmarks/studies/stdlib/sort_successors/results/record-xeon-8573c.json",
+      "benchmarks/studies/stdlib/sort_successors/results/record-groups.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Nine original record images, two link placements and three separate comparison roles. The five synthetic shapes supplement the original six-record FFmpeg frames. The current before/after and C++ controls are reported separately.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_successors/replay.py",
+        "--study",
+        "record"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_successors/replay.py",
+        "--study",
+        "record"
+      ]
+    }
+  },
+  {
+    "id": "stdlib-sort-successor-stable",
+    "source": "benchmarks/studies/stdlib/sort_successors/README.md",
+    "title": "Stable scoped sorting of words and original boxed owners",
+    "metrics": [
+      "sort region elapsed nanoseconds",
+      "paired operation ratios",
+      "complete sorted output",
+      "checked refusals and retained residents"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/sort_successors/original-observations.json.gz",
+      "benchmarks/studies/stdlib/sort_successors/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/sort_successors/issuer-patches.json.gz",
+      "benchmarks/studies/stdlib/sort_successors/results/stable-xeon-8573c.json",
+      "benchmarks/studies/stdlib/sort_successors/results/stable-groups.jsonl.gz"
+    ],
+    "cases": [],
+    "scope": "Sixteen original stable word/owner inputs, two link placements and two original comparison roles. The marked window includes result allocation and permutation, and the full profile preserves all 512 pairs. The matched issuer comparison retains the 94ae vector/probe API because it is absent from the shipping libraries. The separate owning stable_child study exercises the shipping stdlib.",
+    "command": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_successors/replay.py",
+        "--study",
+        "stable"
+      ]
+    },
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/sort_successors/replay.py",
+        "--study",
+        "stable"
+      ]
+    }
+  }
+]
