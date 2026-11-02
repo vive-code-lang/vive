@@ -1,0 +1,4850 @@
+{
+  "host": "vive-integrations-history-nov02-0",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "source_hosts": {
+    "fresh_full_and_frozen": "stdlib-heap-placement-clocks-linux",
+    "normal_commands": "stdlib-heap-placement-published-defaults-linux",
+    "original_allocation_and_syscall_products": "stdlib-heap-append-allocator-syscalls-linux"
+  },
+  "public_revision": "67afb6494501ab07da5f2e4e6e88e2613ac4ef64",
+  "fresh": {
+    "trim": {
+      "original-clean": {
+        "cells": 2,
+        "full_intervals": 192,
+        "calibration_children": 16,
+        "physical_children": 208,
+        "balanced_blocks": 48,
+        "ratios": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              1.0325279665808742,
+              1.0368029059743242,
+              1.0501024879547098
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "quartiles": [
+              0.3851930883928819,
+              0.3915344226860268,
+              0.3993079899300658
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "quartiles": [
+              0.35563653933892936,
+              0.3624709079453338,
+              0.37090260523367174
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              1.0782760851289908,
+              1.0876765369972965,
+              1.105280146550163
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo_high",
+            "quartiles": [
+              0.578285824405229,
+              0.5841114656089953,
+              0.5923335771456696
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive_high",
+            "quartiles": [
+              0.5549449215358426,
+              0.5612849934551891,
+              0.5689634112197978
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 373059.25459418073
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "ns_per_lifecycle": 140795.45290964778
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 360018.10834609496
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "ns_per_lifecycle": 130727.57350689128
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 219632.35667539266
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo_high",
+            "ns_per_lifecycle": 118714.64168848167
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 204279.5847513089
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive_high",
+            "ns_per_lifecycle": 113711.55170157069
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-allocator-trim-threshold-during-asymmetric-heap-append",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "20",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/trim/original-clean/children",
+          "--profile",
+          "original",
+          "--compiler",
+          "historical"
+        ],
+        "outer_wall_ns": 55764158423
+      },
+      "before-clean": {
+        "cells": 2,
+        "full_intervals": 192,
+        "calibration_children": 16,
+        "physical_children": 208,
+        "balanced_blocks": 48,
+        "ratios": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9815796482093102,
+              0.9941860882472424,
+              1.0137938196058238
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "quartiles": [
+              0.42533798958842206,
+              0.43187043862627905,
+              0.44219397666051014
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "quartiles": [
+              0.43981168580368113,
+              0.4473806393001796,
+              0.45412027365498103
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              1.0290542985700062,
+              1.0420867119722623,
+              1.0507846187010175
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo_high",
+            "quartiles": [
+              0.5683117576355252,
+              0.5842063677705576,
+              0.5916958944045445
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive_high",
+            "quartiles": [
+              0.5848822089837258,
+              0.5973099689082991,
+              0.607289671538801
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 385051.6349206349
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "ns_per_lifecycle": 166525.0396825397
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 394672.71428571426
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "ns_per_lifecycle": 176049.82539682538
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 222189.3953488372
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo_high",
+            "ns_per_lifecycle": 122792.3023255814
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 211401.81395348837
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive_high",
+            "ns_per_lifecycle": 129209.23837209302
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-allocator-trim-threshold-during-asymmetric-heap-append",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "20",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/trim/before-clean/children",
+          "--profile",
+          "all",
+          "--compiler",
+          "before"
+        ],
+        "outer_wall_ns": 3691367471
+      },
+      "after-clean": {
+        "cells": 2,
+        "full_intervals": 192,
+        "calibration_children": 16,
+        "physical_children": 208,
+        "balanced_blocks": 48,
+        "ratios": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9578425435737432,
+              0.9825089585520645,
+              1.0183710591263373
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "quartiles": [
+              0.42886101844948515,
+              0.4426785219608349,
+              0.4576898961360123
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "quartiles": [
+              0.4335080814707185,
+              0.43981001114002893,
+              0.4511826534260839
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.9981068233372167,
+              1.0174189440565795,
+              1.0361622609487537
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo_high",
+            "quartiles": [
+              0.5720446577934494,
+              0.5796041571194381,
+              0.5969872134257963
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive_high",
+            "quartiles": [
+              0.565665243881255,
+              0.5826251811644451,
+              0.5944523317304029
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 378643.3606557377
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "ns_per_lifecycle": 171127.17213114753
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 386156.3196721311
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "ns_per_lifecycle": 168246.0737704918
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 210417.67261904763
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo_high",
+            "ns_per_lifecycle": 120598.35714285714
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 207403.35119047618
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive_high",
+            "ns_per_lifecycle": 120882.26785714286
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-allocator-trim-threshold-during-asymmetric-heap-append",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "20",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/trim/after-clean/children",
+          "--profile",
+          "all",
+          "--compiler",
+          "after"
+        ],
+        "outer_wall_ns": 3533628964
+      },
+      "public-normal": {
+        "cells": 1,
+        "full_intervals": 96,
+        "calibration_children": 4,
+        "physical_children": 100,
+        "balanced_blocks": 24,
+        "ratios": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              1.000434241237551,
+              1.0199947895829884,
+              1.0462073926503335
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "quartiles": [
+              0.5549690641954097,
+              0.5730655862091552,
+              0.5822837132959968
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "quartiles": [
+              0.5334776761193639,
+              0.5523521519314014,
+              0.5651405311555738
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 406977.875
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo_high",
+            "ns_per_lifecycle": 230891.0
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 405513.125
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive_high",
+            "ns_per_lifecycle": 220878.625
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-allocator-trim-threshold-during-asymmetric-heap-append",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "20",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/trim/public-normal/children"
+        ],
+        "outer_wall_ns": 449782052
+      }
+    },
+    "backing": {
+      "original-clean": {
+        "cells": 16,
+        "full_intervals": 1536,
+        "calibration_children": 128,
+        "physical_children": 1664,
+        "balanced_blocks": 384,
+        "ratios": [
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.8657452899600826,
+              0.9512189198139597,
+              1.0655878729185388
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.8674137986601458,
+              0.9742310494851716,
+              1.0927711777171303
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.8136901948785095,
+              0.947434775615078,
+              1.0861772176042588
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9944239538211579,
+              1.0230003557010559,
+              1.165543009804394
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              1.022938933237017,
+              1.0710100016234636,
+              1.125821699967179
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.99915308613813,
+              1.071880393067242,
+              1.118295592182372
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9334275618461125,
+              1.0132255363554008,
+              1.0950441005795808
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9075808882328009,
+              1.0621653582176172,
+              1.1579815206118318
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.9702747843074071,
+              1.0708674836532808,
+              1.2094608858636215
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.8406302035178457,
+              0.896140915384784,
+              0.9383256415688392
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.7781797922835516,
+              0.8805797931185,
+              0.9961060446456318
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.8762300230951856,
+              0.9883271264550791,
+              1.046105146897009
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.8699064109635328,
+              0.963157862074546,
+              1.1104704934576106
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.895888372819266,
+              1.04653860893631,
+              1.175970498116708
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.8874053180120526,
+              1.0188588268690646,
+              1.1897189572487186
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9377822257576182,
+              1.0076887176079872,
+              1.066695689675678
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.9478204886630919,
+              1.0142174491504208,
+              1.0799347045432102
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9498592598433306,
+              0.9962448164954176,
+              1.0808427141519992
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.7809885685230117,
+              0.9438282507886072,
+              1.0651058177432793
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.7729411388173089,
+              0.9126891293199816,
+              1.0141350164922813
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.8486852782463734,
+              0.9868649441883697,
+              1.1833328208359104
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.6307569625174968,
+              0.6960257040957343,
+              0.7962626795328193
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.5842095634575465,
+              0.6914922749189811,
+              0.7659691821472228
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.8798759951244368,
+              0.9910015832315882,
+              1.1776425610784333
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.854170583714026,
+              0.9585092619547715,
+              1.066091928606419
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.973228130144895,
+              1.0426577821887928,
+              1.0903675491783025
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.8936891390235634,
+              0.9527032952989537,
+              1.0370939400944525
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9491879122951027,
+              0.9937396029730059,
+              1.0574362006957536
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.9837643752531913,
+              1.0401881256636833,
+              1.2433373106240042
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9317317740413469,
+              1.0024398908962766,
+              1.1810813164140899
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9193257288493176,
+              1.000806467990805,
+              1.0882595583932204
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9015831408471887,
+              1.055675285040604,
+              1.1371219260686363
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.946660372568834,
+              1.0227157269357172,
+              1.0935557435351142
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.6023726870841146,
+              0.6375926855900428,
+              0.7179026187099234
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.5936416101147328,
+              0.6382269600499216,
+              0.7575074062578048
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.953434230308549,
+              1.0270964629395285,
+              1.2321601036328786
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9730733049403664,
+              1.047291985121229,
+              1.0976072862524233
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.9582067188698933,
+              1.067459995051259,
+              1.1731378059396118
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              1.0191873060168941,
+              1.0554537796655055,
+              1.1541994821177028
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.8465664371564245,
+              0.9663960739780628,
+              1.032723921757934
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.34402703309201865,
+              0.37113696656887746,
+              0.4240661240713194
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.3567598637995801,
+              0.37873899632867336,
+              0.41459458586312625
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9681282961148755,
+              1.04459919144919,
+              1.0895538732130927
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9495807016165929,
+              1.0115435447440055,
+              1.0593595518825485
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.957939105703443,
+              1.0369764941231936,
+              1.141702290726788
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.5439328821417608,
+              0.7381976872432054,
+              0.7727260097035277
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.5974248059910476,
+              0.726243042468611,
+              0.758628550312596
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.9131018485007816,
+              1.0480882570440953,
+              1.1103451506018307
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 267701.2843137255
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 277797.71078431373
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 252196.27634803922
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 272720.9111519608
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 207018.10331452749
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 225355.84238363893
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 235300.73554301832
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 210099.42524682652
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 254340.30577531643
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 261232.51938291139
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 267547.1056170886
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 260201.38686708861
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 277433.0083251714
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 289438.2874632713
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 303664.38246816845
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 300709.24632713024
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 5413944.967213115
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 5413405.967213115
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 5752975.040983606
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 5683398.368852459
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 4170686.2297297297
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 4350033.256756756
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 4332514.77027027
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 4437129.1959459465
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 4004243.708333333
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 3885522.333333333
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 4948211.159722222
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 4418010.590277778
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 4751620.950819672
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 5049429.098360656
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 6834009.2950819675
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 7035253.139344262
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 21364.53068668234
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 23414.81826128896
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 20227.131126786036
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 22782.405046120457
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 12191.440382492254
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 12378.635813241213
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 12376.02859788454
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 11933.147405534386
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 11293.54209399804
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 9562.77450280924
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 10901.537620024377
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 11996.175614613989
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 18816.29498191682
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 17799.47478400643
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 27623.124799075747
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 28931.60051235684
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 962473.0828488371
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 991496.2529069767
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 1065562.6453488371
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 834172.1351744186
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 603965.0658181817
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 253487.14072727272
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 267716.02909090905
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 680123.0167272727
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 217934.55595084088
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 223259.6532988357
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 214718.24191461835
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 220569.7787839586
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 627793.7506329115
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 668463.1113924051
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 956745.3037974683
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 897608.4037974684
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-heap-append-backing-placement-and-geometric-reserve",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "84",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/backing/original-clean/children",
+          "--profile",
+          "original",
+          "--compiler",
+          "historical"
+        ],
+        "outer_wall_ns": 674325937458
+      },
+      "before-clean": {
+        "cells": 16,
+        "full_intervals": 1536,
+        "calibration_children": 128,
+        "physical_children": 1664,
+        "balanced_blocks": 384,
+        "ratios": [
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9786557288202843,
+              0.9954278218864154,
+              1.0153129009932584
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.949701145647464,
+              0.9968280810955468,
+              1.0121478830229613
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9318868556470019,
+              0.9895818890807484,
+              1.0160736551810168
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9827420915747631,
+              0.9994263102912426,
+              1.014092603574804
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              1.039218724829536,
+              1.051151619656197,
+              1.1094096642231142
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              1.0214250589403737,
+              1.0421340189790023,
+              1.0811801271460069
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9550097179658318,
+              0.9853371049577777,
+              1.0013286567964552
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9861986676102142,
+              1.0212542116940808,
+              1.0405583260541629
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.9906694807127259,
+              1.0167104596840502,
+              1.045847110698759
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.8756935581372679,
+              0.900111586549776,
+              0.9655453252673036
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.8649938927428572,
+              0.9467249795270873,
+              0.9734807745584813
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.9925376638349401,
+              0.9994422354355341,
+              1.0937962259663916
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9802425693053878,
+              1.0021118192078136,
+              1.0249272319369498
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.9946519360464859,
+              1.0015155598766885,
+              1.0208270652087612
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9742264167111291,
+              0.9983403522176584,
+              1.0099060073041186
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9880399067385861,
+              1.0030797170815107,
+              1.0218754986023024
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.9851557772970483,
+              1.0089705692956592,
+              1.0646768071342132
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9749009546368819,
+              1.0034387235607527,
+              1.016213411559951
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9642147893778105,
+              1.007156975724304,
+              1.0257899044131265
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9799614186133507,
+              0.9968812172024155,
+              1.0253934988676294
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.996864587058935,
+              1.020602238055457,
+              1.059655638548754
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.5540723701792886,
+              0.6285570217722045,
+              0.8940691467526882
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.5542172992104473,
+              0.747262055259465,
+              0.8828756383701253
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.9034523560437318,
+              0.99446708671639,
+              1.0206119925030288
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9449413528120714,
+              0.9904172937306328,
+              1.0202105776361954
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.9762826953196704,
+              0.993983374995108,
+              1.011875937273701
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9119023813391396,
+              0.9901201537065926,
+              1.008606659591325
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.985924881528891,
+              0.997582902845903,
+              1.0167939741130865
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.9792861193661465,
+              0.9957812064575843,
+              1.0031173068211474
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9442512591746257,
+              0.9930271842110907,
+              1.0003376232217094
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9354307638517565,
+              0.9960036363558809,
+              1.0085436568330017
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9517674165167249,
+              1.0003245770091986,
+              1.0227200005768453
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.9681024975568143,
+              1.0010871838979694,
+              1.0076740251588272
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.24730178144266754,
+              0.33305725488509474,
+              0.8650637522980208
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.24269604096322442,
+              0.4973562375354367,
+              0.8576967726187816
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.8972583574922882,
+              0.9937923918161105,
+              1.0123132212857011
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9984344230515224,
+              1.0050768817327906,
+              1.0137286968364279
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.9201121888745962,
+              0.9659086415611269,
+              1.0040390063694558
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9600820811167865,
+              0.9804672788594729,
+              0.9931297917240853
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9906161482542151,
+              1.0109814253789629,
+              1.065523755117041
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.1463063840908145,
+              0.44440317544651686,
+              0.4660417037283575
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.15432687168364673,
+              0.462603559799712,
+              0.478178409660596
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9922033316241297,
+              0.9997996089025439,
+              1.0196286378895671
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9457641633111555,
+              0.9913814972497521,
+              1.0000848327418177
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.9500343193145463,
+              0.9878299430193871,
+              1.0091888178005448
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.19545617883916921,
+              0.6714639503965919,
+              0.7094514278672543
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.19796491576746666,
+              0.6868027421943292,
+              0.7117414620916998
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.970593533672644,
+              0.9916007199150492,
+              1.042714559920899
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 140413.4418604651
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 141425.37209302327
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 139683.5581395349
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 141656.76744186046
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 126319.76744186046
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 133979.22093023255
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 131757.63953488372
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 126899.33720930232
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 241307.90131578947
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 245533.3355263158
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 348017.73026315786
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 240825.1644736842
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 136975.0974025974
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 190948.31818181818
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 413204.6558441558
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 249462.40909090906
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 9397968.75
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 9341152.0
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 9317733.5
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 9302767.75
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 7195213.375
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 4253257.5
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 2818880.625
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 4703569.375
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 2738813.625
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 5055752.125
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 7398307.375
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 2733307.625
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 8936239.375
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 8851199.25
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 10193335.5
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 10190181.875
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 12236.865070093458
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 21729.057827102803
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 12612.203855140187
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 32742.27511682243
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 15082.912411347517
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 7463.7042553191495
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 7489.730141843971
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 7669.168085106383
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 6330.433940105696
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 8680.250146799764
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 11308.730182031708
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 6474.718438050499
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 10625.115698267073
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 22525.860856269115
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 39532.59582059123
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 39538.76962283385
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 612271.0555555555
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 890009.1388888889
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 1560616.75
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 611456.5
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 671430.7592592593
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 178495.74074074073
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 180530.77777777778
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 404960.6296296296
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 136729.70253164557
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 129531.81012658228
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 227892.99367088606
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 133529.57594936708
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 367798.8611111111
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 364413.02777777775
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 1580740.277777778
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 562894.3611111111
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-heap-append-backing-placement-and-geometric-reserve",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "84",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/backing/before-clean/children",
+          "--profile",
+          "all",
+          "--compiler",
+          "before"
+        ],
+        "outer_wall_ns": 93224932847
+      },
+      "after-clean": {
+        "cells": 16,
+        "full_intervals": 1536,
+        "calibration_children": 128,
+        "physical_children": 1664,
+        "balanced_blocks": 384,
+        "ratios": [
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.971569096470134,
+              0.9885091937788195,
+              1.0018832553880817
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.9854484075882551,
+              1.0021852379974316,
+              1.0163734873436783
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9700652102958236,
+              0.9944375083295371,
+              1.0189787673209678
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.992737875808588,
+              1.0009397249117513,
+              1.011524003954985
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              1.0250870164833787,
+              1.0359229692131107,
+              1.0440010071145323
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              1.0237736897440581,
+              1.0352323826918477,
+              1.051117433994014
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9841614205872227,
+              1.0066383464745114,
+              1.03107269160098
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              1.017507682525133,
+              1.0334731178749177,
+              1.0462871167382062
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              1.0158939949919141,
+              1.0250219977081914,
+              1.0479113238087743
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.8680093704220904,
+              0.8824267559174765,
+              0.8918096058105407
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.865988428196721,
+              0.8848039126517252,
+              0.8936642228672074
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.9884499485404403,
+              1.009944096816044,
+              1.02697790213536
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9709586759921061,
+              1.0045918710642283,
+              1.037631758049756
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.9878427048834004,
+              1.0059453237619147,
+              1.023542822677976
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9924118897778927,
+              1.0151212712229143,
+              1.0338354679555886
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9888911766385563,
+              1.0085807188729201,
+              1.0191681028997315
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.9790520775015574,
+              1.0017288670549733,
+              1.0340272772049095
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9805591814426857,
+              0.9997944609497811,
+              1.017945883366139
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.983299035593804,
+              0.9995170594686409,
+              1.0277419364074094
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9949580326448237,
+              1.0043138753804461,
+              1.0136107754164536
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.9873142437315457,
+              1.0051569387749915,
+              1.0190443134237175
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.6507211993513864,
+              0.756645418863795,
+              0.796604472071187
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.7103544709249009,
+              0.7566442107761226,
+              0.8930615026629527
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.9928216100754126,
+              1.0033564929145085,
+              1.029076774579563
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9600907235011155,
+              1.0006933423764117,
+              1.0175801968941942
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.9817403459419154,
+              1.0107588553527653,
+              1.0499222835307247
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9765498967397047,
+              0.9991974571671778,
+              1.048885415024713
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9812090796699304,
+              0.9954890315809205,
+              1.0255789591337776
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.9744475308021925,
+              1.0035737188109166,
+              1.0394973206451184
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9819469785975393,
+              1.003302541310068,
+              1.0152037365683984
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.955771287255121,
+              0.9946598267395851,
+              1.0166104146874133
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9667699040798994,
+              0.9978745770255473,
+              1.0209058223298086
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.950745722307822,
+              0.9946577408259312,
+              1.027652445862186
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.2711825699914551,
+              0.6005256928979962,
+              0.6329099714464166
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.27677200891436604,
+              0.6062047774304511,
+              0.6383395361200747
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.8909130714529244,
+              0.9971618556063091,
+              1.0175048718145807
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "quartiles": [
+              0.9577136915848954,
+              1.0037319663491955,
+              1.0192624739131635
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "quartiles": [
+              0.937368153332087,
+              0.955626481743368,
+              0.96571169752138
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "quartiles": [
+              0.9337562547593236,
+              0.9474161426524276,
+              0.960751279323543
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9800747741696089,
+              0.9992560627932299,
+              1.0125593257330596
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.45762637464203126,
+              0.4641623505701269,
+              0.47139254509522943
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.4611357415616211,
+              0.4656442195932951,
+              0.473201647977292
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "quartiles": [
+              0.9840400905400035,
+              1.0033207194816245,
+              1.0301546548537397
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "quartiles": [
+              0.9663171890902958,
+              0.9830674489504356,
+              1.011647362086431
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "quartiles": [
+              0.9646505842022142,
+              0.9822323394205332,
+              1.0196446990191208
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.6939058239692615,
+              0.7071449145959467,
+              0.7191521516998342
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.6889912336339594,
+              0.6988702903913246,
+              0.7059266731966892
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.9716802529503829,
+              0.9842429837409066,
+              0.9941697109270149
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 138579.89285714284
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 140418.2738095238
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 139563.80952380953
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 139348.20238095237
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 123196.72340425532
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 128367.77659574468
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 127804.78723404255
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 123922.19148936169
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 125491.0652173913
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 128789.29347826086
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 128578.98913043478
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 125203.77173913043
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 127352.40217391305
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 127151.40217391304
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 145279.41304347827
+          },
+          {
+            "case": "append_owners",
+            "n": 4096,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 144930.72826086957
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 3463196.5
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 3492846.833333333
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 3487021.3333333335
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 3460140.8333333335
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 2674230.75
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 2678561.375
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 2641527.875
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 2659908.625
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 2730146.1
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 2600677.1
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 2634258.0
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 2573714.5999999996
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 2953749.0
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 2952975.5
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 7417449.375
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 4990679.75
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 11420.72621681416
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 11631.834623893807
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 11466.080199115044
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 11537.014933628318
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 7050.976041666667
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 7155.954166666666
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 7025.524652777778
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 7030.383680555556
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 5860.256104486088
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 5907.338160136286
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 5833.1087450312325
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 5925.371379897785
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 9402.43514851485
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 9587.597524752475
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 15013.576732673268
+          },
+          {
+            "case": "append_words",
+            "n": 4096,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 15630.020297029703
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "adopt",
+            "ns_per_lifecycle": 561439.0
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "both",
+            "ns_per_lifecycle": 535168.2222222222
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "geo",
+            "ns_per_lifecycle": 534258.1388888889
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 0,
+            "arm": "vive",
+            "ns_per_lifecycle": 563480.2222222222
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 378156.68518518517
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 175614.35185185185
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 176560.72222222222
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 378917.35185185185
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "adopt",
+            "ns_per_lifecycle": 120581.5172413793
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "both",
+            "ns_per_lifecycle": 118297.4367816092
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "geo",
+            "ns_per_lifecycle": 117262.5172413793
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 2,
+            "arm": "vive",
+            "ns_per_lifecycle": 121818.0804597701
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 364839.47222222225
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 362768.52777777775
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 511921.44444444444
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 518936.44444444444
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-heap-append-backing-placement-and-geometric-reserve",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "84",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/backing/after-clean/children",
+          "--profile",
+          "all",
+          "--compiler",
+          "after"
+        ],
+        "outer_wall_ns": 54294156651
+      },
+      "public-normal": {
+        "cells": 2,
+        "full_intervals": 192,
+        "calibration_children": 8,
+        "physical_children": 200,
+        "balanced_blocks": 48,
+        "ratios": [
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "quartiles": [
+              0.7227192698210222,
+              0.7490641034017914,
+              0.770331371480765
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "quartiles": [
+              0.7219953770036964,
+              0.7445025864767487,
+              0.7698574747957476
+            ]
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "quartiles": [
+              0.9685517858445384,
+              0.9953956075696464,
+              1.029950896299074
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "quartiles": [
+              0.9714667123979815,
+              0.9970370379060738,
+              1.013564110830079
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "quartiles": [
+              0.9890622616104945,
+              0.999521206514201,
+              1.0114405858225972
+            ]
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "quartiles": [
+              0.9763670842325549,
+              0.9959285476062985,
+              1.014657533394897
+            ]
+          }
+        ],
+        "arm_medians": [
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "adopt",
+            "ns_per_lifecycle": 3073741.0
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "both",
+            "ns_per_lifecycle": 3087046.5
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "geo",
+            "ns_per_lifecycle": 4131606.0
+          },
+          {
+            "case": "append_owners",
+            "n": 65536,
+            "mode": 3,
+            "arm": "vive",
+            "ns_per_lifecycle": 4107550.5
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "adopt",
+            "ns_per_lifecycle": 325969.0
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "both",
+            "ns_per_lifecycle": 325173.5
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "geo",
+            "ns_per_lifecycle": 326743.5
+          },
+          {
+            "case": "append_words",
+            "n": 65536,
+            "mode": 1,
+            "arm": "vive",
+            "ns_per_lifecycle": 326397.0
+          }
+        ],
+        "argv": [
+          "./benchmarks/bench",
+          "study",
+          "queues-heap-append-backing-placement-and-geometric-reserve",
+          "--",
+          "--repo",
+          "/tmp/vive-public-native-suite-final-1317/suite",
+          "--cache",
+          "/tmp/vive-heap-append-1447/cache",
+          "--cpu",
+          "20",
+          "--artifacts",
+          "/tmp/vive-heap-placement-clocks-1649/receipts/backing/public-normal/children"
+        ],
+        "outer_wall_ns": 918283755
+      }
+    }
+  },
+  "original": {
+    "trim": {
+      "cells": 2,
+      "full_intervals": 192,
+      "calibration_children": 16,
+      "physical_children": 208,
+      "balanced_blocks": 48,
+      "ratios": [
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo",
+          "quartiles": [
+            1.0195219033528078,
+            1.0409183372599178,
+            1.060199374741507
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo_high",
+          "quartiles": [
+            0.3817163862415648,
+            0.391332740448807,
+            0.4000830237781906
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "vive_high",
+          "quartiles": [
+            0.3504779206168927,
+            0.36203974325572047,
+            0.36847204192817506
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo",
+          "quartiles": [
+            1.0548086726234396,
+            1.0666474168399607,
+            1.083496421857658
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo_high",
+          "quartiles": [
+            0.5613805690520484,
+            0.5763148544645993,
+            0.5887692831248801
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "vive_high",
+          "quartiles": [
+            0.5507166792140521,
+            0.5623521970722467,
+            0.5707180463468204
+          ]
+        }
+      ],
+      "arm_medians": [
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo",
+          "ns_per_lifecycle": 394806.23879966186
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo_high",
+          "ns_per_lifecycle": 147299.34784446325
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "vive",
+          "ns_per_lifecycle": 382817.7134404058
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "vive_high",
+          "ns_per_lifecycle": 136275.5147928994
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo",
+          "ns_per_lifecycle": 230328.14652777778
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo_high",
+          "ns_per_lifecycle": 124423.46701388889
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "vive",
+          "ns_per_lifecycle": 216572.32291666666
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "vive_high",
+          "ns_per_lifecycle": 120819.2982638889
+        }
+      ],
+      "original_ratio_fields": 18
+    },
+    "backing": {
+      "cells": 16,
+      "full_intervals": 1536,
+      "calibration_children": 128,
+      "physical_children": 1664,
+      "balanced_blocks": 384,
+      "ratios": [
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 0,
+          "arm": "adopt",
+          "quartiles": [
+            0.9893130821794496,
+            1.00124063876955,
+            1.0221670298365446
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 0,
+          "arm": "both",
+          "quartiles": [
+            0.978616845336542,
+            1.0048918060714935,
+            1.0297026335669999
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 0,
+          "arm": "geo",
+          "quartiles": [
+            0.9867480993696748,
+            1.0024461341451105,
+            1.0177337440692913
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 1,
+          "arm": "adopt",
+          "quartiles": [
+            0.96297602427448,
+            0.9926160282549742,
+            1.0099567630479316
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 1,
+          "arm": "both",
+          "quartiles": [
+            1.0024172609400837,
+            1.0190053422942906,
+            1.0361443393511376
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 1,
+          "arm": "geo",
+          "quartiles": [
+            0.9836424739152129,
+            1.0177000861544743,
+            1.0373492537776428
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 2,
+          "arm": "adopt",
+          "quartiles": [
+            0.9830247601540402,
+            1.005374728152633,
+            1.0121471233637485
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 2,
+          "arm": "both",
+          "quartiles": [
+            1.0017543616401645,
+            1.0120769268387928,
+            1.0401581861653657
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 2,
+          "arm": "geo",
+          "quartiles": [
+            1.0039864471917521,
+            1.027080044087278,
+            1.0396450599740175
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 3,
+          "arm": "adopt",
+          "quartiles": [
+            0.8747086257905191,
+            0.8819200259356994,
+            0.9049519569874467
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 3,
+          "arm": "both",
+          "quartiles": [
+            0.8790932004310925,
+            0.8914931075784948,
+            0.9185135386410856
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 3,
+          "arm": "geo",
+          "quartiles": [
+            0.9829609257176772,
+            0.9991348266025097,
+            1.0229750647557991
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 0,
+          "arm": "adopt",
+          "quartiles": [
+            0.9853843862385668,
+            1.010567078733235,
+            1.02503885931179
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 0,
+          "arm": "both",
+          "quartiles": [
+            0.9887502420926807,
+            1.001207484813126,
+            1.0209078237254963
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 0,
+          "arm": "geo",
+          "quartiles": [
+            0.9802936657330744,
+            1.000919590997781,
+            1.0178774204006902
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 1,
+          "arm": "adopt",
+          "quartiles": [
+            0.9919917237208719,
+            1.0074512851687543,
+            1.033445255308034
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 1,
+          "arm": "both",
+          "quartiles": [
+            0.9721131495998333,
+            0.9968716570891505,
+            1.0385857488715255
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo",
+          "quartiles": [
+            0.983547881490743,
+            1.0010600926608428,
+            1.020135333223157
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 2,
+          "arm": "adopt",
+          "quartiles": [
+            0.9764451657393419,
+            0.9946704038773724,
+            1.0246343376594715
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 2,
+          "arm": "both",
+          "quartiles": [
+            0.9708231519775007,
+            0.994618048409424,
+            1.0106692379001037
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo",
+          "quartiles": [
+            0.971305938280489,
+            0.9859628616348178,
+            1.0108919316984053
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 3,
+          "arm": "adopt",
+          "quartiles": [
+            0.701402528655558,
+            0.7230074150276165,
+            0.740236953581054
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 3,
+          "arm": "both",
+          "quartiles": [
+            0.6946578038548158,
+            0.7094651495557343,
+            0.7306331966595536
+          ]
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 3,
+          "arm": "geo",
+          "quartiles": [
+            0.9743739848375097,
+            0.9967261590127321,
+            1.033432831246588
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 0,
+          "arm": "adopt",
+          "quartiles": [
+            0.9498469781316138,
+            0.9837907730119098,
+            0.9970181165120982
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 0,
+          "arm": "both",
+          "quartiles": [
+            0.9964069658645517,
+            1.030416794557952,
+            1.0531520087073862
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 0,
+          "arm": "geo",
+          "quartiles": [
+            0.9819515565943913,
+            0.995568363302392,
+            1.016299175367963
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 1,
+          "arm": "adopt",
+          "quartiles": [
+            0.9520210151983441,
+            0.9821326527525001,
+            0.9993563235352368
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 1,
+          "arm": "both",
+          "quartiles": [
+            0.96601068479104,
+            0.9957801671305109,
+            1.011287488608837
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 1,
+          "arm": "geo",
+          "quartiles": [
+            0.9778934255561986,
+            0.9896384803357354,
+            1.0176347030212116
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 2,
+          "arm": "adopt",
+          "quartiles": [
+            0.9884408317447505,
+            1.0124758972177448,
+            1.0309396334698413
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 2,
+          "arm": "both",
+          "quartiles": [
+            0.9945755652398288,
+            1.009897525614265,
+            1.0211609374397377
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 2,
+          "arm": "geo",
+          "quartiles": [
+            0.9796008905795743,
+            1.0089338735474787,
+            1.0283390259675886
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 3,
+          "arm": "adopt",
+          "quartiles": [
+            0.6165234519310914,
+            0.6278279993481648,
+            0.641461750676468
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 3,
+          "arm": "both",
+          "quartiles": [
+            0.6219976674353279,
+            0.6346689964255645,
+            0.6463780316056832
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 3,
+          "arm": "geo",
+          "quartiles": [
+            0.9764932678489466,
+            0.9982092990328298,
+            1.0123418780534916
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 0,
+          "arm": "adopt",
+          "quartiles": [
+            1.033347328595005,
+            1.0630221118514642,
+            1.076811723186898
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 0,
+          "arm": "both",
+          "quartiles": [
+            1.0257909262072906,
+            1.0456184436146039,
+            1.0546535178063998
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 0,
+          "arm": "geo",
+          "quartiles": [
+            1.038808276977296,
+            1.06511623446441,
+            1.0864238228333172
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "adopt",
+          "quartiles": [
+            1.0102058087902446,
+            1.0204106952665615,
+            1.0446945185047611
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "both",
+          "quartiles": [
+            0.3720214128571178,
+            0.37630957240785423,
+            0.38787050862389516
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo",
+          "quartiles": [
+            0.3864779136037671,
+            0.3948507616337754,
+            0.4012734291751231
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "adopt",
+          "quartiles": [
+            0.9853387822780478,
+            1.0169515134327431,
+            1.0360928917344059
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "both",
+          "quartiles": [
+            0.9855176053805466,
+            1.000971195346007,
+            1.0154803540226336
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo",
+          "quartiles": [
+            0.9870365109716135,
+            1.0118717121303944,
+            1.023921925014337
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 3,
+          "arm": "adopt",
+          "quartiles": [
+            0.7366031794079357,
+            0.7501557802908008,
+            0.7597023562230671
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 3,
+          "arm": "both",
+          "quartiles": [
+            0.724548543095223,
+            0.7527675790686155,
+            0.7683265382960148
+          ]
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 3,
+          "arm": "geo",
+          "quartiles": [
+            1.0824505445157258,
+            1.098640160033502,
+            1.1209835433746758
+          ]
+        }
+      ],
+      "arm_medians": [
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 0,
+          "arm": "adopt",
+          "ns_per_lifecycle": 165118.13077593723
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 0,
+          "arm": "both",
+          "ns_per_lifecycle": 163603.27855274628
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 0,
+          "arm": "geo",
+          "ns_per_lifecycle": 162130.96817785528
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 0,
+          "arm": "vive",
+          "ns_per_lifecycle": 163502.6652136007
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 1,
+          "arm": "adopt",
+          "ns_per_lifecycle": 135551.65555555554
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 1,
+          "arm": "both",
+          "ns_per_lifecycle": 140813.91187739465
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 1,
+          "arm": "geo",
+          "ns_per_lifecycle": 141173.8356321839
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 1,
+          "arm": "vive",
+          "ns_per_lifecycle": 137832.97777777776
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 2,
+          "arm": "adopt",
+          "ns_per_lifecycle": 140188.06310319228
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 2,
+          "arm": "both",
+          "ns_per_lifecycle": 144297.80772086116
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 2,
+          "arm": "geo",
+          "ns_per_lifecycle": 144792.4190794358
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 2,
+          "arm": "vive",
+          "ns_per_lifecycle": 139462.16035634745
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 3,
+          "arm": "adopt",
+          "ns_per_lifecycle": 141586.96617161715
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 3,
+          "arm": "both",
+          "ns_per_lifecycle": 143279.62995049503
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 3,
+          "arm": "geo",
+          "ns_per_lifecycle": 161818.06559405942
+        },
+        {
+          "case": "append_owners",
+          "n": 4096,
+          "mode": 3,
+          "arm": "vive",
+          "ns_per_lifecycle": 160191.28094059404
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 0,
+          "arm": "adopt",
+          "ns_per_lifecycle": 3201714.6052631577
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 0,
+          "arm": "both",
+          "ns_per_lifecycle": 3198981.736842105
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 0,
+          "arm": "geo",
+          "ns_per_lifecycle": 3181748.9298245613
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 0,
+          "arm": "vive",
+          "ns_per_lifecycle": 3170408.6315789474
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 1,
+          "arm": "adopt",
+          "ns_per_lifecycle": 2592590.0428571426
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 1,
+          "arm": "both",
+          "ns_per_lifecycle": 2559355.9857142856
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo",
+          "ns_per_lifecycle": 2535186.435714286
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 1,
+          "arm": "vive",
+          "ns_per_lifecycle": 2523680.9000000004
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 2,
+          "arm": "adopt",
+          "ns_per_lifecycle": 2588411.090277778
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 2,
+          "arm": "both",
+          "ns_per_lifecycle": 2590250.743055556
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo",
+          "ns_per_lifecycle": 2577599.361111111
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 2,
+          "arm": "vive",
+          "ns_per_lifecycle": 2595796.826388889
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 3,
+          "arm": "adopt",
+          "ns_per_lifecycle": 2673299.904761905
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 3,
+          "arm": "both",
+          "ns_per_lifecycle": 2659543.015873016
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 3,
+          "arm": "geo",
+          "ns_per_lifecycle": 3772562.333333333
+        },
+        {
+          "case": "append_owners",
+          "n": 65536,
+          "mode": 3,
+          "arm": "vive",
+          "ns_per_lifecycle": 3731292.4126984123
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 0,
+          "arm": "adopt",
+          "ns_per_lifecycle": 11952.19618091853
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 0,
+          "arm": "both",
+          "ns_per_lifecycle": 12528.58171301136
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 0,
+          "arm": "geo",
+          "ns_per_lifecycle": 12145.61046065928
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 0,
+          "arm": "vive",
+          "ns_per_lifecycle": 12180.135793435082
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 1,
+          "arm": "adopt",
+          "ns_per_lifecycle": 7216.709121663952
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 1,
+          "arm": "both",
+          "ns_per_lifecycle": 7231.448231215804
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 1,
+          "arm": "geo",
+          "ns_per_lifecycle": 7299.95434991438
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 1,
+          "arm": "vive",
+          "ns_per_lifecycle": 7381.952574865305
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 2,
+          "arm": "adopt",
+          "ns_per_lifecycle": 6144.147287533676
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 2,
+          "arm": "both",
+          "ns_per_lifecycle": 6100.649706098457
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 2,
+          "arm": "geo",
+          "ns_per_lifecycle": 6131.135745775166
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 2,
+          "arm": "vive",
+          "ns_per_lifecycle": 6061.463966446241
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 3,
+          "arm": "adopt",
+          "ns_per_lifecycle": 10091.712879457707
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 3,
+          "arm": "both",
+          "ns_per_lifecycle": 10090.217064544651
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 3,
+          "arm": "geo",
+          "ns_per_lifecycle": 15819.390539345713
+        },
+        {
+          "case": "append_words",
+          "n": 4096,
+          "mode": 3,
+          "arm": "vive",
+          "ns_per_lifecycle": 15945.440937223695
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 0,
+          "arm": "adopt",
+          "ns_per_lifecycle": 566289.5504731861
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 0,
+          "arm": "both",
+          "ns_per_lifecycle": 557280.7492113565
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 0,
+          "arm": "geo",
+          "ns_per_lifecycle": 573447.9116719243
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 0,
+          "arm": "vive",
+          "ns_per_lifecycle": 541734.0835962145
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "adopt",
+          "ns_per_lifecycle": 372543.55407586764
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "both",
+          "ns_per_lifecycle": 137625.78652138822
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "geo",
+          "ns_per_lifecycle": 144634.7066182405
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 1,
+          "arm": "vive",
+          "ns_per_lifecycle": 362449.6953188055
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "adopt",
+          "ns_per_lifecycle": 120001.14646814404
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "both",
+          "ns_per_lifecycle": 117325.80263157895
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "geo",
+          "ns_per_lifecycle": 119388.56648199446
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 2,
+          "arm": "vive",
+          "ns_per_lifecycle": 118001.0796398892
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 3,
+          "arm": "adopt",
+          "ns_per_lifecycle": 369026.483014862
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 3,
+          "arm": "both",
+          "ns_per_lifecycle": 368874.69745222933
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 3,
+          "arm": "geo",
+          "ns_per_lifecycle": 533231.422505308
+        },
+        {
+          "case": "append_words",
+          "n": 65536,
+          "mode": 3,
+          "arm": "vive",
+          "ns_per_lifecycle": 492267.5658174098
+        }
+      ],
+      "original_ratio_fields": 144
+    }
+  },
+  "contention": "The initial source clocks on 82/84/86 overlapped four unrelated issuer builds. The source-host archive preserves their partial and bounded trials separately. The tables below use clean complete schedules on 20/21 and 84/85."
+}
