@@ -1,0 +1,56 @@
+[
+  {
+    "id": "ffmpeg-port-huffman-lengths",
+    "source": "ebf14b62e256f90189ccb181a09a9480941f70b7:ports/ffmpeg/huffyuv/native-fixes.patch",
+    "title": "Native adaptive FFVHuff Huffman length generation",
+    "metrics": [
+      "native_length_fraction",
+      "native_length_calls",
+      "callback_ns_per_frame",
+      "nested_over_whole",
+      "complete_packet_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/history.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/study.json",
+      "workdir:2026-10-29/ffmpeg-port-f89-ffmpeg-port/r58/issue-handoff/port-checkpoints.md"
+    ],
+    "cases": [],
+    "scope": "Three balanced whole-callback and nested-region pairs over twelve original 352\u00d7288 frames. The full run uses seven pairs per upstream source. Each encode checks every packet and frame CRC. Historical matched C and Vive frame drivers both called the native FFmpeg length generator.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/profile.py",
+        "frame"
+      ]
+    }
+  },
+  {
+    "id": "ffmpeg-huffman-planner",
+    "source": "34f7462a8b731617df93b7176b4d419c9c9dcc27:ports/ffmpeg/huffman_lengths/lengths.vive",
+    "title": "Standalone checked Huffman planner on captured FFVHuff frequency tables",
+    "metrics": [
+      "matched_tables",
+      "matched_symbol_lengths",
+      "captured_input_and_output_bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/history.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/qualification.json",
+      "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/study.json",
+      "workdir:2026-10-29/ffmpeg-port-f89-ffmpeg-port/r58/issue-handoff/port-checkpoints.md"
+    ],
+    "cases": [],
+    "scope": "A new differential qualification of the original unregistered checked candidate. Each input is the actual full frequency table at a native encoder callback. Every emitted symbol length is compared with native FFmpeg.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/reservation_products/video/huffman-lengths/profile.py",
+        "planner"
+      ]
+    }
+  }
+]
