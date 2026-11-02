@@ -1,0 +1,20 @@
+import storage
+private record Sparse cells:slots<Branch>
+private record Branch marker:owner sparse:Sparse dense:buffer<Branch> cursor:compact<Branch>
+proc mixed in value:word out?:word ok = out err =
+  locals node:Branch marker:owner sparse:Sparse slots:slots<Branch> dense:buffer<Branch> buf:buffer<Branch> cursor:compact<Branch>
+  owner.from marker value ?
+  slots.init slots 0 else noSlots
+  pack sparse slots
+  buffer.init dense 0 else noDense
+  buffer.init buf 0 else noBuf
+  compact.open cursor buf
+  pack node marker sparse dense cursor
+  drop node
+  set out value
+  return ok
+noBuf: drop dense
+noDense: drop sparse
+noSlots: drop marker
+  return err
+end

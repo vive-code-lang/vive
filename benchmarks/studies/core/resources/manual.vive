@@ -1,0 +1,32 @@
+import storage
+private record Link value:word children:slots<Link>
+proc chain_drop in depth:word out?:word ok = out err =
+  locals tree:Link children:slots<Link> value:word remaining:word
+  slots.init children 0 ?
+  set value 0
+  pack tree value children
+  set remaining depth
+again:
+  eq remaining 0 -> dispose extend
+extend:
+  slots.init children 1 else denied
+  slots.put children 0 tree else unused
+  set value remaining
+  pack tree value children
+  sub remaining remaining 1
+  jump again
+dispose:
+  unpack tree value children
+  slots.take children 0 tree else drained
+  drop children
+  jump dispose
+drained:
+  drop children
+  set out depth
+  return ok
+unused:
+  drop children
+denied:
+  drop tree
+  return err
+end

@@ -1,5 +1,41 @@
 [
   {
+    "id": "core-recursive-disposal",
+    "source": "d9cffebdd:core/Vive/Values/CLayout/Recursive.lean",
+    "title": "Recursive owning-resource disposal on a bounded pthread stack",
+    "metrics": [
+      "observable allocations and releases",
+      "returned depth",
+      "marker and release order",
+      "bounded-stack child status",
+      "compiled object and section bytes",
+      "compiler static stack-usage report"
+    ],
+    "evidence": [
+      "benchmarks/studies/core/resources/deep.vive",
+      "benchmarks/studies/core/resources/mixed.vive",
+      "benchmarks/studies/core/resources/manual.vive",
+      "benchmarks/studies/core/resources/dispose.py",
+      "benchmarks/studies/core/resources/README.md"
+    ],
+    "cases": [],
+    "scope": "Build the actual historical slot chain, manual iterative control, and mixed slot/buffer/compaction trees with the selected compiler. Compare the complete twelve-tree ordered release trace, run chains of depth 8,192 on real 128 KiB worker stacks, and count allocations and releases. --full retains depth 262,144 and both original object optimization profiles.",
+    "requires": [
+      "Linux",
+      "built nativeC",
+      "Clang 18",
+      "GNU binutils",
+      "pthreads"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/core/resources/dispose.py"
+      ]
+    }
+  },
+  {
     "id": "core-reference-memory-execution",
     "source": "1cf238635:core/bench/resource/fault-stack/timing/ReleaseBench.lean",
     "title": "Reference entry and disposer costs after extracting reference memory",

@@ -1,0 +1,9 @@
+# Recursive resource disposal
+
+`./benchmarks/bench study core-recursive-disposal` exports three original Core programs, compiles their C hosts with Clang and uses a real 128 KiB pthread stack. The automatic and manually iterative slot-chain clients check the returned depth and every buffer acquisition and release. The mixed client traverses slot, buffer and compaction storage, keeps owner markers valid until release, and compares all twelve branching histories against the original stock release order. The default chain has 8,192 nodes. `--full` runs 262,144 nodes and records `-O2` and `-Os` object sections and compiler-reported static frame sizes. `--check-only` uses 32 nodes and still checks all twelve branching trees.
+
+Pass `--before-core` and `--core` for the unification pair. Use `--original-core` at `61fe950a3`, `--fixed-core` at `d9cffebdd` and `--profile both` to include the original GCC and Clang controls. Build `nativeC` in each checkout first. The host reports the child exit status on a stack overflow. Static frame estimates, live child outcomes and observed heap releases are separate fields.
+
+## Reference execution and release
+
+`core-reference-memory-execution` preserves the independent reference-machine, compiled disposer and in-process elapsed boundaries from the `1cf238635` to `2863bb293` trial. The reference command checks complete results when denying allocation zero, one or three. The linked Lean program releases eight record fields, 256 buffer, compact or indexed fields, or a 4,096-field buffer. Callgrind and the uninstrumented clock run separately and compare the complete digest across issuers. `--full --samples 24` preserves the original shape repetition counts and 120 pairs for two compilers. `core-reference-memory-exports` covers the five original whole-C-compiler requests. `core-dev-loop-reference-memory-release` covers the real withdraw/restore build and its Clang clients.
