@@ -106,12 +106,16 @@ def observe(a,work,metadata):
         for arm in (*ARMS,"shipping-base","shipping-final"):
             folder=work/"pixels";folder.mkdir(exist_ok=True)
             if arm in ARMS:
-                warm,_=child([a.cache/arm/"resident",w,h,fmt,mode,opts,input_file,"0",folder],True)
+                warm,_=child([a.cache/arm/"qualify-resident",w,h,fmt,mode,opts,input_file,"0",folder],True)
                 n,planes,graph_warm,_,_,_=map(int,warm.split())
                 if n or planes!=len(expected) or graph_warm!=checksum(images,4):
                     raise ValueError(f"resident graph witness differs for {arm}/{fmt}/{mode}")
                 if any((folder/f"plane{k}.raw").read_bytes()!=v for k,v in enumerate(expected)):
                     raise ValueError(f"resident plane pixels differ for {arm}/{fmt}/{mode}")
+            original,_=child([a.cache/arm/"resident",w,h,fmt,mode,"1"],True)
+            _,_,checked,n=map(int,original.split())
+            if n!=1 or checked!=oracle_bytes:
+                raise ValueError(f"original resident failed its four-frame plane oracle for {arm}/{fmt}/{mode}")
             child(whole_args(whole["argv"]["native"],a.cache/arm/"ffmpeg",input_file,4,folder))
             if any((folder/f"plane{k}.raw").read_bytes()!=v for k,v in enumerate(expected)):
                 raise ValueError(f"whole-command plane pixels differ for {arm}/{fmt}/{mode}")
@@ -127,11 +131,11 @@ def observe(a,work,metadata):
                 before=ticks(metadata.get("siblings",[]));samples=[]
                 for rank,arm in enumerate(order):
                     if scope=="resident":
-                        result,clocks=child([a.cache/arm/"resident",w,h,fmt,mode,opts,input_file,str(count),"-"],True)
-                        n,planes,warm,witness,wall,cpu=map(int,result.split())
-                        if n!=count or planes!=len(expected) or warm!=checksum(images,4) or witness!=checksum(images,count):
-                            raise ValueError(f"timed graph witness differs for {arm}/{fmt}/{mode}")
-                        clocks.update({"graph_wall_ns":wall,"graph_cpu_ns":cpu,"workload_cpu_ns":cpu})
+                        out,clocks=child([a.cache/arm/"resident",w,h,fmt,mode,str(count)],True)
+                        cpu,wall,checked,n=map(int,out.split())
+                        if n!=count or checked!=oracle_bytes:
+                            raise ValueError(f"original timed resident returned incomplete planes for {arm}/{fmt}/{mode}")
+                        clocks.update(graph_wall_ns=wall,graph_cpu_ns=cpu,workload_cpu_ns=cpu,verified_bytes=checked)
                     else:
                         _,clocks=child(whole_args(whole["argv"]["native"],a.cache/arm/"ffmpeg",input_file,count,None))
                         clocks["workload_cpu_ns"]=clocks["wait4_cpu_ns"]
