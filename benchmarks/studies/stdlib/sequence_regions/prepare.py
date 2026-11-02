@@ -11,7 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
+from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core, retained_product_cache
 
 SOURCES = json.loads((HERE / "sources.json").read_text())
 
@@ -86,6 +86,9 @@ def original_build(edition, source, issuer, library, previous, out):
 def products(edition, repo, cache, supplied=None):
     spec = SOURCES[edition]
     destination = cache / "products" / edition
+    if "issuer_base" in spec and not supplied:
+        cache = retained_product_cache(cache, [(spec["issuer"], HERE / "source/scalar-append-issuer.patch")], destination)
+        destination = cache / "products" / edition
     with issuer_lock(destination):
         if not destination.is_dir():
             core = compiler(repo, cache, spec, supplied)

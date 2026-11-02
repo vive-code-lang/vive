@@ -11,7 +11,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
+from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core, retained_product_cache
 
 SOURCES = json.loads((HERE / "sources.json").read_text())
 CFLAGS = ["-std=c11", "-O3", "-march=x86-64-v3"]
@@ -100,6 +100,8 @@ def rust_control(tree, directory, kind, rust):
 
 
 def build(repo, cache, lake, cc, cxx, rust):
+    patches = [(item["revision"], HERE / item["patch"]) for item in SOURCES["issuers"].values() if "patch" in item]
+    cache = retained_product_cache(cache, patches, cache / "projections")
     out = cache / "projections"
     with issuer_lock(out):
         if (out / "build.json").is_file():

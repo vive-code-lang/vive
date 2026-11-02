@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from benchmarks.source_patches import apply_patch, source_cache
 from benchmarks.toolchain_sources import archive, issuer_lock, prepare_core
 
 HERE = Path(__file__).resolve().parent
@@ -40,9 +41,16 @@ def issuer(args, revision, role):
 
 
 def client_view(args, source, role, core):
-    target = args.cache / 'sessions' / source / role
+    cache = args.cache
+    if core == args.issuer_cache / 'source-reissues' / 'issuers' / PROTECTED / 'core':
+        cache = cache / 'source-reissues'
+    target = cache / 'sessions' / source / role
     if args.worker_placement == 'reverse':
         target = target.with_name(role + '-reversed')
+    if source == SESSION:
+        relative = target.relative_to(cache)
+        cache = source_cache(cache, "channel-session", [(target, HERE / 'history/session.patch')])
+        target = cache / relative
     fixture = TYPED if source == DELEGATE else CASE
     with issuer_lock(target):
         if target.is_dir():
@@ -52,7 +60,7 @@ def client_view(args, source, role, core):
             root.mkdir()
             if source == SESSION:
                 archive(args.repo, BASE, ['core/std'], root)
-                subprocess.run(['git', 'apply', HERE / 'history/session.patch'], cwd=root, check=True)
+                apply_patch(root, HERE / 'history/session.patch')
                 archive(args.repo, FIRST_REPORT, [CASE + '/projection.py'], root)
             else:
                 archive(args.repo, source, [fixture, 'core/std'], root)

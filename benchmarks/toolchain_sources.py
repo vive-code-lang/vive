@@ -9,6 +9,8 @@ import subprocess
 import tarfile
 import tempfile
 
+from benchmarks.source_patches import apply_patch, patch_environment
+
 
 @contextmanager
 def issuer_lock(target: Path):
@@ -43,11 +45,51 @@ def restore_program(repo: Path, revision: str, source: str, destination: Path, *
     return destination / source
 
 
+def _retained_patch_applied(source: Path, patch: Path) -> bool:
+    marker = source / 'retained-patch-applied'
+    if marker.is_file():
+        return True
+    checked = subprocess.run(['git', 'apply', '--reverse', '--check', patch.resolve()],
+                             cwd=source, env=patch_environment(source),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if checked.returncode:
+        return False
+    marker.write_text(patch.name + '\n')
+    return True
+
+
+def retained_product_cache(cache: Path, patches, product: Path) -> Path:
+    """Select a fresh product directory when a worktree cache may have skipped its patch."""
+    replacement = cache / 'source-reissues'
+    if (replacement / product.relative_to(cache)).exists():
+        return replacement
+    for revision, patch in patches:
+        source = cache / 'issuers' / revision
+        if (replacement / 'issuers' / revision).is_dir():
+            return replacement
+        with issuer_lock(source):
+            if source.is_dir():
+                if not _retained_patch_applied(source, patch):
+                    return replacement
+            elif product.exists():
+                worktree = subprocess.run(['git', '-C', cache, 'rev-parse', '--is-inside-work-tree'],
+                                          capture_output=True, text=True)
+                if worktree.stdout.strip() == 'true':
+                    return replacement
+    return cache
+
+
 def prepare_core(repo: Path, cache: Path, revision: str, *, base: str | None = None,
                  patch: Path | None = None) -> Path:
     """Restore a Core issuer, optionally applying its retained Git diff to a public base."""
     target = cache / 'issuers' / revision
+    replacement = cache / 'source-reissues'
+    if patch and (replacement / 'issuers' / revision).is_dir():
+        return prepare_core(repo, replacement, revision, base=base, patch=patch)
     with issuer_lock(target):
+        if patch and target.is_dir() and not _retained_patch_applied(target, patch):
+            # A compiler or observer can still be using the existing tree and its binaries.
+            return prepare_core(repo, replacement, revision, base=base, patch=patch)
         if not target.is_dir():
             source_revision = base or revision
             names = subprocess.check_output(
@@ -60,7 +102,8 @@ def prepare_core(repo: Path, cache: Path, revision: str, *, base: str | None = N
                 source.mkdir()
                 archive(repo, source_revision, paths, source)
                 if patch:
-                    subprocess.run(['git', 'apply', patch.resolve()], cwd=source, check=True)
+                    apply_patch(source, patch)
+                    (source / 'retained-patch-applied').write_text(patch.name + '\n')
                     resolved = revision
                 else:
                     resolved = subprocess.check_output(['git', '-C', repo, 'rev-parse', revision], text=True).strip()
