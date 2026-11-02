@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+proc cvg_count in src:bytes prior:word sum:word size?:word checksum?:word status?:word ok = size checksum status err =
+  locals length:word pos:word value:word total:word added:word
+  bytes.len length src
+  add total prior length
+  set added sum
+  lt 0xffffffff total -> overflow start
+start: set pos 0
+scan: lt pos length -> byte done
+byte: bytes.read value src pos u8 ?
+  add added added value
+  add pos pos 1
+  jump scan
+done: and checksum added 0xffffffff
+  set size total
+  set status 0
+  return ok
+overflow: set size total
+  set checksum sum
+  sub status 0 1094995529
+  return ok
+end

@@ -1,0 +1,62 @@
+{
+  "id": "argo-cvg-packets",
+  "title": "Registered Argonaut CVG reader and writer packet instructions",
+  "scope": "The original marked FFmpeg client compares native and checked CVG read/write at 16 and 65,536 bytes, irregular writes and carry into the measured write. The repaired native integer-range prerequisite and the actual FFmpeg AVPacket reader are preserved. Emitted wire, callbacks and the surviving packet are checked outside the count.",
+  "sources": {
+    "port": {
+      "base": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+      "revision": "3a9ebd4dd61b34becc13e91d737f45e6acad5d0e",
+      "files": [
+        "core/std/ascii_prefix.vive",
+        "core/std/byte_copy.vive",
+        "core/std/byte_io.vive",
+        "core/std/signed_divmod.vive",
+        "ports/ffmpeg/argo_asf/argo_asf_demux.h",
+        "ports/ffmpeg/argo_asf/argo_asf_demux_adapter.h",
+        "ports/ffmpeg/argo_asf/argo_asf_mux.h",
+        "ports/ffmpeg/argo_asf/argo_asf_mux_adapter.h",
+        "ports/ffmpeg/argo_asf/argo_asf_shared_adapter.h",
+        "ports/ffmpeg/argo_asf/blocks.vive",
+        "ports/ffmpeg/argo_asf/build.py",
+        "ports/ffmpeg/argo_asf/demux.patch",
+        "ports/ffmpeg/argo_asf/header.vive",
+        "ports/ffmpeg/argo_asf/input.vive",
+        "ports/ffmpeg/argo_asf/mux.patch",
+        "ports/ffmpeg/argo_asf/native-packet-write.patch",
+        "ports/ffmpeg/argo_asf/native-range.patch",
+        "ports/ffmpeg/argo_asf/output.vive",
+        "ports/ffmpeg/argo_asf/stream.vive",
+        "ports/ffmpeg/argo_cvg/argo_cvg_demux.h",
+        "ports/ffmpeg/argo_cvg/argo_cvg_demux_adapter.h",
+        "ports/ffmpeg/argo_cvg/argo_cvg_mux.h",
+        "ports/ffmpeg/argo_cvg/argo_cvg_mux_adapter.h",
+        "ports/ffmpeg/argo_cvg/build.py",
+        "ports/ffmpeg/argo_cvg/demux.patch",
+        "ports/ffmpeg/argo_cvg/header.vive",
+        "ports/ffmpeg/argo_cvg/input.vive",
+        "ports/ffmpeg/argo_cvg/mux.patch",
+        "ports/ffmpeg/argo_cvg/native-range.patch",
+        "ports/ffmpeg/argo_cvg/output.vive",
+        "ports/ffmpeg/avformat/packet/ffmpeg.patch",
+        "ports/ffmpeg/avformat/packet/read.vive",
+        "ports/ffmpeg/avutil/local_exports.h",
+        "ports/ffmpeg/avutil/local_exports.py"
+      ],
+      "patch": "port.patch"
+    },
+    "issuer": {
+      "issuer": "3a9ebd4d"
+    }
+  },
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arms": {
+    "native": "git/native/client",
+    "selected": "git/selected/client"
+  },
+  "inputs": {},
+  "compiler": "issuer",
+  "default_jobs": [
+    "official-write-single-65536",
+    "official-read-single-16"
+  ]
+}

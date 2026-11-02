@@ -1,0 +1,1926 @@
+--- a/core/std/ascii_prefix.vive
++++ b/core/std/ascii_prefix.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ private proc prefix_view in src:bytes pattern:bytes fold:word yes:word ok = err =
+   locals n:word i:word a:word b:word delta:word letter:word left:word
+--- a/core/std/byte_io.vive
++++ b/core/std/byte_io.vive
+@@ -1,3 +1,5 @@
++import storage
++
+ # Preserve an element when a byte map only rearranges or re-encodes it.
+ proc word_identity in element:word ok = err =
+   return ok
+@@ -40,6 +42,14 @@
+   return ok
+ end
+ 
++proc write_u16_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u16le value ?
++  return ok
++network: bytes.write dst offset u16be value ?
++  return ok
++end
++
+ # Read or write one 32-bit word at a byte offset. A zero order selects
+ # little endian and a nonzero order selects big endian.
+ proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
+@@ -72,9 +82,23 @@
+   sext bits value 16
+   eq bits value ?
+   and bits bits 65535
+-  eq big 0 -> little network
+-little: bytes.write dst offset u16le bits ?
+-  return ok
+-network: bytes.write dst offset u16be bits ?
++  call write_u16_order dst offset big bits ?
+   return ok
+ end
++
++# A zero order selects little endian; a nonzero order selects big endian.
++proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
++  eq big 0 -> little network
++little: bytes.read value src offset u64le ?
++  return ok
++network: bytes.read value src offset u64be ?
++  return ok
++end
++
++proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
++  eq big 0 -> little network
++little: bytes.write dst offset u64le value ?
++  return ok
++network: bytes.write dst offset u64be value ?
++  return ok
++end
+--- a/core/std/signed_divmod.vive
++++ b/core/std/signed_divmod.vive
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++import storage
+ 
+ # Divide two signed 64-bit words toward zero. The remainder follows the
+ # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/argo_asf_demux.h
+@@ -0,0 +1,29 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#pragma once
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_argo_file_fields(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_argo_file_valid(uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_argo_chunk_fields(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
++bool vive_argo_fill_stream(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_argo_probe(const uint8_t *, size_t, uint64_t *);
++bool vive_argo_open(uint64_t, uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
++bool vive_argo_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_argo_seek(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++#endif
++bool ff_vive_argo_stream_diagnostic(uint64_t, uint64_t, uint64_t);
++bool ff_vive_argo_describe(uint64_t, uint64_t, uint64_t);
++bool ff_vive_argo_clock(uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_argo_length(uint64_t, uint64_t, uint64_t);
++bool ff_vive_argo_stream(uint64_t, uint64_t *);
++bool ff_vive_argo_read_size(uint64_t, uint8_t *, size_t, uint64_t *);
++bool ff_vive_argo_install_file(uint64_t, const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
++bool ff_vive_argo_skip(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_argo_install_chunk(uint64_t, uint64_t, uint64_t, const uint8_t *, size_t, uint64_t *);
++bool ff_vive_argo_alignment(uint64_t, uint64_t *);
++bool ff_vive_argo_publish(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_argo_input_seek(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_packet_read(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_packet_publish(uint64_t, uint64_t, uint64_t);
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/argo_asf_demux_adapter.h
+@@ -0,0 +1,104 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++
++bool ff_vive_argo_stream(uint64_t ctx, uint64_t *stream)
++{
++    *stream = (uintptr_t)avformat_new_stream((AVFormatContext *)(uintptr_t)ctx, NULL);
++    return true;
++}
++
++bool ff_vive_argo_read_size(uint64_t io, uint8_t *dst, size_t size, uint64_t *result)
++{
++    *result = ffio_read_size((AVIOContext *)(uintptr_t)io, dst, size);
++    return true;
++}
++
++bool ff_vive_argo_install_file(uint64_t state, const uint8_t *src, size_t size,
++                               uint64_t *magic, uint64_t *chunks, uint64_t *offset)
++{
++    ArgoASFFileHeader *header = &((ArgoASFDemuxContext *)(uintptr_t)state)->fhdr;
++    ff_argo_asf_parse_file_header(header, src);
++    *magic = header->magic;
++    *chunks = header->num_chunks;
++    *offset = header->chunk_offset;
++    return true;
++}
++
++bool ff_vive_argo_skip(uint64_t io, uint64_t distance, uint64_t *result)
++{
++    *result = avio_skip((AVIOContext *)(uintptr_t)io, distance);
++    return true;
++}
++
++bool ff_vive_argo_install_chunk(uint64_t ctx, uint64_t stream, uint64_t state,
++                                const uint8_t *src, size_t size, uint64_t *result)
++{
++    ArgoASFDemuxContext *asf = (ArgoASFDemuxContext *)(uintptr_t)state;
++    AVFormatContext *s = (AVFormatContext *)(uintptr_t)ctx;
++    ff_argo_asf_parse_chunk_header(&asf->ckhdr, src);
++    av_dict_set(&s->metadata, "title", asf->fhdr.name, 0);
++    *result = ff_argo_asf_fill_stream(s, (AVStream *)(uintptr_t)stream, &asf->fhdr, &asf->ckhdr);
++    return true;
++}
++
++bool ff_vive_argo_alignment(uint64_t stream, uint64_t *value)
++{
++    *value = ((AVStream *)(uintptr_t)stream)->codecpar->block_align;
++    return true;
++}
++
++bool ff_vive_argo_publish(uint64_t handle, uint64_t stream, uint64_t flags,
++                          uint64_t duration, uint64_t pts)
++{
++    AVPacket *packet = (AVPacket *)(uintptr_t)handle;
++    packet->stream_index = ((AVStream *)(uintptr_t)stream)->index;
++    packet->duration = duration;
++    packet->pts = pts;
++    packet->flags = flags;
++    return true;
++}
++
++bool ff_vive_argo_input_seek(uint64_t io, uint64_t offset, uint64_t *result)
++{
++    *result = avio_seek((AVIOContext *)(uintptr_t)io, offset, SEEK_SET);
++    return true;
++}
++
++static int argo_asf_probe(const AVProbeData *p)
++{
++    uint64_t score;
++    return vive_argo_probe(p->buf, ASF_FILE_HEADER_SIZE, &score) ? score : 0;
++}
++
++static int argo_asf_read_header(AVFormatContext *s)
++{
++    uint8_t buf[ASF_MIN_BUFFER_SIZE];
++    uint64_t status;
++    return vive_argo_open((uintptr_t)s, (uintptr_t)s->pb, (uintptr_t)s->priv_data,
++                          buf, sizeof(buf), &status) ? (int64_t)status : AVERROR_BUG;
++}
++
++static int argo_asf_read_packet(AVFormatContext *s, AVPacket *packet)
++{
++    ArgoASFDemuxContext *asf = s->priv_data;
++    AVStream *st = s->streams[0];
++    uint64_t next, status;
++    if (!vive_argo_packet((uintptr_t)s->pb, (uintptr_t)st, (uintptr_t)packet,
++                          asf->blocks_read, asf->ckhdr.num_blocks, asf->ckhdr.num_samples,
++                          st->codecpar->block_align, AV_PKT_FLAG_CORRUPT, &next, &status))
++        return AVERROR_BUG;
++    asf->blocks_read = next;
++    return (int64_t)status;
++}
++
++static int argo_asf_seek(AVFormatContext *s, int stream_index, int64_t pts, int flags)
++{
++    ArgoASFDemuxContext *asf = s->priv_data;
++    uint64_t next, status;
++    if (!vive_argo_seek((uintptr_t)s->pb, pts, asf->ckhdr.num_samples,
++                        asf->ckhdr.num_blocks, asf->fhdr.chunk_offset,
++                        s->streams[stream_index]->codecpar->block_align,
++                        asf->blocks_read, &next, &status))
++        return AVERROR_BUG;
++    asf->blocks_read = next;
++    return (int64_t)status;
++}
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/argo_asf_mux.h
+@@ -0,0 +1,16 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#pragma once
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_argo_output_options(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_argo_output_name(const uint8_t *, size_t, uint64_t, const uint8_t *, size_t, uint64_t, const uint8_t *, size_t, uint8_t *, size_t);
++bool vive_argo_output_header(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, const uint8_t *, size_t);
++bool vive_argo_output_packet(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_argo_output_trailer(uint64_t, uint64_t, uint64_t *);
++#endif
++bool ff_vive_argo_wl16(uint64_t, uint64_t);
++bool ff_vive_argo_wl32(uint64_t, uint64_t);
++bool ff_vive_argo_write(uint64_t, const uint8_t *, size_t);
++bool ff_vive_argo_output_seek(uint64_t, uint64_t, uint64_t *);
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/argo_asf_mux_adapter.h
+@@ -0,0 +1,83 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "argo_asf_mux_roots.h"
++
++bool ff_vive_argo_wl16(uint64_t io, uint64_t value)
++{
++    avio_wl16((AVIOContext *)(uintptr_t)io, value);
++    return true;
++}
++
++bool ff_vive_argo_wl32(uint64_t io, uint64_t value)
++{
++    avio_wl32((AVIOContext *)(uintptr_t)io, value);
++    return true;
++}
++
++bool ff_vive_argo_write(uint64_t io, const uint8_t *src, size_t size)
++{
++    avio_write((AVIOContext *)(uintptr_t)io, src, size);
++    return true;
++}
++
++bool ff_vive_argo_output_seek(uint64_t io, uint64_t position, uint64_t *result)
++{
++    *result = avio_seek((AVIOContext *)(uintptr_t)io, position, SEEK_SET);
++    return true;
++}
++
++static int argo_asf_write_init(AVFormatContext *s)
++{
++    const ArgoASFMuxContext *ctx = s->priv_data;
++    const AVCodecParameters *par = s->streams[0]->codecpar;
++    uint64_t reason;
++    if (!vive_argo_output_options(ctx->version_major, ctx->version_minor, par->sample_rate,
++                                  par->ch_layout.nb_channels, par->block_align,
++                                  s->pb->seekable & AVIO_SEEKABLE_NORMAL, &reason))
++        return AVERROR_BUG;
++    switch (reason) {
++    case 0: return 0;
++    case 1: av_log(s, AV_LOG_ERROR, "ASF v1.1 files only support a sample rate of 22050\n"); break;
++    case 2: av_log(s, AV_LOG_ERROR, "ASF files only support up to 2 channels\n"); break;
++    case 4: av_log(s, AV_LOG_ERROR, "Sample rate too large\n"); break;
++    case 5: av_log(s, AV_LOG_ERROR, "Stream not seekable, unable to write output file\n"); break;
++    }
++    return AVERROR(EINVAL);
++}
++
++static int argo_asf_write_header(AVFormatContext *s)
++{
++    const ArgoASFMuxContext *ctx = s->priv_data;
++    const AVCodecParameters *par = s->streams[0]->codecpar;
++    const AVDictionaryEntry *entry = av_dict_get(s->metadata, "title", NULL, 0);
++    const char *option = ctx->name ? ctx->name : "";
++    const char *title = entry ? entry->value : "";
++    const char *base = s->url ? av_basename(s->url) : "";
++    uint8_t name[ASF_NAME_SIZE];
++    if (!vive_argo_output_name((const uint8_t *)option, strlen(option), ctx->name != NULL,
++                               (const uint8_t *)title, strlen(title), entry != NULL,
++                               (const uint8_t *)base, strlen(base), name, sizeof(name)))
++        return AVERROR_BUG;
++    return vive_argo_output_header((uintptr_t)s->pb, ctx->version_major, ctx->version_minor,
++                                   par->sample_rate, par->ch_layout.nb_channels, name, sizeof(name))
++           ? 0 : AVERROR_BUG;
++}
++
++static int argo_asf_write_packet(AVFormatContext *s, AVPacket *packet)
++{
++    ArgoASFMuxContext *ctx = s->priv_data;
++    uint64_t next, status;
++    if (!vive_argo_output_packet((uintptr_t)s->pb, packet->data, packet->size,
++                                 s->streams[0]->codecpar->block_align, ctx->nb_blocks,
++                                 &next, &status))
++        return AVERROR_BUG;
++    ctx->nb_blocks = next;
++    return (int64_t)status;
++}
++
++static int argo_asf_write_trailer(AVFormatContext *s)
++{
++    const ArgoASFMuxContext *ctx = s->priv_data;
++    uint64_t status;
++    return vive_argo_output_trailer((uintptr_t)s->pb, ctx->nb_blocks, &status)
++           ? (int64_t)status : AVERROR_BUG;
++}
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/argo_asf_shared_adapter.h
+@@ -0,0 +1,94 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "argo_asf_demux_roots.h"
++
++void ff_argo_asf_parse_file_header(ArgoASFFileHeader *hdr, const uint8_t *buf)
++{
++    uint64_t magic, major, minor, chunks, offset;
++    if (!vive_argo_file_fields(buf, ASF_FILE_HEADER_SIZE, (uint8_t *)hdr->name,
++                               sizeof(hdr->name), &magic, &major, &minor, &chunks, &offset)) {
++        *hdr = (ArgoASFFileHeader){0};
++        return;
++    }
++    hdr->magic = magic;
++    hdr->version_major = major;
++    hdr->version_minor = minor;
++    hdr->num_chunks = chunks;
++    hdr->chunk_offset = offset;
++}
++
++int ff_argo_asf_validate_file_header(AVFormatContext *s, const ArgoASFFileHeader *hdr)
++{
++    uint64_t status;
++    return vive_argo_file_valid(hdr->magic, hdr->num_chunks, hdr->chunk_offset, &status)
++           ? (int64_t)status : AVERROR_BUG;
++}
++
++void ff_argo_asf_parse_chunk_header(ArgoASFChunkHeader *hdr, const uint8_t *buf)
++{
++    uint64_t blocks, samples, unknown, rate, reserved, flags;
++    if (!vive_argo_chunk_fields(buf, ASF_CHUNK_HEADER_SIZE, &blocks, &samples, &unknown,
++                                &rate, &reserved, &flags)) {
++        *hdr = (ArgoASFChunkHeader){0};
++        return;
++    }
++    hdr->num_blocks = blocks;
++    hdr->num_samples = samples;
++    hdr->unk1 = unknown;
++    hdr->sample_rate = rate;
++    hdr->unk2 = reserved;
++    hdr->flags = flags;
++}
++
++bool ff_vive_argo_stream_diagnostic(uint64_t ctx, uint64_t kind, uint64_t value)
++{
++    AVFormatContext *s = (AVFormatContext *)(uintptr_t)ctx;
++    if (kind == 1)
++        av_log(s, AV_LOG_ERROR, "Invalid sample count. Got %u, expected %d\n",
++               (unsigned)value, ASF_SAMPLE_COUNT);
++    else if (kind == 2)
++        avpriv_request_sample(s, "Nonstandard flags (0x%08X)", (unsigned)value);
++    else
++        avpriv_request_sample(s, "Non 16-bit samples");
++    return true;
++}
++
++bool ff_vive_argo_describe(uint64_t stream, uint64_t channels, uint64_t rate)
++{
++    AVCodecParameters *par = ((AVStream *)(uintptr_t)stream)->codecpar;
++    par->codec_type = AVMEDIA_TYPE_AUDIO;
++    par->codec_id = AV_CODEC_ID_ADPCM_ARGO;
++    par->format = AV_SAMPLE_FMT_S16P;
++    par->ch_layout = channels == 2 ? (AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO :
++                                    (AVChannelLayout)AV_CHANNEL_LAYOUT_MONO;
++    par->sample_rate = rate;
++    par->bits_per_coded_sample = 4;
++    return true;
++}
++
++bool ff_vive_argo_clock(uint64_t stream, uint64_t rate, uint64_t alignment, uint64_t bitrate)
++{
++    AVStream *st = (AVStream *)(uintptr_t)stream;
++    st->codecpar->block_align = alignment;
++    st->codecpar->bit_rate = bitrate;
++    avpriv_set_pts_info(st, 64, 1, rate);
++    st->start_time = 0;
++    return true;
++}
++
++bool ff_vive_argo_length(uint64_t stream, uint64_t duration, uint64_t frames)
++{
++    AVStream *st = (AVStream *)(uintptr_t)stream;
++    st->duration = duration;
++    st->nb_frames = frames;
++    return true;
++}
++
++int ff_argo_asf_fill_stream(AVFormatContext *s, AVStream *st,
++                            const ArgoASFFileHeader *file, const ArgoASFChunkHeader *chunk)
++{
++    uint64_t status;
++    return vive_argo_fill_stream((uintptr_t)s, (uintptr_t)st, file->version_major,
++                                 file->version_minor, file->num_chunks, chunk->num_blocks,
++                                 chunk->num_samples, chunk->sample_rate, chunk->flags, &status)
++           ? (int64_t)status : AVERROR_BUG;
++}
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/blocks.vive
+@@ -0,0 +1,34 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# The ASF and CVG readers take up to 32 blocks, then consult the live alignment
++# again after av_get_packet. Their stream index and packet publication differ.
++proc argo_read_size in current:word blocks:word alignment:word size?:word status?:word ok = size status err =
++  locals remaining:word count:word
++  lt current blocks -> request exhausted
++request: sub remaining blocks current
++  select.lt count remaining 32 remaining 32
++  mul size count alignment
++  set status 0
++  return ok
++exhausted: set size 0
++  sub status 0 541478725
++  return ok
++end
++
++proc argo_read_samples in received:word alignment:word current:word samples:word next?:word duration?:word pts?:word status?:word ok = next duration pts status err =
++  locals sign:word count:word rem:word
++  eq alignment 0 -> invalid positive
++positive: shr sign alignment 63
++  eq sign 1 -> invalid divide
++divide: divmod count rem received alignment ?
++  eq rem 0 -> ready invalid
++ready: add next current count
++  mul duration count samples
++  mul pts current samples
++  set status 0
++  return ok
++invalid: set next current
++  set duration 0
++  set pts 0
++  sub status 0 1094995529
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/build.py
+@@ -0,0 +1,41 @@
++"""Build each registered Argonaut ASF provider with its FFmpeg compiler."""
++from pathlib import Path
++import shutil
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++PACKET = HERE.parent / 'avformat/packet/read.vive'
++
++
++def _build(out, compiler, cc, runtime, local, feature, groups, headers):
++    include = out / 'include'
++    include.mkdir(exist_ok=True, parents=True)
++    for name in (feature + '.h', *headers):
++        shutil.copyfile(HERE / name, include / name)
++    roots = include / (feature + '_roots.h')
++    if local:
++        macro = 'VIVE_' + feature.upper() + '_LOCAL'
++        roots.write_text(f'#include {macro}\n')
++        embed_exports(roots, compiler, runtime, macro, feature + '.h', groups)
++    else:
++        roots.write_text(f'#include "{feature}.h"\n')
++    return archive_exports(out, compiler, runtime, cc, 'include/' + feature + '.h',
++                           'libvive_' + feature + '.a', groups)
++
++
++def demux_library(out, compiler, cc, runtime, local=True):
++    reader = HERE / 'input.vive'
++    stream = HERE / 'stream.vive'
++    groups = [(HERE / 'header.vive', ('argo_file_fields', 'argo_file_valid', 'argo_chunk_fields', 'argo_probe'), ()),
++              (stream, ('argo_fill_stream',), (stream,)),
++              (reader, ('argo_open', 'argo_packet', 'argo_seek'), (reader, PACKET))]
++    return _build(out, compiler, cc, runtime, local, 'argo_asf_demux', groups,
++                  ('argo_asf_shared_adapter.h', 'argo_asf_demux_adapter.h'))
++
++
++def mux_library(out, compiler, cc, runtime, local=True):
++    writer = HERE / 'output.vive'
++    roots = ('argo_output_options', 'argo_output_name', 'argo_output_header', 'argo_output_packet', 'argo_output_trailer')
++    return _build(out, compiler, cc, runtime, local, 'argo_asf_mux', [(writer, roots, (writer,))],
++                  ('argo_asf_mux_adapter.h',))
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/demux.patch
+@@ -0,0 +1,55 @@
++--- a/configure
+++++ b/configure
++@@ -375,4 +375,5 @@
+++  --enable-libvive-argo-asf-demux  use checked Argonaut Games ASF input [no]
++   --enable-vulkan-static   statically link to libvulkan [no]
++ 
++ Toolchain options:
++   --arch=ARCH              select architecture [$arch]
++@@ -2158,4 +2159,6 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_argo_asf_demux"
+++
++ HWACCEL_LIBRARY_LIST="
++     $HWACCEL_LIBRARY_NONFREE_LIST
++     libmfx
++     libvpl
++@@ -7215,3 +7218,5 @@
+++enabled libvive_argo_asf_demux && { require libvive_argo_asf_demux argo_asf_demux.h vive_argo_probe -lvive_argo_asf_demux;
+++                             avformat_extralibs="$avformat_extralibs libvive_argo_asf_demux_extralibs"; }
++ for func in $MATH_FUNCS; do
++     eval check_mathfunc $func \${${func}_args:-1} $libm_extralibs
++ done
++--- a/libavformat/argo_asf.c
+++++ b/libavformat/argo_asf.c
++@@ -21,4 +21,5 @@
++  */
++ 
+++#include "config.h"
++ #include "config_components.h"
++ 
++@@ -52,4 +53,7 @@
++ } ArgoASFMuxContext;
++ 
+++#if CONFIG_LIBVIVE_ARGO_ASF_DEMUX
+++#include "argo_asf_shared_adapter.h"
+++#else
++ void ff_argo_asf_parse_file_header(ArgoASFFileHeader *hdr, const uint8_t *buf)
++ {
++@@ -145,5 +149,10 @@
++ }
++ 
+++#endif
+++
++ #if CONFIG_ARGO_ASF_DEMUXER
+++#if CONFIG_LIBVIVE_ARGO_ASF_DEMUX
+++#include "argo_asf_demux_adapter.h"
+++#else
++ /*
++  * Known versions:
++@@ -265,4 +274,6 @@
++     return 0;
++ }
+++
+++#endif
++ 
++ /*
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/header.vive
+@@ -0,0 +1,68 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg Argonaut Games ASF file and chunk headers, also used by argo_brp.c.
++import ../../../core/std/byte_copy.vive
++
++proc argo_file_fields in src:bytes name:mutbytes magic?:word major?:word minor?:word chunks?:word offset?:word ok = magic major minor chunks offset err =
++  locals order:word v_magic?:word v_major?:word v_minor?:word v_chunks?:word v_offset?:word
++  set order 0
++  call read_u32_order src 0 order v_magic ?
++  call read_u16_order src 4 order v_major ?
++  call read_u16_order src 6 order v_minor ?
++  call read_u32_order src 8 order v_chunks ?
++  call read_u32_order src 12 order v_offset ?
++  call byte_copy_into src[16,8] name[0,8] ?
++  bytes.write name 8 u8 0 ?
++  set magic v_magic
++  set major v_major
++  set minor v_minor
++  set chunks v_chunks
++  set offset v_offset
++  return ok
++end
++
++proc argo_file_valid in magic:word chunks:word offset:word status?:word ok = status err =
++  eq magic 0x00465341 -> count invalid
++count: eq chunks 0 -> invalid extent
++extent: le 24 offset -> valid invalid
++valid: set status 0
++  return ok
++invalid: sub status 0 1094995529
++  return ok
++end
++
++proc argo_chunk_fields in src:bytes blocks?:word samples?:word unknown?:word rate?:word reserved?:word flags?:word ok = blocks samples unknown rate reserved flags err =
++  locals order:word v_blocks?:word v_samples?:word v_unknown?:word v_rate?:word v_reserved?:word v_flags?:word
++  set order 0
++  call read_u32_order src 0 order v_blocks ?
++  call read_u32_order src 4 order v_samples ?
++  call read_u32_order src 8 order v_unknown ?
++  call read_u16_order src 12 order v_rate ?
++  call read_u16_order src 14 order v_reserved ?
++  call read_u32_order src 16 order v_flags ?
++  set blocks v_blocks
++  set samples v_samples
++  set unknown v_unknown
++  set rate v_rate
++  set reserved v_reserved
++  set flags v_flags
++  return ok
++end
++
++proc argo_probe in src:bytes score?:word ok = score err =
++  locals magic?:word major?:word minor?:word
++  call read_u32_order src 0 0 magic ?
++  eq magic 0x00465341 -> version absent
++version: call read_u16_order src 4 0 major ?
++  call read_u16_order src 6 0 minor ?
++  eq major 1 -> first second
++first: eq minor 1 -> known one_two
++one_two: eq minor 2 -> known other
++second: eq major 2 -> two_one other
++two_one: eq minor 1 -> known other
++known: set score 51
++  return ok
++other: set score 25
++  return ok
++absent: set score 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/input.vive
+@@ -0,0 +1,93 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import header.vive
++import blocks.vive
++import ../avformat/packet/read.vive
++import ../../../core/std/signed_divmod.vive
++
++private foreign trusted nounwind proc create c ff_vive_argo_stream in ctx:word stream?:word ok = stream err =
++private foreign trusted nounwind noescape proc read_size c ff_vive_argo_read_size in io:word dst:mutbytes result?:word ok = result err =
++private foreign trusted nounwind noescape proc install_file c ff_vive_argo_install_file in state:word src:bytes magic?:word chunks?:word offset?:word ok = magic chunks offset err =
++private foreign trusted nounwind proc skip c ff_vive_argo_skip in io:word distance:word result?:word ok = result err =
++private foreign trusted nounwind noescape proc install_chunk c ff_vive_argo_install_chunk in ctx:word stream:word state:word src:bytes result?:word ok = result err =
++private foreign trusted nounwind proc live_alignment c ff_vive_argo_alignment in stream:word value?:word ok = value err =
++private foreign trusted nounwind proc publish c ff_vive_argo_publish in packet:word stream:word flags:word duration:word pts:word ok = err =
++private foreign trusted nounwind proc seek c ff_vive_argo_input_seek in io:word offset:word result?:word ok = result err =
++
++proc argo_open in ctx:word io:word state:word buf:mutbytes status?:word ok = status err =
++  locals stream?:word result?:word magic?:word chunks?:word offset?:word valid?:word sign:word distance:word
++  call create ctx stream ?
++  eq stream 0 -> no_memory file
++file: call read_size io buf[0,24] result ?
++  shr sign result 63
++  eq sign 1 -> failure fields
++fields: call install_file state buf[0,24] magic chunks offset ?
++  call argo_file_valid magic chunks offset valid ?
++  eq valid 0 -> single invalid
++single: eq chunks 1 -> advance invalid
++advance: drop result
++  sub distance offset 24
++  call skip io distance result ?
++  shr sign result 63
++  eq sign 1 -> failure chunk
++chunk: drop result
++  call read_size io buf[0,20] result ?
++  shr sign result 63
++  eq sign 1 -> failure install
++install: call install_chunk ctx stream state buf[0,20] status ?
++  return ok
++invalid: sub status 0 1094995529
++  return ok
++no_memory: sub status 0 12
++  return ok
++failure: set status result
++  return ok
++end
++
++proc argo_packet in io:word stream:word packet:word current:word blocks:word samples:word alignment:word corrupt:word next?:word status?:word ok = next status err =
++  locals size?:word result?:word item:PacketRead held?:word received?:word flags?:word sign:word actual?:word advanced?:word accepted?:word duration?:word pts?:word mask:word
++  call argo_read_size current blocks alignment size result ?
++  eq result 0 -> request refused
++request:
++  call ff_packet_receive io packet size item ?
++  call ff_packet_take item held received flags ?
++  shr sign received 63
++  eq sign 1 -> failure geometry
++geometry: call live_alignment stream actual ?
++  call argo_read_samples received actual current samples advanced duration pts accepted ?
++  eq accepted 0 -> fields done
++fields:
++  xor mask corrupt 0xffffffffffffffff
++  and flags flags mask
++  call publish held stream flags duration pts ?
++done:
++  set next advanced
++  set status accepted
++  return ok
++refused: set next current
++  set status result
++  return ok
++failure: set next current
++  set status received
++  return ok
++end
++
++proc argo_seek in io:word timestamp:word samples:word blocks:word start:word alignment:word current:word next?:word status?:word ok = next status err =
++  locals block?:word rem?:word distance:word position:word result?:word sign:word
++  call signed_divmod timestamp samples block rem ?
++  lt block blocks -> address invalid
++address: mul distance block alignment
++  add position start 20
++  add position position distance
++  call seek io position result ?
++  shr sign result 63
++  eq sign 1 -> failure accept
++accept: set next block
++  set status 0
++  return ok
++invalid: set next current
++  sub status 0 1
++  return ok
++failure: set next current
++  set status result
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/mux.patch
+@@ -0,0 +1,39 @@
++--- a/configure
+++++ b/configure
++@@ -375,4 +375,5 @@
+++  --enable-libvive-argo-asf-mux  use checked Argonaut Games ASF output [no]
++   --enable-vulkan-static   statically link to libvulkan [no]
++ 
++ Toolchain options:
++   --arch=ARCH              select architecture [$arch]
++@@ -2158,4 +2159,6 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_argo_asf_mux"
+++
++ HWACCEL_LIBRARY_LIST="
++     $HWACCEL_LIBRARY_NONFREE_LIST
++     libmfx
++     libvpl
++@@ -7215,3 +7218,5 @@
+++enabled libvive_argo_asf_mux && { require libvive_argo_asf_mux argo_asf_mux.h vive_argo_output_options -lvive_argo_asf_mux;
+++                             avformat_extralibs="$avformat_extralibs libvive_argo_asf_mux_extralibs"; }
++ for func in $MATH_FUNCS; do
++     eval check_mathfunc $func \${${func}_args:-1} $libm_extralibs
++ done
++--- a/libavformat/argo_asf.c
+++++ b/libavformat/argo_asf.c
++@@ -283,4 +283,8 @@
++ 
++ #if CONFIG_ARGO_ASF_MUXER
+++#include "config.h"
+++#if CONFIG_LIBVIVE_ARGO_ASF_MUX
+++#include "argo_asf_mux_adapter.h"
+++#else
++ static int argo_asf_write_init(AVFormatContext *s)
++ {
++@@ -417,4 +421,6 @@
++     return 0;
++ }
+++
+++#endif
++ 
++ static const AVOption argo_asf_options[] = {
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/native-packet-write.patch
+@@ -0,0 +1,13 @@
++--- a/libavformat/argo_asf.c
+++++ b/libavformat/argo_asf.c
++@@ -392,5 +392,9 @@
++     ArgoASFMuxContext *ctx = s->priv_data;
++     AVCodecParameters *par = s->streams[0]->codecpar;
++-    int nb_blocks = pkt->size / par->block_align;
+++    int nb_blocks;
+++
+++    if (par->block_align <= 0)
+++        return AVERROR_INVALIDDATA;
+++    nb_blocks = pkt->size / par->block_align;
++ 
++     if (pkt->size % par->block_align != 0)
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/native-range.patch
+@@ -0,0 +1,44 @@
++--- a/libavformat/argo_asf.c
+++++ b/libavformat/argo_asf.c
++@@ -137,7 +137,7 @@
++     st->start_time      = 0;
++ 
++     if (fhdr->num_chunks == 1) {
++-        st->duration        = ckhdr->num_blocks * ckhdr->num_samples;
+++        st->duration        = (int64_t)ckhdr->num_blocks * ckhdr->num_samples;
++         st->nb_frames       = ckhdr->num_blocks;
++     }
++ 
++@@ -231,13 +231,13 @@
++         return ret;
++ 
++     /* Something real screwy is going on. */
++-    if (ret % st->codecpar->block_align != 0)
+++    if (st->codecpar->block_align <= 0 || ret % st->codecpar->block_align != 0)
++         return AVERROR_INVALIDDATA;
++ 
++ 
++     pkt->stream_index   = st->index;
++     pkt->duration       = asf->ckhdr.num_samples * (ret / st->codecpar->block_align);
++-    pkt->pts            = asf->blocks_read * asf->ckhdr.num_samples;
+++    pkt->pts            = (int64_t)asf->blocks_read * asf->ckhdr.num_samples;
++     asf->blocks_read   += (ret / st->codecpar->block_align);
++ 
++     pkt->flags &= ~AV_PKT_FLAG_CORRUPT;
++@@ -250,12 +250,12 @@
++     ArgoASFDemuxContext *asf = s->priv_data;
++     AVStream *st             = s->streams[stream_index];
++     int64_t offset;
++-    uint32_t block = pts / asf->ckhdr.num_samples;
++-
++-    if (block >= asf->ckhdr.num_blocks)
+++    int64_t block = pts / asf->ckhdr.num_samples;
+++
+++    if (block < 0 || block >= asf->ckhdr.num_blocks)
++         return -1;
++ 
++-    offset = asf->fhdr.chunk_offset + ASF_CHUNK_HEADER_SIZE +
+++    offset = (int64_t)asf->fhdr.chunk_offset + ASF_CHUNK_HEADER_SIZE +
++              block * (int64_t)st->codecpar->block_align;
++ 
++     if ((offset = avio_seek(s->pb, offset, SEEK_SET)) < 0)
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/output.vive
+@@ -0,0 +1,118 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# The original writes a complete snapshot of both headers. AVIO callbacks may
++# observe the output context while those typed fields are being written.
++import ../../../core/std/byte_copy.vive
++
++private foreign trusted nounwind proc put16 c ff_vive_argo_wl16 in io:word value:word ok = err =
++private foreign trusted nounwind proc put32 c ff_vive_argo_wl32 in io:word value:word ok = err =
++private foreign trusted nounwind noescape proc write_bytes c ff_vive_argo_write in io:word src:bytes ok = err =
++private foreign trusted nounwind proc seek c ff_vive_argo_output_seek in io:word position:word result?:word ok = result err =
++
++proc argo_output_options in major:word minor:word rate:word channels:word alignment:word seekable:word reason?:word ok = reason err =
++  locals expected:word sign:word
++  eq major 1 -> first layout
++first: eq minor 1 -> fighter layout
++fighter: eq rate 22050 -> layout bad_version
++layout: shr sign channels 63
++  eq sign 1 -> block positive_channels
++positive_channels: le channels 2 -> block bad_channels
++block: mul expected channels 17
++  eq alignment expected -> sample_rate bad_alignment
++sample_rate: shr sign rate 63
++  eq sign 1 -> mode positive_rate
++positive_rate: le rate 65535 -> mode bad_rate
++mode: eq seekable 0 -> nonseekable accepted
++accepted: set reason 0
++  return ok
++bad_version: set reason 1
++  return ok
++bad_channels: set reason 2
++  return ok
++bad_alignment: set reason 3
++  return ok
++bad_rate: set reason 4
++  return ok
++nonseekable: set reason 5
++  return ok
++end
++
++proc argo_output_header in io:word major:word minor:word rate:word channels:word name:bytes ok = err =
++  locals field_rate:word flags:word
++  set field_rate rate
++  eq major 1 -> first fields
++first: eq minor 1 -> fighter fields
++fighter: set field_rate 44100
++fields: select.eq flags channels 2 15 13
++  call put32 io 0x00465341 ?
++  call put16 io major ?
++  call put16 io minor ?
++  call put32 io 1 ?
++  call put32 io 24 ?
++  call write_bytes io name[0,8] ?
++  call put32 io 0 ?
++  call put32 io 32 ?
++  call put32 io 0 ?
++  call put16 io field_rate ?
++  call put16 io 65535 ?
++  call put32 io flags ?
++  return ok
++end
++
++proc argo_output_packet in io:word data:bytes alignment:word count:word next?:word status?:word ok = next status err =
++  locals size:word blocks:word rem:word total:word sign:word
++  bytes.len size data
++  eq alignment 0 -> invalid sign_check
++sign_check: shr sign alignment 63
++  eq sign 1 -> invalid divide
++divide: divmod blocks rem size alignment ?
++  eq rem 0 -> sum invalid
++sum: add total count blocks
++  le total 0xffffffff -> write invalid
++write: call write_bytes io data ?
++  set next total
++  set status 0
++  return ok
++invalid: set next count
++  sub status 0 1094995529
++  return ok
++end
++
++proc argo_output_trailer in io:word count:word status?:word ok = status err =
++  locals result?:word sign:word
++  call seek io 24 result ?
++  shr sign result 63
++  eq sign 1 -> failed patch
++patch: call put32 io count ?
++  set status 0
++  return ok
++failed: set status result
++  return ok
++end
++
++# The explicit name and title retain periods. Only a filename loses its last
++# suffix, including when the period lies after the eight-byte field.
++proc argo_output_name in option:bytes has_option:word title:bytes has_title:word basename:bytes dst:mutbytes ok = err =
++  locals size:word count:word pos:word value:word end:word
++  bytes.write dst 0 u64le 0 ?
++  eq has_option 0 -> metadata explicit
++explicit: bytes.len size option
++  select.lt count size 8 size 8
++  call byte_copy_into option[0,count] dst[0,count] ?
++  return ok
++metadata: eq has_title 0 -> filename tagged
++tagged: bytes.len size title
++  select.lt count size 8 size 8
++  call byte_copy_into title[0,count] dst[0,count] ?
++  return ok
++filename: bytes.len size basename
++  set end size
++  set pos 0
++scan: lt pos size -> character copied
++character: bytes.read value basename pos u8 ?
++  select.eq end value 46 pos end
++  add pos pos 1
++  jump scan
++copied: select.lt count end 8 end 8
++  call byte_copy_into basename[0,count] dst[0,count] ?
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/argo_asf/stream.vive
+@@ -0,0 +1,43 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc diagnostic c ff_vive_argo_stream_diagnostic in ctx:word kind:word value:word ok = err =
++private foreign trusted nounwind proc describe c ff_vive_argo_describe in stream:word channels:word rate:word ok = err =
++private foreign trusted nounwind proc clock c ff_vive_argo_clock in stream:word rate:word alignment:word bitrate:word ok = err =
++private foreign trusted nounwind proc length c ff_vive_argo_length in stream:word duration:word frames:word ok = err =
++
++proc argo_fill_stream in ctx:word stream:word major:word minor:word chunks:word blocks:word samples:word header_rate:word flags:word status?:word ok = status err =
++  locals required:word other:word stereo:word channels:word rate:word bits:word alignment:word bitrate:word duration:word
++  eq samples 32 -> validate_flags count_error
++count_error: call diagnostic ctx 1 samples ?
++  sub status 0 1094995529
++  return ok
++validate_flags: and required flags 12
++  eq required 12 -> high_bits flags_error
++high_bits: and other flags 0xfffffff0
++  eq other 0 -> layout flags_error
++flags_error: call diagnostic ctx 2 flags ?
++  sub status 0 1163346256
++  return ok
++layout: and stereo flags 2
++  select.eq channels stereo 0 1 2
++  set rate header_rate
++  eq major 1 -> first setup
++first: eq minor 1 -> fighter setup
++fighter: set rate 22050
++setup: call describe stream channels rate ?
++  and bits flags 1
++  eq bits 0 -> unsupported measured
++unsupported: call diagnostic ctx 3 bits ?
++  sub status 0 1163346256
++  return ok
++measured: mul alignment channels 17
++  mul bitrate channels rate
++  shl bitrate bitrate 2
++  call clock stream rate alignment bitrate ?
++  eq chunks 1 -> publish_duration ready
++publish_duration: mul duration blocks samples
++  call length stream duration blocks ?
++ready: set status 0
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/argo_cvg_demux.h
+@@ -0,0 +1,24 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#pragma once
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_cvg_probe(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
++bool vive_cvg_open(uint64_t, uint64_t, uint64_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
++bool vive_cvg_packet(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_cvg_seek(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
++#endif
++bool ff_vive_cvg_stream(uint64_t, uint64_t *);
++bool ff_vive_cvg_read_size(uint64_t, uint8_t *, size_t, uint64_t *);
++bool ff_vive_cvg_fields(uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_cvg_seekable(uint64_t, uint64_t *);
++bool ff_vive_cvg_seek(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_cvg_checksum(uint64_t, uint64_t);
++bool ff_vive_cvg_tag(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t *);
++bool ff_vive_cvg_audio(uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_cvg_override(uint64_t, const uint8_t *, size_t);
++bool ff_vive_cvg_describe(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_cvg_alignment(uint64_t, uint64_t *);
++bool ff_vive_cvg_publish(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
++bool ff_vive_packet_read(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/argo_cvg_demux_adapter.h
+@@ -0,0 +1,141 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "argo_cvg_demux_roots.h"
++
++bool ff_vive_cvg_stream(uint64_t ctx, uint64_t *result)
++{
++    *result = (uintptr_t)avformat_new_stream((AVFormatContext *)(uintptr_t)ctx, NULL);
++    return true;
++}
++
++bool ff_vive_cvg_read_size(uint64_t io, uint8_t *dst, size_t size, uint64_t *result)
++{
++    *result = ffio_read_size((AVIOContext *)(uintptr_t)io, dst, size);
++    return true;
++}
++
++bool ff_vive_cvg_fields(uint64_t state, uint64_t size, uint64_t loop, uint64_t reverb)
++{
++    ArgoCVGHeader *header = &((ArgoCVGDemuxContext *)(uintptr_t)state)->header;
++    header->size = size;
++    header->loop = loop;
++    header->reverb = reverb;
++    return true;
++}
++
++bool ff_vive_cvg_seekable(uint64_t io, uint64_t *mode)
++{
++    *mode = ((AVIOContext *)(uintptr_t)io)->seekable & AVIO_SEEKABLE_NORMAL;
++    return true;
++}
++
++bool ff_vive_cvg_seek(uint64_t io, uint64_t pos, uint64_t *result)
++{
++    *result = avio_seek((AVIOContext *)(uintptr_t)io, pos, SEEK_SET);
++    return true;
++}
++
++bool ff_vive_cvg_checksum(uint64_t state, uint64_t value)
++{
++    ((ArgoCVGDemuxContext *)(uintptr_t)state)->checksum = value;
++    return true;
++}
++
++bool ff_vive_cvg_tag(uint64_t handle, const uint8_t *key, size_t length, uint64_t value, uint64_t *result)
++{
++    AVStream *stream = (AVStream *)(uintptr_t)handle;
++    char name[sizeof("checksum")];
++    memcpy(name, key, length);
++    name[length] = 0;
++    *result = av_dict_set_int(&stream->metadata, name, value, 0);
++    return true;
++}
++
++bool ff_vive_cvg_audio(uint64_t handle, uint64_t media, uint64_t codec, uint64_t rate)
++{
++    AVCodecParameters *par = ((AVStream *)(uintptr_t)handle)->codecpar;
++    par->codec_type = media;
++    par->codec_id = codec;
++    par->sample_rate = rate;
++    return true;
++}
++
++bool ff_vive_cvg_override(uint64_t ctx, const uint8_t *name, size_t length)
++{
++    av_log((AVFormatContext *)(uintptr_t)ctx, AV_LOG_TRACE, "found override, name = %.*s\n", (int)length, name);
++    return true;
++}
++
++bool ff_vive_cvg_describe(uint64_t ctx, uint64_t handle, uint64_t state, uint64_t rate, uint64_t channels,
++                          uint64_t bits, uint64_t align, uint64_t bitrate, uint64_t blocks, uint64_t duration)
++{
++    AVFormatContext *s = (AVFormatContext *)(uintptr_t)ctx;
++    AVStream *st = (AVStream *)(uintptr_t)handle;
++    AVCodecParameters *par = st->codecpar;
++    par->sample_rate = rate;
++    av_channel_layout_default(&par->ch_layout, channels);
++    par->bits_per_coded_sample = bits;
++    par->block_align = align;
++    par->bit_rate = bitrate;
++    ((ArgoCVGDemuxContext *)(uintptr_t)state)->num_blocks = blocks;
++    av_log(s, AV_LOG_TRACE, "num blocks = %u\n", (unsigned)blocks);
++    avpriv_set_pts_info(st, 64, 1, rate);
++    st->start_time = 0;
++    st->duration = duration;
++    st->nb_frames = blocks;
++    return true;
++}
++
++bool ff_vive_cvg_alignment(uint64_t handle, uint64_t *value)
++{
++    *value = ((AVStream *)(uintptr_t)handle)->codecpar->block_align;
++    return true;
++}
++
++bool ff_vive_cvg_publish(uint64_t handle, uint64_t stream_index, uint64_t flags, uint64_t duration, uint64_t pts)
++{
++    AVPacket *pkt = (AVPacket *)(uintptr_t)handle;
++    pkt->stream_index = stream_index;
++    pkt->duration = duration;
++    pkt->pts = pts;
++    pkt->flags = flags;
++    return true;
++}
++
++static int argo_cvg_probe(const AVProbeData *p)
++{
++    uint64_t score;
++    const char *name = p->filename ? p->filename : "";
++    return vive_cvg_probe((const uint8_t *)name, strlen(name), p->buf, p->buf_size, &score) ? (int)score : 0;
++}
++
++static int argo_cvg_read_header(AVFormatContext *s)
++{
++    const char *name = av_basename(s->url);
++    uint8_t buf[ARGO_CVG_HEADER_SIZE];
++    uint64_t status;
++    return vive_cvg_open((uintptr_t)s, (uintptr_t)s->pb, (uintptr_t)s->priv_data,
++                         (const uint8_t *)name, strlen(name), buf, sizeof(buf), &status)
++           ? (int64_t)status : AVERROR_BUG;
++}
++
++static int argo_cvg_read_packet(AVFormatContext *s, AVPacket *pkt)
++{
++    ArgoCVGDemuxContext *ctx = s->priv_data;
++    AVStream *st = s->streams[0];
++    uint64_t next, status;
++    if (!vive_cvg_packet((uintptr_t)s->pb, (uintptr_t)st, (uintptr_t)pkt, ctx->blocks_read, ctx->num_blocks,
++                         st->codecpar->block_align, AV_PKT_FLAG_CORRUPT, &next, &status))
++        return AVERROR_BUG;
++    ctx->blocks_read = next;
++    return (int64_t)status;
++}
++
++static int argo_cvg_seek(AVFormatContext *s, int stream_index, int64_t pts, int flags)
++{
++    ArgoCVGDemuxContext *ctx = s->priv_data;
++    uint64_t next, status;
++    if (!vive_cvg_seek((uintptr_t)s->pb, stream_index, pts, ctx->blocks_read, &next, &status))
++        return AVERROR_BUG;
++    ctx->blocks_read = next;
++    return (int64_t)status;
++}
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/argo_cvg_mux.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#pragma once
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
++bool vive_cvg_output_options(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
++bool vive_cvg_write_header(uint64_t, uint64_t, uint64_t *, uint64_t *);
++bool vive_cvg_send(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t *);
++bool vive_cvg_count(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
++bool vive_cvg_write_trailer(uint64_t, uint64_t, uint64_t, uint64_t *);
++#endif
++bool ff_vive_cvg_put32(uint64_t, uint64_t, uint64_t);
++bool ff_vive_cvg_write(uint64_t, const uint8_t *, size_t);
++bool ff_vive_cvg_flag(uint64_t, uint64_t, uint64_t *);
++bool ff_vive_cvg_extent(uint64_t, uint64_t *, uint64_t *);
++bool ff_vive_cvg_sum_trace(uint64_t, uint64_t, uint64_t);
++bool ff_vive_cvg_output_seek(uint64_t, uint64_t, uint64_t *);
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/argo_cvg_mux_adapter.h
+@@ -0,0 +1,101 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "argo_cvg_mux_roots.h"
++
++bool ff_vive_cvg_put32(uint64_t io, uint64_t value, uint64_t big)
++{
++    AVIOContext *pb = (AVIOContext *)(uintptr_t)io;
++    if (big)
++        avio_wb32(pb, value);
++    else
++        avio_wl32(pb, value);
++    return true;
++}
++
++bool ff_vive_cvg_write(uint64_t io, const uint8_t *src, size_t length)
++{
++    avio_write((AVIOContext *)(uintptr_t)io, src, length);
++    return true;
++}
++
++bool ff_vive_cvg_flag(uint64_t state, uint64_t which, uint64_t *value)
++{
++    const ArgoCVGMuxContext *ctx = (const ArgoCVGMuxContext *)(uintptr_t)state;
++    *value = which ? ctx->reverb : ctx->loop;
++    return true;
++}
++
++bool ff_vive_cvg_extent(uint64_t state, uint64_t *size, uint64_t *sum)
++{
++    const ArgoCVGMuxContext *ctx = (const ArgoCVGMuxContext *)(uintptr_t)state;
++    *size = ctx->size;
++    *sum = ctx->checksum;
++    return true;
++}
++
++bool ff_vive_cvg_sum_trace(uint64_t handle, uint64_t state, uint64_t sum)
++{
++    AVFormatContext *s = (AVFormatContext *)(uintptr_t)handle;
++    ArgoCVGMuxContext *ctx = (ArgoCVGMuxContext *)(uintptr_t)state;
++    ctx->checksum = sum;
++    av_log(s, AV_LOG_TRACE, "size     = %"PRIu64"\n", ctx->size);
++    av_log(s, AV_LOG_TRACE, "checksum = %u\n", ctx->checksum);
++    return true;
++}
++
++bool ff_vive_cvg_output_seek(uint64_t io, uint64_t pos, uint64_t *result)
++{
++    *result = avio_seek((AVIOContext *)(uintptr_t)io, pos, SEEK_SET);
++    return true;
++}
++
++static int argo_cvg_write_init(AVFormatContext *s)
++{
++    const ArgoCVGMuxContext *ctx = s->priv_data;
++    const AVCodecParameters *par = s->streams[0]->codecpar;
++    uint64_t reason;
++    if (!vive_cvg_output_options(par->ch_layout.nb_channels, par->block_align, par->sample_rate,
++                                 ctx->skip_rate_check, s->pb->seekable & AVIO_SEEKABLE_NORMAL, &reason))
++        return AVERROR_BUG;
++    switch (reason) {
++    case 0: return 0;
++    case 1: av_log(s, AV_LOG_ERROR, "CVG files only support 1 channel\n"); break;
++    case 3: av_log(s, AV_LOG_ERROR, "Sample rate must be 22050\n"); break;
++    case 4: av_log(s, AV_LOG_ERROR, "Stream not seekable, unable to write output file\n"); break;
++    }
++    return AVERROR(EINVAL);
++}
++
++static int argo_cvg_write_header(AVFormatContext *s)
++{
++    ArgoCVGMuxContext *ctx = s->priv_data;
++    uint64_t size, checksum;
++    if (!vive_cvg_write_header((uintptr_t)s->pb, (uintptr_t)ctx, &size, &checksum))
++        return AVERROR_BUG;
++    ctx->size = size;
++    ctx->checksum = checksum;
++    return 0;
++}
++
++static int argo_cvg_write_packet(AVFormatContext *s, AVPacket *pkt)
++{
++    ArgoCVGMuxContext *ctx = s->priv_data;
++    uint64_t size, checksum, status;
++    if (!vive_cvg_send((uintptr_t)s->pb, pkt->data, pkt->size,
++                       s->streams[0]->codecpar->block_align, &status))
++        return AVERROR_BUG;
++    if ((int64_t)status < 0)
++        return (int64_t)status;
++    /* AVIO has now returned; use the packet and state it left in place. */
++    if (!vive_cvg_count(pkt->data, pkt->size, ctx->size, ctx->checksum, &size, &checksum, &status))
++        return AVERROR_BUG;
++    ctx->size = size;
++    ctx->checksum = checksum;
++    return (int64_t)status;
++}
++
++static int argo_cvg_write_trailer(AVFormatContext *s)
++{
++    uint64_t status;
++    return vive_cvg_write_trailer((uintptr_t)s, (uintptr_t)s->pb, (uintptr_t)s->priv_data, &status)
++           ? (int64_t)status : AVERROR_BUG;
++}
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/build.py
+@@ -0,0 +1,38 @@
++"""Build the independently selectable CVG readers and writers with the FFmpeg compiler."""
++from pathlib import Path
++import shutil
++
++from avutil.local_exports import archive_exports, embed_exports
++
++HERE = Path(__file__).resolve().parent
++PACKET = HERE.parent / 'avformat/packet/read.vive'
++
++
++def _build(out, compiler, cc, runtime, local, direction, groups):
++    feature = 'argo_cvg_' + direction
++    include = out / 'include'
++    include.mkdir(exist_ok=True, parents=True)
++    for suffix in ('.h', '_adapter.h'):
++        shutil.copyfile(HERE / (feature + suffix), include / (feature + suffix))
++    roots = include / (feature + '_roots.h')
++    if local:
++        macro = 'VIVE_' + feature.upper() + '_LOCAL'
++        roots.write_text(f'#include {macro}\n')
++        embed_exports(roots, compiler, runtime, macro, feature + '.h', groups)
++    else:
++        roots.write_text(f'#include "{feature}.h"\n')
++    return archive_exports(out, compiler, runtime, cc, 'include/' + feature + '.h',
++                           'libvive_' + feature + '.a', groups)
++
++
++def demux_library(out, compiler, cc, runtime, local=True):
++    header, reader = HERE / 'header.vive', HERE / 'input.vive'
++    groups = [(header, ('cvg_probe',), ()),
++              (reader, ('cvg_open', 'cvg_packet', 'cvg_seek'), (reader, header, PACKET))]
++    return _build(out, compiler, cc, runtime, local, 'demux', groups)
++
++
++def mux_library(out, compiler, cc, runtime, local=True):
++    writer = HERE / 'output.vive'
++    roots = ('cvg_output_options', 'cvg_write_header', 'cvg_send', 'cvg_count', 'cvg_write_trailer')
++    return _build(out, compiler, cc, runtime, local, 'mux', [(writer, roots, (writer,))])
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/demux.patch
+@@ -0,0 +1,39 @@
++--- a/configure
+++++ b/configure
++@@ -375,4 +375,5 @@
+++  --enable-libvive-argo-cvg-demux  use checked Argonaut Games CVG input [no]
++   --enable-vulkan-static   statically link to libvulkan [no]
++ 
++ Toolchain options:
++   --arch=ARCH              select architecture [$arch]
++@@ -2158,4 +2159,6 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_argo_cvg_demux"
+++
++ HWACCEL_LIBRARY_LIST="
++     $HWACCEL_LIBRARY_NONFREE_LIST
++     libmfx
++     libvpl
++@@ -7215,3 +7218,5 @@
+++enabled libvive_argo_cvg_demux && { require libvive_argo_cvg_demux argo_cvg_demux.h vive_cvg_probe -lvive_argo_cvg_demux;
+++                             avformat_extralibs="$avformat_extralibs libvive_argo_cvg_demux_extralibs"; }
++ for func in $MATH_FUNCS; do
++     eval check_mathfunc $func \${${func}_args:-1} $libm_extralibs
++ done
++--- a/libavformat/argo_cvg.c
+++++ b/libavformat/argo_cvg.c
++@@ -66,4 +66,8 @@
++ 
++ #if CONFIG_ARGO_CVG_DEMUXER
+++#include "config.h"
+++#if CONFIG_LIBVIVE_ARGO_CVG_DEMUX
+++#include "argo_cvg_demux_adapter.h"
+++#else
++ /* "Special" files that are played at a different rate. */
++ //  FILE(NAME, SIZE, LOOP, REVERB, CHECKSUM, SAMPLE_RATE)
++@@ -265,4 +269,6 @@
++     return 0;
++ }
+++
+++#endif
++ 
++ const FFInputFormat ff_argo_cvg_demuxer = {
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/header.vive
+@@ -0,0 +1,67 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++# FFmpeg n8.1.1 libavformat/argo_cvg.c, Copyright 2020 Zane van Iperen.
++import ../../../core/std/ascii_prefix.vive
++import ../../../core/std/byte_io.vive
++
++private foreign trusted nounwind noescape proc trace_override c ff_vive_cvg_override in ctx:word pattern:bytes ok = err =
++
++proc cvg_probe in filename:bytes src:bytes score?:word ok = score err =
++  locals n:word suffix:word match?:word extent?:word loop?:word reverb?:word
++  bytes.len n filename
++  lt n 4 -> absent extension
++extension: sub suffix n 4
++  set match 0
++  call ascii_prefix filename suffix ".cvg" 1 match ?
++  eq match 1 -> header absent
++header: bytes.len n src
++  lt n 12 -> absent fields
++fields: call read_le32 src 0 extent ?
++  call read_le32 src 4 loop ?
++  call read_le32 src 8 reverb ?
++  lt extent 8 -> absent flags
++flags: lt 1 loop -> absent second
++second: lt 1 reverb -> absent known
++known: set score 26
++  return ok
++absent: set score 0
++  return ok
++end
++
++private proc cvg_override in ctx:word name:bytes pattern:bytes actual_loop:word loop:word check:word sum:word special:word rate?:word ok = rate err =
++  locals n:word expected:word hit?:word
++  eq actual_loop loop -> checksum default
++checksum: eq check sum -> length default
++length: bytes.len n name
++  bytes.len expected pattern
++  eq n expected -> compare default
++compare: set hit 0
++  call ascii_prefix name 0 pattern 1 hit ?
++  eq hit 1 -> matched default
++matched: call trace_override ctx pattern ?
++  set rate special
++  return ok
++default: set rate 22050
++  return ok
++end
++
++proc cvg_rate in ctx:word name:bytes size:word loop:word reverb:word checksum:word rate?:word ok = rate err =
++  eq size 54744 -> dan_reverb common_reverb
++dan_reverb: eq reverb 0 -> dan default
++dan: call cvg_override ctx name "DANLOOP1.CVG" loop 1 checksum 5684641 37800 rate ?
++  return ok
++common_reverb: eq reverb 1 -> crystal default
++crystal: eq size 23592 -> crys red_check
++crys: call cvg_override ctx name "CRYS.CVG" loop 0 checksum 2495499 88200 rate ?
++  return ok
++red_check: eq size 38280 -> red pickup_check
++red: call cvg_override ctx name "REDCRY88.CVG" loop 0 checksum 4134848 88200 rate ?
++  return ok
++pickup_check: eq size 12904 -> pickup select_check
++pickup: call cvg_override ctx name "PICKUP88.CVG" loop 0 checksum 1348091 48000 rate ?
++  return ok
++select_check: eq size 5080 -> selection default
++selection: call cvg_override ctx name "SELECT1.CVG" loop 0 checksum 549987 44100 rate ?
++  return ok
++default: set rate 22050
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/input.vive
+@@ -0,0 +1,121 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import header.vive
++import ../argo_asf/blocks.vive
++import ../avformat/packet/read.vive
++
++private foreign trusted nounwind proc create c ff_vive_cvg_stream in ctx:word stream?:word ok = stream err =
++private foreign trusted nounwind noescape proc read_size c ff_vive_cvg_read_size in io:word dst:mutbytes result?:word ok = result err =
++private foreign trusted nounwind proc install c ff_vive_cvg_fields in state:word size:word loop:word reverb:word ok = err =
++private foreign trusted nounwind proc seekable c ff_vive_cvg_seekable in io:word mode?:word ok = mode err =
++private foreign trusted nounwind proc seek c ff_vive_cvg_seek in io:word pos:word result?:word ok = result err =
++private foreign trusted nounwind proc keep_sum c ff_vive_cvg_checksum in state:word value:word ok = err =
++private foreign trusted nounwind noescape proc tag c ff_vive_cvg_tag in stream:word key:bytes value:word result?:word ok = result err =
++private foreign trusted nounwind proc begin_audio c ff_vive_cvg_audio in stream:word media:word codec:word rate:word ok = err =
++private foreign trusted nounwind proc describe c ff_vive_cvg_describe in ctx:word stream:word state:word rate:word channels:word bits:word align:word bitrate:word blocks:word duration:word ok = err =
++private foreign trusted nounwind proc live_align c ff_vive_cvg_alignment in stream:word value?:word ok = value err =
++private foreign trusted nounwind proc publish c ff_vive_cvg_publish in packet:word stream_index:word flags:word duration:word pts:word ok = err =
++
++proc cvg_open in ctx:word io:word state:word name:bytes buf:mutbytes status?:word ok = status err =
++  locals stream?:word result?:word size?:word loop?:word reverb?:word normal?:word checksum:word pos:word sign:word rate?:word bitrate:word blocks:word duration:word
++  call create ctx stream ?
++  eq stream 0 -> no_memory read
++read: call read_size io buf[0,12] result ?
++  shr sign result 63
++  eq sign 1 -> failed fields
++fields: call read_le32 buf 0 size ?
++  call read_le32 buf 4 loop ?
++  call read_le32 buf 8 reverb ?
++  call install state size loop reverb ?
++  lt size 8 -> invalid mode
++mode: call seekable io normal ?
++  eq normal 0 -> no_sum tail
++no_sum: set checksum 0
++  jump metadata
++tail: add pos size 4
++  drop result
++  call seek io pos result ?
++  shr sign result 63
++  eq sign 1 -> failed read_tail
++read_tail: drop result
++  call read_size io buf[0,4] result ?
++  shr sign result 63
++  eq sign 1 -> failed restore
++restore: drop result
++  call seek io 12 result ?
++  shr sign result 63
++  eq sign 1 -> failed value
++value: call read_le32 buf 0 checksum ?
++metadata: call keep_sum state checksum ?
++  drop result
++  call tag stream "loop" loop result ?
++  shr sign result 63
++  eq sign 1 -> failed reverb_tag
++reverb_tag: drop result
++  call tag stream "reverb" reverb result ?
++  shr sign result 63
++  eq sign 1 -> failed checksum_tag
++checksum_tag: drop result
++  call tag stream "checksum" checksum result ?
++  shr sign result 63
++  eq sign 1 -> failed audio
++# AVMEDIA_TYPE_AUDIO and AV_CODEC_ID_ADPCM_PSX are the FFmpeg public identifiers.
++audio: call begin_audio stream 1 0x11025 22050 ?
++  call cvg_rate ctx name size loop reverb checksum rate ?
++  sub blocks size 8
++  shr blocks blocks 4
++  mul duration blocks 28
++  # The input is mono PSX ADPCM, with 28 samples per 16-byte block.
++  shl bitrate rate 2
++  call describe ctx stream state rate 1 4 16 bitrate blocks duration ?
++  set status 0
++  return ok
++no_memory: sub status 0 12
++  return ok
++invalid: sub status 0 1094995529
++  return ok
++failed: set status result
++  return ok
++end
++
++proc cvg_packet in io:word stream:word packet:word current:word blocks:word alignment:word corrupt:word next?:word status?:word ok = next status err =
++  locals size?:word result?:word item:PacketRead held?:word received?:word flags?:word align?:word sign:word advanced?:word accepted?:word duration?:word pts?:word mask:word
++  call argo_read_size current blocks alignment size result ?
++  eq result 0 -> receive ended
++receive: call ff_packet_receive io packet size item ?
++  call ff_packet_take item held received flags ?
++  shr sign received 63
++  eq sign 1 -> failed geometry
++geometry: call live_align stream align ?
++  call argo_read_samples received align current 28 advanced duration pts accepted ?
++  eq accepted 0 -> fields done
++fields: xor mask corrupt 0xffffffffffffffff
++  and flags flags mask
++  call publish held 0 flags duration pts ?
++done: set next advanced
++  set status accepted
++  return ok
++ended: set next current
++  set status result
++  return ok
++failed: set next current
++  set status received
++  return ok
++end
++
++proc cvg_seek in io:word stream:word timestamp:word current:word next?:word status?:word ok = next status err =
++  locals result?:word sign:word
++  eq timestamp 0 -> check_stream invalid
++check_stream: eq stream 0 -> rewind invalid
++rewind: call seek io 12 result ?
++  shr sign result 63
++  eq sign 1 -> failed reset
++reset: set next 0
++  set status 0
++  return ok
++invalid: set next current
++  sub status 0 22
++  return ok
++failed: set next current
++  set status result
++  return ok
++end
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/mux.patch
+@@ -0,0 +1,39 @@
++--- a/configure
+++++ b/configure
++@@ -375,4 +375,5 @@
+++  --enable-libvive-argo-cvg-mux  use checked Argonaut Games CVG output [no]
++   --enable-vulkan-static   statically link to libvulkan [no]
++ 
++ Toolchain options:
++   --arch=ARCH              select architecture [$arch]
++@@ -2158,4 +2159,6 @@
+++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_argo_cvg_mux"
+++
++ HWACCEL_LIBRARY_LIST="
++     $HWACCEL_LIBRARY_NONFREE_LIST
++     libmfx
++     libvpl
++@@ -7215,3 +7218,5 @@
+++enabled libvive_argo_cvg_mux && { require libvive_argo_cvg_mux argo_cvg_mux.h vive_cvg_output_options -lvive_argo_cvg_mux;
+++                             avformat_extralibs="$avformat_extralibs libvive_argo_cvg_mux_extralibs"; }
++ for func in $MATH_FUNCS; do
++     eval check_mathfunc $func \${${func}_args:-1} $libm_extralibs
++ done
++--- a/libavformat/argo_cvg.c
+++++ b/libavformat/argo_cvg.c
++@@ -278,4 +278,8 @@
++ 
++ #if CONFIG_ARGO_CVG_MUXER
+++#include "config.h"
+++#if CONFIG_LIBVIVE_ARGO_CVG_MUX
+++#include "argo_cvg_mux_adapter.h"
+++#else
++ static int argo_cvg_write_init(AVFormatContext *s)
++ {
++@@ -359,4 +363,6 @@
++     return 0;
++ }
+++
+++#endif
++ 
++ static const AVOption argo_cvg_options[] = {
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/native-range.patch
+@@ -0,0 +1,71 @@
++--- a/libavformat/argo_cvg.c
+++++ b/libavformat/argo_cvg.c
++@@ -61,7 +61,7 @@
++     int           loop;
++     int           reverb;
++     uint32_t      checksum;
++-    size_t        size;
+++    uint64_t      size;
++ } ArgoCVGMuxContext;
++ 
++ #if CONFIG_ARGO_CVG_DEMUXER
++@@ -128,7 +128,7 @@
++ 
++ static int argo_cvg_read_checksum(AVIOContext *pb, const ArgoCVGHeader *cvg, uint32_t *checksum)
++ {
++-    int ret;
+++    int64_t ret;
++     uint8_t buf[4];
++ 
++     if (!(pb->seekable & AVIO_SEEKABLE_NORMAL)) {
++@@ -136,7 +136,7 @@
++         return 0;
++     }
++ 
++-    if ((ret = avio_seek(pb, cvg->size + 4, SEEK_SET)) < 0)
+++    if ((ret = avio_seek(pb, (int64_t)cvg->size + 4, SEEK_SET)) < 0)
++         return ret;
++ 
++     /* NB: Not using avio_rl32() because no error checking. */
++@@ -216,7 +216,7 @@
++     avpriv_set_pts_info(st, 64, 1, par->sample_rate);
++ 
++     st->start_time = 0;
++-    st->duration   = ctx->num_blocks * ARGO_CVG_SAMPLES_PER_BLOCK;
+++    st->duration   = (int64_t)ctx->num_blocks * ARGO_CVG_SAMPLES_PER_BLOCK;
++     st->nb_frames  = ctx->num_blocks;
++     return 0;
++ }
++@@ -236,12 +236,12 @@
++     if (ret < 0)
++         return ret;
++ 
++-    if (ret % st->codecpar->block_align != 0)
+++    if (st->codecpar->block_align <= 0 || ret % st->codecpar->block_align != 0)
++         return AVERROR_INVALIDDATA;
++ 
++     pkt->stream_index   = 0;
++     pkt->duration       = ARGO_CVG_SAMPLES_PER_BLOCK * (ret / st->codecpar->block_align);
++-    pkt->pts            = ctx->blocks_read * ARGO_CVG_SAMPLES_PER_BLOCK;
+++    pkt->pts            = (int64_t)ctx->blocks_read * ARGO_CVG_SAMPLES_PER_BLOCK;
++     pkt->flags         &= ~AV_PKT_FLAG_CORRUPT;
++ 
++     ctx->blocks_read   += ret / st->codecpar->block_align;
++@@ -321,7 +321,7 @@
++     ArgoCVGMuxContext *ctx = s->priv_data;
++     AVCodecParameters *par = s->streams[0]->codecpar;
++ 
++-    if (pkt->size % par->block_align != 0)
+++    if (par->block_align <= 0 || pkt->size % par->block_align != 0)
++         return AVERROR_INVALIDDATA;
++ 
++     avio_write(s->pb, pkt->data, pkt->size);
++@@ -347,7 +347,7 @@
++                    + ((ctx->size>>16) & 255)
++                    +  (ctx->size>>24);
++ 
++-    av_log(s, AV_LOG_TRACE, "size     = %zu\n", ctx->size);
+++    av_log(s, AV_LOG_TRACE, "size     = %"PRIu64"\n", ctx->size);
++     av_log(s, AV_LOG_TRACE, "checksum = %u\n",  ctx->checksum);
++ 
++     avio_wl32(s->pb, ctx->checksum);
+--- /dev/null
++++ b/ports/ffmpeg/argo_cvg/output.vive
+@@ -0,0 +1,117 @@
++# SPDX-License-Identifier: LGPL-2.1-or-later
++import storage
++
++private foreign trusted nounwind proc put32 c ff_vive_cvg_put32 in io:word value:word big:word ok = err =
++private foreign trusted nounwind noescape proc write c ff_vive_cvg_write in io:word src:bytes ok = err =
++private foreign trusted nounwind proc option c ff_vive_cvg_flag in state:word which:word value?:word ok = value err =
++private foreign trusted nounwind proc extent c ff_vive_cvg_extent in state:word size?:word sum?:word ok = size sum err =
++private foreign trusted nounwind proc trace_sum c ff_vive_cvg_sum_trace in ctx:word state:word value:word ok = err =
++private foreign trusted nounwind proc seek c ff_vive_cvg_output_seek in io:word pos:word result?:word ok = result err =
++
++proc cvg_output_options in channels:word alignment:word rate:word skip_rate:word seekable:word reason?:word ok = reason err =
++  eq channels 1 -> align channels_error
++align: eq alignment 16 -> rate_check align_error
++rate_check: eq skip_rate 0 -> standard seek_check
++standard: eq rate 22050 -> seek_check rate_error
++seek_check: eq seekable 0 -> seek_error ready
++ready: set reason 0
++  return ok
++channels_error: set reason 1
++  return ok
++align_error: set reason 2
++  return ok
++rate_error: set reason 3
++  return ok
++seek_error: set reason 4
++  return ok
++end
++
++proc cvg_write_header in io:word state:word size?:word checksum?:word ok = size checksum err =
++  locals live?:word other?:word flag:word
++  call put32 io 0 0 ?
++  call option state 0 live ?
++  select.eq flag live 0 0 1
++  call put32 io flag 0 ?
++  drop live
++  call option state 1 live ?
++  select.eq flag live 0 0 1
++  call put32 io flag 0 ?
++  drop live
++  call option state 0 live ?
++  call option state 1 other ?
++  select.eq checksum live 0 0 1
++  select.eq flag other 0 0 1
++  add checksum checksum flag
++  set size 8
++  return ok
++end
++
++proc cvg_send in io:word src:bytes alignment:word status?:word ok = status err =
++  locals size:word sign:word blocks:word remainder:word
++  eq alignment 0 -> invalid positive
++positive: shr sign alignment 63
++  eq sign 1 -> invalid divide
++divide: bytes.len size src
++  divmod blocks remainder size alignment ?
++  eq remainder 0 -> send invalid
++send: call write io src ?
++  set status 0
++  return ok
++invalid: sub status 0 1094995529
++  return ok
++end
++
++proc cvg_count in src:bytes prior:word sum:word size?:word checksum?:word status?:word ok = size checksum status err =
++  locals length:word pos:word value:word total:word added:word
++  bytes.len length src
++  add total prior length
++  set added sum
++  lt 0xffffffff total -> overflow start
++start: set pos 0
++scan: lt pos length -> byte done
++byte: bytes.read value src pos u8 ?
++  add added added value
++  add pos pos 1
++  jump scan
++done: and checksum added 0xffffffff
++  set size total
++  set status 0
++  return ok
++overflow: set size total
++  set checksum sum
++  sub status 0 1094995529
++  return ok
++end
++
++proc cvg_write_trailer in ctx:word io:word state:word status?:word ok = status err =
++  locals size?:word starting?:word value:word sum:word result?:word sign:word
++  call extent state size starting ?
++  and value size 255
++  add sum starting value
++  shr value size 8
++  and value value 255
++  add sum sum value
++  shr value size 16
++  and value value 255
++  add sum sum value
++  shr value size 24
++  add sum sum value
++  and sum sum 0xffffffff
++  call trace_sum ctx state sum ?
++  # An installed logging or AVIO callback can observe and change the muxer.
++  drop size
++  drop starting
++  call extent state size starting ?
++  call put32 io starting 0 ?
++  call seek io 0 result ?
++  shr sign result 63
++  eq sign 1 -> failed rewrite
++rewrite: drop size
++  drop starting
++  call extent state size starting ?
++  call put32 io size 0 ?
++  set status 0
++  return ok
++failed: set status result
++  return ok
++end
+--- a/ports/ffmpeg/avutil/local_exports.h
++++ b/ports/ffmpeg/avutil/local_exports.h
+@@ -1,5 +1,5 @@
+ /* FFmpeg exports av* from libavutil. Its checked adapters' host leaves are private. */
+-#include "vive_core.h"
++#include "values.h"
+ #define VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+ #if defined(__ELF__) && defined(__GNUC__)
+ #pragma GCC visibility push(hidden)
+--- a/ports/ffmpeg/avutil/local_exports.py
++++ b/ports/ffmpeg/avutil/local_exports.py
+@@ -1,50 +1,52 @@
+ """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
+ from pathlib import Path
++import re
+ import shutil
+ import subprocess
+-import tempfile
+-
+-from native_exports import export_arguments, export_sources
+ 
+ 
+ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+-                    library: str, groups, flags=(), *, procedures=None, value_roots=()):
++                    library: str, groups, flags=()):
+     """Build the external roots using exactly the declaring modules granted by each group."""
+     objects = []
+     for source, names, grants in groups:
+         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
+-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
+-                                value_roots=value_roots, grants=trust):
+-            obj = c.with_suffix('.o')
++        for name in names:
++            c, obj = directory / (name + '.c'), directory / (name + '.o')
++            with c.open('w') as output:
++                subprocess.run([native, 'export', source, name, 'vive_' + name, *trust],
++                               check=True, stdout=output)
+             subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, '-I', runtime, '-include',
+                             directory / header, '-c', c, '-o', obj], check=True)
+             objects.append(obj)
+     archive = directory / library
+-    with tempfile.TemporaryDirectory(dir=directory) as staging:
+-        fresh = Path(staging) / library
+-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+-        fresh.replace(archive)
++    subprocess.run(['ar', 'rcs', archive, *objects], check=True)
+     return archive
+ 
+ 
+-def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
+-                  *, procedures=None, value_roots=()):
++def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups):
+     directory = adapter.parent / (adapter.stem + '_exports')
+     directory.mkdir(exist_ok=True)
+-    for name in ('vive_core.h', 'allocation.h'):
+-        shutil.copyfile(runtime / name, directory / name)
+-
+     command = [native, 'export-local', '--host-prototypes']
+     for index, (source, names, trusted) in enumerate(groups):
+         if index:
+             command.append('--from')
+         command.append(source)
+-        command.extend(export_arguments(names, procedures or {}, value_roots))
++        for name in names:
++            command.extend((name, 'vive_' + name))
+         grants = (source,) if trusted is True else trusted or ()
+         for module in grants:
+             command.extend(('--trust-foreign-module', module))
+     with (directory / 'checked.h').open('wb') as output:
+         subprocess.run(command, stdout=output, check=True)
++    pending = [directory / 'checked.h']
++    installed = set()
++    while pending:
++        for name in re.findall(r'^#include "([^"/]+\.h)"', pending.pop().read_text(), re.MULTILINE):
++            if name not in installed:
++                installed.add(name)
++                shutil.copyfile(runtime / name, directory / name)
++                pending.append(directory / name)
+     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
+     body = adapter.read_text()
+     adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+--- a/ports/ffmpeg/avformat/packet/read.vive
++++ b/ports/ffmpeg/avformat/packet/read.vive
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: LGPL-2.1-or-later
+ # FFmpeg 8.1.1 libavformat/pcm.c, Copyright (c) 2003 Fabrice Bellard.
++import storage
+ 
+ # The receiving format consumes the packet, flags and native read result
+ # together, including a short last packet or an AVIO error.
+--- a/ports/ffmpeg/avformat/packet/ffmpeg.patch
++++ b/ports/ffmpeg/avformat/packet/ffmpeg.patch
+@@ -1,10 +1,24 @@
+ --- a/libavformat/utils.c
+ +++ b/libavformat/utils.c
+-@@ -118,4 +118,26 @@
+-     return append_packet_chunked(s, pkt, size);
+- }
+-+
+-+#if (defined(CONFIG_LIBVIVE_APTX_DEMUX) && CONFIG_LIBVIVE_APTX_DEMUX) || (defined(CONFIG_LIBVIVE_PCM_FORMAT) && CONFIG_LIBVIVE_PCM_FORMAT)
++@@ -120,4 +120,42 @@
++ 
+++#if (defined(CONFIG_LIBVIVE_PCM_FORMAT) && CONFIG_LIBVIVE_PCM_FORMAT) || \
+++    (defined(CONFIG_LIBVIVE_MPAUDIO) && CONFIG_LIBVIVE_MPAUDIO) || \
+++    (defined(CONFIG_LIBVIVE_DAUD) && CONFIG_LIBVIVE_DAUD) || \
+++    (defined(CONFIG_LIBVIVE_TTA_FORMAT) && CONFIG_LIBVIVE_TTA_FORMAT) || \
+++    (defined(CONFIG_LIBVIVE_WAV_PACKET) && CONFIG_LIBVIVE_WAV_PACKET) || \
+++    (defined(CONFIG_LIBVIVE_APTX_DEMUX) && CONFIG_LIBVIVE_APTX_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_SUP_DEMUX) && CONFIG_LIBVIVE_SUP_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_FILMSTRIP_DEMUX) && CONFIG_LIBVIVE_FILMSTRIP_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_APM_DEMUX) && CONFIG_LIBVIVE_APM_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_G726_FORMAT) && CONFIG_LIBVIVE_G726_FORMAT) || \
+++    (defined(CONFIG_LIBVIVE_RSD) && CONFIG_LIBVIVE_RSD) || \
+++    (defined(CONFIG_LIBVIVE_ARGO_ASF_DEMUX) && CONFIG_LIBVIVE_ARGO_ASF_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_ARGO_CVG_DEMUX) && CONFIG_LIBVIVE_ARGO_CVG_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_ARGO_BRP) && CONFIG_LIBVIVE_ARGO_BRP) || \
+++    (defined(CONFIG_LIBVIVE_ALP_DEMUX) && CONFIG_LIBVIVE_ALP_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_KVAG_DEMUX) && CONFIG_LIBVIVE_KVAG_DEMUX) || \
+++    (defined(CONFIG_LIBVIVE_REDSPARK) && CONFIG_LIBVIVE_REDSPARK)
+ +#include <stdbool.h>
+ +bool ff_vive_packet_read(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+ +bool ff_vive_packet_publish(uint64_t, uint64_t, uint64_t);
+@@ -25,5 +39,7 @@
+ +    return true;
+ +}
+ +#endif
+- 
+++
+  int av_filename_number_test(const char *filename)
++ {
++     AVBPrint bp;

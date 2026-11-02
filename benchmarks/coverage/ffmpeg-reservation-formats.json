@@ -298,5 +298,41 @@
         "0"
       ]
     }
+  },
+  {
+    "id": "ffmpeg-port-argo-cvg-packets",
+    "source": "3a9ebd4dd61b34becc13e91d737f45e6acad5d0e:ports/ffmpeg/argo_cvg/output.vive",
+    "title": "Registered Argonaut CVG reader and writer guest instructions",
+    "metrics": [
+      "guest_instructions",
+      "packet_bytes",
+      "write_wire",
+      "callbacks",
+      "retained_packet"
+    ],
+    "evidence": [
+      "3a9ebd4dd61b34becc13e91d737f45e6acad5d0e:ports/ffmpeg/argo_cvg/output.vive",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/argo-cvg-packets/study.json",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/argo-cvg-packets/driver.py",
+      "benchmarks/studies/ffmpeg/reservation_products/formats/argo-cvg-packets/cvg-xeon.json.gz"
+    ],
+    "cases": [
+      "cvg-count-16",
+      "cvg-count-65536",
+      "cvg-count-carry"
+    ],
+    "scope": "The original marked FFmpeg client compares native and checked CVG read/write at 16 and 65,536 bytes, irregular writes and carry into the measured write. The repaired native integer-range prerequisite and the actual FFmpeg AVPacket reader are preserved. Emitted wire, callbacks and the surviving packet are checked outside the count.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/run.py",
+        "port-argo-cvg-packets",
+        "--rounds",
+        "1",
+        "--warmups",
+        "0"
+      ]
+    }
   }
 ]
