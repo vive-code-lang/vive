@@ -51,3 +51,14 @@ refused:
   set reason 7
   return err
 end
+
+proc observe_status in val x:word result?:word ok = result err =
+  locals first:word second:word reason:word
+  call split_status x first second reason -> present refused
+present:
+  add result first second
+  return ok
+refused:
+  set result reason
+  return ok
+end

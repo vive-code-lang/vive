@@ -19,8 +19,9 @@ def main():
         out = Path(tmp)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
              "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
-             "guarded", "vive_value", "--value-root", "vive_value"], check=True)
-        for name in ("guarded", "dynamic", "split_status"):
+             "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
+             "--value-root", "vive_observe_status"], check=True)
+        for name in ("guarded", "dynamic", "split_status", "observe_status"):
             with (out / f"{name}.rs").open("w") as stream:
                 run([binary / "nativeRust", "export", source, name], stdout=stream, check=True)
         objects = []

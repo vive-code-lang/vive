@@ -24,3 +24,5 @@ def main (args : List String) : IO Unit := do
       run graph name [.slice rows,.word i] (expected.map fun n => if guarded then n+1 else n)
     run graph name [.slice [],.word 0] none
   run graph "stored" [.record "Point" [.word 41]] (some 41)
+  run graph "observe_status" [.word 0] (some 7)
+  run graph "observe_status" [.word 8] (some 17)

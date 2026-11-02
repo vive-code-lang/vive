@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+mod observed { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/observe_status.rs")); }
 mod split { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/split_status.rs")); }
 mod guarded { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/guarded.rs")); }
 mod dynamic { include!(concat!(env!("VIVE_TEST_EXPORTS"), "/dynamic.rs")); }
@@ -15,6 +16,8 @@ impl dynamic::Host for Binding {
 }
 
 fn main() {
+    assert_eq!(observed::evaluate(0), Some(7));
+    assert_eq!(observed::evaluate(8), Some(17));
     assert_eq!(split::evaluate(0), Err(7));
     assert_eq!(split::evaluate(8), Ok((8, 9)));
     let rows = [9, 41];
