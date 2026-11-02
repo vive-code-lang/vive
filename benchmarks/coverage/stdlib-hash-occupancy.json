@@ -1,0 +1,398 @@
+[
+  {
+    "id": "hash-occupancy-early-home-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map early home clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Check the home slot before an ordinary lookup in a 4,096-slot map with 65 survivors. 4 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "early-home"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-reused-home-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map reused home clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Reuse the checked home slot for 32 absent or 65 present probes in the prepared map. 4 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "reused-home"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-occupancy-mask-cxx-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map occupancy mask cxx clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Traverse key and value projections with an occupancy mask, the earlier checked cursor and a Clang++ unordered map. 16 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "occupancy-mask-cxx"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-occupancy-mask-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map occupancy mask clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Traverse the same projections with the checked mask, the earlier cursor and a Rust hash map. 16 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "occupancy-mask"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-linked-groups-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map linked groups clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Follow occupied groups in a map pruned to 65 keys at three reserved sizes and preserve the separate edit controls. 32 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "linked-groups"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-live-chain-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map live chain clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Follow live entries instead of scanning empty groups in the 65-key fixture and measure the added edit work. 32 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "live-chain"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-outlined-scan-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map outlined scan clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Compare an outlined occupancy scan with the earlier checked cursor and Clang++ on dense and sparse 257-entry maps. 24 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "outlined-scan"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-shared-cursor-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map shared cursor clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Measure shared cursor state for forked key or value projection and the separate marked insertion and removal. 24 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "shared-cursor"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-short-tail-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map short tail clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Compare a short-tail scan with the earlier checked representation and Clang++ for dense and sparse maps. 24 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "short-tail"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-indexed-groups-clock",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+    "title": "Prepared hash map indexed groups clock",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/source-graphs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Use a group index for 65 surviving keys at three capacities and measure the separate insertion and removal. 32 original operation, comparator and placement cells. Construction and complete frame comparison surround the marked interval.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/clock.py",
+        "indexed-groups"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-fixed-heap",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/heap.py",
+    "title": "Live fixed hash representation backing storage",
+    "metrics": [
+      "live requested bytes",
+      "live glibc usable bytes",
+      "live blocks",
+      "allocation requests",
+      "peak requested bytes",
+      "peak usable bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/heap-originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/programs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Build 257 original entries at six reserve hints, retain either 257 or 65 and inspect the live map before teardown. Replays each original representation, including Clang++ and Rust.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/heap.py",
+        "fixed"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-linked-heap",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/heap.py",
+    "title": "Live linked hash representation backing storage",
+    "metrics": [
+      "live requested bytes",
+      "live glibc usable bytes",
+      "live blocks",
+      "allocation requests",
+      "peak requested bytes",
+      "peak usable bytes"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/heap-originals.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/programs.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Build 257 original entries at six reserve hints, retain either 257 or 65 and inspect the live map before teardown. Replays each original representation, including Clang++ and Rust.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/heap.py",
+        "linked"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-frozen-operations",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/frozen.py",
+    "title": "Four-arm prepared hash operations with historical library",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/frames.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/frozen_products.py",
+      "benchmarks/studies/stdlib/hash_occupancy/edit.rs",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "The fixed historical map library exposes forked key and value projections. Cross both Core issuers, the original Clang++ map and a Rust map on eight operation/input pairs in both original link orders.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/frozen.py"
+      ]
+    }
+  },
+  {
+    "id": "hash-occupancy-shipping-operations",
+    "source": "benchmarks/studies/stdlib/hash_occupancy/frozen.py",
+    "title": "Four-arm prepared hash operations with shipping library",
+    "metrics": [
+      "marked elapsed ns",
+      "marked thread CPU ns",
+      "complete child wall ns",
+      "complete child CPU ns",
+      "paired elapsed ratio"
+    ],
+    "evidence": [
+      "benchmarks/studies/stdlib/hash_occupancy/frames.json.gz",
+      "benchmarks/studies/stdlib/hash_occupancy/frozen_products.py",
+      "benchmarks/studies/stdlib/hash_occupancy/edit.rs",
+      "benchmarks/studies/stdlib/hash_occupancy/qualification-linux.json",
+      "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz"
+    ],
+    "cases": [],
+    "scope": "Use each frozen compiler with its shipping library on live and absent membership and dense and sparse boxed edits. Compare the actual operation with Clang++ and Rust on four inputs in both original link orders.",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/stdlib/hash_occupancy/frozen.py",
+        "--library",
+        "shipping"
+      ]
+    }
+  }
+]

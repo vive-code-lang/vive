@@ -1,0 +1,503 @@
+{
+  "target": "Intel Xeon Platinum 8573C, Linux x86-64-v3, Clang 18.1.3, libstdc++, Rust 1.88.0",
+  "before": "b5df8260c36f9208b1617c1a51c9fc84aace0bed",
+  "after": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "clock": {
+    "early-home": {
+      "cells": 4,
+      "historical_children": 92,
+      "original_admitted_pairs": 32,
+      "new_source_pairs": 32,
+      "new_original_binary_pairs": 32
+    },
+    "reused-home": {
+      "cells": 4,
+      "historical_children": 74,
+      "original_admitted_pairs": 32,
+      "new_source_pairs": 32,
+      "new_original_binary_pairs": 32
+    },
+    "occupancy-mask-cxx": {
+      "cells": 16,
+      "historical_children": 378,
+      "original_admitted_pairs": 128,
+      "new_source_pairs": 128,
+      "new_original_binary_pairs": 128
+    },
+    "occupancy-mask": {
+      "cells": 16,
+      "historical_children": 306,
+      "original_admitted_pairs": 128,
+      "new_source_pairs": 128,
+      "new_original_binary_pairs": 128
+    },
+    "linked-groups": {
+      "cells": 32,
+      "historical_children": 688,
+      "original_admitted_pairs": 256,
+      "new_source_pairs": 256,
+      "new_original_binary_pairs": 256
+    },
+    "live-chain": {
+      "cells": 32,
+      "historical_children": 722,
+      "original_admitted_pairs": 256,
+      "new_source_pairs": 256,
+      "new_original_binary_pairs": 256
+    },
+    "outlined-scan": {
+      "cells": 24,
+      "historical_children": 532,
+      "original_admitted_pairs": 192,
+      "new_source_pairs": 192,
+      "new_original_binary_pairs": 192
+    },
+    "shared-cursor": {
+      "cells": 24,
+      "historical_children": 854,
+      "original_admitted_pairs": 192,
+      "new_source_pairs": 192,
+      "new_original_binary_pairs": 192
+    },
+    "short-tail": {
+      "cells": 24,
+      "historical_children": 480,
+      "original_admitted_pairs": 192,
+      "new_source_pairs": 192,
+      "new_original_binary_pairs": 192
+    },
+    "indexed-groups": {
+      "cells": 32,
+      "historical_children": 626,
+      "original_admitted_pairs": 256,
+      "new_source_pairs": 256,
+      "new_original_binary_pairs": 256
+    }
+  },
+  "heap": {
+    "fixed": {
+      "rows": 72,
+      "fields_per_row": 6,
+      "new_source_fields_matching_original": 432
+    },
+    "linked": {
+      "rows": 96,
+      "fields_per_row": 6,
+      "new_source_fields_matching_original": 576
+    }
+  },
+  "four_arm": {
+    "frozen": {
+      "library": "historical",
+      "layout_cells": 16,
+      "accepted_groups": 512,
+      "scored_processes": 2048,
+      "repeatable_after_before_above_1_05": [],
+      "paired_medians": {
+        "live65/fixed65-4096/driver-first": {
+          "902941": {
+            "before": 0.9999965019699562,
+            "cpp": 0.8822175944518673,
+            "rust": 0.8889909267068676
+          },
+          "349187": {
+            "before": 1.000007020808935,
+            "cpp": 0.8831921675194977,
+            "rust": 0.8961417000250329
+          }
+        },
+        "edit/sparse257/driver-first": {
+          "902941": {
+            "before": 1.0052412145360319,
+            "cpp": 0.6851245109517101,
+            "rust": 0.8716978888800218
+          },
+          "349187": {
+            "before": 0.9958702343159525,
+            "cpp": 0.6700298261560969,
+            "rust": 0.8639577544611902
+          }
+        },
+        "edit/dense257/adapter-first": {
+          "902941": {
+            "before": 0.9992725832939614,
+            "cpp": 0.6723922747110036,
+            "rust": 0.8675781033122797
+          },
+          "349187": {
+            "before": 1.0011121223183683,
+            "cpp": 0.6769293282762621,
+            "rust": 0.8672267903776469
+          }
+        },
+        "miss32/fixed65-4096/adapter-first": {
+          "902941": {
+            "before": 0.9999936520819556,
+            "cpp": 1.026150040756431,
+            "rust": 1.0043967600827317
+          },
+          "349187": {
+            "before": 1.0000577639211128,
+            "cpp": 1.0264931251326135,
+            "rust": 1.0057435397880905
+          }
+        },
+        "live65/fixed65-4096/adapter-first": {
+          "902941": {
+            "before": 1.0218878850194852,
+            "cpp": 0.8708395750796298,
+            "rust": 0.8695337833727835
+          },
+          "349187": {
+            "before": 0.9993217711925519,
+            "cpp": 0.8515851278139972,
+            "rust": 0.8594041466201603
+          }
+        },
+        "keys/dense257/driver-first": {
+          "902941": {
+            "before": 1.0063491495416472,
+            "cpp": 3.136689708975751,
+            "rust": 3.352781762310805
+          },
+          "349187": {
+            "before": 0.9995176456497576,
+            "cpp": 3.118016231003594,
+            "rust": 3.3168979648949586
+          }
+        },
+        "values/sparse257/adapter-first": {
+          "902941": {
+            "before": 1.0008761934428025,
+            "cpp": 8.266738468537682,
+            "rust": 2.690005781745543
+          },
+          "349187": {
+            "before": 1.0005079880772105,
+            "cpp": 8.17511613171296,
+            "rust": 2.6491495145558352
+          }
+        },
+        "keys/dense257/adapter-first": {
+          "902941": {
+            "before": 0.9993047560722266,
+            "cpp": 3.114827938001384,
+            "rust": 3.048282616088539
+          },
+          "349187": {
+            "before": 0.9982012375293442,
+            "cpp": 3.169131608019281,
+            "rust": 3.0347117680813316
+          }
+        },
+        "values/dense257/driver-first": {
+          "902941": {
+            "before": 1.001297098981634,
+            "cpp": 3.2620564024038474,
+            "rust": 3.161386745458527
+          },
+          "349187": {
+            "before": 0.9956167959774975,
+            "cpp": 3.22422406161803,
+            "rust": 3.1019616846969935
+          }
+        },
+        "keys/sparse257/adapter-first": {
+          "902941": {
+            "before": 0.9943793629434788,
+            "cpp": 8.956613485578618,
+            "rust": 3.010930098942419
+          },
+          "349187": {
+            "before": 0.9967616720926551,
+            "cpp": 8.970854578272728,
+            "rust": 3.0091674724589508
+          }
+        },
+        "keys/sparse257/driver-first": {
+          "902941": {
+            "before": 0.9982370605704027,
+            "cpp": 8.985714132920283,
+            "rust": 2.9271123323487362
+          },
+          "349187": {
+            "before": 1.0004734343739161,
+            "cpp": 8.996994700417282,
+            "rust": 2.942599901342339
+          }
+        },
+        "edit/sparse257/adapter-first": {
+          "902941": {
+            "before": 1.0115920788723858,
+            "cpp": 0.6905850805099192,
+            "rust": 0.8798973231993342
+          },
+          "349187": {
+            "before": 1.0019328553794051,
+            "cpp": 0.6803207286252859,
+            "rust": 0.8761948967351683
+          }
+        },
+        "values/sparse257/driver-first": {
+          "902941": {
+            "before": 0.9998150042794494,
+            "cpp": 8.240900046773064,
+            "rust": 3.3673656059182315
+          },
+          "349187": {
+            "before": 1.001161809956586,
+            "cpp": 8.220166431730153,
+            "rust": 3.385312410009745
+          }
+        },
+        "miss32/fixed65-4096/driver-first": {
+          "902941": {
+            "before": 1.0015109423375743,
+            "cpp": 1.0172302592965172,
+            "rust": 0.9999960523454064
+          },
+          "349187": {
+            "before": 1.009868457276713,
+            "cpp": 1.0218442060696091,
+            "rust": 1.0059983146074698
+          }
+        },
+        "edit/dense257/driver-first": {
+          "902941": {
+            "before": 0.9945105796911975,
+            "cpp": 0.659086450307083,
+            "rust": 0.7876740715019839
+          },
+          "349187": {
+            "before": 1.00309349588627,
+            "cpp": 0.6362521541824977,
+            "rust": 0.7942771362097283
+          }
+        },
+        "values/dense257/adapter-first": {
+          "902941": {
+            "before": 0.9990963704443223,
+            "cpp": 3.2371628974646187,
+            "rust": 3.4963859109159134
+          },
+          "349187": {
+            "before": 0.9990679794879217,
+            "cpp": 3.2365169408846635,
+            "rust": 3.5485103674105494
+          }
+        }
+      }
+    },
+    "shipping": {
+      "library": "shipping",
+      "layout_cells": 8,
+      "accepted_groups": 256,
+      "scored_processes": 1024,
+      "repeatable_after_before_above_1_05": [],
+      "paired_medians": {
+        "miss32/fixed65-4096/adapter-first": {
+          "902941": {
+            "before": 1.0051935688169242,
+            "cpp": 1.026234690546291,
+            "rust": 1.005972818116073
+          },
+          "349187": {
+            "before": 0.999999500340768,
+            "cpp": 1.0256256139297468,
+            "rust": 1.0059074262226642
+          }
+        },
+        "live65/fixed65-4096/adapter-first": {
+          "902941": {
+            "before": 1.000046694301012,
+            "cpp": 0.8414277307271412,
+            "rust": 0.8515530962612713
+          },
+          "349187": {
+            "before": 0.9999003360664203,
+            "cpp": 0.8386033523562725,
+            "rust": 0.8510808809974146
+          }
+        },
+        "edit/sparse257/driver-first": {
+          "902941": {
+            "before": 1.0008401180258595,
+            "cpp": 0.6776394874081273,
+            "rust": 0.874631810144858
+          },
+          "349187": {
+            "before": 0.9958205112294043,
+            "cpp": 0.6760523916753793,
+            "rust": 0.8674717154781081
+          }
+        },
+        "edit/dense257/driver-first": {
+          "902941": {
+            "before": 0.9939360008832846,
+            "cpp": 0.6469106431092422,
+            "rust": 0.7927950089273591
+          },
+          "349187": {
+            "before": 0.9954873247450833,
+            "cpp": 0.6643657694084406,
+            "rust": 0.7937756032309455
+          }
+        },
+        "edit/dense257/adapter-first": {
+          "902941": {
+            "before": 1.0195261495727324,
+            "cpp": 0.6836802037613483,
+            "rust": 0.8762205828693315
+          },
+          "349187": {
+            "before": 0.9951002329171903,
+            "cpp": 0.6748635811332697,
+            "rust": 0.8738144191698956
+          }
+        },
+        "miss32/fixed65-4096/driver-first": {
+          "902941": {
+            "before": 0.9985680531270266,
+            "cpp": 1.0148272405338536,
+            "rust": 0.9985467783832006
+          },
+          "349187": {
+            "before": 1.0008163310417575,
+            "cpp": 1.0162507690379594,
+            "rust": 0.9980214100453455
+          }
+        },
+        "live65/fixed65-4096/driver-first": {
+          "902941": {
+            "before": 0.99925871324124,
+            "cpp": 0.88379791397455,
+            "rust": 0.8947114182087774
+          },
+          "349187": {
+            "before": 0.9998914154217499,
+            "cpp": 0.8821238585969859,
+            "rust": 0.8839183181708955
+          }
+        },
+        "edit/sparse257/adapter-first": {
+          "902941": {
+            "before": 0.9991996236102112,
+            "cpp": 0.6894888123165064,
+            "rust": 0.877019487889393
+          },
+          "349187": {
+            "before": 0.9967657283789391,
+            "cpp": 0.6837427279093323,
+            "rust": 0.8806633063489919
+          }
+        }
+      }
+    }
+  },
+  "original_products": {
+    "providers": 45,
+    "checked_c_units": 35,
+    "matching_c_units_literal": 23,
+    "matching_c_units_after_outer_whitespace_only": 12,
+    "cpp_providers": 8,
+    "rust_providers": 2,
+    "linked_clock_products": 120,
+    "matching_linked_text_lengths_and_entry_addresses_extents": 120
+  },
+  "frozen_checked_text": {
+    "ordinary": {
+      "bytes": [
+        3718,
+        3718
+      ],
+      "same_text": true
+    },
+    "keys": {
+      "bytes": [
+        10667,
+        10667
+      ],
+      "same_text": true
+    },
+    "values": {
+      "bytes": [
+        11104,
+        11104
+      ],
+      "same_text": true
+    }
+  },
+  "raw": "benchmarks/results/2026-11-02-history/evidence/stdlib/hash-occupancy.json.gz",
+  "normal_cached_defaults": [
+    {
+      "study": "hash-occupancy-early-home-clock",
+      "elapsed_seconds": 0.148,
+      "timed_groups_or_heap_snapshots": 4
+    },
+    {
+      "study": "hash-occupancy-reused-home-clock",
+      "elapsed_seconds": 0.143,
+      "timed_groups_or_heap_snapshots": 4
+    },
+    {
+      "study": "hash-occupancy-occupancy-mask-cxx-clock",
+      "elapsed_seconds": 0.174,
+      "timed_groups_or_heap_snapshots": 8
+    },
+    {
+      "study": "hash-occupancy-occupancy-mask-clock",
+      "elapsed_seconds": 0.148,
+      "timed_groups_or_heap_snapshots": 8
+    },
+    {
+      "study": "hash-occupancy-linked-groups-clock",
+      "elapsed_seconds": 0.16,
+      "timed_groups_or_heap_snapshots": 6
+    },
+    {
+      "study": "hash-occupancy-live-chain-clock",
+      "elapsed_seconds": 0.152,
+      "timed_groups_or_heap_snapshots": 6
+    },
+    {
+      "study": "hash-occupancy-outlined-scan-clock",
+      "elapsed_seconds": 0.165,
+      "timed_groups_or_heap_snapshots": 8
+    },
+    {
+      "study": "hash-occupancy-shared-cursor-clock",
+      "elapsed_seconds": 0.163,
+      "timed_groups_or_heap_snapshots": 8
+    },
+    {
+      "study": "hash-occupancy-short-tail-clock",
+      "elapsed_seconds": 0.163,
+      "timed_groups_or_heap_snapshots": 8
+    },
+    {
+      "study": "hash-occupancy-indexed-groups-clock",
+      "elapsed_seconds": 0.153,
+      "timed_groups_or_heap_snapshots": 6
+    },
+    {
+      "study": "hash-occupancy-fixed-heap",
+      "elapsed_seconds": 0.104,
+      "timed_groups_or_heap_snapshots": 6
+    },
+    {
+      "study": "hash-occupancy-linked-heap",
+      "elapsed_seconds": 0.105,
+      "timed_groups_or_heap_snapshots": 8
+    },
+    {
+      "study": "hash-occupancy-frozen-operations",
+      "elapsed_seconds": 0.252,
+      "timed_groups_or_heap_snapshots": 8
+    },
+    {
+      "study": "hash-occupancy-shipping-operations",
+      "elapsed_seconds": 0.253,
+      "timed_groups_or_heap_snapshots": 8
+    }
+  ]
+}
