@@ -34,7 +34,7 @@ A separate source-template sketch tested four single-word constructors and five 
 
 Use source `73f88470bd5d2c50b5ba9bceca22060922732b5d`, compiler `a1b0682235cc38ab818062cecc247e7ddc0b7e1c`, acceptance drivers `b8bb7a2b7137409ec3eb619f341c12693254105a`, and FFmpeg 8.1.1 `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. The linked stock and 12-component hybrid builds use the same builtin profile. The shared hybrid libraries were built at `e0ef85cc40af98180965efd6a411c82dcdf320e7`. Counts use tiktoken 0.13.0.
 
-Put [replay.py](replay.py), [Interfaces.lean](Interfaces.lean) and the patch in the same directory. From the Vive repository root, use a fresh output directory. The replay extracts both frozen source trees from Git, applies the patch only inside the candidate tree, builds the real commands, checks the typed refusals, and retains the full per-run reports.
+Run [replay.py](replay.py) beside the patch, using a fresh output directory. The replay retrieves the original interface probe at `92adcb674` and both frozen source trees from Git, applies the patch only inside the candidate tree, builds the real commands, checks the typed refusals, and retains the full per-run reports.
 
 ```sh
 python3 /path/to/publication/replay.py --repo "$PWD" --work /tmp/vive-media-forwarding-ab \

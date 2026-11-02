@@ -5,14 +5,20 @@ import tiktoken
 
 W=Path(os.getenv('VIVE_STUDY_PATH',Path(__file__).resolve().parent)); ROOT=Path(os.getenv('VIVE_STUDY_REPO',Path(__file__).resolve().parents[5])); PORT=ROOT/'ports/ffmpeg'
 PROPOSAL=PORT/'results/transcode/ergonomics/research'
-lspec=importlib.util.spec_from_file_location('resource_sketch',PROPOSAL/'lower.py')
-language=importlib.util.module_from_spec(lspec);lspec.loader.exec_module(language)
+def load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+language = load_module("resource_sketch", PROPOSAL / "lower.py")
+replay = load_module("transcode_oracle", PROPOSAL.parent / "replay.py")
 COMPILER=os.getenv('VIVE_STUDY_COMPILER','a1b0682235cc38ab818062cecc247e7ddc0b7e1c')
 toolkit=Path(os.getenv('VIVE_STUDY_BUILD',ROOT/'.research-cache/ffmpeg/releases'/COMPILER/'core/.lake/build'))
 VIVE=toolkit/'bin/vive';NATIVE=toolkit/'bin/nativeC'
 LEANC=os.getenv('VIVE_STUDY_LEAN','lean')
 env={**os.environ,'LEAN_PATH':str(toolkit/'lib/lean')}
-ifr=PORT/'results/transcode/ergonomics/Interfaces.lean'
 proc_re=re.compile(r'^(?:private )?proc \S+ .*?^end$',re.M|re.S)
 MFLAGS=['-std=c11','-O3','-fPIC','-I',str(ROOT/'core/runtime')]
 SAN=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']
@@ -100,7 +106,7 @@ def compile_grade(d,mod,exe):
  code=checked(NATIVE,'export',source,exe,'vive_'+exe,'--trust-foreign-module',file)
  denied=sp.run([NATIVE,'export',source,exe,'vive_'+exe],capture_output=True,env=env)
  assert denied.returncode==1 and not denied.stdout and b'requires host trust' in denied.stderr
- nom=checked(LEANC,'--run',ifr,source);(d/'interfaces.txt').write_bytes(nom)
+ nom=checked(LEANC,'--run',replay.interface_probe(ROOT,d),source);(d/'interfaces.txt').write_bytes(nom)
  (d/'driver.c').write_bytes(code)
  tmp=W/'object-input.c';tmp.write_bytes(code)
  out={}

@@ -18,7 +18,6 @@ def replay(args):
     inputs=args.work/'oracle-input';(inputs/'research').mkdir(parents=True)
     shutil.copyfile(HERE/'transcode-bindings.patch',inputs/'research'/(CONTROL+'.patch'))
     shutil.copyfile(published/'research/lower.py',inputs/'research/lower.py')
-    shutil.copyfile(published/'Interfaces.lean',inputs/'Interfaces.lean')
     oracle.HERE=inputs
     oracle.SOURCE=SOURCE
     oracle.COMPILER=COMPILER

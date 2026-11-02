@@ -23,6 +23,14 @@ def run(cmd, **kw):
     return subprocess.run(cmd, check=True, **kw)
 
 
+def interface_probe(repo, directory):
+    revision = "92adcb674d2d3e2ded49af897c6c1d0cfd3dc5c3"
+    path = "ports/ffmpeg/results/transcode/ergonomics/Interfaces.lean"
+    probe = directory / "Interfaces.lean"
+    probe.write_bytes(subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=repo))
+    return probe
+
+
 def source_tree(repo, work, label, control):
     tree = work / label / "tree"
     tree.mkdir(parents=True)  # A fresh work directory avoids reusing generated outputs.
@@ -54,6 +62,7 @@ def source_counts(path):
 def main(args):
     work = args.work.resolve()
     trees = {label: source_tree(args.repo, work, label, args.control) for label in ("baseline", "candidate")}
+    probe = interface_probe(args.repo, work) if args.lean else None
     driver = lambda tree: tree / "ports/ffmpeg/transcode/driver.vive"
     module = lambda tree: driver(tree).with_name("media.vive")
     results = {}
@@ -73,7 +82,7 @@ def main(args):
         if args.lean:
             env = dict(os.environ, LEAN_PATH=str(args.native_c.parent.parent / "lib/lean"))
             (out / "public-interface.txt").write_bytes(subprocess.check_output(
-                [args.lean, "--run", HERE / "Interfaces.lean", driver(tree)], env=env))
+                [args.lean, "--run", probe, driver(tree)], env=env))
     code = (work / "baseline/driver.c").read_bytes()
     c_identical = code == (work / "candidate/driver.c").read_bytes()
     same_expansion = args.control in (None, "error-forwarding-only", "proposed-acquire-consume")
