@@ -13,6 +13,14 @@ python3 benchmarks/studies/ffmpeg/run.py mpeg4-encode --rounds 6 \
 
 The JSON records each invocation, work units, binary paths and sizes, host, child peak RSS, wall time, user and system CPU time, and output size. Each job also reports median time per work unit and the median paired wall-time ratio to its named reference. Registered build receipts contribute their source revision and profile when available. `--artifacts` retains the input, outputs and report in a new directory. Use `--cpu N` on Linux for a fixed CPU. The resident QOI, VP8, Ogg and CAF clients also report time inside the codec or format API. Their process clocks include startup. The playback clock includes SDL’s real wait for presentation.
 
+The MP3 synthesis studies run the original fixed DCT through standalone and registered decoders, and compare the original and grouped x86 float windows over eight complete stream traversals. [MP3 synthesis commands](mp3_synthesis/README.md)
+
+The registered PCM studies cover all five original packed/planar codecs, the compiler-only lowering, and all 25 signed/unsigned, integer and IEEE codec paths. Select a short startup job or the original 16 MiB stream for any codec. [Registered PCM commands](pcm_codecs/README.md)
+
+The AMR speech studies expose a warmed public AVCodec clock and a separate full FFmpeg process clock. The default uses 72 independently encoded NB and WB frames. Individual modes and the seven historical decoder cohorts can be replayed explicitly. [AMR speech decoding](amr_decode/README.md)
+
+The registered PCM rechunk study measures aligned DAUD, split, append and fractional raw-PCM delivery. Its 80-process default and 1,600-process full profile can also compare before/after Core providers linked into the same FFmpeg objects. [PCM rechunk setup and replay](pcm_rechunk/README.md)
+
 ## Product preparation
 
 By default, the receiver looks under the primary clone’s ignored `.research-cache/ffmpeg` directory. Set `VIVE_FFMPEG_CACHE` or pass `--cache DIR` for another build directory. Each missing executable reports its product name and the corresponding `--arm NAME=PATH` option. Stock and registered arms use the FFmpeg CLI. Standalone checked and independent C applications use their own historical dialect. The G.711 study takes the original commands, implementation names and executable paths from the four `ports/ffmpeg/results/mac-process-*/environment.json` receipts.

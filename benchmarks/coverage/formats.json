@@ -234,20 +234,23 @@
     "title": "AIFF mux and demux of 16 KiB, 1 MiB and 8 MiB stereo PCM",
     "metrics": [
       "runtime",
-      "correctness"
+      "correctness",
+      "authoring"
     ],
     "evidence": [
       "ports/ffmpeg/aiff/README.md",
       "ports/ffmpeg/aiff/macos-timing.json",
       "ports/ffmpeg/aiff/macos-qualification.json",
-      "ports/ffmpeg/aiff/bench.py"
+      "ports/ffmpeg/aiff/bench.py",
+      "ports/ffmpeg/aiff/source-cost.json"
     ],
     "cases": [
       "aiff-packet-policy"
     ],
-    "scope": "Fresh processes performed seekable output or demux to a null sink. The fast case replays each packet offset and short tail of the three measured PCM extents. The bounded registered command finalizes the original 16-KiB AIFF and decodes every PCM sample.",
+    "scope": "Fresh processes performed seekable output or demux to a null sink. The fast case replays each packet offset and short tail of the three measured PCM extents. The bounded registered command finalizes the original 16-KiB AIFF and decodes every PCM sample. The container-source study separately recounts nine AIFF files and their source groups.",
     "studies": [
-      "ffmpeg-command-aiff"
+      "ffmpeg-command-aiff",
+      "ffmpeg-authoring-container-source"
     ]
   },
   {
@@ -473,16 +476,22 @@
     "source": "ports/ffmpeg/srt/mux.vive",
     "title": "SubRip mux timestamps and callback reentry, and Scenarist caption I/O",
     "metrics": [
-      "correctness"
+      "correctness",
+      "registered_scc_callgrind_ir"
     ],
     "evidence": [
       "ports/ffmpeg/srt/README.md",
       "ports/ffmpeg/srt/tests/reentry.json",
       "ports/ffmpeg/scc/README.md",
-      "ports/ffmpeg/scc/qualification.json"
+      "ports/ffmpeg/scc/qualification.json",
+      "79a79d79d:ports/ffmpeg/scc/qualification.json",
+      "benchmarks/coverage/ffmpeg-scc.json"
     ],
     "cases": [],
-    "scope": "Conformance only. The releases record callback ordering, preserved outer packets, timestamp behavior and byte-for-byte caption output."
+    "scope": "The public SubRip and Scenarist releases record callback ordering, preserved outer packets, timestamp behavior and byte-for-byte caption output. The archived Scenarist reader/writer additionally measured guest instructions across real 120-packet FATE witch.scc registrations. The bounded study repeats that counter with independent stock SDKs and checked issuers.",
+    "studies": [
+      "ffmpeg-scc-lifetime"
+    ]
   },
   {
     "source": "ports/ffmpeg/avi/riff.vive",
@@ -498,7 +507,10 @@
       "ports/ffmpeg/avi/source-cost.json"
     ],
     "cases": [],
-    "scope": "Conformance and source cost. Public commands, complete media and source cost are retained separately from elapsed time."
+    "scope": "Conformance and source cost. Public commands, complete media and source cost are retained separately from elapsed time. The bounded authoring study recounts all 11 AVI files and the original group totals in bytes, lines and both tokenizers.",
+    "studies": [
+      "ffmpeg-authoring-container-source"
+    ]
   },
   {
     "source": "ports/ffmpeg/matroska/packet.vive",
@@ -721,7 +733,7 @@
       "rawvideo-tight-1920",
       "rawvideo-padded-1920"
     ],
-    "scope": "The fast case runs the actual checked packet reader over the four original YUV420P sizes and strides with common in-memory AVIO leaves and full-frame output checking. The registered benchmark reads a real file and writes null mux output without decoding. The bounded command runs both input layouts at 320×180.",
+    "scope": "The fast case runs the actual checked packet reader over the four original YUV420P sizes and strides with common in-memory AVIO leaves and full-frame output checking. The registered benchmark reads a real file and writes null mux output without decoding. The bounded command runs both input layouts at 320\u00d7180.",
     "studies": [
       "ffmpeg-command-rawvideo"
     ]
@@ -770,7 +782,11 @@
     "cases": [
       "caf-free-chunks"
     ],
-    "scope": "The source study timed open/close with 0, 64 and 4,096 free chunks and ALAC seeks. The fast row checks the actual seekable-header decisions on its 64-chunk sequence."
+    "scope": "The source study timed open/close with 0, 64 and 4,096 free chunks and ALAC seeks. The fast row checks the actual seekable-header decisions on its 64-chunk sequence. The bounded registered client opens the original 64-padding-chunk file. Indexed ALAC reads have their own linked replay.",
+    "studies": [
+      "ffmpeg-command-caf-variants",
+      "ffmpeg-command-caf"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_fixed.vive",
@@ -788,7 +804,10 @@
     "cases": [
       "caf-fixed-packet-table"
     ],
-    "scope": "The fast case reproduces the stereo PCM and IMA4 inferred late-table cases. The original opened those files plus QDM2 and Microsoft ADPCM."
+    "scope": "The fast case reproduces the stereo PCM and IMA4 inferred late-table cases. The original opened those files plus QDM2 and Microsoft ADPCM. The bounded registered client opens the original 2,307-sample PCM late-table fixture and qualifies its complete packet listing and CAF remux.",
+    "studies": [
+      "ffmpeg-command-caf-variants"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_frames.vive",
@@ -807,7 +826,10 @@
     "cases": [
       "caf-codec-frame-size"
     ],
-    "scope": "The portable row computes the five frame counts observed in the registered muxer study. FFmpeg metadata setup and output writing are present only in the registered operations."
+    "scope": "The portable row computes the five frame counts observed in the registered muxer study. FFmpeg metadata setup and output writing are present only in the registered operations. The bounded registered writer uses the original FATE 4.75-kbit/s AMR input, 284 packets and 4,145 CAF bytes.",
+    "studies": [
+      "ffmpeg-command-caf-variants"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_cookie.vive",
@@ -827,7 +849,10 @@
     "cases": [
       "caf-alac-cookie"
     ],
-    "scope": "The fast case uses the 24-byte original ALAC cookie and verifies all 36 output bytes. The retained original open cohort separately includes FLAC, Opus, AAC-LC, HE-AAC and QDM2."
+    "scope": "The fast case uses the 24-byte original ALAC cookie and verifies all 36 output bytes. The retained original open cohort separately includes FLAC, Opus, AAC-LC, HE-AAC and QDM2. The linked open/close replay uses the original modern 24-byte ALAC cookie form on a retained 128-packet ALAC period.",
+    "studies": [
+      "ffmpeg-command-caf-variants"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_info.vive",
@@ -849,7 +874,10 @@
       "caf-info-long-value",
       "caf-info-write-fields"
     ],
-    "scope": "The registered study opens, copies dictionaries and writes metadata. The portable cases use the 40,000-byte key and 46,000-byte value and the actual 31/1,023-byte public truncation limits, then admit the borrowed dictionary strings."
+    "scope": "The registered study opens, copies dictionaries and writes metadata. The portable cases use the 40,000-byte key and 46,000-byte value and the actual 31/1,023-byte public truncation limits, then admit the borrowed dictionary strings. The linked client opens the original 40,000-byte key and 46,000-byte value, verifies 31/1,023 published bytes and measures public dictionary copy plus header/trailer output. A separately labeled reconstruction measures the early intermediate-row mechanism. The original uncommitted implementation is represented by its archived timing.",
+    "studies": [
+      "ffmpeg-command-caf-variants"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/caf_channel.vive",
@@ -868,7 +896,10 @@
     "cases": [
       "caf-channel-layout"
     ],
-    "scope": "The original nine-pair CAF cohorts include named, bitmap, explicit, real ALAC/QDM2 and wide masks. The fast row runs the actual channel-header planner on four registered layouts."
+    "scope": "The original nine-pair CAF cohorts include named, bitmap, explicit, real ALAC/QDM2 and wide masks. The fast row runs the actual channel-header planner on four registered layouts. The linked replay opens and remuxes the original quad registry tag and explicitly reversed stereo channel list.",
+    "studies": [
+      "ffmpeg-command-caf-variants"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/ogg_flac_packet.vive",
@@ -909,7 +940,10 @@
       "amr-wb-repeated-probe",
       "amr-magic-prefix"
     ],
-    "scope": "The historical external/embedded profile compared ordinary and repeated-byte raw probes, the five-byte magic, and complete FFprobe reads of 116-frame files. The fast rows cover each checked probe, preserving TOCs, sizes and unequal-byte positions. The retained Git evidence contains the checked sources and registered corpus generator."
+    "scope": "The historical external/embedded profile compared ordinary and repeated-byte raw probes, the five-byte magic, and complete FFprobe reads of 116-frame files. The fast rows cover each checked probe, preserving TOCs, sizes and unequal-byte positions. The retained Git evidence contains the checked sources and registered corpus generator. The registered replay times the actual read_probe callback in the first and selected products and counts the 116 packets with the original three-field FFprobe command. Separate full-output and remux checks qualify the packet data.",
+    "studies": [
+      "ffmpeg-command-amr-format"
+    ]
   },
   {
     "source": "ports/ffmpeg/amr_parser/parser.vive",
@@ -929,7 +963,10 @@
       "amr-parser-wb-byte",
       "amr-parser-wb-complete"
     ],
-    "scope": "The original eight-profile complete-parser study includes parser allocation, fragment assembly and output accounting. The fast stream replay validates all seven checked state words through 61-byte narrowband, one-byte wideband and complete 1,024-byte chunks. The published integration records the source and public conformance client."
+    "scope": "The original eight-profile complete-parser study includes parser allocation, fragment assembly and output accounting. The fast stream replay validates all seven checked state words through 61-byte narrowband, one-byte wideband and complete 1,024-byte chunks. The published integration records the source and public conformance client. The original resident timer is packaged for all eight profiles, including the initial multiple-output and selected state-buffer linkages.",
+    "studies": [
+      "ffmpeg-command-amr-parser"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/mkv_laces/blocks.vive",
@@ -1029,13 +1066,18 @@
     "cases": [
       "raw-probe-live-chunk"
     ],
-    "scope": "The original 64-KiB and 16-MiB standalone FFprobe processes compare streaming input with whole-file buffering and collect wait4 peak RSS. The fast case checks the original packet positions and durations. RSS, live delivery, process startup and writer output require the registered process."
+    "scope": "The original 64-KiB and 16-MiB standalone FFprobe processes compare streaming input with whole-file buffering and collect wait4 peak RSS. The fast case checks the original packet positions and durations. RSS, live delivery, process startup and writer output require the registered process. The bounded registered command replays both original wall-time inputs, 1/64 MiB RSS inputs and the 8 MiB live pipe with EOF held back.",
+    "studies": [
+      "ffmpeg-command-ffprobe-stream"
+    ]
   },
   {
     "source": "ports/ffmpeg/bsf/pcm_rechunk/policy.vive",
     "title": "Registered PCM rechunk split, append, aligned and fractional process costs",
     "metrics": [
       "runtime",
+      "cpu_time",
+      "wall_time",
       "correctness"
     ],
     "evidence": [
@@ -1043,7 +1085,9 @@
       "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/policy.vive",
       "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/bench.py",
       "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/linux.json",
-      "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/timing.tsv"
+      "b6e03663af9b6159031868476a7a224cf7ca1004:ports/ffmpeg/bsf/pcm_rechunk/timing.tsv",
+      "benchmarks/studies/ffmpeg/pcm_rechunk/history.json",
+      "benchmarks/studies/ffmpeg/pcm_rechunk/qualification.json"
     ],
     "cases": [
       "pcm-rechunk-aligned",
@@ -1051,7 +1095,15 @@
       "pcm-rechunk-append",
       "pcm-rechunk-fractional"
     ],
-    "scope": "The 1,600-process cohort used the actual THX D-Cinema packet or its decoded six-channel PCM, with 40 paired samples per cell. Fast cases replay the complete small stream and six raw packets of the larger stream, checking each custody action and byte count. FFmpeg allocations, copy work, fractional-clock calculation and mux/AVIO remain in the registered measurement."
+    "scope": "The registered stock and checked FFmpeg AVBSFs stream the first complete THX D-Cinema FATE packet or its decoded six-channel PCM through aligned, 64-sample split, 4,096-sample append and fractional 30,000/1,001 schedules. Every output byte is compared with the input before timing paired child CPU and elapsed process time. The default repeats two and 32 packets. The original profile restores 466 large packets, 40 alternating pairs and 1,600 processes. Native cases separately isolate packet ownership and policy.",
+    "id": "ffmpeg-pcm-rechunk-command",
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "benchmarks/studies/ffmpeg/pcm_rechunk/replay.py"
+      ]
+    }
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/mov_audio_group.vive",
@@ -1071,7 +1123,10 @@
       "mov-pcm-index-cached",
       "mov-pcm-index-per-packet"
     ],
-    "scope": "Recreating the stock five-minute MOV yielded 55 physical chunks of 258,048 frames and a final chunk of 207,360. The two fast schedules make 56 or 14,063 checked calls and account for 57,600,000 bytes. The registered timer constructs actual AVIndexEntries, closes contexts and optionally reads every packet."
+    "scope": "The checked leaf schedules make 56 or 14,063 calls for the original five-minute MOV. The registered product study separately opens the actual file, builds its 14,063 AVIndexEntries and reads 57,600,000 PCM bytes to EOF. Its fast two-second input has 94 entries. Both registrations preserve every ordered packet and PCM sample.",
+    "studies": [
+      "ffmpeg-mov-audio-index"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/mov_chan_select.vive",
@@ -1089,7 +1144,10 @@
     "cases": [
       "mov-channel-atom-select"
     ],
-    "scope": "The registered study times seven MOV metadata writers, including original ALAC and QDM2. The fast case uses FFmpeg 8.1.1’s actual 578-word registry and 12-word PCM preferences to select named, bitmap and explicitly ordered layouts. Atom serialization and I/O are covered only by the complete writer."
+    "scope": "The registered study times seven MOV metadata writers, including original ALAC and QDM2. The fast case uses FFmpeg 8.1.1\u2019s actual 578-word registry and 12-word PCM preferences to select named, bitmap and explicitly ordered layouts. Atom serialization and I/O are covered only by the complete writer. The linked MOV writer replay uses the same channel selector and FFmpeg adapter as this later report, with the original quad registry and explicitly reversed stereo inputs.",
+    "studies": [
+      "ffmpeg-command-caf-variants"
+    ]
   },
   {
     "source": "benchmarks/cases/ports/ffmpeg/formats/format_shared/archive/ogg_vorbis_frame.vive",
@@ -1315,5 +1373,113 @@
         "frames"
       ]
     }
+  },
+  {
+    "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/crc-results.json",
+    "title": "Registered MP3 tag CRC callbacks, physical AVIO opens and complete decodes",
+    "metrics": [
+      "callback_ns",
+      "callback_bytes",
+      "registered_open_ns",
+      "physical_crc_residue",
+      "complete_decode_wall_ns",
+      "decoded_bytes"
+    ],
+    "evidence": [
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/crc-results.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/crc_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch"
+    ],
+    "cases": [],
+    "scope": "The original three-arm client checks all 16 alignments and seeds at 16 sizes on two complete files before timing stock, prior and selected callbacks. A separate run applies the same client to a reconstruction of the documented independent two-nibble byte trial. The live AVIO checksum spans, complete metadata, open calls and same-executable whole decodes are reported separately. All macro arms use a common FFmpeg decoder.",
+    "studies": [
+      "ffmpeg-mp3-demux-crc"
+    ]
+  },
+  {
+    "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/seek-results.json",
+    "title": "Five registered MP3 input formats in one warm seek and open client",
+    "metrics": [
+      "registered_open_ns",
+      "warm_av_seek_frame_ns",
+      "returned_packet_position",
+      "post_seek_decode_wall_ns",
+      "decoded_bytes"
+    ],
+    "evidence": [
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/seek-results.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/seek_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch"
+    ],
+    "cases": [],
+    "scope": "Five historical FFInputFormat objects share one linked executable. The original open and six-target TOC, fast and generic av_seek_frame clocks retain packet-position checks after the timer. Separately linked stock, tag, single-candidate and selected products also compare complete linear and post-seek PCM. Their common FFmpeg decoder isolates the registered format changes from the original study\u2019s larger checked-decoder product.",
+    "studies": [
+      "ffmpeg-mp3-demux-seek"
+    ]
+  },
+  {
+    "source": "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/packet-results.json",
+    "title": "Registered MP3 packet callback, raw public reads and parsed drains to EOF",
+    "metrics": [
+      "callback_drain_ns",
+      "public_raw_drain_ns",
+      "public_parsed_drain_ns",
+      "packets",
+      "payload_bytes",
+      "complete_decode_wall_ns"
+    ],
+    "evidence": [
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/packet-results.json",
+      "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/mpaudio/demux/packet_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch"
+    ],
+    "cases": [],
+    "scope": "The original prior and checked FFInputFormat readers drain three complete files to EOF in one executable. Callback, AVFMT_FLAG_NOPARSE/NOFILLIN and parsed av_read_frame clocks remain distinct. Complete ordered FFprobe packet metadata and payload bytes are checked outside the timer. Fixed and floating decode commands select the packet reader inside one FFmpeg image.",
+    "studies": [
+      "ffmpeg-mp3-demux-packet"
+    ]
+  },
+  {
+    "source": "84cc41f3d:ports/ffmpeg/mpaudio/demux/content-results.json",
+    "title": "Registered MP3 content scoring, public format choice and forced-input controls",
+    "metrics": [
+      "raw_read_probe_ns",
+      "raw_score",
+      "public_chooser_score",
+      "selected_format",
+      "complete_decode_wall_ns",
+      "decoded_bytes"
+    ],
+    "evidence": [
+      "84cc41f3d:ports/ffmpeg/mpaudio/demux/content-results.json",
+      "84cc41f3d:ports/ffmpeg/mpaudio/demux/probe_benchmark.c",
+      "benchmarks/studies/ffmpeg/demux_history/sources/mp3-demux.patch"
+    ],
+    "cases": [],
+    "scope": "The original client times actual stock and checked registered read_probe callbacks on six physical FATE and minimp3 prefixes. The public chooser independently qualifies three filename/MIME combinations per prefix. Automatic and forced file/pipe commands use the same linked FFmpeg image, with first-call observations confirming forced-input bypass and complete PCM equality.",
+    "studies": [
+      "ffmpeg-mp3-demux-content"
+    ]
+  },
+  {
+    "source": "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/fftools/write-results-linux.json",
+    "title": "Complete FFprobe commands with repeated file-backed output format values",
+    "metrics": [
+      "wall_ns",
+      "option_file_reads",
+      "qualified_stdout_bytes"
+    ],
+    "evidence": [
+      "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/fftools/write.vive",
+      "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/fftools/write_bench.py",
+      "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/fftools/write-results-linux.json",
+      "benchmarks/studies/ffmpeg/demux_history/sources/ffprobe-options.patch",
+      "benchmarks/studies/ffmpeg/demux_history/ffprobe-options-xeon.json.gz"
+    ],
+    "cases": [],
+    "scope": "The original 4,096-sample stereo WAV, one or 64 occurrences of -/of format.txt, and complete JSON stdout pass through separately linked stock and checked FFprobe commands. The original balanced process timer covers startup, each file open and read, option replacement, probing and final output.",
+    "studies": [
+      "ffmpeg-command-ffprobe-options"
+    ]
   }
 ]
