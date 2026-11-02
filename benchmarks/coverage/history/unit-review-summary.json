@@ -1,0 +1,509 @@
+{
+  "source_cutoff": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "channels": {
+    "aggregate": {
+      "selections": 6657,
+      "observations": 20594,
+      "status_fields": {
+        "checkpoint or derived restatement": 2755,
+        "excluded": 3840,
+        "qualification": 62
+      },
+      "status_observations": {
+        "checkpoint or derived restatement": 10202,
+        "excluded": 9514,
+        "qualification": 878
+      },
+      "paths": 142
+    },
+    "comparison count": {
+      "selections": 736,
+      "observations": 1035,
+      "status_fields": {
+        "checkpoint or derived restatement": 736
+      },
+      "status_observations": {
+        "checkpoint or derived restatement": 1035
+      },
+      "paths": 20
+    },
+    "file extent": {
+      "selections": 254,
+      "observations": 2218,
+      "status_fields": {
+        "qualification": 171,
+        "original event on bounded input": 76,
+        "bounded representative": 6,
+        "checkpoint or derived restatement": 1
+      },
+      "status_observations": {
+        "qualification": 1167,
+        "original event on bounded input": 561,
+        "bounded representative": 482,
+        "checkpoint or derived restatement": 8
+      },
+      "paths": 116
+    },
+    "inherited unit": {
+      "selections": 9456,
+      "observations": 37355,
+      "status_fields": {
+        "qualification": 1628,
+        "original event on bounded input": 1414,
+        "checkpoint or derived restatement": 6066,
+        "original source recount": 24,
+        "excluded": 1,
+        "archive regrade": 319,
+        "bounded representative": 4
+      },
+      "status_observations": {
+        "qualification": 25130,
+        "original event on bounded input": 2770,
+        "checkpoint or derived restatement": 8061,
+        "original source recount": 48,
+        "excluded": 2,
+        "archive regrade": 944,
+        "bounded representative": 400
+      },
+      "paths": 198
+    },
+    "original table columns": {
+      "selections": 239,
+      "observations": 36917,
+      "status_fields": {
+        "original event on bounded input": 183,
+        "checkpoint or derived restatement": 36,
+        "qualification": 19,
+        "excluded": 1
+      },
+      "status_observations": {
+        "original event on bounded input": 9492,
+        "checkpoint or derived restatement": 7427,
+        "qualification": 19956,
+        "excluded": 42
+      },
+      "paths": 61
+    },
+    "unit": {
+      "selections": 2437,
+      "observations": 377762,
+      "status_fields": {
+        "excluded": 1414,
+        "bounded representative": 157,
+        "original event on bounded input": 115,
+        "checkpoint or derived restatement": 100,
+        "qualification": 651
+      },
+      "status_observations": {
+        "excluded": 334941,
+        "bounded representative": 9229,
+        "original event on bounded input": 20121,
+        "checkpoint or derived restatement": 1190,
+        "qualification": 12281
+      },
+      "paths": 524
+    }
+  },
+  "selections_including_overlaps": 19779,
+  "unique_original_field_selections": 19751,
+  "unique_original_numeric_values": 475801,
+  "original_tabular_paths": 701,
+  "original_tabular_units": 873,
+  "combined_release_footprints": {
+    "independently_measured_fields": 162,
+    "initial_extents_equal": 120,
+    "extents_equal_after_controls": 138,
+    "inventory_occurrences": 186,
+    "residual_file_extents": [
+      {
+        "source": "ports/ffmpeg/results/combined/00c1180d-linux/registry.json",
+        "field": "profiles.checked.arms.original_vive.sizes.ffmpeg",
+        "image": "00c1180d/checked/original/vive/ffmpeg",
+        "original_file_bytes": 11620144,
+        "initial_source_build_bytes": 11624240,
+        "observed_file_bytes": 11624240,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 11624240
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/0dd68e59-linux/minimum-muxers.json",
+        "field": "profiles.checked.configure.vive.program_bytes.ffplay",
+        "image": "0dd68e59/checked/muxers/vive/ffplay",
+        "original_file_bytes": 12924712,
+        "initial_source_build_bytes": 12928808,
+        "observed_file_bytes": 12928808,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12928808
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/0dd68e59-linux/minimum-muxers.json",
+        "field": "profiles.external.configure.vive.program_bytes.ffmpeg",
+        "image": "0dd68e59/external/muxers/vive/ffmpeg",
+        "original_file_bytes": 13227856,
+        "initial_source_build_bytes": 13231952,
+        "observed_file_bytes": 13231952,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 13231952
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/0dd68e59-linux/minimum-muxers.json",
+        "field": "profiles.external.configure.vive.program_bytes.ffprobe",
+        "image": "0dd68e59/external/muxers/vive/ffprobe",
+        "original_file_bytes": 13031072,
+        "initial_source_build_bytes": 13035168,
+        "observed_file_bytes": 13035168,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 13035168
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/0dd68e59-linux/registry.json",
+        "field": "profiles.external.arms.vive.bytes.ffmpeg",
+        "image": "0dd68e59/external/original/vive/ffmpeg",
+        "original_file_bytes": 13190992,
+        "initial_source_build_bytes": 13195088,
+        "observed_file_bytes": 13195088,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 13195088
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/0dd68e59-linux/registry.json",
+        "field": "profiles.external.arms.vive.bytes.ffplay",
+        "image": "0dd68e59/external/original/vive/ffplay",
+        "original_file_bytes": 12933280,
+        "initial_source_build_bytes": 12937376,
+        "observed_file_bytes": 12937376,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12937376
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/0dd68e59-linux/registry.json",
+        "field": "profiles.external.arms.vive.bytes.ffprobe",
+        "image": "0dd68e59/external/original/vive/ffprobe",
+        "original_file_bytes": 12994208,
+        "initial_source_build_bytes": 12998304,
+        "observed_file_bytes": 12998304,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12998304
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/5d8e9938-linux/applications.json",
+        "field": "programs.executable_bytes.registered",
+        "image": "5d8e9938/application/original/vive/registered",
+        "original_file_bytes": 23100904,
+        "initial_source_build_bytes": 23105000,
+        "observed_file_bytes": 23105000,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 23105000
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/5d8e9938-linux/minimum-channelmap.json",
+        "field": "profiles.checked.configure.vive.program_bytes.ffmpeg",
+        "image": "5d8e9938/checked/channelmap/vive/ffmpeg",
+        "original_file_bytes": 12455728,
+        "initial_source_build_bytes": 12459824,
+        "observed_file_bytes": 12459824,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12459824
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/5d8e9938-linux/registry.json",
+        "field": "profiles.builtin.arms.vive.bytes.ffplay",
+        "image": "5d8e9938/builtin/original/vive/ffplay",
+        "original_file_bytes": 27288288,
+        "initial_source_build_bytes": 27292384,
+        "observed_file_bytes": 27292384,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 27292384
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/5d8e9938-linux/registry.json",
+        "field": "profiles.checked.arms.stock.bytes.ffmpeg",
+        "image": "5d8e9938/checked/original/stock/ffmpeg",
+        "original_file_bytes": 11558600,
+        "initial_source_build_bytes": 11562696,
+        "observed_file_bytes": 11562696,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "unchanged-configure-control",
+            "file_bytes": 11562696
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/5d8e9938-linux/registry.json",
+        "field": "profiles.checked.arms.vive.bytes.ffplay",
+        "image": "5d8e9938/checked/original/vive/ffplay",
+        "original_file_bytes": 12198024,
+        "initial_source_build_bytes": 12202120,
+        "observed_file_bytes": 12202120,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12202120
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/5d8e9938-linux/registry.json",
+        "field": "profiles.checked.arms.vive.bytes.ffprobe",
+        "image": "5d8e9938/checked/original/vive/ffprobe",
+        "original_file_bytes": 12238464,
+        "initial_source_build_bytes": 12242560,
+        "observed_file_bytes": 12242560,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12242560
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/5d8e9938-linux/registry.json",
+        "field": "profiles.external.arms.vive.bytes.ffmpeg",
+        "image": "5d8e9938/external/original/vive/ffmpeg",
+        "original_file_bytes": 12497064,
+        "initial_source_build_bytes": 12501160,
+        "observed_file_bytes": 12501160,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12501160
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/75e05043-linux/minimum-amr.json",
+        "field": "profiles.checked.configure.vive.program_bytes.ffmpeg",
+        "image": "75e05043/checked/amr/vive/ffmpeg",
+        "original_file_bytes": 12246832,
+        "initial_source_build_bytes": 12250928,
+        "observed_file_bytes": 12250928,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12250928
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/75e05043-linux/minimum-amr.json",
+        "field": "profiles.checked.configure.vive.program_bytes.ffplay",
+        "image": "75e05043/checked/amr/vive/ffplay",
+        "original_file_bytes": 11997320,
+        "initial_source_build_bytes": 12001416,
+        "observed_file_bytes": 12001416,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12001416
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/75e05043-linux/minimum-amr.json",
+        "field": "profiles.external.configure.vive.program_bytes.ffmpeg",
+        "image": "75e05043/external/amr/vive/ffmpeg",
+        "original_file_bytes": 12292264,
+        "initial_source_build_bytes": 12296360,
+        "observed_file_bytes": 12296360,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12296360
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/75e05043-linux/registry.json",
+        "field": "profiles.builtin.arms.vive.bytes.ffplay",
+        "image": "75e05043/builtin/original/vive/ffplay",
+        "original_file_bytes": 27259616,
+        "initial_source_build_bytes": 27263712,
+        "observed_file_bytes": 27263712,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 27263712
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/75e05043-linux/registry.json",
+        "field": "profiles.checked.arms.vive.bytes.ffplay",
+        "image": "75e05043/checked/original/vive/ffplay",
+        "original_file_bytes": 11997320,
+        "initial_source_build_bytes": 12001416,
+        "observed_file_bytes": 12001416,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12001416
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/75e05043-linux/registry.json",
+        "field": "profiles.external.arms.vive.bytes.ffmpeg",
+        "image": "75e05043/external/original/vive/ffmpeg",
+        "original_file_bytes": 12292264,
+        "initial_source_build_bytes": 12296360,
+        "observed_file_bytes": 12296360,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 12296360
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/9251e633-linux/registry.json",
+        "field": "profiles.builtin.arms.vive.bytes.ffplay",
+        "image": "9251e633/builtin/original/vive/ffplay",
+        "original_file_bytes": 27243232,
+        "initial_source_build_bytes": 27247328,
+        "observed_file_bytes": 27247328,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 27247328
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/9251e633-linux/registry.json",
+        "field": "profiles.checked.arms.vive.bytes.ffplay",
+        "image": "9251e633/checked/original/vive/ffplay",
+        "original_file_bytes": 11427976,
+        "initial_source_build_bytes": 11432072,
+        "observed_file_bytes": 11432072,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 11432072
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/9251e633-linux/registry.json",
+        "field": "profiles.checked.arms.vive.bytes.ffprobe",
+        "image": "9251e633/checked/original/vive/ffprobe",
+        "original_file_bytes": 11468416,
+        "initial_source_build_bytes": 11472512,
+        "observed_file_bytes": 11472512,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 11472512
+          }
+        ]
+      },
+      {
+        "source": "ports/ffmpeg/results/combined/c76fe193-linux/corrections.json",
+        "field": "profiles.external.showinfo_build.vive.program_bytes.ffplay",
+        "image": "c76fe193/external/showinfo/vive/ffplay",
+        "original_file_bytes": 13469864,
+        "initial_source_build_bytes": 13473960,
+        "observed_file_bytes": 13473960,
+        "observed_minus_original_bytes": 4096,
+        "configuration": "initial source build",
+        "configuration_controls": [
+          {
+            "mode": "matched-directory-spelling",
+            "file_bytes": 13473960
+          },
+          {
+            "mode": "documented-source-root",
+            "file_bytes": 13473960
+          }
+        ]
+      }
+    ],
+    "source_qualification": "benchmarks/studies/ffmpeg/combined_release_footprints/qualification.json.gz"
+  }
+}

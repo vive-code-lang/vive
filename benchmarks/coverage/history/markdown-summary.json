@@ -1,0 +1,17 @@
+{
+  "frozen_commits": 7168,
+  "markdown_blobs": 5510,
+  "markdown_paths": 1148,
+  "blobs_with_tables": 3268,
+  "table_appearances_across_source_versions": 7216,
+  "paths_with_numeric_tables": 507,
+  "distinct_numeric_tables_per_path": 1361,
+  "signals": {
+    "unlabelled numeric": 632,
+    "metric column": 307,
+    "metric row or explicit unit": 129,
+    "metric in surrounding text": 293
+  },
+  "measurement_candidates": 729,
+  "scope": "A numeric table or metric label locates source for review. Fixture extents, target budgets, qualification outcomes and repeated summaries also appear. Table counts are independent of the structured numeric census and of the workdir reservation inventory."
+}

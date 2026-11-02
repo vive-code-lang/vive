@@ -1,0 +1,184 @@
+{
+  "original_units": 5731,
+  "original_tabular_units": 873,
+  "original_numeric_values_before_corrections": 7184483,
+  "original_numeric_values": 7187605,
+  "original_schema_fields_before_corrections": 571688,
+  "original_schema_fields": 571695,
+  "changed_original_tables": [
+    {
+      "source": "core/bench/heap-topk/results/scores-4096-8-euclidean.tsv.gz",
+      "revision": "99965a595a6314276ab6f36feb25e65d23e443c3",
+      "old_numeric_values": 3105,
+      "new_numeric_values": 3106,
+      "difference": 1,
+      "fields": [
+        [
+          "record_id"
+        ],
+        [
+          "score_bits"
+        ]
+      ]
+    },
+    {
+      "source": "core/bench/hash-storage/region/results/intervals.tsv.gz",
+      "revision": "ab051bcc47e83050ef9a063e33e00ec6289be092",
+      "old_numeric_values": 5433,
+      "new_numeric_values": 5436,
+      "difference": 3,
+      "fields": [
+        [
+          "pid"
+        ],
+        [
+          "completed_intervals"
+        ],
+        [
+          "summed_elapsed_ns"
+        ]
+      ]
+    },
+    {
+      "source": "ports/ffmpeg/results/png/windows/raster-forward.tsv",
+      "revision": "446d06676d85668b98594fd5482d2f5ab40528de",
+      "old_numeric_values": 3835,
+      "new_numeric_values": 5376,
+      "difference": 1541,
+      "fields": [
+        [
+          "width"
+        ],
+        [
+          "height"
+        ],
+        [
+          "channels"
+        ],
+        [
+          "adam7"
+        ],
+        [
+          "block"
+        ],
+        [
+          "repeats"
+        ],
+        [
+          "elapsed_ns"
+        ]
+      ]
+    },
+    {
+      "source": "ports/ffmpeg/results/png/windows/raster-reverse.tsv",
+      "revision": "446d06676d85668b98594fd5482d2f5ab40528de",
+      "old_numeric_values": 3835,
+      "new_numeric_values": 5376,
+      "difference": 1541,
+      "fields": [
+        [
+          "width"
+        ],
+        [
+          "height"
+        ],
+        [
+          "channels"
+        ],
+        [
+          "adam7"
+        ],
+        [
+          "block"
+        ],
+        [
+          "repeats"
+        ],
+        [
+          "elapsed_ns"
+        ]
+      ]
+    },
+    {
+      "source": "core/bench/heap-topk/results/scores-4096-128-euclidean.tsv.gz",
+      "revision": "99965a595a6314276ab6f36feb25e65d23e443c3",
+      "old_numeric_values": 3105,
+      "new_numeric_values": 3106,
+      "difference": 1,
+      "fields": [
+        [
+          "record_id"
+        ],
+        [
+          "score_bits"
+        ]
+      ]
+    },
+    {
+      "source": "ports/ffmpeg/results/png/windows/cli-summary.tsv",
+      "revision": "446d06676d85668b98594fd5482d2f5ab40528de",
+      "old_numeric_values": 42,
+      "new_numeric_values": 45,
+      "difference": 3,
+      "fields": [
+        [
+          "median"
+        ],
+        [
+          "q1"
+        ],
+        [
+          "q3"
+        ]
+      ]
+    },
+    {
+      "source": "core/bench/deque-window/results/profile/instructions.tsv",
+      "revision": "9fce11ce460baa410b680541cb0630f862514219",
+      "old_numeric_values": 0,
+      "new_numeric_values": 4,
+      "difference": 4,
+      "fields": [
+        [
+          "guest_ir"
+        ]
+      ]
+    },
+    {
+      "source": "core/bench/optimizer/copy-runs/fifo-cells.tsv",
+      "revision": "b3194417e04f305fa5c2f6301f19752bde16c521",
+      "old_numeric_values": 98,
+      "new_numeric_values": 126,
+      "difference": 28,
+      "fields": [
+        [
+          "stock"
+        ],
+        [
+          "scalar"
+        ],
+        [
+          "map"
+        ],
+        [
+          "map/stock"
+        ],
+        [
+          "map_stock_q25"
+        ],
+        [
+          "map_stock_q75"
+        ],
+        [
+          "map/scalar"
+        ],
+        [
+          "map_scalar_q25"
+        ],
+        [
+          "map_scalar_q75"
+        ]
+      ]
+    }
+  ]
+}

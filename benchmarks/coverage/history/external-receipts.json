@@ -1,0 +1,2223 @@
+{
+  "frozen_source_citations": [
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/timings.json",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/timings.json",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/timings.json",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/test_case_14xx_descriptions.tsv",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8/frame_size_change.webm",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    }
+  ],
+  "all_original_named_external_paths": [
+    {
+      "workdir_path": "work/2026-10-25/01a16eb3-ab62-74a2-a03f-3ed9abd3dc2b-defradb-core-review",
+      "original_citations": {
+        "git_file": [
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/independent-controls/provenance.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-25/defralens-vive-defradb-design/go-helper-probes/go-test.log",
+      "original_citations": {
+        "git_file": [
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/go-helper-probes.md",
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/go-helper-probes/command.sh",
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/go-helper-probes/results.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-25/defralens-vive-defradb-design/go-helper-probes/helper_probe_test.go",
+      "original_citations": {
+        "git_file": [
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/go-helper-probes/overlay.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-25/defralens-vive-defradb-design/go-helper-probes/overlay.json",
+      "original_citations": {
+        "git_file": [
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/go-helper-probes/command.sh"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-25/defralens-vive-defradb-design/semantic-probes",
+      "original_citations": {
+        "git_file": [
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/semantic-probes.md",
+          "6541c8cf978eafc670cfc33ae39fe82ced3d7a34:docs/vive/research/defradb-2026-10-25/semantic-probes.md",
+          "f7466b0e2563f39899a90edcc3719065da32353c:docs/vive/research/defradb-2026-10-25/semantic-probes.md"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-25/defralens-vive-defradb-design/semantic-probes/probe-node-valid.log",
+      "original_citations": {
+        "git_file": [
+          "3694349983e38eb28924bb133fa79e8b561f431f:docs/vive/research/defradb-2026-10-25/semantic-probes/diagnostic-evidence.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-checker-custody-f89/audio-fifo-20261027",
+      "original_citations": {
+        "git_file": [
+          "99965a595a6314276ab6f36feb25e65d23e443c3:ports/ffmpeg/avutil/audio_fifo/linux-public.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-checker-custody-f89/avbuffer-20261027/products-873c93e6.tar.zst",
+      "original_citations": {
+        "git_file": [
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/avutil/buffer/linux-public.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-checker-custody-f89/avbuffer-20261027/products-96d4ea2.tar.zst",
+      "original_citations": {
+        "git_file": [
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/avutil/buffer/linux-public.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-checker-custody-f89/samplefmt-20261027/performance/residual-final",
+      "original_citations": {
+        "git_file": [
+          "0cd9cc70fd608dae43f670dca13911111e6e2505:ports/ffmpeg/avutil/samplefmt/residual-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-checker-custody-f89/samplefmt-20261027/performance/residual-final/products.tar.zst",
+      "original_citations": {
+        "git_file": [
+          "0cd9cc70fd608dae43f670dca13911111e6e2505:ports/ffmpeg/avutil/samplefmt/residual-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-pcm-codec-products-f89",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/pcm/disc/owned/linux-452ca12e.json",
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/pcm/disc/owned/linux-5bf37c13.json",
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/pcm/disc/owned/linux-9c37e3b8.json",
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/pcm/s302m/owned/linux-6465046c.json",
+          "7a18bb440f4348ccb6cf854a9ebd1253e7b445c0:ports/ffmpeg/pcm/disc/owned/linux-fb2d9180.json",
+          "84cc41f3dbff15e0968c1f307773b104136d5516:ports/ffmpeg/pcm/codec/linux-029494f5.json",
+          "84cc41f3dbff15e0968c1f307773b104136d5516:ports/ffmpeg/pcm/codec/linux-6e323103.json",
+          "84cc41f3dbff15e0968c1f307773b104136d5516:ports/ffmpeg/pcm/codec/linux-e4113874.json",
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/pcm/codec/linux-2d42ca9d.json",
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/pcm/codec/linux-4b80a760.json",
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/pcm/codec/linux-67502b05.json",
+          "baf51c8a4915206c2c548a339c24afb271589229:ports/ffmpeg/pcm/codec/linux-e4113874.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-pcm-codec-products-f89/disc-official",
+      "original_citations": {
+        "git_file": [
+          "d83f18901e524ae716ba8581b75b8a31be93a154:ports/ffmpeg/results/combined/c76fe193-linux/fate-summary.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-pcm-codec-products-f89/disc-official/lossless-audio/truehd_5.1.raw",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-pcm-codec-products-f89/disc-official/truehd/atmos.thd",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/aacdemux/fate/RETRIEVAL.json",
+      "original_citations": {
+        "git_file": [
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/aac/parser/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/aacdemux/fate/aac/CT_DecoderCheck/aacPlusv2.wav",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/aacdemux/fate/aac/CT_DecoderCheck/sbr_i-ps_i.aac",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/aacdemux/fate/audiomatch/tones_16000_mono.wav",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/aacdemux/fate/audiomatch/tones_afconvert_16000_mono_aac_lc.adts",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/aacparser/47f5006d",
+      "original_citations": {
+        "git_file": [
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/aac/parser/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/adts/cf07e992",
+      "original_citations": {
+        "git_file": [
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/aac/parser/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/latm/45490a54",
+      "original_citations": {
+        "git_file": [
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/latm/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/latm/fate/aac/RETRIEVAL.json",
+      "original_citations": {
+        "git_file": [
+          "53e31974ff94a0d70587791628168a13c647efad:ports/ffmpeg/latm/decode/results-linux.json",
+          "84cc41f3dbff15e0968c1f307773b104136d5516:ports/ffmpeg/latm/read/results-linux.json",
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/latm/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/latm/fate/lossless-audio/als_01_2ch48k16b.mp4",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/loas/2ecb6264",
+      "original_citations": {
+        "git_file": [
+          "53e31974ff94a0d70587791628168a13c647efad:ports/ffmpeg/latm/decode/asc-policy-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/loas/7a84fbd9",
+      "original_citations": {
+        "git_file": [
+          "53e31974ff94a0d70587791628168a13c647efad:ports/ffmpeg/latm/decode/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/loas/dcf8fcef",
+      "original_citations": {
+        "git_file": [
+          "84cc41f3dbff15e0968c1f307773b104136d5516:ports/ffmpeg/latm/read/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/loas/dcf8fcef/streams",
+      "original_citations": {
+        "git_file": [
+          "53e31974ff94a0d70587791628168a13c647efad:ports/ffmpeg/latm/decode/results-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/mp3-custody/rate",
+      "original_citations": {
+        "git_file": [
+          "9cdaf113613fc0ff08d9d20d3b694c44134bcfca:ports/ffmpeg/mpaudio/results/rate-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/official-fate-mail3618/media/aliaspix/first.pix",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/summary.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/official-fate-mail3618/media/aliaspix/firstgray.pix",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/summary.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/official-fate-mail3618/media/nellymoser/nellymoser-discont.pcm",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/summary.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/official-fate-mail3618/media/ogg-flac/chained-meta.ogg",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/summary.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/srt/42975b20/originals/sub/MovText_capability_tester.mp4",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/srt/42975b20/originals/sub/empty-events-2167.srt",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/srt/42975b20/originals/sub/madness.srt",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/srt/42975b20/originals/sub/ticket5032-rrn.srt",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-port-f89/wave-volume",
+      "original_citations": {
+        "git_file": [
+          "12e9a7a56d763eaa099f345346f2d45e2d01f586:ports/ffmpeg/wave/volume-pipeline-linux.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/ffmpeg-release-f89/0dd68e59/companion",
+      "original_citations": {
+        "git_file": [
+          "90b5795e4cb735d2a028fa0a2e445c7d5cd47d31:ports/ffmpeg/results/combined/0dd68e59-linux/sample-companion.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/compl.bit",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/compl.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/he_32khz.bit",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/he_32khz.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/he_44khz.bit",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/he_44khz.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/he_48khz.bit",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/he_48khz.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/hecommon.bit",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/hecommon.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/si.bit",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/si.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/si_block.bit",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mp3-conformance/si_block.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mpegaudio/extra_overread.f32",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/vive-sync-f89-vive-sync-f89/board-catchup/mp3-fixtures-8894/extracted/mpegaudio/extra_overread.mp3",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-26/xatu-xatu-vive-stdlib/evidence/ordered-priority/published/bin",
+      "original_citations": {
+        "git_file": [
+          "addd9feb65f904bf2639b549c979d3cf90c764cb:core/bench/heap-append/priority-results/prepare.py",
+          "afed355f8b87877621285409d2af425a9d2239de:core/bench/priority-algorithms/results/prepare.py"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/baseline.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/dc-10.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/dc-12.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/dc-14.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/dc-8.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/dc-9.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/high.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/high10.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/macroblock-types.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/pb2-422-field.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/pcm-420.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/residual-444-field10.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/residual-444-lossless.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/streams/throughput-720p.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed-confirm/timings.json",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/controlled/run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/baseline.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/dc-10.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/dc-12.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/dc-14.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/dc-8.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/dc-9.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/high.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/high10.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/macroblock-types.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/pb2-422-field.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/pcm-420.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/residual-444-field10.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/residual-444-lossless.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/streams/throughput-720p.h264",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/children.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput-packed/timings.json",
+      "original_citations": {
+        "git_file": [
+          "045298cec1605fa59c459490b7c27801b19c71d9:ports/ffmpeg/h264_cabac/packed-throughput/contended/run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/baseline.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/dc-10.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/dc-12.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/dc-14.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/dc-8.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/dc-9.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/high.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/high10.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/macroblock-types.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/pb2-422-field.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/pcm-420.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/residual-444-field10.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/residual-444-lossless.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/streams/throughput-720p.h264",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-processes.jsonl"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/transpose-custody-f89-h264-cabac-decoder-f89/throughput/timings.json",
+      "original_citations": {
+        "git_file": [
+          "4dc4e9cacaa08ae6f16f446cfa23e15555c6a126:ports/ffmpeg/h264_cabac/decoder-run.json"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/README.txt",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/run_tests.sh",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/test_case_14xx_descriptions.tsv",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-001.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-001.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-002.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-002.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-003.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-003.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-004.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-004.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-005.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-005.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-006.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-006.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-007.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-007.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-008.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-008.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-009.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-009.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-010.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-010.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-011.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-011.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-012.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-012.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-013.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-013.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-014.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-014.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-015.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-015.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-016.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-016.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-017.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-017.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-018.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-00-comprehensive-018.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1400.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1400.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1411.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1411.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1416.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1416.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1417.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-01-intra-1417.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1402.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1402.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1412.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1412.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1418.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1418.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1424.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-02-inter-1424.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-01.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-01.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-02.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-02.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-03.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-03.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-04.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-04.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1401.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1401.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1403.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1403.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1407.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1407.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1408.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1408.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1409.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1409.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1410.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1410.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1413.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1413.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1414.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1414.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1415.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1415.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1425.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1425.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1426.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1426.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1427.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1427.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1432.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1432.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1435.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1435.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1436.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1436.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1437.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1437.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1441.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1441.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1442.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-03-segmentation-1442.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-04-partitions-1404.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-04-partitions-1404.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-04-partitions-1405.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-04-partitions-1405.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-04-partitions-1406.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-04-partitions-1406.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1428.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1428.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1429.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1429.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1430.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1430.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1431.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1431.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1433.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1433.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1434.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1434.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1438.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1438.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1439.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1439.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1440.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1440.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1443.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8-test-vectors-r1/vp80-05-sharpness-1443.ivf.md5",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8/RRSF49-short.webm",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8/frame_size_change.webm",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/vp8/sintel-signbias.ivf",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/webp/dual_transform.webp",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/webp/rgb_lena_lossless.webp",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/webp/rgb_lossless.webp",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/webp/rgb_q80.webp",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/webp/rgba_lossless.webp",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    },
+    {
+      "workdir_path": "work/2026-10-27/vp8-fate-originals/webp/rgba_q80.webp",
+      "original_citations": {
+        "git_file": [
+          "64e5a98896fdab3aab95f3f80d5d27d2247bc098:ports/ffmpeg/results/combined/c76fe193-corpus-linux/inputs.tsv"
+        ]
+      }
+    }
+  ],
+  "independently_identified_original_workdir_receipts": [
+    {
+      "owner": "FFmpeg audio",
+      "source_host": "codex-f89-cpu-0",
+      "workdir_prefix": "work/2026-10-26/ffmpeg-pcm-codec-products-f89",
+      "receipts": [
+        {
+          "file": "bit-reverse-triples.json.gz",
+          "quantity": "three-arm D-Cinema codec elapsed time"
+        },
+        {
+          "file": "bit-reverse-33-linear.json.gz",
+          "quantity": "registered linear PCM codec processes"
+        },
+        {
+          "file": "bit-reverse-33-nonlinear.json.gz",
+          "quantity": "registered nonlinear PCM codec processes"
+        },
+        {
+          "file": "bit-reverse-s302.json.gz",
+          "quantity": "SMPTE 302M registration and public packet qualification"
+        },
+        {
+          "file": "s302-6465046c-paired-times.json.gz",
+          "quantity": "48 original registered MPEG-TS encode/decode timing cells"
+        },
+        {
+          "file": "disc-fb2d9180-paired-times.json.gz",
+          "quantity": "registered DVD and Blu-ray PCM paired times"
+        },
+        {
+          "file": "disc-452ca12e-full-times.json.gz",
+          "quantity": "registered disc ownership implementation comparison"
+        },
+        {
+          "file": "replay-disc-result.sh",
+          "quantity": "original disc command receiver"
+        },
+        {
+          "file": "wavpack-originals/",
+          "quantity": "WavPack original issuer timing records and input generators"
+        },
+        {
+          "file": "r22-wavpack-inputs.json",
+          "quantity": "WavPack original corpus manifest"
+        },
+        {
+          "file": "wavpack-originals/dsd-4ff31619-times.json.gz",
+          "quantity": "Separate three-arm DSD resident and complete FFmpeg process clocks, including the original vendor v5.9.0 comparison."
+        },
+        {
+          "file": "wavpack-originals/wavpack-dsd-bench-inputs.py",
+          "quantity": "Original DSD benchmark input generator for the independent clock."
+        }
+      ]
+    },
+    {
+      "owner": "FFmpeg audio / Core compiler",
+      "source_host": "codex-f89-cpu-0",
+      "workdir_prefix": "work/2026-10-26/technicaldirector-vive-technicaldirector",
+      "receipts": [
+        {
+          "file": "replay_contextual_compiler.py",
+          "quantity": "original contextual compiler recovery procedure for WavPack"
+        },
+        {
+          "file": "payloads/2026-10-31-registered-codecs",
+          "quantity": "SDK39 original registered decoder, functional corpus and product results.",
+          "workdir_ledger": "21ff424b32:BLOBSTORE.d/bundles/87068f517b72c1994c3839a8.json",
+          "managed_bytes": 37779090,
+          "retrieval": "Original source-host group cold-retrieved by FFmpeg audio owner."
+        },
+        {
+          "file": "payloads/2026-10-31-contextual-compiler",
+          "quantity": "SDK40 original contextual compiler and complete WavPack encoder products",
+          "workdir_ledger": "a6b8c61898:BLOBSTORE.d/bundles/87068f517b72c1994c3839a8.json",
+          "managed_bytes": 15304431,
+          "retrieval": "Original source-host group cold-retrieved by FFmpeg audio owner."
+        },
+        {
+          "file": "payloads/2026-10-31-wavpack-pcm-views",
+          "quantity": "SDK42 WavPack PCM view cohort, six distinct timed inputs per FFmpeg origin",
+          "workdir_ledger": "d7f39f4559:BLOBSTORE.d/bundles/87068f517b72c1994c3839a8.json",
+          "retrieval": "Original source-host group cold-retrieved by FFmpeg audio owner."
+        },
+        {
+          "file": "payloads/2026-10-31-wavpack-residual-channel",
+          "quantity": "SDK43 WavPack residual-channel cohort, six distinct timed inputs per FFmpeg origin",
+          "workdir_ledger": "e394c9bc77:BLOBSTORE.d/bundles/87068f517b72c1994c3839a8.json",
+          "retrieval": "Original source-host group cold-retrieved by FFmpeg audio owner."
+        },
+        {
+          "file": "payloads/2026-10-31-wavpack-flag-checkpoint",
+          "quantity": "Independent flag checkpoint and qualification records",
+          "workdir_ledger": "9619da7e06:BLOBSTORE.d/bundles/87068f517b72c1994c3839a8.json",
+          "retrieval": "Original source-host group cold-retrieved by FFmpeg audio owner."
+        }
+      ]
+    },
+    {
+      "owner": "FFmpeg standalone WAVE",
+      "source_host": "codex-f89-cpu-0",
+      "workdir_prefix": "work/2026-10-26/ffmpeg-port-f89/wave-volume",
+      "receipts": [
+        {
+          "file": "volume-pipeline.json",
+          "quantity": "Original 64 KiB/16 MiB standalone and stock WAVE command source, method and result summaries."
+        },
+        {
+          "file": "timings.tsv",
+          "quantity": "All 60 original full-process elapsed observations."
+        }
+      ],
+      "historical_copy": "Independent 25-file packet and matched normal/sanitizer ELFs were recovered at terra-workloads/recode-av/terra-runtime/wave-volume9759-record-review/{packet,products,INTAKE.json,PRODUCTS.json}."
+    }
+  ],
+  "original_audio_source_host_reservations": {
+    "original_pcm": {
+      "workdir_reservation": "work/2026-10-26/ffmpeg-pcm-codec-products-f89",
+      "disc_owned": {
+        "raw": "disc-fb2d9180-paired-times.json.gz",
+        "application": "fb2d9180e",
+        "diagnostic_harness": "d3e4467fb",
+        "issuer_core_equivalent": "f88f5f1a8",
+        "cells": 32
+      },
+      "disc_reordered": {
+        "raw": "disc-452ca12e-full-times.json.gz",
+        "application": "452ca12e9",
+        "issuer": "4b93b7f53",
+        "cells": 32
+      },
+      "s302m_owned": {
+        "raw": "s302-6465046c-paired-times.json.gz",
+        "application": "6465046cf",
+        "issuer": "5bf37c134",
+        "cells": 48
+      },
+      "daud_named_reversal": {
+        "raw": "bit-reverse-triples.json.gz",
+        "harness": "48ab325bc1f80a957524379a835e6fb5af50e7c1",
+        "applications": [
+          "e4113874510cf57e381188b7c3c54be91e015d5a",
+          "6e323103918cca0a99f175da0949d528b54564d3"
+        ],
+        "issuer": "67502b0582e14c8f4125036549e55871c5a8fe30",
+        "cells": 4
+      },
+      "s302m_named_reversal_qualification": {
+        "raw": "bit-reverse-s302.json.gz",
+        "timed_cells": 0
+      }
+    },
+    "original_wavpack": {
+      "workdir_reservation": "work/2026-10-26/technicaldirector-vive-technicaldirector",
+      "ledger": "BLOBSTORE.d/bundles/87068f517b72c1994c3839a8.json",
+      "fate_media": "payloads/2026-10-31-wavpack-fate-originals",
+      "groups": [
+        {
+          "workdir_revision": "21ff424b32",
+          "path": "payloads/2026-10-31-registered-codecs",
+          "member": "registered-codecs-replay.tar.zst"
+        },
+        {
+          "workdir_revision": "a6b8c61898",
+          "path": "payloads/2026-10-31-contextual-compiler",
+          "member": "contextual-compiler-replay.tar.zst"
+        },
+        {
+          "workdir_revision": "d7f39f4559",
+          "path": "payloads/2026-10-31-wavpack-pcm-views",
+          "member": "pcm-views-replay.tar.zst"
+        },
+        {
+          "workdir_revision": "e394c9bc77",
+          "path": "payloads/2026-10-31-wavpack-residual-channel",
+          "member": "residual-channel-replay.tar.zst"
+        },
+        {
+          "workdir_revision": "9619da7e06",
+          "path": "payloads/2026-10-31-wavpack-flag-checkpoint",
+          "member": "checkpoint.tar.zst"
+        }
+      ],
+      "contextual": {
+        "port_revisions": [
+          "8cd34f00de34247806aac8dd3cf488df2de63033",
+          "0e829a508db9f9449c71552436dd02e7e9335f22"
+        ],
+        "compiler_revisions": [
+          "2b90fe847c47ed09970c2d578224f43d0b205c3b",
+          "807e3f11436782c8bb3d8e1afc23a2dde93aed33"
+        ],
+        "reports": [
+          "runs/8cd/clock.json",
+          "runs/0e829/clock.json"
+        ],
+        "processes_per_report": 192,
+        "encoded_bytes": 2498751,
+        "decoded_s16_bytes": 2982688,
+        "stereo_frames": 745672,
+        "encoder_object_bytes": [
+          5336,
+          7048
+        ]
+      },
+      "decoder": {
+        "reports": [
+          "wavpack-pcm-views/timings.json",
+          "wavpack-pcm-views/view-timings.json",
+          "wavpack-residual-channel/timings.json"
+        ],
+        "processes_per_report": 576,
+        "origins": [
+          "git",
+          "official"
+        ],
+        "checked_revisions": [
+          "224169b907dbce076cf9795de34240feb191de7a",
+          "7f562187ac66a7a1e8d28bca6c3ac58eb66775e6",
+          "dcfa450247348e8ed74a9f09db132027c034aba5",
+          "9577ed4733c62667832d85022334c8d49c885f83",
+          "5e9f4a6dd44db80f158c0e5fa89bfe927a99a112"
+        ],
+        "final_flag_public_base": "9eaab149b9052ae1304e1e8fd8791d9b81d85dc3",
+        "c82_public_core": "224169b907dbce076cf9795de34240feb191de7a"
+      }
+    },
+    "original_dsd": {
+      "workdir_reservation": "work/2026-10-26/ffmpeg-pcm-codec-products-f89",
+      "raw": "wavpack-originals/dsd-4ff31619-times.json.gz",
+      "application": [
+        "dbbf0f9cbfec604477ab90db0efaaa585ff691de",
+        "4ff316193e8a03c7edd69dd2d75bff71ff489f1a"
+      ],
+      "issuer": "d9beb7384320736290bb604b719f5692391a3160",
+      "harness": "d5eea498412d75a104eca432ca7232c6eedd78e4",
+      "vendor": "WavPack 5.9.0",
+      "inputs": 7,
+      "methods": [
+        "resident",
+        "cli"
+      ],
+      "groups_per_input_method": 12
+    }
+  },
+  "scope": "Original Git source citations include receipts, fixtures and qualification artifacts. Owner-identified workdir receipts and cold-retrieved original audio reservations are separately attributable. External file contents, a reservation-level discovery pass, and new suite qualifications do not enter the frozen Git-field denominator."
+}

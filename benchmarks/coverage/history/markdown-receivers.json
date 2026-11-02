@@ -1,0 +1,1259 @@
+{
+  "cutoff": "c6014b6e7f871be52ec9aa92c9cd40fdcb63eabd",
+  "inventory": {
+    "frozen_commits": 7168,
+    "markdown_blobs": 5510,
+    "markdown_paths": 1148,
+    "blobs_with_tables": 3268,
+    "table_appearances_across_source_versions": 7216,
+    "paths_with_numeric_tables": 507,
+    "distinct_numeric_tables_per_path": 1361,
+    "signals": {
+      "unlabelled numeric": 632,
+      "metric column": 307,
+      "metric row or explicit unit": 129,
+      "metric in surrounding text": 293
+    },
+    "measurement_candidates": 729,
+    "scope": "A numeric table or metric label locates source for review. Fixture extents, target budgets, qualification outcomes and repeated summaries also appear. Table counts are independent of the structured numeric census and of the workdir reservation inventory."
+  },
+  "focus": [
+    {
+      "family": "Default and observed chain/service binaries",
+      "status": "qualified original observer",
+      "owner": "historical compiler artifacts",
+      "historical_sources": [
+        "40563a4c1:core/bench/native/README.md",
+        "fb0c6fd7f:core/bench/native/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/native/README.md",
+          "revision": "fb0c6fd7f73dee845fce7b6a70714417837dc8bd",
+          "git_blob": "245eb5b4aac5fc59595b79465605a31529300c76",
+          "line": 55,
+          "header": [
+            "Program",
+            "Default ELF",
+            "Default `.text`",
+            "Observed ELF",
+            "Observed `.text`"
+          ],
+          "displayed_rows": 2
+        }
+      ],
+      "studies": [
+        "core-observed-program-footprints"
+      ],
+      "scope": "The four source-built Clang -Os stripped executables reproduce every original whole-file and .text extent. The source-qualified successful and refused host runs are separate.",
+      "original_measurement_counts": {
+        "original_file_and_text_extents": 8
+      }
+    },
+    {
+      "family": "Foreign two-job code sizes",
+      "status": "qualified original observer",
+      "owner": "historical compiler artifacts",
+      "historical_sources": [
+        "22ab1d4e7:core/bench/foreign/README.md",
+        "8e0ec4533:core/bench/foreign/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/foreign/README.md",
+          "revision": "8e0ec45330a064185f44b34e4268dc9b9cc5f59d",
+          "git_blob": "57a1e4305c1341e9a3e263c9615f419460983b32",
+          "line": 15,
+          "header": [
+            "Compiler",
+            "Option",
+            "Vive bytes",
+            "C bytes"
+          ],
+          "displayed_rows": 4
+        }
+      ],
+      "studies": [
+        "core-foreign-job-footprints"
+      ],
+      "scope": "The original Clang 18 and GCC 13 -O3/-Os products reproduce the eight checked and C-control text sizes and both Clang named-symbol extents.",
+      "original_measurement_counts": {
+        "original_text_and_symbol_extents": 10
+      }
+    },
+    {
+      "family": "Frozen PNG renderer source forms",
+      "status": "qualified original observer",
+      "owner": "historical source accounting",
+      "historical_sources": [
+        "3859745a7:ports/ffmpeg/results/png/windows/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "ports/ffmpeg/results/png/windows/README.md",
+          "revision": "92adcb674d2d3e2ded49af897c6c1d0cfd3dc5c3",
+          "git_blob": "2098413b8e0a89ed37b685bd73619ebc0a87b9c8",
+          "line": 19,
+          "header": [
+            "Checked source",
+            "PNG + raster lines",
+            "o200k / cl100k tokens",
+            "Renderer C, bytes"
+          ],
+          "displayed_rows": 3
+        }
+      ],
+      "studies": [
+        "ffmpeg-png-renderer-source-accounting"
+      ],
+      "scope": "The original full-width, offset and window sources were counted with both tokenizers, then issued under their own compilers. Each fresh C output matched the renderer linked into its standalone product.",
+      "original_measurement_counts": {
+        "original_source_and_generated_C_fields": 12
+      }
+    },
+    {
+      "family": "Mutable predicate and one-sided visits",
+      "status": "qualified original observer",
+      "owner": "borrowed slices",
+      "historical_sources": [
+        "076b6925:core/bench/slice-split/mutable/README.md",
+        "1611b5c8:core/bench/slice-split/mutable/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/slice-split/mutable/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "b5820964350f2f33421c5d6e8ca403de7923b01d",
+          "line": 43,
+          "header": [
+            "Operations",
+            "Vive",
+            "Rust"
+          ],
+          "displayed_rows": 6
+        },
+        {
+          "path": "core/bench/slice-split/mutable/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "b5820964350f2f33421c5d6e8ca403de7923b01d",
+          "line": 21,
+          "header": [
+            "65,536 words",
+            "Direction",
+            "Vive instructions",
+            "Rust instructions"
+          ],
+          "displayed_rows": 9
+        }
+      ],
+      "studies": [
+        "stdlib-mutable-predicate-splits",
+        "stdlib-mutable-one-sided-takes"
+      ],
+      "scope": "Separate marked predicate-split and endpoint-take clients use 4,096 and 65,536 prepared words. They retain the separately measured alternative source roles, owner traces and selected refusal histories."
+    },
+    {
+      "family": "Fixed-width mutable chunks",
+      "status": "qualified original observer",
+      "owner": "borrowed slices",
+      "historical_sources": [
+        "3df39c644:core/bench/slice-chunks/mutable/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/slice-chunks/mutable/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "9cc86aa32ef8cc6159eec10ff0827149b9a1e016",
+          "line": 17,
+          "header": [
+            "65,536 words",
+            "Width",
+            "Visits",
+            "Vive instructions",
+            "Rust instructions"
+          ],
+          "displayed_rows": 7
+        }
+      ],
+      "studies": [
+        "stdlib-mutable-predicate-splits"
+      ],
+      "scope": "The historical predicate receiver retains a separate fixed-width control. Its seven 65,536-word traversals reproduce all fourteen published counts; the later indexed-row study measures a different client.",
+      "original_measurement_counts": {
+        "original_guest_instruction_values": 14
+      }
+    },
+    {
+      "family": "Vector flatten and splice marked regions",
+      "status": "qualified original observer",
+      "owner": "vectors",
+      "historical_sources": [
+        "3df39c644:core/bench/vector-flatten/README.md",
+        "3df39c644:core/bench/vector-splice/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/vector-flatten/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "25d258cac92c2474505513230629d1259e927212",
+          "line": 13,
+          "header": [
+            "Elements per row",
+            "Vive",
+            "Rust 1.88"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "core/bench/vector-splice/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "4e2099c5129405344a08f66bb9c6415f61517848",
+          "line": 11,
+          "header": [
+            "Edit",
+            "Vive",
+            "Rust 1.88"
+          ],
+          "displayed_rows": 8
+        }
+      ],
+      "studies": [
+        "vectors-flatten-region",
+        "vectors-splice-region"
+      ],
+      "scope": "The public receivers prepare the original input outside the marked conversion or edit. Whole-export native clocks remain separate."
+    },
+    {
+      "family": "Two original compact keep-guard cohorts",
+      "status": "qualified original observer",
+      "owner": "vectors",
+      "historical_sources": [
+        "46e7f1c01:core/bench/compact-finish/guards/timings.tsv",
+        "46e7f1c01:core/bench/compact-finish/guards/ratios.tsv",
+        "46e7f1c01:core/bench/compact-finish/guards/qualified/qualified-timings.tsv",
+        "46e7f1c01:core/bench/compact-finish/guards/qualified/qualified-ratios.tsv"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/compact-finish/guards/README.md",
+          "revision": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9",
+          "git_blob": "7e5652be1043a66be9e051f97470647684c4c249",
+          "line": 7,
+          "header": [
+            "65,536-word dedup distribution",
+            "immediate / vive",
+            "change / vive",
+            "both / vive"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "core/bench/compact-finish/guards/qualified/README.md",
+          "revision": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9",
+          "git_blob": "9076f4601cb0857debf4e7c2cd6c9078e1a49246",
+          "line": 7,
+          "header": [
+            "65,536-word dedup distribution",
+            "Candidate / parent",
+            "Candidate / Rust"
+          ],
+          "displayed_rows": 4
+        }
+      ],
+      "studies": [
+        "vector-compact-guard-screen",
+        "vector-compact-guard-promotion"
+      ],
+      "scope": "The frozen C edit screen and the checked parent/candidate/Rust/Clang++ promotion each use four independent arms over the original 32 cells. All 256 ratio rows regrade from 6,144 original time intervals. The complete source-level owning holdout remains separate.",
+      "original_measurement_counts": {
+        "original_cells_per_cohort": 32,
+        "original_intervals": 6144,
+        "original_ratio_rows": 256,
+        "original_q1_median_q3_values": 768
+      }
+    },
+    {
+      "family": "Fixed byte bound compiler costs",
+      "status": "qualified original observer",
+      "owner": "compiler history",
+      "historical_sources": [
+        "1cc730a0a:core/bench/optimizer/fixed-byte-bounds/README.md",
+        "d67d03688:core/bench/optimizer/fixed-byte-bounds/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/optimizer/fixed-byte-bounds/README.md",
+          "revision": "783c0d500be2ef0e769f42051193913746fb0e98",
+          "git_blob": "6a4f1403276b838ec24f2135cffe44df2b974b39",
+          "line": 23,
+          "header": [
+            "DefraDB entry",
+            "Prior compiler instructions",
+            "Revised compiler instructions",
+            "Change",
+            "Clang object"
+          ],
+          "displayed_rows": 2
+        }
+      ],
+      "studies": [
+        "core-clang-call-copies"
+      ],
+      "scope": "The receiver reissues valid_utf8 and the 39-source store_wide_genesis, counting whole nativeC guest instructions and downstream Clang -O3 object bytes under the recorded old and new compilers."
+    },
+    {
+      "family": "N64 four-of-eight literal call sites",
+      "status": "qualified original observer",
+      "owner": "compiler history",
+      "historical_sources": [
+        "783c0d500:core/bench/optimizer/literal-loop-calls/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/optimizer/literal-loop-calls/README.md",
+          "revision": "783c0d500be2ef0e769f42051193913746fb0e98",
+          "git_blob": "d6071f24d6131c60e35d0ec224f89514ac644eda",
+          "line": 11,
+          "header": [
+            "Operation",
+            "Parent instructions",
+            "Changed compiler instructions"
+          ],
+          "displayed_rows": 6
+        }
+      ],
+      "studies": [
+        "ffmpeg-n64-literal-calls",
+        "core-literal-loop-call-exports"
+      ],
+      "scope": "The original one-block/two-packet registered VADPCM callback is separate from the five whole-compiler export inputs, cross-mode object sizes and 1,281-request export census."
+    },
+    {
+      "family": "DefraDB cloned-document cursor",
+      "status": "qualified original observer",
+      "owner": "DefraDB",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "core/bench/deque-window/results/profile/README.md",
+          "revision": "9fce11ce460baa410b680541cb0630f862514219",
+          "git_blob": "11448e73ea4b85d4447c1e403632840650406e67",
+          "line": 5,
+          "header": [
+            "Arm",
+            "Guest instructions"
+          ],
+          "displayed_rows": 4
+        }
+      ],
+      "studies": [
+        "defradb-doc-fifo-component",
+        "defradb-doc-fifo-query"
+      ],
+      "scope": "The component uses the recovered Rust 1.88/Clang 18 observer on all four source roles. The separate application rebuild checks all original HTTP responses in pristine, raw, typed and fused products."
+    },
+    {
+      "family": "Provider disclosure source tokens",
+      "status": "qualified original observer",
+      "owner": "historical source accounting",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "surface/authoring/provider-edits/CONTEXT.md",
+          "revision": "1b80791b659e50ffcdef8c3689a17f098c275a4b",
+          "git_blob": "c322721f572c92b3a72ae2f070071da659a44b77",
+          "line": 53,
+          "header": [
+            "Fixture",
+            "Full disclosure, cl100k / o200k",
+            "Selected + full provider/adapter, cl100k / o200k"
+          ],
+          "displayed_rows": 5
+        }
+      ],
+      "studies": [
+        "authoring-provider-editor-context"
+      ],
+      "scope": "Four original requests/replies and their aggregate use both original source encodings. Authored context and agent interaction cost remain different quantities."
+    },
+    {
+      "family": "Four settlement source forms",
+      "status": "qualified original observer",
+      "owner": "Surface",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "surface/authoring/operations/SETTLEMENT.md",
+          "revision": "b9d2105936693c1ee68e723f0d016174fc609e95",
+          "git_blob": "215a7ea4c91dca17baaa740136359ee55ea159df",
+          "line": 45,
+          "header": [
+            "Qualified client",
+            "Surface",
+            "Concise Core",
+            "Core / Surface"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "surface/tests/operations/settlement/nested/source/named/README.md",
+          "revision": "b9d2105936693c1ee68e723f0d016174fc609e95",
+          "git_blob": "9c6fc6998aa32efb708e5c9cbbfbc53f6cdf1b0e",
+          "line": 80,
+          "header": [
+            "Client",
+            "Surface / Core tokens",
+            "Reduction factor"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "surface/tests/operations/settlement/nested/source/row/README.md",
+          "revision": "b9d2105936693c1ee68e723f0d016174fc609e95",
+          "git_blob": "87f40a1ae76f9757c151f2e983afa57b8a61698e",
+          "line": 87,
+          "header": [
+            "Client",
+            "Surface / Core tokens",
+            "Reduction factor"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "surface/tests/operations/settlement/nested/source/scoped/README.md",
+          "revision": "b9d2105936693c1ee68e723f0d016174fc609e95",
+          "git_blob": "172ec3d9ad32fdc02d41ecceb024968f1d82d7fa",
+          "line": 62,
+          "header": [
+            "Client",
+            "Scoped Surface",
+            "Concise Core",
+            "Core / Surface"
+          ],
+          "displayed_rows": 4
+        }
+      ],
+      "studies": [
+        "surface-settlement-positional-source",
+        "surface-named-result-source",
+        "surface-operation-settlement",
+        "surface-provider-scoped-source"
+      ],
+      "scope": "Each of the sixteen original Surface/Core client pairs has its actual selected provider context and both tokenizer values. Admission and reference-call counts are qualification."
+    },
+    {
+      "family": "Terminal owner disposal products",
+      "status": "qualified original observer",
+      "owner": "Surface",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "surface/tests/temporary-words/terminal-drops/README.md",
+          "revision": "d1fa1ad7a23d9abcfa5c894f8afbbf29d477bf36",
+          "git_blob": "7636fde8b9bdd457c76732ae47776418ff7821f1",
+          "line": 39,
+          "header": [
+            "Fixture",
+            "Core bytes, before \u2192 after",
+            "C bytes, before \u2192 after",
+            "O2 text / ELF"
+          ],
+          "displayed_rows": 2
+        }
+      ],
+      "studies": [
+        "surface-terminal-drop-artifacts"
+      ],
+      "scope": "Both editions run the replace and preserve ownership clients and reproduce all sixteen Core, emitted C, linked .text and whole-ELF extents. The older handwritten control is a separate source comparison."
+    },
+    {
+      "family": "Surface reusable module and collection source accounts",
+      "status": "qualified original observer",
+      "owner": "Surface",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "surface/authoring/modules/outcome-reuse/README.md",
+          "revision": "216f9deeda04a80b5e522e87d92b383c557d48e8",
+          "git_blob": "66cc379c1744eb5b950e8f0804e6e270143de809",
+          "line": 76,
+          "header": [
+            "Workflow",
+            "cl100k tokens",
+            "o200k tokens",
+            "Behavior available"
+          ],
+          "displayed_rows": 7
+        },
+        {
+          "path": "surface/authoring/modules/outcome-reuse/README.md",
+          "revision": "216f9deeda04a80b5e522e87d92b383c557d48e8",
+          "git_blob": "66cc379c1744eb5b950e8f0804e6e270143de809",
+          "line": 35,
+          "header": [
+            "Clients",
+            "Flat Surface",
+            "Modular Surface",
+            "Flat Core",
+            "Modular Core",
+            "Best Surface / best Core"
+          ],
+          "displayed_rows": 3
+        },
+        {
+          "path": "surface/authoring/modules/outcome-reuse/README.md",
+          "revision": "216f9deeda04a80b5e522e87d92b383c557d48e8",
+          "git_blob": "66cc379c1744eb5b950e8f0804e6e270143de809",
+          "line": 61,
+          "header": [
+            "Clients",
+            "Best Surface",
+            "Select Core flat",
+            "Select Core modular",
+            "Best Surface / best Core"
+          ],
+          "displayed_rows": 3
+        },
+        {
+          "path": "surface/tests/collections/vector/README.md",
+          "revision": "db86e3fb33d68570d8270408d78b9f82ea9bdb6e",
+          "git_blob": "cd63f04c263a12fb9fbeea94b8756eba155207bd",
+          "line": 40,
+          "header": [
+            "Accounting boundary",
+            "Surface",
+            "Core, same adapter",
+            "Direct Core"
+          ],
+          "displayed_rows": 4
+        }
+      ],
+      "studies": [
+        "surface-module-outcomes",
+        "surface-module-outcome-context",
+        "surface-authoring"
+      ],
+      "scope": "The per-file source inventories and joined project totals are distinct from native execution and from conformance inputs."
+    },
+    {
+      "family": "Earlier Surface temporary-word products",
+      "status": "qualified original observer",
+      "owner": "Surface",
+      "historical_sources": [
+        "d1fa1ad7a2:surface/tests/temporary-words/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "surface/tests/temporary-words/README.md",
+          "revision": "d1fa1ad7a23d9abcfa5c894f8afbbf29d477bf36",
+          "git_blob": "15f5ae6df5e1fb46d4414feebb51efd2754a1a8b",
+          "line": 69,
+          "header": [
+            "Fixture",
+            "Before text",
+            "After text",
+            "Handwritten Core text"
+          ],
+          "displayed_rows": 2
+        }
+      ],
+      "studies": [
+        "surface-temporary-word-footprints"
+      ],
+      "scope": "The older replace/preserve lowering and handwritten Core controls use different revisions from the later terminal-drop client."
+    },
+    {
+      "family": "Nested provider and failure-scope sources/products",
+      "status": "qualified original observer",
+      "owner": "Surface",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "surface/authoring/resources/nested/README.md",
+          "revision": "783c0d500be2ef0e769f42051193913746fb0e98",
+          "git_blob": "16c6b657994609b73f8ab0196b889cea3ca1b606",
+          "line": 45,
+          "header": [
+            "Complete source",
+            "cl100k",
+            "o200k"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "surface/tests/resources/failure-scope/COSTS.md",
+          "revision": "fcbb98ebb370106cf458c018dfef99f32fb312b5",
+          "git_blob": "e54c56f15151ec3a590717c704b660c5250f02b0",
+          "line": 53,
+          "header": [
+            "Main form, inline",
+            "Syntax nodes",
+            "Generated Core lines",
+            "Generated C bytes"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "surface/tests/resources/failure-scope/COSTS.md",
+          "revision": "fcbb98ebb370106cf458c018dfef99f32fb312b5",
+          "git_blob": "e54c56f15151ec3a590717c704b660c5250f02b0",
+          "line": 15,
+          "header": [
+            "Tokenizer, tiktoken 0.12.0",
+            "Policy",
+            "Surface",
+            "Core",
+            "Core / Surface"
+          ],
+          "displayed_rows": 4
+        }
+      ],
+      "studies": [
+        "surface-nested-cleanup-source",
+        "surface-failure-policy-costs"
+      ],
+      "scope": "The six previously counted client sources remain represented. This receiver additionally recounts the shared provider and reissues the separate original before/after failure-policy native products."
+    },
+    {
+      "family": "Prepared UTF-8 append, search, traversal and owner release",
+      "status": "qualified original observer",
+      "owner": "typed text",
+      "historical_sources": [
+        "c09c88dba:core/bench/utf8-mutate/README.md",
+        "3df39c644:core/bench/utf8-owned-bytes/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/utf8-mutate/README.md",
+          "revision": "c09c88dba316a1b954e4d1c52b47dbc199e76e29",
+          "git_blob": "a1823de83c47ef6f5818628dcfdc402476a61fb5",
+          "line": 15,
+          "header": [
+            "Operation",
+            "Earlier Vive",
+            "Checked range",
+            "Rust"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "core/bench/utf8-mutate/README.md",
+          "revision": "c09c88dba316a1b954e4d1c52b47dbc199e76e29",
+          "git_blob": "a1823de83c47ef6f5818628dcfdc402476a61fb5",
+          "line": 106,
+          "header": [
+            "Forward split workload",
+            "Vive",
+            "C++",
+            "Rust"
+          ],
+          "displayed_rows": 5
+        },
+        {
+          "path": "core/bench/utf8-mutate/README.md",
+          "revision": "c09c88dba316a1b954e4d1c52b47dbc199e76e29",
+          "git_blob": "a1823de83c47ef6f5818628dcfdc402476a61fb5",
+          "line": 66,
+          "header": [
+            "Operation and input",
+            "Vive",
+            "Clang++",
+            "Rust"
+          ],
+          "displayed_rows": 5
+        },
+        {
+          "path": "core/bench/utf8-mutate/README.md",
+          "revision": "c09c88dba316a1b954e4d1c52b47dbc199e76e29",
+          "git_blob": "a1823de83c47ef6f5818628dcfdc402476a61fb5",
+          "line": 30,
+          "header": [
+            "Operation",
+            "Earlier checked range",
+            "Checked word buffer",
+            "Rust"
+          ],
+          "displayed_rows": 7
+        },
+        {
+          "path": "core/bench/utf8-mutate/README.md",
+          "revision": "c09c88dba316a1b954e4d1c52b47dbc199e76e29",
+          "git_blob": "a1823de83c47ef6f5818628dcfdc402476a61fb5",
+          "line": 122,
+          "header": [
+            "Traversal over 8,192 bytes",
+            "Earlier Vive",
+            "Cached Vive",
+            "C++",
+            "Rust"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "core/bench/utf8-owned-bytes/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "208aee089650483de38c2d0f736b93f2597a95bb",
+          "line": 19,
+          "header": [
+            "Operation and input",
+            "Vive",
+            "Rust 1.88"
+          ],
+          "displayed_rows": 7
+        }
+      ],
+      "studies": [
+        "stdlib-utf8-marked-append-range",
+        "stdlib-utf8-marked-word-buffer",
+        "stdlib-utf8-marked-find",
+        "stdlib-utf8-marked-split",
+        "stdlib-utf8-marked-cached-pattern",
+        "stdlib-utf8-marked-owner"
+      ],
+      "scope": "Six original marked tables cover 32 profiles and 93 instruction values, including the four-arm cached 8,192-byte pattern traversal. Whole-call native controls and the later ASCII/trim/join receivers have different boundaries.",
+      "original_measurement_counts": {
+        "original_tables": 6,
+        "original_printed_profiles": 32,
+        "original_guest_instruction_values": 93
+      }
+    },
+    {
+      "family": "Custom hash policy and dense table alternatives",
+      "status": "qualified original observer",
+      "owner": "hash controls",
+      "historical_sources": [
+        "3df39c644:core/bench/hash-bound/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/hash-bound/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "d9b4c6d7079c1d850ff664aa48cecf9b4d3bf66d",
+          "line": 13,
+          "header": [
+            "Collection and input",
+            "Vive instructions",
+            "Rust instructions"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "core/bench/hash-bound/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "d9b4c6d7079c1d850ff664aa48cecf9b4d3bf66d",
+          "line": 37,
+          "header": [
+            "Collection and keys",
+            "Initial capacity",
+            "Vive",
+            "GNU std",
+            "Boost flat"
+          ],
+          "displayed_rows": 8
+        },
+        {
+          "path": "core/bench/hash-bound/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "d9b4c6d7079c1d850ff664aa48cecf9b4d3bf66d",
+          "line": 56,
+          "header": [
+            "Collection and keys",
+            "Initial capacity",
+            "Earlier Vive",
+            "Dense Vive",
+            "GNU std",
+            "Boost flat"
+          ],
+          "displayed_rows": 8
+        },
+        {
+          "path": "core/bench/hash-bound/README.md",
+          "revision": "3df39c6448f7082c0f718d6d5d904fb2950230ff",
+          "git_blob": "d9b4c6d7079c1d850ff664aa48cecf9b4d3bf66d",
+          "line": 24,
+          "header": [
+            "Collection and input",
+            "Vive, lazy",
+            "Rust, lazy",
+            "Vive, reserved",
+            "Rust, reserved"
+          ],
+          "displayed_rows": 4
+        }
+      ],
+      "studies": [
+        "hash-policy-initial-instructions",
+        "hash-policy-capacity-instructions",
+        "hash-policy-clang-instructions",
+        "hash-policy-dense-instructions",
+        "hash-policy-unification-instructions",
+        "hash-policy-chain-order",
+        "hash-policy-historical-elapsed",
+        "hash-policy-frozen-elapsed"
+      ],
+      "scope": "Four original instruction tables compare the policy, reservation, Clang std/Boost and dense-table treatments. The 384-process dense elapsed cohort is a separate observer.",
+      "original_measurement_counts": {
+        "original_printed_instruction_values": 80
+      }
+    },
+    {
+      "family": "Netpbm historical endian-map crossing",
+      "status": "qualified original observer",
+      "owner": "image products",
+      "historical_sources": [
+        "d3b571f70:core/bench/byte-map/NETPBM-RESULTS.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/byte-map/NETPBM-RESULTS.md",
+          "revision": "d3b571f70571d193dc97752e35f2345123116ce1",
+          "git_blob": "8f9d78a51724cea12c4aca3b7508f3263740a48f",
+          "line": 11,
+          "header": [
+            "Wire input",
+            "Measurement",
+            "Stock C \u00b5s",
+            "Vive parent \u00b5s",
+            "New Vive \u00b5s",
+            "New / parent",
+            "New / stock"
+          ],
+          "displayed_rows": 12
+        }
+      ],
+      "studies": [
+        "ffmpeg-port-netpbm-endian-maps"
+      ],
+      "scope": "The same registered PGM/PPM product runs stock and the two actual Core compilers. Resident and whole-process scopes use 8- and 16-bit images in twelve cells."
+    },
+    {
+      "family": "Five linked two-worker recoder builds",
+      "status": "qualified original observer",
+      "owner": "FFmpeg recoder products",
+      "historical_sources": [
+        "6595b27428:ports/ffmpeg/recode/av/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "ports/ffmpeg/recode/av/README.md",
+          "revision": "00f9b0215ad8bffc90def27bb54fe9c3012fb82f",
+          "git_blob": "713702c106f63e5974efa953d630e45e301b68e7",
+          "line": 46,
+          "header": [
+            "Public two-worker executable",
+            "File bytes",
+            "ELF `.text` bytes"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "ports/ffmpeg/recode/av/README.md",
+          "revision": "6595b274281b30b1040286e5544fcbbff9714bdb",
+          "git_blob": "50dced776e0d562dfb9dac45a12216d47b9fac56",
+          "line": 46,
+          "header": [
+            "Public two-worker executable",
+            "File bytes",
+            "ELF `.text` bytes"
+          ],
+          "displayed_rows": 5
+        }
+      ],
+      "studies": [
+        "ffmpeg-av-recoder-linked-footprints"
+      ],
+      "scope": "Five source revisions share the complete two-worker Linux FFmpeg SDK. Their linked file and .text extents are distinct from source size, object size and process/thread clocks.",
+      "original_measurement_counts": {
+        "original_file_and_text_extents": 10
+      }
+    },
+    {
+      "family": "Request/reply policy and pthread footprint",
+      "status": "qualified original observer",
+      "owner": "compiler history",
+      "historical_sources": [
+        "fc925124d:core/bench/concurrency/request-reply/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/concurrency/request-reply/README.md",
+          "revision": "0c7c3c5a6057dad8945323607830e96981d1e495",
+          "git_blob": "9c70dfd3381ef12a831f03e7e993a1182fc0e588",
+          "line": 42,
+          "header": [
+            "Build",
+            "Stripped ELF",
+            "Executable .text"
+          ],
+          "displayed_rows": 2
+        }
+      ],
+      "studies": [
+        "core-request-reply-products"
+      ],
+      "scope": "Both checked entries and the open-policy candidate link into the same pthread client. Compare generated C, the -O3/-Oz-LTO linked ELF/.text and both whole nativeC binaries.",
+      "original_measurement_counts": {
+        "original_extent_values": 8
+      }
+    },
+    {
+      "family": "Prepared mutable resident visits",
+      "status": "qualified original observer",
+      "owner": "borrowed slices",
+      "historical_sources": [
+        "783c0d500:core/bench/slice-edit/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/slice-edit/README.md",
+          "revision": "783c0d500be2ef0e769f42051193913746fb0e98",
+          "git_blob": "555a8f6241ff9ee3a464c2ddc99d33f810a378fc",
+          "line": 15,
+          "header": [
+            "Visit order",
+            "Vive words",
+            "Rust words",
+            "Vive owning elements",
+            "Rust boxed words"
+          ],
+          "displayed_rows": 3
+        }
+      ],
+      "studies": [
+        "stdlib-slice-edit-marked-visits",
+        "stdlib-slice-edit-private-handler"
+      ],
+      "scope": "Six source roles reproduce 288 prepared marks. The separately named private callback reproduces 20 marks. The marked forward, reverse and indexed traversal starts with prepared word or owning residents. End-state and ownership observations run outside the mark."
+    },
+    {
+      "family": "Prepared deque normalization",
+      "status": "qualified original observer",
+      "owner": "deque controls",
+      "historical_sources": [
+        "783c0d500:core/bench/deque-contiguous/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "core/bench/deque-contiguous/README.md",
+          "revision": "783c0d500be2ef0e769f42051193913746fb0e98",
+          "git_blob": "4ca594782ebfe48a6169573a7ef275a489d86aa4",
+          "line": 11,
+          "header": [
+            "Ring geometry",
+            "Prior Vive",
+            "Selected Vive",
+            "Rust 1.88"
+          ],
+          "displayed_rows": 7
+        }
+      ],
+      "studies": [
+        "stdlib-deque-marked-contiguous"
+      ],
+      "scope": "The original scalar/selected checked and Rust operations normalize seven prepared 65,536-slot rings. Native whole-lifecycle timings include different preparation.",
+      "original_measurement_counts": {
+        "original_geometry_rows": 7,
+        "original_guest_instruction_values": 21
+      }
+    },
+    {
+      "family": "Registered G.711 candidate implementations",
+      "status": "qualified original observer",
+      "owner": "registered audio codec products",
+      "historical_sources": [
+        "46e7f1c01:ports/ffmpeg/results/README.md"
+      ],
+      "table_locations": [
+        {
+          "path": "ports/ffmpeg/results/README.md",
+          "revision": "03f6e1a1c7f4bfe6e516251a53689e27664217cf",
+          "git_blob": "dc7cc56b191215addce35c35656c3d6b2b15ae65",
+          "line": 5,
+          "header": [
+            "Samples per packet",
+            "Operation",
+            "Arithmetic Vive",
+            "Vive with checked tables"
+          ],
+          "displayed_rows": 8
+        },
+        {
+          "path": "ports/ffmpeg/results/README.md",
+          "revision": "46e7f1c018e7021d0f1e0019b6db8d8b330768a9",
+          "git_blob": "3ef6f7db243fb3a489d0e3036f1854007f337145",
+          "line": 7,
+          "header": [
+            "Samples per packet",
+            "Operation",
+            "Arithmetic Vive",
+            "Checked tables",
+            "Tables and checked maps"
+          ],
+          "displayed_rows": 8
+        }
+      ],
+      "studies": [
+        "ffmpeg-g711-avcodec-arithmetic",
+        "ffmpeg-g711-avcodec-table",
+        "ffmpeg-g711-avcodec-map",
+        "ffmpeg-g711-avcodec-checked-map",
+        "ffmpeg-g711-avcodec-original-blocks",
+        "ffmpeg-g711-avcodec-pc-samples"
+      ],
+      "scope": "Eight AVCodec send/receive cells compare arithmetic, checked tables and checked map implementations against the same stock program. Each original cohort used sixteen balanced blocks. The full raw/WAVE command has a separate public receiver.",
+      "original_measurement_counts": {
+        "original_packet_and_operation_cells": 8,
+        "original_candidate_stock_ratios": 24
+      }
+    },
+    {
+      "family": "Seven-arm resident fixed frame and cursor reads",
+      "status": "qualified original observer",
+      "owner": "historical frame and cursor programs",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "core/bench/optimizer/entry-spans/RESULTS.md",
+          "revision": "d0cfb9353ca889be171496dedb92fb817558a1f5",
+          "git_blob": "9d47cc6f655105d27f787677a091d3d4958c941e",
+          "line": 9,
+          "header": [
+            "Program",
+            "Words",
+            "0",
+            "16",
+            "32"
+          ],
+          "displayed_rows": 13
+        },
+        {
+          "path": "core/bench/optimizer/entry-spans/RESULTS.md",
+          "revision": "d0cfb9353ca889be171496dedb92fb817558a1f5",
+          "git_blob": "9d47cc6f655105d27f787677a091d3d4958c941e",
+          "line": 31,
+          "header": [
+            "Program",
+            "Words",
+            "Vive span",
+            "Vive scalar",
+            "Vive copy",
+            "Rust",
+            "Checked Rust",
+            "C++",
+            "Checked C++"
+          ],
+          "displayed_rows": 5
+        },
+        {
+          "path": "core/bench/optimizer/fixed-loads/RESULTS.md",
+          "revision": "b2b93b0ed291e4f21d279ee80032de7c00ac19c3",
+          "git_blob": "e7216c6c482964186bff814e3baa4bdc59adfb39",
+          "line": 9,
+          "header": [
+            "Program",
+            "Words",
+            "0",
+            "16",
+            "32"
+          ],
+          "displayed_rows": 12
+        },
+        {
+          "path": "core/bench/optimizer/fixed-loads/RESULTS.md",
+          "revision": "b2b93b0ed291e4f21d279ee80032de7c00ac19c3",
+          "git_blob": "e7216c6c482964186bff814e3baa4bdc59adfb39",
+          "line": 32,
+          "header": [
+            "Program",
+            "Words",
+            "Vive span",
+            "Vive scalar",
+            "Vive copy",
+            "Rust",
+            "Checked Rust",
+            "C++",
+            "Checked C++"
+          ],
+          "displayed_rows": 5
+        }
+      ],
+      "studies": [
+        "core-entry-span-frame-cursor-clocks",
+        "core-fixed-load-frame-cursor-clocks"
+      ],
+      "scope": "The original seven-arm programs use natural linked placement. The parent/candidate comparisons use controlled entry residues of 0, 16 and 32. Both historical receivers preserve all 5,568 matched pairs, 3,484 language observations, 84 linked residues and 118 allocation observations."
+    },
+    {
+      "family": "Shared typed/raw collection iteration",
+      "status": "qualified original observer",
+      "owner": "hash and deque controls",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "core/bench/shared-iteration/README.md",
+          "revision": "9f7891289084efab5205666c4592653ba8e50d23",
+          "git_blob": "a7afb04e3e044c08ef1bfeceb996d096ea0d087f",
+          "line": 13,
+          "header": [
+            "Collection at 65,536 entries",
+            "Typed / raw, 1 pass",
+            "Typed / Rust, 1 pass",
+            "Typed / raw, 16 passes",
+            "Typed / Rust, 16 passes"
+          ],
+          "displayed_rows": 6
+        }
+      ],
+      "studies": [
+        "shared-iteration-historical-lifecycle",
+        "shared-iteration-frozen-lifecycle",
+        "shared-iteration-integrated-lifecycle",
+        "shared-iteration-map-cursor-control"
+      ],
+      "scope": "The matched programs construct, traverse and drop on each repetition, using zero, one or sixteen passes. The table reports twenty-four typed/raw and typed/Rust ratios for six geometries of 65,536 entries. Current map/set native cases already cover the four bounded hash geometries. The contiguous-forward and quarter-rotated mixed-end deque roles and the original 162 confirmation observations have separate source custody."
+    },
+    {
+      "family": "Historical reference disposer treatments",
+      "status": "qualified original observer",
+      "owner": "compiler history",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "core/bench/resource/fault-stack/timing/README.md",
+          "revision": "ac634168376b017eda8e866065b0c9d6532ca2b5",
+          "git_blob": "07d21f490dc2dc18cc11625b14f7da9199ee8b8b",
+          "line": 5,
+          "header": [
+            "Shape",
+            "Values",
+            "First / parent",
+            "Direct / parent",
+            "Direct paired IQR"
+          ],
+          "displayed_rows": 5
+        }
+      ],
+      "studies": [
+        "core-reference-disposer-proofs"
+      ],
+      "scope": "The recorded release of retained owner rows crosses the parent c331b777, first af391c04 and direct proof-only fold. A modern before/after reference compiler pair uses different treatments."
+    },
+    {
+      "family": "Reader-loop cleanup source and linked products",
+      "status": "qualified original observer",
+      "owner": "Surface",
+      "historical_sources": [],
+      "table_locations": [
+        {
+          "path": "surface/tests/resources/failure-scope/loops/COSTS.md",
+          "revision": "a255992e601870673b86143a55babe5a0ea7e043",
+          "git_blob": "3af5774445619dcb13ea88d86a63684606952f94",
+          "line": 12,
+          "header": [
+            "Policy",
+            "Tokenizer",
+            "Scope client",
+            "Explicit client",
+            "Common fixture",
+            "Scope + fixture",
+            "Explicit + fixture"
+          ],
+          "displayed_rows": 4
+        },
+        {
+          "path": "surface/tests/resources/failure-scope/loops/COSTS.md",
+          "revision": "a255992e601870673b86143a55babe5a0ea7e043",
+          "git_blob": "3af5774445619dcb13ea88d86a63684606952f94",
+          "line": 32,
+          "header": [
+            "Policy",
+            "Calls",
+            "Entry",
+            "Explicit C bytes",
+            "Scope C bytes",
+            "Explicit .text",
+            "Scope .text",
+            "Text change"
+          ],
+          "displayed_rows": 8
+        }
+      ],
+      "studies": [
+        "surface-reader-loop-costs",
+        "surface-reader-terminal-footprints"
+      ],
+      "scope": "The original loops/measure.py builds sixteen full linked programs across policy, scope, sharing and entry, then recounts the common provider and observer source. The separately linked terminal-sharing receiver measures twenty-four products."
+    }
+  ],
+  "workdir_references": [
+    {
+      "family": "R007 hash chains instruction controls",
+      "study": "hash-policy-precursor-chains-instructions",
+      "scope": "Recovered earlier collision-policy candidates with GNU node and Boost flat controls.",
+      "registered": true
+    },
+    {
+      "family": "R007 hash grouped instruction controls",
+      "study": "hash-policy-precursor-grouped-instructions",
+      "scope": "Recovered earlier collision-policy candidates with GNU node and Boost flat controls.",
+      "registered": true
+    },
+    {
+      "family": "R007 hash stable instruction controls",
+      "study": "hash-policy-precursor-stable-instructions",
+      "scope": "Recovered earlier collision-policy candidates with GNU node and Boost flat controls.",
+      "registered": true
+    },
+    {
+      "family": "R007 hash trial-17d instruction controls",
+      "study": "hash-policy-precursor-trial-17d-instructions",
+      "scope": "Recovered earlier collision-policy candidates with GNU node and Boost flat controls.",
+      "registered": true
+    },
+    {
+      "family": "R000 static policy and shared descriptor artifacts",
+      "study": "core-static-policy-size",
+      "scope": "48 original rows across the ordinary, shared, C++ and explicit three-level chain forms.",
+      "registered": true
+    },
+    {
+      "family": "R000 issued method names",
+      "study": "core-issued-method-names",
+      "scope": "Separate marked method-resolution and compiler footprint observer.",
+      "registered": true
+    },
+    {
+      "family": "R000 source method disposal",
+      "study": "core-source-method-disposal",
+      "scope": "Four 784-byte original export workloads.",
+      "registered": true
+    },
+    {
+      "family": "R000 concrete instance traversal",
+      "study": "core-concrete-instance-traversal",
+      "scope": "Marked concrete-instance traversal and compiler footprint.",
+      "registered": true
+    },
+    {
+      "family": "R000 sibling read export clock",
+      "study": "core-sibling-read-export-clock",
+      "scope": "Six-export whole-compiler schedule and separate compiler ELF witness.",
+      "registered": false
+    },
+    {
+      "family": "R010 vector countdown lowering",
+      "study": "core-vector-countdown-lifecycles",
+      "scope": "576 unchanged-library caller observations across eight lifecycles. The direct-vector source treatment is independent.",
+      "registered": true
+    }
+  ],
+  "scope": "The fixed Git source index counts numeric Markdown table definitions, including data summaries, target budgets, input extents and qualification. The focused rows record independent measured observers and their actual programs. A source citation alone makes no additional performance claim. Workdir reservations have their own denominator.",
+  "source_links": {
+    "same_section": 429,
+    "same_document": 851,
+    "labelled_same_section": 385,
+    "labelled_same_document": 505,
+    "suite_qualification_definitions": 10,
+    "source_references_file": "markdown-references.jsonl.gz"
+  }
+}
