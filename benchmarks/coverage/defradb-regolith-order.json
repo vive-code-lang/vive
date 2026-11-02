@@ -1,0 +1,95 @@
+[
+  {
+    "id": "defradb-regolith-split-key",
+    "source": "benchmarks/studies/defradb/regolith_order/source/full.rs",
+    "title": "Complete Regolith split-key ordering",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned order per captured operand",
+      "paired elapsed nanoseconds per prepared comparison tape"
+    ],
+    "cases": [],
+    "scope": "Calls the real Rust76 Regolith compare_internal_split on 7,755 captured complete left keys, right user keys and trailers. Preparation and all returned-order checks occur outside the marked production loop. Optional frozen elapsed runs use the complete prepared operand tape, with each output checked after the interval.",
+    "evidence": [
+      "benchmarks/studies/defradb/regolith_order/README.md",
+      "benchmarks/studies/defradb/regolith_order/original.json.gz",
+      "benchmarks/studies/defradb/regolith_order/fixtures/split-keys.bin.gz",
+      "benchmarks/studies/defradb/regolith-production.json",
+      "benchmarks/studies/defradb/regolith_order/qualification-linux.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/defradb/regolith_order/run.py",
+        "--receiver",
+        "full"
+      ]
+    }
+  },
+  {
+    "id": "defradb-regolith-constituent-c",
+    "source": "benchmarks/studies/defradb/regolith_order/source/constituent.c",
+    "title": "Checked C-frame ordering on Regolith byte comparisons",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned order per captured operand",
+      "paired elapsed nanoseconds per prepared comparison tape"
+    ],
+    "cases": [],
+    "scope": "Replays 8,185 independently captured byte comparisons through the original checked C frame, including held, small16, selected, Rust and Clang++ providers. Optional frozen elapsed runs use the complete prepared operand tape, with each output checked after the interval.",
+    "evidence": [
+      "benchmarks/studies/defradb/regolith_order/README.md",
+      "benchmarks/studies/defradb/regolith_order/original.json.gz",
+      "benchmarks/studies/defradb/regolith_order/fixtures/constituents.bin.gz",
+      "benchmarks/studies/defradb/regolith-production.json",
+      "benchmarks/studies/defradb/regolith_order/qualification-linux.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/defradb/regolith_order/run.py",
+        "--receiver",
+        "framed"
+      ]
+    }
+  },
+  {
+    "id": "defradb-regolith-constituent-rust",
+    "source": "benchmarks/studies/defradb/regolith_order/source/constituent.rs",
+    "title": "Safe borrowed Rust ordering on Regolith byte comparisons",
+    "metrics": [
+      "marked guest instructions",
+      "complete returned order per captured operand",
+      "paired elapsed nanoseconds per prepared comparison tape"
+    ],
+    "cases": [],
+    "scope": "Replays all 8,185 byte comparisons through the original direct Rust and Vive-generated borrowed-slice functions, including the three small-input source treatments. Optional frozen elapsed runs use the complete prepared operand tape, with each output checked after the interval.",
+    "evidence": [
+      "benchmarks/studies/defradb/regolith_order/README.md",
+      "benchmarks/studies/defradb/regolith_order/original.json.gz",
+      "benchmarks/studies/defradb/regolith_order/fixtures/constituents.bin.gz",
+      "benchmarks/studies/defradb/regolith-production.json",
+      "benchmarks/studies/defradb/regolith_order/qualification-linux.json.gz"
+    ],
+    "replay": {
+      "cwd": ".",
+      "argv": [
+        "python3",
+        "-I",
+        "-S",
+        "-B",
+        "benchmarks/studies/defradb/regolith_order/run.py",
+        "--receiver",
+        "borrowed"
+      ]
+    }
+  }
+]

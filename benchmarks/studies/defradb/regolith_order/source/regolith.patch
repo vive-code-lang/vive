@@ -1,0 +1,49 @@
+--- a/src/engine/internal_key.rs
++++ b/src/engine/internal_key.rs
+@@ -23,6 +23,19 @@
+ //! its nodes with the split form, so the two must agree; a
+ //! proptest below asserts they do.
+ 
++#[path = "vive_byte_order.rs"]
++mod vive_byte_order;
++
++#[inline]
++fn compare_bytes(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
++    match vive_byte_order::evaluate(a, b) {
++        Some(0) => std::cmp::Ordering::Less,
++        Some(1) => std::cmp::Ordering::Equal,
++        Some(2) => std::cmp::Ordering::Greater,
++        _ => unreachable!("byte_compare returns the order of two complete borrowed slices"),
++    }
++}
++
+ /// Entry is a live value.
+ pub(crate) const VALUE_TYPE_VALUE: u8 = 1;
+ /// Entry is a deletion tombstone.
+@@ -77,7 +90,7 @@
+     // keys (they can appear in unit tests that build raw blocks).
+     // Fall back to raw byte comparison for those.
+     if b.len() < INTERNAL_KEY_SUFFIX_LEN {
+-        return a.cmp(b);
++        return compare_bytes(a, b);
+     }
+     let split = b.len() - INTERNAL_KEY_SUFFIX_LEN;
+     compare_internal_split(a, &b[..split], &b[split..])
+@@ -100,7 +113,7 @@
+         return raw_cmp_split(a, b_user_key, b_trailer);
+     }
+     let a_uk = user_key_of(a);
+-    match a_uk.cmp(b_user_key) {
++    match compare_bytes(a_uk, b_user_key) {
+         std::cmp::Ordering::Equal => {
+             // Same user key - compare the trailer. The trailer
+             // is `!seq || vt`, and because !seq is inverted, a
+@@ -108,7 +121,7 @@
+             // (higher seq). We want newer entries to sort first
+             // so the raw byte comparison of the trailer is
+             // already the correct order.
+-            a[a_uk.len()..].cmp(b_trailer)
++            compare_bytes(&a[a_uk.len()..], b_trailer)
+         }
+         ord => ord,
+     }
