@@ -1,8 +1,0 @@
-# Reproducer for the R56 general row with the registered signed-16 tag
-# and default native-endian shape fixed at the call site. Low and factor
-# remain dynamic and keep their original scalar floating-point semantics.
-import pixels.vive
-proc fits_s16_fixed in src:bytes dst:mutbytes low:word factor:word ok = err =
-  call fits_decode_row src dst 16 2 0 0 0 0 0 low factor ?
-  return ok
-end
