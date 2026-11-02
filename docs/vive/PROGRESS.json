@@ -366,9 +366,88 @@
         "reproduced_table_generators": [
           "h264_entropy",
           "mpaudio"
-        ]
+        ],
+        "wavpack": {
+          "header_revision": "e570f71385d1a0bb8a9b3a78aa78759767b41a69",
+          "factories": [
+            "decoder",
+            "encoder",
+            "format",
+            "mux"
+          ],
+          "macos": {
+            "identical_object_pairs": 76,
+            "identical_archives": 4
+          },
+          "linux": {
+            "identical_object_pairs": 152,
+            "identical_archives": 8
+          }
+        },
+        "recode_transfer": {
+          "fixture_revision": "fdfc3392e78fa2480e9a719ca24c4961650e95bf",
+          "sanitizer_runs": [
+            "address and undefined behavior",
+            "thread"
+          ],
+          "cases_per_run": {
+            "reference_histories": 3,
+            "forced_allocation_refusals": 5,
+            "rejected_programs": 11,
+            "sequential_native_histories": 9,
+            "threaded_native_histories": 3
+          },
+          "fifo": {
+            "sent": [
+              713
+            ],
+            "received": [
+              713
+            ],
+            "discarded": []
+          }
+        }
       },
-      "spec_conformance": "docs/spec/results/conformance.json"
+      "spec_conformance": "docs/spec/results/conformance.json",
+      "native_abi": {
+        "prototype_revision": "ec736c4dbcc0439be3094081557b37f1daff1a67",
+        "comparison_base": "e9ec3db817c290c055f806f8cee7a601a7c95fa5",
+        "host_entry_revision": "2ac84da2d76259114ea72a8777cf55ebaf026b49",
+        "compiled_export_declarations": {
+          "direct_procedure_names": 611,
+          "c_symbol_aliases": 20,
+          "staged_recode_exports": 3
+        },
+        "provider_runtime_and_typedef_declarations": 61,
+        "provider_name_cases": 8,
+        "macos": {
+          "identical_object_pairs": 32,
+          "linked_host_runs": 32
+        },
+        "linux": {
+          "identical_object_pairs": 64,
+          "linked_host_runs": 64
+        }
+      },
+      "observed_entries": {
+        "fixture_revision": "fdfc3392e78fa2480e9a719ca24c4961650e95bf",
+        "joined_fork_fixture_revision": "8fd6259779c27a52504c4ad1ab616fd3cd871ca7",
+        "named_frame_rejections": 14,
+        "load_forwarding_reference_cases": 4,
+        "load_forwarding_host_oracle_cases": 7,
+        "word_result_in_both_modes": 42,
+        "linux": {
+          "joined_fork_reference_histories": 4,
+          "joined_fork_native_histories": 8,
+          "ordinary_benchmark_cases": 2,
+          "collection_benchmark_cases": 5,
+          "benchmark_programs_with_identical_default_and_observed_c": 6
+        }
+      },
+      "paired_conformance_revisions": {
+        "macos": "ee51e2c7aca7f09829ec71e7d02094a61d9ba3b0",
+        "linux": "8fd6259779c27a52504c4ad1ab616fd3cd871ca7"
+      }
     }
   }
 }
